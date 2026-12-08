@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { HANOI_MAP, type HanoiMap } from "@avoria/game-config";
+import { HANOI_MAP, planHanoiAmbientPaths, type HanoiAmbientPaths, type HanoiMap } from "@avoria/game-config";
 import { useEffect, useMemo, useState } from "react";
 import type * as THREE from "three/webgpu";
 import type { CameraFootprint } from "../hanoi/camera-footprints";
@@ -41,7 +41,7 @@ function synchronousSnapshot(map: HanoiMap, detail: HanoiDetail): Snapshot {
   return snapshot;
 }
 
-export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, onReady?: () => void) {
+export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: boolean, onReady?: () => void) {
   const request = useMemo(() => ({
     snapshot: typeof Worker === "undefined"
       ? synchronousSnapshot(map, detail)
@@ -51,8 +51,9 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, onReady?: (
     next: 0,
     slices: 0,
     maxSliceMs: 0,
-  }), [map, detail]);
+  }), [map, detail, ambient]);
   const [published, publish] = useState({ owner: request, snapshot: request.snapshot });
+  const [paths, setPaths] = useState<{ owner: typeof request; data: HanoiAmbientPaths }>();
   const snapshot = published.owner === request ? published.snapshot : request.snapshot;
 
   useDispose(request, ({ snapshot }) => {
@@ -62,24 +63,36 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, onReady?: (
   });
 
   useEffect(() => {
-    if (request.snapshot.ready) return;
     let worker: Worker | undefined;
     let active = true;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const planAmbient = () => {
+      if (ambient) idle = setTimeout(() => setPaths({ owner: request, data: planHanoiAmbientPaths(map) }), 0);
+    };
     const fallback = () => {
       worker?.terminate();
       if (!active) return;
-      request.snapshot = synchronousSnapshot(map, detail);
-      publish({ owner: request, snapshot: request.snapshot });
-      performance.mark("hanoi-geometry-fallback");
+      if (!request.snapshot.ready && !request.queue.length) {
+        request.snapshot = synchronousSnapshot(map, detail);
+        publish({ owner: request, snapshot: request.snapshot });
+        performance.mark("hanoi-geometry-fallback");
+      }
+      planAmbient();
     };
     const start = performance.now();
-    try {
+    if (request.snapshot.ready) planAmbient();
+    else try {
       worker = new Worker(new URL("../hanoi/hanoi-geometry.worker.js", import.meta.url), { type: "module" });
       worker.onmessage = (event: MessageEvent<HanoiGeometryResponse>) => {
         if (!active) return;
+        if ("ambient" in event.data) {
+          setPaths({ owner: request, data: event.data.ambient });
+          worker?.terminate();
+          return;
+        }
         request.queue = event.data.parts;
         request.cameraFootprints = event.data.cameraFootprints;
-        worker?.terminate();
+        if (!ambient) worker?.terminate();
         performance.measure("hanoi-geometry-worker", { start, end: performance.now(), detail: { buildMs: event.data.buildMs, parts: request.queue.length } });
       };
       worker.onerror = (event) => {
@@ -87,15 +100,16 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, onReady?: (
         fallback();
       };
       worker.onmessageerror = fallback;
-      worker.postMessage({ map: map === HANOI_MAP ? undefined : map, detail });
+      worker.postMessage({ map: map === HANOI_MAP ? undefined : map, detail, ambient });
     } catch {
       fallback();
     }
     return () => {
       active = false;
+      clearTimeout(idle);
       worker?.terminate();
     };
-  }, [map, detail, request]);
+  }, [map, detail, ambient, request]);
 
   useFrame((_, delta) => {
     const { queue, next, snapshot: current } = request;
@@ -131,5 +145,5 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, onReady?: (
     if (snapshot.ready) onReady?.();
   }, [snapshot.ready, onReady]);
 
-  return snapshot;
+  return { ...snapshot, ambient: snapshot.ready && paths?.owner === request ? paths.data : undefined };
 }

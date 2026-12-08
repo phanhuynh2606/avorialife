@@ -11,6 +11,7 @@ const SNAP = 2.5;
 export interface Edge {
   to: number;
   cost: number;
+  roadId?: number;
   pedestrian?: boolean;
   noVehicles?: boolean;
   /** cạnh đi ngược chiều phố một chiều: đi bộ được, lái xe thì cấm */
@@ -36,7 +37,7 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
     return id;
   };
   // way: 1 = chỉ được lái từ a sang b (phố một chiều), 0 = hai chiều
-  const segs: { a: number; b: number; w: number; pedestrian: boolean; noVehicles: boolean; way: 0 | 1 | -1 }[] = [];
+  const segs: { a: number; b: number; w: number; pedestrian: boolean; noVehicles: boolean; way: 0 | 1 | -1; roadId: number }[] = [];
   for (const r of roads) {
     const pedestrian = isPedestrianPath(r.kind);
     const noVehicles = isHanoiAlley(r.kind);
@@ -45,7 +46,7 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
     for (let i = 1; i < r.line.length; i++) {
       const a = node(r.line[i - 1]!),
         b = node(r.line[i]!);
-      if (a !== b) segs.push({ a, b, w, pedestrian, noVehicles, way });
+      if (a !== b) segs.push({ a, b, w, pedestrian, noVehicles, way, roadId: r.id });
     }
   }
   const degree = new Map<number, number>();
@@ -69,11 +70,11 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
     list.push({ t: bestT, n });
     splits.set(best, list);
   }
-  const link = (a: number, b: number, w: number, pedestrian: boolean, noVehicles: boolean, way: 0 | 1 | -1 = 0) => {
+  const link = (a: number, b: number, w: number, pedestrian: boolean, noVehicles: boolean, way: 0 | 1 | -1 = 0, roadId?: number) => {
     if (a === b || !open(nodes[a]!, nodes[b]!)) return;
     const cost = Math.hypot(nodes[a]!.x - nodes[b]!.x, nodes[a]!.y - nodes[b]!.y) * w;
-    adj[a]!.push({ to: b, cost, pedestrian, noVehicles, against: way === -1 });
-    adj[b]!.push({ to: a, cost, pedestrian, noVehicles, against: way === 1 });
+    adj[a]!.push({ to: b, cost, pedestrian, noVehicles, against: way === -1, roadId });
+    adj[b]!.push({ to: a, cost, pedestrian, noVehicles, against: way === 1, roadId });
   };
   const alleyNodes = new Set(segs.filter((s) => s.noVehicles).flatMap((s) => [s.a, s.b]));
   segs.forEach((s, i) => {
@@ -83,11 +84,11 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
       const A = nodes[s.a]!,
         B = nodes[s.b]!;
       const m = node({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t });
-      link(prev, m, s.w, s.pedestrian, s.noVehicles, s.way);
+      link(prev, m, s.w, s.pedestrian, s.noVehicles, s.way, s.roadId);
       link(m, n, s.w, s.pedestrian, s.noVehicles || alleyNodes.has(n));
       prev = m;
     }
-    link(prev, s.b, s.w, s.pedestrian, s.noVehicles, s.way);
+    link(prev, s.b, s.w, s.pedestrian, s.noVehicles, s.way, s.roadId);
   });
 
   /** Điểm chiếu gần nhất, kèm hai đầu cạnh để A* có thể bắt đầu giữa phố. */

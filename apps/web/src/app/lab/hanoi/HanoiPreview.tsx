@@ -447,6 +447,10 @@ export default function HanoiPreview() {
     );
   }, []);
   const labDetail = streetMode ? "street" : "overview";
+  const traffic = query.get("traffic");
+  const ambientTier = streetMode && traffic !== "off" && traffic !== "low"
+    ? traffic === "high" ? "Cao" : "Trung"
+    : undefined;
   return (
     <main className={styles.scene}>
       <Canvas
@@ -473,7 +477,11 @@ export default function HanoiPreview() {
                   const count = geometry.index?.count ?? geometry.getAttribute("position")?.count ?? 0;
                   sceneTriangles += count / 3 * (object instanceof THREE.InstancedMesh ? object.count : 1);
                 });
-                return { ...rendererInfo(renderer), drawCalls, triangles, sceneTriangles };
+              const ambientInstances = Object.fromEntries(
+                (scene.getObjectByName("hanoi-ambient")?.children ?? []).flatMap((mesh) =>
+                  mesh instanceof THREE.InstancedMesh ? [[mesh.name, mesh.count]] : []),
+              );
+              return { ...rendererInfo(renderer), drawCalls, triangles, sceneTriangles, ambientInstances };
               } finally {
                 info.autoReset = autoReset;
                 invalidate();
@@ -500,10 +508,10 @@ export default function HanoiPreview() {
             <color attach="background" args={["#0d1424"]} />
             <hemisphereLight args={["#3b4a6b", "#1a1712", 0.6]} />
             <directionalLight position={[-100, 190, 40]} intensity={0.25} />
-            <HanoiGeometry map={scenery} night={1} labDetail={labDetail} />
+            <HanoiGeometry map={scenery} night={1} labDetail={labDetail} ambientTier={ambientTier} />
           </>
         ) : (
-          <HanoiGeometry lighting map={scenery} labDetail={labDetail} />
+          <HanoiGeometry lighting map={scenery} labDetail={labDetail} ambientTier={ambientTier} />
         )}
         <HanoiFlagMapContext.Provider value={scenery}>
           <HanoiDetails night={night ? 1 : 0} />
