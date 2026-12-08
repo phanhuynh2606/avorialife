@@ -154,7 +154,8 @@ describe("Published config presentation", () => {
 it.each([
   [0, "0 m"],
   [349.7, "350 m"],
-  [999.8, "1000 m"],
+  [999.4, "999 m"],
+  [999.6, "1,0 km"],
   [1000, "1,0 km"],
   [1234, "1,2 km"],
 ])("định dạng %s mét thành %s", (meters, expected) => {

@@ -4,7 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.08",
     date: "08/12/2026",
     items: [
-      "Bản đồ và Crab hiển thị quãng đường dưới 1 km bằng mét. Xe máy chạy khoảng 40–47 km/h, ô tô khoảng 50–60 km/h và tầm xăng, pin ngắn hơn để vừa với phố Hà Nội.",
+      "Bản đồ và Crab hiển thị quãng đường dưới 1 km bằng mét. Xe máy chạy khoảng 40–47 km/h, ô tô khoảng 50–70 km/h. Xe điện đi được 3–5,3 km mỗi lần sạc, xe xăng đi được 5–8 km mỗi bình.",
     ],
   },
   {

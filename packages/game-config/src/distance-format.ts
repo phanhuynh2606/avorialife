@@ -4,7 +4,8 @@ const kilometers = new Intl.NumberFormat("vi-VN", {
 });
 
 export function formatDistance(meters: number): string {
-  return meters < 1000
-    ? `${Math.round(meters)} m`
+  const roundedMeters = Math.round(meters);
+  return roundedMeters < 1000
+    ? `${roundedMeters} m`
     : `${kilometers.format(meters / 1000)} km`;
 }

@@ -39,7 +39,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `crops.ts`: cấu hình cây trồng dùng để seed bản mặc định, export qua `index.ts`.
 - 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội, `inParkArea` kiểm tra vùng mini-game ngoài trời theo hai đa giác OSM)…
 - `hanoi-landmark-layout.ts` chứa vị trí, collider các công trình biểu tượng và hình học sàn, bậc, lan can Nhà Bát Giác dùng chung cho bản đồ đi bộ và renderer.
-- `distance-format.ts` cung cấp `formatDistance` cho bản đồ, Crab, bảng xe và Cẩm Nang. Hàm nhận mét và đổi sang kilômét từ 1.000 m.
+- `distance-format.ts` cung cấp `formatDistance` cho bản đồ, Crab, bảng xe và Cẩm Nang. Hàm nhận mét và đổi sang kilômét khi số mét làm tròn đạt 1.000 m.
 - `cityPoiShortcut` trong `hanoi-world.ts` quyết định POI nhận phím E và nhãn phím trên HUD.
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `shipper.ts` khai báo tuyến giao theo POI Hà Nội, tốc độ tham chiếu theo loại xe, giới hạn và mức thưởng. Admin có thể validate/publish domain `shipper` qua API config ADR-026.

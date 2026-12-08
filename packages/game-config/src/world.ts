@@ -83,7 +83,7 @@ export const RIDE_HANDLING = {
   turnRate: { car: 1.85, twoWheels: 2.45 },
 } as const;
 
-// Giá/cấp/tốc độ chốt 2026-11-24 (Notion 27); Admin sửa qua config domain "vehicles". Xe đắt chạy nhanh hơn chút.
+// Giá/cấp/tốc độ chốt 2026-11-24 (Notion 27); Admin sửa qua config domain "vehicles". Hai mẫu siêu xe có tốc độ cao nhất.
 // 4 mã đầu là mã cũ: giữ nguyên để xe người chơi đã mua không mất
 export const VEHICLE_SHOP_POI = {
   CHU_BAY: "tiem_xe_dap",
@@ -96,19 +96,19 @@ export const VEHICLES: Record<VehicleCode, VehicleDef> = {
   ebike: { kind: "ebike", tier: "mid", name: "Xe cub điện", unlockLevel: 10, priceXu: 5000, priceGems: 5, speed: 11, energy: "electric", rangeM: 3000, chargeSeconds: 90, soldAt: CHU_BAY },
   motorbike: { kind: "motorbike", tier: "luxury", name: "Xe cub cổ", unlockLevel: 16, priceXu: 20000, priceGems: 20, speed: 12, energy: "petrol", rangeM: 5000, soldAt: CHU_BAY },
   adventure: { kind: "motorbike", tier: "premium", name: "Xe phượt", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 13, energy: "petrol", rangeM: 5500, soldAt: CHU_BAY },
-  scooter_ev: { kind: "motorbike", tier: "premium", name: "Xe máy điện cao cấp", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 13, energy: "electric", rangeM: 3100, chargeSeconds: 90, soldAt: CHU_BAY },
-  car: { kind: "car", tier: "basic", name: "Ô tô Hatchback", unlockLevel: 25, priceXu: 55000, priceGems: 55, speed: 14, energy: "electric", rangeM: 3200, chargeSeconds: 180, soldAt: ANH_KHOA },
+  scooter_ev: { kind: "motorbike", tier: "premium", name: "Xe máy điện cao cấp", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 13, energy: "electric", rangeM: 4000, chargeSeconds: 90, soldAt: CHU_BAY },
+  car: { kind: "car", tier: "basic", name: "Ô tô Hatchback", unlockLevel: 25, priceXu: 55000, priceGems: 55, speed: 14, energy: "electric", rangeM: 4500, chargeSeconds: 180, soldAt: ANH_KHOA },
   jeep: { kind: "car", tier: "mid", name: "Xe Jeep", unlockLevel: 28, priceXu: 130000, priceGems: 130, speed: 14.5, energy: "petrol", rangeM: 6000, soldAt: ANH_KHOA },
   muscle: { kind: "car", tier: "mid", name: "Xe Muscle", unlockLevel: 30, priceXu: 180000, priceGems: 180, speed: 15, energy: "petrol", rangeM: 6500, soldAt: ANH_KHOA },
   fullsize_suv: { kind: "car", tier: "mid", name: "SUV cỡ lớn", unlockLevel: 30, priceXu: 230000, priceGems: 230, speed: 15, energy: "petrol", rangeM: 6800, soldAt: ANH_KHOA },
-  sedan_ev: { kind: "car", tier: "luxury", name: "Sedan điện", unlockLevel: 33, priceXu: 300000, priceGems: 300, speed: 15.5, energy: "electric", rangeM: 3400, chargeSeconds: 180, soldAt: ANH_KHOA },
+  sedan_ev: { kind: "car", tier: "luxury", name: "Sedan điện", unlockLevel: 33, priceXu: 300000, priceGems: 300, speed: 15.5, energy: "electric", rangeM: 5000, chargeSeconds: 180, soldAt: ANH_KHOA },
   suv: { kind: "car", tier: "luxury", name: "SUV vuông", unlockLevel: 35, priceXu: 400000, priceGems: 400, speed: 16, energy: "petrol", rangeM: 7000, soldAt: ANH_KHOA },
-  sport: { kind: "car", tier: "premium", name: "Xe thể thao", unlockLevel: 38, priceXu: 500000, priceGems: 500, speed: 16, energy: "petrol", rangeM: 7250, soldAt: ANH_KHOA },
-  supercar: { kind: "car", tier: "premium", name: "Siêu xe", unlockLevel: 40, priceXu: 700000, priceGems: 700, speed: 16.5, energy: "petrol", rangeM: 7500, soldAt: ANH_KHOA },
-  supercar_ev: { kind: "car", tier: "premium", name: "Ô tô điện cao cấp", unlockLevel: 40, priceXu: 700000, priceGems: 700, speed: 16.5, energy: "electric", rangeM: 3500, chargeSeconds: 180, soldAt: ANH_KHOA },
-  coupe: { kind: "car", tier: "premium", name: "Coupe bạc", unlockLevel: 43, priceXu: 1000000, priceGems: 1000, speed: 16.5, energy: "petrol", rangeM: 7800, soldAt: ANH_KHOA },
+  sport: { kind: "car", tier: "premium", name: "Xe thể thao", unlockLevel: 38, priceXu: 500000, priceGems: 500, speed: 17.5, energy: "petrol", rangeM: 7250, soldAt: ANH_KHOA },
+  supercar: { kind: "car", tier: "premium", name: "Siêu xe", unlockLevel: 40, priceXu: 700000, priceGems: 700, speed: 19.4, energy: "petrol", rangeM: 7500, soldAt: ANH_KHOA },
+  supercar_ev: { kind: "car", tier: "premium", name: "Ô tô điện cao cấp", unlockLevel: 40, priceXu: 700000, priceGems: 700, speed: 19.4, energy: "electric", rangeM: 5300, chargeSeconds: 180, soldAt: ANH_KHOA },
+  coupe: { kind: "car", tier: "premium", name: "Coupe bạc", unlockLevel: 43, priceXu: 1000000, priceGems: 1000, speed: 18, energy: "petrol", rangeM: 7800, soldAt: ANH_KHOA },
   // Huyền thoại: chỉ mua bằng Xu, không bán Kim cương
-  classic: { kind: "car", tier: "legend", name: "Xe cổ 1936", unlockLevel: 45, priceXu: 2000000, priceGems: null, speed: 16.67, energy: "petrol", rangeM: 8000, soldAt: ANH_KHOA },
+  classic: { kind: "car", tier: "legend", name: "Xe cổ 1936", unlockLevel: 45, priceXu: 2000000, priceGems: null, speed: 17, energy: "petrol", rangeM: 8000, soldAt: ANH_KHOA },
 };
 
 /** Danh mục trưng bày theo mẫu xe, độc lập với giá và hạng kinh tế do Admin chỉnh. */

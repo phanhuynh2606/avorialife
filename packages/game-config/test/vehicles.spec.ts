@@ -44,10 +44,22 @@ describe("Config xe (16 mẫu, Admin chỉnh số)", () => {
     expect(parseStoredConfigPayload("vehicles", { ...old, fullsize_suv: custom }).fullsize_suv).toEqual(custom);
   });
 
-  it("xe đắt có tốc độ và tầm theo cùng nguồn năng lượng bằng hoặc cao hơn", () => {
+  it("siêu xe nhanh nhất; ô tô và xe máy nằm trong dải tốc độ đã chốt", () => {
+    const fleet = Object.values(VEHICLES);
+    const cars = fleet.filter(v => v.kind === "car").map(v => v.speed);
+    const motorbikes = fleet.filter(v => v.kind === "ebike" || v.kind === "motorbike").map(v => v.speed);
+    expect(Math.min(...cars)).toBe(14);
+    expect(Math.max(...cars)).toBe(19.4);
+    expect(fleet.filter(v => v.speed === 19.4).map(v => v.name)).toEqual([
+      VEHICLES.supercar!.name, VEHICLES.supercar_ev!.name,
+    ]);
+    expect(Math.min(...motorbikes)).toBe(11);
+    expect(Math.max(...motorbikes)).toBe(13);
+  });
+
+  it("xe đắt có tầm bằng hoặc xa hơn trong cùng nhóm năng lượng", () => {
     const fleet = Object.values(VEHICLES).sort((a, b) => a.priceXu - b.priceXu);
-    expect(fleet.map(v => v.speed)).toEqual([...fleet.map(v => v.speed)].sort((a, b) => a - b));
-    for (const [energy, min, max] of [["electric", 3000, 3500], ["petrol", 5000, 8000]] as const) {
+    for (const [energy, min, max] of [["electric", 3000, 5300], ["petrol", 5000, 8000]] as const) {
       const ranges = fleet.filter(v => v.energy === energy).map(v => v.rangeM);
       expect(ranges).toEqual([...ranges].sort((a, b) => a - b));
       expect(ranges[0]).toBe(min);
