@@ -1,4 +1,6 @@
 export const FIELD_LABELS: Record<string, string> = {
+  trophies: "Hạng cỡ cá",
+  minSizeRatio: "Mốc cân nặng tối thiểu (0–1)",
   // Danh mục và vận hành
   catalog: "Danh mục",
   CHICKEN: "Gà",

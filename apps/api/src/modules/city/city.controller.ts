@@ -5,6 +5,8 @@ import {
   CityNpcTalkRequestSchema,
   CityRestStartRequest,
   CityRestStartRequestSchema,
+  FishingHookRequest,
+  FishingHookRequestSchema,
   FishingReelRequest,
   FishingReelRequestSchema,
   MoleFinishRequest,
@@ -79,7 +81,20 @@ export class CityController {
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(FishingReelRequestSchema)) body: FishingReelRequest,
   ) {
-    return this.fishing.reel(user.playerId, body.castId);
+    return this.fishing.reel(user.playerId, body);
+  }
+
+  @Post(ApiRoutes.CITY.FISHING_HOOK)
+  public async hook(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(FishingHookRequestSchema)) body: FishingHookRequest,
+  ) {
+    return this.fishing.hook(user.playerId, body.castId);
+  }
+
+  @Get(ApiRoutes.CITY.FISHING_LOG)
+  public async fishingLog(@CurrentUser() user: JwtPayload) {
+    return this.fishing.log(user.playerId);
   }
 
   @Post(ApiRoutes.CITY.MOLE_START)

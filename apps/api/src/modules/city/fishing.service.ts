@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { FISHING_CONFIG as F, rollCast } from "@avoria/game-config";
+import { FISHING_CONFIG as F, FISHING_FIGHT, fishTrophy, rollCast, simulateFishingFight, type CastResult } from "@avoria/game-config";
+import { FISHING_RESULT as RESULT, type FishingCastResponse, type FishingHookResponse, type FishingLogResponse, type FishingReelRequest, type FishingReelResponse } from "@avoria/contracts";
 import { withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
@@ -14,15 +15,17 @@ import { gainServiceAffinity } from "../../common/affinity";
 import { recordCollection } from "../retention/retention.service";
 
 type Tx = Prisma.TransactionClient;
-interface Cast { castId: string; biteAt: number; hour: number }
+interface Cast {
+  castId: string;
+  biteAt: number;
+  fish: (NonNullable<CastResult["fish"]> & { trophy: string }) | null;
+}
 const key = (playerId: string) => `fishing:${playerId}`;
+const hookKey = (playerId: string, castId: string) => `fishing-hook:${playerId}:${castId}`;
 const FISHING_POIS = [F.poi, F.eastPoi] as const;
 const hourVN = (now: Date) => (now.getUTCHours() + 7) % 24;
+const FISHING_SPECIES = [...F.common, ...F.rare, F.rareDefault];
 
-/**
- * Câu cá (PD-12): quăng trừ Thể lực + 1 mồi, server giữ giờ cắn trong Redis; kéo đúng cửa sổ thì cá vào túi.
- * ponytail: REST thay cho fishing:* qua realtime — server vẫn tự giữ giờ cắn, chuyển sang socket khi cần chống bot kéo tự động.
- */
 @Injectable()
 export class FishingService {
   constructor(
@@ -47,66 +50,111 @@ export class FishingService {
   }
 
   /** Quăng câu: trừ Thể lực + 1 mồi, trả giờ cắn. Lượt cũ chưa kéo thì bị thay. */
-  public async cast(playerId: string, now = new Date()) {
+  public async cast(playerId: string, now = new Date()): Promise<FishingCastResponse> {
     await assertNearPoi(this.redis, playerId, FISHING_POIS, { outdoorsOnly: true });
-    const energy = (await this.config.get("energy")).data;
+    const [{ data: energy }, { data: fishing }] = await Promise.all([
+      this.config.get("energy"),
+      this.config.get("fishing"),
+    ]);
     const castId = randomUUID();
-    const left = await this.prisma.$transaction(async (tx: Tx) => {
-      await this.requireLevel(tx, playerId);
+    const { bait, level } = await this.prisma.$transaction(async (tx: Tx) => {
+      const { level } = await this.requireLevel(tx, playerId);
       if ((await countInventoryItem(tx, playerId, F.bait.code)) < 1)
         throw new BadRequestException({ code: "NO_BAIT", message: "Hết mồi rồi, mua thêm mồi giun nhé" });
       await removeInventoryItem(tx, playerId, F.bait.code, 1);
       await changeEnergy(tx, playerId, -F.energyCost, energy, now);
-      return countInventoryItem(tx, playerId, F.bait.code);
+      return { bait: await countInventoryItem(tx, playerId, F.bait.code), level };
     });
     // Giờ chờ chỉ bắt đầu sau khi đã trừ mồi và Thể lực thành công.
     const castAt = new Date();
-    const hour = hourVN(castAt);
-    const { biteMs } = rollCast(castId, hour, F, F.unlockLevel);
-    const cast: Cast = { castId, biteAt: +castAt + biteMs, hour };
-    const ttl = Math.ceil((biteMs + F.reelWindowMs + F.latencyGraceMs) / 1000) + 5;
+    // Mã gửi cho client không dùng làm seed rút cá.
+    const { biteMs, fish } = rollCast(randomUUID(), hourVN(castAt), F, level);
+    const cast: Cast = { castId, biteAt: +castAt + biteMs, fish: fish && { ...fish, trophy: fishTrophy(fish, fishing).name } };
+    const ttl = Math.ceil((biteMs + F.reelWindowMs + F.fight.durationMs + 2 * F.latencyGraceMs) / 1000) + 5;
     await this.redis.set(key(playerId), JSON.stringify(cast), ttl);
     const replyAt = Date.now();
     return {
       castId,
       biteInMs: Math.max(0, cast.biteAt - replyAt),
       reelWindowMs: Math.max(0, cast.biteAt + F.reelWindowMs - Math.max(cast.biteAt, replyAt)),
-      bait: left,
+      bait,
     };
   }
 
-  /** Kéo cần: trong [biteAt, biteAt + cửa sổ + bù trễ] thì nhận cá; sớm/muộn thì mất lượt. */
-  public async reel(playerId: string, castId: string, now = new Date()) {
-    // rời chỗ câu thì lượt này mất (cast hết hạn theo TTL)
+  public async hook(playerId: string, castId: string, now = new Date()): Promise<FishingHookResponse> {
     await assertNearPoi(this.redis, playerId, FISHING_POIS, { outdoorsOnly: true });
-    return withIdempotency(this.redis, "fishing-reel", playerId, castId, async () => {
-      const raw = await this.redis.get(key(playerId));
-      const cast = raw ? (JSON.parse(raw) as Cast | null) : null;
-      if (!raw || !cast || cast.castId !== castId)
-        throw new BadRequestException({ code: "NO_CAST", message: "Chưa quăng câu hoặc lượt đã hết" });
-      const result = await this.resolveReel(playerId, cast, now);
+    return withIdempotency(this.redis, "fishing-hook", playerId, castId, async (): Promise<FishingHookResponse> => {
+      const { cast, raw } = await this.requireCast(playerId, castId);
+      if (+now >= cast.biteAt && +now <= cast.biteAt + F.reelWindowMs + F.latencyGraceMs) {
+        const ttl = Math.ceil((F.fight.durationMs + F.latencyGraceMs) / 1000) + 5;
+        await this.redis.set(hookKey(playerId, castId), String(+now), ttl);
+        return { result: RESULT.HOOKED };
+      }
+      await this.redis.replaceCacheValue(key(playerId), raw, "null", 1).catch(() => undefined);
+      return { result: +now < cast.biteAt ? RESULT.EARLY : RESULT.LATE };
+    });
+  }
+
+  public async reel(playerId: string, body: FishingReelRequest, now = new Date()): Promise<FishingReelResponse> {
+    await assertNearPoi(this.redis, playerId, FISHING_POIS, { outdoorsOnly: true });
+    return withIdempotency(this.redis, "fishing-reel", playerId, body.castId, async (): Promise<FishingReelResponse> => {
+      const { cast, raw } = await this.requireCast(playerId, body.castId);
+      const hookedAt = await this.redis.get(hookKey(playerId, body.castId));
+      if (!hookedAt) throw new BadRequestException("Chưa giật cần khi cá cắn");
+
+      const realElapsed = +now - Number(hookedAt);
+      const { elapsedMs, switchesMs } = body;
+      if (realElapsed > F.fight.durationMs + F.latencyGraceMs) return { result: RESULT.ESCAPED };
+      if (elapsedMs > F.fight.durationMs || Math.abs(realElapsed - elapsedMs) > F.latencyGraceMs)
+        throw new BadRequestException("Thời gian giằng co không hợp lệ");
+
+      const { status } = simulateFishingFight(elapsedMs, switchesMs);
+      if (status === FISHING_FIGHT.ACTIVE) throw new BadRequestException("Lượt giằng co chưa kết thúc");
+      const result = status === FISHING_FIGHT.LANDED
+        ? await this.rewardCatch(playerId, cast.fish, now)
+        : { result: status === FISHING_FIGHT.SNAPPED ? RESULT.SNAPPED : RESULT.ESCAPED };
       // Chỉ kết thúc lượt đã kéo. Nếu Redis lỗi sau commit, để key tự hết hạn và giữ biên nhận.
       await this.redis.replaceCacheValue(key(playerId), raw, "null", 1).catch(() => undefined);
       return result;
     });
   }
 
-  private async resolveReel(playerId: string, cast: Cast, now: Date) {
-    const t = now.getTime();
-    if (t < cast.biteAt) return { result: "early" as const };
-    if (t > cast.biteAt + F.reelWindowMs + F.latencyGraceMs) return { result: "late" as const };
+  public async log(playerId: string): Promise<FishingLogResponse> {
+    const rows = await this.prisma.collectionEntry.findMany({
+      where: { playerId, itemCode: { in: FISHING_SPECIES.map(({ code }) => code) } },
+      select: { itemCode: true, bestFishWeightGrams: true },
+    });
+    const records = new Map(rows.map((row) => [row.itemCode, row]));
+    return FISHING_SPECIES.flatMap(({ code, name }) => {
+      const row = records.get(code);
+      return row ? [{ code, name, bestWeightKg: row.bestFishWeightGrams === null ? null : row.bestFishWeightGrams / 1000 }] : [];
+    });
+  }
 
+  private async requireCast(playerId: string, castId: string) {
+    const raw = await this.redis.get(key(playerId));
+    const cast = raw ? (JSON.parse(raw) as Cast | null) : null;
+    if (!raw || !cast || cast.castId !== castId || cast.fish === undefined)
+      throw new BadRequestException({ code: "NO_CAST", message: "Chưa quăng câu hoặc lượt đã hết" });
+    return { cast, raw };
+  }
+
+  private async rewardCatch(playerId: string, fish: Cast["fish"], now: Date): Promise<FishingReelResponse> {
+    if (!fish) return { result: RESULT.JUNK };
     const [inv, energy] = await Promise.all([this.config.get("inventory"), this.config.get("energy")]);
     return withAnalyticsTransaction(this.prisma, async (tx: Tx) => {
-      const { level } = await this.requireLevel(tx, playerId);
-      const { fish } = rollCast(cast.castId, cast.hour, F, level);
-      if (!fish) return { result: "junk" as const };
+      await this.requireLevel(tx, playerId);
       await addInventoryItem(tx, playerId, { code: fish.code, name: fish.name, type: "MATERIAL", sellPriceGold: fish.sellXu, isTradeable: !fish.rare }, 1, inv.data);
       const { player, xp } = await grantXp(tx, playerId, fish.xp, energy.data.needs);
       await this.quest.track(playerId, "fish_catch", 1, fish.code, tx, now);
       await recordCollection(tx, playerId, fish.code, 1);
+      const grams = Math.round(fish.weightKg * 1000);
+      await tx.collectionEntry.updateMany({
+        where: { playerId, itemCode: fish.code, OR: [{ bestFishWeightGrams: null }, { bestFishWeightGrams: { lt: grams } }] },
+        data: { bestFishWeightGrams: grams },
+      });
       await gainServiceAffinity(tx, playerId, "npc_ong_nam", now);
-      return { result: "catch" as const, fish: { code: fish.code, name: fish.name, weightKg: fish.weightKg, rare: fish.rare }, xpGained: xp, newLevel: player.level };
+      return { result: RESULT.CATCH, fish: { code: fish.code, name: fish.name, weightKg: fish.weightKg, rare: fish.rare, trophy: fish.trophy }, xpGained: xp, newLevel: player.level };
     });
   }
 

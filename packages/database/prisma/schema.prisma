@@ -1408,11 +1408,12 @@ model LoginReward {
 
 // Sổ sưu tập: lần đầu có được + số lượng đã thu
 model CollectionEntry {
-  playerId String   @map("player_id")
-  player   Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  itemCode String   @map("item_code")
-  firstAt  DateTime @default(now()) @map("first_at")
-  count    Int      @default(0)
+  playerId            String   @map("player_id")
+  player              Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  itemCode            String   @map("item_code")
+  firstAt             DateTime @default(now()) @map("first_at")
+  count               Int      @default(0)
+  bestFishWeightGrams Int?     @map("best_fish_weight_grams")
 
   @@id([playerId, itemCode])
   @@map("collection_entries")

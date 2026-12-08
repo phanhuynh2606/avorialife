@@ -448,7 +448,8 @@ export default function GuidePage() {
                     {FISHING_CONFIG.bait.name} giá{" "}
                     {FISHING_CONFIG.bait.packPriceXu} Xu. Bấm{" "}
                     <strong>Quăng câu</strong>, chờ phao giật rồi bấm ngay{" "}
-                    <strong>Kéo</strong>. Mỗi lần quăng tốn mồi và{" "}
+                    <strong>Giật cần</strong>. Giữ nút kéo để đưa cá vào bờ, nhả khi dây đỏ rồi kéo tiếp khi dây chùng.
+                    Mỗi lần quăng tốn mồi và{" "}
                     {FISHING_CONFIG.energyCost} Thể lực.
                   </p>
                   <p>
@@ -459,6 +460,7 @@ export default function GuidePage() {
                       {COOKING_CONFIG.recipes.dish_sour_fish_soup.name}
                     </strong>{" "}
                     để ăn hồi Thể lực. Cá hiếm xuất hiện từ cấp {FISHING_CONFIG.rareUnlockLevel} và dùng để sưu tầm.
+                    Khi bắt được cá, thẻ kết quả hiện cân nặng và hạng cỡ theo loài. Sổ Cá ghi các loài đã câu và cân nặng lớn nhất của từng loài.
                   </p>
                 </li>
               )}

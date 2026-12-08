@@ -1,5 +1,7 @@
+import { z } from "zod";
+
 // =============================================================
-// Câu cá (PD-12, ADR-039): server quyết định cá + giờ cắn bằng hash(castId) nên thử lại không đổi kết quả
+// Câu cá (PD-12, ADR-039): máy chủ rút cá và giờ cắn từ seed riêng cho từng lượt.
 // =============================================================
 
 export interface FishDef {
@@ -23,6 +25,7 @@ export const FISHING_CONFIG = {
   reelWindowMs: 1_500,
   // bù độ trễ mạng cho lượt kéo
   latencyGraceMs: 400,
+  fight: { durationMs: 10_000, initialTension: 0.15, redTension: 0.7, pullPerSecond: 0.28, strainPerSecond: 0.52, relaxPerSecond: 0.95 },
   junkChance: 0.08,
   common: [
     { code: "fish_ro_dong", name: "Cá Rô Đồng", chance: 0.45, sellXu: 25, xp: 15, kg: [0.1, 0.4] },
@@ -39,6 +42,61 @@ export const FISHING_CONFIG = {
   rareDefault: { code: "fish_loc_bong", name: "Cá Lóc Bông", sellXu: 150, kg: [1, 3] },
 };
 export type FishingConfig = typeof FISHING_CONFIG;
+
+export const FishingPublishedSchema = z.object({
+  trophies: z.array(z.object({
+    name: z.string().trim().min(1).max(40),
+    minSizeRatio: z.number().min(0).max(1),
+  }).strict()).min(1).max(10).refine(
+    (ranks) => ranks[0]?.minSizeRatio === 0 &&
+      ranks.every((rank, i) => i === 0 || rank.minSizeRatio > ranks[i - 1]!.minSizeRatio),
+    "Hạng đầu phải bắt đầu ở 0 và các mốc sau phải tăng dần",
+  ),
+}).strict();
+
+export const FISHING_PUBLISHED = {
+  trophies: [
+    { name: "Cỡ thường", minSizeRatio: 0 },
+    { name: "Cỡ lớn", minSizeRatio: 0.5 },
+    { name: "Cúp (Trophy)", minSizeRatio: 0.85 },
+  ],
+} satisfies z.infer<typeof FishingPublishedSchema>;
+
+export function fishTrophy(fish: { kg: [number, number]; weightKg: number }, config: z.infer<typeof FishingPublishedSchema>) {
+  const [min, max] = fish.kg;
+  const ratio = max > min ? (fish.weightKg - min) / (max - min) : 0;
+  return config.trophies.filter((rank) => ratio + Number.EPSILON >= rank.minSizeRatio).at(-1)!;
+}
+
+export const FISHING_FIGHT = { ACTIVE: "active", LANDED: "landed", SNAPPED: "snapped", EXPIRED: "expired" } as const;
+
+/** Tính lại giằng co từ các mốc đổi giữa nhả và giữ, bắt đầu ở trạng thái nhả. */
+export function simulateFishingFight(elapsedMs: number, switchesMs: readonly number[]) {
+  const fight = FISHING_CONFIG.fight;
+  const end = Math.min(elapsedMs, fight.durationMs);
+  let tension = fight.initialTension;
+  let progress = 0;
+  let held = false;
+  let previous = 0;
+  for (const next of [...switchesMs, end]) {
+    const seconds = (next - previous) / 1000;
+    if (held) {
+      const untilSnap = (1 - tension) / fight.strainPerSecond;
+      const untilLand = (1 - progress) / fight.pullPerSecond;
+      if (untilSnap <= seconds && untilSnap <= untilLand)
+        return { tension: 1, progress: progress + untilSnap * fight.pullPerSecond, status: FISHING_FIGHT.SNAPPED };
+      if (untilLand <= seconds)
+        return { tension: tension + untilLand * fight.strainPerSecond, progress: 1, status: FISHING_FIGHT.LANDED };
+      tension += seconds * fight.strainPerSecond;
+      progress += seconds * fight.pullPerSecond;
+    } else {
+      tension = Math.max(0, tension - seconds * fight.relaxPerSecond);
+    }
+    previous = next;
+    held = !held;
+  }
+  return { tension, progress, status: end === fight.durationMs ? FISHING_FIGHT.EXPIRED : FISHING_FIGHT.ACTIVE };
+}
 
 /** Mã cá thường: dùng làm nguyên liệu "Cá tươi" ở bếp (PD-11). */
 export const COMMON_FISH_CODES = FISHING_CONFIG.common.map((f) => f.code);
@@ -62,8 +120,8 @@ export interface CastResult {
 }
 
 /** Kết quả 1 lần quăng câu: giờ cắn + cá (theo giờ VN lúc quăng). */
-export function rollCast(castId: string, hourVN: number, cfg: FishingConfig, level: number): CastResult {
-  const r = rng(castId);
+export function rollCast(seed: string, hourVN: number, cfg: FishingConfig, level: number): CastResult {
+  const r = rng(seed);
   const biteMs = Math.round(cfg.biteMinMs + r() * (cfg.biteMaxMs - cfg.biteMinMs));
   let roll = r();
   const weigh = (kg: readonly number[]) => Math.round((kg[0]! + r() * (kg[1]! - kg[0]!)) * 100) / 100;

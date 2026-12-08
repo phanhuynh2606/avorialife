@@ -25,6 +25,7 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
   events: "Sự kiện",
   shipper: "Giao hàng Shipper",
   jobs: "Việc làm thêm ngoài phố",
+  fishing: "Câu cá",
   weather: "Thời tiết và mùa vụ",
   marriage: "Kết hôn và farm chung",
   guild: "Hợp Tác Xã",
@@ -32,6 +33,8 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
 };
 
 const FIELD_LABELS: Readonly<Record<string, string>> = {
+  trophies: "Hạng cỡ cá",
+  minSizeRatio: "Mốc tối thiểu theo khoảng cân nặng (0–1)",
   cleanupBagsByShift: "Số túi rác theo ca",
   cleanupMapHints: "Số túi gần nhất trên bản đồ",
   paperDeadline: "Hạn giờ phát báo",

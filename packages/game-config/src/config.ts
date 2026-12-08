@@ -15,6 +15,7 @@ import { LIVESTOCK_CONFIG } from "./livestock";
 import { COOKING_CONFIG } from "./cooking";
 import { ShipperSchema } from "./shipper";
 import { JobsConfigSchema } from "./jobs";
+import { FishingPublishedSchema } from "./fishing";
 import { VEHICLES, VEHICLE_KINDS } from "./world";
 import {
   QUEST_EVENTS,
@@ -700,6 +701,7 @@ export const CONFIG_SCHEMAS = {
   orders: OrdersSchema,
   shipper: ShipperSchema,
   jobs: JobsConfigSchema,
+  fishing: FishingPublishedSchema,
   mail: MailSchema,
   social: SocialSchema,
   marriage: MarriageConfigSchema,
