@@ -1,5 +1,6 @@
 "use client";
 
+import { REFERRAL_QUERY_PARAM, ReferralCodeSchema } from "@avoria/contracts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
@@ -47,11 +48,17 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [check, setCheck] = useState<Check>({ state: "idle", text: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const nameRulesOk = NAME_RULES.every((r) => r.ok(displayName));
+  const referral = referralCode.trim() ? ReferralCodeSchema.safeParse(referralCode) : null;
+
+  useEffect(() => {
+    setReferralCode(new URLSearchParams(window.location.search).get(REFERRAL_QUERY_PARAM) ?? "");
+  }, []);
 
   // Tên nhân vật là duy nhất: kiểm tra trùng ngay khi gõ: chờ người chơi ngừng gõ 400 ms, bỏ kết quả cũ nếu tên đã đổi
   useEffect(() => {
@@ -85,6 +92,7 @@ export default function RegisterPage() {
     EMAIL_OK(email) &&
     nameRulesOk &&
     check.state !== "bad" &&
+    referral?.success !== false &&
     PASSWORD_RULES.every((r) => r.ok(password));
 
   const submit = async (ev: React.FormEvent) => {
@@ -96,6 +104,7 @@ export default function RegisterPage() {
         email: email.trim(),
         displayName: displayName.trim(),
         password,
+        referralCode: referral?.success ? referral.data : undefined,
       });
       router.replace("/create");
     } catch (e) {
@@ -165,6 +174,21 @@ export default function RegisterPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
           <Rules rules={PASSWORD_RULES} value={password} />
+        </div>
+
+        <div className="field">
+          <label htmlFor="referral-code">Mã mời (không bắt buộc)</label>
+          <input
+            id="referral-code"
+            autoCapitalize="none"
+            value={referralCode}
+            onChange={(e) => setReferralCode(e.target.value)}
+            aria-invalid={referral?.success === false}
+            aria-describedby="referral-code-hint"
+          />
+          {referral?.success === false && (
+            <span id="referral-code-hint" className="hint" data-tone="bad">Mã mời không hợp lệ.</span>
+          )}
         </div>
 
         {error && (

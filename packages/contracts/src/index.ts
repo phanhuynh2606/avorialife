@@ -160,6 +160,7 @@ export const ApiRoutes = {
   PETS: "v1/pets",
   SOCIAL: {
     FRIENDS: "v1/friends",
+    REFERRALS: "v1/referrals",
     FARMS: "v1/farms",
     BLOCKS: "v1/blocks",
     GIFTS: "v1/gifts",
@@ -208,6 +209,14 @@ export const ApiRoutes = {
 // =============================================================
 // 1. Auth DTOs (Register, Login, Token Response)
 // =============================================================
+export const REFERRAL_QUERY_PARAM = "ref";
+export const ReferralCodeSchema = z
+  .string()
+  .trim()
+  .min(3, "Mã mời không hợp lệ")
+  .max(24, "Mã mời không hợp lệ")
+  .regex(/^[a-zA-Z0-9_]+$/, "Mã mời không hợp lệ");
+
 export const RegisterRequestSchema = z.object({
   email: z.string().email("Email không hợp lệ").max(255),
   password: z
@@ -219,9 +228,26 @@ export const RegisterRequestSchema = z.object({
     .trim()
     .min(3, "Tên nhân vật cần ít nhất 3 ký tự")
     .max(16, "Tên nhân vật tối đa 16 ký tự"),
-  // ID công khai (username) do máy chủ tự sinh từ tên nhân vật, người chơi thấy sau khi đăng ký
+  referralCode: ReferralCodeSchema.optional(),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export interface ReferralOverview {
+  code: string;
+  reward: {
+    targetLevel: number;
+    amount: number;
+    currencyLabel: string;
+    dailyLimit: number;
+    claimedToday: number;
+  } | null;
+  invitees: {
+    id: string;
+    displayName: string;
+    level: number;
+    claimed: boolean;
+  }[];
+}
 
 export const ChangePasswordRequestSchema = z.object({
   currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại"),

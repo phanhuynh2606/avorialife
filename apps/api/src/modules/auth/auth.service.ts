@@ -10,7 +10,11 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { PrismaClient } from "@avoria/database";
-import { RegisterPlayerUseCase, ConflictError } from "@avoria/domain";
+import {
+  RegisterPlayerUseCase,
+  ConflictError,
+  InvalidReferralCodeError,
+} from "@avoria/domain";
 import {
   ANALYTICS_EVENT,
   ChangePasswordRequest,
@@ -89,6 +93,9 @@ export class AuthService {
         home: onboarded.home,
       };
     } catch (error) {
+      if (error instanceof InvalidReferralCodeError) {
+        throw new BadRequestException(error.message);
+      }
       if (error instanceof ConflictError) {
         throw new ConflictException(error.message);
       }

@@ -57,6 +57,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `loading-tips.ts` chọn nội dung màn tải từ nhiệm vụ đang làm, nơi đến, mốc mở khóa và chuyện phố Hoa Sữa.
 - `marriage.ts`: cấu hình mở khóa, nhẫn, tiến độ thân thiết, phúc lợi và thưởng đôi. Domain `marriage` dùng quy trình validate, publish và rollback trong Admin Config.
 - `guild.ts`: domain `guild` theo ADR-026 cho phí lập/góp HTX, cấp và phúc lợi, giống thần thoại, chia thưởng và phần thưởng BXH. Vụ HTX dùng version lúc gieo, thưởng BXH dùng version đầu kỳ.
+- `referral.ts`: domain `referral` theo ADR-026 cho mốc cấp, tiền thưởng và trần lượt mời nhận mỗi ngày. Admin quản lý bản Published.
 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
@@ -196,6 +197,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với Crab và hiển thị chặng ngoài phố.
 
 `MarriagePanel.tsx` nằm trong tab Kết Hôn của `FriendsPanel`. Icon nhẫn và trái tim nằm tại `apps/web/public/icons/marriage/`.
+
+`ReferralPanel.tsx` nằm trong tab Mời bạn của `FriendsPanel`. Auth lưu quan hệ khi đăng ký. `social/referral.service.ts` đọc tiến độ và ghi thưởng qua sổ cái.
 
 ### `apps/admin` — bảng quản trị nội bộ
 `src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.

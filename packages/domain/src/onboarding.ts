@@ -80,6 +80,7 @@ export interface OnboardedPlayerResult {
 // Domain Repository Port (Dependency Inversion Boundary)
 // =============================================================
 export interface CreatePlayerData {
+  referralCode?: string;
   account: {
     email: string;
     passwordHash: string;
@@ -131,6 +132,12 @@ export interface PasswordHasher {
 // =============================================================
 export interface RegisterPlayerCommand {
   request: RegisterRequest;
+}
+
+export class InvalidReferralCodeError extends DomainError {
+  constructor() {
+    super("Mã mời không hợp lệ hoặc đã hết hiệu lực.", "INVALID_REFERRAL_CODE");
+  }
 }
 
 export class ConflictError extends DomainError {
@@ -193,6 +200,9 @@ export class RegisterPlayerUseCase {
 
     // 4. Chuẩn bị thông số khởi tạo theo quy chuẩn MVP Avoria Life
     const createPayload: CreatePlayerData = {
+      ...(command.request.referralCode
+        ? { referralCode: command.request.referralCode }
+        : {}),
       account: {
         email: normalizedEmail,
         passwordHash,

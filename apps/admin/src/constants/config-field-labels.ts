@@ -1,4 +1,8 @@
 export const FIELD_LABELS: Record<string, string> = {
+  targetLevel: "Cấp bạn được mời cần đạt",
+  rewardCurrency: "Đơn vị thưởng (GOLD / GEMS)",
+  rewardAmount: "Mức thưởng mỗi lượt",
+  dailyClaimLimit: "Số lượt nhận tối đa mỗi ngày",
   // Danh mục và vận hành
   catalog: "Danh mục",
   CHICKEN: "Gà",

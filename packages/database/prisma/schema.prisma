@@ -111,6 +111,8 @@ model Player {
   giftRedemptions    GiftCodeRedemption[]
   friendsA           Friendship[]         @relation("FriendA")
   friendsB           Friendship[]         @relation("FriendB")
+  referralsSent      PlayerReferral[]     @relation("ReferralInviter")
+  referralReceived   PlayerReferral?      @relation("ReferralInvitee")
   blocking           PlayerBlock[]        @relation("Blocker")
   blockedBy          PlayerBlock[]        @relation("Blocked")
   farmVisitsOwned    FarmInteraction[]    @relation("FarmOwner")
@@ -216,6 +218,17 @@ model Wallet {
   @@map("wallets")
 }
 
+model PlayerReferral {
+  inviteeId   String    @id @map("invitee_id")
+  inviterId   String    @map("inviter_id")
+  rewardedAt  DateTime? @map("rewarded_at")
+  invitee     Player    @relation("ReferralInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+  inviter     Player    @relation("ReferralInviter", fields: [inviterId], references: [id], onDelete: Cascade)
+
+  @@index([inviterId, rewardedAt])
+  @@map("player_referrals")
+}
+
 // Sổ cái append-only (ADR-024): mọi thay đổi Xu/Gem đi qua applyLedger; wallets là số dư cache.
 enum LedgerReason {
   MARRIAGE_FEE
@@ -270,6 +283,7 @@ enum LedgerReason {
   GUILD_CREATE
   GUILD_DONATE
   GUILD_REWARD
+  REFERRAL_REWARD
 }
 
 enum Currency {

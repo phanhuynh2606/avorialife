@@ -98,6 +98,7 @@ export type ConfigDomain =
   | "orders"
   | "retention"
   | "social"
+  | "referral"
   | "market"
   | "trees"
   | "steal"

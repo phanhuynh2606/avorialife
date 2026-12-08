@@ -4,9 +4,11 @@ import {
   Delete,
   Get,
   Headers,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -29,6 +31,7 @@ import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { requireIdempotencyKey } from "../../common/idempotency";
 import { SocialService } from "./social.service";
 import { StealService } from "./steal.service";
+import { ReferralService } from "./referral.service";
 
 // Bạn bè, chặn, thăm/giúp/thả tim vườn, tặng quà (PD-28). Thả tim/giúp idempotent theo giới hạn ngày nên không cần Idempotency-Key
 @Controller()
@@ -37,11 +40,26 @@ export class SocialController {
   constructor(
     private readonly social: SocialService,
     private readonly stealing: StealService,
+    private readonly referrals: ReferralService,
   ) {}
 
   @Get(ApiRoutes.SOCIAL.FRIENDS)
   public async friends(@CurrentUser() u: JwtPayload) {
     return this.social.friends(u.playerId);
+  }
+
+  @Get(ApiRoutes.SOCIAL.REFERRALS)
+  public referralOverview(@CurrentUser() u: JwtPayload) {
+    return this.referrals.overview(u.playerId);
+  }
+
+  @Put(`${ApiRoutes.SOCIAL.REFERRALS}/:id/claim`)
+  @HttpCode(204)
+  public claimReferral(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.referrals.claim(u.playerId, id);
   }
 
   @Post(`${ApiRoutes.SOCIAL.FRIENDS}/request`)

@@ -6,6 +6,7 @@ import { SHIPPER_INCIDENT, SHIPPER_NO_SHOW_CALLS } from "./shipper-incidents";
 import { SHIPPER_QUALIFYING_STARS, SHIPPER_TIER_STYLES, SHIPPER_WEEKLY_PLACES } from "./shipper-progression";
 import { SEASON_NAMES, WEATHER_NAMES } from "./weather";
 import { JOBS_CONFIG, cleanupBagsForShift } from "./jobs";
+import { REFERRAL_CURRENCY_LABEL } from "./referral";
 
 /** Mọi ConfigDomain phải được phân loại rõ: hiển thị ở bảng Cẩm Nang ("wiki") hay cấu hình vận hành/động ("internal"). */
 export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
@@ -32,6 +33,7 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
   quest: "internal",
   mail: "internal",
   social: "internal",
+  referral: "wiki",
   retention: "internal",
   steal: "internal",
   market: "internal",
@@ -89,6 +91,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
     marriage,
     minigame,
     pets,
+    referral,
     shipper,
     shop,
     trees,
@@ -134,6 +137,21 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       : [];
   });
   const tables: GuideTableData[] = [
+    {
+      id: "moi-ban",
+      label: "Mời bạn",
+      columns: ["Mục", "Quy định"],
+      rows: [
+        ["Đăng ký", "Dùng liên kết hoặc nhập mã mời khi tạo tài khoản."],
+        ...(referral.enabled
+          ? [
+              ["Cấp cần đạt", referral.targetLevel],
+              ["Thưởng mỗi lượt", `${number.format(referral.rewardAmount)} ${REFERRAL_CURRENCY_LABEL[referral.rewardCurrency]}`],
+              ["Lượt nhận mỗi ngày (giờ Việt Nam)", referral.dailyClaimLimit],
+            ]
+          : [["Phần thưởng", "Chưa mở"]]),
+      ],
+    },
     {
       id: "jobs",
       label: "Việc làm thêm ngoài phố",

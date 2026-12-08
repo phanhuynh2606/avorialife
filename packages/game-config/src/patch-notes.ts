@@ -16,6 +16,7 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
   quest: "Nhiệm vụ",
   mail: "Hộp thư",
   social: "Bạn bè",
+  referral: "Mời bạn",
   retention: "Điểm danh",
   steal: "Vặt trộm và chó canh",
   market: "Chợ Trời",
@@ -32,6 +33,10 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
 };
 
 const FIELD_LABELS: Readonly<Record<string, string>> = {
+  targetLevel: "Cấp bạn được mời cần đạt",
+  rewardCurrency: "Đơn vị thưởng mời bạn",
+  rewardAmount: "Mức thưởng mời bạn",
+  dailyClaimLimit: "Số lượt nhận thưởng tối đa mỗi ngày",
   cleanupBagsByShift: "Số túi rác theo ca",
   cleanupMapHints: "Số túi gần nhất trên bản đồ",
   paperDeadline: "Hạn giờ phát báo",

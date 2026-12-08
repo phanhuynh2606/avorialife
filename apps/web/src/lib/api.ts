@@ -1,5 +1,5 @@
 // Gọi API người chơi (ADR-043): access token chỉ giữ trong bộ nhớ, refresh token nằm trong cookie httpOnly do API đặt.
-import { ApiRoutes, type ChangePasswordRequest } from "@avoria/contracts";
+import { ApiRoutes, type ChangePasswordRequest, type RegisterRequest } from "@avoria/contracts";
 
 const CHANGE_PASSWORD_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.CHANGE_PASSWORD}`;
 const REFRESH_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.REFRESH}`;
@@ -193,11 +193,7 @@ export async function login(email: string, password: string) {
   accessToken = d.accessToken;
 }
 
-export async function register(body: {
-  email: string;
-  password: string;
-  displayName: string;
-}) {
+export async function register(body: RegisterRequest) {
   const d = await send("v1/auth/register", {
     method: "POST",
     body: JSON.stringify(body),

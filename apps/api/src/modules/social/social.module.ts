@@ -8,6 +8,7 @@ import { TreesModule } from "../trees/trees.module";
 import { SocialController } from "./social.controller";
 import { SocialService } from "./social.service";
 import { StealService } from "./steal.service";
+import { ReferralService } from "./referral.service";
 
 @Module({
   imports: [AuthModule, QuestModule, FarmingModule, LivestockModule, TreesModule],
@@ -15,6 +16,7 @@ import { StealService } from "./steal.service";
   providers: [
     SocialService,
     StealService,
+    ReferralService,
     { provide: PrismaClient, useFactory: () => getDatabaseClient() },
   ],
 })

@@ -61,6 +61,7 @@ const REASON_LABELS: Record<LedgerReason, string> = {
   GUILD_CREATE: "Lập Hợp tác xã",
   GUILD_DONATE: "Góp quỹ Hợp tác xã",
   GUILD_REWARD: "Thưởng Hợp tác xã",
+  REFERRAL_REWARD: "Thưởng mời bạn",
 };
 
 @Injectable()

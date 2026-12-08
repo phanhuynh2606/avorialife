@@ -24,6 +24,7 @@ import { FISHING_CONFIG } from "./fishing";
 import { DEFAULT_JOB_RULES, JOBS_CONFIG } from "./jobs";
 import { CHAT_CONFIG } from "./chat";
 import { GUILD_CONFIG } from "./guild";
+import { REFERRAL_CONFIG } from "./referral";
 import { MINIGAME_CONFIG } from "./minigame";
 import { SIDE_TITLES } from "./side-quests";
 import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
@@ -40,6 +41,7 @@ export * from "./crops";
 export * from "./weather";
 export * from "./audio";
 export * from "./guild";
+export * from "./referral";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -538,6 +540,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     npc: { itemsPerDay: 5, priceRatio: 1.5, perPlayerPerItem: 5 },
   },
   guild: GUILD_CONFIG,
+  referral: REFERRAL_CONFIG,
   // PD-10: Khế có sẵn từ Lv 5, Táo/Cam mua cây giống, Cây Vàng thưởng S20
   trees: {
     harvestEnergy: 2,

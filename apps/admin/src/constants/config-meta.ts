@@ -146,6 +146,13 @@ export const CONFIG_DOMAINS_META: DomainMeta[] = [
 
   // Xã hội & Thế giới
   {
+    id: "referral",
+    label: "Mời bạn",
+    desc: "Bật thưởng, đặt mốc Cấp, mức thưởng và trần lượt nhận mỗi ngày",
+    group: "world",
+    icon: Gift,
+  },
+  {
     id: "characters",
     label: "Nhân vật & Tiệm May",
     desc: "Nhân vật chọn sẵn, trang phục, giá mở khóa và luật đổi",

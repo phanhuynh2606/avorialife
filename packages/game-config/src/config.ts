@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { SeasonCodeSchema, WeatherConfigSchema, SEASONAL_CROPS } from "./weather";
 import { GuildConfigSchema } from "./guild";
+import { ReferralConfigSchema } from "./referral";
 import { PetsSchema } from "./pets";
 import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
@@ -702,6 +703,7 @@ export const CONFIG_SCHEMAS = {
   jobs: JobsConfigSchema,
   mail: MailSchema,
   social: SocialSchema,
+  referral: ReferralConfigSchema,
   marriage: MarriageConfigSchema,
   retention: RetentionSchema,
   steal: StealSchema,

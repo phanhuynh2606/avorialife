@@ -429,6 +429,13 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       keys: ["giftSendPerDay", "giftReceivePerDay", "giftMaxQuantity"],
     },
   ],
+  referral: [
+    {
+      label: "Thưởng mời bạn",
+      desc: "Chỉ bật sau khi các mức được duyệt. Giới hạn tính theo ngày Việt Nam.",
+      keys: ["enabled", "targetLevel", "rewardCurrency", "rewardAmount", "dailyClaimLimit"],
+    },
+  ],
   marriage: [
     {
       label: "Điều kiện cưới & nhẫn",

@@ -4,6 +4,7 @@ import {
   AccountEntity,
   ConflictError,
   CreatePlayerData,
+  InvalidReferralCodeError,
   OnboardedPlayerResult,
   PlayerEntity,
   PlayerOnboardingRepository,
@@ -67,7 +68,16 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
     data: CreatePlayerData,
   ): Promise<OnboardedPlayerResult> {
     const result = await this.prisma
-      .$transaction(async (tx: Prisma.TransactionClient | any) => {
+      .$transaction(async (tx) => {
+        const inviter = data.referralCode
+          ? await tx.player.findUnique({
+              where: { username: data.referralCode, account: { status: "ACTIVE" } },
+              select: { id: true, account: { select: { email: true } } },
+            })
+          : null;
+        if (data.referralCode && (!inviter || inviter.account.email === data.account.email))
+          throw new InvalidReferralCodeError();
+
         // 1. Tạo Account
         const account = await tx.account.create({
           data: {
@@ -90,6 +100,12 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
             reputation: data.player.reputation,
           },
         });
+
+        if (inviter) {
+          await tx.playerReferral.create({
+            data: { inviterId: inviter.id, inviteeId: player.id },
+          });
+        }
 
         // 3. Cấp Wallet ban đầu
         // Ví tạo rỗng rồi cấp vốn qua sổ cái để tổng ledger luôn khớp số dư

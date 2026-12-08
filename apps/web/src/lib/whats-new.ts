@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.08",
     date: "08/12/2026",
     items: [
+      "Mở Bạn bè → Mời bạn để chia sẻ mã hoặc liên kết đăng ký và theo dõi cấp của những bạn đã mời.",
       "Khi quay lại trò chơi sau khi chuyển ứng dụng hoặc mất mạng, bạn có thể tiếp tục ở chỗ đang đứng và giữ bảng đang mở.",
       "Bản đồ nhỏ ghim điểm đến ngoài khung ngay ở mép theo hướng cần đi và hiện quãng đường còn lại. Chỉ đường tự tìm lối vòng khi có đoạn đường đóng tạm.",
       "Dọn phần mái, tường và mặt đất lấn lòng đường Hà Nội để mặt phố rõ hơn khi lái xe.",
