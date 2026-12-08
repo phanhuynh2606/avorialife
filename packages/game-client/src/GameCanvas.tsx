@@ -595,7 +595,7 @@ export const GameCanvas = memo(function GameCanvas({
           ) : gameHall ? (
             <GameHallRoom bridge={bridge} code={interior} room={interiorRoom} onReady={onHallReady} />
           ) : drivingGround ? (
-            <DrivingGround bridge={bridge} />
+            <DrivingGround bridge={bridge} lowDetail={quality === "Thấp"} />
           ) : interiorDef?.kind === "npc_shop" ? (
             <NpcShopRoom bridge={bridge} code={interior} def={interiorDef} lowQuality={quality === "Thấp"} />
           ) : (

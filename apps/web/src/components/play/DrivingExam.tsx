@@ -9,6 +9,8 @@ import {
 import {
   DRIVING_LICENSE,
   DRIVING_EXAM_SHOP_POI,
+  DRIVING_STAGE,
+  DRIVING_STAGE_NAMES,
   POIS,
   type DrivingLicense,
 } from "@avoria/game-config";
@@ -20,7 +22,7 @@ import styles from "./DrivingExam.module.css";
 
 const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
 const { START, THEORY: SUBMIT, SAFETY: CHECK, ABANDON } = DRIVING_EXAM_ACTION;
-const COURSE_NAMES = { A1: "Vòng số 8", B: "Đường chữ S" };
+const COURSE_NAMES = { A1: "Sa hình xe máy", B: "Sa hình ô tô" };
 const FAILURE_TEXT: Record<string, string> = {
   [DRIVING_THEORY_RESULT.SCORE]:
     "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
@@ -275,6 +277,8 @@ export function DrivingExamHud({
   const practicing = attempt.phase !== SAFETY && !vehicleReason;
   const total = attempt.course.checkpoints.length;
   const done = Math.min(Math.max(attempt.next, 0), total);
+  const stage = attempt.course.stages?.filter(({ at }) => at <= attempt.next).at(-1);
+  const stageName = DRIVING_STAGE_NAMES[stage?.kind ?? (isA1 ? DRIVING_STAGE.FIGURE_EIGHT : DRIVING_STAGE.S_BEND)];
   // Ba bước người chơi thấy được; bước hiện tại suy ra từ pha thi và việc đã ở trong bãi.
   const step = practicing ? 2 : inGround ? 1 : 0;
   const tip = vehicleReason
@@ -289,7 +293,9 @@ export function DrivingExamHud({
         ? "Đang chấm kết quả…"
         : attempt.next === 0
           ? "Xuất phát trong vòng vàng."
-          : `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`;
+          : stage?.kind === DRIVING_STAGE.PARKING && attempt.next === stage.at + 1
+            ? "Dừng xe rồi lùi vào ô có vạch, theo vòng vàng phía sau."
+            : `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`;
   return (
     <aside className={styles.hud} aria-label="Thực hành lái xe">
       <header className={styles.head}>
@@ -298,7 +304,7 @@ export function DrivingExamHud({
         </span>
         <span className={styles.title}>
           <strong>Sa hình bằng {attempt.license}</strong>
-          <small>{COURSE_NAMES[attempt.license as keyof typeof COURSE_NAMES] ?? "Sa hình"} · Trung tâm sát hạch</small>
+          <small>{stageName ?? "Trung tâm sát hạch"}</small>
         </span>
         {practicing && remaining > 0 && (
           <span className={`${styles.timer} ${seconds <= 15 ? styles.urgent : ""}`}>

@@ -65,6 +65,7 @@ export const FIELD_LABELS: Record<string, string> = {
   practicalSeconds: "Thời hạn thi thực hành (giây)",
   courses: "Sa hình theo hạng bằng",
   checkpoints: "Điểm kiểm tra trên sa hình",
+  stages: "Các bài thi và điểm bắt đầu",
   x: "Tọa độ X",
   y: "Tọa độ Y",
   checkpointRadiusM: "Bán kính điểm kiểm tra (mét)",

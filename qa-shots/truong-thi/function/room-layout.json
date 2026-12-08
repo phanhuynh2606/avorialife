@@ -1,0 +1,95 @@
+{
+  "schema": "game-room.layout.v1",
+  "roomId": "bai-sat-hach",
+  "units": "meters",
+  "surfaces": [
+    {
+      "id": "asphalt",
+      "kind": "floor",
+      "center": [
+        45,
+        0,
+        55
+      ],
+      "dimensionsMeters": [
+        84,
+        0.09,
+        104
+      ]
+    },
+    {
+      "id": "south-fence",
+      "kind": "open perimeter",
+      "center": [
+        45,
+        0,
+        109
+      ],
+      "dimensionsMeters": [
+        88,
+        1.77,
+        0.39
+      ]
+    }
+  ],
+  "instances": [
+    {
+      "id": "facility",
+      "assetId": "facility",
+      "at": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "railway-arm",
+      "assetId": "barrier",
+      "at": [
+        74.55,
+        0,
+        79.95
+      ]
+    },
+    {
+      "id": "bench-1",
+      "assetId": "park-bench",
+      "at": [
+        12,
+        0.02,
+        98
+      ]
+    },
+    {
+      "id": "bench-2",
+      "assetId": "park-bench",
+      "at": [
+        18,
+        0.02,
+        98
+      ]
+    },
+    {
+      "id": "bench-3",
+      "assetId": "park-bench",
+      "at": [
+        24,
+        0.02,
+        98
+      ]
+    }
+  ],
+  "productionCamera": {
+    "location": [
+      54,
+      1.55,
+      90.4
+    ],
+    "target": [
+      54,
+      0.7,
+      74
+    ],
+    "verticalFovDegrees": 48
+  }
+}

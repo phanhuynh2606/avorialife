@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.08",
     date: "08/12/2026",
     items: [
+      "Bãi sát hạch có sa hình mới với bốn bài xe máy, chín bài ô tô và biển chỉ dẫn ở từng bài.",
       "Crab: chỉ đường dẫn thẳng tới vòng xanh cần dừng, thẻ chặng có mũi tên hướng đi; hết lỗi kẹt \"1 giây\" khi chờ quán làm món. Màn hình nhỏ: khung tân thủ không còn che nút Điện thoại, thẻ thi bằng và gọi xe không đè lên avatar.",
       "Điện thoại có hình nền mới và app Cài đặt để chọn 1 trong 4 hình nền. App Crab hiện rõ trạng thái ca, số đơn hôm nay, tiến độ M1–M4 và các bước chạy thử.",
       "Khi xuống xe ngoài phố, nhân vật chọn bên còn lối ra. Nếu cả hai bên bị chắn, hãy đỗ chỗ thoáng hơn.",

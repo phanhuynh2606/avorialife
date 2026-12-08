@@ -86,24 +86,38 @@ describe("config trung tâm sát hạch", () => {
     expect(isWalkable(toHanoiWorld(at(-4, 1.5)))).toBe(false);
   });
 
-  it.each([
-    "motorbike",
-    "car",
-  ] as const)("dẫn %s từ phố tới đúng cổng sát hạch", (vehicle) => {
-    const center = LICENSE_CENTER_POI;
-    const door = poiDoorAreas(center.code)![0]!;
-    const approach = door.driveApproach!;
-    const fromStreet = { x: approach.x + 3, y: approach.y - 3 };
-    const route = findCityNavigationRoute(fromStreet, center.at, true, center.code);
-    const yaw = door.yaw + Math.PI;
-    expect(CITY_MAP_POIS).toContain(center);
-    expect(hanoiSurfaceAt(fromHanoiWorld(approach))).toBe("road");
-    expect(route.slice(-2)).toEqual([approach, door.at]);
-    expect(findCityNavigationRoute(approach, center.at, true, center.code)).toEqual([approach, door.at]);
-    expect(sweepHanoiVehicle({ ...approach, yaw }, { ...door.at, yaw }, vehicle).hit).toBeNull();
-    expect(hasReachedCityNavigationTarget(approach, center, true, route)).toBe(false);
-    expect(hasReachedCityNavigationTarget(door.at, center, true, route)).toBe(true);
-  });
+  it.each(["motorbike", "car"] as const)(
+    "dẫn %s từ phố tới đúng cổng sát hạch",
+    (vehicle) => {
+      const center = LICENSE_CENTER_POI;
+      const door = poiDoorAreas(center.code)![0]!;
+      const approach = door.driveApproach!;
+      const fromStreet = { x: approach.x + 3, y: approach.y - 3 };
+      const route = findCityNavigationRoute(
+        fromStreet,
+        center.at,
+        true,
+        center.code,
+      );
+      const yaw = door.yaw + Math.PI;
+      expect(CITY_MAP_POIS).toContain(center);
+      expect(hanoiSurfaceAt(fromHanoiWorld(approach))).toBe("road");
+      expect(route.slice(-2)).toEqual([approach, door.at]);
+      expect(
+        findCityNavigationRoute(approach, center.at, true, center.code),
+      ).toEqual([approach, door.at]);
+      expect(
+        sweepHanoiVehicle({ ...approach, yaw }, { ...door.at, yaw }, vehicle)
+          .hit,
+      ).toBeNull();
+      expect(
+        hasReachedCityNavigationTarget(approach, center, true, route),
+      ).toBe(false);
+      expect(hasReachedCityNavigationTarget(door.at, center, true, route)).toBe(
+        true,
+      );
+    },
+  );
 
   it.each([
     ["A1", ["motorbike", "ebike"], "Cửa Hàng Xe Chú Bảy"],
@@ -160,6 +174,45 @@ describe("config trung tâm sát hạch", () => {
     ).toEqual(course);
   });
 
+  it("lượt mới nâng sa hình Published mặc định, lượt đã trả phí giữ tuyến cũ", () => {
+    const { shipper } = DEFAULT_GAMEPLAY_CONFIG;
+    const { questions, passScore, retryCooldown, practicalSeconds, courses } =
+      shipper.drivingExam;
+    const oldB = {
+      checkpoints: [
+        [14, 50],
+        [19, 50],
+        [23, 49],
+        [27, 52],
+        [30, 56],
+        [34, 59],
+        [38, 58],
+        [41, 54],
+      ].map(([x, y]) => ({ x: x!, y: y! })),
+      checkpointRadiusM: 1.8,
+      laneRadiusM: 2.8,
+    };
+    const published = (course: typeof oldB) =>
+      ShipperSchema.parse({
+        ...shipper,
+        drivingExam: {
+          ...shipper.drivingExam,
+          courses: { A1: courses.A1, B: course },
+        },
+      }).drivingExam.courses.B;
+    expect(published(oldB)).toEqual(courses.B);
+    const custom = { ...oldB, laneRadiusM: 2.9 };
+    expect(published(custom)).toEqual(custom);
+    const snapshot = {
+      questions,
+      passScore,
+      retryCooldown,
+      practicalSeconds,
+      course: oldB,
+    };
+    expect(DrivingExamSnapshotSchema.parse(snapshot).course).toEqual(oldB);
+  });
+
   it.each([
     ["A1", "motorbike"],
     ["B", "car"],
@@ -173,4 +226,26 @@ describe("config trung tâm sát hạch", () => {
       expect(drivingGroundWalkable({ x: 0.5, y: 0.5 }, vehicle)).toBe(false);
     },
   );
+
+  it("từ chối tuyến Published có làn chạy qua bồn cây dù các cọc nằm ngoài", () => {
+    const { shipper } = DEFAULT_GAMEPLAY_CONFIG;
+    const parsed = ShipperSchema.safeParse({
+      ...shipper,
+      drivingExam: {
+        ...shipper.drivingExam,
+        courses: {
+          B: {
+            checkpoints: [
+              { x: 55, y: 64 },
+              { x: 69, y: 64 },
+              { x: 77, y: 64 },
+            ],
+            laneRadiusM: 2.8,
+            checkpointRadiusM: 1.6,
+          },
+        },
+      },
+    });
+    expect(parsed.success).toBe(false);
+  });
 });

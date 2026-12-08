@@ -1,7 +1,7 @@
 // Cảnh trong nhà (showroom…): toạ độ riêng của phòng, gốc góc trong-trái, x sang phải, y hướng ra cửa (= +z trong 3D).
 // Realtime coi mỗi phòng là 1 vùng "in:<mã>"; presence vẫn ghi chỗ cửa ngoài phố để API kiểm "đứng gần" như cũ.
 import type { MinigameCode } from "./minigame";
-import { DRIVING_GROUND, LICENSE_CENTER_POI } from "./driving-exam";
+import { DRIVING_GROUND, DRIVING_GROUND_OBSTACLES, LICENSE_CENTER_POI } from "./driving-exam";
 import { HANOI_VEHICLE_FOOTPRINTS } from "./hanoi-vehicle-collision";
 import { HANG_HANH, HANG_HANH_NAME, HANG_HANH_SIZE, hangHanhPoint, hangHanhSolids } from "./hang-hanh";
 import type { PetSpecies } from "./pets";
@@ -324,7 +324,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
     spawn: DRIVING_GROUND.door,
     counter: DRIVING_GROUND.door,
     zones: [],
-    solids: [],
+    solids: Object.values(DRIVING_GROUND_OBSTACLES),
   },
   [HANG_HANH]: {
     kind: "street_district",

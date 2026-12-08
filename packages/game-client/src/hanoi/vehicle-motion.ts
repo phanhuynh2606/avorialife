@@ -1,5 +1,6 @@
 import {
   RIDE_HANDLING,
+  drivingGroundWalkable,
   fromHanoiWorld,
   onStationDriveway,
   sweepHanoiVehicle,
@@ -10,6 +11,12 @@ import { citySurfaceHeight } from "../city-surface";
 import { vehicleHitsStreetTree } from "./street-tree-trunks";
 
 export const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
+
+export function moveDrivingGroundVehicle(from: VehiclePose, to: VehiclePose, code: VehicleCode) {
+  return drivingGroundWalkable(to, code)
+    ? { pose: to, speedScale: 1, blockedBy: undefined }
+    : { pose: from, speedScale: 0, blockedBy: VEHICLE_BLOCK.OBSTACLE };
+}
 
 const clampUnit = (v: number) => Math.max(-1, Math.min(1, v));
 

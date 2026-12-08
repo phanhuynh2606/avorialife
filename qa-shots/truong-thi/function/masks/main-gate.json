@@ -1,0 +1,39 @@
+{
+  "schema": "game-room.opening-cutter.v1",
+  "id": "main-gate",
+  "kind": "door",
+  "widthMeters": 10.88,
+  "heightMeters": 3.87,
+  "sillMeters": null,
+  "depthMeters": 0.91,
+  "source": "main-gate.png",
+  "sourceSha256": "590e2cea9f09b1afead0a6f30968154b17b118071080726a7cc517bcc4597933",
+  "imageSize": [
+    600,
+    250
+  ],
+  "whitePixelRatio": 0.70357333,
+  "contours": [
+    {
+      "role": "outer",
+      "points": [
+        [
+          0.0434057,
+          0.7751004
+        ],
+        [
+          0.0434057,
+          0.0
+        ],
+        [
+          0.9499165,
+          0.0
+        ],
+        [
+          0.9499165,
+          0.7751004
+        ]
+      ]
+    }
+  ]
+}

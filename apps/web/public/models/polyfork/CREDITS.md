@@ -1,5 +1,7 @@
 # Polyfork 3D Assets Credits (CC BY 4.0)
 
+- Park Bench by Polyfork (https://polyfork.dev/asset/park-bench-3059dc), CC BY 4.0. Re-encoded as a Meshopt GLB for the driving ground.
+
 - French Quarter Townhouse by Polyfork (https://polyfork.dev/asset/french-quarter-townhouse-fd109f), CC BY 4.0
 - Delivery Moped by Polyfork (https://polyfork.dev/asset/delivery-moped-1aa2ce), CC BY 4.0
 - Narrow Walk-Up by Polyfork (https://polyfork.dev), CC BY 4.0

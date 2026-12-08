@@ -21,6 +21,12 @@ export type AssetKey =
 export const VEHICLE_IMPACT_AUDIO = "/mp3/vehicle-impact.mp3";
 export const RAINCOATS_MODEL = "/models/outfits/raincoats.glb";
 
+export const DRIVING_GROUND_ASSETS = {
+  facility: "/models/driving-ground/facility.glb",
+  barrier: "/models/driving-ground/barrier.glb",
+  bench: "/models/driving-ground/park-bench.glb",
+} as const;
+
 export const GAME_HALL_ASSETS = {
   floors: [
     "/models/game-hall/floor-1.glb",

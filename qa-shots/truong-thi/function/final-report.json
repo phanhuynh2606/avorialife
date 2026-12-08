@@ -1,0 +1,60 @@
+{
+  "schema": "game-room.room-final-report.v1",
+  "roomId": "bai-sat-hach",
+  "gates": {
+    "function": true,
+    "form": false,
+    "runtime": false
+  },
+  "formChecks": {
+    "floorPlanParity": false,
+    "primaryArrival": false,
+    "symmetry": false,
+    "shell": false,
+    "manifold": false,
+    "booleans": false,
+    "collisions": false,
+    "support": false,
+    "attachmentOrientation": false,
+    "ceilingAttachmentOrientation": false,
+    "seatingOrientation": false,
+    "focalDistribution": false,
+    "heroClearance": false,
+    "colonnades": false,
+    "screenClearance": false,
+    "scale": false,
+    "camera": false,
+    "ceilingCoverage": false,
+    "environmentCoverage": false,
+    "provenance": false
+  },
+  "reviewRenders": {
+    "corners": [],
+    "ceiling": [],
+    "environment": {}
+  },
+  "runtimeChecks": {
+    "vlow": true,
+    "textureTiers": true,
+    "lightmap": false,
+    "lightingManifest": false,
+    "performance": true,
+    "browserCapture": "../sau-toan-canh.png",
+    "errors": []
+  },
+  "postmortem": {
+    "observations": [
+      "WebGL2 và WebGPU đều ghi nhận 58 draw call và 89.232 tam giác ở toàn cảnh cấp Trung.",
+      "A1 58,3 giây và B 66,4 giây trong mô phỏng chấm đủ cọc.",
+      "Ảnh tham chiếu giúp chỉnh A1 thành hai vòng và ba làn song song, thêm đảo cỏ và vỉa sơn vào tuyến B."
+    ],
+    "corrections": [
+      "Dùng gốc cục bộ của mesh khi nén, chỉnh các mặt kính và bậc đồng phẳng, làm tay chắn thành một dải kín.",
+      "Chốt quy trình Blender/Polyfork với 0 credit Meshy. Giá trị 1 trong metadata là giá trị dương tối thiểu của validator, không phải quyền chi."
+    ],
+    "remainingRisks": [
+      "Cảnh lab không dùng phiên người chơi trực tuyến. Cần PO duyệt Form/Runtime cho sân ngoài trời trước khi phát hành."
+    ]
+  },
+  "proposedLessons": []
+}

@@ -1,0 +1,8 @@
+{
+  "query": "gpu=1",
+  "browser": "msedge",
+  "drawCalls": 58,
+  "triangles": 89232,
+  "backend": "WebGPU",
+  "errors": []
+}
