@@ -203,6 +203,7 @@ describe("Zone Gateway (task 21)", () => {
     for (const invalid of [
       { ...mount, pose: { ...pose, yaw: 9 } },
       { ...mount, vehicle: "car" },
+      { ...mount, side: 0 },
       { ...mount, mount: false },
       { ...mount, pose: { ...pose, x: pose.x + 20 } },
     ]) {
@@ -216,11 +217,11 @@ describe("Zone Gateway (task 21)", () => {
     const started = once<VehicleTransitionEvent>(observer, event);
     actor.emit(event, { ...mount, playerId: "spoofed" });
     actor.emit(event, mount);
-    expect(await started).toEqual({ ...mount, playerId: "ride-actor" });
+    expect(await started).toEqual({ ...mount, side: 1, playerId: "ride-actor" });
     const moved = nextPosition();
     move(actor, pose.x, pose.y, true);
     expect(await moved).toMatchObject({ riding: true });
-    const dismount = { ...mount, mount: false };
+    const dismount = { ...mount, mount: false, side: -1 };
     actor.emit(event, dismount);
     const stillRiding = nextPosition();
     move(actor, pose.x, pose.y, true);

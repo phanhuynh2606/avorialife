@@ -37,13 +37,18 @@ const CAR_CLIP_Y = 0.03;
 type Remote = RemotePlayerView & { pos: THREE.Vector3; motionSpeed: number; vehicleSpeed: number; updatedAt: number };
 type RemoteTransition = VehicleTransitionEvent & { startedAt: number; seconds: number; finished: boolean };
 
-export function isRemoteVehicleTransitionActive(
-  transition: Pick<RemoteTransition, "mount" | "startedAt" | "finished"> | null,
+export function activeRemoteVehicleTransitionSide(
+  transition: Pick<RemoteTransition, "mount" | "side" | "startedAt" | "finished"> | null,
   riding: boolean,
   now: number,
 ) {
-  return !!transition && now - transition.startedAt < VEHICLE_TRANSITION_TIMEOUT_MS &&
-    (!transition.finished || transition.mount !== riding);
+  if (
+    !transition ||
+    now - transition.startedAt >= VEHICLE_TRANSITION_TIMEOUT_MS ||
+    (transition.finished && transition.mount === riding)
+  ) return null;
+  // Server cũ chưa gửi bên xuống xe.
+  return transition.side ?? 1;
 }
 
 function stepPos(pos: THREE.Vector3, r: Remote, dt: number) {
@@ -157,10 +162,14 @@ const RemoteAvatar = memo(function RemoteAvatar({
       setPet({ id: r.petId, species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie, accessory: r.petAccessory });
     }
     if (!!r.riding !== riding) setRiding(!!r.riding);
+    const side = transition && r.npcRideYaw === undefined &&
+      Math.hypot(r.x - transition.pose.x, r.y - transition.pose.y) <= TELEPORT
+      ? activeRemoteVehicleTransitionSide(transition, !!r.riding, performance.now())
+      : null;
+    if (avatarGroup.current) avatarGroup.current.scale.x = side ?? 1;
     if (transition) {
       const { mount, pose } = transition;
-      if (isRemoteVehicleTransitionActive(transition, !!r.riding, performance.now()) &&
-          r.npcRideYaw === undefined && Math.hypot(r.x - pose.x, r.y - pose.y) <= TELEPORT) {
+      if (side !== null) {
         g.position.set(pose.x, citySurfaceHeight(pose.x, pose.y) + 0.008, pose.y);
         g.rotation.y = pose.yaw;
         r.pos.copy(g.position);
@@ -170,11 +179,11 @@ const RemoteAvatar = memo(function RemoteAvatar({
           const blend = driverSeatBlend(mount, transition.seconds);
           const [seatX, seatY, seatZ] = carDoor.seatShift ?? [0, 0, 0];
           avatarGroup.current?.position.set(
-            THREE.MathUtils.lerp(carDoor.stand[0] - CAR_CLIP_STAND[0], seatX, blend),
+            THREE.MathUtils.lerp(side * (carDoor.stand[0] - CAR_CLIP_STAND[0]), seatX, blend),
             CAR_CLIP_Y + seatY * blend,
             THREE.MathUtils.lerp(carDoor.stand[1] - CAR_CLIP_STAND[1], seatZ, blend),
           );
-          doorAngle.current = driverDoorAngle(mount, transition.seconds, carDoor);
+          doorAngle.current = side === 1 ? driverDoorAngle(mount, transition.seconds, carDoor) : 0;
         } else avatarGroup.current?.position.set(0, 0, 0);
         return;
       }

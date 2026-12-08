@@ -562,6 +562,7 @@ const VehicleKindSchema = z.string().regex(/^[a-z0-9_]{1,32}$/);
 export const VehicleTransitionIntentSchema = z.object({
   vehicle: VehicleKindSchema,
   mount: z.boolean(),
+  side: z.union([z.literal(1), z.literal(-1)]).default(1),
   pose: z.object({
     x: z.number().finite(),
     y: z.number().finite(),
