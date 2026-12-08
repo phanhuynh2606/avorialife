@@ -1,5 +1,6 @@
 import type { Prisma, ShipperShift } from "@prisma/client";
 import { ShipperEndReason, ShipperOrderStatus } from "@prisma/client";
+import { SHIPPER_DRIVING_FAULT, ShipperShiftSchema, type ShipperDrivingFaults } from "@avoria/contracts";
 import { SHIPPER_MISSION } from "@avoria/game-config";
 
 export async function averageShipperRating(
@@ -35,11 +36,13 @@ export function removeShipperCargo(
 
 export function shipperShiftReport(shift: ShipperShift) {
   const { completedOrders, fareXu, tipXu, bonusXu, compensationXu, platformFeeXu, fuelXu, distanceM, starsSum, ratedOrders } = shift;
+  const saved = ShipperShiftSchema.pick({ drivingFaults: true }).safeParse(shift.report);
   return {
     completedOrders, fareXu, tipXu, bonusXu, compensationXu, platformFeeXu, fuelXu, distanceM,
     netXu: fareXu + tipXu + bonusXu + compensationXu - platformFeeXu - fuelXu,
     averageStars: ratedOrders ? starsSum / ratedOrders : null,
     recordedDeliveries: ratedOrders,
+    ...(saved.success && saved.data.drivingFaults && { drivingFaults: saved.data.drivingFaults }),
   };
 }
 
@@ -111,6 +114,7 @@ export async function addShipperShiftDelivery(
   payout: {
     fareXu: number; tipXu: number; bonusXu: number; compensationXu?: number;
     platformFeeXu: number; fuelXu: number; distanceM: number; stars?: number;
+    drivingFaults?: ShipperDrivingFaults;
   },
   nextOfferAt?: Date,
 ) {
@@ -130,13 +134,21 @@ export async function addShipperShiftDelivery(
       nextOfferAt,
     },
   });
-  // Đơn đã nhận vẫn cộng vào báo cáo ca cũ nếu hoàn thành sau khi kết ca.
-  if (shift.endedAt) {
+  if (payout.drivingFaults || shift.endedAt) {
+    const report = shipperShiftReport(shift);
+    if (payout.drivingFaults) {
+      const totals = report.drivingFaults ?? {};
+      for (const fault of Object.values(SHIPPER_DRIVING_FAULT)) {
+        const count = payout.drivingFaults[fault];
+        if (count) totals[fault] = (totals[fault] ?? 0) + count;
+      }
+      report.drivingFaults = totals;
+    }
     await tx.shipperShift.update({
       where: { id: shiftId },
-      data: { report: shipperShiftReport(shift) },
+      data: { report },
     });
-    await completeShipperMissionShift(tx, shift);
+    if (shift.endedAt) await completeShipperMissionShift(tx, shift);
   }
 }
 

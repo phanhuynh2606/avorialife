@@ -1,6 +1,6 @@
+import { SHIPPER_DRIVING_FAULT, type ShipperDrivingFaults } from "@avoria/contracts";
 import {
   rateShipperDelivery,
-  SHIPPER_DRIVING_FAULT,
   shipperPromisedAt,
   shipperRatingKey,
   shipperRatingTip,
@@ -21,12 +21,11 @@ export async function shipperDeliveryRating(
   incident: ShipperIncidentState | null,
 ) {
   const counts = await redis.readHash(shipperRatingKey(order.id));
-  const faults = Object.fromEntries(
-    Object.values(SHIPPER_DRIVING_FAULT).map((fault) => {
-      const count = Number(counts[fault]);
-      return [fault, Number.isSafeInteger(count) && count > 0 ? count : 0];
-    }),
-  );
+  const drivingFaults: ShipperDrivingFaults = {};
+  for (const fault of Object.values(SHIPPER_DRIVING_FAULT)) {
+    const count = Number(counts[fault]);
+    if (Number.isSafeInteger(count) && count > 0) drivingFaults[fault] = count;
+  }
   const promisedAt = shipperPromisedAt(
     +order.acceptedAt,
     +order.deadlineAt,
@@ -39,7 +38,7 @@ export async function shipperDeliveryRating(
     (incident.code === SHIPPER_INCIDENT.EXTRA_STOP ||
       incident.code === SHIPPER_INCIDENT.CHANGE_DROPOFF);
   const rating = rateShipperDelivery(
-    faults,
+    drivingFaults,
     +completedAt <= promisedAt,
     cfg,
     undefined,
@@ -51,6 +50,7 @@ export async function shipperDeliveryRating(
   );
   return {
     ...rating,
+    drivingFaults,
     tipXu: Math.max(
       0,
       shipperRatingTip(fareXu, farePct, rating.stars, cfg) +

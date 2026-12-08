@@ -13,6 +13,7 @@
     "prisma:migrate": "prisma migrate dev"
   },
   "dependencies": {
+    "@avoria/contracts": "workspace:*",
     "@avoria/game-config": "workspace:*",
     "@prisma/client": "^6.4.1"
   },

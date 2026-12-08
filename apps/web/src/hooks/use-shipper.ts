@@ -28,6 +28,10 @@ const TIRED_REFRESH_MS = 5_000;
 const ARRIVAL_RETRY_MS = 750;
 
 export const shipperClockNow = () => performance.timeOrigin + performance.now();
+export const shipperSecondsLeft = (until: string | null | undefined, now: number) =>
+  until ? Math.max(0, Math.ceil((Date.parse(until) - now) / 1000)) : 0;
+export const formatShipperClock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export function useShipperOfferBadge(offer: ShipperOfferEvent | null, clockOffset: number) {
   const [expired, setExpired] = useState<ShipperOfferEvent | null>(null);

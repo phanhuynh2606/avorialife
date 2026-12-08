@@ -139,6 +139,18 @@ export const ShipperOfferEventSchema = z.object({
 export type ShipperOfferEvent = z.infer<typeof ShipperOfferEventSchema>;
 
 export const ShipperShiftCommandSchema = z.object({ receiving: z.boolean() }).strict();
+export const SHIPPER_DRIVING_FAULT = {
+  CRASH: "crash",
+  SIDEWALK: "sidewalk",
+  BRAKE: "brake",
+  ROUGH: "rough",
+  SPEEDING: "speeding",
+} as const;
+const ShipperDrivingFaultSchema = z.nativeEnum(SHIPPER_DRIVING_FAULT);
+export type ShipperDrivingFault = z.infer<typeof ShipperDrivingFaultSchema>;
+export const ShipperDrivingFaultsSchema = z.record(ShipperDrivingFaultSchema, z.number().int().positive());
+export type ShipperDrivingFaults = z.infer<typeof ShipperDrivingFaultsSchema>;
+
 export const ShipperShiftSchema = z.object({
   id: z.string(),
   startedAt: z.string().datetime(),
@@ -154,6 +166,7 @@ export const ShipperShiftSchema = z.object({
   netXu: z.number().int().optional(),
   averageStars: z.number().min(1).max(5).nullable().optional(),
   recordedDeliveries: z.number().int().nonnegative().optional(),
+  drivingFaults: ShipperDrivingFaultsSchema.optional(),
 });
 export type ShipperShift = z.infer<typeof ShipperShiftSchema>;
 
@@ -309,5 +322,6 @@ export const ShipperDeliverySchema = z.object({
   bonusXu: z.number().int().nonnegative().optional(),
   platformFeeXu: z.number().int().nonnegative().optional(),
   review: z.string().min(1).optional(),
+  drivingFaults: ShipperDrivingFaultsSchema.optional(),
 });
 export type ShipperDelivery = z.infer<typeof ShipperDeliverySchema>;

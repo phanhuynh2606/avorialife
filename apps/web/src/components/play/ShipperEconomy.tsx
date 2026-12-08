@@ -1,5 +1,7 @@
-import type { ShipperBoard, ShipperShift } from "@avoria/contracts";
+import { SHIPPER_DRIVING_FAULT, type ShipperBoard, type ShipperDelivery, type ShipperDrivingFaults, type ShipperShift } from "@avoria/contracts";
 import { formatDistance } from "@avoria/game-config";
+import { GiCardboardBox } from "../icons";
+import { GamePanel } from "../ui";
 
 const amount = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat("vi-VN", {
@@ -13,6 +15,49 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
   hour: "2-digit",
   minute: "2-digit",
 });
+const FAULT_LABEL = {
+  [SHIPPER_DRIVING_FAULT.CRASH]: "Va chạm",
+  [SHIPPER_DRIVING_FAULT.SIDEWALK]: "Leo vỉa hè",
+  [SHIPPER_DRIVING_FAULT.BRAKE]: "Phanh gấp",
+  [SHIPPER_DRIVING_FAULT.ROUGH]: "Lái giật cục",
+  [SHIPPER_DRIVING_FAULT.SPEEDING]: "Chạy quá nhanh",
+};
+
+function faultRows(faults: ShipperDrivingFaults): [string, string][] {
+  const rows: [string, string][] = [];
+  for (const fault of Object.values(SHIPPER_DRIVING_FAULT)) {
+    const count = faults[fault];
+    if (count) rows.push([FAULT_LABEL[fault], `${amount.format(count)} lần`]);
+  }
+  return rows.length ? rows : [["Lỗi lái xe", "Không ghi nhận"]];
+}
+
+export function ShipperDeliveryCard({ delivery, embedded, onClose }: {
+  delivery: ShipperDelivery;
+  embedded?: boolean;
+  onClose: () => void;
+}) {
+  const xu = (value: number) => value.toLocaleString("vi-VN");
+  const faults = delivery.drivingFaults;
+  return (
+    <GamePanel embedded={embedded} title={delivery.firstTrip ? "Hoàn thành chuyến đầu" : "Đã giao đơn"}
+      icon={<GiCardboardBox />} onClose={onClose} size="sm"
+      footer={<button type="button" className="gpn-btn" onClick={onClose}>{embedded ? "Về bảng đơn" : "Xong"}</button>}>
+      <div className="gpn-section">
+        <h3>{delivery.stars}/5 sao</h3>
+        <p>“{delivery.review}”</p>
+        {faults && <ul className="gpn-list-clean" aria-label="Lỗi lái xe">
+          {faultRows(faults).map(([label, count]) => <li key={label}>{label} · <b>{count}</b></li>)}
+        </ul>}
+        <p>Tiền boa <b>{xu(delivery.tipXu ?? 0)} Xu</b></p>
+        {!!delivery.bonusXu && <p>Thưởng <b>{xu(delivery.bonusXu)} Xu</b></p>}
+        {!!delivery.platformFeeXu && <p>Phí Crab <b>{xu(delivery.platformFeeXu)} Xu</b></p>}
+        <p>Tổng nhận <b>{xu(delivery.rewardXu)} Xu</b> · +{delivery.xpGained} XP</p>
+      </div>
+    </GamePanel>
+  );
+}
+
 const time = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 const windowLabel = ({
@@ -94,6 +139,7 @@ function shiftRows(shift: ShipperShift): [string, string][] {
         formatDistance(shift.distanceM ?? 0),
       ],
     );
+  if (shift.drivingFaults) rows.push(...faultRows(shift.drivingFaults));
   return rows;
 }
 

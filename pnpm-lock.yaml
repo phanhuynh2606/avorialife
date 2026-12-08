@@ -374,6 +374,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@avoria/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@avoria/game-config':
         specifier: workspace:*
         version: link:../game-config

@@ -35,7 +35,7 @@ import {
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
-import { shipperClockNow } from "../hooks/use-shipper";
+import { formatShipperClock as clock, shipperClockNow, shipperSecondsLeft as remaining } from "../hooks/use-shipper";
 import { playSound } from "@avoria/game-client/audio";
 import { GiCar, GiCardboardBox, GiCrown, Icon } from "./icons";
 import type { FarmItem } from "./PlotPanel";
@@ -44,7 +44,7 @@ import { ShipperOfferCard, shipperGoodsShortage, shipperOrderLabel, shipperStage
 import { ShipperRegistration } from "./play/ShipperRegistration";
 import { ShipperHandoffPanel } from "./play/ShipperHandoffPanel";
 import { ShipperIncidentBubble } from "./play/ShipperIncidentBubble";
-import { ShipperDemand, ShipperShiftSummary } from "./play/ShipperEconomy";
+import { ShipperDeliveryCard, ShipperDemand, ShipperShiftSummary } from "./play/ShipperEconomy";
 import { ShipperCareer, ShipperLeaderboard } from "./play/ShipperCareer";
 
 interface ShipperPanelProps {
@@ -73,10 +73,6 @@ const { ACCEPT, PICKUP, DELIVER, CANCEL } = SHIPPER_ACTION;
 const poiName = (code: string) =>
   POIS.find((poi) => poi.code === code)?.name ?? code;
 const formatXu = (xu: number) => xu.toLocaleString("vi-VN");
-const remaining = (until: string | null | undefined, now: number) =>
-  until ? Math.max(0, Math.ceil((Date.parse(until) - now) / 1000)) : 0;
-const clock = (s: number) =>
-  `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const CLASS_NAME = {
   [SHIPPER_CLASS.BIKE]: "Hạng Đạp",
   [SHIPPER_CLASS.MOTO]: "Hạng Máy",
@@ -183,26 +179,7 @@ export function ShipperPanel({
   }, []);
 
   if (delivery) {
-    const close = () => setDelivery(null);
-    return (
-      <GamePanel
-        embedded={embedded}
-        title={delivery.firstTrip ? "Hoàn thành chuyến đầu" : "Đã giao đơn"}
-        icon={<GiCardboardBox />}
-        onClose={close}
-        size="sm"
-        footer={<button type="button" className="gpn-btn" onClick={close}>Về bảng đơn</button>}
-      >
-        <div className="gpn-section" role="status">
-          <h3>{delivery.stars}/5 sao</h3>
-          <p>“{delivery.review}”</p>
-          <p>Tiền boa <b>{formatXu(delivery.tipXu ?? 0)} Xu</b></p>
-          {!!delivery.bonusXu && <p>Thưởng <b>{formatXu(delivery.bonusXu)} Xu</b></p>}
-          {!!delivery.platformFeeXu && <p>Phí Crab <b>{formatXu(delivery.platformFeeXu)} Xu</b></p>}
-          <p>Tổng nhận <b>{formatXu(delivery.rewardXu)} Xu</b> · +{delivery.xpGained} XP</p>
-        </div>
-      </GamePanel>
-    );
+    return <ShipperDeliveryCard delivery={delivery} embedded={embedded} onClose={() => setDelivery(null)} />;
   }
 
   const confirmation = confirmEnd && (

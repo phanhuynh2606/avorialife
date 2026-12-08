@@ -718,7 +718,8 @@ export class ShipperService {
           });
           if (order.shiftId) {
             await addShipperShiftDelivery(tx, order.shiftId, {
-              ...payout, ...shipperTripCost(offer.distanceM, order.fuelMetersPerXu), stars: rating.stars,
+              ...payout, ...shipperTripCost(offer.distanceM, order.fuelMetersPerXu),
+              stars: rating.stars, drivingFaults: rating.drivingFaults,
             }, offer.mission ? undefined : nextShipperOfferAt(cfg, arrivedAt));
           }
           // Cốt truyện/nhiệm vụ NPC đếm chuyến giao xong (cùng transaction, giao lại cùng key không đếm 2 lần)

@@ -11,6 +11,7 @@ import {
   type ShipperAction,
   type ShipperActive,
   type ShipperBoard,
+  type ShipperDelivery,
   type ShipperOffer,
   type ShipperOfferEvent,
   type ShipperHandoffInput,
@@ -20,11 +21,12 @@ import { formatDistance, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_S
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePanelAction } from "../../hooks/use-panel-action";
-import { shipperClockNow } from "../../hooks/use-shipper";
+import { formatShipperClock, shipperClockNow, shipperSecondsLeft } from "../../hooks/use-shipper";
 import { GiCardboardBox } from "../icons";
 import type { FarmItem } from "../PlotPanel";
 import { ShipperHandoffPanel } from "./ShipperHandoffPanel";
 import { ShipperIncidentBubble } from "./ShipperIncidentBubble";
+import { ShipperDeliveryCard } from "./ShipperEconomy";
 import styles from "./ShipperHud.module.css";
 
 export function shipperStageLabel(active: ShipperActive) {
@@ -169,6 +171,8 @@ const PRACTICE_INSTRUCTION: Record<number, string | undefined> = {
 
 export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToast, ...card }: ShipperHudProps) {
   const [minimap, setMinimap] = useState<HTMLDivElement | null>(null);
+  const [legSlot, setLegSlot] = useState<HTMLElement | null>(null);
+  const [delivery, setDelivery] = useState<ShipperDelivery | null>(null);
   const [progress, setProgress] = useState<Extract<GameEvent, { type: "shipperArrivalProgress" }> | null>(null);
   const [position, setPosition] = useState<Extract<GameEvent, { type: "cityMove" }> | null>(null);
   const receiving = !!board?.shift && !board.shift.endedAt;
@@ -179,9 +183,9 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
     const receipt = ShipperDeliverySchema.safeParse(result);
     if (receipt.success) {
       const { rewardXu, stars, dailyXpMilestone } = receipt.data;
-      onToast(`Đã giao đơn · +${rewardXu.toLocaleString("vi-VN")} Xu · ${stars ?? 0} sao${dailyXpMilestone
-        ? ` · Mốc ${dailyXpMilestone.orders} đơn hôm nay +${dailyXpMilestone.xp} XP`
-        : ""}`);
+      if (stars !== undefined) setDelivery(receipt.data);
+      else onToast(`Đã giao đơn · +${rewardXu.toLocaleString("vi-VN")} Xu`);
+      if (dailyXpMilestone) onToast(`Đạt mốc ${dailyXpMilestone.orders} đơn hôm nay · +${dailyXpMilestone.xp} XP`);
     }
     const incidentReceipt = ShipperIncidentReceiptSchema.safeParse(result);
     if (incidentReceipt.success) {
@@ -196,9 +200,10 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   const passenger = active?.kind === SHIPPER_KIND.PASSENGER;
   const door = active?.handoff?.door;
   const doorPoint = door ? POIS.find((poi) => poi.code === active.dropoffPoi)?.at : undefined;
-  const doorReady = !!(doorPoint && position && !position.riding &&
-    Math.hypot(position.x - doorPoint.x, position.y - doorPoint.y) <= (active?.handoff?.doorRadius ?? 0));
-  const distance = progress?.key === arrivalKey ? progress?.distance : undefined;
+  const doorDistance = doorPoint && position ? Math.hypot(position.x - doorPoint.x, position.y - doorPoint.y) : undefined;
+  const doorReady = doorDistance !== undefined && !position?.riding && doorDistance <= (active?.handoff?.doorRadius ?? 0);
+  const sampledDistance = progress?.key === arrivalKey ? progress?.distance : undefined;
+  const distance = sampledDistance ?? (arrival && position ? Math.hypot(position.x - arrival.x, position.y - arrival.y) : undefined);
   const atRing = arrival && distance !== undefined && distance <= arrival.radius;
   const step = active?.handoff?.actions[0];
   const coach = active?.mission === SHIPPER_MISSION.M1
@@ -208,13 +213,14 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
     ? atRing ? (arrival.requiresVehicle && position && !position.riding
       ? "Lên xe để xác nhận điểm dừng"
       : `Dừng hẳn xe trong vòng xanh ${arrival.holdSeconds} giây`)
-      : `Chạy tới vòng xanh ở ${POIS.find((poi) => poi.code === arrival.poi)?.name ?? arrival.poi}${distance === undefined ? "" : ` · ${formatDistance(distance)}`}`
+      : `Chạy tới vòng xanh ở ${POIS.find((poi) => poi.code === arrival.poi)?.name ?? arrival.poi}`
     : door && !doorReady ? "Xuống xe, mang hàng tới cửa"
       : coach ?? (atPickup ? (passenger ? "Đưa mũ cho khách" : "Nhận hàng từ quán")
         : atDropoff ? (passenger ? "Thu mũ của khách" : "Đưa hàng cho khách") : "Đang nhận đơn");
 
   useEffect(() => {
     setMinimap(document.querySelector<HTMLDivElement>(".cm-hud"));
+    setLegSlot(document.getElementById("shipper-leg"));
   }, []);
   useEffect(() => bridge.onEvent((event) => {
     if (event.type === "shipperArrivalProgress") setProgress(event);
@@ -224,10 +230,11 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   function submit(input: ShipperHandoffInput) {
     if (active) void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff: input });
   }
-  if (!receiving && !active && !practiceInstruction) return null;
-
-  const hud = (
-    <aside className={styles.hud} aria-label="Trạng thái Shipper" data-shipper-hud>
+  const leg = active && <ShipperLeg active={active} distance={arrival ? distance : door ? doorDistance : 0}
+    clockOffset={card.clockOffset} onOpen={onOpen} />;
+  const hud = (receiving || active || practiceInstruction) && (
+    <aside className={`${styles.hud} ${active ? styles.active : ""}`} aria-label="Trạng thái Shipper" data-shipper-hud>
+      {!legSlot && leg}
       <button className={styles.status} type="button" onClick={onOpen}>
         <GiCardboardBox aria-hidden />
         <span>{practiceInstruction ?? instruction}</span>
@@ -250,5 +257,32 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
       {active?.incident && !needsIncident && <p className={styles.status}>{active.incident.line}</p>}
     </aside>
   );
-  return minimap ? createPortal(hud, minimap) : hud;
+  return <>
+    {legSlot && leg && createPortal(leg, legSlot)}
+    {hud && (minimap ? createPortal(hud, minimap) : hud)}
+    {delivery && createPortal(<ShipperDeliveryCard delivery={delivery} onClose={() => setDelivery(null)} />, document.body)}
+  </>;
+}
+
+function ShipperLeg({ active, distance, clockOffset, onOpen }: {
+  active: ShipperActive;
+  distance: number | undefined;
+  clockOffset: number;
+  onOpen: () => void;
+}) {
+  const [now, setNow] = useState(shipperClockNow);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(shipperClockNow()), 250);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = shipperSecondsLeft(active.deadlineAt, now + clockOffset);
+  const stage = active.status === SHIPPER_STATUS.RETURNING ? "Trả hàng"
+    : active.pickedUp ? "Giao hàng" : "Lấy hàng";
+  return (
+    <button className={`${styles.status} ${styles.leg}`} type="button" onClick={onOpen} data-shipper-leg>
+      <strong>{stage}</strong>
+      <span>{distance === undefined ? "Đang đo" : `Còn ${formatDistance(distance)}`}</span>
+      <span className="num">{seconds ? `Hạn ${formatShipperClock(seconds)}` : "Đã hết hạn"}</span>
+    </button>
+  );
 }
