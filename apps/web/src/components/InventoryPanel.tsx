@@ -7,6 +7,7 @@ import { api, idempotentApi, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { DetailBar, GamePanel, ItemCard, PanelLoading } from "./ui";
+import { useProgressiveList } from "../hooks/use-progressive-list";
 
 export type InvItem = {
   id: string;
@@ -83,8 +84,8 @@ export function InventoryPanel({
     load().catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được túi đồ"));
   }, [load, mockData]);
 
-  const grouped = useMemo(() => {
-    if (!inv) return [];
+  const { groups, count } = useMemo(() => {
+    if (!inv) return { groups: [], count: 0 };
     const map = new Map<GroupKey, InvItem[]>();
     const items = tab === "chest" ? inv.chest?.items ?? [] : [
       ...inv.bag.items,
@@ -97,8 +98,17 @@ export function InventoryPanel({
       list.push(it);
       map.set(g, list);
     }
-    return GROUPS.map((g) => ({ ...g, items: map.get(g.key) ?? [] })).filter((g) => g.items.length > 0);
+    let count = 0;
+    const groups = GROUPS.flatMap((g) => {
+      const items = map.get(g.key);
+      if (!items?.length) return [];
+      const offset = count;
+      count += items.length;
+      return [{ ...g, items, offset }];
+    });
+    return { groups, count };
   }, [inv, tab]);
+  const itemLimit = useProgressiveList(count, tab);
 
   async function eat(item: InvItem) {
     if (busyRef.current) return;
@@ -312,10 +322,10 @@ export function InventoryPanel({
         </div>
       )}
       {!inv && !error && <PanelLoading label="Đang mở túi…" />}
-      {inv && grouped.length === 0 && <div className="gpn-empty">{tab === "chest" ? (chestCap ? "Nhà kho đang trống. Chọn món trong Túi → Cất vào Nhà kho." : "Chưa có Nhà kho. Bấm vào nhà trong vườn để nâng nhà lên cấp 2.") : "Túi đồ đang trống, ghé Chú Sáu mua hạt giống nhé!"}</div>}
-      {inv && grouped.length > 0 && (
+      {inv && count === 0 && <div className="gpn-empty">{tab === "chest" ? (chestCap ? "Nhà kho đang trống. Chọn món trong Túi → Cất vào Nhà kho." : "Chưa có Nhà kho. Bấm vào nhà trong vườn để nâng nhà lên cấp 2.") : "Túi đồ đang trống, ghé Chú Sáu mua hạt giống nhé!"}</div>}
+      {inv && count > 0 && (
         <div className="gpn-groups">
-          {grouped.map((g) => (
+          {groups.filter((g) => g.offset < itemLimit).map((g) => (
             <section key={g.key} className="gpn-group">
               <h3 className="gpn-group-title">
                 <span aria-hidden>{g.icon}</span>
@@ -323,7 +333,7 @@ export function InventoryPanel({
                 <b className="num">{g.items.length}</b>
               </h3>
               <div className="gpn-grid">
-                {g.items.map((it) => (
+                {g.items.slice(0, itemLimit - g.offset).map((it) => (
                   <ItemCard
                     key={it.id}
                     icon={<ItemIcon code={it.code} type={it.type} size={46} />}

@@ -5,8 +5,8 @@ import { guildFarmXp, petBond } from "@avoria/domain";
 import { guildBenefits } from "../../guild/guild-benefits";
 import {
   FarmingRepository,
-  FarmPlotEntity,
   CropCareAction,
+  BatchFarmAction,
 } from "@avoria/domain";
 import { NotFoundError, ValidationError } from "@avoria/shared";
 import { recordCollection } from "../../retention/retention.service";
@@ -24,6 +24,8 @@ import {
 import { withAnalyticsTransaction } from "../../analytics/record-event";
 import { GameConfigService } from "../../game-config/game-config.service";
 import { QuestService } from "../../quest/quest.service";
+import { carePlotChange, HARVESTED_PLOT, mapPlot, plantedPlot } from "./plot-mutations";
+import { executeFarmBatch } from "./farm-batch";
 
 @Injectable()
 export class PrismaFarmingRepository implements FarmingRepository {
@@ -35,6 +37,10 @@ export class PrismaFarmingRepository implements FarmingRepository {
 
   private async energyCfg() {
     return (await this.config.get("energy")).data;
+  }
+
+  public batchFarm(input: { playerId: string; action: BatchFarmAction; seedCode?: string }) {
+    return executeFarmBatch(this.prisma, this.config, this.quest, input);
   }
 
   public async getPlayerWithHomeAndPlots(playerId: string) {
@@ -66,7 +72,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         id: home.id,
         houseLevel: home.houseLevel,
       },
-      plots: home.plots.map((p) => this.mapPlot(p)),
+      plots: home.plots.map(mapPlot),
     };
   }
 
@@ -124,7 +130,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
       },
-      plot: this.mapPlot(plot),
+      plot: mapPlot(plot),
       hasItemInInventory: (code: string) => itemCodes.has(code),
       petPestReduction,
     };
@@ -168,26 +174,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
           home.id,
           params.plotIndex,
           { status: "EMPTY" },
-          {
-            cropKey: params.cropKey,
-            plantedAt: params.plantedAt,
-            harvestDueAt: params.harvestDueAt,
-            configVersion: params.configVersion,
-            weatherVersion: params.weatherVersion,
-            status: "GROWING",
-            // Đất khô lúc gieo: tưới để bỏ phần chậm (PD-09)
-            hasWater: false,
-            hasBug: params.hasBug,
-            hasWeed: params.hasWeed,
-            fertilized: false,
-            stolenCount: 0,
-          },
+          plantedPlot(params),
         );
-        // Ghi theo từng ô để lô dừng giữa chừng vẫn giữ tiến độ của ô đã làm.
         await this.quest?.track(params.playerId, QuestEvents.PLANT, 1, undefined, tx);
 
         return {
-          plot: this.mapPlot(updatedPlot),
+          plot: mapPlot(updatedPlot),
           remainingEnergy: updatedPlayer.energy,
         };
       },
@@ -226,14 +218,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         );
 
         // Điều kiện kèm trạng thái cần chăm: 2 request cùng tưới chỉ 1 request được tính
-        const care = {
-          WATER: {
-            where: { hasWater: false },
-            data: { hasWater: true, harvestDueAt: params.harvestDueAt },
-          },
-          CURE_BUG: { where: { hasBug: true }, data: { hasBug: false } },
-          WEED: { where: { hasWeed: true }, data: { hasWeed: false } },
-        }[params.action];
+        const care = carePlotChange(params.action, params.harvestDueAt);
         const updatedPlot = await this.claimPlot(
           tx,
           home.id,
@@ -250,7 +235,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           await this.quest?.track(actor, QuestEvents.CARE, 1, undefined, tx);
 
         return {
-          plot: this.mapPlot(updatedPlot),
+          plot: mapPlot(updatedPlot),
           remainingEnergy,
           level: updatedPlayer.level,
           currentXp: updatedPlayer.currentXp,
@@ -301,18 +286,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             hasBug: params.expectedHasBug,
             hasWeed: params.expectedHasWeed,
           },
-          {
-            cropKey: null,
-            plantedAt: null,
-            harvestDueAt: null,
-            configVersion: null,
-            weatherVersion: null,
-            fertilized: false,
-            status: "EMPTY",
-            hasWater: false,
-            hasBug: false,
-            hasWeed: false,
-          },
+          HARVESTED_PLOT,
         );
 
         await addInventoryItem(
@@ -341,7 +315,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         );
 
         return {
-          plot: this.mapPlot(updatedPlot),
+          plot: mapPlot(updatedPlot),
           remainingEnergy: updatedPlayer.energy,
           level: updatedPlayer.level,
           currentXp: updatedPlayer.currentXp,
@@ -402,7 +376,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         );
 
         return {
-          plot: this.mapPlot(updatedPlot),
+          plot: mapPlot(updatedPlot),
           remainingEnergy: updatedPlayer.energy,
         };
       },
@@ -451,7 +425,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         },
       );
       await this.quest?.track(params.playerId, QuestEvents.FERTILIZE, 1, undefined, tx);
-      return { plot: this.mapPlot(plot), remainingEnergy };
+      return { plot: mapPlot(plot), remainingEnergy };
     });
   }
 
@@ -500,7 +474,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
       await this.quest?.track(params.playerId, QuestEvents.EXPAND, 1, undefined, tx);
 
       return {
-        plot: this.mapPlot(newPlot),
+        plot: mapPlot(newPlot),
         remainingEnergy: updatedPlayer.energy,
         remainingGold: updatedWallet.gold,
       };
@@ -532,22 +506,4 @@ export class PrismaFarmingRepository implements FarmingRepository {
     });
   }
 
-  private mapPlot(p: any): FarmPlotEntity {
-    return {
-      id: p.id,
-      homeId: p.homeId,
-      plotIndex: p.plotIndex,
-      cropKey: p.cropKey,
-      plantedAt: p.plantedAt,
-      harvestDueAt: p.harvestDueAt,
-      hasBug: p.hasBug,
-      hasWeed: p.hasWeed,
-      hasWater: p.hasWater,
-      status: p.status,
-      fertilized: p.fertilized ?? false,
-      configVersion: p.configVersion ?? null,
-      stolenCount: p.stolenCount ?? 0,
-      updatedAt: p.updatedAt,
-    };
-  }
 }

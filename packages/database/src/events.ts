@@ -72,6 +72,7 @@ export async function recordEventQuest(
     | { metric: typeof EVENT_QUEST_METRIC.HARVEST }
     | { metric: typeof EVENT_QUEST_METRIC.VISIT; detail: string },
   now: Date,
+  amount = 1,
 ) {
   const schedules = await tx.eventSchedule.findMany({
     where: liveEventWhere(now),
@@ -93,12 +94,23 @@ export async function recordEventQuest(
         periodKey: eventQuestPeriod(quest, now),
       };
       await tx.eventProgress.createMany({ data: [key], skipDuplicates: true });
+      const where = {
+        ...key,
+        state: EventProgressState.ACTIVE,
+        progress: { lt: quest.target },
+      };
+      if (amount > 1) {
+        await tx.$executeRaw`
+          UPDATE event_progress
+          SET progress = LEAST(progress + ${amount}, ${quest.target})
+          WHERE player_id = ${key.playerId} AND schedule_id = ${key.scheduleId}
+            AND quest_code = ${key.questCode} AND period_key = ${key.periodKey}
+            AND state = 'ACTIVE' AND progress < ${quest.target}
+        `;
+        continue;
+      }
       await tx.eventProgress.updateMany({
-        where: {
-          ...key,
-          state: EventProgressState.ACTIVE,
-          progress: { lt: quest.target },
-        },
+        where,
         data: { progress: { increment: 1 } },
       });
     }

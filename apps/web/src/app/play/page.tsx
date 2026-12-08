@@ -42,9 +42,10 @@ import {
   FriendsPanel, OrdersPanel, ShipperPanel, BarnPanel,
   KitchenPanel, MarketPanel, MailPanel,
   MinigamePanel, CityPoiSheet, GaragePanel, VetPanel,
-  PlayPhone, PlotPanel, TreePanel, HomeSheet,
+  PlayPhone, prewarmPlotPanel, TreePanel, HomeSheet,
   ExpandPlotSheet, ChatReportSheet, PlayerCardSheet,
 } from "../../components/play/PlayPanels";
+import { PlayPlotOverlay } from "../../components/play/PlayPlotOverlay";
 import { ShipperHud } from "../../components/play/ShipperHud";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
@@ -531,6 +532,9 @@ export default function PlayPage() {
     };
   }, []);
   if (paintReady && (guest || (placeKnown && place !== "toCity"))) canvasMountedRef.current = true;
+  useEffect(() => {
+    if (paintReady && place === "farm") prewarmPlotPanel();
+  }, [paintReady, place]);
 
   const latestCityMove = cityPosition.current?.spawn === citySpawn ? cityPosition.current?.event : undefined;
   const phonePosition = place === "city" ? latestCityMove ?? citySpawn : undefined;
@@ -1001,7 +1005,7 @@ export default function PlayPage() {
         document.body,
       )}
       {selectedPlot !== null && (visiting?.plots ?? farm?.plots)?.find((p) => p.plotIndex === selectedPlot) && createPortal(
-        <PlotPanel
+        <PlayPlotOverlay
           season={weather?.season}
           onWalk={(clip, plotIndex, run) => walkThen(run, { clip, plotIndex })}
           key={`${visiting?.owner.username ?? "home"}-${selectedPlot}`}
@@ -1015,7 +1019,9 @@ export default function PlayPage() {
           onPatch={(patch) => patchPlot(selectedPlot, patch)}
           onError={setToast}
           onGuildXp={setToast}
-          onBuySeeds={() => { setSelectedPlot(null); closeModals(); setNpc("sau"); }}
+          gold={profile?.gold ?? null}
+          gems={profile?.gems}
+          onBalancePatch={patchBalance}
           level={profile?.level}
         />,
         document.body,

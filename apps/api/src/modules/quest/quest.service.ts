@@ -136,6 +136,7 @@ export class QuestService {
     playerId: string,
     day: string,
     quest: QuestConfig,
+    lockedPlayerLevel?: number,
   ) {
     const byCode = new Map(quest.dailyPool.map((q) => [q.code, q]));
     const rows = await db.questProgress.findMany({
@@ -152,12 +153,12 @@ export class QuestService {
     );
     if (keep.length >= quest.dailyPerDay) return keep;
 
-    const player = await db.player.findUnique({
+    const level = lockedPlayerLevel ?? (await db.player.findUnique({
       where: { id: playerId },
       select: { level: true },
-    });
-    if (!player) throw new NotFoundException("Không tìm thấy người chơi");
-    const picked = pickDailyQuests(playerId, day, quest, player.level, keep);
+    }))?.level;
+    if (level === undefined) throw new NotFoundException("Không tìm thấy người chơi");
+    const picked = pickDailyQuests(playerId, day, quest, level, keep);
     await db.questProgress.createMany({
       data: picked.slice(keep.length).map((q) => ({
         playerId,
@@ -180,10 +181,11 @@ export class QuestService {
     detail?: string,
     db: Db = this.prisma,
     now = new Date(),
+    batch?: { lockedPlayerLevel: number },
   ) {
     const run = async (tx: Tx, quest: QuestConfig, needs: NeedsConfig) => {
       const day = getGameDayKey(now);
-      await lockPlayerRow(tx, playerId);
+      if (!batch) await lockPlayerRow(tx, playerId);
 
       for (const q of quest.tutorial.filter((t) => matches(t, event, detail)))
         await tx.questProgress.upsert({
@@ -203,7 +205,7 @@ export class QuestService {
           update: { progress: { increment: amount } },
         });
 
-      const daily = (await this.ensureDaily(tx, playerId, day, quest))
+      const daily = (await this.ensureDaily(tx, playerId, day, quest, batch?.lockedPlayerLevel))
         .filter((q) => matches(q, event, detail))
         .map((q) => q.code);
       if (daily.length)
@@ -218,7 +220,7 @@ export class QuestService {
         });
 
       const week = getGameWeekKey(now);
-      const weekly = (await ensureWeekly(tx, playerId, week, quest))
+      const weekly = (await ensureWeekly(tx, playerId, week, quest, batch?.lockedPlayerLevel))
         .filter((q) => matches(q, event, detail))
         .map((q) => q.code);
       if (weekly.length)
@@ -234,7 +236,7 @@ export class QuestService {
 
       await this.trackStory(tx, playerId, quest, event, amount, detail);
       // Cùng cổng sự kiện: việc vui (trà đá, giúp vườn, nấu ăn…) cộng Tâm trạng theo nguồn trong config
-      await gainMood(tx, playerId, event, needs, now);
+      if (!batch) await gainMood(tx, playerId, event, needs, now);
     };
 
     try {
