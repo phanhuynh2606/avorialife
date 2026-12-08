@@ -578,12 +578,14 @@ export function City({
   landmarkRange,
   landmarkShadow,
   streamLandmarks,
+  ambientTier,
   onGeometryReady,
 }: {
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
   streamLandmarks?: boolean;
+  ambientTier?: "Trung" | "Cao";
   onGeometryReady?: () => void;
   bridge: GameBridge;
   rain?: boolean;
@@ -593,7 +595,7 @@ export function City({
   return (
     <>
       <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
-        <HanoiGeometry map={HANOI_MAP} night={night} labDetail="street" onReady={onGeometryReady} />
+        <HanoiGeometry map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={onGeometryReady} />
         <HanoiPerimeter bounds={HANOI_MAP.bounds} />
         <HanoiDetails
           bridge={bridge}

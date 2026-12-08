@@ -729,6 +729,7 @@ export * from "./hanoi-house-footprints";
 export { stationDriveway, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH } from "./hanoi-station-layout";
 export * from "./hanoi-bridge";
 export * from "./hanoi-roads";
+export { planHanoiAmbientPaths, type HanoiAmbientPaths, type HanoiAmbientTrack } from "./hanoi-ambient-paths";
 export { HANOI_STREET_POST, type HanoiStreetPlacement } from "./hanoi-street-life";
 export * from "./hanoi-districts";
 export * from "./hanoi-road-names";

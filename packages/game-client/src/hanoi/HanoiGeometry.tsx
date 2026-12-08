@@ -11,6 +11,7 @@ import { WaitingPlots } from "./WaitingPlots";
 import { hanoiLakeGlintsMaterial, hanoiWaterMaterial } from "./lake";
 import { useHanoiGeometry } from "../hooks/use-hanoi-geometry";
 import type { Chunk } from "./geometry-cells";
+import { HanoiAmbient } from "./HanoiAmbient";
 
 export { buildHanoiMeshes, cityStreets } from "./build-hanoi-meshes";
 
@@ -134,17 +135,19 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   lighting = false,
   night = 0,
   labDetail,
+  ambientTier,
   onReady,
 }: {
   map: HanoiMap;
   lighting?: boolean;
   onReady?: () => void;
   labDetail?: "overview" | "street";
+  ambientTier?: "Trung" | "Cao";
   /** 0 = ngày, 1 = đêm hẳn: cửa sổ có người, đèn tuýp tiệm bật dần */
   night?: number;
 }) {
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
-  const meshes = useHanoiGeometry(map, labDetail, onReady);
+  const meshes = useHanoiGeometry(map, labDetail, ambientTier !== undefined, onReady);
   const surfaces = useMemo(
     () => ({
       paving: surfaceTextures("paving"),
@@ -319,6 +322,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
       )}
       {/* nhà/mặt tiền/kính cắt theo ô 80 m: chỉ ô trong khung nhìn được vẽ, chi tiết ở xa ẩn, bóng chỉ ô gần */}
       <WaitingPlots plots={map.plots ?? []} />
+      {ambientTier && meshes.ambient && <HanoiAmbient paths={meshes.ambient} tier={ambientTier} />}
       <group userData={{ cameraFootprints: meshes.cameraFootprints }} />
       <ChunkedMesh name="buildings" chunks={meshes.cells.buildings} castShadow receiveShadow material={wallMaterial.material} />
       <ChunkedMesh name="contact" chunks={meshes.cells.contact} maxDistance={CHUNK.detailDistance}>

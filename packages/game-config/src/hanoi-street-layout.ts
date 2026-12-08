@@ -143,6 +143,36 @@ function spatialIndex(areas: Area[]) {
   };
 }
 
+/** Khoảng t của đoạn thẳng nằm trong hợp các đa giác lồi của mặt phố. */
+export function indexHanoiSurfaceLines(rings: Point[][]) {
+  const index = spatialIndex(rings.map(area));
+  const sides = new Map(rings.map((ring) => [ring, Math.sign(signedArea(ring))]));
+  return (a: Point, b: Point): [number, number][] => {
+    const spans: [number, number][] = [];
+    for (const { ring } of index([a, b])) {
+      let start = 0;
+      let end = 1;
+      const side = sides.get(ring)!;
+      for (let i = 0; i < ring.length && start <= end; i++) {
+        const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
+        const from = cross(p, q, a) * side;
+        const to = cross(p, q, b) * side;
+        if (from < -1e-8 && to < -1e-8) { end = -1; break; }
+        if (from < -1e-8) start = Math.max(start, from / (from - to));
+        if (to < -1e-8) end = Math.min(end, from / (from - to));
+      }
+      if (end > start) spans.push([start, end]);
+    }
+    const merged: [number, number][] = [];
+    for (const span of spans.sort((a, b) => a[0] - b[0])) {
+      const prev = merged.at(-1);
+      if (prev && span[0] <= prev[1] + 1e-7) prev[1] = Math.max(prev[1], span[1]);
+      else merged.push(span);
+    }
+    return merged;
+  };
+}
+
 const cut = (ring: Point[], index: ReturnType<typeof spatialIndex>) =>
   index(ring).reduce(
     (pieces, clip) => pieces.flatMap((p) => subtract(p, clip.ring, lerpPoint, planarArea, 0.002)),

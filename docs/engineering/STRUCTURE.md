@@ -213,6 +213,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `scripts/hanoi-frontage.py` sinh nhà và lô Hà Nội. Chế độ nắn ngõ gọi `scripts/hanoi_alleys.py` để giữ lối vào, rút gọn đường và đặt tên ngõ.
 - `packages/game-config/src/hanoi-map.ts` ghép snapshot gốc và bố cục trong `hanoi-planning.ts` thành `HANOI_MAP`. `/play`, `/lab/hanoi`, minimap và realtime dùng cùng nguồn. `hanoi-perimeter.ts` tính đường ven khu, `game-client/src/hanoi/HanoiPerimeter.tsx` dựng tường, cây và nền bốn cạnh.
 - `hanoi-street-life.ts` tính vị trí và kích thước chân cột ngoài phố. `HanoiStreetLife.tsx` dùng dữ liệu đó để dựng cột, còn `createHanoiMapWalk` dùng cùng dữ liệu để kiểm tra va chạm. `hanoi-layout.ts` cấp vị trí cần chừa cho lối vào dịch vụ.
+- `hanoi-ambient-paths.ts` ghép cạnh đồ thị Hà Nội với đa giác lòng đường và vỉa hè. Worker hình học gửi tuyến sau các mesh tĩnh để `HanoiAmbient.tsx` dựng xe và người đi bộ bằng instancing. Đồ họa Thấp bỏ qua lớp này. So sánh trong `/lab/hanoi` với cùng góc đường và `traffic=low`, `traffic=off` hoặc `traffic=high`.
 - `hanoi-poi-doors.ts` đặt vùng đứng theo mặt tiền. `poiDoorAreas` dùng cùng dữ liệu cho vạch xanh 3D và kiểm tra tương tác ngoài phố.
 - `game-client/src/hooks/use-street-tree-instances.ts` cập nhật buffer cây phố theo tập cây đang hiển thị và khoảng cách tới camera.
 - `game-client/src/hooks/use-game-frame-loop.ts` điều khiển nhịp render theo màn hình, tùy chọn giới hạn FPS và tạm dừng khi ẩn tab.

@@ -1,4 +1,4 @@
-import type { HanoiMap } from "@avoria/game-config";
+import type { HanoiAmbientPaths, HanoiMap } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
 import { buildHanoiMeshes } from "./build-hanoi-meshes";
 import type { CameraFootprint } from "./camera-footprints";
@@ -19,8 +19,10 @@ export type HanoiGeometryPart = GeometryData & (
   | { layer: HanoiMeshLayer; cell?: [number, number] }
   | { layer: SurfaceLayer; finish: string }
 );
-export type HanoiGeometryRequest = { map?: HanoiMap; detail: HanoiDetail };
-export type HanoiGeometryResponse = { parts: HanoiGeometryPart[]; cameraFootprints: CameraFootprint[]; buildMs: number };
+export type HanoiGeometryRequest = { map?: HanoiMap; detail: HanoiDetail; ambient: boolean };
+export type HanoiGeometryResponse =
+  | { parts: HanoiGeometryPart[]; cameraFootprints: CameraFootprint[]; buildMs: number }
+  | { ambient: HanoiAmbientPaths };
 
 const DETAIL_CELLS = new Set<HanoiMeshLayer>(["buildings", "contact", "windows", "litWindows", "frontages", "signs"]);
 const STREET_CELLS = new Set<HanoiMeshLayer>(["curbs", "medianCurbs", "medianHedges"]);
