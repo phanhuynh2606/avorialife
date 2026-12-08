@@ -15,28 +15,32 @@ const BRAKE_FORWARD_KEYS = new Set(["KeyS"]);
 const BRAKE_REVERSE_KEYS = new Set(["KeyW"]);
 
 type BicyclePose = { x: number; z: number; yaw: number };
+type GroundPoint = Pick<BicyclePose, "x" | "z">;
 type DismountSide = 1 | -1;
 type BicycleTransition = {
   vehicle: VehicleCode;
   mount: boolean;
   bike: BicyclePose;
-  stand: { x: number; z: number };
+  stand: GroundPoint;
   side: DismountSide;
 };
 
 export function pickDismountSpot(
   pose: BicyclePose,
   [sx, sz]: readonly [number, number],
-  canStand: (spot: BicycleTransition["stand"]) => boolean,
+  probeX: number,
+  canStand: (stand: GroundPoint, probe: GroundPoint) => boolean,
 ) {
   const cos = Math.cos(pose.yaw);
   const sin = Math.sin(pose.yaw);
+  const pointAt = (x: number) => ({
+    x: pose.x + cos * x + sin * sz,
+    z: pose.z - sin * x + cos * sz,
+  });
   for (const side of [1, -1] as const) {
-    const spot = {
-      x: pose.x + cos * sx * side + sin * sz,
-      z: pose.z - sin * sx * side + cos * sz,
-    };
-    if (canStand(spot)) return { ...spot, side };
+    const stand = pointAt(sx * side);
+    const probe = pointAt(probeX * side);
+    if (canStand(stand, probe)) return { ...stand, side };
   }
   return null;
 }
@@ -83,13 +87,15 @@ export function useBicycleTransition(
       const bike = { x: pos.x, z: pos.z, yaw };
       const [halfWidth] =
         HANOI_VEHICLE_FOOTPRINTS[vehicle] ?? HANOI_VEHICLE_FOOTPRINTS.bicycle!;
-      const lateral = (halfWidth + DISMOUNT_CLEARANCE) * (sx < 0 ? -1 : 1);
+      const probeX = (halfWidth + DISMOUNT_CLEARANCE) * (sx < 0 ? -1 : 1);
       const stand = pickDismountSpot(
         bike,
-        [lateral, sz],
-        ({ x, z }) =>
-          cityWalkable(x, z) &&
-          isPathWalkable({ x: bike.x, y: bike.z }, { x, y: z }),
+        standOffset,
+        probeX,
+        (stand, probe) =>
+          cityWalkable(stand.x, stand.z) &&
+          cityWalkable(probe.x, probe.z) &&
+          isPathWalkable({ x: bike.x, y: bike.z }, { x: probe.x, y: probe.z }),
       );
       if (!stand)
         return { transition: null, brakeKeys, started: false, blocked: true };
