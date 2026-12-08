@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { HANOI_MAP, planHanoiMapStreets } from "@avoria/game-config";
 
 const audit = String.raw`
 import json, subprocess, sys
@@ -35,7 +36,33 @@ new_road_hits = [(r["id"], int(j)) for r in data["roads"] if r["kind"] in ("ngo"
 print(json.dumps({"pairs": pairs, "road_hits": road_hits, "landmark_hits": landmark_hits, "new_road_hits": new_road_hits}))
 `;
 
+const carriagewayAudit = String.raw`
+import json, sys
+from shapely.geometry import Polygon
+from shapely.strtree import STRtree
+
+def ring(points):
+    return [(point['x'], point['y']) for point in points]
+
+data = json.load(sys.stdin.buffer)
+roads = [Polygon(ring(outline)).buffer(0) for outline in data['roads']]
+tree = STRtree(roads)
+hits = []
+for house in data['buildings']:
+    footprint = Polygon(ring(house['outline']), [ring(hole) for hole in house.get('holes', [])]).buffer(0)
+    if any(footprint.intersection(roads[i]).area > 1e-7 for i in tree.query(footprint)):
+        hits.append(house['id'])
+print(json.dumps(hits))
+`;
+
 describe("Mặt bằng nhà Hà Nội", () => {
+  it("giữ footprint bản đồ đang chơi ngoài lòng đường ở đúng bề rộng render", () => {
+    const { roads } = planHanoiMapStreets(HANOI_MAP);
+    expect(JSON.parse(execFileSync("python", ["-c", carriagewayAudit], {
+      input: JSON.stringify({ roads, buildings: HANOI_MAP.buildings }), encoding: "utf8",
+    }))).toEqual([]);
+  }, 30000);
+
   it("không chồng nhà và không lấn lòng đường", () => {
     const path = resolve(__dirname, "../public/maps/hanoi-preview.json");
     const script = resolve(__dirname, "../../../scripts/hanoi-fill-reserved.cjs");
@@ -49,5 +76,5 @@ describe("Mặt bằng nhà Hà Nội", () => {
     expect(result.road_hits).toEqual([]);
     expect(result.landmark_hits).toEqual([]);
     expect(result.new_road_hits).toEqual([]);
-  });
+  }, 30000);
 });

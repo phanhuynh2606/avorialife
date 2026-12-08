@@ -5,9 +5,13 @@ import { buildHanoiGeometryData, hanoiGeometryArrays, restoreHanoiGeometry } fro
 import { landmarkLookaheadScore } from "../src/hanoi/landmark-lookahead";
 
 it("transfers typed arrays and restores city cells without copying them or recomputing bounds", () => {
+  const mainRoad = HANOI_MAP.roads.find(({ kind }) => kind === "primary")!;
   const parts = buildHanoiGeometryData({
-    ...HANOI_MAP, roads: HANOI_MAP.roads.slice(0, 12), buildings: HANOI_MAP.buildings.slice(10, 35), greenery: [],
+    ...HANOI_MAP, roads: [...HANOI_MAP.roads.slice(0, 12), mainRoad], buildings: HANOI_MAP.buildings.slice(10, 35), greenery: [],
   }, "street");
+  const ground = parts.findIndex(({ layer }) => layer === "ground");
+  expect(ground).toBeGreaterThan(0);
+  expect(parts.slice(0, ground).every(({ layer }) => layer === "roadsBy")).toBe(true);
   const source = parts.find((part) => part.layer === "buildings");
   expect(source && "cell" in source && source.cell).toBeTruthy();
   const transfer = hanoiGeometryArrays(source!).map(({ array }) => array.buffer as ArrayBuffer);

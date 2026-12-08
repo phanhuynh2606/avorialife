@@ -49,6 +49,8 @@ export function buildHanoiGeometryData(map: HanoiMap, detail: HanoiDetail, camer
   if (meshes.grass) surfaceUV(meshes.grass);
   const { roadsBy, sidewalksBy, ...geometry } = meshes;
   const parts: HanoiGeometryPart[] = [];
+  // Gắn mặt đường trước nền đã khoét để tránh thấy khoảng trống khi nạp dần.
+  for (const { geometry, finish } of roadsBy) parts.push({ ...pack(geometry), layer: "roadsBy", finish });
   for (const layer of Object.keys(geometry) as HanoiMeshLayer[]) {
     const mesh = geometry[layer];
     if (!mesh) continue;
@@ -63,11 +65,7 @@ export function buildHanoiGeometryData(map: HanoiMap, detail: HanoiDetail, camer
       mesh.dispose();
     }
   }
-  for (const layer of ["roadsBy", "sidewalksBy"] as const) {
-    for (const { geometry, finish } of layer === "roadsBy" ? roadsBy : sidewalksBy) {
-      parts.push({ ...pack(geometry), layer, finish });
-    }
-  }
+  for (const { geometry, finish } of sidewalksBy) parts.push({ ...pack(geometry), layer: "sidewalksBy", finish });
   return parts;
 }
 

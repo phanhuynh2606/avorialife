@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Khi quay lại trò chơi sau khi chuyển ứng dụng hoặc mất mạng, bạn có thể tiếp tục ở chỗ đang đứng và giữ bảng đang mở.",
       "Bản đồ nhỏ ghim điểm đến ngoài khung ngay ở mép theo hướng cần đi và hiện quãng đường còn lại. Chỉ đường tự tìm lối vòng khi có đoạn đường đóng tạm.",
+      "Dọn phần mái, tường và mặt đất lấn lòng đường Hà Nội để mặt phố rõ hơn khi lái xe.",
       "Từ cấp 18, Crab có nút dẫn đường tới Văn phòng Phường ngay cả khi bạn còn nhiệm vụ nhập môn.",
       "Crab tính cước gốc 100 Xu + 0,5 Xu/m. Bạn nhận đủ cước cho 10 đơn đầu, 50% từ đơn 11 và 10% từ đơn 31 trong ngày.",
       "Giao đủ 5, 10 và 20 đơn Crab trong ngày để nhận thêm 50, 100 và 200 XP. Xem tiến độ ngay trong Crab.",
