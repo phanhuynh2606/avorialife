@@ -125,8 +125,25 @@ const route = z
     "Điểm đón và giao phải khác nhau",
   );
 
+const rideRange = z.object({ min: z.number().positive(), max: z.number().positive() }).strict()
+  .refine(({ min, max }) => min <= max, "Mốc tối đa phải từ mốc tối thiểu trở lên");
+
+const npcRide = z.object({
+  openingXu: z.number().int().min(0).max(100_000).default(100),
+  minimumXu: positiveInt.max(100_000).default(150),
+  pricePerMeter: z.number().positive().max(100).default(0.5),
+  instantMultiplier: z.number().min(1).max(10).default(2),
+  freeBelowLevel: positiveInt.max(50).default(16),
+  freeTripsPerDay: z.number().int().min(0).max(100).default(3),
+  driverDistanceM: rideRange.default({ min: 150, max: 300 }),
+  pickupWaitSeconds: rideRange.default({ min: 15, max: 40 }),
+  driverSpeedMps: z.number().positive().max(35).default(11),
+  rideCancelCooldownSeconds: positiveInt.max(3600).default(30),
+}).strict().default({});
+
 export const ShipperSchema = z
   .object({
+    npcRide,
     unlockLevel: positiveInt.max(50),
     advancedUnlockLevel: positiveInt.max(50).default(ADVANCED_UNLOCK_LEVEL),
     bikeOrders: z.object({ routeMeters, maxFeeXu: positiveInt }).strict().default(BIKE_ORDERS),

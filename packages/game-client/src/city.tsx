@@ -41,6 +41,7 @@ import { NPC_ACTION } from "./npc-animation";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { useStreetNpcDialogue } from "./hooks/use-street-npc-dialogue";
 import { RemotePlayers } from "./RemotePlayers";
+import { NpcRideDrivers } from "./hanoi/NpcRideDrivers";
 import { OverheadBubble } from "./speechBubble";
 import { vnHour } from "./world";
 import { CityWorkMarkers, useCityDiscoveryMarkers } from "./CityWorkMarkers";
@@ -609,6 +610,7 @@ export function City({
       <CityNpcs bridge={bridge} rain={rain} />
       <CityWorkMarkers />
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />
+      <NpcRideDrivers bridge={bridge} />
       <PoiKey bridge={bridge} />
       <PoiZones bridge={bridge} />
       <NavTrail bridge={bridge} />

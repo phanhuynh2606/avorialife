@@ -63,6 +63,7 @@ function fixture(
         player.drivingLicenses.push("A1");
       }),
     },
+    npcRide: { findFirst: vi.fn().mockResolvedValue(null) },
     drivingExamAttempt: {
       findUnique: vi.fn(
         async ({

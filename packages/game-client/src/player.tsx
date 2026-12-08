@@ -14,7 +14,8 @@ import { usePlayerPos } from "./hooks/use-player-pos";
 import { useBicycleTransition } from "./hooks/use-bicycle-transition";
 import { useRideRequest } from "./hooks/use-ride-request";
 import { useFootAnimation, VAULT_PLAYBACK_RATE } from "./hooks/use-foot-animation";
-import type { CharacterLook } from "@avoria/contracts";
+import { RIDE_PHASE, type CharacterLook, type RideState } from "@avoria/contracts";
+import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
 import type { GameBridge } from "./bridge";
 import { PetCompanion, PetHold, type PetReaction } from "./PetCompanion";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -471,6 +472,32 @@ export function PlayerController({
   const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
   const mountedCode = useRef<VehicleCode | null>(null);
   const { sendPosition, syncCam, correctionOffset } = useCityPlayerSync(bridge, city, pos, yaw, rideV, target, setRiding, drivingGround && autoRide);
+  const npcRideRef = useRef<RideState | null>(null);
+  const [npcPassenger, setNpcPassenger] = useState(false);
+  useEffect(() => bridge?.onCommand((command) => {
+    if (command.type !== "npcRide" || !outdoor) return;
+    const ride = command.ride;
+    const passenger = ride?.phase === RIDE_PHASE.RIDING;
+    const active = passenger || ride?.phase === RIDE_PHASE.PICKUP;
+    const previous = npcRideRef.current;
+    npcRideRef.current = active ? ride : null;
+    if (previous?.phase === ride?.phase && active) return;
+    setNpcPassenger(passenger);
+    setMoving(false);
+    target.current = null;
+    standAt.current = null;
+    walkRoute.current = [];
+    if (benchRef.current) {
+      benchRef.current = null;
+      setBench(null);
+    }
+    if (ride?.pose) {
+      pos.set(ride.pose.x, 0, ride.pose.y);
+      yaw.current = ride.pose.yaw;
+      syncCam.current = true;
+    }
+    if (passenger) rideView.current = 0;
+  }), [bridge, outdoor, pos, syncCam]);
   const renderPosition = useMemo(() => new THREE.Vector3(), []);
   const cameraSurfaceHeight = useRef(0);
   const cameraRideSpeed = useRef(0);
@@ -558,6 +585,34 @@ export function PlayerController({
   usePlayerMovementKeys(held, run, target, walkRoute, foot.requested);
 
   useFrame(({ camera }, dt) => {
+    const npcRide = outdoor ? npcRideRef.current : null;
+    if (npcRide) {
+      held.current.clear();
+      pad.current = null;
+      if (npcRide.pose) {
+        const { x, y, yaw: nextYaw } = npcRide.pose;
+        pos.x = THREE.MathUtils.damp(pos.x, x, 20, dt);
+        pos.z = THREE.MathUtils.damp(pos.z, y, 20, dt);
+        const turn = nextYaw - yaw.current;
+        yaw.current += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-20 * dt));
+      }
+      playerPos.copy(pos);
+      const surfaceHeight = citySurfaceHeight(pos.x, pos.z);
+      shadowGround.current = surfaceHeight;
+      if (body.current) {
+        body.current.position.set(pos.x, surfaceHeight, pos.z);
+        body.current.rotation.set(0, yaw.current, 0);
+      }
+      avatarGroup.current?.position.set(0, npcPassenger ? NPC_RIDE_SEAT.y : 0, npcPassenger ? NPC_RIDE_SEAT.z : 0);
+      if (avatarGroup.current) avatarGroup.current.visible = true;
+      if (controls && !freeCamRef.current) updatePlayerCamera({
+        controls, camera, pos, surfaceHeight, cameraSurfaceHeight, city, outdoor,
+        riding: npcPassenger, activeVehicle: "motorbike", windshield: null, yaw: yaw.current, speed: 0, cameraRideSpeed,
+        moved: !!npcRide.pose, held: held.current, rideView, viewBlend, firstPersonRef,
+        syncCam, sinceDrag, forwardFor, fovDeg, walkView, dt,
+      });
+      return;
+    }
     const px = pos.x,
       pz = pos.z;
     if (benchRef.current && (held.current.size || target.current || foot.requested.current || pad.current || ridingRef.current)) {
@@ -830,7 +885,7 @@ export function PlayerController({
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
   const onGround = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6 || foot.action || drivingGround) return;
+    if (e.delta > 6 || foot.action || drivingGround || npcRideRef.current) return;
     if (!ok(e.point.x, e.point.z)) return;
     const to = e.point.clone().setY(0);
     // phố có khối nhà chắn giữa: tìm đường vòng (vườn rộng thoáng nên đi thẳng như cũ)
@@ -866,7 +921,8 @@ export function PlayerController({
       playSound(selectFootstepSound(mode, { x: pos.x, y: pos.z }), { volume: AUDIO_CONFIG.footstepGain });
     }
   };
-  const act: AvatarClip = rideTransition
+  const act: AvatarClip = npcRideRef.current ? (npcPassenger ? SIT_CLIP : "idle")
+    : rideTransition
     ? carDoor
       ? (rideTransition.mount ? CAR_CLIP.ENTER : CAR_CLIP.EXIT)
       : (rideTransition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT)

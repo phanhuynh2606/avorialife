@@ -25,6 +25,7 @@ import { citySurfaceHeight } from "./city-surface";
 import { hallSeatOf } from "./interior/hall-seats";
 import type { RealtimeMarriage } from "@avoria/contracts";
 import { MarriageHearts } from "./MarriageHearts";
+import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
 
 // gần bằng mốc sương bắt đầu (60–110 m theo mức đồ họa) để người chơi khác không biến mất giữa chỗ còn nhìn rõ
 const NEAR_R = 90;
@@ -38,7 +39,10 @@ function stepPos(pos: THREE.Vector3, r: Remote, dt: number) {
     dz = r.y - pos.z,
     d = Math.hypot(dx, dz);
   if (d > TELEPORT) pos.set(r.x, 0, r.y);
-  else if (d > 0.02) {
+  else if (r.npcRideYaw !== undefined) {
+    pos.x = THREE.MathUtils.damp(pos.x, r.x, 20, dt);
+    pos.z = THREE.MathUtils.damp(pos.z, r.y, 20, dt);
+  } else if (d > 0.02) {
     const baseSpeed = r.riding
       ? (VEHICLES[r.vehicle ?? "bicycle"] ?? VEHICLES.bicycle!).speed
       : r.motionSpeed;
@@ -78,6 +82,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [moving, setMoving] = useState(false);
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
+  const [npcPassenger, setNpcPassenger] = useState(r.npcRideYaw !== undefined);
   const [shipperOnDuty, setShipperOnDuty] = useState(!!r.shipperOnDuty);
   const [shipperCargoBoxSkin, setShipperCargoBoxSkin] = useState(r.shipperCargoBoxSkin);
   const shipperStyle = SHIPPER_TIER_STYLES[(r.shipperCareerTier ?? 0) - 1];
@@ -130,7 +135,10 @@ const RemoteAvatar = memo(function RemoteAvatar({
     g.position.y = citySurfaceHeight(g.position.x, g.position.z) + (r.riding ? 0.008 : 0);
     r.pos.copy(g.position);
     if (seat) g.rotation.y = seat.yaw;
-    else if (r.riding && r.vehicleYaw !== undefined) g.rotation.y = r.vehicleYaw;
+    else if (r.npcRideYaw !== undefined) {
+      const turn = r.npcRideYaw - g.rotation.y;
+      g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-20 * dt));
+    } else if (r.riding && r.vehicleYaw !== undefined) g.rotation.y = r.vehicleYaw;
     else if (d > 0.02) g.rotation.y = Math.atan2(dx, dz);
     if (!!seat !== seated) setSeated(!!seat);
     const go = d > 0.05;
@@ -140,6 +148,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
     const run = !r.riding && r.motionSpeed > WORLD_CONFIG.walkSpeed;
     if (run !== running) setRunning(run);
     if (!!r.riding !== riding) setRiding(!!r.riding);
+    if ((r.npcRideYaw !== undefined) !== npcPassenger) setNpcPassenger(!npcPassenger);
   });
   const remoteCode = r.vehicle ?? "bicycle";
   const vehicleKind = vehicleKindOf(remoteCode);
@@ -164,8 +173,8 @@ const RemoteAvatar = memo(function RemoteAvatar({
     >
       <group
         position-x={remoteSeat?.x ?? 0}
-        position-y={remoteSeat?.y ?? 0}
-        position-z={remoteSeat?.z ?? 0}
+        position-y={npcPassenger ? NPC_RIDE_SEAT.y : remoteSeat?.y ?? 0}
+        position-z={npcPassenger ? NPC_RIDE_SEAT.z : remoteSeat?.z ?? 0}
         visible={remoteSeat ? remoteSeat.visible : true}
       >
         <Suspense fallback={null}>
@@ -173,7 +182,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
           <PresetAvatar
             preset={r.look?.preset}
             colors={r.look?.colors ?? DEFAULT_COLORS}
-            clip={onBench && !riding ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
+            clip={npcPassenger ? SIT_CLIP : onBench && !riding ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
             raincoat={coat}
             shipperOnDuty={shipperOnDuty}
             shipperCareerTier={r.shipperCareerTier}

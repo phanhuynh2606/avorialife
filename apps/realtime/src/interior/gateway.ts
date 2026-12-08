@@ -37,6 +37,7 @@ interface InteriorSocket {
 
 /** Hàm vùng của server.ts (rời vùng cũ, vào vùng mới kèm snapshot/spawn) và báo lỗi cho client. */
 export interface InteriorDeps<S extends InteriorSocket> {
+  blocked?(): boolean;
   leaveZone(socket: S, keepVisit?: boolean): void;
   enterZone(socket: S, zoneId: string, lifecycle: number): Promise<void>;
   fail(socket: S, code: string, error: string): void;
@@ -81,6 +82,7 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
 ): void {
   // Kiểm cửa POI trước khi đổi vùng. Bãi sát hạch còn phải xác nhận lượt thi và xe.
   socket.on(RealtimeEvents.INTERIOR_ENTER, async (raw) => {
+    if (deps.blocked?.()) return deps.fail(socket, "RIDE_IN_PROGRESS", "Hãy kết thúc chuyến Crab trước khi vào nhà.");
     const parse = InteriorEnterIntentSchema.safeParse(raw);
     if (!parse.success)
       return deps.fail(socket, "BAD_INTERIOR", "Gói vào nhà không hợp lệ");
@@ -138,6 +140,7 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
           exam ?? "Chưa kết nối được với bãi sát hạch. Hãy thử lại",
         );
     }
+    if (deps.blocked?.()) return deps.fail(socket, "RIDE_IN_PROGRESS", "Hãy kết thúc chuyến Crab trước khi vào nhà.");
     const door = d.interior?.door ?? { ...d.pos };
     const doorZone = d.interior?.doorZone ?? (d.zoneId as ZoneId);
     deps.leaveZone(socket, !!exam);

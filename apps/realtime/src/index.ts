@@ -4,7 +4,7 @@ import "./sentry";
 import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
-import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest } from "@avoria/database";
+import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest, recoverExpiredNpcRides } from "@avoria/database";
 import { petLooks } from "@avoria/domain";
 import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
 import { ANALYTICS_EVENT, MINIGAME_PLAYED_TIMED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, PET_REACTION_EVENT, PetReactionSchema, type RealtimeLook } from "@avoria/contracts";
@@ -64,6 +64,12 @@ const chatStore = createPrismaChatStore(db, redis);
 const rateLimiter = createRedisChatRateLimiter(redis);
 const minigameConfig = createMinigameConfigSource(db, redis);
 const vehicleConfig = createConfigSource("vehicles", db, redis);
+const shipperConfig = createConfigSource("shipper", db, redis);
+const rideRecovery = setInterval(() => {
+  void recoverExpiredNpcRides(db).catch((error) => console.error("[Realtime] Lỗi khôi phục cước Crab:", error));
+}, 60_000);
+rideRecovery.unref();
+server.once("close", () => clearInterval(rideRecovery));
 
 const minigameWallet = createPrismaMinigameWallet(db);
 // Ván Xu còn PLAYING là ván của process cũ đã mất bàn trong bộ nhớ: hoàn cược trước khi nhận kết nối
@@ -84,7 +90,8 @@ const rt = createRealtimeServer(server, {
   origins: (process.env["WEB_ORIGINS"] || "http://localhost:3000").split(","),
   presence: redis,
   vehicleConfig,
-  shipper: createShipperRuntime(db, redis, createConfigSource("shipper", db, redis), vehicleConfig, createLicenseRuntime(db, redis)),
+  shipper: createShipperRuntime(db, redis, shipperConfig, vehicleConfig, createLicenseRuntime(db, redis)),
+  npcRide: { db, config: shipperConfig },
   recordEventVisit: (playerId, poiCode, now) =>
     db.$transaction((tx) => recordEventQuest(
       tx, playerId, { metric: EVENT_QUEST_METRIC.VISIT, detail: poiCode }, now,

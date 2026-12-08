@@ -53,6 +53,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
   ],
   shipper: [
     {
+      label: "Gọi xe Crab",
+      desc: "Cước theo tuyến đường, lượt miễn phí tính theo ngày Việt Nam.",
+      keys: ["npcRide"],
+    },
+    {
       label: "Khách quen, bậc nghề & BXH tuần",
       desc: "Các mốc đơn lần lượt là Tập sự, Quen tay, Lành nghề, Bậc thầy và Huyền thoại. Bậc nghề chỉ mở ngoại hình và danh hiệu. BXH tính theo tuần Việt Nam.",
       keys: ["affinityPerDelivery", "regularAfter", "regularGift", "tiers", "minTrips"],

@@ -33,6 +33,7 @@ import {
   removeShipperCargo,
   resetShipperMissionStreak,
   withdrawShipperOffers,
+  findLiveNpcRide,
   ShipperEndReason,
   trackStoryQuest,
   Prisma,
@@ -393,6 +394,8 @@ export class ShipperService {
             return { orderId };
           }
           if (action === ACCEPT) {
+            if (await findLiveNpcRide(tx, playerId, now))
+              throw new ConflictException("Hãy kết thúc chuyến Crab trước khi nhận đơn.");
             const active = await tx.shipperOrder.findFirst({
               where: { playerId, status: running },
             });

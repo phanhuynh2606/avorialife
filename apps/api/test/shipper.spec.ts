@@ -94,6 +94,7 @@ const tx = {
   playerTitle: { count: vi.fn(), createMany: vi.fn() },
   questProgress: { findMany: vi.fn(async () => []) },
   shipperShift: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
+  npcRide: { findFirst: vi.fn().mockResolvedValue(null) },
   shipperOrder: {
     findMany: vi.fn(),
     findFirst: vi.fn(),

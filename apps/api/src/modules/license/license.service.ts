@@ -9,6 +9,7 @@ import {
 import {
   applyLedger,
   DrivingExamPhase,
+  findLiveNpcRide,
   PrismaClient,
   type DrivingExamAttempt,
   type Prisma,
@@ -206,6 +207,8 @@ export class LicenseService {
         }),
       ]);
       const now = Date.now();
+      if (await findLiveNpcRide(tx, playerId, new Date(now)))
+        throw new ConflictException("Hãy kết thúc chuyến Crab trước khi đăng ký sát hạch.");
       const eligibility = drivingExamStart(
         {
           active: !!active,

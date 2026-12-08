@@ -51,4 +51,5 @@ export * from "./story-quest";
 export { readPetsConfig } from "./pets";
 
 export * from "./shipper";
+export * from "./npc-ride";
 export * from "./shipper-leaderboard";

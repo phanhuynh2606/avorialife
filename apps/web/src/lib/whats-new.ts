@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "08/12/2026",
     items: [
       "Lái ô tô trong ca Crab với hồ sơ Hạng Ô tô để nhận đơn chở nhóm khách hoặc giao hàng cồng kềnh với hệ số cước riêng.",
+      "Mở Điện thoại → Crab để xem cước, gọi xe NPC hoặc chọn Tới nơi ngay. Cư dân dưới cấp 16 có 3 chuyến đi xe miễn phí mỗi ngày.",
       "Cẩm nang Crab có thêm bảng cước theo lượt giao, điểm lịch sự và đường dẫn tra tốc độ từng xe.",
       "Khi chạy đơn Crab, xem chặng lấy hoặc giao, quãng đường còn lại và hạn giao ngay dưới tên đường. Biên nhận và báo cáo ca ghi từng lỗi lái xe và số lần.",
       "Mở Bạn bè → Mời bạn để chia sẻ mã hoặc liên kết đăng ký và theo dõi cấp của những bạn đã mời.",

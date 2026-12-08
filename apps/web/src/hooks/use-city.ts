@@ -6,6 +6,7 @@ import { INTERIORS, JOBS_CONFIG, getGameDayKey, interiorOfZone } from "@avoria/g
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, MinigameInvite, RealtimePlayerState, ShipperOfferEvent, TableView, ZoneSnapshotEvent } from "@avoria/contracts";
+import { RIDE_PHASE, type RideState } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
 import { leaveReplacedSession } from "../lib/api";
 import { getJobState, setJobState } from "../lib/job-state";
@@ -51,6 +52,7 @@ type Input = {
   onVehicleFuel(ev: VehicleFuel): void;
   onMinigameState(t: TableView | null): void;
   onJobFinished?(): void;
+  onRideBalance?(gold: number): void;
   onOwnPetCare?(): void;
 };
 
@@ -74,6 +76,8 @@ export function useCity(input: Input) {
   const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
   const [shipperShiftVersion, setShipperShiftVersion] = useState(0);
   const [shipperOffer, setShipperOffer] = useState<ShipperOfferEvent | null>(null);
+  const [npcRide, setNpcRide] = useState<RideState | null>(null);
+  const rideId = useRef<string | null>(null);
   const [minigameInvite, setMinigameInvite] = useState<MinigameInvite | null>(null);
   const [chatPending, setChatPending] = useState(false);
   const [chatErr, setChatErr] = useState<string | null>(null);
@@ -142,6 +146,9 @@ export function useCity(input: Input) {
     clearSceneFadeTimers();
     setSceneFade(null);
     setShipperOffer(null);
+    setNpcRide(null);
+    rideId.current = null;
+    bridge.send({ type: "npcRide", ride: null });
     setMinigameInvite(null);
     lastCityPosRef.current = null;
     resetCityView();
@@ -149,7 +156,7 @@ export function useCity(input: Input) {
     rememberCity(false);
     setPlace("farm");
     setInterior(null);
-  }, [clearSceneFadeTimers, resetCityView, serverInCityRef]);
+  }, [bridge, clearSceneFadeTimers, resetCityView, serverInCityRef]);
 
   const leaveCityNow = useCallback(() => {
     setJobState(null);
@@ -159,6 +166,7 @@ export function useCity(input: Input) {
   }, [backToFarm]);
 
   const leaveCity = useCallback((afterExit?: () => void) => {
+    if (rideId.current) return;
     const exit = () => {
       leaveCityNow();
       afterExit?.();
@@ -261,17 +269,17 @@ export function useCity(input: Input) {
           players: snap.players
             .filter((p) => p.x !== null && p.y !== null)
             .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!,
-              riding: !!p.riding, vehicleYaw: p.vehicleYaw, look: p.look, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId })),
+              riding: !!p.riding, vehicleYaw: p.vehicleYaw, npcRideYaw: p.npcRideYaw, look: p.look, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId })),
         });
       },
       onSpawn: (p) => {
         if (p.x !== null && p.y !== null)
           bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y,
-            riding: !!p.riding, vehicleYaw: p.vehicleYaw, look: p.look, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
+            riding: !!p.riding, vehicleYaw: p.vehicleYaw, npcRideYaw: p.npcRideYaw, look: p.look, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
       },
       onMoved: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, vehicleYaw: p.vehicleYaw, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, shipperCargoBoxSkin: p.shipperCargoBoxSkin, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, vehicleYaw: p.vehicleYaw, npcRideYaw: p.npcRideYaw, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, shipperCargoBoxSkin: p.shipperCargoBoxSkin, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
       },
       onMarriage: (event) => bridge.send({ type: "remoteMarriage",
         playerId: isSelf(event.playerId) ? "self" : event.playerId, marriage: event.marriage }),
@@ -287,6 +295,24 @@ export function useCity(input: Input) {
         cb.current.onToast(`Chúc mừng ${event.nameA} và ${event.nameB} vừa kết hôn tại Công viên!`);
       },
       onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
+      onRideDriver: (driver) => bridge.send({ type: "npcRideDriver", driver }),
+      onRide: (ride) => {
+        const inTrip = ride.phase === RIDE_PHASE.PICKUP || ride.phase === RIDE_PHASE.RIDING;
+        if (inTrip) rideId.current = ride.id;
+        if (ride.pose) {
+          const { x, y, yaw } = ride.pose;
+          lastCityPosRef.current = { x, y };
+          bridge.emit({ type: "cityMove", x, y, heading: yaw });
+        }
+        bridge.send({ type: "npcRide", ride });
+        rideId.current = inTrip ? ride.id : null;
+        setNpcRide((current) => inTrip
+          ? current?.id === ride.id && current.phase === ride.phase ? current : ride
+          : null);
+        if (ride.balanceXu !== undefined) cb.current.onRideBalance?.(ride.balanceXu);
+        if (!inTrip) cb.current.onToast(ride.phase === RIDE_PHASE.DONE ? "Crab đã đưa bạn tới nơi." : "Đã hủy chuyến Crab.");
+        if (ride.home) leaveCityNow();
+      },
       onCorrection: (c) => {
         lastCityPosRef.current = { x: c.x, y: c.y, riding: c.riding, vehicleYaw: c.vehicleYaw };
         bridge.send({ ...c, type: "cityCorrection" });
@@ -309,7 +335,15 @@ export function useCity(input: Input) {
       // Đăng nhập ở máy khác: phiên này hết, về trang đăng nhập (tab khác cùng máy đã có use-single-tab chặn)
       onReplaced: () => leaveReplacedSession(),
       onReconnecting: (reconnecting) => {
-        if (reconnecting) jobConnectionLost = true;
+        if (reconnecting) {
+          jobConnectionLost = true;
+          if (rideId.current) {
+            rideId.current = null;
+            setNpcRide(null);
+            bridge.send({ type: "npcRide", ride: null });
+            cb.current.onToast("Chuyến Crab đã kết thúc khi mất kết nối.");
+          }
+        }
         cityConnectionLost = reconnecting;
         setCityReconnecting(reconnecting);
       },
@@ -345,6 +379,7 @@ export function useCity(input: Input) {
 
   // Gửi vị trí mình lên server khi đổi chỗ hoặc lên/xuống xe
   const sendMove = useCallback((x: number, y: number, riding?: boolean, vehicleYaw?: number, vault?: true) => {
+    if (rideId.current) return;
     const prev = lastCityPosRef.current;
     if (!vault && prev && x === prev.x && y === prev.y && !!riding === !!prev.riding && vehicleYaw === prev.vehicleYaw) return;
     lastCityPosRef.current = { x, y, riding, vehicleYaw };
@@ -363,6 +398,7 @@ export function useCity(input: Input) {
 
   return {
     shipperOffer,
+    npcRide,
     minigameInvite,
     shipperShiftVersion,
     onShipperOfferAnswered: (orderId: string) =>
