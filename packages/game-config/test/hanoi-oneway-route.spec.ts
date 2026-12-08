@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HANOI_MAP } from "../src/hanoi-map";
 import { buildRoadGraph } from "../src/hanoi-road-graph";
+import { HanoiRoadClosuresSchema, roadClosureClearance } from "../src/hanoi-road-closures";
 import {
   HANOI_DIVIDED_ROADS,
   HANOI_LAKESIDE_STREETS,
@@ -22,6 +23,17 @@ const retained = {
   oneway: 1,
   line: [west, east],
 } as const;
+
+it("bỏ cạnh bị đóng và chọn đường vòng", () => {
+  const area = { west: 49, east: 51, north: -1, south: 1 };
+  expect(HanoiRoadClosuresSchema.safeParse([{ ...area, east: 49 }]).success).toBe(false);
+  const clear = roadClosureClearance(HanoiRoadClosuresSchema.parse([area]));
+  const road = { ...retained, line: [west, east] };
+  const graph = buildRoadGraph([road, { id: 2, kind: "minor", line: [west, south, east] }]);
+  expect(graph.route(west, east, undefined, true)).toEqual([west, east]);
+  expect(graph.route(west, east, undefined, true, 10, clear)).toContain(south);
+  expect(buildRoadGraph([road]).route(west, east, undefined, true, 10, clear)).toEqual([]);
+});
 
 describe("Chỉ đường theo chiều phố một chiều", () => {
   it("chỉ giữ đường một chiều trên hai nhánh của dải phân cách", () => {

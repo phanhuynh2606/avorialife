@@ -22,6 +22,7 @@ import {
   type Point,
 } from "../src";
 import { buildRoadGraph } from "../src/hanoi-road-graph";
+import { roadClosureClearance } from "../src/hanoi-road-closures";
 
 const plaza = POIS.find(({ code }) => code === "quang_truong")!;
 const market = POIS.find(({ code }) => code === "cho_troi")!;
@@ -48,6 +49,22 @@ it("follows the lakeside street when a straight chord leaves the paved surface",
   expect(
     samples(route).every((p) => hanoiSurfaceAt(fromHanoiWorld(p)) !== "ground"),
   ).toBe(true);
+});
+
+it.each([false, true])("đi vòng vùng đóng và giữ đích (lái xe: %s)", (driving) => {
+  const from = toHanoiWorld({ x: 39.82, y: -100.91 });
+  const to = toHanoiWorld({ x: 16.97, y: 39.55 });
+  const original = findCityNavigationRoute(from, to, driving).map(fromHanoiWorld);
+  const mid = original[Math.floor(original.length / 2)]!;
+  const closures = [{ west: mid.x - 3, east: mid.x + 3, north: mid.y - 3, south: mid.y + 3 }];
+  const clear = roadClosureClearance(closures);
+  expect(original.every((p, i) => i === 0 || clear(original[i - 1]!, p))).toBe(false);
+  const detour = findCityNavigationRoute(from, to, driving, undefined, closures);
+  expect(detour[0]).toEqual(from);
+  expect(detour.at(-1)).toEqual(to);
+  const local = detour.map(fromHanoiWorld);
+  expect(local.every((p, i) => i === 0 || clear(local[i - 1]!, p))).toBe(true);
+  expect(findCityNavigationRoute(from, toHanoiWorld(mid), driving, undefined, closures)).toEqual([]);
 });
 
 it.each([market.at, salon.at, hangTrong])(

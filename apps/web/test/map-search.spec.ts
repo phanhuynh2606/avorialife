@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { CITY_MAP_POIS, SPAWN_POINT, findCityNavigationRoute, inParkArea, isCityPoiInteractive, isWalkable } from "@avoria/game-config";
 import { CityMap2D } from "../src/components/CityMap2D";
-import { foldVi, matchesMapFilter, matchesMapSearch, scaleBar } from "../src/components/city-map-view";
+import { computeDestinationPin, foldVi, matchesMapFilter, matchesMapSearch, scaleBar } from "../src/components/city-map-view";
 import { useJobPins } from "../src/hooks/use-job-pins";
 import { jobPins } from "../src/lib/city-discovery";
 
@@ -55,4 +55,37 @@ it("thước tỉ lệ chọn mốc tròn không dài quá khung", () => {
   // 5 m/px, tối đa 90 px → 200 m (40 px); 500 m sẽ dài 100 px
   expect(scaleBar(5, 90)).toEqual({ meters: 200, px: 40 });
   expect(scaleBar(0.5, 90).meters).toBe(20);
+});
+
+it("ghim điểm ngoài khung theo tia từ người chơi sau khi xoay bản đồ", () => {
+  const view = { x: 100, y: 200, vw: 200, vh: 100 };
+  const player = { x: 180, y: 250 };
+  const inset = { x: 20, y: 10 };
+  expect(computeDestinationPin(view, player, { x: 250, y: 260 }, 0, inset)).toEqual({
+    at: { x: 250, y: 260 }, edge: false,
+  });
+  expect(computeDestinationPin(view, player, { x: 380, y: 300 }, 0, inset)).toEqual({
+    at: { x: 280, y: 275 }, edge: true,
+  });
+  expect(computeDestinationPin(view, player, { x: 380, y: 300 }, 90, inset)).toEqual({
+    at: { x: 185, y: 290 }, edge: true,
+  });
+});
+
+it("vẽ ghim và khoảng cách ở mép khi minimap xoay", () => {
+  const target = { ...CITY_MAP_POIS[0]!, at: { x: SPAWN_POINT.x + 500, y: SPAWN_POINT.y } };
+  vi.mocked(useJobPins).mockReturnValue([]);
+  const html = renderToStaticMarkup(createElement(CityMap2D, {
+    center: SPAWN_POINT,
+    pos: { ...SPAWN_POINT, heading: 0 },
+    zoom: 5.5,
+    rotation: 90,
+    target,
+    edgeDistance: "500 m",
+    route: [],
+    level: 1,
+  }));
+  expect(html).toContain("/icons/map/destination.webp");
+  expect(html).toContain(">500 m</text>");
+  expect(html.match(/\/icons\/map\/destination\.webp/g)).toHaveLength(1);
 });

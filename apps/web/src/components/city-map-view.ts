@@ -55,6 +55,37 @@ export function computeViewBox(
   return { x, y, vw, vh };
 }
 
+export function computeDestinationPin(
+  viewBox: ReturnType<typeof computeViewBox>,
+  player: Point,
+  destination: Point,
+  degrees: number,
+  inset: Point,
+) {
+  const { x, y, vw, vh } = viewBox;
+  const center = { x: x + vw / 2, y: y + vh / 2 };
+  const angle = degrees * Math.PI / 180;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const rotate = (p: Point) => ({
+    x: center.x + (p.x - center.x) * cos - (p.y - center.y) * sin,
+    y: center.y + (p.x - center.x) * sin + (p.y - center.y) * cos,
+  });
+  const at = rotate(destination);
+  const left = x + inset.x, right = x + vw - inset.x;
+  const top = y + inset.y, bottom = y + vh - inset.y;
+  if (at.x >= left && at.x <= right && at.y >= top && at.y <= bottom) return { at, edge: false };
+
+  // Cắt tia từ người chơi vào viền sau khi xoay quanh tâm khung.
+  const start = rotate(player);
+  const px = clamp(start.x, left, right), py = clamp(start.y, top, bottom);
+  const dx = at.x - px, dy = at.y - py;
+  const t = Math.min(
+    dx === 0 ? Infinity : ((dx > 0 ? right : left) - px) / dx,
+    dy === 0 ? Infinity : ((dy > 0 ? bottom : top) - py) / dy,
+  );
+  return { at: { x: px + t * dx, y: py + t * dy }, edge: true };
+}
+
 /** Bỏ dấu + chữ thường để gõ "ba tu" vẫn ra "Bà Tư". */
 export function foldVi(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();

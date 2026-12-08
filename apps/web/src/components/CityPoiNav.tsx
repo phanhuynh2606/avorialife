@@ -412,6 +412,7 @@ export function CityPoiNav({
             rotation={pos.rotation.degrees}
             target={target}
             route={activeRoute}
+            routeDist={routeDist}
             level={level}
             marks={marks}
             onOpenMap={() => onMapOpenChange(true)}

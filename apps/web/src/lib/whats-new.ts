@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.08",
     date: "08/12/2026",
     items: [
+      "Bản đồ nhỏ ghim điểm đến ngoài khung ngay ở mép theo hướng cần đi và hiện quãng đường còn lại. Chỉ đường tự tìm lối vòng khi có đoạn đường đóng tạm.",
       "Từ cấp 18, Crab có nút dẫn đường tới Văn phòng Phường ngay cả khi bạn còn nhiệm vụ nhập môn.",
       "Crab tính cước gốc 100 Xu + 0,5 Xu/m. Bạn nhận đủ cước cho 10 đơn đầu, 50% từ đơn 11 và 10% từ đơn 31 trong ngày.",
       "Giao đủ 5, 10 và 20 đơn Crab trong ngày để nhận thêm 50, 100 và 200 XP. Xem tiến độ ngay trong Crab.",

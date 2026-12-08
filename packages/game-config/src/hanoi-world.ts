@@ -32,6 +32,7 @@ import {
 import { HANOI_PARK_LANDMARKS } from "./hanoi-landmark-layout";
 import { HANOI_WALK_BOUNDS, insideRing } from "./hanoi-walk";
 import { buildRoadGraph } from "./hanoi-road-graph";
+import { HANOI_ROAD_CLOSURES, roadClosureClearance, type HanoiRoadClosure } from "./hanoi-road-closures";
 import { hanoiAlleyClearance } from "./hanoi-street-layout";
 import { HANOI_VEHICLE_FOOTPRINTS, type VehiclePose } from "./hanoi-vehicle-collision";
 import { FISHING_CONFIG } from "./fishing";
@@ -131,13 +132,16 @@ let alleyClearance: ReturnType<typeof hanoiAlleyClearance> | undefined;
 // Đoạn nối từ chỗ bấm ra tim đường khi lái xe chỉ dò trong ~150 m; xa hơn coi như xe không tới, khỏi quét cả bản đồ
 const DRIVE_CONNECTOR_MARGIN = 150;
 
+type SegmentClear = (a: Point, b: Point) => boolean;
+
 /** Chỉ đường bám tim phố: ra phố gần nhất, đi theo đồ thị đường, rồi vào đích; đoạn nào bị chắn thì đi vòng bằng lưới. */
-function hanoiRoute(from: Point, to: Point, driving = false): Point[] {
+function hanoiRoute(from: Point, to: Point, driving = false, allowed?: SegmentClear): Point[] {
   if (driving) {
-    const alleyClear = (alleyClearance ??= hanoiAlleyClearance(HANOI_MAP.roads));
+    const alley = (alleyClearance ??= hanoiAlleyClearance(HANOI_MAP.roads));
+    const alleyClear = (a: Point, b: Point) => alley(a, b) && (!allowed || allowed(a, b));
     const clear = (a: Point, b: Point) => alleyClear(a, b) && HANOI_WALK.clear(a, b);
     if (!alleyClear(from, from) || !alleyClear(to, to)) return [];
-    const route = HANOI_ROAD_GRAPH.route(from, to, clear, true);
+    const route = HANOI_ROAD_GRAPH.route(from, to, clear, true, undefined, allowed);
     if (route.length < 2) return [];
     if (route.some((p, i) => i > 0 && !alleyClear(route[i - 1]!, p))) return [];
     const start = HANOI_WALK.route(from, route[0]!, alleyClear, DRIVE_CONNECTOR_MARGIN);
@@ -146,21 +150,22 @@ function hanoiRoute(from: Point, to: Point, driving = false): Point[] {
     const path = [...start.slice(0, -1), ...route, ...end.slice(1)];
     return path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) > 1e-7);
   }
-  if (HANOI_WALK.clear(from, to)) return [from, to];
+  const clear = (a: Point, b: Point) => (!allowed || allowed(a, b)) && HANOI_WALK.clear(a, b);
+  if (clear(from, to)) return [from, to];
   if (isOnHanoiLakeDeck(from) || isOnHanoiLakeDeck(to)) {
-    const route = HANOI_WALK.route(from, to);
+    const route = HANOI_WALK.route(from, to, allowed);
     if (route.length) return route;
   }
-  const road = HANOI_ROAD_GRAPH.route(from, to, HANOI_WALK.clear);
-  if (road.length < 2) return HANOI_WALK.route(from, to);
+  const road = HANOI_ROAD_GRAPH.route(from, to, clear, false, undefined, allowed);
+  if (road.length < 2) return HANOI_WALK.route(from, to, allowed);
   const out: Point[] = [from];
   for (const p of [...road, to]) {
     const last = out.at(-1)!;
     if (Math.hypot(p.x - last.x, p.y - last.y) < 0.05) continue;
-    if (HANOI_WALK.clear(last, p)) out.push(p);
+    if (clear(last, p)) out.push(p);
     else {
-      const detour = HANOI_WALK.route(last, p);
-      if (detour.length < 2) return HANOI_WALK.route(from, to);
+      const detour = HANOI_WALK.route(last, p, allowed);
+      if (detour.length < 2) return HANOI_WALK.route(from, to, allowed);
       out.push(...detour.slice(1));
     }
   }
@@ -203,45 +208,62 @@ export function hasReachedCityNavigationTarget(
 }
 
 /** Tuyến hiển thị trên bản đồ và mũi tên 3D, theo mạng đường Hà Nội. */
-export function findCityNavigationRoute(from: Point, to: Point, driving = false, poiCode?: string): Point[] {
+export function findCityNavigationRoute(
+  from: Point,
+  to: Point,
+  driving = false,
+  poiCode?: string,
+  closures: readonly HanoiRoadClosure[] = HANOI_ROAD_CLOSURES,
+): Point[] {
   const door = poiCode === undefined ? undefined : nearestPoiDoor(to, poiCode);
   const destination = door?.at ?? to;
   if (!isWalkable(from) || !isWalkable(destination)) return [];
-  if (from.x === destination.x && from.y === destination.y) return [from];
   const start = fromHanoiWorld(from);
   const end = fromHanoiWorld(destination);
+  const allowed = closures.length ? roadClosureClearance(closures) : undefined;
+  if (allowed && (!allowed(start, start) || !allowed(end, end))) return [];
+  if (from.x === destination.x && from.y === destination.y) return [from];
   if (driving && door?.driveApproach) {
     const approach = door.driveApproach;
-    if (distance(from, approach) < 1e-7) return [from, destination];
+    const streetEnd = fromHanoiWorld(approach);
+    const approachOpen = !allowed || allowed(streetEnd, end);
+    if ((!allowed || allowed(start, end)) && distance(from, approach) < 1e-7) return [from, destination];
     const yaw = Math.atan2(destination.x - from.x, destination.y - from.y);
     if (distance(from, destination) <= distance(approach, destination) &&
+        (!allowed || allowed(start, end)) &&
         hanoiSurfaceAt(start) !== "road" &&
         !sweepHanoiVehicle({ ...from, yaw }, { ...destination, yaw }, "car").hit) {
       return [from, destination];
     }
-    const road = hanoiNavigationRoute(start, fromHanoiWorld(approach), true);
-    return road.length ? [...road.map(toHanoiWorld), destination] : [];
+    if (!approachOpen) return [];
+    const road = hanoiNavigationRoute(start, streetEnd, true, allowed);
+    const curb = road.at(-1);
+    return curb && (!allowed || allowed(curb, end)) ? [...road.map(toHanoiWorld), destination] : [];
   }
-  const roadRoute = hanoiNavigationRoute(start, end, driving);
+  const roadRoute = hanoiNavigationRoute(start, end, driving, allowed);
   // Giữ chỉ đường ở những vị trí chưa nối được vào mạng phố.
-  const route = roadRoute.length ? roadRoute.map(toHanoiWorld) : findCityRoute(from, destination, driving);
+  const route = (roadRoute.length ? roadRoute : hanoiRoute(start, end, driving, allowed)).map(toHanoiWorld);
   if (driving) return route;
 
   // Đường chim bay là cận dưới, nên chỉ dò lưới khi tuyến phố có thể vòng quá xa.
   const meters = routeLength(route);
   if (route.length && meters <= distance(start, end) * NAV_WALK_MAX_DETOUR_RATIO) return route;
-  const grid = HANOI_WALK.route(start, end);
+  const grid = HANOI_WALK.route(start, end, allowed);
   return grid.length && (!route.length || meters > routeLength(grid) * NAV_WALK_MAX_DETOUR_RATIO)
     ? grid.map(toHanoiWorld)
     : route;
 }
 
-function hanoiNavigationRoute(start: Point, end: Point, driving: boolean): Point[] {
+function hanoiNavigationRoute(start: Point, end: Point, driving: boolean, allowed?: SegmentClear): Point[] {
   const startOnDeck = isOnHanoiLakeDeck(start);
   const endOnDeck = isOnHanoiLakeDeck(end);
+  const deckRoute = (a: Point, b: Point) => {
+    const route = hanoiLakeDeckRoute(a, b, HANOI_WALK);
+    return route.every((p, i) => i === 0 || !allowed || allowed(route[i - 1]!, p)) ? route : [];
+  };
   if (!driving && startOnDeck && endOnDeck) {
-    if (isSurfaceConnection(start, end, isOnHanoiLakeDeck) && HANOI_WALK.clear(start, end)) return [start, end];
-    return hanoiLakeDeckRoute(start, end, HANOI_WALK);
+    if ((!allowed || allowed(start, end)) && isSurfaceConnection(start, end, isOnHanoiLakeDeck) && HANOI_WALK.clear(start, end)) return [start, end];
+    return deckRoute(start, end);
   }
   const streetStart = startOnDeck ? LAKE_BOARDWALK_APPROACH : start;
   const streetEnd = endOnDeck ? LAKE_BOARDWALK_APPROACH : end;
@@ -253,14 +275,14 @@ function hanoiNavigationRoute(start: Point, end: Point, driving: boolean): Point
     return (!onSurface(a) || isSurfaceConnection(a, b, onSurface)) && HANOI_WALK.clear(a, b);
   }
 
-  const road = HANOI_ROAD_GRAPH.route(streetStart, streetEnd, connect, driving, NAV_CONNECTOR_LIMIT);
+  const road = HANOI_ROAD_GRAPH.route(streetStart, streetEnd, connect, driving, NAV_CONNECTOR_LIMIT, allowed);
   if (road.length < 2) return [];
 
   // Xe dừng ở lòng đường. Chuyển sang đi bộ để dẫn tiếp trên cầu gỗ hoặc tới cửa.
   const first = driving ? (onSurface(start) && !startOnDeck ? [start] : [])
-    : startOnDeck ? hanoiLakeDeckRoute(start, streetStart, HANOI_WALK) : [start];
+    : startOnDeck ? deckRoute(start, streetStart) : [start];
   const last = driving ? (onSurface(end) && !endOnDeck ? [end] : [])
-    : endOnDeck ? hanoiLakeDeckRoute(streetEnd, end, HANOI_WALK) : [end];
+    : endOnDeck ? deckRoute(streetEnd, end) : [end];
   if (!driving && (!first.length || !last.length)) return [];
   const path = [...first, ...road, ...last];
   return path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) > 1e-7);
