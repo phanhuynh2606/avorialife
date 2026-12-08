@@ -635,16 +635,20 @@ export function PlayerController({
     const mount = foot.action ? null : ride.takeReadyRequest();
     if (mount?.instant) setRiding(true);
     else if (mount) bicycle.toggle(ridingRef.current, true);
-    const { transition, brakeKeys, started } = bicycle.advance(pos, oldYaw, ridingRef.current, rideV.current);
+    const { transition, brakeKeys, started, blocked } = bicycle.advance(pos, oldYaw, ridingRef.current, rideV.current);
+    if (blocked) bridge?.emit({ type: "notice", message: "Hai bên xe bị chắn, hãy đỗ chỗ thoáng hơn" });
     if (started) setOneShot(null);
     doorTime.current = started ? 0 : doorTime.current + dt;
-    doorAngle.current = transition && carDoor ? driverDoorAngle(transition.mount, doorTime.current, carDoor) : 0;
+    const exitSide = transition?.side ?? 1;
+    doorAngle.current = transition && carDoor && exitSide === 1 ? driverDoorAngle(transition.mount, doorTime.current, carDoor) : 0;
     if (avatarGroup.current) {
+      // Clip gốc bước về bên trái; đối xứng khi lối xuống nằm bên phải.
+      avatarGroup.current.scale.x = exitSide;
       if (transition && carDoor) {
         const blend = driverSeatBlend(transition.mount, doorTime.current);
         const [seatX, seatY, seatZ] = carDoor.seatShift ?? [0, 0, 0];
         avatarGroup.current.position.set(
-          THREE.MathUtils.lerp(carDoor.stand[0] - CAR_CLIP_STAND[0], seatX, blend),
+          THREE.MathUtils.lerp(exitSide * (carDoor.stand[0] - CAR_CLIP_STAND[0]), seatX, blend),
           CAR_CLIP_Y + seatY * blend,
           THREE.MathUtils.lerp(carDoor.stand[1] - CAR_CLIP_STAND[1], seatZ, blend),
         );

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.08",
     date: "08/12/2026",
     items: [
+      "Khi xuống xe ngoài phố, nhân vật chọn bên còn lối ra. Nếu cả hai bên bị chắn, hãy đỗ chỗ thoáng hơn.",
       "Từ cấp 10, mở Crab → Gửi quà khi đang ở ngoài phố để gửi nông sản hoặc món ăn cho bạn bè qua Hộp thư.",
       "Lái ô tô trong ca Crab với hồ sơ Hạng Ô tô để nhận đơn chở nhóm khách hoặc giao hàng cồng kềnh với hệ số cước riêng.",
       "Mở Điện thoại → Crab để xem cước, gọi xe NPC hoặc chọn Tới nơi ngay. Cư dân dưới cấp 16 có 3 chuyến đi xe miễn phí mỗi ngày.",
