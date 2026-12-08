@@ -124,23 +124,25 @@ export function MinigamePanel({
         />
       ) : (
         <>
-        {room && onRoom && floors > 1 && (
-          <div className="mg-rooms" role="group" aria-label="Đổi tầng">
-            {Array.from({ length: floors }, (_, i) => i + 1).map((n) => {
-              const people = lobby?.rooms?.find((r) => r.room === n)?.people ?? 0;
-              const full = people >= capacity;
-              return (
-                <button key={n} type="button" className={n === room ? "is-on" : ""} disabled={n === room || full} onClick={() => onRoom(n)}>
-                  Tầng {n} · {people}/{capacity}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {!game && lobby?.moleEnabled && (
-          <button type="button" className="gpn-btn" onClick={() => setMoleOpen(true)}>Đuổi Chuột Đồng</button>
-        )}
         <LobbyBoard
+          extra={<>
+            {room && onRoom && floors > 1 && (
+              <div className="mg-rooms" role="group" aria-label="Đổi tầng">
+                {Array.from({ length: floors }, (_, i) => i + 1).map((n) => {
+                  const people = lobby?.rooms?.find((r) => r.room === n)?.people ?? 0;
+                  const full = people >= capacity;
+                  return (
+                    <button key={n} type="button" className={n === room ? "is-on" : ""} disabled={n === room || full} onClick={() => onRoom(n)}>
+                      Tầng {n} · {people}/{capacity}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {!game && lobby?.moleEnabled && (
+              <button type="button" className="gpn-btn sm alt" onClick={() => setMoleOpen(true)}>Đuổi Chuột Đồng</button>
+            )}
+          </>}
           lobby={lobby}
           game={game}
           onJoin={(tableId) => void call("MINIGAME_JOIN", { tableId })}
