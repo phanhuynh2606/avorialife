@@ -1,0 +1,120 @@
+/* Biên nhận Crab: gọn trong một khung, không cuộn; nền gỗ của GamePanel, thẻ giấy kem như hóa đơn. */
+.receipt {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stars {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  font-size: 30px;
+  line-height: 1;
+  color: #5a4528;
+  text-shadow: 0 2px 0 #1a1208;
+}
+.stars .on {
+  color: #ffd45a;
+}
+.verdict {
+  margin: -4px 0 0;
+  text-align: center;
+  color: #cbb894;
+  font-size: 13px;
+}
+
+.quote {
+  position: relative;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: #4a2e14;
+  background: linear-gradient(#fff6e0, #f5e3bd);
+  border: 2px solid #9a6434;
+  font-style: italic;
+  line-height: 1.35;
+}
+.quote::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  border: 8px solid transparent;
+  border-top: 0;
+  border-bottom-color: #9a6434;
+  transform: translateX(-50%);
+}
+
+.faults {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.faults li {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #a8452f;
+  color: #ffd9cf;
+  background: #5a2116;
+  font-size: 13px;
+}
+.faults .clean {
+  border-color: #4e8a3a;
+  color: #d9f5c9;
+  background: #24401b;
+}
+
+.bill {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #523e24;
+  background: rgba(20, 15, 9, 0.6);
+}
+.bill div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bill dt {
+  color: #cbb894;
+}
+.bill dd {
+  margin: 0;
+  color: #f3e6cc;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bill .minus dd {
+  color: #ff9c86;
+}
+.bill .total {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed #6a5332;
+}
+.bill .total dt {
+  color: #fff4dc;
+  font-weight: 700;
+}
+.bill .total dd {
+  color: #ffd45a;
+  font-size: 20px;
+}
+.xp {
+  justify-self: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  color: #d9f5c9;
+  background: #24401b;
+  border: 1px solid #4e8a3a;
+  font-weight: 700;
+  font-size: 13px;
+}

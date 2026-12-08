@@ -3,6 +3,7 @@ import { formatDistance } from "@avoria/game-config";
 import { GiCardboardBox } from "../icons";
 import { GamePanel } from "../ui";
 import crab from "./Crab.module.css";
+import receipt from "./ShipperReceipt.module.css";
 
 const amount = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat("vi-VN", {
@@ -24,13 +25,15 @@ const FAULT_LABEL = {
   [SHIPPER_DRIVING_FAULT.SPEEDING]: "Chạy quá nhanh",
 };
 
+const NO_FAULT = "Không ghi nhận";
+
 function faultRows(faults: ShipperDrivingFaults): [string, string][] {
   const rows: [string, string][] = [];
   for (const fault of Object.values(SHIPPER_DRIVING_FAULT)) {
     const count = faults[fault];
     if (count) rows.push([FAULT_LABEL[fault], `${amount.format(count)} lần`]);
   }
-  return rows.length ? rows : [["Lỗi lái xe", "Không ghi nhận"]];
+  return rows.length ? rows : [["Lỗi lái xe", NO_FAULT]];
 }
 
 export function ShipperDeliveryCard({ delivery, embedded, onClose }: {
@@ -39,21 +42,35 @@ export function ShipperDeliveryCard({ delivery, embedded, onClose }: {
   onClose: () => void;
 }) {
   const xu = (value: number) => value.toLocaleString("vi-VN");
-  const faults = delivery.drivingFaults;
+  const stars = delivery.stars ?? 5;
+  const fare = delivery.fareXu ?? 0, tip = delivery.tipXu ?? 0, bonus = delivery.bonusXu ?? 0, fee = delivery.platformFeeXu ?? 0;
+  // Phần còn lại của tổng nhận là tiền hoàn giá hàng; biên nhận cũ chưa có cước thì gộp vào một dòng.
+  const goods = delivery.rewardXu - fare - tip - bonus + fee;
+  const faults = delivery.drivingFaults && faultRows(delivery.drivingFaults);
   return (
     <GamePanel embedded={embedded} title={delivery.firstTrip ? "Hoàn thành chuyến đầu" : "Đã giao đơn"}
       icon={<GiCardboardBox />} onClose={onClose} size="sm"
       footer={<button type="button" className="gpn-btn" onClick={onClose}>{embedded ? "Về bảng đơn" : "Xong"}</button>}>
-      <div className="gpn-section">
-        <h3>{delivery.stars}/5 sao</h3>
-        <p>“{delivery.review}”</p>
-        {faults && <ul className="gpn-list-clean" aria-label="Lỗi lái xe">
-          {faultRows(faults).map(([label, count]) => <li key={label}>{label} · <b>{count}</b></li>)}
+      <div className={receipt.receipt}>
+        <div className={receipt.stars} role="img" aria-label={`${stars}/5 sao`}>
+          {[1, 2, 3, 4, 5].map((n) => <span key={n} className={n <= stars ? receipt.on : undefined}>★</span>)}
+        </div>
+        <p className={receipt.verdict}>{stars}/5 sao</p>
+        {delivery.review && <p className={receipt.quote}>“{delivery.review}”</p>}
+        {faults && <ul className={receipt.faults} aria-label="Lỗi lái xe">
+          {faults.map(([label, count]) => count === NO_FAULT
+            ? <li key={label} className={receipt.clean}>Lái an toàn</li>
+            : <li key={label}>{label} · <b>{count}</b></li>)}
         </ul>}
-        <p>Tiền boa <b>{xu(delivery.tipXu ?? 0)} Xu</b></p>
-        {!!delivery.bonusXu && <p>Thưởng <b>{xu(delivery.bonusXu)} Xu</b></p>}
-        {!!delivery.platformFeeXu && <p>Phí Crab <b>{xu(delivery.platformFeeXu)} Xu</b></p>}
-        <p>Tổng nhận <b>{xu(delivery.rewardXu)} Xu</b> · +{delivery.xpGained} XP</p>
+        <dl className={receipt.bill}>
+          {!!fare && <div><dt>Cước</dt><dd>{xu(fare)} Xu</dd></div>}
+          {goods > 0 && <div><dt>{fare ? "Hoàn tiền hàng" : "Cước và tiền hàng"}</dt><dd>{xu(goods)} Xu</dd></div>}
+          <div><dt>Tiền boa</dt><dd>{xu(tip)} Xu</dd></div>
+          {!!bonus && <div><dt>Thưởng</dt><dd>{xu(bonus)} Xu</dd></div>}
+          {!!fee && <div className={receipt.minus}><dt>Phí Crab</dt><dd>−{xu(fee)} Xu</dd></div>}
+          <div className={receipt.total}><dt>Tổng nhận</dt><dd>{xu(delivery.rewardXu)} Xu</dd></div>
+        </dl>
+        <span className={receipt.xp}>+{delivery.xpGained} XP</span>
       </div>
     </GamePanel>
   );

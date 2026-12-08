@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "09/12/2026",
     items: [
       "Crab: lao xe vào tường hoặc mặt tiền nhà giờ được ghi là Va chạm trên biên nhận thay vì Phanh gấp.",
+      "Crab: biên nhận giao đơn có hàng sao, lời khách, lỗi lái và bảng cước rõ ràng; bảng giao nhận ở điểm lấy/giao gọn lại, không còn thanh cuộn.",
     ],
   },
   {
