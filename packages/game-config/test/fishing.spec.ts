@@ -1,7 +1,27 @@
 import { describe, it, expect } from "vitest";
-import { COMMON_FISH_CODES, FISHING_CONFIG as F, POIS, rollCast } from "../src/index";
+import {
+  COMMON_FISH_CODES, DEFAULT_GAMEPLAY_CONFIG, FISHING_CONFIG as F, FISHING_FIGHT,
+  fishTrophy, guideTables, parseConfigPayload, POIS, rollCast, simulateFishingFight,
+} from "../src/index";
 
 describe("câu cá", () => {
+  it("giữ liên tục làm đứt dây, nhả đúng nhịp thì kéo được cá", () => {
+    expect(simulateFishingFight(1_200, [0]).tension).toBeGreaterThanOrEqual(F.fight.redTension);
+    expect(simulateFishingFight(2_000, [0]).status).toBe(FISHING_FIGHT.SNAPPED);
+    expect(simulateFishingFight(5_500, [0, 1_200, 2_000, 3_200, 4_000]).status).toBe(FISHING_FIGHT.LANDED);
+    expect(simulateFishingFight(F.fight.durationMs, []).status).toBe(FISHING_FIGHT.EXPIRED);
+  });
+
+  it("hạng theo khoảng cân của từng loài và dùng tên vừa xuất bản", () => {
+    const fishing = parseConfigPayload("fishing", {
+      trophies: [{ name: "Thường", minSizeRatio: 0 }, { name: "Cúp vàng", minSizeRatio: 0.85 }],
+    });
+    expect(fishTrophy({ kg: [1, 3], weightKg: 2.69 }, fishing).name).toBe("Thường");
+    expect(fishTrophy({ kg: [1, 3], weightKg: 2.7 }, fishing).name).toBe("Cúp vàng");
+    expect(guideTables({ ...DEFAULT_GAMEPLAY_CONFIG, fishing }).find(({ id }) => id === "hang-co-ca")?.rows)
+      .toContainEqual(["Cúp vàng", "85%"]);
+    expect(() => parseConfigPayload("fishing", { trophies: [...fishing.trophies].reverse() })).toThrow("tăng dần");
+  });
   it("tỉ lệ rác + cá thường + cá hiếm cộng đủ 100%", () => {
     const common = F.common.reduce((s, f) => s + f.chance, 0);
     expect(F.junkChance + common + 0.02).toBeCloseTo(1);

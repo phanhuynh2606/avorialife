@@ -1,4 +1,5 @@
-import { FISHING_CONFIG, POIS } from "@avoria/game-config";
+import { FISHING_RESULT, FishingReelRequestSchema } from "@avoria/contracts";
+import { DEFAULT_GAMEPLAY_CONFIG, FISHING_CONFIG, POIS } from "@avoria/game-config";
 import { expect, it, vi } from "vitest";
 import { FishingService } from "../src/modules/city/fishing.service";
 
@@ -6,7 +7,15 @@ vi.mock("../src/common/player-state", async (load) => ({
   ...(await load<typeof import("../src/common/player-state")>()),
   lockPlayer: vi.fn(async () => ({ level: FISHING_CONFIG.unlockLevel })),
   changeEnergy: vi.fn(),
+  grantXp: vi.fn(async () => ({ player: { level: FISHING_CONFIG.unlockLevel }, xp: 25 })),
 }));
+
+vi.mock("../src/common/inventory", async (load) => ({
+  ...(await load<typeof import("../src/common/inventory")>()),
+  addInventoryItem: vi.fn(),
+}));
+
+vi.mock("../src/common/affinity", () => ({ gainServiceAffinity: vi.fn() }));
 
 it("giờ cá cắn bắt đầu khi quăng xong dù transaction xử lý mồi bị chậm", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -39,7 +48,7 @@ it("giờ cá cắn bắt đầu khi quăng xong dù transaction xử lý mồi 
     type Deps = ConstructorParameters<typeof FishingService>;
     const service = new FishingService(
       db as unknown as Deps[0],
-      { get: async () => ({ data: {} }) } as unknown as Deps[1],
+      { get: async () => ({ data: DEFAULT_GAMEPLAY_CONFIG.fishing }) } as unknown as Deps[1],
       redis as unknown as Deps[2],
       {} as Deps[3],
     );
@@ -48,24 +57,25 @@ it("giờ cá cắn bắt đầu khi quăng xong dù transaction xử lý mồi 
     expect(JSON.parse(redis.set.mock.calls[0]![1])).toMatchObject({
       biteAt: +committedAt + cast.biteInMs,
     });
+    expect(cast).not.toHaveProperty("fish");
   } finally {
     vi.useRealTimers();
   }
 });
 
-it("lượt kéo đã bắt đầu có kết quả riêng và không xóa lượt quăng mới", async () => {
+it("giật sớm có kết quả riêng và không xóa lượt quăng mới", async () => {
   const { at, zoneId } = POIS.find(({ code }) => code === FISHING_CONFIG.poi)!;
   const now = new Date("2026-12-06T04:00:00Z");
   const castKey = "fishing:p";
   const previous = JSON.stringify({
     castId: "previous",
     biteAt: +now + 1000,
-    hour: 11,
+    fish: null,
   });
   const next = JSON.stringify({
     castId: "next",
     biteAt: +now + 2000,
-    hour: 11,
+    fish: null,
   });
   const keys = new Map([
     ["presence:p", JSON.stringify({ ...at, zoneId })],
@@ -106,12 +116,76 @@ it("lượt kéo đã bắt đầu có kết quả riêng và không xóa lượ
     {} as Deps[3],
   );
 
-  await expect(service.reel("p", "previous", now)).resolves.toEqual({
+  await expect(service.hook("p", "previous", now)).resolves.toEqual({
     result: "early",
   });
   expect(keys.get(castKey)).toBe(next);
-  await expect(service.reel("p", "previous", now)).resolves.toEqual({
+  await expect(service.hook("p", "previous", now)).resolves.toEqual({
     result: "early",
   });
   expect(keys.get(castKey)).toBe(next);
+});
+
+it("máy chủ kiểm giờ thật và tính lại giằng co trước khi chốt kết quả", async () => {
+  const { at, zoneId } = POIS.find(({ code }) => code === FISHING_CONFIG.poi)!;
+  const now = Date.parse("2026-12-06T04:00:00Z");
+  const castId = "a2c57c57-8208-446e-9a11-6c4e4bea58be";
+  const species = FISHING_CONFIG.common[1]!;
+  const fish = { ...species, weightKg: 2.1, rare: false, trophy: "Cỡ lớn" };
+  const keys = new Map([
+    ["presence:p", JSON.stringify({ ...at, zoneId })],
+    ["fishing:p", JSON.stringify({ castId, biteAt: now, fish })],
+  ]);
+  const redis = {
+    get: async (key: string) => keys.get(key) ?? null,
+    set: async (key: string, value: string, _ttl: number, nx?: boolean) => {
+      if (nx && keys.has(key)) return false;
+      keys.set(key, value);
+      return true;
+    },
+    del: async (key: string) => keys.delete(key),
+    replaceCacheValue: async (key: string, expected: string, replacement: string) => {
+      if (keys.get(key) === expected) keys.set(key, replacement);
+    },
+  };
+  const collectionEntry = {
+    upsert: vi.fn(),
+    updateMany: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([
+      { itemCode: FISHING_CONFIG.common[0]!.code, bestFishWeightGrams: null },
+      { itemCode: species.code, bestFishWeightGrams: 2_400 },
+    ]),
+  };
+  const db = {
+    collectionEntry,
+    $transaction: async (run: (tx: { collectionEntry: typeof collectionEntry }) => unknown) => run({ collectionEntry }),
+  };
+  type Deps = ConstructorParameters<typeof FishingService>;
+  const service = new FishingService(
+    db as unknown as Deps[0],
+    { get: async () => ({ data: {} }) } as unknown as Deps[1],
+    redis as unknown as Deps[2],
+    { track: vi.fn() } as unknown as Deps[3],
+  );
+  const proof = { castId, elapsedMs: 5_500, switchesMs: [0, 1_200, 2_000, 3_200, 4_000] };
+
+  expect(FishingReelRequestSchema.safeParse({ ...proof, weightKg: 25, won: true }).success).toBe(false);
+  expect(FishingReelRequestSchema.safeParse({ ...proof, switchesMs: [100, 90] }).success).toBe(false);
+  expect(FishingReelRequestSchema.safeParse({ ...proof, switchesMs: [6_000] }).success).toBe(false);
+  await expect(service.reel("p", proof, new Date(now))).rejects.toThrow("Chưa giật cần");
+  await expect(service.hook("p", castId, new Date(now))).resolves.toEqual({ result: FISHING_RESULT.HOOKED });
+  await expect(service.reel("p", proof, new Date(now + 100))).rejects.toThrow("Thời gian giằng co");
+  await expect(service.reel("p", { ...proof, switchesMs: [] }, new Date(now + 5_500))).rejects.toThrow("chưa kết thúc");
+  const landed = await service.reel("p", proof, new Date(now + 5_500));
+  expect(landed).toMatchObject({ result: FISHING_RESULT.CATCH, fish: { code: species.code, weightKg: 2.1, trophy: "Cỡ lớn" } });
+  await expect(service.reel("p", proof, new Date(now + 20_000))).resolves.toEqual(landed);
+  expect(collectionEntry.upsert).toHaveBeenCalledTimes(1);
+  expect(collectionEntry.updateMany).toHaveBeenCalledExactlyOnceWith({
+    where: { playerId: "p", itemCode: species.code, OR: [{ bestFishWeightGrams: null }, { bestFishWeightGrams: { lt: 2_100 } }] },
+    data: { bestFishWeightGrams: 2_100 },
+  });
+  await expect(service.log("p")).resolves.toEqual([
+    { code: FISHING_CONFIG.common[0]!.code, name: FISHING_CONFIG.common[0]!.name, bestWeightKg: null },
+    { code: species.code, name: species.name, bestWeightKg: 2.4 },
+  ]);
 });

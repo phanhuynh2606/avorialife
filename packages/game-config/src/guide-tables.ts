@@ -26,6 +26,7 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
   weather: "wiki",
   shipper: "wiki",
   jobs: "wiki",
+  fishing: "wiki",
   marriage: "wiki",
   guild: "wiki",
   pets: "wiki",
@@ -161,6 +162,12 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Phát báo", `Hạn giờ tính theo tuyến đi bộ (${config.jobs.paperDeadline.walkSpeed} m/s), thêm ${config.jobs.paperDeadline.perStopSeconds} giây mỗi điểm, rồi nhân ${config.jobs.paperDeadline.slack}.`],
         ["Phụ quán", `Món đầu ${config.jobs.stallDifficulty.orderSecondsStart} giây, giảm ${config.jobs.stallDifficulty.stepDown} giây mỗi món, tối thiểu ${config.jobs.stallDifficulty.orderSecondsMin} giây. Bấm sai trừ ${config.jobs.stallDifficulty.wrongPenaltySeconds} giây.`],
       ],
+    },
+    {
+      id: "hang-co-ca",
+      label: "Hạng cỡ cá",
+      columns: ["Hạng", "Mốc tối thiểu trong khoảng cân nặng của loài"],
+      rows: config.fishing.trophies.map((rank) => [rank.name, percent.format(rank.minSizeRatio)]),
     },
     {
       label: "Cây trồng",

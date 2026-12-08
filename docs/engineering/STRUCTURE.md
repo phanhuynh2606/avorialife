@@ -44,6 +44,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `shipper.ts` khai báo tuyến giao theo POI Hà Nội, tốc độ tham chiếu theo loại xe, giới hạn và mức thưởng. Admin có thể validate/publish domain `shipper` qua API config ADR-026.
 - `jobs.ts` khai báo luật Published của việc làm thêm ngoài phố. `cleanupBagsForShift` dùng chung giữa realtime và Cẩm Nang để lấy số túi theo thứ tự ca.
+- `fishing.ts` khai báo hạng cỡ cá Published và hàm `simulateFishingFight` dùng chung để web vẽ thanh giằng co và API kiểm tra lượt kéo.
 - `shipper-economy.ts` dùng lịch UTC+7, thời tiết và config Published để tính hệ số cước, phí giao và boa. API lưu hệ số trên đơn lúc nhận. Economy sim dùng lại các công thức này.
 - API kiểm tra Thể lực thực tế khi nhận đơn. Khi giao thành công, Crab dùng `changeEnergy` trong `apps/api/src/common/player-state.ts` để trừ tới mức còn lại và áp dụng No bụng theo số Thể lực thực tiêu.
 - `driving-exam.ts` khai báo bộ đề và sa hình A1/B tại Quảng Trường Bến Sen. Admin chỉnh qua mục `shipper.drivingExam` trong domain Shipper. Public config chỉ trả thông số hiển thị, đề thi dùng API của lượt.

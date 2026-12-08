@@ -10,6 +10,7 @@ import {
   CloudSun,
   ClipboardList,
   Droplets,
+  Fish,
   Gamepad2,
   Gift,
   Heart,
@@ -209,6 +210,13 @@ export const CONFIG_DOMAINS_META: DomainMeta[] = [
     icon: Bike,
   },
 
+  {
+    id: "fishing",
+    label: "Câu cá",
+    desc: "Tên và mốc cân nặng của các hạng cỡ cá",
+    group: "world",
+    icon: Fish,
+  },
   {
     id: "jobs",
     label: "Việc làm thêm",

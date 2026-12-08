@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Mở Bạn bè → Mời bạn để chia sẻ mã hoặc liên kết đăng ký và theo dõi cấp của những bạn đã mời.",
       "Phố Hà Nội có thêm xe máy, ô tô và người đi bộ trên vỉa hè khi chọn đồ họa Trung hoặc Cao.",
+      "Câu cá có thanh căng dây: giữ để kéo, nhả khi dây đỏ. Thẻ kết quả hiện hạng cỡ cá và Sổ Cá lưu con nặng nhất của mỗi loài.",
       "Khi quay lại trò chơi sau khi chuyển ứng dụng hoặc mất mạng, bạn có thể tiếp tục ở chỗ đang đứng và giữ bảng đang mở.",
       "Bản đồ nhỏ ghim điểm đến ngoài khung ngay ở mép theo hướng cần đi và hiện quãng đường còn lại. Chỉ đường tự tìm lối vòng khi có đoạn đường đóng tạm.",
       "Dọn phần mái, tường và mặt đất lấn lòng đường Hà Nội để mặt phố rõ hơn khi lái xe.",

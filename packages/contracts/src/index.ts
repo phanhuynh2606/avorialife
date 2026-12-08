@@ -84,10 +84,12 @@ export const ApiRoutes = {
     AFFINITY: "affinity",
     // Gội đầu ở Tiệm Gội Đầu Chị Ngân: trả Xu, Sạch sẽ đầy + Tâm trạng
     SALON_WASH: "salon/wash",
-    // Câu cá ở Khu Câu Cá (PD-12): mua mồi, quăng, kéo trong lúc cá cắn
+    // Câu cá ở Khu Câu Cá (PD-12)
     FISHING_BAIT: "fishing/bait",
     FISHING_CAST: "fishing/cast",
+    FISHING_HOOK: "fishing/hook",
     FISHING_REEL: "fishing/reel",
+    FISHING_LOG: "fishing/log",
     MOLE_START: "mole/start",
     MOLE_FINISH: "mole/finish",
     VEHICLES: "vehicles",
@@ -764,8 +766,44 @@ export type WashRequest = z.infer<typeof WashRequestSchema>;
 export const CityNpcTalkRequestSchema = z.object({ poiCode: z.string().min(1).max(64) });
 export type CityNpcTalkRequest = z.infer<typeof CityNpcTalkRequestSchema>;
 
-export const FishingReelRequestSchema = z.object({ castId: z.string().uuid() });
+export const FishingHookRequestSchema = z.object({ castId: z.string().uuid() }).strict();
+export type FishingHookRequest = z.infer<typeof FishingHookRequestSchema>;
+export const FISHING_MAX_SWITCHES = 128;
+export const FishingReelRequestSchema = FishingHookRequestSchema.extend({
+  elapsedMs: z.number().int().nonnegative(),
+  switchesMs: z.array(z.number().int().nonnegative()).max(FISHING_MAX_SWITCHES),
+}).refine(({ elapsedMs, switchesMs }) =>
+  switchesMs.every((at, index) => at <= elapsedMs && (index === 0 || at > switchesMs[index - 1]!)),
+  { path: ["switchesMs"], message: "Các mốc giữ và nhả phải tăng dần trong thời gian của lượt kéo" },
+);
 export type FishingReelRequest = z.infer<typeof FishingReelRequestSchema>;
+
+export const FISHING_RESULT = {
+  HOOKED: "hooked",
+  EARLY: "early",
+  LATE: "late",
+  CATCH: "catch",
+  JUNK: "junk",
+  SNAPPED: "snapped",
+  ESCAPED: "escaped",
+} as const;
+
+export interface FishingCastResponse {
+  castId: string;
+  biteInMs: number;
+  reelWindowMs: number;
+  bait: number;
+}
+
+export type FishingHookResponse =
+  | { result: typeof FISHING_RESULT.HOOKED }
+  | { result: typeof FISHING_RESULT.EARLY | typeof FISHING_RESULT.LATE };
+
+export type FishingReelResponse =
+  | { result: typeof FISHING_RESULT.CATCH; fish: { code: string; name: string; weightKg: number; rare: boolean; trophy: string }; xpGained: number; newLevel: number }
+  | { result: typeof FISHING_RESULT.JUNK | typeof FISHING_RESULT.SNAPPED | typeof FISHING_RESULT.ESCAPED };
+
+export type FishingLogResponse = { code: string; name: string; bestWeightKg: number | null }[];
 
 /** Đặt/dời đồ trang trí (PD-41): id có = dời món đã đặt, không có = lấy itemCode từ túi. x, z là góc ô lưới. */
 export const DecorPlaceRequestSchema = z.object({

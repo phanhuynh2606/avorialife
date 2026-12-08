@@ -109,6 +109,7 @@ export type ConfigDomain =
   | "characters"
   | "shipper"
   | "jobs"
+  | "fishing"
   | "weather"
   | "marriage"
   | "guild"

@@ -3,6 +3,8 @@ export const FIELD_LABELS: Record<string, string> = {
   rewardCurrency: "Đơn vị thưởng (GOLD / GEMS)",
   rewardAmount: "Mức thưởng mỗi lượt",
   dailyClaimLimit: "Số lượt nhận tối đa mỗi ngày",
+  trophies: "Hạng cỡ cá",
+  minSizeRatio: "Mốc cân nặng tối thiểu (0–1)",
   // Danh mục và vận hành
   catalog: "Danh mục",
   CHICKEN: "Gà",
