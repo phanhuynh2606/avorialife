@@ -17,6 +17,8 @@ export interface Edge {
   against?: boolean;
 }
 
+type SegmentClear = (a: Point, b: Point) => boolean;
+
 /** Đồ thị tim đường Hà Nội từ HANOI_MAP.roads: nút = điểm gãy/giao lộ, cạnh = đoạn thẳng giữa chúng.
  *  `open` loại cạnh xuyên vật cản dựng thêm sau OSM (tường sân cổng, cây…). */
 export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Point) => boolean = () => true) {
@@ -89,7 +91,7 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
   });
 
   /** Điểm chiếu gần nhất, kèm hai đầu cạnh để A* có thể bắt đầu giữa phố. */
-  function nearest(p: Point, reach?: (a: Point, b: Point) => boolean, preferVehicle = false, maxConnectorDistance?: number) {
+  function nearest(p: Point, reach?: SegmentClear, preferVehicle = false, maxConnectorDistance?: number, allowed?: SegmentClear) {
     const strict = maxConnectorDistance !== undefined;
     const found: { d: number; t: number; at: Point; a: number; b: number; pedestrian: boolean; forward: boolean; backward: boolean }[] = [];
     adj.forEach((edges, a) => {
@@ -103,6 +105,7 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
         )) continue;
         const pr = project(p, from, to);
         if (strict && pr.d > maxConnectorDistance) continue;
+        if (allowed && (!allowed(from, to) || !allowed(p, pr.at))) continue;
         found.push({
           ...pr, a, b, pedestrian: !!pedestrian, forward: !against,
           backward: !preferVehicle || adj[b]!.some((e) => e.to === a && !e.noVehicles && !e.against),
@@ -121,10 +124,10 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
   }
 
   /** Chỉ dẫn trên bản đồ giới hạn đoạn nối và loại hẳn lối đi bộ khi lái xe. */
-  function route(from: Point, to: Point, reach?: (a: Point, b: Point) => boolean, driving = false, maxConnectorDistance?: number): Point[] {
+  function route(from: Point, to: Point, reach?: SegmentClear, driving = false, maxConnectorDistance?: number, allowed?: SegmentClear): Point[] {
     const strict = maxConnectorDistance !== undefined;
-    const s = nearest(from, reach, driving, maxConnectorDistance),
-      e = nearest(to, reach, driving, maxConnectorDistance);
+    const s = nearest(from, reach, driving, maxConnectorDistance, allowed),
+      e = nearest(to, reach, driving, maxConnectorDistance, allowed);
     if (!s || !e || s.a < 0 || e.a < 0) return [];
     if (
       s.a === e.a && s.b === e.b &&
@@ -162,6 +165,7 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
       for (const { to: nb, cost, pedestrian, noVehicles, against } of adj[cur]!) {
         // lái xe không đi ngược chiều phố một chiều (đi bộ thì được)
         if (driving && (against || noVehicles || (strict && pedestrian))) continue;
+        if (allowed && !allowed(nodes[cur]!, nodes[nb]!)) continue;
         const stepCost = driving && pedestrian ? cost * VEHICLE_FOOTPATH_PENALTY : cost;
         if (g[cur]! + stepCost >= g[nb]!) continue;
         g[nb] = g[cur]! + stepCost;

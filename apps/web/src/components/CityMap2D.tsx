@@ -8,7 +8,7 @@ import {
   isPedestrianPath, roadWidth, CITY_MAP_POIS, POIS, WORLD_CONFIG,
   type PoiDef, type Point, type Rect,
 } from "@avoria/game-config";
-import { clamp, computeViewBox, mapIcon, matchesMapFilter, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
+import { clamp, computeDestinationPin, computeViewBox, mapIcon, matchesMapFilter, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
 import { useJobPins } from "../hooks/use-job-pins";
 import { useCityDiscovery } from "../lib/city-pin";
 import { useJobState } from "../lib/job-state";
@@ -204,6 +204,7 @@ export function CityMap2D({
   cluster = false,
   onZoomTo,
   rotation,
+  edgeDistance,
 }: {
   center: { x: number; y: number };
   zoom: number;
@@ -230,6 +231,7 @@ export function CityMap2D({
   onZoomTo?: (at: Point) => void;
   /** Góc xoay liên tục của minimap, tính bằng độ. */
   rotation?: number;
+  edgeDistance?: string;
 }) {
   const discovery = useCityDiscovery();
   const marks = suppliedMarks ?? discovery?.marks ?? {};
@@ -249,6 +251,10 @@ export function CityMap2D({
   const previewIsTarget = selected && target && selected.code === target.code &&
     selected.at.x === target.at.x && selected.at.y === target.at.y;
   const s = (vb.vw / WORLD_CONFIG.width) * pinScale;
+  const badge = Math.min(s, vb.vw / 48, vb.vh / 32);
+  const pin = target && edgeDistance !== undefined
+    ? computeDestinationPin(vb, pos, target.at, rotation ?? 0, { x: 23 * badge, y: 15 * badge })
+    : null;
   const activeArrows = useMemo(
     () => (route.length >= 2 ? routeArrows(route, Math.max(10, 22 * s)) : []),
     [route, s],
@@ -587,7 +593,7 @@ export function CityMap2D({
         );
       })}
 
-      {target && (
+      {target && !pin?.edge && (
         <image
           href={mapIcon("destination")}
           x={target.at.x - 8 * s}
@@ -661,6 +667,17 @@ export function CityMap2D({
           © OpenStreetMap contributors · OpenFreeMap · OpenMapTiles
         </text>
       </a>
+      {target && pin?.edge && (
+        <g transform={`translate(${pin.at.x} ${pin.at.y})`} pointerEvents="none">
+          <title>{target.name} · {edgeDistance}</title>
+          <rect x={-22 * badge} y={-8 * badge} width={44 * badge} height={16 * badge}
+            rx={6 * badge} fill="#1e293b" stroke="#f2c454" strokeWidth={0.7 * badge} />
+          <image href={mapIcon("destination")} x={-21 * badge} y={-7 * badge} width={14 * badge} height={14 * badge} />
+          <text x={7 * badge} y={2.5 * badge} textAnchor="middle" fill="#fff4dc" fontSize={7 * badge} fontWeight="800">
+            {edgeDistance}
+          </text>
+        </g>
+      )}
     </svg>
   );
 }

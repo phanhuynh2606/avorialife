@@ -2,6 +2,14 @@
   transition: transform 160ms linear;
 }
 
+.miniFooter {
+  flex-wrap: wrap;
+}
+
+.miniFooter .miniMode {
+  position: static;
+}
+
 .street {
   display: block;
   min-width: 0;

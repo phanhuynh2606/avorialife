@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { PoiDef, Point } from "@avoria/game-config";
+import { useEffect, useRef, useState } from "react";
+import { formatDistance, type PoiDef, type Point } from "@avoria/game-config";
 import { useSetting } from "../lib/settings";
 import { CityMap2D } from "./CityMap2D";
 import { fitWidthZoom, type MapMode } from "./city-map-view";
@@ -10,7 +10,6 @@ import styles from "./city-map-hud.module.css";
 const MINI_ASPECT = 226 / 132;
 const MINI_COLLAPSED_KEY = "avoria.city.minimap.collapsed";
 const MINI_COMPACT_QUERY = "(width < 900px), (height < 700px)";
-const MINI_FIT_ZOOM = fitWidthZoom(MINI_ASPECT);
 // Ghim/mũi tên tính theo cỡ bản đồ lớn; khung nhỏ chỉ ~230px nên phóng lên cho khỏi còn 1px
 const MINI_PIN_SCALE = 3;
 
@@ -20,6 +19,7 @@ interface CityMinimapProps {
   rotation: number;
   target: PoiDef | null;
   route: readonly Point[];
+  routeDist: number;
   level: number;
   marks: Record<string, string>;
   onOpenMap: () => void;
@@ -32,6 +32,7 @@ export function CityMinimap({
   rotation,
   target,
   route,
+  routeDist,
   level,
   marks,
   onOpenMap,
@@ -41,6 +42,8 @@ export function CityMinimap({
   const [miniCompact, setMiniCompact] = useState(true);
   const [miniMode, setMiniMode] = useState<MapMode>("near");
   const [jobsOnly, setJobsOnly] = useState(false);
+  const [aspect, setAspect] = useState(MINI_ASPECT);
+  const frame = useRef<HTMLDivElement>(null);
   const mapRotate = useSetting("mapRotate");
   const miniCollapsed = miniPreference ?? miniCompact;
   const miniRotation = mapRotate && miniMode === "near" ? rotation : undefined;
@@ -69,6 +72,16 @@ export function CityMinimap({
     }
     return () => compact.removeEventListener("change", sync);
   }, []);
+
+  useEffect(() => {
+    if (!frame.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      if (width && height) setAspect(width / height);
+    });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, [miniCollapsed]);
 
   return (
     <div className="cm-mini-card">
@@ -101,13 +114,13 @@ export function CityMinimap({
 
       {!miniCollapsed && (
         <>
-          <div className="cm-mini" onClick={onOpenMap}>
+          <div className="cm-mini" ref={frame} onClick={onOpenMap}>
             <CityMap2D
               center={pos}
               marks={marks}
               filter={jobsOnly ? "jobs" : "all"}
-              zoom={miniMode === "near" ? 5.5 : MINI_FIT_ZOOM}
-              aspect={MINI_ASPECT}
+              zoom={miniMode === "near" ? 5.5 : fitWidthZoom(aspect)}
+              aspect={aspect}
               pos={pos}
               target={target}
               route={route}
@@ -116,25 +129,20 @@ export function CityMinimap({
               pinScale={MINI_PIN_SCALE}
               streetScale={miniMode === "near" ? 3.4 : 0}
               rotation={miniRotation}
+              edgeDistance={target ? formatDistance(routeDist) : undefined}
               onPickPoi={onPickPoi}
             />
+          </div>
+          <div className={`cm-mini-foot ${styles.miniFooter}`}>
+            <button type="button" className="gpn-btn sm alt" aria-pressed={jobsOnly} onClick={() => setJobsOnly(!jobsOnly)}>Việc làm</button>
             <button
               type="button"
-              className="cm-mini-mode"
-              onClick={(e) => {
-                e.stopPropagation();
-                setMiniMode((m) => (m === "near" ? "all" : "near"));
-              }}
+              className={`cm-mini-mode ${styles.miniMode}`}
+              onClick={() => setMiniMode((m) => (m === "near" ? "all" : "near"))}
               title="Đổi chế độ Quanh tôi / Toàn khu"
             >
               {miniMode === "near" ? "Quanh tôi" : "Toàn khu"}
             </button>
-          </div>
-          <div className="cm-mini-foot">
-            <button type="button" className="gpn-btn sm alt" aria-pressed={jobsOnly} onClick={() => setJobsOnly(!jobsOnly)}>Việc làm</button>
-            <span>
-              {miniRotation === undefined ? "Bắc ở trên" : "Hướng đi ở trên"}
-            </span>
             <Compass
               key={miniRotation === undefined ? "north-up" : "heading-up"}
               rotation={miniRotation}
