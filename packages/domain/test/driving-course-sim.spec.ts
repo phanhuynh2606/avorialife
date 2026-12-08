@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  DRIVING_B_RULES,
+  DRIVING_SIGNAL_LAMP,
   DRIVING_STAGE,
+  drivingParkingBays,
+  drivingSignalLamp,
+  drivingStopLines,
   drivingA1Barriers,
   RIDE_HANDLING,
   drivingGroundWalkable,
@@ -18,19 +23,82 @@ import {
 const EXAM = DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam;
 const VISIT = "driving-course-sim";
 
+type Hold = (at: number) => number;
+
+// Tuyến lái theo luật từng bài: chèn điểm dừng trước vạch, giữ xe trong ô, chờ đèn xanh.
+type Skip = "stop" | "signal" | "park";
+
+function lawfulRoute(course: DrivingCourse, deadline: number, skip?: Skip) {
+  const rules = DRIVING_B_RULES;
+  const brief: Hold = () => rules.stopMs + 300;
+  const lamp = (t: number) => drivingSignalLamp(t - deadline);
+  const onset = (at: number, color: number) => {
+    let wait = 0;
+    while (!(lamp(at + wait) === color && lamp(at + wait - 100) !== color))
+      wait += 100;
+    return wait;
+  };
+  const red: Hold = (at) => onset(at, DRIVING_SIGNAL_LAMP.RED);
+  const green: Hold = (at) => {
+    if (lamp(at) === DRIVING_SIGNAL_LAMP.GREEN) {
+      let left = 0;
+      while (lamp(at + left) === DRIVING_SIGNAL_LAMP.GREEN) left += 100;
+      if (left >= 5000) return 0;
+    }
+    return onset(at, DRIVING_SIGNAL_LAMP.GREEN);
+  };
+  const inserted = new Map<number, Point>();
+  const flagged = new Map<number, Hold>();
+  for (const line of drivingStopLines(course)) {
+    if (line.kind === DRIVING_STAGE.SIGNAL) {
+      flagged.set(line.at - 1, skip === "signal" ? red : green);
+      continue;
+    }
+    if (skip === "stop") continue;
+    const back = rules.noseM + 1;
+    inserted.set(line.at, {
+      x: line.x - line.dir.x * back,
+      y: line.y - line.dir.y * back,
+    });
+  }
+  for (const bay of skip === "park" ? [] : drivingParkingBays(course)) {
+    if (bay.kind === DRIVING_STAGE.PARKING)
+      inserted.set(bay.at, { x: bay.x, y: bay.y });
+    else flagged.set(bay.at, brief);
+  }
+  const points: Point[] = [];
+  const holds = new Map<number, Hold>();
+  course.checkpoints.forEach((point, i) => {
+    const stop = inserted.get(i);
+    if (stop) {
+      holds.set(points.length, brief);
+      points.push(stop);
+    }
+    const hold = flagged.get(i);
+    if (hold) holds.set(points.length, hold);
+    points.push(point);
+  });
+  return { points, holds };
+}
+
 function driveCourse(
   course: DrivingCourse,
   vehicle: VehicleCode,
   speed: number,
+  deadline = Infinity,
+  lawful = true,
+  { skip, climb: straight = 7 }: { skip?: Skip; climb?: number } = {},
 ) {
   const { speed: max, kind } = DEFAULT_GAMEPLAY_CONFIG.vehicles[vehicle];
   const car = kind === "car";
   expect(speed).toBeLessThan(max);
   const steer = RIDE_HANDLING.turnRate[car ? "car" : "twoWheels"];
   // Cùng giới hạn quay theo tốc độ như driveInput, giữ thêm 25% hành trình vô-lăng để sửa hướng.
-  const radius =
-    (speed * (1 + (speed / RIDE_HANDLING.steerFalloffSpeed) ** 2)) /
-    (0.75 * steer * Math.min(1, speed / 3));
+  const radiusAt = (v: number) =>
+    (v * (1 + (v / RIDE_HANDLING.steerFalloffSpeed) ** 2)) /
+    (0.75 * steer * Math.min(1, v / 3));
+  // Góc cua có điểm dừng thì ôm cua chậm như người lái vừa nhả phanh.
+  const holdSpeed = Math.min(speed, 2.5);
   const accel = max / (car ? 2.4 : 1.6);
   const samples: DrivingTraceSample[] = [];
   let at = 0;
@@ -64,7 +132,7 @@ function driveCourse(
     const count = Math.max(1, Math.ceil(length / 0.15));
     for (let i = 1; i <= count; i++) {
       const distance = (length * (i - 0.5)) / count;
-      const climb = car && velocity === speed ? 7 : velocity;
+      const climb = car && velocity === speed ? straight : velocity;
       const sampleSpeed = Math.min(
         climb,
         Math.sqrt((departing ? 0 : velocity ** 2) + 2 * accel * distance),
@@ -82,12 +150,16 @@ function driveCourse(
     }
   };
 
+  const route = lawful
+    ? lawfulRoute(course, deadline, skip)
+    : { points: [...course.checkpoints], holds: new Map<number, Hold>() };
+  const path = route.points;
   let departing = true;
   let backing = false;
-  for (let i = 1; i < course.checkpoints.length - 1; i++) {
-    const p = course.checkpoints[i]!;
-    const before = course.checkpoints[i - 1]!;
-    const next = course.checkpoints[i + 1]!;
+  for (let i = 1; i < path.length - 1; i++) {
+    const p = path[i]!;
+    const before = path[i - 1]!;
+    const next = path[i + 1]!;
     const a = Math.hypot(p.x - before.x, p.y - before.y);
     const b = Math.hypot(next.x - p.x, next.y - p.y);
     const ux = (p.x - before.x) / a,
@@ -96,26 +168,24 @@ function driveCourse(
       vy = (next.y - p.y) / b;
     const dot = ux * vx + uy * vy;
     const turn = Math.atan2(ux * vy - uy * vx, dot);
-    const stage = course.stages?.find(({ at: step }) => step === i)?.kind;
+    const hold = route.holds.get(i);
     const reversing = dot < -0.999;
     if (reversing || Math.abs(turn) < 0.001) {
-      const stop =
-        reversing ||
-        stage === DRIVING_STAGE.CROSSWALK ||
-        stage === DRIVING_STAGE.SLOPE ||
-        stage === DRIVING_STAGE.RAILWAY;
+      const stop = reversing || !!hold;
       stretch(
         p,
         backing ? Math.min(speed, max * 0.22) : speed,
         stop,
         departing,
       );
-      if (stop) wait(1000);
+      if (stop) wait(Math.max(hold?.(at) ?? 0, reversing ? 1000 : 0));
       departing = stop;
       if (reversing) backing = !backing;
       continue;
     }
 
+    const turnSpeed = hold ? holdSpeed : speed;
+    const radius = radiusAt(turnSpeed);
     const tangent = radius * Math.tan(Math.abs(turn) / 2);
     expect(tangent, `cọc ${i} (${p.x}, ${p.y})`).toBeLessThan(
       Math.min(a, b) / 2,
@@ -125,7 +195,8 @@ function driveCourse(
       x: entry.x - uy * radius * Math.sign(turn),
       y: entry.y + ux * radius * Math.sign(turn),
     };
-    stretch(entry, speed, false, departing);
+    stretch(entry, speed, !!hold, departing);
+    if (hold) wait(hold(at));
     departing = false;
     backing = false;
     const angle = Math.atan2(entry.y - center.y, entry.x - center.x);
@@ -137,11 +208,11 @@ function driveCourse(
           x: center.x + radius * Math.cos(theta),
           y: center.y + radius * Math.sin(theta),
         },
-        (radius * Math.abs(turn) * 1000) / (count * speed),
+        (radius * Math.abs(turn) * 1000) / (count * turnSpeed),
       );
     }
   }
-  stretch(course.checkpoints.at(-1)!, speed, true, departing);
+  stretch(path.at(-1)!, speed, true, departing);
   return { samples, at };
 }
 
@@ -156,7 +227,12 @@ describe("lái hết sa hình với giới hạn quay và tốc độ của xe",
       expect(course.stages).toHaveLength(stages);
       const seconds =
         license === "B" ? EXAM.practicalSecondsB : EXAM.practicalSeconds;
-      const { samples, at } = driveCourse(course, vehicle, speed);
+      const { samples, at } = driveCourse(
+        course,
+        vehicle,
+        speed,
+        seconds * 1000,
+      );
       expect(at).toBeLessThanOrEqual(seconds * 700);
       expect(
         gradeDrivingPractice(
@@ -201,4 +277,22 @@ it("sân A1 bắt lỗi chạy thẳng qua vạch cản", () => {
       at,
     ).result,
   ).toBe("off_course");
+});
+
+it.each([
+  ["không dừng trước vạch", { skip: "stop" }, "no_stop"],
+  ["vượt đèn đỏ", { skip: "signal" }, "red_light"],
+  ["không dừng trong ô đỗ", { skip: "park" }, "no_park"],
+  ["chạy dưới 20 km/h ở bài tăng tốc", { climb: 4.5 }, "too_slow"],
+] as const)("sân B trượt khi %s", (_name, options, result) => {
+  const course = EXAM.courses.B;
+  const deadline = EXAM.practicalSecondsB * 1000;
+  const { samples, at } = driveCourse(course, "car", 3.7, deadline, true, options);
+  expect(
+    gradeDrivingPractice(
+      samples,
+      { course, start: 0, deadline, cityVisit: VISIT },
+      at,
+    ).result,
+  ).toBe(result);
 });

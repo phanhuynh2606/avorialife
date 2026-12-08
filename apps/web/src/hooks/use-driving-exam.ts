@@ -164,6 +164,7 @@ export function useDrivingExam(
       ? DRIVING_STATIONS.B.theory
       : DRIVING_STATIONS.A1.theory;
   const checkpoint = active?.next ?? 0;
+  const deadlineAt = active?.deadlineAt;
   useEffect(() => {
     bridge.send({
       type: "drivingCourse",
@@ -174,8 +175,19 @@ export function useDrivingExam(
           ? shownCourse
           : undefined,
       checkpoint,
+      signalEpoch: deadlineAt ? Date.parse(deadlineAt) - offset : undefined,
     });
-  }, [bridge, checkpoint, shownCourse, inGround, lobby, phase, precinct]);
+  }, [
+    bridge,
+    checkpoint,
+    shownCourse,
+    inGround,
+    lobby,
+    phase,
+    precinct,
+    deadlineAt,
+    offset,
+  ]);
   useEffect(
     () => () => bridge.send({ type: "drivingCourse", checkpoint: 0 }),
     [bridge],

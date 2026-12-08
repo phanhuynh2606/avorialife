@@ -15,6 +15,10 @@ import {
   DRIVING_FORMER_B_COURSE,
   DRIVING_STATIONS,
   DRIVING_STAGE,
+  DRIVING_BAY_OFFSET,
+  drivingSignalLamp,
+  drivingStageAxis,
+  drivingStopLineOffset,
   drivingRampHeight,
   DRIVING_STAGE_NAMES,
   HANOI_VEHICLE_FOOTPRINTS,
@@ -99,6 +103,7 @@ export function DrivingCourseMarks({
         <CoursePaint
           course={course}
           checkpoint={active ? checkpoint : undefined}
+          signalEpoch={active ? marks?.signalEpoch : undefined}
         />
       )}
     </>
@@ -108,9 +113,10 @@ export function DrivingCourseMarks({
 interface CoursePaintProps {
   course: DrivingCourse;
   checkpoint?: number;
+  signalEpoch?: number;
 }
 
-function CoursePaint({ course, checkpoint }: CoursePaintProps) {
+function CoursePaint({ course, checkpoint, signalEpoch }: CoursePaintProps) {
   const layout = useMemo(() => buildCoursePaint(course), [course]);
   const target =
     checkpoint === undefined ? undefined : course.checkpoints[checkpoint];
@@ -122,7 +128,7 @@ function CoursePaint({ course, checkpoint }: CoursePaintProps) {
       <DrivingGroundBatch parts={layout.stripes} shape="stripe" />
       <DrivingGroundSigns signs={layout.signs} />
       {layout.signals.map(({ at, yaw }, i) => (
-        <Signal key={i} at={at} yaw={yaw} />
+        <Signal key={i} at={at} yaw={yaw} epoch={signalEpoch} />
       ))}
       <Suspense fallback={null}>
         {layout.barriers.map(({ at, yaw }, i) => (
@@ -341,13 +347,11 @@ function buildCoursePaint(course: DrivingCourse) {
     const title = DRIVING_STAGE_NAMES[stage.kind];
     if (!title) continue;
     const p = checkpoints[stage.at]!;
-    const before = checkpoints[stage.at - 1];
     const after = checkpoints[stage.at + 1];
-    const arriveFrom =
-      stage.kind === S.PARKING || stage.kind === S.PARALLEL_PARKING || !after;
-    const dx = arriveFrom && before ? p.x - before.x : (after?.x ?? p.x) - p.x;
-    const dz = arriveFrom && before ? p.y - before.y : (after?.y ?? p.y) - p.y;
-    const yaw = Math.atan2(dx, dz);
+    const axis = drivingStageAxis(course, stage.at, stage.kind);
+    const yaw = Math.atan2(axis.x, axis.y);
+    const stopLine =
+      drivingStopLineOffset(stage.kind, laneRadiusM) ?? 0;
     const adjustedYaw = a1 && stage.kind === S.SLALOM ? -Math.PI / 2 : yaw;
     const sin = Math.sin(adjustedYaw);
     const cos = Math.cos(adjustedYaw);
@@ -409,12 +413,12 @@ function buildCoursePaint(course: DrivingCourse) {
       arrow(1.07, -3.62, 0.58, -Math.PI / 4);
     }
     if (stage.kind === S.CROSSWALK) {
-      slab(0, -2.4, laneRadiusM * 2, 0.22);
+      slab(0, stopLine, laneRadiusM * 2, 0.22);
       for (let i = 0; i < 8; i++)
         slab(((i - 3.5) * laneRadiusM) / 4.2, 0, 0.37, 2.25);
     }
     if (stage.kind === S.SLOPE) {
-      slab(0, 0, laneRadiusM * 2, 0.2, YELLOW);
+      slab(0, stopLine, laneRadiusM * 2, 0.2, YELLOW);
       slab(0, -DRIVING_B_RAMP.length / 2 - 6, laneRadiusM * 2, 0.24);
     }
     if (stage.kind === S.WHEEL_TRACK) {
@@ -431,7 +435,7 @@ function buildCoursePaint(course: DrivingCourse) {
         });
     }
     if (stage.kind === S.SIGNAL) {
-      slab(0, -2.4, laneRadiusM * 2, 0.2);
+      slab(0, revised ? stopLine : -2.4, laneRadiusM * 2, 0.2);
       for (const along of [-2, 2]) {
         for (const side of [-1, 1])
           slab(side * (laneRadiusM + 2), along, 4.5, 0.12);
@@ -461,7 +465,9 @@ function buildCoursePaint(course: DrivingCourse) {
       }
     }
     if (stage.kind === S.PARKING && after) {
-      const long = revised ? -0.9 : -Math.hypot(after.x - p.x, after.y - p.y);
+      const long = revised
+        ? DRIVING_BAY_OFFSET[S.PARKING]!
+        : -Math.hypot(after.x - p.x, after.y - p.y);
       const width = HATCHBACK_WIDTH + 0.6;
       const length = HATCHBACK_LENGTH + 1;
       for (const side of [-1, 1]) slab((side * width) / 2, long, 0.13, length);
@@ -470,8 +476,9 @@ function buildCoursePaint(course: DrivingCourse) {
     if (stage.kind === S.PARALLEL_PARKING && revised) {
       const width = HATCHBACK_WIDTH * 1.25;
       const length = (HATCHBACK_LENGTH * 5) / 3;
-      for (const side of [-1, 1]) slab((side * width) / 2, -1.3, 0.13, length);
-      slab(0, -1.3 + length / 2, width, 0.13);
+      const long = DRIVING_BAY_OFFSET[S.PARALLEL_PARKING]!;
+      for (const side of [-1, 1]) slab((side * width) / 2, long, 0.13, length);
+      slab(0, long + length / 2, width, 0.13);
     }
     if (stage.kind === S.PARALLEL_PARKING && !revised) {
       const width = HATCHBACK_WIDTH * 1.25;
@@ -481,7 +488,7 @@ function buildCoursePaint(course: DrivingCourse) {
         slab(width / 2, 2.7 + (end * length) / 2, width, 0.13);
     }
     if (stage.kind === S.RAILWAY) {
-      slab(0, -2.6, laneRadiusM * 2, 0.26);
+      slab(0, stopLine, laneRadiusM * 2, 0.26);
       for (let i = -8; i <= 8; i++) {
         props.push({
           at: at(i * 0.41, 0.013, 0.12),
@@ -665,12 +672,14 @@ function paintA1(
 }
 
 const COLORS = ["#ff544f", "#ffbb3d", "#4de57d"];
-function Signal({ at, yaw }: Fixture) {
+function Signal({ at, yaw, epoch }: Fixture & { epoch?: number }) {
   const lamps = useRef<(MeshBasicMaterial | null)[]>([]);
   const phase = useRef(-1);
   useFrame(({ clock }) => {
-    const time = clock.elapsedTime % 16;
-    const active = time < 6 ? 0 : time < 14 ? 2 : 1;
+    // Khi đang thi, màu đèn theo cùng mốc giờ server dùng để chấm vượt đèn đỏ.
+    const active = drivingSignalLamp(
+      epoch === undefined ? clock.elapsedTime * 1000 : Date.now() - epoch,
+    );
     if (active === phase.current) return;
     phase.current = active;
     lamps.current.forEach((lamp, i) =>

@@ -5,6 +5,11 @@ import {
   DRIVING_COURSE_LAYOUT,
   DRIVING_STAGE,
   drivingA1Barriers,
+  DRIVING_B_RULES,
+  DRIVING_SIGNAL_LAMP,
+  drivingParkingBays,
+  drivingSignalLamp,
+  drivingStopLines,
   type DrivingCourse,
   type Point,
 } from "@avoria/game-config";
@@ -77,6 +82,37 @@ export function gradeDrivingPractice(
     ? stages?.find(({ kind }) => kind === DRIVING_STAGE.SLALOM)
     : undefined;
   const barriers = slalom ? drivingA1Barriers(exam.course, slalom.at) : [];
+  const rules = DRIVING_B_RULES;
+  const stopLines = drivingStopLines(exam.course);
+  const bays = drivingParkingBays(exam.course);
+  const acceleration = revised
+    ? stages?.find(({ kind }) => kind === DRIVING_STAGE.ACCELERATION)
+    : undefined;
+  const stopped = new Set<number>();
+  const parked = new Set<number>();
+  const lineAlong: (number | undefined)[] = [];
+  let still: DrivingTracePoint | undefined;
+  let speedFrom: DrivingTracePoint | undefined;
+  let topSpeed = 0;
+  // Đèn đỏ chỉ tính khi đỏ cả trước và sau graceMs, bù độ trễ mạng.
+  const red = (at: number) =>
+    [-1, 1].every(
+      (side) =>
+        drivingSignalLamp(at - exam.deadline + side * rules.signal.graceMs) ===
+        DRIVING_SIGNAL_LAMP.RED,
+    );
+  // Bài phải xong trước khi xe rời đoạn của nó; trả về lỗi nếu còn thiếu.
+  const unfinished = () => {
+    if (bays.some(({ at }, i) => next > at + 1 && !parked.has(i)))
+      return "no_park" as const;
+    if (
+      acceleration &&
+      next > acceleration.at + 1 &&
+      topSpeed < rules.minAccelerationMps
+    )
+      return "too_slow" as const;
+    return undefined;
+  };
   // API xác nhận xe đã ở trong vòng cọc đầu trước khi mở đồng hồ thi.
   let next = 1;
   let lastAt = exam.start;
@@ -110,11 +146,50 @@ export function gradeDrivingPractice(
       );
       if (crossedBarrier || segmentDistance(point, from, target) > laneWidth)
         return { result: "off_course", next } as const;
-      if (
-        distance(point, target) <= checkpointRadiusM &&
-        ++next === checkpoints.length
-      )
-        return { result: "passed", next } as const;
+      if (!still || distance(point, still) > rules.stillM) still = point;
+      const halted = point.at - still.at >= rules.stopMs;
+      for (const [i, line] of stopLines.entries()) {
+        if (next < line.at || next > line.at + 1) continue;
+        const along =
+          (point.x - line.x) * line.dir.x + (point.y - line.y) * line.dir.y;
+        const nose = along + rules.noseM;
+        const before = lineAlong[i];
+        lineAlong[i] = nose;
+        if (line.kind === DRIVING_STAGE.SIGNAL) {
+          if (before !== undefined && before <= 0 && nose > 0 && red(point.at))
+            return { result: "red_light", next } as const;
+          continue;
+        }
+        if (halted && nose <= 0 && nose >= -rules.stopWindowM) stopped.add(i);
+        if (along > 0 && !stopped.has(i))
+          return { result: "no_stop", next } as const;
+      }
+      for (const [i, bay] of bays.entries())
+        if (
+          halted &&
+          next >= bay.at &&
+          next <= bay.at + 1 &&
+          distance(point, bay) <= rules.parkToleranceM
+        )
+          parked.add(i);
+      if (acceleration && next === acceleration.at + 1) {
+        speedFrom ??= point;
+        const elapsed = point.at - speedFrom.at;
+        if (elapsed >= rules.speedWindowMs) {
+          topSpeed = Math.max(
+            topSpeed,
+            (distance(point, speedFrom) * 1000) / elapsed,
+          );
+          speedFrom = point;
+        }
+      }
+      if (distance(point, target) <= checkpointRadiusM) {
+        next++;
+        const missing = unfinished();
+        if (missing) return { result: missing, next } as const;
+        if (next === checkpoints.length)
+          return { result: "passed", next } as const;
+      }
     }
   }
   return {

@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Trung tâm Hoa Sữa có phòng thi với bàn máy tính, sân A1 với vòng số 8 và vạch cản xen kẽ, cùng sân B với vành đai, ngã tư đèn tín hiệu và nhánh trả xe riêng sau đích.",
       "Thi bằng lái tại sảnh check-in, phòng lý thuyết và sân riêng cho xe máy A1 hoặc ô tô B.",
+      "Sa hình B chấm như thi thật: dừng hẳn trước vạch người đi bộ, dốc, đường sắt; vượt đèn đỏ là trượt; bài tăng tốc phải đạt 20 km/h; ghép xe phải dừng trong ô.",
     ],
   },
   {

@@ -10,6 +10,7 @@ import {
   drivingFences,
 } from "./driving-ground-layout";
 export * from "./driving-ground-layout";
+import { HANOI_VEHICLE_FOOTPRINTS } from "./hanoi-vehicle-collision";
 import { POI_SERVICE, VEHICLE_SHOP_POI, type Point } from "./world";
 
 export const DRIVING_LICENSE = { A1: "A1", B: "B" } as const;
@@ -656,6 +657,93 @@ export function drivingA1Barriers(course: DrivingCourse, at: number) {
     y: start.y,
     side: index % 2 === 0 ? -1 : 1,
   }));
+}
+
+// Luật chấm từng bài sân B mới, bám sa hình thật nhưng nới cho điều khiển bàn phím.
+export const DRIVING_B_RULES = {
+  // Dừng hẳn: tâm xe xê dịch dưới stillM trong ít nhất stopMs.
+  stopMs: 1000,
+  stillM: 0.1,
+  // Đầu xe phải dừng trong khoảng này phía trước vạch, không chạm vạch.
+  stopWindowM: 5,
+  noseM: HANOI_VEHICLE_FOOTPRINTS.car![2],
+  // Bài 9: phải đạt 20 km/h như sa hình thật, đo tốc độ qua từng quãng 0,4 giây.
+  minAccelerationMps: 20 / 3.6,
+  speedWindowMs: 400,
+  // Bài 7 và 10: tâm xe dừng cách tâm ô đỗ không quá mức này.
+  parkToleranceM: 1.2,
+  // Chu kỳ đèn ngã tư tính từ hạn thi để client và server cùng thấy một màu.
+  signal: { redMs: 6000, greenMs: 8000, yellowMs: 2000, graceMs: 500 },
+} as const;
+
+export const DRIVING_SIGNAL_LAMP = { RED: 0, YELLOW: 1, GREEN: 2 } as const;
+export type DrivingSignalLamp =
+  (typeof DRIVING_SIGNAL_LAMP)[keyof typeof DRIVING_SIGNAL_LAMP];
+
+export function drivingSignalLamp(ms: number): DrivingSignalLamp {
+  const { redMs, greenMs, yellowMs } = DRIVING_B_RULES.signal;
+  const cycle = redMs + greenMs + yellowMs;
+  const t = ((ms % cycle) + cycle) % cycle;
+  if (t < redMs) return DRIVING_SIGNAL_LAMP.RED;
+  return t < redMs + greenMs
+    ? DRIVING_SIGNAL_LAMP.GREEN
+    : DRIVING_SIGNAL_LAMP.YELLOW;
+}
+
+// Vị trí vạch dừng so với cọc của bài, đo dọc hướng xe chạy (âm là trước cọc).
+export function drivingStopLineOffset(kind: string, laneRadiusM: number) {
+  if (kind === DRIVING_STAGE.CROSSWALK) return -2.4;
+  if (kind === DRIVING_STAGE.SLOPE) return 0;
+  if (kind === DRIVING_STAGE.RAILWAY) return -2.6;
+  if (kind === DRIVING_STAGE.SIGNAL) return -(laneRadiusM + 1.8);
+  return undefined;
+}
+
+// Tâm ô đỗ so với cọc bài đỗ, đo theo hướng xe tiến vào.
+export const DRIVING_BAY_OFFSET: Partial<Record<string, number>> = {
+  [DRIVING_STAGE.PARKING]: -0.9,
+  [DRIVING_STAGE.PARALLEL_PARKING]: -1.3,
+};
+
+// Ngã tư và ô đỗ lấy hướng xe đi tới; các bài khác lấy hướng xe rời cọc.
+export function drivingStageAxis(course: DrivingCourse, at: number, kind: string) {
+  const p = course.checkpoints[at]!;
+  const before = course.checkpoints[at - 1];
+  const after = course.checkpoints[at + 1];
+  const arrive =
+    !after ||
+    kind === DRIVING_STAGE.PARKING ||
+    kind === DRIVING_STAGE.PARALLEL_PARKING ||
+    (kind === DRIVING_STAGE.SIGNAL &&
+      course.layout === DRIVING_COURSE_LAYOUT.FACILITY);
+  const from = arrive && before ? before : p;
+  const to = arrive && before ? p : (after ?? p);
+  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  return { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
+}
+
+export function drivingStopLines(course: DrivingCourse) {
+  if (course.layout !== DRIVING_COURSE_LAYOUT.FACILITY) return [];
+  return (course.stages ?? []).flatMap(({ kind, at }) => {
+    const offset = drivingStopLineOffset(kind, course.laneRadiusM);
+    if (offset === undefined) return [];
+    const p = course.checkpoints[at]!;
+    const dir = drivingStageAxis(course, at, kind);
+    return [
+      { kind, at, x: p.x + dir.x * offset, y: p.y + dir.y * offset, dir },
+    ];
+  });
+}
+
+export function drivingParkingBays(course: DrivingCourse) {
+  if (course.layout !== DRIVING_COURSE_LAYOUT.FACILITY) return [];
+  return (course.stages ?? []).flatMap(({ kind, at }) => {
+    const offset = DRIVING_BAY_OFFSET[kind];
+    if (offset === undefined) return [];
+    const p = course.checkpoints[at]!;
+    const dir = drivingStageAxis(course, at, kind);
+    return [{ kind, at, x: p.x + dir.x * offset, y: p.y + dir.y * offset }];
+  });
 }
 
 export const DrivingExamSnapshotSchema = z.object({

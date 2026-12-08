@@ -29,6 +29,10 @@ const FAILURE_TEXT: Record<string, string> = {
   [DRIVING_THEORY_RESULT.CRITICAL]:
     "Trượt lý thuyết vì trả lời sai câu điểm liệt.",
   off_course: "Xe ra ngoài vạch hoặc bỏ qua cọc theo thứ tự.",
+  no_stop: "Không dừng hẳn trước vạch dừng (người đi bộ, dốc hoặc đường sắt).",
+  red_light: "Vượt đèn đỏ ở ngã tư.",
+  too_slow: "Chưa đạt 20 km/h ở bài tăng tốc.",
+  no_park: "Chưa dừng hẳn trong ô đỗ.",
   timeout: "Hết giờ thực hành.",
   interrupted: "Mất dấu xe, đổi phiên phố hoặc rời xe trong khi thi.",
   abandoned: "Bạn đã bỏ lượt thi.",
@@ -365,10 +369,8 @@ export function DrivingExamHud({
             ? "Đang chấm kết quả…"
             : attempt.next === 0
               ? "Xuất phát trong vòng vàng."
-              : stage?.kind === DRIVING_STAGE.PARKING &&
-                  attempt.next === stage.at + 1
-                ? "Dừng xe rồi lùi vào ô có vạch, theo vòng vàng phía sau."
-                : `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`;
+              : ((modern && stage && stageTip(stage.kind, attempt.next - stage.at)) ??
+                `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`);
   return (
     <aside className={styles.hud} aria-label="Thực hành lái xe">
       <header className={styles.head}>
@@ -510,6 +512,26 @@ export function DrivingExamHud({
       ) : null}
     </aside>
   );
+}
+
+// Gợi ý luật của bài đang chạy; step là số cọc đã qua kể từ cọc đầu bài.
+function stageTip(kind: string, step: number) {
+  const S = DRIVING_STAGE;
+  if (step === 0 && (kind === S.CROSSWALK || kind === S.RAILWAY))
+    return "Dừng hẳn trước vạch trắng, đầu xe không chạm vạch, rồi đi tiếp.";
+  if (step === 0 && kind === S.SLOPE)
+    return "Dừng hẳn trên dốc trước vạch vàng, rồi khởi hành lên đỉnh.";
+  if (step === 0 && kind === S.SIGNAL)
+    return "Đèn đỏ thì dừng trước vạch, đèn xanh mới qua ngã tư.";
+  if (step === 1 && kind === S.ACCELERATION)
+    return "Tăng tốc trên 20 km/h trước biển Về số.";
+  if (step === 0 && kind === S.PARKING)
+    return "Tiến vào ô đỗ, dừng hẳn trong ô.";
+  if (step === 1 && kind === S.PARKING)
+    return "Lùi ra khỏi ô theo vòng vàng phía sau.";
+  if (step === 0 && kind === S.PARALLEL_PARKING)
+    return "Vào ô ghép ngang, dừng hẳn trong ô rồi về đích.";
+  return undefined;
 }
 
 function useClock(offset: number) {

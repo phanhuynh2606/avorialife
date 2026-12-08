@@ -148,7 +148,13 @@ export type GameCommand =
   | { type: "shipperPractice"; key: string | null; holdSeconds: number; maxSpeed: number }
   | { type: "shipperArrival"; target: { key: string; x: number; y: number; radius: number; holdSeconds: number; maxSpeed: number } | null }
   | { type: "shipperHandoff"; active: boolean; host?: { orderId: string; poi: string; line: string; passenger?: boolean }; boarding?: { orderId: string; count: number; seconds: number; localReadyAt: number } }
-  | { type: "drivingCourse"; course?: DrivingCourse; checkpoint: number }
+  | {
+      type: "drivingCourse";
+      course?: DrivingCourse;
+      checkpoint: number;
+      // Mốc chu kỳ đèn theo giờ máy người chơi (hạn thi đã trừ lệch giờ server).
+      signalEpoch?: number;
+    }
   // Nút HUD bật/tắt lái xe (B) và đổi góc nhìn khi lái (V)
   | { type: "toggleRide"; on?: boolean }
   | { type: "drivingTheorySeat"; seat?: { x: number; z: number; yaw: number } }
