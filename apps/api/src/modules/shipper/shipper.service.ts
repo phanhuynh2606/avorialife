@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import {
   SHIPPER_ACTION,
+  SHIPPER_CAR_KIND,
   SHIPPER_GOODS_SOURCE,
   SHIPPER_RUNNING,
   ShipperActiveSchema,
@@ -47,6 +48,7 @@ import {
   SHIPPER_INCIDENT_PHASE,
   ShipperHandoffStateSchema,
   shipperExpired,
+  shipperCarEligible,
   shipperMissionAllowed,
   shipperMissionDelivery,
   shipperPromisedAt,
@@ -88,7 +90,7 @@ import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { buildShipperMissionOffer, buildShipperOffers, shipperBoardView } from "./shipper-offers";
 import { shipperDeliveryRating } from "./shipper-rating";
-import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperArrivalView, shipperDeliveryParking } from "./shipper-handoff";
+import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperArrivalView, shipperDeliveryParking, shipperNeedsCurb } from "./shipper-handoff";
 import {
   assertShipperVehicle, ownedShipperVehicles, requiredShipperClass, requireShipperClassLevel,
   shipperClassMessage, shipperOfferAllowed, shipperProfileBlocked, updateShipperProfile,
@@ -455,6 +457,10 @@ export class ShipperService {
             const shift = await tx.shipperShift.findFirst({ where: { playerId, endedAt: null } });
             const visit = shift && await getCityVisit(this.redis, playerId);
             const currentShift = visit?.cityVisit === shift?.cityVisit ? shift : null;
+            if (offer.minVehicleTier === SHIPPER_VEHICLE_TIER.CAR &&
+                (!lease || !visit?.vehicle || visit.vehicle !== player.activeVehicle ||
+                  !shipperCarEligible(profile?.vehicleClass, vehicles[visit.vehicle])))
+              throw new BadRequestException("Đơn này cần hồ sơ Hạng Ô tô và đang lái ô tô trong ca Crab.");
             if (offer.mission && offer.mission < SHIPPER_MISSION.M5 &&
                 (!currentShift || visit?.vehicle !== player.activeVehicle))
               throw new BadRequestException("Hãy lên xe đạp và bật ca Crab trước khi nhận đơn nhiệm vụ");
@@ -542,7 +548,7 @@ export class ShipperService {
 
           const offer = ShipperOfferSchema.parse(order.offer);
           const owned = await ownedShipperVehicles(tx, playerId);
-          if (offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE)
+          if (offer.minVehicleTier !== SHIPPER_VEHICLE_TIER.BICYCLE)
             assertShipperVehicle(offer, owned, player.activeVehicle, vehicles);
           // Nhận đơn bằng xe đạp rồi đổi sang xe cao hơn hạng hồ sơ để chạy nhanh thì không cho đón/giao
           const required = requiredShipperClass(owned, player.activeVehicle, vehicles);
@@ -556,7 +562,7 @@ export class ShipperService {
             throw new BadRequestException(shipperClassMessage(required));
           const incident = await syncShipperIncident(tx, this.config, order, offer, now, cfg, player.level, required, vehicles[player.activeVehicle ?? ""]);
           if (action === INCIDENT && incidentAction)
-            return respondToShipperIncident(tx, this.config, this.redis, order, offer, incident, incidentAction, key, now, cfg);
+            return respondToShipperIncident(tx, this.config, this.redis, order, offer, incident, incidentAction, key, now, cfg, player.activeVehicle);
           if (blocksShipperIncident(incident))
             throw new ConflictException("Hãy xử lý tình huống trong Crab trước.");
           const waypoint = incident?.phase === IP.DETOUR ? incident.route?.poi ?? null : null;
@@ -580,9 +586,10 @@ export class ShipperService {
           if (action === HANDOFF) {
             if (!handoff || order.status !== (atDropoff ? AT_DROPOFF : AT_PICKUP) || !gesture)
               throw new ConflictException("Hãy xác nhận đã dừng tại điểm giao nhận trước.");
-            await assertShipperHandoffPosition(this.redis, playerId, orderId, offer, atDropoff, at, cfg, player.activeVehicle);
             const next = advanceShipperHandoff(handoff, offer, atDropoff, gesture, at?.getTime() ?? Date.now());
             if ("error" in next) throw new BadRequestException(next.error);
+            await assertShipperHandoffPosition(this.redis, playerId, orderId, offer, atDropoff, at, cfg,
+              player.activeVehicle, { handoff, since: order.pickedUpAt ?? order.acceptedAt });
             handoff = { ...next.state, lastStep: gesture.step };
             await tx.shipperOrder.update({ where: { id: orderId }, data: { handoff } });
             if (!next.finish) return { orderId };
@@ -591,7 +598,7 @@ export class ShipperService {
             if (handoff && !returning && (action === PICKUP || action === DELIVER))
               throw new ConflictException("Hoàn thành các thao tác giao nhận trong Crab.");
             const parking = handoff ? shipperDeliveryParking(offer, atDropoff) : undefined;
-            if (handoff && (parking || offer.kind === SHIPPER_KIND.PASSENGER)) {
+            if (handoff && (parking || shipperNeedsCurb(offer))) {
               const vehicle = (await getCityVisit(this.redis, playerId))?.vehicle;
               if (!vehicle || vehicle !== player.activeVehicle)
                 throw new BadRequestException("Hãy ngồi trên xe đang chọn và dừng đúng điểm trước khi xác nhận.");
@@ -599,6 +606,7 @@ export class ShipperService {
             await assertStopped(
               this.redis, playerId, orderId, atDropoff ? offer.dropoffPoi : offer.pickupPoi,
               order.pickedUpAt ?? order.acceptedAt, at, cfg, parking,
+              handoff?.car ? player.activeVehicle ?? undefined : undefined,
             );
           }
           const arrivedAt = at ?? new Date();
@@ -610,8 +618,10 @@ export class ShipperService {
           if (!returning) {
             const arrivalStatus = atDropoff ? AT_DROPOFF : AT_PICKUP;
             if (order.status !== arrivalStatus) {
-              const prep = handoff?.full && !atDropoff && offer.kind === SHIPPER_KIND.FOOD && handoff.readyAt === null
-                ? { ...handoff, readyAt: +arrivedAt + handoff.prepSeconds * 1000 } : undefined;
+              const wait = !atDropoff && handoff?.readyAt === null &&
+                (offer.kind === SHIPPER_CAR_KIND.GROUP ? handoff.car?.seconds
+                  : handoff.full && offer.kind === SHIPPER_KIND.FOOD ? handoff.prepSeconds : undefined);
+              const prep = wait ? { ...handoff, readyAt: +arrivedAt + wait * 1000 } : undefined;
               await tx.shipperOrder.update({ where: { id: orderId }, data: { status: arrivalStatus, ...(prep && { handoff: prep }) } });
             }
             if (action === ARRIVE) return { orderId };

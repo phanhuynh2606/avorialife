@@ -3,6 +3,7 @@
 import {
   ApiRoutes,
   SHIPPER_ACTION,
+  SHIPPER_CAR_KIND,
   SHIPPER_GOODS_SOURCE,
   SHIPPER_HANDOFF,
   SHIPPER_STATUS,
@@ -18,7 +19,7 @@ import {
 } from "@avoria/contracts";
 import type { GameBridge, GameEvent } from "@avoria/game-client/bridge";
 import { formatDistance, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePanelAction } from "../../hooks/use-panel-action";
 import { formatShipperClock, shipperClockNow, shipperSecondsLeft } from "../../hooks/use-shipper";
@@ -42,8 +43,13 @@ export function shipperStageLabel(active: ShipperActive) {
   }
 }
 
-export function shipperOrderLabel({ item, goodsSource, mission }: ShipperOffer) {
+export function shipperOrderLabel({ item, goodsSource, mission, carOrder, kind }: ShipperOffer) {
   if (mission === SHIPPER_MISSION.M5) return "Chở Ông Năm đi câu";
+  if (carOrder) {
+    const name = kind === SHIPPER_CAR_KIND.GROUP ? `Chở nhóm ${carOrder.passengers} khách`
+      : `Hàng cồng kềnh · ${carOrder.cargo}`;
+    return `${name} · ×${carOrder.multiplier.toLocaleString("vi-VN")}`;
+  }
   if (!item) return "Chở khách";
   const amount = `${item.quantity} × ${item.name}`;
   return goodsSource === SHIPPER_GOODS_SOURCE.GARDEN
@@ -206,6 +212,11 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   const distance = sampledDistance ?? (arrival && position ? Math.hypot(position.x - arrival.x, position.y - arrival.y) : undefined);
   const atRing = arrival && distance !== undefined && distance <= arrival.radius;
   const step = active?.handoff?.actions[0];
+  const readyAt = step === SHIPPER_HANDOFF.CAR_READY ? active?.handoff?.readyAt : undefined;
+  const readyOrderId = readyAt ? active?.id : undefined;
+  const carInstruction = active?.kind === SHIPPER_CAR_KIND.GROUP
+    ? atPickup ? "Chờ nhóm khách lên xe" : "Trả nhóm khách"
+    : atPickup ? "Chất hàng lên ô tô" : "Dỡ hàng khỏi ô tô";
   const coach = active?.mission === SHIPPER_MISSION.M1
     ? Object.entries(M1_COACH).find(([action]) => action === step)?.[1]
     : undefined;
@@ -215,6 +226,7 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
       : `Dừng hẳn xe trong vòng xanh ${arrival.holdSeconds} giây`)
       : `Chạy tới vòng xanh ở ${POIS.find((poi) => poi.code === arrival.poi)?.name ?? arrival.poi}`
     : door && !doorReady ? "Xuống xe, mang hàng tới cửa"
+      : active?.handoff?.carProgress ? carInstruction
       : coach ?? (atPickup ? (passenger ? "Đưa mũ cho khách" : "Nhận hàng từ quán")
         : atDropoff ? (passenger ? "Thu mũ của khách" : "Đưa hàng cho khách") : "Đang nhận đơn");
 
@@ -230,6 +242,19 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   function submit(input: ShipperHandoffInput) {
     if (active) void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff: input });
   }
+  const confirmCarHandoff = useEffectEvent((orderId: string) => {
+    if (active?.id === orderId && step === SHIPPER_HANDOFF.CAR_READY && !busy && position?.riding)
+      submit({ step: SHIPPER_HANDOFF.CAR_READY });
+  });
+  useEffect(() => {
+    if (!readyAt || !readyOrderId) return;
+    let retry: ReturnType<typeof setInterval> | undefined;
+    const timer = setTimeout(() => {
+      confirmCarHandoff(readyOrderId);
+      retry = setInterval(() => confirmCarHandoff(readyOrderId), 1500);
+    }, Math.max(0, readyAt - card.clockOffset - shipperClockNow()) + 500);
+    return () => { clearTimeout(timer); clearInterval(retry); };
+  }, [card.clockOffset, readyAt, readyOrderId]);
   const leg = active && <ShipperLeg active={active} distance={arrival ? distance : door ? doorDistance : 0}
     clockOffset={card.clockOffset} onOpen={onOpen} />;
   const hud = (receiving || active || practiceInstruction) && (
@@ -277,7 +302,8 @@ function ShipperLeg({ active, distance, clockOffset, onOpen }: {
   }, []);
   const seconds = shipperSecondsLeft(active.deadlineAt, now + clockOffset);
   const stage = active.status === SHIPPER_STATUS.RETURNING ? "Trả hàng"
-    : active.pickedUp ? "Giao hàng" : "Lấy hàng";
+    : active.kind === SHIPPER_CAR_KIND.GROUP ? active.pickedUp ? "Trả nhóm khách" : "Đón nhóm khách"
+      : active.pickedUp ? "Giao hàng" : "Lấy hàng";
   return (
     <button className={`${styles.status} ${styles.leg}`} type="button" onClick={onOpen} data-shipper-leg>
       <strong>{stage}</strong>

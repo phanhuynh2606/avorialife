@@ -6,6 +6,7 @@ import { JwtService } from "@nestjs/jwt";
 import {
   ApiRoutes,
   SHIPPER_ACTION,
+  SHIPPER_CAR_KIND,
   SHIPPER_GOODS_SOURCE,
   SHIPPER_HANDOFF,
   SHIPPER_PROFILE_OP,
@@ -23,12 +24,17 @@ import { getDatabaseClient, LedgerReason } from "@avoria/database";
 import { shipperPathKey, shipperPracticeId } from "@avoria/domain";
 import {
   POIS,
+  SHIPPER_CLASS,
   SHIPPER_GEAR_POI,
   SHIPPER_MISSION,
   SHIPPER_MISSION_STREAK,
   SHIPPER_PRACTICE_PARK,
   SHIPPER_PRACTICE_STEP,
   SHIPPER_REGISTER_POI,
+  SHIPPER_VEHICLE_TIER,
+  moodXp,
+  shipperFareAndFee,
+  shipperMissionRoute,
   type Point,
   type ConfigDomain,
 } from "@avoria/game-config";
@@ -68,6 +74,163 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")(
     })(db);
     beforeAll(() => config.seedDefaults(), 30_000);
     afterAll(() => db.$disconnect());
+
+    it("chỉ tài xế Ô tô đang lái nhận đơn cồng kềnh và phải chất dỡ đủ lượt", async () => {
+      const { data: cfg } = await config.get("shipper");
+      const id = randomUUID();
+      let now = new Date("2026-12-08T11:00:00.000Z");
+      const player = await db.player.create({
+        data: {
+          account: { create: { email: `${id}@t.dev`, passwordHash: "x" } },
+          username: id,
+          displayName: id,
+          level: 30,
+          activeVehicle: "car",
+          vehicles: { create: [{ kind: "car" }, { kind: "motorbike" }] },
+          wallet: { create: {} },
+          shipperProfile: {
+            create: {
+              registeredAt: now,
+              gearIssuedAt: now,
+              missionStep: SHIPPER_MISSION.COMPLETE,
+              firstTripCompleted: true,
+              vehicleClass: SHIPPER_CLASS.MOTO,
+            },
+          },
+        },
+      });
+      const visit = randomUUID();
+      const shift = await db.shipperShift.create({
+        data: { playerId: player.id, cityVisit: visit, startedAt: now },
+      });
+      const route = shipperMissionRoute(SHIPPER_MISSION.M5);
+      const offer: ShipperOffer = {
+        id,
+        kind: SHIPPER_CAR_KIND.BULKY,
+        minVehicleTier: SHIPPER_VEHICLE_TIER.CAR,
+        vip: false,
+        pickupPoi: route.pickupPoi,
+        dropoffPoi: route.dropoffPoi,
+        distanceM: 300,
+        durationSeconds: 300,
+        goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
+        item: null,
+        goodsXu: 0,
+        rewardXu: 450,
+        xp: cfg.normal.xp,
+        reputation: cfg.normal.reputation,
+        carOrder: { multiplier: 1.8, cargo: "Tủ" },
+      };
+      await db.shipperOrder.create({
+        data: {
+          id,
+          playerId: player.id,
+          shiftId: shift.id,
+          status: SHIPPER_STATUS.OFFERED,
+          offer,
+          acceptedAt: now,
+          deadlineAt: new Date(+now + cfg.offerLeaseSeconds * 1000),
+          firstTripReward: cfg.firstTrip,
+        },
+      });
+      let vehicle: string | null = "car";
+      let sampledVehicle: string | null = "car";
+      let point = POIS.find(({ code }) => code === route.pickupPoi)!.at;
+      const redis = {
+        get: async (key: string) =>
+          key === `presence:${player.id}`
+            ? JSON.stringify({ cityVisit: visit, zoneId: "city", vehicle })
+            : null,
+        set: async () => true,
+        del: async () => undefined,
+        readHash: async () => ({}),
+        readList: async (key: string) =>
+          key !== shipperPathKey(id)
+            ? []
+            : Array.from({ length: cfg.arrivalBufferSize }, (_, i) =>
+                JSON.stringify({
+                  ...point,
+                  cityVisit: visit,
+                  vehicle: sampledVehicle,
+                  at: +now - i * cfg.arrivalSampleMs,
+                  meters: 0,
+                }),
+              ),
+      } as unknown as RedisTokenService;
+      const service = new ShipperService(db, config, redis);
+      const command = (action: ShipperAction, handoff?: ShipperHandoffInput) =>
+        service.command(player.id, action, id, randomUUID(), now, handoff);
+      const pass = (seconds: number) => {
+        now = new Date(+now + seconds * 1000);
+      };
+      await expect(command(SHIPPER_ACTION.ACCEPT)).rejects.toThrow("Hạng Ô tô");
+      await db.shipperProfile.update({
+        where: { playerId: player.id },
+        data: { vehicleClass: SHIPPER_CLASS.CAR },
+      });
+      vehicle = null;
+      await expect(command(SHIPPER_ACTION.ACCEPT)).rejects.toThrow(
+        "đang lái ô tô",
+      );
+      vehicle = "motorbike";
+      await db.player.update({
+        where: { id: player.id },
+        data: { activeVehicle: vehicle },
+      });
+      await expect(command(SHIPPER_ACTION.ACCEPT)).rejects.toThrow("chọn ô tô");
+      vehicle = "car";
+      await db.player.update({
+        where: { id: player.id },
+        data: { activeVehicle: vehicle },
+      });
+      await command(SHIPPER_ACTION.ACCEPT);
+      const booked = await db.shipperOrder.findUniqueOrThrow({ where: { id } });
+
+      const H = SHIPPER_HANDOFF;
+      const handoff = (input: ShipperHandoffInput) =>
+        command(SHIPPER_ACTION.HANDOFF, input);
+      for (const dropoff of [false, true]) {
+        point = POIS.find(
+          ({ code }) => code === (dropoff ? route.dropoffPoi : route.pickupPoi),
+        )!.at;
+        pass(cfg.arrivalHoldSeconds);
+        await command(SHIPPER_ACTION.ARRIVE);
+        await expect(
+          command(dropoff ? SHIPPER_ACTION.DELIVER : SHIPPER_ACTION.PICKUP),
+        ).rejects.toThrow("thao tác giao nhận");
+        await expect(handoff({ step: H.CAR_READY })).rejects.toThrow(
+          "chưa đến lượt",
+        );
+        const step = dropoff ? H.UNLOAD_BULKY : H.LOAD_BULKY;
+        await expect(handoff({ step, index: 1 })).rejects.toThrow();
+        await handoff({ step, index: 0 });
+        await expect(handoff({ step, index: 1 })).rejects.toThrow("Hãy chờ");
+        pass(cfg.carOrders.bulkySeconds);
+        sampledVehicle = null;
+        await expect(handoff({ step, index: 1 })).rejects.toThrow(
+          "dừng xe đủ thời gian",
+        );
+        sampledVehicle = "car";
+        await expect(handoff({ step, index: 0 })).rejects.toThrow(
+          "đã được ghi nhận",
+        );
+        await handoff({ step, index: 1 });
+        await expect(handoff({ step: H.CAR_READY })).rejects.toThrow("Hãy chờ");
+        pass(cfg.carOrders.bulkySeconds);
+        const result = await handoff({ step: H.CAR_READY });
+        if (dropoff) {
+          const receipt = ShipperDeliverySchema.parse(result);
+          const gross = offer.rewardXu * booked.fareMultiplier!;
+          expect(receipt).toMatchObject(
+            shipperFareAndFee(gross, 1, cfg.platformFeePct),
+          );
+          const { data: energy } = await config.get("energy");
+          expect(receipt.xpGained).toBe(
+            moodXp(cfg.normal.xp, player.mood, player.level, energy.needs),
+          );
+        }
+      }
+    });
 
     it("đăng ký, chạy thử, hoàn tất M1–M4 và giao đơn thường trong ca mới", async () => {
       const { data: cfg } = await config.get("shipper");

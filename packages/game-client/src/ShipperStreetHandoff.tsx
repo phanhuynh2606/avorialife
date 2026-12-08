@@ -4,6 +4,7 @@ import { Group, Vector3 } from "three/webgpu";
 import {
   FISHING_CONFIG,
   isPathWalkable,
+  NPCS,
   POIS,
   poiDoorAreas,
   TEA_SHOP_POI,
@@ -47,11 +48,50 @@ export function ShipperStreetHandoff({
     });
   });
 
-  return (
-    handoff?.host && (
-      <ReceivingNpc key={handoff.host.orderId} host={handoff.host} />
-    )
-  );
+  return <>
+    {handoff?.host && <ReceivingNpc key={handoff.host.orderId} host={handoff.host} />}
+    {handoff?.boarding && <BoardingGroup key={handoff.boarding.orderId} boarding={handoff.boarding} />}
+  </>;
+}
+
+function BoardingGroup({ boarding }: { boarding: NonNullable<Handoff["boarding"]> }) {
+  const player = usePlayerPos();
+  const refs = useRef<Array<Group | null>>([]);
+  const [spots] = useState(() => {
+    const target = { x: player.x, y: player.z };
+    return Array.from({ length: boarding.count }, (_, index) => {
+      const angle = index * 2 * Math.PI / boarding.count;
+      const directions = [angle, angle + Math.PI / 4, angle - Math.PI / 4, angle + Math.PI];
+      return directions.map((direction) => ({
+        x: target.x + Math.cos(direction) * 4,
+        y: target.y + Math.sin(direction) * 4,
+      })).find((from) => isPathWalkable(from, target)) ?? target;
+    });
+  });
+  useFrame(() => {
+    const now = performance.timeOrigin + performance.now();
+    const duration = boarding.seconds * 1000;
+    spots.forEach((from, index) => {
+      const npc = refs.current[index];
+      if (!npc) return;
+      const walkEnd = boarding.localReadyAt - (spots.length - 1 - index) * duration * 0.08;
+      const progress = Math.min(1, Math.max(0, 1 - (walkEnd - now) / duration));
+      const dx = player.x - from.x;
+      const dz = player.z - from.y;
+      const x = from.x + dx * progress;
+      const z = from.y + dz * progress;
+      npc.visible = progress < 1;
+      npc.rotation.y = Math.atan2(dx, dz);
+      npc.position.set(x, citySurfaceHeight(x, z), z);
+    });
+  });
+  return <>{spots.map((_, index) => (
+    <group key={NPCS[index]!.code} visible={false} ref={(node) => { refs.current[index] = node; }}>
+      <Suspense fallback={null}>
+        <NpcModel code={NPCS[index]!.code} action={NPC_ACTION.WALK} />
+      </Suspense>
+    </group>
+  ))}</>;
 }
 
 function ReceivingNpc({ host }: { host: NonNullable<Handoff["host"]> }) {

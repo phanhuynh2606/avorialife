@@ -1,5 +1,6 @@
 import {
   SHIPPER_GOODS_SOURCE,
+  SHIPPER_CAR_KIND,
   SHIPPER_INCIDENT_ACTION as A,
   type ShipperIncidentAction,
   type ShipperOffer,
@@ -63,15 +64,21 @@ export function drawShipperIncident(
 ) {
   if (offer.mission || random() >= cfg.incidentChance) return null;
   const { incidents } = cfg;
+  const kind =
+    offer.kind === SHIPPER_CAR_KIND.GROUP
+      ? SHIPPER_KIND.PASSENGER
+      : offer.kind === SHIPPER_CAR_KIND.BULKY
+        ? SHIPPER_KIND.AGRI
+        : offer.kind;
   const choices = Object.values(I).filter((code) => {
     const rule = incidents[code];
     const compatible =
       code === I.CARSICK
-        ? offer.kind === SHIPPER_KIND.PASSENGER
+        ? kind === SHIPPER_KIND.PASSENGER
         : code === I.SLOW_KITCHEN
-          ? offer.kind === SHIPPER_KIND.FOOD
-          : offer.kind !== SHIPPER_KIND.PASSENGER;
-    return compatible && rule.kinds.includes(offer.kind) && rule.weight > 0;
+          ? kind === SHIPPER_KIND.FOOD
+          : kind !== SHIPPER_KIND.PASSENGER;
+    return compatible && rule.kinds.includes(kind) && rule.weight > 0;
   });
   const total = choices.reduce((sum, code) => sum + incidents[code].weight, 0);
   let draw = random() * total;

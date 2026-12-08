@@ -18,6 +18,7 @@ export const SHIPPER_KIND = {
 export const SHIPPER_VEHICLE_TIER = {
   BICYCLE: "bicycle",
   MOTORBIKE: "motorbike",
+  CAR: "car",
 } as const;
 /** Hạng hồ sơ tài xế: Đạp (mặc định) / Máy (bằng A1) / Ô tô (bằng B). */
 export const SHIPPER_CLASS = { BIKE: "BIKE", MOTO: "MOTO", CAR: "CAR" } as const;
@@ -69,7 +70,7 @@ export function shipperMissionRoute(mission: number) {
   missionRoutes.set(kind, result);
   return result;
 }
-const { BICYCLE, MOTORBIKE } = SHIPPER_VEHICLE_TIER;
+const { BICYCLE, MOTORBIKE, CAR } = SHIPPER_VEHICLE_TIER;
 const positiveInt = z.number().int().positive().max(1_000_000);
 const routeMeters = z
   .object({ min: positiveInt, max: positiveInt })
@@ -189,6 +190,20 @@ export const ShipperSchema = z
     boardRefreshSeconds: positiveInt,
     cancelCooldownSeconds: positiveInt,
     offerLeaseSeconds: positiveInt.max(120).default(15),
+    carOrders: z.object({
+      carOfferChance: ratio.default(0.4),
+      groupShare: ratio.default(0.5),
+      groupMultiplier: z.number().min(1).max(10).default(1.5),
+      bulkyMultiplier: z.number().min(1).max(10).default(1.8),
+      groupSeconds: positiveInt.max(12).default(10),
+      minPassengers: positiveInt.min(2).max(4).default(2),
+      maxPassengers: positiveInt.min(2).max(4).default(4),
+      bulkySteps: positiveInt.max(10).default(2),
+      bulkySeconds: positiveInt.max(12).default(5),
+      cargoNames: z.array(z.string().trim().min(1).max(64)).min(1).max(20).default(["Tủ", "Nệm", "Thùng lớn"]),
+    }).strict().refine((cfg) => cfg.minPassengers <= cfg.maxPassengers, {
+      path: ["maxPassengers"], message: "Số khách tối đa phải từ số khách tối thiểu trở lên",
+    }).default({}),
     skipBackoffSeconds: positiveInt.max(120).default(5),
     arrivalRadiusM: z.number().positive().max(100).default(25),
     arrivalMaxSpeed: z.number().nonnegative().max(5).default(0.5),
@@ -252,6 +267,7 @@ export function shipperVehicleAllowed(
   tier: ShipperVehicleTier,
   vehicle?: Pick<VehicleDef, "kind">,
 ): boolean {
+  if (tier === CAR) return vehicle?.kind === CAR;
   return (
     !!vehicle &&
     (tier === BICYCLE || vehicle.kind === "motorbike" || vehicle.kind === "ebike" || vehicle.kind === "car")

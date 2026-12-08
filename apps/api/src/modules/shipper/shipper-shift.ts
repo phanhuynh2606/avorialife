@@ -49,12 +49,15 @@ export async function assertStopped(
   now: Date | undefined,
   cfg: ShipperConfig,
   parking?: Point,
+  vehicle?: string,
 ) {
   const point = parking ?? POIS.find((poi) => poi.code === code)?.at;
   const visit = await getCityVisit(redis, playerId);
   if (point && visit) {
     const samples = await readShipperPath(redis, orderId, visit.cityVisit);
-    if (shipperStoppedAt(samples, point, visit.cityVisit, since.getTime(), (now ?? new Date()).getTime(),
+    const wrongVehicle = vehicle === undefined ? -1 : samples.findIndex((sample) => sample.vehicle !== vehicle);
+    if (shipperStoppedAt(wrongVehicle < 0 ? samples : samples.slice(0, wrongVehicle),
+      point, visit.cityVisit, since.getTime(), (now ?? new Date()).getTime(),
       parking ? { ...cfg, arrivalRadiusM: cfg.handoffRadiusM } : cfg))
       return;
   }

@@ -43,6 +43,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `cityPoiShortcut` trong `hanoi-world.ts` quyết định POI nhận phím E và nhãn phím trên HUD.
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `shipper.ts` khai báo tuyến giao theo POI Hà Nội, tốc độ tham chiếu theo loại xe, giới hạn và mức thưởng. Admin có thể validate/publish domain `shipper` qua API config ADR-026.
+- `makeShipperCarOffer` trong domain dùng bảng đơn và tuyến ô tô để báo giá đơn riêng trong ca. `shipper-handoff.ts` lưu số lượt và thời điểm hoàn tất vào JSON có sẵn, API dùng mẫu realtime để kiểm tra xe dừng suốt lượt.
 - `jobs.ts` khai báo luật Published của việc làm thêm ngoài phố. `cleanupBagsForShift` dùng chung giữa realtime và Cẩm Nang để lấy số túi theo thứ tự ca.
 - `fishing.ts` khai báo hạng cỡ cá Published và hàm `simulateFishingFight` dùng chung để web vẽ thanh giằng co và API kiểm tra lượt kéo.
 - `shipper-economy.ts` dùng lịch UTC+7, thời tiết và config Published để tính hệ số cước, phí giao và boa. API lưu hệ số trên đơn lúc nhận. Economy sim dùng lại các công thức này.

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import {
+  SHIPPER_CAR_KIND,
   SHIPPER_GOODS_SOURCE,
   SHIPPER_INCIDENT_ACTION as A,
   type ShipperIncidentAction,
@@ -77,7 +78,8 @@ function alternateRoute(
   if (!from || !to || speed <= 0) return null;
   const bounds =
     rank === SHIPPER_CLASS.BIKE ? cfg.bikeOrders.routeMeters : cfg.routeMeters;
-  const rule = cfg.rules[offer.kind];
+  const rule = cfg.rules[offer.kind === SHIPPER_CAR_KIND.GROUP ? SHIPPER_KIND.PASSENGER
+    : offer.kind === SHIPPER_CAR_KIND.BULKY ? SHIPPER_KIND.AGRI : offer.kind];
   for (const candidate of POIS) {
     if (
       candidate.code === from.code ||
@@ -104,7 +106,7 @@ function alternateRoute(
       distanceM,
       xuPerMeter: rule.xuPerMeter,
       goodsXu: 0,
-      multiplier: offer.vip ? cfg.vip.multiplier : 1,
+      multiplier: offer.carOrder?.multiplier ?? (offer.vip ? cfg.vip.multiplier : 1),
     });
     return {
       poi: candidate.code,
@@ -300,6 +302,7 @@ export async function respondToShipperIncident(
   key: string,
   now: Date,
   cfg: ShipperConfig,
+  vehicle: string | null,
 ) {
   if (
     !state ||
@@ -346,7 +349,10 @@ export async function respondToShipperIncident(
       true,
       now,
       cfg,
-      null,
+      vehicle,
+      offer.carOrder && order.handoff && order.pickedUpAt ? {
+        handoff: ShipperHandoffStateSchema.parse(order.handoff), since: order.pickedUpAt,
+      } : undefined,
     );
   if (action === A.CONTINUE) {
     if (state.readyAt == null || +now < state.readyAt)

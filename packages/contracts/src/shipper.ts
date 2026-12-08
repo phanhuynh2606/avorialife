@@ -37,6 +37,10 @@ export const SHIPPER_HANDOFF = {
   LOAN_HELMET: "loan_helmet",
   RETURN_HELMET: "return_helmet",
   LEAVE_HELMET: "leave_helmet",
+  LOAD_BULKY: "load_bulky",
+  UNLOAD_BULKY: "unload_bulky",
+  CAR_READY: "car_ready",
+  EXIT_GROUP: "exit_group",
 } as const;
 const H = SHIPPER_HANDOFF;
 const handoffStep = z.nativeEnum(H);
@@ -44,9 +48,10 @@ const pinCode = z.string().regex(/^\d{4}$/);
 export const ShipperHandoffInputSchema = z.discriminatedUnion("step", [
   z.object({ step: z.literal(H.INSPECT), index: z.number().int().min(0).max(98) }).strict(),
   z.object({ step: z.literal(H.MATCH), index: z.number().int().min(0).max(2) }).strict(),
+  z.object({ step: z.enum([H.LOAD_BULKY, H.UNLOAD_BULKY]), index: z.number().int().nonnegative() }).strict(),
   z.object({ step: z.literal(H.PIN), pin: pinCode }).strict(),
   z.object({ step: z.enum([H.REPLACE, H.STRAP, H.PACK_CUP, H.PACK_FOOD, H.CALL, H.GIVE, H.TAKE,
-    H.LOAN_HELMET, H.RETURN_HELMET, H.LEAVE_HELMET]) }).strict(),
+    H.LOAN_HELMET, H.RETURN_HELMET, H.LEAVE_HELMET, H.CAR_READY, H.EXIT_GROUP]) }).strict(),
 ]);
 export type ShipperHandoffInput = z.infer<typeof ShipperHandoffInputSchema>;
 export type ShipperAction = z.infer<typeof ShipperActionSchema>;
@@ -71,11 +76,18 @@ export const SHIPPER_GOODS_SOURCE = {
   GARDEN: "GARDEN",
 } as const;
 
+export const SHIPPER_CAR_KIND = { GROUP: "GROUP", BULKY: "BULKY" } as const;
+
 export const ShipperOfferSchema = z.object({
   customer: z.object({ code: z.string(), name: z.string(), greeting: z.string().optional() }).optional(),
   id: z.string().uuid(),
-  kind: z.enum(["AGRI", "FOOD", "PASSENGER"]),
-  minVehicleTier: z.enum(["bicycle", "motorbike"]),
+  kind: z.enum(["AGRI", "FOOD", "PASSENGER", SHIPPER_CAR_KIND.GROUP, SHIPPER_CAR_KIND.BULKY]),
+  minVehicleTier: z.enum(["bicycle", "motorbike", "car"]),
+  carOrder: z.object({
+    multiplier: z.number().min(1),
+    passengers: z.number().int().positive().optional(),
+    cargo: z.string().optional(),
+  }).optional(),
   vip: z.boolean(),
   mission: z.number().int().min(1).max(5).optional(),
   missionBonus: z.object({ xu: z.number().int().nonnegative(), xp: z.number().int().nonnegative() }).optional(),
@@ -205,6 +217,11 @@ export const ShipperActiveSchema = ShipperOfferSchema.extend({
     pin: pinCode.optional(),
     wrongPins: z.number().int().optional(),
     callback: z.boolean().optional(),
+    carProgress: z.object({
+      count: z.number().int().nonnegative(),
+      total: z.number().int().positive(),
+      seconds: z.number().int().positive(),
+    }).optional(),
   }).nullable().optional(),
 });
 

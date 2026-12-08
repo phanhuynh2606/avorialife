@@ -79,6 +79,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       keys: ["demandByHour", "weatherBonus", "nightBonus", "maxBonusPct", "offerWaitSeconds", "peakOfferWaitSeconds"],
     },
     {
+      label: "Đơn riêng Hạng Ô tô",
+      desc: "Tỉ lệ lời mời và chia loại đơn dùng số từ 0 đến 1. Thời gian tính bằng giây.",
+      keys: ["carOrders"],
+    },
+    {
       label: "Điều phối & thời hạn giao",
       desc: "Chu kỳ bảng đơn và phạt hủy tính bằng giây, độ dài tuyến tính bằng mét.",
       keys: [

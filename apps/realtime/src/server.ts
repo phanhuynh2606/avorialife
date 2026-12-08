@@ -805,7 +805,7 @@ export function createRealtimeServer(
         d.shipperMeters = (d.shipperMeters ?? 0) + distance;
         if (distance > 0 && d.cityVisit) {
           void opts.shipper?.moved(d.playerId, {
-            ...target, at: now, meters: d.shipperMeters, cityVisit: d.cityVisit,
+            ...target, at: now, meters: d.shipperMeters, cityVisit: d.cityVisit, vehicle: riding ? d.vehicle ?? null : null,
           }).catch((error) => console.error("[Realtime] Không ghi được chuyển động ngoài phố:", error));
         }
       } else if (examId && d.cityVisit && (distance > 0 || d.riding !== riding)) {

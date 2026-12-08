@@ -19,6 +19,8 @@ import {
 import {
   SHIPPER_DRIVING_FAULT,
   SHIPPER_RANK,
+  makeShipperCarOffer,
+  shipperCarEligible,
   shipperDrivingFaults,
   shipperMotionKey,
   shipperPathKey,
@@ -290,8 +292,10 @@ export function createShipperRuntime(
           if (pushed.get(shift.id) !== key) {
             const payload = ShipperOfferSchema.safeParse(offered.offer);
             if (!payload.success || payload.data.mission) continue;
-            const profile = await db.shipperProfile.findUnique({ where: { playerId: shift.playerId }, select: { missionStep: true } });
+            const profile = await db.shipperProfile.findUnique({ where: { playerId: shift.playerId }, select: { missionStep: true, vehicleClass: true } });
             if (!profile || profile.missionStep < SHIPPER_MISSION.M5) continue;
+            if (payload.data.minVehicleTier === SHIPPER_VEHICLE_TIER.CAR &&
+                !shipperCarEligible(profile.vehicleClass, fleet[current.vehicle])) continue;
             emit(shift.playerId, {
               offer: payload.data,
               expiresAt: offered.deadlineAt.toISOString(),
@@ -353,7 +357,10 @@ export function createShipperRuntime(
           })).map(({ npcCode }) => npcCode) : []);
           const preferred = candidates.filter(({ customer }) => customer && regulars.has(customer.code));
           const choices = preferred.length ? preferred : candidates;
-          const selected = choices[randomInt(choices.length)]!;
+          const normal = choices[randomInt(choices.length)]!;
+          const selected = makeShipperCarOffer(cfg, profile.vehicleClass, vehicle,
+            [normal, ...candidates.filter((candidate) => candidate !== normal)],
+            () => randomInt(1_000_000) / 1_000_000) ?? normal;
           const customer = selected.customer && {
             code: selected.customer.code,
             name: selected.customer.name,
@@ -382,7 +389,10 @@ export function createShipperRuntime(
             serverNow: issued.toISOString(),
           };
         });
-        if (lease && driver(shift.playerId)?.cityVisit === shift.cityVisit) {
+        const present = driver(shift.playerId);
+        if (lease && present?.cityVisit === shift.cityVisit &&
+            (lease.offer.minVehicleTier !== SHIPPER_VEHICLE_TIER.CAR ||
+              (!!present.vehicle && shipperVehicleAllowed(SHIPPER_VEHICLE_TIER.CAR, fleet[present.vehicle])))) {
           emit(shift.playerId, lease);
           nextPushed.set(shift.id, lease.offer.id + ":" + shift.cityVisit);
         }

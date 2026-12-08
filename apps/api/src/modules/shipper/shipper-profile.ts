@@ -205,13 +205,15 @@ export function assertShipperVehicle(
   vehicles: Record<string, Parameters<typeof shipperVehicleAllowed>[1]>,
 ) {
   if (
-    offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE &&
+    offer.minVehicleTier !== SHIPPER_VEHICLE_TIER.BICYCLE &&
     (!selected ||
       !owned.some(({ kind }) => kind === selected) ||
       !shipperVehicleAllowed(offer.minVehicleTier, vehicles[selected]))
   ) {
     throw new BadRequestException(
-      "Bạn cần sở hữu và chọn xe máy hoặc ô tô để chở khách",
+      offer.minVehicleTier === SHIPPER_VEHICLE_TIER.CAR
+        ? "Bạn cần sở hữu và chọn ô tô để chạy đơn này"
+        : "Bạn cần sở hữu và chọn xe máy hoặc ô tô để chở khách",
     );
   }
 }
@@ -227,6 +229,7 @@ export function requiredShipperClass(
 }
 
 export function shipperOfferAllowed(offer: ShipperOffer, cfg: ShipperConfig, rank: ShipperClass) {
+  if (offer.minVehicleTier === SHIPPER_VEHICLE_TIER.CAR) return rank === SHIPPER_CLASS.CAR;
   if (rank !== SHIPPER_CLASS.BIKE) return true;
   const { routeMeters, maxFeeXu } = cfg.bikeOrders;
   return (

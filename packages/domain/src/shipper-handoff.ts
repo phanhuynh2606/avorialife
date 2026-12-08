@@ -1,5 +1,6 @@
 import {
   SHIPPER_HANDOFF as H,
+  SHIPPER_CAR_KIND,
   type ShipperActive,
   type ShipperHandoffInput,
   type ShipperOffer,
@@ -24,6 +25,11 @@ export const ShipperHandoffStateSchema = z.object({
   pinLimit: z.number().int().positive(),
   wrongPins: z.number().int().nonnegative(),
   lastStep: z.nativeEnum(H).optional(),
+  car: z.object({
+    seconds: z.number().int().positive(),
+    total: z.number().int().positive(),
+    count: z.number().int().nonnegative(),
+  }).optional(),
 });
 export type ShipperHandoffState = z.infer<typeof ShipperHandoffStateSchema>;
 
@@ -56,6 +62,14 @@ export function shipperHandoffView(
   dropoff: boolean,
   door: boolean,
 ): NonNullable<ShipperActive["handoff"]> {
+  if (state.car) {
+    const group = offer.kind === SHIPPER_CAR_KIND.GROUP;
+    const action = group
+      ? dropoff ? H.EXIT_GROUP : H.CAR_READY
+      : state.car.count >= state.car.total ? H.CAR_READY
+      : dropoff ? H.UNLOAD_BULKY : H.LOAD_BULKY;
+    return { door, actions: [action], carProgress: state.car, readyAt: state.readyAt ?? undefined };
+  }
   if (dropoff) {
     if (offer.kind === SHIPPER_KIND.PASSENGER)
       return { door, actions: [H.RETURN_HELMET, H.LEAVE_HELMET] };
@@ -119,6 +133,18 @@ export function advanceShipperHandoff(
   const { step } = input;
   if (!shipperHandoffView(state, offer, dropoff, false).actions.includes(step))
     return { error: "Thao tác này chưa đến lượt." };
+  if (state.car) {
+    if ((state.readyAt !== null && now < state.readyAt) || (step === H.CAR_READY && state.readyAt === null))
+      return { error: "Hãy chờ thao tác hiện tại hoàn tất." };
+    if (step === H.LOAD_BULKY || step === H.UNLOAD_BULKY) {
+      if (input.index !== state.car.count) return { error: "Thao tác này đã được ghi nhận." };
+      return {
+        state: { ...state, car: { ...state.car, count: state.car.count + 1 }, readyAt: now + state.car.seconds * 1000 },
+        finish: false,
+      };
+    }
+    return { state: { ...state, car: { ...state.car, count: 0 }, readyAt: null }, finish: true };
+  }
   switch (step) {
     case H.TAKE:
       return state.readyAt !== null && now < state.readyAt

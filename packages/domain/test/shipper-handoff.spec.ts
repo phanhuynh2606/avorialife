@@ -1,5 +1,6 @@
 import {
   SHIPPER_HANDOFF as H,
+  SHIPPER_CAR_KIND,
   ShipperHandoffInputSchema,
   ShipperOfferSchema,
 } from "@avoria/contracts";
@@ -43,6 +44,19 @@ const apply = (
   if ("error" in result) throw new Error(result.error);
   return result.state;
 };
+
+it("chỉ đón nhóm sau giờ lên xe và chuyển sang trả khách ở điểm giao", () => {
+  const group = { ...offer(SHIPPER_KIND.PASSENGER), kind: SHIPPER_CAR_KIND.GROUP };
+  const seconds = SHIPPER_CONFIG.carOrders.groupSeconds;
+  const state = { ...fresh(), car: { seconds, total: 1, count: 0 } };
+  const waiting = { ...state, readyAt: seconds * 1000 };
+  expect(advanceShipperHandoff(state, group, false, { step: H.CAR_READY }, seconds * 1000)).toHaveProperty("error");
+  expect(advanceShipperHandoff(waiting, group, false, { step: H.CAR_READY }, seconds * 1000 - 1)).toHaveProperty("error");
+  const pickedUp = advanceShipperHandoff(waiting, group, false, { step: H.CAR_READY }, seconds * 1000);
+  expect(pickedUp).toHaveProperty("finish", true);
+  expect(shipperHandoffView(apply(pickedUp), group, true, false).actions).toEqual([H.EXIT_GROUP]);
+  expect(advanceShipperHandoff(apply(pickedUp), group, true, { step: H.EXIT_GROUP }, seconds * 1000)).toHaveProperty("finish", true);
+});
 
 it("giao nhận một chạm, giữ thứ tự và vẫn đợi nếu quán có tình huống", () => {
   const food = offer(SHIPPER_KIND.FOOD);

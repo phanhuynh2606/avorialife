@@ -83,8 +83,18 @@ export function ShipperHandoffPanel({
   }
 
   const [step] = handoff.actions;
+  const cargoStep = step === H.LOAD_BULKY || step === H.UNLOAD_BULKY;
+  const carProgress = handoff.carProgress;
+  const waitingForCar = !!carProgress && remaining > 0;
   const primary: { label: string; input: ShipperHandoffInput } | null =
-    step === H.INSPECT
+    cargoStep && carProgress
+      ? {
+          label: `${step === H.LOAD_BULKY ? "Chất hàng" : "Dỡ hàng"} · ${carProgress.count + 1}/${carProgress.total}`,
+          input: { step, index: carProgress.count },
+        }
+      : step === H.EXIT_GROUP
+        ? { label: "Trả nhóm khách", input: { step } }
+        : step === H.INSPECT
       ? {
           label: `Kiểm bao ${(handoff.inspected ?? 0) + 1}`,
           input: { step, index: handoff.inspected ?? 0 },
@@ -120,11 +130,17 @@ export function ShipperHandoffPanel({
       )}
       {step === H.REPLACE && <p>Bao vừa kiểm bị lỗi.</p>}
       {step === H.TAKE && remaining > 0 && <p>Quán đang chuẩn bị món · {Math.ceil(remaining / 1000)} giây</p>}
+      {waitingForCar && (
+        <p aria-live="polite">
+          {carProgress.count ? "Đang chuyển hàng" : "Khách đang lên xe"} · {Math.ceil(remaining / 1000)} giây
+        </p>
+      )}
+      {step === H.CAR_READY && !waitingForCar && <p>Giữ xe dừng để Crab xác nhận.</p>}
       {primary && (
         <button
           type="button"
           data-key="1"
-          disabled={busy || (step === H.TAKE && remaining > 0)}
+          disabled={busy || waitingForCar || (step === H.TAKE && remaining > 0)}
           onClick={() => onStep(primary.input)}
         >
           <kbd>1</kbd> {primary.label}

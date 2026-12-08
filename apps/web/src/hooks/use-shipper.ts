@@ -3,6 +3,8 @@
 import {
   ApiRoutes,
   SHIPPER_ACTION,
+  SHIPPER_CAR_KIND,
+  SHIPPER_HANDOFF,
   SHIPPER_PROFILE_OP,
   SHIPPER_STATUS,
   ShipperBoardSchema,
@@ -182,9 +184,10 @@ export function useShipper({
   const carryingPassenger = enabled && inCity &&
     order?.kind === SHIPPER_KIND.PASSENGER && order.pickedUp &&
     order.status !== SHIPPER_STATUS.RETURNING && !(order.status === SHIPPER_STATUS.AT_DROPOFF && order.handoff);
+  const bulky = enabled && inCity && order?.kind === SHIPPER_CAR_KIND.BULKY && order.pickedUp;
   useEffect(() => {
-    bridge.send({ type: "shipperPassenger", carrying: carryingPassenger });
-  }, [bridge, carryingPassenger]);
+    bridge.send({ type: "shipperPassenger", carrying: carryingPassenger, bulky });
+  }, [bridge, carryingPassenger, bulky]);
   useEffect(() => {
     const handoff = inCity && enabled ? order?.handoff : null;
     const passenger = order?.kind === SHIPPER_KIND.PASSENGER && order.status === SHIPPER_STATUS.AT_DROPOFF;
@@ -196,12 +199,18 @@ export function useShipper({
         ? `${handoff.callback ? "Tôi gọi lại nhé. " : ""}Mã nhận hàng là ${handoff.pin}.`
         : order.customer?.greeting ?? (passenger ? "Cảm ơn, tôi tới nơi rồi!" : "Tôi ra nhận hàng đây!"),
     } : undefined;
-    bridge.send({ type: "shipperHandoff", active: !!handoff || !!(inCity && order?.incident?.actions.length), host });
+    const boarding = order?.kind === SHIPPER_CAR_KIND.GROUP && !order.pickedUp &&
+      order.carOrder?.passengers && handoff?.readyAt && handoff.carProgress &&
+      handoff.actions.includes(SHIPPER_HANDOFF.CAR_READY)
+        ? { orderId: order.id, count: order.carOrder.passengers, seconds: handoff.carProgress.seconds,
+            localReadyAt: handoff.readyAt - clockOffset }
+        : undefined;
+    bridge.send({ type: "shipperHandoff", active: !!handoff || !!(inCity && order?.incident?.actions.length), host, boarding });
     if (order && handoff?.callback && lastCallback.current !== order.id) {
       lastCallback.current = order.id;
       playSfx("bell");
     }
-  }, [bridge, enabled, inCity, order]);
+  }, [bridge, clockOffset, enabled, inCity, order]);
   const onDuty = enabled && inCity && !!board?.shift && !board.shift.endedAt;
   const cargoBoxSkin = board?.onboarding?.cargoBoxSkin ?? null;
   const careerTier = board?.career?.tier ?? 0;
@@ -269,6 +278,6 @@ export function useShipper({
   }, [inCity, setNavTarget, target]);
 
   const doorDropoff = !!order?.handoffEnabled && order.pickedUp && !order.incident?.waypoint &&
-    order.kind !== SHIPPER_KIND.PASSENGER && order.status !== SHIPPER_STATUS.RETURNING;
+    order.kind !== SHIPPER_KIND.PASSENGER && !order.carOrder && order.status !== SHIPPER_STATUS.RETURNING;
   return { board, clockOffset, error, refresh, target, doorDropoff, arrivalKey };
 }

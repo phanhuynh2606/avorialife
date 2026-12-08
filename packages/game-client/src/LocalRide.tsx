@@ -24,11 +24,11 @@ export function LocalRide({
   cargoBoxSkin: string | null;
   careerTier: number;
 }) {
-  const [carrying, setCarrying] = useState(false);
+  const [load, setLoad] = useState({ carrying: false, bulky: false });
   useEffect(
     () =>
       bridge?.onCommand((command) => {
-        if (command.type === "shipperPassenger") setCarrying(command.carrying);
+        if (command.type === "shipperPassenger") setLoad({ carrying: command.carrying, bulky: !!command.bulky });
       }),
     [bridge],
   );
@@ -37,9 +37,9 @@ export function LocalRide({
   const seat = vehicleRiderSeat(vehicle.kind);
   return (
     <>
-      <VehicleMesh {...vehicle} />
-      {shipperOnDuty && !carrying && <ShipperCargoBox vehicle={vehicle.kind} skin={cargoBoxSkin} careerTier={careerTier} />}
-      {carrying &&
+      <VehicleMesh {...vehicle} bulky={load.bulky && kind === "car"} />
+      {shipperOnDuty && !load.carrying && <ShipperCargoBox vehicle={vehicle.kind} skin={cargoBoxSkin} careerTier={careerTier} />}
+      {load.carrying &&
         showPassenger &&
         PASSENGER_NPC &&
         (kind === "motorbike" || kind === "ebike") && (

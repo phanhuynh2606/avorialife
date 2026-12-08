@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SHIPPER_CLASS, SHIPPER_CONFIG, SHIPPER_KIND, SHIPPER_MISSION, shipperMissionRoute } from "@avoria/game-config";
+import { SHIPPER_CAR_KIND, ShipperOfferSchema } from "@avoria/contracts";
+import { DEFAULT_GAMEPLAY_CONFIG, SHIPPER_CLASS, SHIPPER_CONFIG, SHIPPER_KIND, SHIPPER_MISSION, pickShipperRoutes, shipperMissionRoute } from "@avoria/game-config";
 import {
   isShipperGardenOrder,
+  makeShipperCarOffer,
   shipperDeadlineSeconds,
   shipperDistance,
   shipperExpired,
@@ -11,6 +13,35 @@ import {
   shipperMissionAllowed,
   shipperMissionDelivery,
 } from "../src/shipper";
+
+it("chỉ sinh đơn riêng trên ô tô đúng hạng và dùng tỉ lệ, cước và XP từ cấu hình", () => {
+  const cfg = SHIPPER_CONFIG;
+  const { car, motorbike } = DEFAULT_GAMEPLAY_CONFIG.vehicles;
+  let seed = 42;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+  const routes = pickShipperRoutes(cfg, car.unlockLevel, SHIPPER_CLASS.CAR, 2, random);
+  const offers = routes.map((route) => ShipperOfferSchema.parse({
+    ...route, distanceM: route.meters, id: "806f269d-891c-4058-85bf-c25cccf45a4f",
+    minVehicleTier: "motorbike", vip: true, item: null,
+    durationSeconds: 90, rewardXu: 1, xp: 70, reputation: 1,
+  }));
+  expect(makeShipperCarOffer(cfg, SHIPPER_CLASS.MOTO, car, offers, () => 0)).toBeUndefined();
+  expect(makeShipperCarOffer(cfg, SHIPPER_CLASS.CAR, motorbike, offers, () => 0)).toBeUndefined();
+  const generate = (draw: number) => {
+    const rolls = [draw, draw];
+    return makeShipperCarOffer(cfg, SHIPPER_CLASS.CAR, car, offers, () => rolls.shift() ?? 0.9);
+  };
+  expect(generate(cfg.carOrders.carOfferChance)).toBeUndefined();
+  const group = generate(0)!;
+  expect(group).toMatchObject({ kind: SHIPPER_CAR_KIND.GROUP, vip: false, xp: cfg.normal.xp,
+    carOrder: { passengers: cfg.carOrders.maxPassengers, multiplier: cfg.carOrders.groupMultiplier } });
+  expect(group.rewardXu).toBe(Math.round((100 + Math.round(group.distanceM * 0.5)) * 1.5));
+  const bulkyCfg = { ...cfg, carOrders: { ...cfg.carOrders, carOfferChance: 1, groupShare: 0 } };
+  const bulky = makeShipperCarOffer(bulkyCfg, SHIPPER_CLASS.CAR, car, offers, () => 0.99)!;
+  expect(bulky).toMatchObject({ kind: SHIPPER_CAR_KIND.BULKY, item: null, xp: cfg.normal.xp,
+    carOrder: { cargo: cfg.carOrders.cargoNames.at(-1), multiplier: cfg.carOrders.bulkyMultiplier } });
+  expect(bulky.rewardXu).toBe(Math.round((100 + Math.round(bulky.distanceM * 0.5)) * 1.8));
+});
 
 it("buộc luyện ba chuyến liên tiếp và chỉ mở đơn thường sau M4", () => {
   const { M3, M4, M5 } = SHIPPER_MISSION;

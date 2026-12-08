@@ -1,4 +1,5 @@
-import { routeLength, SHIPPER_CLASS, SHIPPER_MISSION, SHIPPER_MISSION_STREAK, type Point, type ShipperClass, type ShipperConfig } from "@avoria/game-config";
+import { SHIPPER_CAR_KIND, SHIPPER_GOODS_SOURCE, type ShipperOffer } from "@avoria/contracts";
+import { findCityNavigationRoute, POIS, routeLength, SHIPPER_CLASS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_MISSION_STREAK, SHIPPER_VEHICLE_TIER, shipperVehicleAllowed, type Point, type ShipperClass, type ShipperConfig, type VehicleDef } from "@avoria/game-config";
 
 export const shipperDistance = (route: readonly Point[]): number =>
   routeLength(route);
@@ -49,12 +50,55 @@ export function shipperRewardXu(quote: ShipperQuote): number {
   );
 }
 
+export function shipperCarEligible(rank: string | undefined, vehicle?: VehicleDef) {
+  return rank === SHIPPER_CLASS.CAR && shipperVehicleAllowed(SHIPPER_VEHICLE_TIER.CAR, vehicle);
+}
+
+export function makeShipperCarOffer(
+  cfg: ShipperConfig,
+  rank: string,
+  vehicle: VehicleDef,
+  candidates: readonly ShipperOffer[],
+  random: () => number,
+): ShipperOffer | undefined {
+  const car = cfg.carOrders;
+  if (!shipperCarEligible(rank, vehicle) || random() >= car.carOfferChance) return undefined;
+  const group = random() < car.groupShare;
+  const multiplier = group ? car.groupMultiplier : car.bulkyMultiplier;
+  for (const source of candidates) {
+    const from = POIS.find(({ code }) => code === source.pickupPoi);
+    const to = POIS.find(({ code }) => code === source.dropoffPoi);
+    if (!from || !to) continue;
+    const route = findCityNavigationRoute(from.at, to.at, true, to.code);
+    const meters = routeLength(route);
+    if (meters < cfg.routeMeters.min || meters > cfg.routeMeters.max) continue;
+    const end = route.at(-1)!;
+    if (Math.hypot(end.x - to.at.x, end.y - to.at.y) > cfg.arrivalRadiusM) continue;
+    const rule = cfg.rules[group ? SHIPPER_KIND.PASSENGER : SHIPPER_KIND.AGRI];
+    const serviceSeconds = group ? car.groupSeconds : car.bulkySteps * car.bulkySeconds * 2;
+    const carOrder = group
+      ? { multiplier, passengers: car.minPassengers + Math.floor(random() * (car.maxPassengers - car.minPassengers + 1)) }
+      : { multiplier, cargo: car.cargoNames[Math.floor(random() * car.cargoNames.length)]! };
+    return {
+      ...source, ...cfg.normal, carOrder,
+      kind: group ? SHIPPER_CAR_KIND.GROUP : SHIPPER_CAR_KIND.BULKY,
+      minVehicleTier: SHIPPER_VEHICLE_TIER.CAR,
+      distanceM: meters,
+      durationSeconds: shipperDeadlineSeconds(meters, vehicle.speed, rule, cfg.timeMultiplier) + serviceSeconds,
+      item: null, goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT, goodsXu: 0, vip: false,
+      rewardXu: shipperRewardXu({ ...rule, distanceM: meters, goodsXu: 0, multiplier }),
+    };
+  }
+  return undefined;
+}
+
 export interface ShipperPathSample {
   at: number;
   x: number;
   y: number;
   meters: number;
   cityVisit: string;
+  vehicle?: string | null;
 }
 
 export const shipperPathKey = (orderId: string) => "shipper:path:" + orderId;

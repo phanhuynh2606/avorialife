@@ -179,6 +179,7 @@ export function vehicleGrip(code: VehicleCode, side: 1 | -1, steer: number, spee
 
 const CRANK_DRIVE_RADIUS = 0.46;
 const DISPLAY_SHADOW_SIZE = [3, 5.4] as const;
+const BULKY_BOX = [0.86, 0.43, 0.92] as const;
 
 function displayShadow(wheels: THREE.Object3D[]) {
   const canvas = document.createElement("canvas");
@@ -217,6 +218,7 @@ function GlbVehicle({
   showroom,
   night,
   rain,
+  bulky,
   onReadyChange,
 }: {
   kind: VehicleCode;
@@ -228,13 +230,14 @@ function GlbVehicle({
   showroom: boolean;
   night: number;
   rain: boolean;
+  bulky: boolean;
   onReadyChange?: (ready: boolean) => void;
 }) {
   const def = MODELS[kind]!;
   const { scene } = useGLTF(vehicleModelUrl(kind));
   const logo = useTexture("/brand/logo.webp");
   logo.colorSpace = THREE.SRGBColorSpace;
-  const { root, wheels, frontSteeringPivots, steer, crank, pedals, door, finishes, shadow } = useMemo(() => {
+  const { root, wheels, frontSteeringPivots, steer, crank, pedals, door, finishes, shadow, roofY } = useMemo(() => {
     const root = scene.clone(true);
     const wheels: THREE.Object3D[] = [];
     const frontSteeringPivots: THREE.Object3D[] = [];
@@ -286,8 +289,9 @@ function GlbVehicle({
       .map((n) => root.getObjectByName(n))
       .filter((p): p is THREE.Object3D => !!p);
     // vài mẫu (Jeep) gốc toạ độ cao hơn đáy bánh: kéo đáy xe về y = 0 để bánh không lún xuống mặt đường/bục
-    root.position.y -= new THREE.Box3().setFromObject(root).min.y;
-    return { root, wheels, frontSteeringPivots, steer, crank, pedals, door, finishes, shadow: showroom ? displayShadow(wheels) : null };
+    const bounds = new THREE.Box3().setFromObject(root);
+    root.position.y -= bounds.min.y;
+    return { root, wheels, frontSteeringPivots, steer, crank, pedals, door, finishes, shadow: showroom ? displayShadow(wheels) : null, roofY: bounds.max.y - bounds.min.y };
   }, [scene, showroom]);
   useDispose(finishes, (mats) => mats.forEach((material) => material.dispose()));
   useDispose(shadow, (texture) => texture?.dispose());
@@ -320,6 +324,10 @@ function GlbVehicle({
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
         <primitive object={root} />
+        {bulky && <mesh position={[0, roofY + BULKY_BOX[1] / 2, -0.2]} castShadow>
+          <boxGeometry args={BULKY_BOX} />
+          <meshStandardMaterial color="#b4834d" roughness={0.9} />
+        </mesh>}
         {def.logo && (
           <mesh position={def.logo.pos} rotation-x={def.logo.tilt}>
             <circleGeometry args={[def.logo.size, 24]} />
@@ -348,6 +356,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   showroom = false,
   night = 0,
   rain = false,
+  bulky = false,
   onReadyChange,
   onLoadError,
 }: {
@@ -366,6 +375,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   showroom?: boolean;
   night?: number;
   rain?: boolean;
+  bulky?: boolean;
   onReadyChange?: (ready: boolean) => void;
   onLoadError?: () => void;
 }) {
@@ -375,7 +385,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   if (!Object.hasOwn(MODELS, kind)) return null;
   const model = (
     <Suspense fallback={null}>
-      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} doorRef={doorRef} hideBodyRef={hideBodyRef} showroom={showroom} night={night} rain={rain} onReadyChange={onReadyChange} />
+      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} doorRef={doorRef} hideBodyRef={hideBodyRef} showroom={showroom} night={night} rain={rain} bulky={bulky} onReadyChange={onReadyChange} />
     </Suspense>
   );
   return onLoadError ? (

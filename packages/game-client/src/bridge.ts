@@ -139,12 +139,12 @@ export type GameCommand =
   | { type: "clearChatVisuals" }
   // Đường dẫn 3D trên mặt phố từ CityPoiNav; mảng rỗng = tắt dẫn đường
   | { type: "setNavRoute"; points: { x: number; y: number }[]; targetCode?: string | null; shipperCode?: string | null }
-  | { type: "shipperPassenger"; carrying: boolean }
+  | { type: "shipperPassenger"; carrying: boolean; bulky?: boolean }
   | { type: "shipperDuty"; active: boolean; cargoBoxSkin: string | null; careerTier: number }
   | { type: "shipperSpeed"; limit: number | null }
   | { type: "shipperPractice"; key: string | null; holdSeconds: number; maxSpeed: number }
   | { type: "shipperArrival"; target: { key: string; x: number; y: number; radius: number; holdSeconds: number; maxSpeed: number } | null }
-  | { type: "shipperHandoff"; active: boolean; host?: { orderId: string; poi: string; line: string; passenger?: boolean } }
+  | { type: "shipperHandoff"; active: boolean; host?: { orderId: string; poi: string; line: string; passenger?: boolean }; boarding?: { orderId: string; count: number; seconds: number; localReadyAt: number } }
   | { type: "drivingCourse"; course?: DrivingCourse; checkpoint: number }
   // Nút HUD bật/tắt lái xe (B) và đổi góc nhìn khi lái (V)
   | { type: "toggleRide"; on?: boolean }

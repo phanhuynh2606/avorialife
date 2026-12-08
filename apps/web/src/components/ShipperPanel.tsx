@@ -3,6 +3,7 @@
 import {
   ApiRoutes,
   SHIPPER_ACTION,
+  SHIPPER_CAR_KIND,
   SHIPPER_STATUS,
   ShipperDeliverySchema,
   ShipperIncidentReceiptSchema,
@@ -68,6 +69,8 @@ const TITLE = {
   [SHIPPER_KIND.AGRI]: "Giao nông sản",
   [SHIPPER_KIND.FOOD]: "Giao đồ ăn",
   [SHIPPER_KIND.PASSENGER]: "Chở khách",
+  [SHIPPER_CAR_KIND.GROUP]: "Chở nhóm khách",
+  [SHIPPER_CAR_KIND.BULKY]: "Giao hàng cồng kềnh",
 };
 const { ACCEPT, PICKUP, DELIVER, CANCEL } = SHIPPER_ACTION;
 const poiName = (code: string) =>
@@ -597,7 +600,7 @@ function OrderInfo({ offer, farePct, multiplier, fareQuoteXu }: {
     <>
       <div className="gpn-ohead">
         <strong>
-          {offer.kind === SHIPPER_KIND.PASSENGER ? (
+          {offer.kind === SHIPPER_KIND.PASSENGER || offer.kind === SHIPPER_CAR_KIND.GROUP ? (
             <GiCar aria-hidden />
           ) : (
             <GiCardboardBox aria-hidden />
@@ -618,7 +621,7 @@ function OrderInfo({ offer, farePct, multiplier, fareQuoteXu }: {
           Giao tại <b>{poiName(offer.dropoffPoi)}</b> ·{" "}
           {formatDistance(offer.distanceM)}
         </div>
-        {offer.item && <div>{shipperOrderLabel(offer)}</div>}
+        {(offer.item || offer.carOrder) && <div>{shipperOrderLabel(offer)}</div>}
         {offer.customer?.greeting && <div><b>{offer.customer.name} · Khách quen</b><br />{offer.customer.greeting}</div>}
         <div>
           {formatXu(gross)} Xu trước phí · {offer.xp} XP · {offer.reputation} uy

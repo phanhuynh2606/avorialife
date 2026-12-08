@@ -1,14 +1,18 @@
 import { BadRequestException } from "@nestjs/common";
 import { randomInt } from "node:crypto";
-import { SHIPPER_STATUS, type ShipperActive, type ShipperOffer } from "@avoria/contracts";
+import { SHIPPER_CAR_KIND, SHIPPER_STATUS, type ShipperActive, type ShipperOffer } from "@avoria/contracts";
 import {
   createShipperHandoff,
   shipperHandoffView,
   ShipperHandoffStateSchema,
+  type ShipperHandoffState,
 } from "@avoria/domain";
-import { isPathWalkable, POIS, SHIPPER_KIND, type ShipperConfig } from "@avoria/game-config";
+import { isPathWalkable, POIS, SHIPPER_KIND, SHIPPER_VEHICLE_TIER, type ShipperConfig } from "@avoria/game-config";
 import type { RedisTokenService } from "../auth/services/redis-token.service";
-import { getCityVisit, readShipperPath } from "./shipper-shift";
+import { assertStopped, getCityVisit, readShipperPath } from "./shipper-shift";
+
+export const shipperNeedsCurb = (offer: ShipperOffer) =>
+  offer.kind === SHIPPER_KIND.PASSENGER || offer.minVehicleTier === SHIPPER_VEHICLE_TIER.CAR;
 
 export function newShipperHandoff(cfg: ShipperConfig, offer: ShipperOffer) {
   const labels = new Set<string>();
@@ -26,11 +30,14 @@ export function newShipperHandoff(cfg: ShipperConfig, offer: ShipperOffer) {
     defect: randomInt(offer.item?.quantity ?? 1),
     pin: String(randomInt(10_000)).padStart(4, "0"),
   });
-  return { ...state, full: offer.mission !== undefined && cfg.fullHandoffMissions.includes(offer.mission) };
+  const { groupSeconds, bulkySeconds, bulkySteps } = cfg.carOrders;
+  const car = offer.kind === SHIPPER_CAR_KIND.GROUP ? { count: 0, total: 1, seconds: groupSeconds }
+    : offer.kind === SHIPPER_CAR_KIND.BULKY ? { count: 0, total: bulkySteps, seconds: bulkySeconds } : undefined;
+  return { ...state, full: offer.mission !== undefined && cfg.fullHandoffMissions.includes(offer.mission), ...(car && { car }) };
 }
 
 export function shipperDeliveryParking(offer: ShipperOffer, dropoff: boolean) {
-  return dropoff && offer.kind !== SHIPPER_KIND.PASSENGER
+  return dropoff && !shipperNeedsCurb(offer)
     ? POIS.find((p) => p.code === offer.dropoffPoi)?.shipperDoor?.parking
     : undefined;
 }
@@ -54,7 +61,7 @@ export function shipperArrivalView(
     radius: parking ? cfg.handoffRadiusM : cfg.arrivalRadiusM,
     holdSeconds: cfg.arrivalHoldSeconds,
     maxSpeed: cfg.arrivalMaxSpeed,
-    requiresVehicle: !waypoint && handoffEnabled && (!!parking || offer.kind === SHIPPER_KIND.PASSENGER),
+    requiresVehicle: !waypoint && handoffEnabled && (!!parking || shipperNeedsCurb(offer)),
   };
 }
 
@@ -89,12 +96,23 @@ export async function assertShipperHandoffPosition(
   at: Date | undefined,
   cfg: ShipperConfig,
   vehicle: string | null,
+  carStop?: { handoff: ShipperHandoffState; since: Date },
 ) {
   const door = !!shipperDeliveryParking(offer, dropoff);
   const point = POIS.find(
     (p) => p.code === (dropoff ? offer.dropoffPoi : offer.pickupPoi),
   )?.at;
   const visit = await getCityVisit(redis, playerId);
+  if (carStop?.handoff.car) {
+    if (!vehicle || visit?.vehicle !== vehicle)
+      throw new BadRequestException("Hãy ngồi trên ô tô đang chọn và dừng đúng điểm.");
+    const { handoff, since } = carStop;
+    const car = carStop.handoff.car;
+    const holdSeconds = handoff.readyAt === null ? cfg.arrivalHoldSeconds : car.seconds;
+    const started = handoff.readyAt === null ? since : new Date(handoff.readyAt - holdSeconds * 1000);
+    return assertStopped(redis, playerId, orderId, dropoff ? offer.dropoffPoi : offer.pickupPoi,
+      started, at, { ...cfg, arrivalHoldSeconds: holdSeconds }, undefined, vehicle);
+  }
   if (
     !dropoff &&
     offer.kind === SHIPPER_KIND.PASSENGER &&
