@@ -3,6 +3,7 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   FUEL_CONFIG,
   FISHING_CONFIG,
+  VEHICLES,
   POIS,
   POI_SERVICE,
   testConfigReader,
@@ -246,7 +247,7 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     expect(moto.remainingGold).toBe(10000);
     // Mua xe mới không giành xe đang chọn; xe giao đầy bình
     expect(moto.active).toBe("bicycle");
-    expect(moto.vehicles.find((v) => v.kind === "motorbike")?.fuelM).toBe(27500);
+    expect(moto.vehicles.find((v) => v.kind === "motorbike")?.fuelM).toBe(VEHICLES.motorbike.rangeM);
     await expect(svc.buy("p_1", "motorbike", "k3")).rejects.toThrow(/đã có/);
     // ô tô chỉ bán ở Showroom Anh Khoa: đứng ở tiệm Chú Bảy thì không mua được
     await expect(svc.buy("p_1", "car", "k4")).rejects.toThrow(/đứng gần/);
@@ -291,9 +292,10 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
       new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, at(code) as any, cfg);
     await expect(svc("tram_sac_1").refuel("p_1", "tram_sac_1", "k1")).rejects.toThrow(/cây xăng/);
     const res = await svc("cay_xang_1").refuel("p_1", "cay_xang_1", "k2");
-    // Thiếu 25.000 m, 125 m/Xu → 200 Xu
-    expect(res.cost).toBe(200);
-    expect(res.fuelM).toBe(27500);
+    // Phần thiếu tính theo m/Xu của xăng
+    const missing = VEHICLES.motorbike.rangeM - 2500;
+    expect(res.cost).toBe(Math.ceil(missing / FUEL_CONFIG.metersPerXu.petrol));
+    expect(res.fuelM).toBe(VEHICLES.motorbike.rangeM);
     await expect(svc("cay_xang_1").refuel("p_1", "cay_xang_1", "k3")).rejects.toThrow(/đầy/);
   });
 
@@ -340,7 +342,7 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
 
   it("Sạc điện phải chờ: đặt chargeUntil theo phần pin thiếu, đang sạc thì không sạc lại", async () => {
     const tx = fakeTx({ level: 10, activeVehicle: "ebike" });
-    tx.playerVehicle.create({ data: { playerId: "p_1", kind: "ebike", fuelM: 4500 } });
+    tx.playerVehicle.create({ data: { playerId: "p_1", kind: "ebike", fuelM: VEHICLES.ebike.rangeM / 2 } });
     const svc = new VehicleService(
       { $transaction: vi.fn((cb) => cb(tx)) } as any,
       fakeRedis({ zoneId: "z1_xom_cho", ...poi("tram_sac_1").at }) as any,
