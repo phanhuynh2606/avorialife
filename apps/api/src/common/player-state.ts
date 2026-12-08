@@ -43,9 +43,7 @@ export async function lockPlayer(tx: Tx, playerId: string) {
  */
 export async function grantXp(tx: Tx, playerId: string, xp: number, needs?: NeedsConfig, flatBonus = 0) {
   const current = await lockPlayer(tx, playerId);
-  if (needs) xp = moodXp(xp, current.mood, current.level, needs);
-  xp += flatBonus;
-  const res = calculateXpGain(current.level, current.currentXp, xp);
+  const res = xpAfterGrant(current, xp, needs, flatBonus);
   const player = await tx.player.update({
     where: { id: playerId },
     data: {
@@ -54,21 +52,29 @@ export async function grantXp(tx: Tx, playerId: string, xp: number, needs?: Need
       reputation: { increment: res.reputationGained },
     },
   });
-  if (player.level > current.level) {
-    const now = new Date();
-    const playtime = Math.max(
-      0,
-      Math.floor((now.getTime() - current.createdAt.getTime()) / 1_000),
-    );
-    for (let level = current.level + 1; level <= player.level; level++)
-      recordEvent(
-        tx,
-        playerId,
-        { name: ANALYTICS_EVENT.LEVEL_UP, payload: { level, playtime } },
-        now,
-      );
-  }
-  return { player, reputationGained: res.reputationGained, xp };
+  recordLevelUps(tx, current, player.level);
+  return { player, reputationGained: res.reputationGained, xp: res.xp };
+}
+
+export function xpAfterGrant(
+  current: { level: number; currentXp: bigint; mood: number },
+  xp: number,
+  needs?: NeedsConfig,
+  flatBonus = 0,
+) {
+  const gained = (needs ? moodXp(xp, current.mood, current.level, needs) : xp) + flatBonus;
+  return { ...calculateXpGain(current.level, current.currentXp, gained), xp: gained };
+}
+
+export function recordLevelUps(
+  tx: Tx,
+  current: { id: string; level: number; createdAt: Date },
+  nextLevel: number,
+  now = new Date(),
+) {
+  const playtime = Math.max(0, Math.floor((now.getTime() - current.createdAt.getTime()) / 1_000));
+  for (let level = current.level + 1; level <= nextLevel; level++)
+    recordEvent(tx, current.id, { name: ANALYTICS_EVENT.LEVEL_UP, payload: { level, playtime } }, now);
 }
 
 /** Đọc phần nhu cầu trên dòng người chơi (mood_gains là JSON). */
@@ -183,8 +189,21 @@ export async function changeEnergy(
   options?: { allowPartialSpend: boolean },
 ): Promise<number> {
   const player = await lockPlayer(tx, playerId);
-  const { newEnergy, anchor } = await getEffectiveEnergy(tx, player, energyCfg, now);
-  const appliedDelta = options?.allowPartialSpend ? Math.max(-newEnergy, delta) : delta;
+  const recovery = await getEffectiveEnergy(tx, player, energyCfg, now);
+  const data = energyAfterChange(player, recovery, delta, energyCfg, now, options?.allowPartialSpend);
+  await tx.player.update({ where: { id: playerId }, data });
+  return data.energy;
+}
+
+export function energyAfterChange(
+  player: Parameters<typeof needsOf>[0] & { level: number; maxEnergy: number },
+  { newEnergy, anchor }: { newEnergy: number; anchor: Date },
+  delta: number,
+  energyCfg: EnergyConfig,
+  now: Date,
+  allowPartialSpend = false,
+) {
+  const appliedDelta = allowPartialSpend ? Math.max(-newEnergy, delta) : delta;
   if (newEnergy + appliedDelta < 0) {
     throw new BadRequestException(
       `Không đủ Thể lực (cần ${-delta}, hiện có ${newEnergy})`,
@@ -195,13 +214,9 @@ export async function changeEnergy(
   const energyUpdatedAt = newEnergy >= player.maxEnergy ? now : anchor;
   // Làm việc (trừ Thể lực) thì đói và mệt dần theo đúng số Thể lực đã tiêu
   const needs = appliedDelta < 0 ? applyWork(needsOf(player), -appliedDelta, player.level, energyCfg.needs, now) : null;
-  await tx.player.update({
-    where: { id: playerId },
-    data: {
-      energy,
-      energyUpdatedAt,
-      ...(needs && { hunger: needs.hunger, clean: needs.clean, mood: needs.mood, needsDay: needs.needsDay, moodDropToday: needs.moodDropToday, moodGains: needs.moodGains }),
-    },
-  });
-  return energy;
+  return {
+    energy,
+    energyUpdatedAt,
+    ...(needs && { hunger: needs.hunger, clean: needs.clean, mood: needs.mood, needsDay: needs.needsDay, moodDropToday: needs.moodDropToday, moodGains: needs.moodGains }),
+  };
 }

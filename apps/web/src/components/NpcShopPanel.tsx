@@ -15,6 +15,7 @@ import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { AlertDialog, DetailBar, GamePanel, ItemCard, PanelLoading } from "./ui";
 import { usePurchaseConfirmation } from "../hooks/use-purchase-confirmation";
+import { useProgressiveList } from "../hooks/use-progressive-list";
 
 export interface ShopOffer {
   id: string;
@@ -66,6 +67,7 @@ interface NpcShopPanelProps {
   onToast?: (text: string) => void;
   mockData?: NpcShopMockData;
   initialSale?: { id: string; quantity: number };
+  initialCategory?: "seed" | "fert";
 }
 
 type Category = "seed" | "fert" | "feed";
@@ -90,9 +92,10 @@ export function NpcShopPanel({
   onToast,
   mockData,
   initialSale,
+  initialCategory = "seed",
   season,
 }: NpcShopPanelProps) {
-  const [cat, setCat] = useState<Category>("seed");
+  const [cat, setCat] = useState<Category>(initialCategory);
   const [offers, setOffers] = useState<ShopOffer[]>(mockData?.items ?? []);
   const [feed, setFeed] = useState<FeedOffer[]>(mockData?.feed ?? []);
   const [crops, setCrops] = useState<CropItem[]>(mockData?.crops ?? []);
@@ -271,6 +274,10 @@ export function NpcShopPanel({
   const isLocked = selection !== null && selection.kind !== "crop" && level < unlockLv;
 
   const currentItems = cat === "seed" ? seeds : cat === "fert" ? ferts : [];
+  const itemLimit = useProgressiveList(
+    npc === "tin" ? crops.length : cat === "feed" ? sortedFeed.length : currentItems.length,
+    npc === "tin" ? npc : cat,
+  );
 
   const footer = selection ? (
     <DetailBar
@@ -381,7 +388,7 @@ export function NpcShopPanel({
               <div className="gpn-empty">Trong túi chưa có nông sản nào để bán.</div>
             ) : (
               <div className="gpn-grid">
-                {crops.map((item) => (
+                {crops.slice(0, itemLimit).map((item) => (
                   <ItemCard
                     key={item.id}
                     icon={<ItemIcon code={item.code} type="CROP" size={46} />}
@@ -401,7 +408,7 @@ export function NpcShopPanel({
             )
           ) : cat === "feed" ? (
             <div className="gpn-grid">
-              {sortedFeed.map((item) => {
+              {sortedFeed.slice(0, itemLimit).map((item) => {
                 const code = feedCode(item);
                 return (
                   <ItemCard
@@ -425,7 +432,7 @@ export function NpcShopPanel({
             <div className="gpn-empty">Chưa có mặt hàng nào trong mục này.</div>
           ) : (
             <div className="gpn-grid">
-              {currentItems.map((item) => {
+              {currentItems.slice(0, itemLimit).map((item) => {
                 const code = offerCode(item);
                 return (
                   <ItemCard

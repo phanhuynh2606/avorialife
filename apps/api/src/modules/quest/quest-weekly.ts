@@ -29,6 +29,7 @@ export async function ensureWeekly(
   playerId: string,
   week: string,
   quest: QuestConfig,
+  lockedPlayerLevel?: number,
 ) {
   const byCode = new Map(quest.weeklyPool.map((q) => [q.code, q]));
   const rows = await db.questProgress.findMany({
@@ -41,16 +42,16 @@ export async function ensureWeekly(
   });
   const keep = rows.map((r: { questCode: string }) => byCode.get(r.questCode)!);
   if (keep.length >= quest.weeklyPerWeek) return keep;
-  const player = await db.player.findUnique({
+  const level = lockedPlayerLevel ?? (await db.player.findUnique({
     where: { id: playerId },
     select: { level: true },
-  });
-  if (!player) throw new NotFoundException("Không tìm thấy người chơi");
+  }))?.level;
+  if (level === undefined) throw new NotFoundException("Không tìm thấy người chơi");
   const added = quest.weeklyPool
     .filter(
       (q) =>
         q.enabled &&
-        q.minLevel <= player.level &&
+        q.minLevel <= level &&
         !keep.some((k) => k.code === q.code),
     )
     .sort(

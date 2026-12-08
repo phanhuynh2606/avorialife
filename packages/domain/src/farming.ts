@@ -185,7 +185,7 @@ export interface PlantCropOutput {
 // Xử lý gieo hạt giống lên ô đất trống
 export class PlantCropUseCase {
   constructor(
-    private readonly repo: FarmingRepository,
+    private readonly repo: Pick<FarmingRepository, "getPlot" | "plantCrop">,
     private readonly config: ConfigReader,
   ) {}
 
@@ -384,7 +384,7 @@ export interface HarvestCropOutput {
 // Xử lý thu hoạch nông sản với timestamp kiểm tra phía server
 export class HarvestCropUseCase {
   constructor(
-    private readonly repo: FarmingRepository,
+    private readonly repo: Pick<FarmingRepository, "getPlot" | "harvestCrop">,
     private readonly config: ConfigReader,
   ) {}
 
@@ -490,7 +490,7 @@ export class HarvestCropUseCase {
 // Tính trạng thái hiển thị động của các ô đất dựa trên server timestamp
 export class GetHomePlotsUseCase {
   constructor(
-    private readonly repo: FarmingRepository,
+    private readonly repo: Pick<FarmingRepository, "getPlayerWithHomeAndPlots">,
     private readonly config: ConfigReader,
   ) {}
 

@@ -15,6 +15,7 @@ import {
 import { GUILD_BADGE, GUILD_BADGE_NAMES } from "@avoria/game-config";
 import { api } from "../lib/api";
 import { usePanelAction } from "../hooks/use-panel-action";
+import { useProgressiveList } from "../hooks/use-progressive-list";
 import { AlertDialog, GamePanel } from "./ui";
 import { Icon } from "./icons";
 import styles from "./GuildPanel.module.css";
@@ -150,6 +151,12 @@ export function GuildPanel({
   }, []);
 
   const guild = status?.guild;
+  const standings = board?.standings ?? [];
+  const podiumSize = standings.length >= 2 ? 3 : 0;
+  const directoryLimit = useProgressiveList(directory.length, query);
+  const membersLimit = useProgressiveList(tab === "members" ? guild?.members.length ?? 0 : 0, tab);
+  const applicationsLimit = useProgressiveList(tab === "members" ? guild?.applications.length ?? 0 : 0, tab);
+  const standingsLimit = useProgressiveList(Math.max(0, standings.length - podiumSize), `${period}:${periodKey}`);
   const manager =
     guild?.role === GUILD_ROLE.LEADER || guild?.role === GUILD_ROLE.OFFICER;
   const leader = guild?.role === GUILD_ROLE.LEADER;
@@ -247,7 +254,7 @@ export function GuildPanel({
             {directory.length === 0 && (
               <p className="gpn-empty">Không tìm thấy HTX.</p>
             )}
-            {directory.map((row) => (
+            {directory.slice(0, directoryLimit).map((row) => (
               <div className="gpn-fcard" key={row.id}>
                 <Badge badge={row.badge} />
                 <div className="gpn-finfo">
@@ -399,7 +406,7 @@ export function GuildPanel({
             <p className="gpn-hint">
               Thành viên · {guild.members.length}/{guild.memberLimit}
             </p>
-            {guild.members.map((row) => (
+            {guild.members.slice(0, membersLimit).map((row) => (
               <div className="gpn-fcard" key={row.playerId}>
                 <div className="gpn-finfo">
                   <strong>{row.name}</strong>
@@ -474,7 +481,7 @@ export function GuildPanel({
                 <p className="gpn-hint">
                   Đơn gia nhập · {guild.applications.length}
                 </p>
-                {guild.applications.map((row) => (
+                {guild.applications.slice(0, applicationsLimit).map((row) => (
                   <div className="gpn-fcard" key={row.playerId}>
                     <div className="gpn-finfo">
                       <strong>{row.name}</strong>
@@ -748,10 +755,7 @@ export function GuildPanel({
                 })}
               </div>
             )}
-            {(board && board.standings.length >= 2
-              ? board.standings.slice(3)
-              : board?.standings ?? []
-            ).map((row) => (
+            {standings.slice(podiumSize, podiumSize + standingsLimit).map((row) => (
               <div className="gpn-fcard" key={row.guild.id}>
                 <Badge badge={row.guild.badge} />
                 <div className="gpn-finfo">

@@ -128,6 +128,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `WeatherRain.tsx` dùng một instanced mesh cho mưa ngoài trời, tắt ở preset Thấp. `world.tsx` phối tông mùa/thời tiết với ánh sáng theo giờ Việt Nam. `crops.tsx` dựng hình riêng cho bốn giống mùa bằng geometry gộp theo vật liệu.
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
+- `src/modules/farming/repositories/farm-batch.ts` áp dụng use case cho lô ô đất đã khóa. `farm-batch-storage.ts` đọc dữ liệu lô và ghi kho theo nhóm, còn `plot-mutations.ts` dùng chung dữ liệu cập nhật ô giữa thao tác đơn và thao tác theo lô.
 - `src/modules/world/world-weather.controller.ts` trả lịch dự báo công khai. Đọc ô đất tính mưa tại thời điểm truy vấn. Khi thu hoạch, chăm sóc hoặc bón phân, transaction đối chiếu timestamp gốc của phiên cây trước khi ghi kết quả.
 - `src/modules/guild/`: quản lý thành viên, quỹ và nông trại. Dùng `packages/domain/src/guild.ts` cho mốc kỳ UTC+7 và chia Xu; khóa ô và gửi `sendMail` trong cùng transaction. `guild-benefits.ts` phục vụ thu hoạch cá nhân và phí người bán Chợ Trời. `GET /v1/guild/leaderboard` đọc BXH tuần/tháng, lệnh nhận thưởng khóa kỳ đã kết thúc.
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
@@ -167,6 +168,8 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 - `notification.worker.ts` quét mỗi phút, đọc các lô từ `notification-candidates.ts`, ghi log in-app và gửi Web Push. Xem [runbook thông báo](../runbooks/notifications.md).
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
+- `hooks/use-progressive-list.ts` tăng dần số hàng render theo khung hình cho danh sách Kho, cửa hàng và HTX trên 100 mục.
+- `components/play/PlayPlotOverlay.tsx` giữ ô đất đang chọn khi người chơi mở cửa hàng vật tư.
 - `lib/play-loading.ts` dùng chung điều kiện che cảnh cho `PlayLoading` và hộp thoại hướng dẫn.
 - `lib/city-discovery.ts` chọn điểm nhận ca và vị trí NPC theo lịch, dùng chung điều kiện hiện dấu ca còn trống giữa cảnh 3D và bản đồ. `lib/city-pin.ts` giữ điểm đã ghim để bản đồ chọn địa điểm mà không bật lộ trình.
 - `hooks/use-world-weather.ts` đưa phản hồi API vào HUD `components/play/WeatherWidget.tsx` và GameCanvas. Icon WebP của hạt và nông sản theo mùa nằm tại `public/icons/crops/`.

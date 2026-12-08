@@ -106,6 +106,10 @@ export const PlotPanel: ComponentType<
   ssr: false,
 });
 
+export function prewarmPlotPanel() {
+  void import("../PlotPanel").catch(() => undefined);
+}
+
 export const TreePanel: ComponentType<
   ComponentProps<typeof import("../PlotPanel").TreePanel>
 > = dynamic(() => import("../PlotPanel").then((m) => m.TreePanel), {

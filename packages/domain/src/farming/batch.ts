@@ -10,6 +10,10 @@ import {
 import type { CropCareAction, FarmingRepository } from "../farming";
 
 export type BatchFarmAction = BatchFarmRequest["action"];
+export type BatchFarmingRepository = Pick<
+  FarmingRepository,
+  "getPlayerWithHomeAndPlots" | "getPlot" | "plantCrop" | "carePlot" | "harvestCrop"
+>;
 
 export interface BatchFarmResult {
   plotIndex: number;
@@ -33,7 +37,7 @@ export class BatchFarmUseCase {
   private readonly harvest: HarvestCropUseCase;
 
   constructor(
-    repo: FarmingRepository,
+    repo: BatchFarmingRepository,
     private readonly config: ConfigReader,
   ) {
     this.plots = new GetHomePlotsUseCase(repo, config);
@@ -42,8 +46,6 @@ export class BatchFarmUseCase {
     this.harvest = new HarvestCropUseCase(repo, config);
   }
 
-  // shortcut: mỗi ô 1 transaction (dùng lại use case đơn) thay vì cả lô 1 transaction; ô đã xong vẫn đúng
-  // khi lô dừng giữa chừng, Idempotency-Key chặn chạy lại. Cần 1 transaction nếu muốn "tất cả hoặc không".
   async execute(
     input: { playerId: string; action: BatchFarmAction; seedCode?: string },
     now = new Date(),

@@ -13,6 +13,8 @@ import { GiPlantSeed, StatusIcon } from "./icons";
 export interface FarmItem { code: string; name: string; type: string; quantity: number }
 export interface TreeView extends FarmTreeView { name: string; ripe: boolean }
 
+const LOW_STOCK = 3;
+
 export function remaining(due: string | null, offset: number, now: number) {
   if (!due) return "—";
   const seconds = Math.max(0, Math.ceil((Date.parse(due) - now - offset) / 1000));
@@ -38,8 +40,7 @@ interface PlotPanelProps {
   onWalk?: (clip: "digging" | "planting" | "watering" | "pick_fruit" | "nho_co" | "hai_khe", plotIndex: number, run: () => void) => void;
   onError: (message: string) => void;
   onGuildXp?: (message: string) => void;
-  /** Hết hạt giống: mở cửa hàng Chú Sáu. */
-  onBuySeeds?: () => void;
+  onBuySupplies?: (category: "seed" | "fert") => void;
   /** Cấp người chơi: đủ cấp vặt trộm thì ô chín của vườn bạn có nút Vặt. */
   level?: number;
 }
@@ -85,7 +86,7 @@ function StealAction({ visit, level, label, target, cycle, onWalk, onClose, onCh
   </button>;
 }
 
-export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onChanged, onPatch, onWalk, onError, onGuildXp, onBuySeeds, level = 0 }: PlotPanelProps) {
+export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onChanged, onPatch, onWalk, onError, onGuildXp, onBuySupplies, level = 0 }: PlotPanelProps) {
   const visitUsername = visit?.owner.username;
   useEscape(onClose);
   const [now, setNow] = useState(() => Date.now());
@@ -132,6 +133,11 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
   const seeds = items.filter((i) => i.code.startsWith("seed_") && i.quantity > 0)
     .sort((a, b) => (CROPS_CONFIG[a.code]?.unlockLevel ?? Infinity) - (CROPS_CONFIG[b.code]?.unlockLevel ?? Infinity));
   const fertilizers = items.filter((i) => i.code.startsWith("fert_") && i.quantity > 0);
+  const seedStock = seeds.reduce((count, item) => {
+    const cropSeason = CROPS_CONFIG[item.code]?.season;
+    return !season || !cropSeason || cropSeason === season ? count + item.quantity : count;
+  }, 0);
+  const fertilizer = fertilizers[0];
   const crop = plot.cropKey ? CROPS_CONFIG[plot.cropKey] : undefined;
   const status = { EMPTY: "Đất trống", GROWING: "Đang lớn", READY: "Chín rồi!", WITHERED: "Héo mất rồi" }[plot.status];
   const t0 = plot.plantedAt ? Date.parse(plot.plantedAt) : 0, t1 = plot.harvestDueAt ? Date.parse(plot.harvestDueAt) : 0;
@@ -140,7 +146,7 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
   const W = Math.min(304, window.innerWidth - 16);
   const rawLeft = at[0] + 28 + W > window.innerWidth - 8 ? at[0] - 28 - W : at[0] + 28;
   const left = Math.min(Math.max(8, rawLeft), Math.max(8, window.innerWidth - W - 8));
-  const top = Math.min(Math.max(24, at[1] - 70), Math.max(24, window.innerHeight - 340));
+  const top = Math.min(Math.max(24, at[1] - 70), Math.max(24, window.innerHeight - 400));
   return <>
     {/* bấm ra ngoài bảng thì đóng (lớp trong suốt, không che cảnh) */}
     <div style={{ position: "fixed", inset: 0, zIndex: 19 }} onClick={onClose} />
@@ -222,16 +228,21 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
       ) : (
         <div className="gp-empty">
           Túi chưa có hạt giống.
-          {onBuySeeds && <button type="button" className="gp-big" onClick={onBuySeeds}>Mua hạt ở Chú Sáu</button>}
         </div>
       ))}
+      {!visitUsername && plot.status === "EMPTY" && seedStock <= LOW_STOCK && onBuySupplies && (
+        <button type="button" className="gp-big" onClick={() => onBuySupplies("seed")}>Mua thêm hạt giống</button>
+      )}
       {plot.status === "GROWING" && (!plot.hasWater || plot.hasBug || plot.hasWeed || (!visitUsername && !plot.fertilized && fertilizers.length > 0)) && (
         <div className="gp-acts">
           {!plot.hasWater && <GpAct icon="/icons/care/water.webp" label="Tưới" warn onClick={() => act("care", { action: "WATER" }, { hasWater: true })} />}
           {plot.hasBug && <GpAct icon="/icons/care/pesticide.webp" label="Bắt sâu" warn onClick={() => act("care", { action: "CURE_BUG" }, { hasBug: false })} />}
           {plot.hasWeed && <GpAct icon="/icons/care/shears.webp" label="Làm cỏ" warn onClick={() => act("care", { action: "WEED" }, { hasWeed: false })} />}
-          {!visitUsername && !plot.fertilized && fertilizers.slice(0, 1).map((item) => <GpAct key={item.code} icon="/icons/care/fertilizer.webp" label={`Bón (${item.quantity})`} onClick={() => act("fertilize", { fertilizerCode: item.code }, { fertilized: true })} />)}
+          {!visitUsername && !plot.fertilized && fertilizer && <GpAct icon="/icons/care/fertilizer.webp" label={`Bón (${fertilizer.quantity})`} onClick={() => act("fertilize", { fertilizerCode: fertilizer.code }, { fertilized: true })} />}
         </div>
+      )}
+      {!visitUsername && plot.status === "GROWING" && !plot.fertilized && (fertilizer?.quantity ?? 0) <= LOW_STOCK && onBuySupplies && (
+        <button type="button" className="gp-big" onClick={() => onBuySupplies("fert")}>Mua thêm phân bón</button>
       )}
       {!visitUsername && plot.status === "GROWING" && (
         <button type="button" className="gp-big dull" onClick={() => confirmUproot ? act("clear", { uproot: true }, EMPTY) : setConfirmUproot(true)}>

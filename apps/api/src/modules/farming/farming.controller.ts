@@ -32,7 +32,6 @@ import {
   ClearPlotUseCase,
   ExpandPlotUseCase,
   FertilizePlotUseCase,
-  BatchFarmUseCase,
 } from "@avoria/domain";
 import { PrismaFarmingRepository } from "./repositories/prisma-farming.repository";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -57,14 +56,12 @@ export class FarmingController {
   private readonly clear: ClearPlotUseCase;
   private readonly expand: ExpandPlotUseCase;
   private readonly fertilize: FertilizePlotUseCase;
-  private readonly batch: BatchFarmUseCase;
 
   constructor(
-    repo: PrismaFarmingRepository,
+    private readonly repo: PrismaFarmingRepository,
     config: GameConfigService,
     @Optional() private readonly redis?: RedisTokenService,
   ) {
-    this.batch = new BatchFarmUseCase(repo, config);
     this.getPlots = new GetHomePlotsUseCase(repo, config);
     this.plant = new PlantCropUseCase(repo, config);
     this.care = new CarePlotUseCase(repo, config);
@@ -175,7 +172,7 @@ export class FarmingController {
       "farm-batch",
       user.playerId,
       requireIdempotencyKey(key),
-      () => this.batch.execute({
+      () => this.repo.batchFarm({
         playerId: user.playerId,
         action: body.action,
         seedCode: body.seedCode,
