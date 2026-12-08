@@ -103,8 +103,8 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
     {
       label: "Thao tác giao nhận",
-      desc: "Thời gian chuẩn bị món, phạm vi giao tay và số sao trừ khi khách phải nhắc mã.",
-      keys: ["fullHandoffMissions", "prepSeconds", "handoffRadiusM", "pinWrongAttempts", "pinStarPenalty"],
+      desc: "Thời gian chuẩn bị món, phạm vi giao tay và số lần nhập sai trước khi khách nhắc mã.",
+      keys: ["fullHandoffMissions", "prepSeconds", "handoffRadiusM", "pinWrongAttempts"],
     },
     {
       label: "Tình huống phát sinh",
@@ -116,6 +116,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       desc: "Điểm uy tín, sao trung bình và tỷ lệ cước được boa.",
       keys: [
         "ratingWeights",
+        "refuseCourtesyLoss",
         "ratingRules",
         "ratingPenalties",
         "tipByStars",
@@ -128,7 +129,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Dữ liệu tương thích",
       desc: "Các trường cũ được giữ để đọc bản cấu hình trước đây.",
-      keys: ["dailyLimit", "tipPct", "tipBefore", "routes"],
+      keys: ["dailyLimit", "tipPct", "tipBefore", "routes", "pinStarPenalty"],
     },
   ],
   cooking: [

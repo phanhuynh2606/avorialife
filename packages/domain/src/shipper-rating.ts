@@ -82,32 +82,50 @@ export function rateShipperDelivery(
   onTime: boolean,
   cfg: Pick<
     ShipperConfig,
-    "ratingWeights" | "ratingRules" | "ratingPenalties" | "reviewLines"
+    | "ratingWeights"
+    | "ratingRules"
+    | "ratingPenalties"
+    | "reviewLines"
+    | "refuseCourtesyLoss"
   >,
   random = Math.random,
+  conduct?: {
+    wrongPinShare: number;
+    refusedIncident: boolean;
+    bonusStars: number;
+  },
 ) {
   const loss = (fault: ShipperDrivingFault) =>
     Math.min(1, (faults[fault] ?? 0) * cfg.ratingPenalties[fault]);
   const safetyLoss = Math.min(1, loss(CRASH) + loss(SIDEWALK) + loss(BRAKE));
   const comfortLoss = Math.min(1, loss(ROUGH) + loss(SPEEDING));
   const { safety, punctuality, comfort, courtesy } = cfg.ratingWeights;
-  // Lịch sự tối đa sau khi giao hợp lệ, cho tới khi có tín hiệu thao tác và tình huống.
+  const pinLoss = conduct?.wrongPinShare ?? 0;
+  const refusalLoss = conduct?.refusedIncident ? cfg.refuseCourtesyLoss : 0;
+  const courtesyLoss = Math.min(1, pinLoss + refusalLoss);
   const score =
     (1 - safetyLoss) * safety +
     Number(onTime) * punctuality +
     (1 - comfortLoss) * comfort +
-    courtesy;
-  const stars =
+    (1 - courtesyLoss) * courtesy;
+  const stars = Math.min(
+    5,
     1 +
-    cfg.ratingRules.starThresholds.filter(
-      (threshold) => score + Number.EPSILON >= threshold,
-    ).length;
+      (conduct?.bonusStars ?? 0) +
+      cfg.ratingRules.starThresholds.filter(
+        (threshold) => score + Number.EPSILON >= threshold,
+      ).length,
+  );
   const reasons: { key: ShipperReviewKey; loss: number }[] = [
     { key: "crash", loss: loss(CRASH) * safety },
     { key: "sidewalk", loss: loss(SIDEWALK) * safety },
     { key: "rough", loss: loss(BRAKE) * safety + loss(ROUGH) * comfort },
     { key: "speeding", loss: loss(SPEEDING) * comfort },
     { key: "late", loss: onTime ? 0 : punctuality },
+    {
+      key: pinLoss >= refusalLoss ? "wrong_code" : "incident_declined",
+      loss: courtesyLoss * courtesy,
+    },
   ];
   const worst = reasons.reduce((a, b) => (b.loss > a.loss ? b : a));
   const key = worst.loss > 0 ? worst.key : "perfect";

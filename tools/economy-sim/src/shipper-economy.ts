@@ -37,8 +37,12 @@ import {
 const start = Date.UTC(2026, 11, 7, 13) - GAME_DAY_OFFSET_MS;
 const levels = [5, 10, 18, 30];
 const cfg = CONFIG.shipper;
+const MAX_SHIPPER_FARM_RATIO = 5;
 const format = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 const fmt = (value: number) => format.format(value);
+const ratioFormat = new Intl.NumberFormat("vi-VN", {
+  maximumFractionDigits: 2,
+});
 
 function cropDay(level: number, hours: number, rainy: boolean) {
   const { energy, care } = CONFIG;
@@ -310,39 +314,75 @@ function shipperDay(
   };
 }
 
+function routesForLevel(level: number) {
+  let roll = 0;
+  const rank =
+    level < cfg.advancedUnlockLevel ? SHIPPER_CLASS.BIKE : SHIPPER_CLASS.MOTO;
+  const random = () =>
+    hashUnit(`${SIM_SEED}:shipper-routes:${level}:${roll++}`);
+  return Array.from({ length: 8 }, () =>
+    pickShipperRoutes(cfg, level, rank, 2, random),
+  ).flat();
+}
+
+export function simulateShipperEconomy(
+  level: number,
+  hours: number,
+  rainy: boolean,
+  routes = routesForLevel(level),
+) {
+  const farm = cropDay(level, hours, rainy);
+  const run = shipperDay(level, hours, rainy, routes);
+  return { farm, run, ratio: farm.xu > 0 ? run.xu / farm.xu : null };
+}
+
 export function renderShipperEconomy() {
   const warnings: string[] = [];
   const rows = levels.flatMap((level) => {
-    let roll = 0;
-    const rank =
-      level < cfg.advancedUnlockLevel ? SHIPPER_CLASS.BIKE : SHIPPER_CLASS.MOTO;
-    const random = () =>
-      hashUnit(`${SIM_SEED}:shipper-routes:${level}:${roll++}`);
-    const routes = Array.from({ length: 8 }, () =>
-      pickShipperRoutes(cfg, level, rank, 2, random),
-    ).flat();
-    return [4, 8].flatMap((hours) =>
+    const routes = routesForLevel(level);
+    return [1, 2, 4, 8].flatMap((hours) =>
       [false, true].map((rainy) => {
-        const farm = cropDay(level, hours, rainy);
-        const run = shipperDay(level, hours, rainy, routes);
+        const { farm, run, ratio } = simulateShipperEconomy(
+          level,
+          hours,
+          rainy,
+          routes,
+        );
         const label = `Cấp ${level}, ${hours} giờ, ${rainy ? "mưa" : "khô"}`;
-        if (run.xu > farm.xu)
+        if (
+          level === 30 &&
+          hours === 8 &&
+          rainy &&
+          (ratio === null || ratio > MAX_SHIPPER_FARM_RATIO)
+        )
           warnings.push(
-            `- ${label} · Shipper vượt trồng trọt ${fmt(run.xu - farm.xu)} Xu/ngày.`,
+            `- ${label} · Không đạt trần ${MAX_SHIPPER_FARM_RATIO}× trồng trọt.`,
           );
         const [, secondRate, lateRate] = run.rates;
         if (lateRate != null && secondRate != null && lateRate >= secondRate)
           warnings.push(`- ${label} · Xu/giờ từ đơn 31 chưa giảm.`);
-        return `| ${level} | ${hours} | ${rainy ? "Mưa" : "Khô"} | ${run.vehicle} | ${run.trips} | ${run.firstFatigueMinutes == null ? "—" : fmt(run.firstFatigueMinutes)} | ${fmt(run.foodXu)} | ${fmt(run.xu)} | ${fmt(farm.xu)} · ${farm.name} | ${run.rates.map((rate) => (rate === null ? "—" : fmt(rate))).join(" | ")} |`;
+        const scenario =
+          hours <= 2
+            ? "Thường"
+            : level === 30 && hours === 8 && rainy
+              ? "Cày tối đa"
+              : "Đối chiếu";
+        return `| ${scenario} | ${level} | ${hours} | ${rainy ? "Mưa" : "Khô"} | ${run.vehicle} | ${run.trips} | ${run.firstFatigueMinutes == null ? "—" : fmt(run.firstFatigueMinutes)} | ${fmt(run.foodXu)} | ${fmt(run.xu)} | ${fmt(farm.xu)} · ${farm.name} | ${ratio === null ? "—" : `${ratioFormat.format(ratio)}×`} | ${run.rates.map((rate) => (rate === null ? "—" : fmt(rate))).join(" | ")} |`;
       }),
     );
   });
   return [
     "# SIM-003 v3 · Kinh tế Crab",
     "",
-    "Chạy lại bằng `pnpm economy:sim --shipper`. Dùng mặc định repo. Mục 28.7 chưa có chỉ tiêu Xu/ngày riêng cho Crab.",
+    "Chạy lại bằng `pnpm run economy:sim --shipper`. Dùng mặc định repo.",
     "",
-    "Cùng giờ bắt đầu 13:00 Việt Nam, giữ nguyên cấp và so sánh ca chuyên Shipper với ca chuyên trồng. Ca 4 giờ kết thúc lúc 17:00, ca 8 giờ kết thúc lúc 21:00. Kịch bản mưa liên tục kiểm tra thu nhập khi được hưởng hệ số thời tiết cả ca.",
+    "Mục tiêu PO so thu nhập ròng với trồng trọt cùng cấp, thời lượng và thời tiết. Ca thường 1–2 giờ hướng tới khoảng 2×, ca cấp 30, 8 giờ, mưa liên tục có trần 5×. Cước 15 đơn đầu giữ nguyên. Ca 1 giờ cấp 5 và các ca 1–2 giờ cấp 18, 30 vẫn vượt mục tiêu. Khi chỉ giảm cước sau đơn 15, riêng thu nhập từ 15 đơn đầu đã vượt 2× ở các ca này.",
+    "",
+    `Hai nghề bắt đầu 13:00 giờ Việt Nam. Theo cấu hình hiện tại, từ đơn 31 nhận ${fmt(100 * shipperFarePct(cfg, 31))}% cước (mốc cũ 20%). Kịch bản mưa liên tục kiểm tra thu nhập khi được hưởng hệ số thời tiết cả ca.`,
+    "",
+    "Mốc trước điều chỉnh ở cấp 30, 8 giờ, mưa là 37.137 Xu ròng cho Crab và 6.105 Xu từ trồng trọt (6,08×).",
+    "",
+    "Server dùng cấu hình Published. Môi trường đã có bản Published cần cập nhật bậc cước qua Admin để áp dụng mặc định mới.",
     "",
     "Shipper lấy tuyến đủ cấp từ bộ sinh của game, đạp xe ở cấp 5 và 10, dùng xe máy đủ cấp ở cấp 18 và 30, giả định tất cả đơn thường đạt 5 sao. Thời gian gồm quãng đón giả định bằng nửa tuyến giao, hai thao tác 15 giây theo v3, chờ món và chờ lời mời. Lãi trừ phí app và xăng/điện theo tuyến giao, loại giá hàng hoàn lại và các khoản một lần. Thu nhập thực tế còn phụ thuộc mật độ đơn, đơn VIP, tình huống, đường vòng, pin/xăng và thao tác của người chơi.",
     "",
@@ -350,13 +390,15 @@ export function renderShipperEconomy() {
     "",
     "Trồng trọt dùng số ô đã mở đủ ở mỗi cấp, năng lượng đầy đầu phiên và hồi tự nhiên, hành động 15 giây, giá/xuất lượng/hạt giống và vấn đề ô từ config. Chọn cây đơn canh có lãi ròng cao nhất trong ca, bán ngay và trừ tiền giống. Đất để khô trong ca khô và được tưới tự động trong ca mưa. Mô hình chỉ tính trồng và thu hoạch.",
     "",
-    "| Cấp | Giờ | Thời tiết | Xe | Đơn | Phút trước khi mệt lần đầu | Tiền ăn (Xu) | Crab ròng sau tiền ăn (Xu/ngày) | Trồng trọt ròng Xu/ngày | Xu/giờ đơn 1–15 | Xu/giờ đơn 16–30 | Xu/giờ từ đơn 31 |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Kịch bản | Cấp | Giờ | Thời tiết | Xe | Đơn | Phút trước khi mệt lần đầu | Tiền ăn (Xu) | Crab ròng sau tiền ăn (Xu/ngày) | Trồng trọt ròng (Xu/ngày) | Crab / Trồng trọt | Xu/giờ đơn 1–15 | Xu/giờ đơn 16–30 | Xu/giờ từ đơn 31 |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
     "",
     "## Cảnh báo cân bằng",
     "",
-    ...warnings,
+    ...(warnings.length
+      ? warnings
+      : ["Không vượt trần ở kịch bản cày tối đa."]),
     "",
   ].join("\n");
 }

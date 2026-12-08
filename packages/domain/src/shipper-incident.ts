@@ -43,7 +43,6 @@ export const ShipperIncidentStateSchema = z.object({
   acceptXu: count.default(0),
   acceptStars: count.default(0),
   acceptTip: count.default(0),
-  refuseStars: count.default(0),
   refuseTip: count.default(0),
   route: z
     .object({
@@ -119,8 +118,6 @@ export function drawShipperIncident(
           waitSeconds: incidents.SLOW_KITCHEN.accept.waitSeconds,
           extraSeconds: incidents.SLOW_KITCHEN.accept.extraSeconds,
         };
-      case I.CHANGE_DROPOFF:
-        return { refuseStars: incidents.CHANGE_DROPOFF.refuse.starLoss };
       case I.RAIN_COVER:
         return {
           acceptTip: incidents.RAIN_COVER.accept.tipBonusXu,
@@ -132,7 +129,6 @@ export function drawShipperIncident(
           extraSeconds: incidents.CARSICK.accept.restSeconds,
           acceptStars: incidents.CARSICK.accept.bonusStars,
           acceptTip: incidents.CARSICK.accept.tipBonusXu,
-          refuseStars: incidents.CARSICK.refuse.starLoss,
         };
       default:
         return {};
@@ -188,6 +184,7 @@ export function shipperIncidentView(
   state: ShipperIncidentState,
   offer: ShipperOffer,
   poiName: string | null,
+  refuseCourtesyLoss: number,
 ) {
   if (state.phase === P.ARMED) return null;
   const text = SHIPPER_INCIDENT_TEXT[state.code];
@@ -206,11 +203,13 @@ export function shipperIncidentView(
       const effect =
         state.code === I.BULKY || state.code === I.SLOW_KITCHEN
           ? "Kết thúc đơn, không bị phạt."
-          : state.refuseStars
-            ? `Tiếp tục đơn · giảm ${state.refuseStars} sao.`
-            : state.refuseTip
-              ? `Tiếp tục đơn · giảm tối đa ${state.refuseTip} Xu boa.`
-              : "Tiếp tục đơn.";
+          : [
+              "Tiếp tục đơn",
+              refuseCourtesyLoss ? "giảm điểm lịch sự" : "",
+              state.refuseTip ? `giảm tối đa ${state.refuseTip} Xu boa` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ") + ".";
       actions.push({ action: A.REFUSE, label: text.refuse, effect });
     }
   }

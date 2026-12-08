@@ -2,7 +2,7 @@ import { BadRequestException } from "@nestjs/common";
 import { SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF, SHIPPER_INCIDENT_ACTION as IA, ShipperOfferSchema } from "@avoria/contracts";
 import type { PrismaClient } from "@avoria/database";
 import { createShipperHandoff, shipperMotionKey, shipperPathKey, ShipperIncidentStateSchema, SHIPPER_INCIDENT_PHASE as IP } from "@avoria/domain";
-import { DEFAULT_GAMEPLAY_CONFIG, findCityRoute, POIS, routeLength, SHIPPER_APPRENTICE_TITLE, SHIPPER_CLASS, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, TEA_SHOP_POI, VEHICLES } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, findCityRoute, POIS, routeLength, SHIPPER_APPRENTICE_TITLE, SHIPPER_CLASS, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_REVIEW_LINES, TEA_SHOP_POI, VEHICLES } from "@avoria/game-config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import type { GameConfigService } from "../src/modules/game-config/game-config.service";
@@ -203,7 +203,7 @@ describe("ShipperService", () => {
   });
 
   it("đổi điểm giao tính lại chiều dài tuyến đường và cước theo hạng xe", async () => {
-    const incident = makeIncident({ code: I.CHANGE_DROPOFF, phase: IP.ARMED, refuseStars: 1 });
+    const incident = makeIncident({ code: I.CHANGE_DROPOFF, phase: IP.ARMED });
     tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "CARRYING", pickedUpAt: acceptedAt, incident });
     await service.command("p1", "incident", orderId, "accept-change", stoppedAt, undefined, IA.ACCEPT);
     const edited = tx.shipperOrder.update.mock.lastCall?.[0].data.offer;
@@ -212,6 +212,21 @@ describe("ShipperService", () => {
     const to = POIS.find(({ code }) => code === edited.dropoffPoi)!;
     expect(edited.distanceM).toBe(routeLength(findCityRoute(from.at, to.at, true)));
     expect(edited.rewardXu).toBeLessThanOrEqual(DEFAULT_GAMEPLAY_CONFIG.shipper.bikeOrders.maxFeeXu);
+  });
+
+  it("trừ điểm lịch sự khi từ chối một tình huống và bỏ qua sao trừ đã lưu kiểu cũ", async () => {
+    const incident = makeIncident({ code: I.RAIN_COVER, phase: IP.PROMPT });
+    const order = { ...active, status: "CARRYING" as const, pickedUpAt: acceptedAt, incident, handoff: null };
+    tx.shipperOrder.findFirst.mockResolvedValue(order);
+    await service.command("p1", "incident", orderId, "decline-cover", stoppedAt, undefined, IA.REFUSE);
+    const refused = tx.shipperOrder.update.mock.lastCall?.[0].data.incident;
+    expect(refused).toMatchObject({ phase: IP.DONE, accepted: false, starDelta: 0 });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...order, incident: { ...refused, starDelta: -1 } });
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, firstTripCompleted: true });
+    standAt(offer.dropoffPoi);
+    const delivery = await service.command("p1", "deliver", orderId, "decline-deliver", stoppedAt);
+    expect(delivery).toMatchObject({ stars: 5 });
+    expect(SHIPPER_REVIEW_LINES.incident_declined).toContain("review" in delivery ? delivery.review : undefined);
   });
 
   it("đồ ăn bị bom trả đúng nửa cước và chuyển suất quán thành đồ ăn dùng được một lần", async () => {
@@ -387,7 +402,7 @@ describe("ShipperService", () => {
     });
   });
 
-  it("sai mã lần ba làm khách gọi lại, trừ một sao và giữ nguyên cước lẫn boa", async () => {
+  it("sai mã lần ba làm khách gọi lại, chấm lịch sự và giữ nguyên cước lẫn boa nếu sao không đổi", async () => {
     const initial = createHandoff();
     const order = {
       ...active, offer: { ...offer, kind: "FOOD" }, status: "AT_DROPOFF", pickedUpAt: acceptedAt,
@@ -407,8 +422,17 @@ describe("ShipperService", () => {
     await service.command("p1", "handoff", orderId, "wrong-fourth", stoppedAt, wrong);
     expect(order.handoff.wrongPins).toBe(initial.pinLimit);
     expect(applyLedger).not.toHaveBeenCalled();
-    await expect(service.command("p1", "handoff", orderId, "valid", stoppedAt, { step: H.PIN, pin: "0123" }))
-      .resolves.toMatchObject({ stars: 4, rewardXu: 174, tipXu: 29 });
+    const review = "Cháu kiểm tra lại mã nhận hàng nhé.";
+    const getConfig = config.get;
+    const override = vi.spyOn(config, "get").mockImplementation((domain) => domain === "shipper"
+      ? Promise.resolve({
+          version: 1,
+          data: { ...DEFAULT_GAMEPLAY_CONFIG.shipper, reviewLines: { wrong_code: [review] } },
+        })
+      : getConfig(domain));
+    await expect(service.command("p1", "handoff", orderId, "valid", stoppedAt, { step: H.PIN, pin: "0123" })
+      .finally(() => override.mockRestore()))
+      .resolves.toMatchObject({ stars: 5, rewardXu: 174, tipXu: 29, review });
   });
   it("ở cấp 5 chỉ hiện đơn M1 và từ chối mã đơn thường cũ cho đến khi kết thúc M4", async () => {
     lockPlayer.mockResolvedValue({ id: "p1", level: 5, activeVehicle: "bicycle", drivingLicenses: [] });
@@ -970,8 +994,8 @@ describe("ShipperService", () => {
     });
     standAt(garden.dropoffPoi, done);
     const receipt = await crab.command("p1", "deliver", orderId, "peak-deliver", done);
-    expect(receipt).toMatchObject({ fareXu: 32, platformFeeXu: 3, tipXu: 6, stars: 5, rewardXu: 72 });
-    expect(applyLedger).toHaveBeenCalledWith(tx, "p1", [{ currency: "GOLD", delta: -3n }],
+    expect(receipt).toMatchObject({ fareXu: 16, platformFeeXu: 2, tipXu: 3, stars: 5, rewardXu: 54 });
+    expect(applyLedger).toHaveBeenCalledWith(tx, "p1", [{ currency: "GOLD", delta: -2n }],
       "SHIPPER_PLATFORM_FEE", { type: "shipper", id: orderId }, `shipper:fee:${orderId}`);
   });
 

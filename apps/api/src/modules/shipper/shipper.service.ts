@@ -51,7 +51,6 @@ import {
   shipperMissionDelivery,
   shipperPromisedAt,
   shipperRank,
-  shipperRatingTip,
 } from "@avoria/domain";
 import {
   FUEL_CONFIG,
@@ -327,10 +326,10 @@ export class ShipperService {
                 handoffEnabled: active.handoff != null,
                 arrival: blocksShipperIncident(incident) ? undefined : shipperArrivalView(
                   activeOffer, ShipperActiveSchema.shape.status.parse(active.status), active.pickedUpAt !== null, active.handoff != null,
-                  incidentOrderView(incident, activeOffer)?.waypoint ?? null, cfg,
+                  incidentOrderView(incident, activeOffer, cfg)?.waypoint ?? null, cfg,
                 ),
                 handoff: blocksShipperIncident(incident) ? null : activeShipperHandoff(active.handoff, activeOffer, active.status, cfg),
-                incident: incidentOrderView(incident, activeOffer),
+                incident: incidentOrderView(incident, activeOffer, cfg),
                 deadlineAt: active.deadlineAt.toISOString(),
                 promisedAt: new Date(shipperPromisedAt(+active.acceptedAt, +active.deadlineAt, cfg)).toISOString(),
               }
@@ -652,15 +651,7 @@ export class ShipperService {
             shipperLockedFare(fare, order.fareMultiplier, order.fareCapXu ?? Infinity),
             farePct, order.platformFeePct ?? 0,
           );
-          const rating = await shipperDeliveryRating(this.redis, order, arrivedAt, fare, farePct, cfg);
-          if (incident) {
-            rating.stars = Math.max(1, Math.min(5, rating.stars + incident.starDelta));
-            rating.tipXu = Math.max(0, shipperRatingTip(fare, farePct, rating.stars, cfg) + Math.round(incident.tipDelta * farePct));
-          }
-          if (handoff && handoff.wrongPins >= handoff.pinLimit) {
-            rating.stars = Math.max(1, rating.stars - handoff.pinPenalty);
-            rating.review = "Khách đã phải gọi lại để nhắc mã nhận hàng.";
-          }
+          const rating = await shipperDeliveryRating(this.redis, order, arrivedAt, fare, farePct, cfg, handoff, incident);
           const progress = shipperMissionDelivery(profile.missionStep, profile.missionStreak, offer.mission, rating.stars);
           const missionCompleted = progress.step > profile.missionStep ? offer.mission : undefined;
           const missionBonus = (missionCompleted ? offer.missionBonus : undefined) ?? { xu: 0, xp: 0 };

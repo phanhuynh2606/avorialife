@@ -36,11 +36,11 @@ describe("config Shipper", () => {
   });
 
   it("tính phí trên cước đã áp hệ số, bậc và giới hạn hạng Đạp", () => {
-    expect([15, 16, 30, 31].map((n) => shipperFarePct(SHIPPER_CONFIG, n))).toEqual([1, 0.5, 0.5, 0.2]);
+    expect([15, 16, 30, 31].map((n) => shipperFarePct(SHIPPER_CONFIG, n))).toEqual([1, 0.5, 0.5, 0.1]);
     const capped = shipperFareAfterBonus(55, 1.3, 60);
     expect(shipperFareAndFee(capped, 0.5, 0.1)).toEqual({ fareXu: 30, platformFeeXu: 3 });
-    expect(shipperFareAndFee(shipperFareAfterBonus(100, 1.3, Infinity), 0.2, 0.1))
-      .toEqual({ fareXu: 26, platformFeeXu: 3 });
+    expect(shipperFareAndFee(shipperFareAfterBonus(100, 1.3, Infinity), 0.1, 0.1))
+      .toEqual({ fareXu: 13, platformFeeXu: 1 });
   });
   it("đăng ký config và giữ các mốc đã duyệt", () => {
     expect(CONFIG_DOMAINS).toContain("shipper");
@@ -79,7 +79,8 @@ describe("config Shipper", () => {
     expect(shipperFarePct(SHIPPER_CONFIG, 1)).toBe(1);
     expect(shipperFarePct(SHIPPER_CONFIG, 15)).toBe(1);
     expect(shipperFarePct(SHIPPER_CONFIG, 16)).toBe(0.5);
-    expect(shipperFarePct(SHIPPER_CONFIG, 31)).toBe(0.2);
+    expect(shipperFarePct(SHIPPER_CONFIG, 30)).toBe(0.5);
+    expect(shipperFarePct(SHIPPER_CONFIG, 31)).toBe(0.1);
     expect(shipperClassForVehicle(VEHICLES.bicycle!)).toBe("BIKE");
     expect(shipperClassForVehicle(VEHICLES.ebike!)).toBe("MOTO");
     expect(shipperClassForVehicle(VEHICLES.car!)).toBe("CAR");

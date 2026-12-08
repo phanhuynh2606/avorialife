@@ -1,0 +1,74 @@
+import type { ShipperBoard } from "@avoria/contracts";
+import {
+  SHIPPER_CLASS,
+  SHIPPER_CLASS_LICENSE,
+  SHIPPER_CONFIG,
+  SHIPPER_MISSION,
+} from "@avoria/game-config";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import { ShipperPanel } from "../src/components/ShipperPanel";
+
+it("hiện đúng một nút dẫn đường ở cấp mở hạng dù chưa xong nhập môn", () => {
+  const cfg = SHIPPER_CONFIG;
+  const board: ShipperBoard = {
+    serverNow: "2026-12-08T00:00:00.000Z",
+    shift: null,
+    unlockLevel: cfg.unlockLevel,
+    advancedUnlockLevel: cfg.advancedUnlockLevel,
+    unlocked: true,
+    hasVehicle: true,
+    canCarryPassenger: false,
+    reputation: 0,
+    vipReputation: cfg.vipReputation,
+    averageRating: null,
+    vipMinRating: cfg.vipMinRating,
+    rank: "NORMAL",
+    completedToday: 0,
+    farePct: 1,
+    fareTiers: cfg.fareTiers,
+    registered: true,
+    gearIssued: true,
+    paused: false,
+    vehicleClass: SHIPPER_CLASS.BIKE,
+    requiredClass: SHIPPER_CLASS.MOTO,
+    licenses: [SHIPPER_CLASS_LICENSE.MOTO],
+    registrationFeeXu: cfg.registrationFeeXu,
+    rankUpFeeXu: cfg.rankUpFeeXu,
+    firstTripCompleted: true,
+    firstTripReward: cfg.firstTrip,
+    cooldownUntil: null,
+    refreshAt: null,
+    offers: [],
+    active: null,
+    onboarding: {
+      mission: SHIPPER_MISSION.M4,
+      streak: 3,
+      canDrivePassengerMission: false,
+      cargoBoxSkin: null,
+    },
+  };
+  const html = renderToStaticMarkup(
+    createElement(ShipperPanel, {
+      board,
+      clockOffset: 0,
+      offer: null,
+      bag: [],
+      loadError: "",
+      inCity: true,
+      level: cfg.advancedUnlockLevel,
+      embedded: true,
+      onClose: vi.fn(),
+      onOfferAnswered: vi.fn(),
+      onRefresh: vi.fn(async () => {}),
+      onChanged: vi.fn(),
+      onNavigate: vi.fn(),
+      onToast: vi.fn(),
+    }),
+  );
+
+  expect(html.match(/Dẫn đường tới Văn phòng Phường/g)).toHaveLength(1);
+  expect(html).toContain("hoàn thành M1–M4 trước khi nâng hạng");
+  expect(html).not.toMatch(/<button[^>]*>Nâng lên/);
+});

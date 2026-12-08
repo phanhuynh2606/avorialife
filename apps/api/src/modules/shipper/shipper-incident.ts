@@ -163,7 +163,7 @@ export async function syncShipperIncident(
     ...state,
     phase: reroute && !route ? P.DONE : P.PROMPT,
     route,
-    accepted: reroute && !route ? false : null,
+    accepted: null,
   };
   await tx.shipperOrder.update({
     where: { id: order.id },
@@ -175,6 +175,7 @@ export async function syncShipperIncident(
 export function incidentOrderView(
   state: ShipperIncidentState | null,
   offer: ShipperOffer,
+  cfg: Pick<ShipperConfig, "refuseCourtesyLoss">,
 ) {
   return (
     state &&
@@ -182,6 +183,7 @@ export function incidentOrderView(
       state,
       offer,
       state.route ? (findPoi(state.route.poi)?.name ?? null) : null,
+      cfg.refuseCourtesyLoss,
     )
   );
 }
@@ -301,7 +303,7 @@ export async function respondToShipperIncident(
 ) {
   if (
     !state ||
-    !incidentOrderView(state, offer)?.actions.some(
+    !incidentOrderView(state, offer, cfg)?.actions.some(
       (entry) => entry.action === action,
     )
   )
@@ -321,7 +323,6 @@ export async function respondToShipperIncident(
       ...state,
       phase: P.DONE,
       accepted: false,
-      starDelta: -state.refuseStars,
       tipDelta: -state.refuseTip,
     };
     if (state.code === I.BULKY || state.code === I.SLOW_KITCHEN) {

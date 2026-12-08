@@ -14,12 +14,19 @@ import {
 } from "../src/scenario";
 import { renderReport } from "../src/report";
 import { renderLivestockLifecycle } from "../src/livestock-lifecycle";
+import { simulateShipperEconomy } from "../src/shipper-economy";
 import { simulate } from "../src/simulation";
 
 const sum = (values: Record<string, number>) =>
   Object.values(values).reduce((total, amount) => total + amount, 0);
 
 describe("Economy Simulation v3", () => {
+  it("giữ lãi Crab không quá 5 lần trồng trọt ở cấp 30, 8 giờ, mưa", () => {
+    const { farm, run } = simulateShipperEconomy(30, 8, true);
+    expect(farm.xu).toBeGreaterThan(0);
+    expect(run.trips).toBeGreaterThan(30);
+    expect(run.xu).toBeLessThanOrEqual(5 * farm.xu);
+  });
   it("tính lãi vòng đời và trần mẻ khi quay lại mỗi 8 giờ", () => {
     const report = renderLivestockLifecycle();
     expect(report).toContain(

@@ -266,18 +266,19 @@ export function ShipperPanel({
               {SHIPPER_CLASS_LICENSE[nextClass]} và {formatXu(board.rankUpFeeXu[nextClass])} Xu.
             </p>
           )}
-          {nextClass && !active && !apprentice && advancedLevel !== undefined && level >= advancedLevel && profileStep !== "class" && (
+          {nextClass && !active && advancedLevel !== undefined && level >= advancedLevel && (
             <div className="gpn-factions">
-              {board.licenses.includes(SHIPPER_CLASS_LICENSE[nextClass]) ? (
-                <button className="gpn-btn sm" type="button" disabled={busy}
-                  onClick={() => void profileOp("rank", { vehicleClass: nextClass })}>
-                  Nâng lên {CLASS_NAME[nextClass]}
-                </button>
-              ) : (
-                <button className="gpn-btn sm" type="button" onClick={() => onNavigate(LICENSE_CENTER_POI.code)}>
-                  Dẫn đường đi thi bằng {SHIPPER_CLASS_LICENSE[nextClass]}
-                </button>
-              )}
+              {!apprentice && profileStep !== "class" &&
+                (board.licenses.includes(SHIPPER_CLASS_LICENSE[nextClass]) ? (
+                  <button className="gpn-btn sm" type="button" disabled={busy}
+                    onClick={() => void profileOp("rank", { vehicleClass: nextClass })}>
+                    Nâng lên {CLASS_NAME[nextClass]}
+                  </button>
+                ) : (
+                  <button className="gpn-btn sm" type="button" onClick={() => onNavigate(LICENSE_CENTER_POI.code)}>
+                    Dẫn đường đi thi bằng {SHIPPER_CLASS_LICENSE[nextClass]}
+                  </button>
+                ))}
               <button className="gpn-btn sm alt" type="button" onClick={() => onNavigate(SHIPPER_REGISTER_POI)}>
                 Dẫn đường tới Văn phòng Phường
               </button>
@@ -360,15 +361,10 @@ export function ShipperPanel({
               const license = SHIPPER_CLASS_LICENSE[target];
               const hasLicense = board.licenses.includes(license);
               return hasLicense ? (
-                <>
-                  <button className="gpn-btn sm" type="button" disabled={busy}
-                    onClick={() => void profileOp("rank", { vehicleClass: target })}>
-                    Nâng lên {CLASS_NAME[target]} · {formatXu(board.rankUpFeeXu[target])} Xu
-                  </button>
-                  <button className="gpn-btn sm alt" type="button" onClick={() => onNavigate(SHIPPER_REGISTER_POI)}>
-                    Dẫn đường tới Văn phòng Phường
-                  </button>
-                </>
+                <button className="gpn-btn sm" type="button" disabled={busy}
+                  onClick={() => void profileOp("rank", { vehicleClass: target })}>
+                  Nâng lên {CLASS_NAME[target]} · {formatXu(board.rankUpFeeXu[target])} Xu
+                </button>
               ) : (
                 <button
                   className="gpn-btn sm"

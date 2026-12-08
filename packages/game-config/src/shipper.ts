@@ -73,6 +73,8 @@ const routeMeters = z
   .refine((r) => r.min < r.max, "min phải nhỏ hơn max");
 const BIKE_ORDERS = { routeMeters: { min: 80, max: 450 }, maxFeeXu: 60 };
 const ADVANCED_UNLOCK_LEVEL = 18;
+const FARE_TIERS = [{ fromOrder: 1, pct: 1 }, { fromOrder: 16, pct: 0.5 }, { fromOrder: 31, pct: 0.1 }];
+const PIN_WRONG_ATTEMPTS = 3;
 const ratio = z.number().min(0).max(1);
 const reviewLines = z.array(z.string().trim().min(1).max(240)).min(1).max(12);
 const ratingWeights = z.object({
@@ -125,6 +127,7 @@ export const ShipperSchema = z
     vipMinRating: z.number().min(1).max(5).default(4.5),
     ratingWindow: positiveInt.max(50).default(50),
     ratingWeights: ratingWeights.default({ safety: 0.4, punctuality: 0.3, comfort: 0.2, courtesy: 0.1 }),
+    refuseCourtesyLoss: ratio.default(1 / PIN_WRONG_ATTEMPTS),
     // Mặc định cân bằng chờ PO chốt, có thể điều chỉnh qua bản Published.
     ratingRules: z.object({
       onTimePct: z.number().gt(0).lt(1),
@@ -165,7 +168,7 @@ export const ShipperSchema = z
       .min(1)
       .max(10)
       .refine((t) => t[0]!.fromOrder === 1 && t.every((x, i) => !i || x.fromOrder > t[i - 1]!.fromOrder), "fromOrder phải bắt đầu từ 1 và tăng dần")
-      .default([{ fromOrder: 1, pct: 1 }, { fromOrder: 16, pct: 0.5 }, { fromOrder: 31, pct: 0.2 }]),
+      .default(FARE_TIERS),
     /** Phí giấy phép đăng ký nghề ở Văn phòng Phường. */
     registrationFeeXu: z.number().int().min(0).max(1_000_000).default(100),
     /** Phí nâng hạng hồ sơ sau khi có bằng lái. */
@@ -187,8 +190,9 @@ export const ShipperSchema = z
     arrivalBufferSize: positiveInt.min(64).max(512).default(240),
     prepSeconds: positiveInt.min(10).max(60).default(10),
     handoffRadiusM: z.number().positive().max(10).default(2.5),
-    pinWrongAttempts: positiveInt.max(10).default(3),
-    pinStarPenalty: positiveInt.max(4).default(1),
+    pinWrongAttempts: positiveInt.max(10).default(PIN_WRONG_ATTEMPTS),
+    /** @deprecated Cấu hình cũ trừ sao trực tiếp. */
+    pinStarPenalty: positiveInt.max(4).optional(),
     incidentChance: ratio.default(0.25),
     incidents: ShipperIncidentsSchema,
     energyPerOrder: positiveInt.max(100).default(4),
@@ -250,7 +254,6 @@ export const SHIPPER_CONFIG = ShipperSchema.parse({
   advancedUnlockLevel: ADVANCED_UNLOCK_LEVEL,
   bikeOrders: BIKE_ORDERS,
   vipReputation: 100,
-  fareTiers: [{ fromOrder: 1, pct: 1 }, { fromOrder: 16, pct: 0.5 }, { fromOrder: 31, pct: 0.2 }],
   registrationFeeXu: 100,
   rankUpFeeXu: { MOTO: 500, CAR: 1500 },
   boardRefreshSeconds: 600,

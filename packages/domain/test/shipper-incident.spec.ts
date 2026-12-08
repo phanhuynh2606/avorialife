@@ -41,16 +41,21 @@ it("bốc đủ tám tình huống theo cấu hình và luôn cho biết tác đ
       () => 0,
     );
     expect(state?.code).toBe(code);
-    expect(
-      shipperIncidentView(
-        { ...state!, phase: SHIPPER_INCIDENT_PHASE.PROMPT },
-        offer,
-        "Điểm mới",
-      )?.actions[0],
-    ).toMatchObject({
+    const view = shipperIncidentView(
+      { ...state!, phase: SHIPPER_INCIDENT_PHASE.PROMPT },
+      offer,
+      "Điểm mới",
+      SHIPPER_CONFIG.refuseCourtesyLoss,
+    );
+    expect(view?.actions[0]).toMatchObject({
       action: SHIPPER_INCIDENT_ACTION.ACCEPT,
       effect: expect.any(String),
     });
+    if (code === SHIPPER_INCIDENT.CHANGE_DROPOFF) {
+      expect(view?.actions[1]?.effect).toBe(
+        "Tiếp tục đơn · giảm điểm lịch sự.",
+      );
+    }
   }
 });
 

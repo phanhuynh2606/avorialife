@@ -87,10 +87,7 @@ export const ShipperIncidentsSchema = z
       .default({}),
     CHANGE_DROPOFF: common
       .extend({
-        refuse: z
-          .object({ starLoss: stars.default(1) })
-          .strict()
-          .default({}),
+        refuse: z.object({ starLoss: stars.optional() }).strict().default({}),
       })
       .strict()
       .default({}),
@@ -130,10 +127,7 @@ export const ShipperIncidentsSchema = z
           })
           .strict()
           .default({}),
-        refuse: z
-          .object({ starLoss: stars.default(1) })
-          .strict()
-          .default({}),
+        refuse: z.object({ starLoss: stars.optional() }).strict().default({}),
       })
       .strict()
       .default({}),

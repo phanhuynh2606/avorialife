@@ -258,6 +258,7 @@ export type ShipperReviewKey =
   | "speeding"
   | "forgot_helmet"
   | "wrong_code"
+  | "incident_declined"
   | "rain_wet";
 
 export const SHIPPER_REVIEW_LINES: Record<ShipperReviewKey, string[]> = {
@@ -310,6 +311,11 @@ export const SHIPPER_REVIEW_LINES: Record<ShipperReviewKey, string[]> = {
     "Mã em nhập chưa khớp với mã nhận hàng của chị.",
     "Cháu đọc lại mã giúp bác nhé, lúc nãy bị nhầm một số.",
     "Anh phải lấy mã ra đối chiếu lại vì mã giao bị nhập sai.",
+  ],
+  incident_declined: [
+    "Tiếc là chuyến này bạn chưa giúp được khi tôi nhờ.",
+    "Lần sau mình thử tìm cách giúp nhau nhé.",
+    "Cảm ơn bạn đã giao. Lúc nãy tôi vẫn cần bạn giúp thêm một chút.",
   ],
   rain_wet: [
     "Gói hàng ướt một góc rồi em ạ.",

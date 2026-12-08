@@ -1,6 +1,15 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.08",
+    date: "08/12/2026",
+    items: [
+      "Từ cấp 18, Crab có nút dẫn đường tới Văn phòng Phường ngay cả khi bạn còn nhiệm vụ nhập môn.",
+      "Từ đơn Crab thứ 31 trong ngày, cước còn 10%. Bạn vẫn nhận đủ cước cho 15 đơn đầu.",
+      "Nhập sai mã hoặc từ chối tình huống làm giảm điểm lịch sự của chuyến Crab. Điểm này được tính cùng cách lái và giờ đến để ra số sao.",
+    ],
+  },
+  {
     version: "2026.12.07",
     date: "07/12/2026",
     items: [

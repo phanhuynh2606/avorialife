@@ -72,6 +72,49 @@ it("boa theo sao chỉ nhân lên cước và giảm theo bậc cước", () => 
   ).toEqual([0, 0, 0, 7, 14]);
 });
 
+it("tính sai mã theo tỷ lệ và áp cấu hình từ chối trước khi quy ra sao", () => {
+  const cfg = {
+    ...SHIPPER_CONFIG,
+    refuseCourtesyLoss: 0.6,
+    ratingRules: {
+      ...SHIPPER_CONFIG.ratingRules,
+      starThresholds: [0.45, 0.6, 0.75, 0.95] as [
+        number,
+        number,
+        number,
+        number,
+      ],
+    },
+  };
+  const rate = (wrongPinShare: number, refusedIncident = false) =>
+    rateShipperDelivery({}, true, cfg, () => 0, {
+      wrongPinShare,
+      refusedIncident,
+      bonusStars: 0,
+    });
+  expect(rate(1 / 3)).toMatchObject({
+    stars: 5,
+    review: SHIPPER_REVIEW_LINES.wrong_code[0],
+  });
+  expect(rate(1)).toMatchObject({
+    stars: 4,
+    review: SHIPPER_REVIEW_LINES.wrong_code[0],
+  });
+  expect(rate(0, true)).toMatchObject({
+    stars: 4,
+    review: SHIPPER_REVIEW_LINES.incident_declined[0],
+  });
+  expect(rate(1, true)).toEqual(rate(1));
+  const crash = rateShipperDelivery(
+    { [SHIPPER_DRIVING_FAULT.CRASH]: 1 },
+    true,
+    cfg,
+    () => 0,
+    { wrongPinShare: 1, refusedIncident: false, bonusStars: 0 },
+  );
+  expect(SHIPPER_REVIEW_LINES.crash).toContain(crash.review);
+});
+
 it("tính lỗi chạy lên vỉa hè, bỏ qua đi chậm và không nối mẫu giữa hai lượt vào phố", () => {
   const [x, y] = serviceLots.quan_an_vat;
   const from = {

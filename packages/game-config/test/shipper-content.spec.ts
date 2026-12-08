@@ -52,7 +52,7 @@ it("cung cấp đủ lời thoại và câu hỏi hợp lệ cho Crab", () => {
     }
   }
 
-  expect(Object.keys(SHIPPER_REVIEW_LINES)).toHaveLength(11);
+  expect(Object.keys(SHIPPER_REVIEW_LINES)).toHaveLength(12);
   for (const lines of Object.values(SHIPPER_REVIEW_LINES)) {
     expect(lines).toHaveLength(3);
     for (const line of lines) {

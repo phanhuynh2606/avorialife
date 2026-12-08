@@ -22,7 +22,6 @@ export const ShipperHandoffStateSchema = z.object({
   called: z.boolean(),
   pin: z.string().regex(/^\d{4}$/),
   pinLimit: z.number().int().positive(),
-  pinPenalty: z.number().int().positive(),
   wrongPins: z.number().int().nonnegative(),
   lastStep: z.nativeEnum(H).optional(),
 });
@@ -31,7 +30,7 @@ export type ShipperHandoffState = z.infer<typeof ShipperHandoffStateSchema>;
 export function createShipperHandoff(
   cfg: Pick<
     ShipperConfig,
-    "prepSeconds" | "pinWrongAttempts" | "pinStarPenalty"
+    "prepSeconds" | "pinWrongAttempts"
   >,
   choices: { defect: number; bags: string[]; ticket: string; pin: string },
 ): ShipperHandoffState {
@@ -47,7 +46,6 @@ export function createShipperHandoff(
     foodPacked: false,
     called: false,
     pinLimit: cfg.pinWrongAttempts,
-    pinPenalty: cfg.pinStarPenalty,
     wrongPins: 0,
   };
 }
