@@ -1,0 +1,38 @@
+{
+  "schema": "game-room.room-brief.v1",
+  "roomId": "bai_sat_hach_a1",
+  "family": "gameplay-room",
+  "purpose": "Sân thực hành A1",
+  "boundsMeters": [
+    53,
+    5.2,
+    52
+  ],
+  "runtimeSurface": "packages/game-client/src/interior/DrivingGround.tsx",
+  "arrival": {
+    "name": "Cổng sân A1",
+    "widthMeters": 8,
+    "heightMeters": 3.1
+  },
+  "circulation": {
+    "description": "Cổng sân → khu chờ → nhận xe → 4 bài → trả xe → cổng"
+  },
+  "environment": {
+    "type": "outdoor",
+    "lighting": "Đèn bán cầu và đèn hướng trong DrivingGround"
+  },
+  "performanceBudget": {
+    "maxVLowBytes": 1500000,
+    "maxSceneTriangles": 90000
+  },
+  "creditBudget": {
+    "maximumCredits": 1,
+    "approvalRequired": true,
+    "authorizedSpendCredits": 0
+  },
+  "artifacts": {
+    "floorPlan": "../../sau-a1-mat-bang.png",
+    "driverCamera": "../../lai-a1.png",
+    "visualTarget": "../../doi-chieu-a1.jpg"
+  }
+}

@@ -1,34 +1,31 @@
-# Nghiệm thu cục bộ bãi sát hạch Hoa Sữa
+# Nghiệm thu cục bộ Trung tâm sát hạch Hoa Sữa
 
-Bãi riêng rộng 90 × 110 m. A1 có hai đảo tròn trong vòng số 8 và ba làn bố trí song song cho đường thẳng hẹp, vạch cản xen kẽ và gờ nổi. B có chín bài, với đảo cỏ viền vỉa đỏ–trắng, zebra, ngã tư có đèn chạy chu kỳ, chữ S, ô lùi dọc và barie đường sắt. Bài ngang dốc dùng vạch và biển vì xe trong bãi di chuyển trên mặt phẳng.
+Một map nhà dùng chung cho cổng chính, quầy check-in và bàn lý thuyết. Hai sân thực hành là hai interior riêng, A1 có 4 bài và B có 11 bài. Người chơi dùng Lối ra sân trong sảnh để chuyển cảnh. Các lượt dùng tọa độ cũ có sân tương thích để tiếp tục chấm theo snapshot.
 
 ## Ảnh và số đo
 
-| Góc | Trước | Sau |
-| --- | --- | --- |
-| Toàn cảnh A1/B | [A1](truoc-toan-canh-a1.png), [B](truoc-toan-canh-b.png) | [WebGL2](sau-toan-canh.png), [WebGPU](sau-webgpu.png) |
-| Cổng | [Trước](truoc-cong.png) | [Sau](sau-cong.png) |
-| Góc người lái | | [A1](lai-a1.png), [B](lai-b.png) |
-| Bài A1 | | [1](a1-bai-1.png), [2](a1-bai-2.png), [3](a1-bai-3.png), [4](a1-bai-4.png) |
-| Bài B | | [1](b-bai-1.png), [2](b-bai-2.png), [3](b-bai-3.png), [4](b-bai-4.png), [5](b-bai-5.png), [6](b-bai-6.png), [7](b-bai-7.png), [8](b-bai-8.png), [9](b-bai-9.png) |
-| Đối chiếu ảnh người dùng gửi | [A1](doi-chieu-a1.jpg), [B](doi-chieu-b.jpg) | [Mặt bằng A1](sau-a1-mat-bang.png), [mặt bằng B](sau-b-mat-bang.png) |
+| Map | Trên cao | Tầm mắt | Đối chiếu | Draw call trên cao | Tam giác trên cao |
+| --- | --- | --- | --- | ---: | ---: |
+| Sảnh | [Mặt bằng](sau-sanh.png) | [Cổng](sau-cong.png) · [Trong sảnh](sanh-goc-nguoi-choi.png) | [Ảnh ghép](doi-chieu-sanh.jpg) | 42 | 52.587 |
+| A1 | [Mặt bằng](sau-a1-mat-bang.png) | [Góc lái](lai-a1.png) | [Ảnh ghép](doi-chieu-a1.jpg) | 22 | 24.751 |
+| B | [Mặt bằng](sau-b-mat-bang.png) | [Góc lái](lai-b.png) | [Ảnh ghép](doi-chieu-b.jpg) | 45 | 35.961 |
 
-Playwright chụp ở 1440 × 1050 và DPR 1 qua `/lab/driving-ground`. Ảnh trước dùng scene từ `4f7caf8` với tuyến cũ đúng hạng. Ảnh sau dùng scene trong game và course mặc định đưa vào qua bridge. Toàn cảnh tăng từ 11 lên 58 draw call. Toàn cảnh WebGPU cấp Trung có 89.232 tam giác. Cấp Thấp dùng ít cây hơn và bỏ texture mặt đường. [Số đo WebGL2 và các góc](metrics.json), [số đo WebGPU trên Edge](metrics-webgpu.json), [ảnh cấp Thấp](sau-do-hoa-thap.png)
+Ảnh từ Playwright, Chromium WebGL2, 1440 × 1000, DPR 1, trên /lab/driving-ground. Cảnh gộp của bản trước đo 58 draw call và 89.232 tam giác ở góc toàn cảnh. Các camera theo phạm vi từng map trong bản mới. [WebGL2](metrics-rooms.json) · [WebGPU Edge, cùng draw call và tam giác](metrics-rooms-webgpu.json) · [Số đo lịch sử](metrics.json) · [Ba map](sau-toan-canh.png)
 
-## Mã và dữ liệu
+- Từng bài A1. [1](a1-bai-1.png) · [2](a1-bai-2.png) · [3](a1-bai-3.png) · [4](a1-bai-4.png)
+- Từng bài B. [1](b-bai-1.png) · [2](b-bai-2.png) · [3](b-bai-3.png) · [4](b-bai-4.png) · [5](b-bai-5.png) · [6](b-bai-6.png) · [7](b-bai-7.png) · [8](b-bai-8.png) · [9](b-bai-9.png) · [10](b-bai-10.png) · [11](b-bai-11.png)
+- Chuyển cảnh Playwright trong lab dùng lớp fade của game và đúng renderer của từng map. Test Socket.IO kiểm quyền qua cổng và định tuyến riêng. [Fade A1](chuyen-sanh-a1.png) · [Tới A1](den-san-a1.png) · [Fade B](chuyen-sanh-b.png) · [Tới B](den-san-b.png)
 
-- [Cấu hình sa hình](../../packages/game-config/src/driving-exam.ts) định nghĩa cọc, bán kính làn, bài thi và vật cản. [Renderer sa hình](../../packages/game-client/src/interior/DrivingCourseMarks.tsx) vẽ từ snapshot đã trả về qua API, kể cả lượt cũ. Realtime và client dùng cùng vùng lái. Bộ chấm vẫn đọc trace đã xác thực trên server.
-- Bản Published chứa đúng tuyến mặc định cũ tự dùng tuyến mới khi API đọc để tạo lượt. Bản Published đã chỉnh tay và snapshot của lượt đang mở giữ tọa độ đã lưu. Admin có thể kiểm tra tab Shipper → Thi bằng lái → Sa hình theo hạng bằng và publish khi muốn ghi lại payload mới. Không cần migration schema hay backfill.
-- [Scene bãi](../../packages/game-client/src/interior/DrivingGround.tsx) dùng GLB Hatchback và Xe cub cổ sẵn có. Ba GLB mới dùng `EXT_meshopt_compression`, tổng **60.020 byte**. Nhà, chòi, cabin và cổng gộp thành một mesh màu đỉnh. Cọc, vạch, tán cây và hàng rào dùng instancing. Ghế chờ dùng bản sao của cùng một GLB. [Kiểm tra GLB sau khi nhập lại](asset-qa.json)
-- [Bản thảo Cẩm nang Notion 27](../../notion27-sat-hach.md) đã bàn giao để coordinator cập nhật khi merge. [Notion 27](https://app.notion.com/p/415c49753825815fba9cd72f8c7b6845)
+## Mã, asset và dữ liệu
 
-## Quy trình và kiểm tra
+- Three.js dùng StreetTrees, xe và ghế sẵn có. Dốc 10% và mái dùng GLB Meshopt từ Blender 5.3 headless. Hai file mới tổng 9.464 byte. Cả năm GLB của trung tâm tổng 69.484 byte, dưới 1,5 MB. Blender QA nhập lại xác nhận 0 lỗi cho hai GLB mới. Đáy dốc nằm dưới cốt nền khoảng 5,6 cm để phần chân không nổi khỏi mặt nhựa. [Script Blender](../../scripts/build-bai-sat-hach.py) · [Kết quả kiểm tra GLB](asset-qa.json)
+- Ô ghép xe tính từ chiều dài và rộng Hatchback. Dốc dài 15 m với vạch trước chân dốc cách 6 m. Các biển trên đoạn đường bằng cách nhau 8 m, bằng 32% khoảng cách 25 m trong ảnh do tuyến game ngắn hơn. Mặt đường chữ S rộng 5,6 m để có biên khi dùng cách lái trong game. [Sơ đồ B](ref/sa-hinh-b-11-bai.png)
+- API kiểm quầy/bàn, realtime kiểm quyền đi qua cửa và vị trí nhận/trả xe. Bộ chấm theo snapshot xác thực cọc, làn, xe và thời hạn. Biển, tín hiệu và bài ghép xe hướng dẫn tuyến hiện hành. [Cấu hình](../../packages/game-config/src/driving-exam.ts) · [Gateway](../../apps/realtime/src/interior/gateway.ts)
+- Published trùng tuyến mặc định cũ được đọc thành tuyến mới khi tạo lượt. Tuyến Published chỉnh tay được bảo toàn. Admin có thể chỉnh thời gian B trong Shipper → Thi bằng lái. Không cần migration database. [Bản thảo Notion 27](../../notion27-sat-hach.md)
+- Hồ sơ thực hiện theo bố cục của quy trình Build 3D Game Rooms, mỗi map một room brief và bộ ảnh. Phiên hiện tại không tìm thấy plugin hoặc validator trong catalog và cache. Tư liệu Function ở bản gộp giữ làm lịch sử, ba hồ sơ hiện tại chưa có kết quả chạy validator. [Sảnh](rooms/bai_sat_hach/room-brief.json) · [A1](rooms/bai_sat_hach_a1/room-brief.json) · [B](rooms/bai_sat_hach_b/room-brief.json) · [Function cũ](function/README.md)
 
-- **Build 3D Game Rooms** dùng để duyệt mặt bằng, khẩu độ và danh mục prop. `validate_room.py qa-shots/truong-thi/function --gate function` đạt. Sân ngoài trời có mái cục bộ. Hồ sơ ghi 1 credit làm số dương tối thiểu của validator và 0 credit được phép sử dụng. Không gửi tác vụ Meshy. [Hồ sơ Function](function/README.md)
-- **Blender Agent Skills** cùng các skill `environment-artist`, `prop-artist`, `asset-optimization` và `export-pipeline` dùng để dựng, kiểm tra và nén GLB. Blender Bridge chưa kết nối trong worker này. Coordinator duyệt Blender 5.3 headless. Blender QA báo 0 lỗi khi nhập lại ba GLB và ghép lại các đường chia đỉnh glTF để kiểm tra topology. Mười tám cặp mặt ngược trong các khớp lắp được chấp nhận vì bị che. Chân bậc hiên chôn dưới cốt sân khoảng 17 mm để tránh mặt đồng phẳng.
-- **Polyfork** dùng để chọn ghế chờ đúng kích thước và đối chiếu cọc tiêu. Đã ghi nguồn CC BY 4.0 cho GLB ghế. **CanvasTexture** tạo biển chữ Việt trực tiếp theo phương án coordinator duyệt thay cho `gpt-image-bridge`.
-- **`avoria-game-client`, `threejs-skill-router` và các skill Three.js về geometry, material, texture, lighting, performance, visual validation và QA** dùng cho scene R3F, batch và đo draw call. Cây sấu và bàng dùng lại `StreetTrees`, geometry, texture và instancing chung với phố. Browser plugin thiếu công cụ điều khiển trong worker, nên coordinator duyệt Playwright với Chromium WebGL2 và Edge WebGPU.
-- Từ gốc repo, `pnpm exec vitest run` với 10 test file sát hạch/Shipper đạt **111/111**, gồm `license.db.spec.ts` trên PostgreSQL 17 cục bộ riêng. [Test mô phỏng](../../packages/domain/test/driving-course-sim.spec.ts) đi đủ cọc A1 trong **58,3 giây** và B trong **66,4 giây**, dưới ngưỡng **84 giây**.
-- Typecheck `game-config`, `game-client`, `web`, `api`, `realtime` và `pnpm --filter @avoria/web build` đạt. Các package dùng chung đã build. Các script lint của năm package trả về thành công.
+## Kiểm tra
 
-Các ảnh người lái dùng camera của lab và snapshot mô phỏng. Chưa lái nguyên lượt bằng tài khoản trong `/play`. Chưa phát hành. Form và Runtime còn chờ PO duyệt bằng chứng.
+- Mô phỏng với giới hạn quay/tốc độ trong game hoàn thành A1 57,8/120 giây, biên 51,8%, và B 120,3/180 giây, biên 33,2%. [Test mô phỏng](../../packages/domain/test/driving-course-sim.spec.ts)
+- Vitest từ gốc repo đạt 149/149 test trong 10 file. Bộ chạy gồm nhóm driving-exam, driving-course-sim, interior-room, license-runtime, shipper-runtime, gateway, license, license.db và shipper. Typecheck game-config, game-client, API, realtime, web, admin. Build API, realtime, web. Các script lint của sáu workspace trả về thành công. Repo hiện dùng script lint no-op cho các workspace này.
+- Ảnh lấy từ lab. Auto-review từ chối lệnh khởi động API và realtime local với cấu hình DB/Redis cho phiên này, nên chưa chạy trọn một lượt đã đăng nhập trong /play. Các test tích hợp Socket.IO và PostgreSQL dùng hạ tầng QA cục bộ.

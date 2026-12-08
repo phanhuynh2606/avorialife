@@ -1,0 +1,38 @@
+{
+  "schema": "game-room.room-brief.v1",
+  "roomId": "bai_sat_hach",
+  "family": "gameplay-room",
+  "purpose": "Sảnh chung của trung tâm sát hạch",
+  "boundsMeters": [
+    95,
+    7.7,
+    26
+  ],
+  "runtimeSurface": "packages/game-client/src/interior/DrivingGround.tsx",
+  "arrival": {
+    "name": "Cổng chính",
+    "widthMeters": 10.88,
+    "heightMeters": 3.87
+  },
+  "circulation": {
+    "description": "Cổng chính → quầy check-in → bàn lý thuyết → lối ra sân"
+  },
+  "environment": {
+    "type": "outdoor",
+    "lighting": "Đèn bán cầu và đèn hướng trong DrivingGround"
+  },
+  "performanceBudget": {
+    "maxVLowBytes": 1500000,
+    "maxSceneTriangles": 90000
+  },
+  "creditBudget": {
+    "maximumCredits": 1,
+    "approvalRequired": true,
+    "authorizedSpendCredits": 0
+  },
+  "artifacts": {
+    "floorPlan": "../../sau-sanh.png",
+    "driverCamera": "../../sanh-goc-nguoi-choi.png",
+    "visualTarget": "../../doi-chieu-sanh.jpg"
+  }
+}
