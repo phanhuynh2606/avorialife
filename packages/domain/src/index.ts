@@ -13,6 +13,7 @@ export * from "./shipper-incident";
 export * from "./driving-exam";
 export * from "./shipper-rating";
 export * from "./npc-ride";
+export * from "./shipper-parcel";
 
 import { PLAYER_BASE_SPEED } from "@avoria/game-config";
 import { ValidationError } from "@avoria/shared";

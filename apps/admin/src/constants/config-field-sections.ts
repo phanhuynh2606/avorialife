@@ -58,6 +58,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       keys: ["npcRide"],
     },
     {
+      label: "Gửi quà qua Crab",
+      desc: "Cước trả trước, thời gian mời tài xế và giới hạn mỗi cặp theo ngày Việt Nam.",
+      keys: ["parcel"],
+    },
+    {
       label: "Khách quen, bậc nghề & BXH tuần",
       desc: "Các mốc đơn lần lượt là Tập sự, Quen tay, Lành nghề, Bậc thầy và Huyền thoại. Bậc nghề chỉ mở ngoại hình và danh hiệu. BXH tính theo tuần Việt Nam.",
       keys: ["affinityPerDelivery", "regularAfter", "regularGift", "tiers", "minTrips"],

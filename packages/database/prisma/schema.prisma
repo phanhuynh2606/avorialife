@@ -97,6 +97,8 @@ model Player {
   wallet             Wallet?
   inventoryItems     InventoryItem[]
   home               Home?
+  sentShipperParcels ShipperParcel[] @relation("ParcelSender")
+  receivedShipperParcels ShipperParcel[] @relation("ParcelRecipient")
   ledgerTransactions LedgerTransaction[]
   questProgress      QuestProgress[]
   npcAffinity        NpcAffinity[]
@@ -295,6 +297,8 @@ enum LedgerReason {
   SHIPPER_REGISTRATION
   NPC_RIDE_FARE
   NPC_RIDE_REFUND
+  SHIPPER_PARCEL_CHARGE
+  SHIPPER_PARCEL_REFUND
   DRIVING_EXAM_FEE
   GUILD_CREATE
   GUILD_DONATE
@@ -1438,10 +1442,36 @@ model ShipperOrder {
   stars              Int?
   review             String?
   cargo              InventoryItem[]
+  parcel             ShipperParcel?
 
   @@index([playerId, status, completedAt])
   @@index([shiftId])
   @@map("shipper_orders")
+}
+
+model ShipperParcel {
+  id              String        @id @default(uuid())
+  senderId        String        @map("sender_id")
+  sender          Player        @relation("ParcelSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId     String        @map("recipient_id")
+  recipient       Player        @relation("ParcelRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  requestKey      String        @map("request_key")
+  offer           Json
+  item            Json
+  feeXu           Int           @map("fee_xu")
+  offerUntil      DateTime      @map("offer_until")
+  botTravelMs     Int           @map("bot_travel_ms")
+  botDueAt        DateTime      @map("bot_due_at")
+  botStartedAt    DateTime?     @map("bot_started_at")
+  orderId         String?       @unique @map("order_id")
+  order           ShipperOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  cancelledAt     DateTime?     @map("cancelled_at")
+  deliveredAt     DateTime?     @map("delivered_at")
+
+  @@unique([senderId, requestKey])
+  @@index([botDueAt])
+  @@index([offerUntil])
+  @@map("shipper_parcels")
 }
 
 model LoginReward {

@@ -301,6 +301,7 @@ export const hanoiWorldHeight = (x: number, y: number) =>
 export const HANOI_PORTALS = HANOI_GATES.map((g) => ({
   id: g.id,
   at: toHanoiWorld(courtPoint(g, 0, GATE_Z)),
+  streetStop: toHanoiWorld(gateSpawn(g)),
 }));
 export const HANOI_SHOPS = HANOI_GATES.flatMap((g) => [
   {

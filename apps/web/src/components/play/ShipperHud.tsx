@@ -52,6 +52,7 @@ export function shipperOrderLabel({ item, goodsSource, mission, carOrder, kind }
   }
   if (!item) return "Chở khách";
   const amount = `${item.quantity} × ${item.name}`;
+  if (goodsSource === SHIPPER_GOODS_SOURCE.PARCEL) return `Quà cần giao · ${amount}`;
   return goodsSource === SHIPPER_GOODS_SOURCE.GARDEN
     ? `Đơn từ vườn · Cần ${amount} từ túi bạn`
     : "Quán đưa hàng khi bạn tới điểm lấy";

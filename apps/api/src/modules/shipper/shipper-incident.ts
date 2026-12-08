@@ -228,7 +228,8 @@ export async function settleShipperNoShow(
   cfg: ShipperConfig,
 ) {
   let retainedMeal: string | null = null;
-  if (offer.kind === SHIPPER_KIND.FOOD && offer.item) {
+  const parcel = offer.goodsSource === SHIPPER_GOODS_SOURCE.PARCEL;
+  if (!parcel && offer.kind === SHIPPER_KIND.FOOD && offer.item) {
     const { code, name, quantity } = offer.item;
     if (offer.goodsSource === SHIPPER_GOODS_SOURCE.MERCHANT) {
       const cargo = await removeShipperCargo(tx, order);
@@ -251,9 +252,9 @@ export async function settleShipperNoShow(
   } else {
     await removeShipperCargo(tx, order);
   }
-  const compensationXu = shipperIncidentQuote(state, offer);
+  const compensationXu = parcel ? 0 : shipperIncidentQuote(state, offer);
   const farePct = !offer.mission && state.bonusXu ? await nextShipperFarePct(tx, order.playerId, now, cfg) : 1;
-  const bonusXu = Math.round(state.bonusXu * farePct);
+  const bonusXu = parcel ? 0 : Math.round(state.bonusXu * farePct);
   if (compensationXu)
     await applyLedger(
       tx,

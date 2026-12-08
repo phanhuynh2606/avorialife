@@ -203,6 +203,9 @@ export const ApiRoutes = {
     ACTION: ":action",
     PROFILE: "profile/:op",
     SHIFT: "shift",
+    PARCELS: "parcels",
+    PARCEL_QUOTE: "parcels/quote",
+    PARCEL_CANCEL: "parcels/:id/cancel",
   },
   CHAT: {
     BASE: "v1/chat",

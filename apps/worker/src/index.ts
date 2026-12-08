@@ -6,6 +6,7 @@ import { startAnalyticsRetention } from "./analytics-retention.worker";
 import { startNotifications } from "./notification.worker";
 import { startMailBroadcastWorker } from "./mail-broadcast.worker";
 import { startShipperLeaderboardWorker } from "./shipper-leaderboard.worker";
+import { startShipperParcelWorker } from "./shipper-parcel.worker";
 import {
   createChatRetentionWorker,
   registerChatRetentionScheduler,
@@ -57,6 +58,9 @@ if (process.env["NODE_ENV"] !== "test") {
   );
   createSmokeTestWorker();
   const db = getDatabaseClient();
+  void startShipperParcelWorker(connection, db).catch((error) => {
+    console.error("[Worker][Crab Parcels] Không đăng ký được lịch giao quà:", error);
+  });
   void startShipperLeaderboardWorker(connection, db).catch((error) => {
     console.error("[Worker][Shipper] Không đăng ký được lịch chốt tuần:", error);
   });

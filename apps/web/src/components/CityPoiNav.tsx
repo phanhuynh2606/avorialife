@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CITY_MAP_POIS, NPCS, SPAWN_POINT, WORLD_CONFIG, ZONES,
-  distance, formatDistance, findCityNavigationRoute, hasReachedCityNavigationTarget, routeLength,
+  distance, formatDistance, findCityNavigationRoute, hasReachedCityNavigationTarget, routeLength, zoneAt,
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import { playSfx } from "@avoria/game-client/audio";
@@ -18,7 +18,7 @@ import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 import { CityMinimap } from "./CityMinimap";
 import { CityMapControls } from "./CityMapControls";
 import { showCityPinOnce, useCityDiscovery, useCityPin } from "../lib/city-pin";
-import { RIDE_DESTINATION, type RideDestination } from "@avoria/contracts";
+import { RIDE_DESTINATION, SHIPPER_PARCEL_STOP_NAMES, type RideDestination } from "@avoria/contracts";
 import { jobPinStatus } from "../lib/city-discovery";
 import { useJobPins } from "../hooks/use-job-pins";
 
@@ -99,6 +99,7 @@ export function CityPoiNav({
   marks = {},
   shipperTarget,
   shipperDoorDropoff,
+  shipperParcelPoint,
 }: {
   bridge: GameBridge;
   inCity: boolean;
@@ -115,6 +116,7 @@ export function CityPoiNav({
   marks?: Record<string, string>;
   shipperTarget?: string | null;
   shipperDoorDropoff?: boolean;
+  shipperParcelPoint?: Point | null;
 }) {
   const [fullMode, setFullMode] = useState<MapMode>("all");
   const pinned = useCityPin();
@@ -245,7 +247,15 @@ export function CityPoiNav({
     [],
   );
 
-  const target = routedPoi?.code === targetCode
+  const parcelX = shipperParcelPoint?.x;
+  const parcelY = shipperParcelPoint?.y;
+  const parcelPoi = useMemo<PoiDef | null>(() => {
+    if (!shipperTarget || parcelX === undefined || parcelY === undefined) return null;
+    const at = { x: parcelX, y: parcelY };
+    const zoneId = zoneAt(at);
+    return zoneId ? { at, code: shipperTarget, name: SHIPPER_PARCEL_STOP_NAMES[shipperTarget] ?? "Điểm giao quà", zoneId, radius: 0, minLevel: 0 } : null;
+  }, [parcelX, parcelY, shipperTarget]);
+  const target = parcelPoi?.code === targetCode ? parcelPoi : routedPoi?.code === targetCode
     ? routedPoi
     : (CITY_MAP_POIS.find((p) => p.code === targetCode) ?? null);
   const selected = selectedPoi ?? target ?? CITY_MAP_POIS[0]!;
@@ -265,7 +275,7 @@ export function CityPoiNav({
   const selectedRoute = selectedIsTarget ? activeRoute : previewRoute;
 
   useEffect(() => {
-    if (!inCity || !target || parking) return;
+    if (!inCity || !target || parking || target === parcelPoi) return;
     if (hasReachedCityNavigationTarget(pos, target, pos.riding, activeRoute)) {
       setTargetCode(null);
       const cue = `delivery:${target.code}`;
@@ -273,7 +283,7 @@ export function CityPoiNav({
       if (target.code === shipperTarget) lastGuidanceCue.current = cue;
       onNotice?.(`Đã tới ${target.name}`);
     }
-  }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, setTargetCode, parking]);
+  }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, setTargetCode, parking, parcelPoi]);
 
   const nextSegment = closestRouteSegment(pos, activeRoute).next;
   useEffect(() => {

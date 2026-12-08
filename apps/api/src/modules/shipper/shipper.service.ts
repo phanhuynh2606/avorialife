@@ -105,6 +105,7 @@ import {
   shipperCalendar, shipperLockedFare, shipperTripCost,
 } from "./shipper-economy";
 import { grantShipperCareerTitles, personalizeShipperOffer, recordShipperRegularDelivery, shipperCareerView } from "./shipper-regular";
+import { claimableParcel, completeParcel, parcelOffers } from "./shipper-parcel.service";
 
 type Tx = Prisma.TransactionClient;
 const { ACTIVE, AT_PICKUP, CARRYING, AT_DROPOFF, RETURNING, OFFERED, CANCELLED, COMPLETED, EXPIRED, FAILED } = ShipperOrderStatus;
@@ -116,6 +117,7 @@ const { ACCEPT, PICKUP, DELIVER, CANCEL, ARRIVE, SKIP, HANDOFF, INCIDENT } = SHI
 const IP = SHIPPER_INCIDENT_PHASE;
 const running = { in: [...SHIPPER_RUNNING] };
 const ORDER_EXPIRED = Symbol("order-expired");
+const PARCEL_BOARD_REFRESH_MS = 10_000;
 
 const offerList = ShipperOfferSchema.array();
 @Injectable()
@@ -298,6 +300,11 @@ export class ShipperService {
         orderBy: [{ startedAt: "desc" }, { id: "desc" }],
         take: 21,
       }) : [];
+      const parcelDuty = canWork && !apprentice && (!active || expired) && shifts[0] && !shifts[0].endedAt &&
+        (await getCityVisit(this.redis, playerId))?.cityVisit === shifts[0].cityVisit;
+      if (parcelDuty) {
+        offers = [...await parcelOffers(tx, playerId, now), ...offers];
+      }
       return shipperBoardView(now, cfg, completedToday, {
         profile,
         career,
@@ -322,7 +329,7 @@ export class ShipperService {
                 fareMultiplier: active.fareMultiplier ?? undefined,
                 fareQuoteXu: shipperFareAndFee(
                   shipperLockedFare(activeOffer.rewardXu - activeOffer.goodsXu, active.fareMultiplier, active.fareCapXu ?? Infinity),
-                  activeOffer.mission ? 1 : shipperFarePct(cfg, completedToday + 1), 0,
+                  activeOffer.mission || activeOffer.parcelStops ? 1 : shipperFarePct(cfg, completedToday + 1), 0,
                 ).fareXu + activeOffer.goodsXu,
                 platformFeePct: active.platformFeePct ?? undefined,
                 pickedUp: active.pickedUpAt !== null,
@@ -339,7 +346,8 @@ export class ShipperService {
               }
             : null,
         refreshAt:
-          canWork && (!active || expired)
+          parcelDuty ? new Date(+now + PARCEL_BOARD_REFRESH_MS).toISOString()
+          : canWork && (!active || expired)
             ? (profile?.boardExpiresAt?.toISOString() ?? null)
             : null,
       });
@@ -410,16 +418,18 @@ export class ShipperService {
               throw new ConflictException(
                 "Bạn đang trong thời gian chờ sau khi hủy đơn",
               );
-            const offer = lease ? ShipperOfferSchema.parse(lease.offer) : (
+            const boardOffer = lease ? ShipperOfferSchema.parse(lease.offer) : (
               profile &&
               boardExpiresAt &&
               boardExpiresAt > now &&
               offerList
                 .parse(profile.board)
                 .find((item) => item.id === orderId));
+            const parcel = !boardOffer && await claimableParcel(tx, orderId, playerId, now, cfg);
+            const offer = boardOffer || parcel;
             if (
               !offer ||
-              (!lease && await tx.shipperOrder.findUnique({
+              (!lease && !parcel && await tx.shipperOrder.findUnique({
                 where: { id: orderId },
                 select: { id: true },
               }))
@@ -450,7 +460,7 @@ export class ShipperService {
               throw new BadRequestException("Hãy hoàn thành bước nhập môn hiện tại trước khi nhận đơn này");
             if (offer.mission === SHIPPER_MISSION.M5 && !player.drivingLicenses.includes(SHIPPER_CLASS_LICENSE.MOTO))
               throw new BadRequestException("Chuyến của Ông Năm cần Hạng Máy và bằng A1");
-            if (!offer.mission && !shipperOfferAllowed(offer, cfg, required))
+            if (!offer.mission && !parcel && !shipperOfferAllowed(offer, cfg, required))
               throw new ConflictException("Đơn không phù hợp với xe đang chọn. Hãy tải lại bảng đơn.");
             const blocked = shipperProfileBlocked(profile, required);
             if (blocked) throw new BadRequestException(blocked);
@@ -460,6 +470,8 @@ export class ShipperService {
             const shift = await tx.shipperShift.findFirst({ where: { playerId, endedAt: null } });
             const visit = shift && await getCityVisit(this.redis, playerId);
             const currentShift = visit?.cityVisit === shift?.cityVisit ? shift : null;
+            if (parcel && (!currentShift || !visit?.vehicle || visit.vehicle !== player.activeVehicle))
+              throw new ConflictException("Hãy lên xe đang chọn và bật ca Crab để nhận đơn gửi quà.");
             if (offer.minVehicleTier === SHIPPER_VEHICLE_TIER.CAR &&
                 (!lease || !visit?.vehicle || visit.vehicle !== player.activeVehicle ||
                   !shipperCarEligible(profile?.vehicleClass, vehicles[visit.vehicle])))
@@ -479,9 +491,9 @@ export class ShipperService {
               acceptedAt: now,
               deadlineAt: new Date(now.getTime() + offer.durationSeconds * 1000),
               handoff: newShipperHandoff(cfg, offer),
-              fareMultiplier: offer.mission ? 1 : shipperDemandAt(cfg, now, weather).multiplier,
-              fareCapXu: required === SHIPPER_CLASS.BIKE ? cfg.bikeOrders.maxFeeXu : null,
-              platformFeePct: cfg.platformFeePct,
+              fareMultiplier: offer.mission || parcel ? 1 : shipperDemandAt(cfg, now, weather).multiplier,
+              fareCapXu: !parcel && required === SHIPPER_CLASS.BIKE ? cfg.bikeOrders.maxFeeXu : null,
+              platformFeePct: parcel ? 0 : cfg.platformFeePct,
               fuelMetersPerXu: energy && energy !== "none" ? FUEL_CONFIG.metersPerXu[energy] : null,
               ...(rolled && { incident: rolled }),
             };
@@ -491,6 +503,7 @@ export class ShipperService {
               await tx.shipperOrder.create({
                 data: { ...dates, id: orderId, playerId, offer, onboardingMission: offer.mission, firstTripReward: cfg.firstTrip, shiftId: currentShift?.id },
               });
+              if (parcel) await tx.shipperParcel.update({ where: { id: orderId }, data: { orderId } });
               if (currentShift) await withdrawShipperOffers(tx, currentShift.id, now);
             }
             return { orderId };
@@ -610,6 +623,7 @@ export class ShipperService {
               this.redis, playerId, orderId, atDropoff ? offer.dropoffPoi : offer.pickupPoi,
               order.pickedUpAt ?? order.acceptedAt, at, cfg, parking,
               handoff?.car ? player.activeVehicle ?? undefined : undefined,
+              atDropoff ? offer.parcelStops?.dropoff : offer.parcelStops?.pickup,
             );
           }
           const arrivedAt = at ?? new Date();
@@ -643,7 +657,9 @@ export class ShipperService {
             });
             return { orderId };
           }
-          if (offer.item) {
+          const parcelDelivery = offer.goodsSource === SHIPPER_GOODS_SOURCE.PARCEL;
+          if (parcelDelivery) await completeParcel(tx, orderId, arrivedAt);
+          else if (offer.item) {
             const { code, quantity } = offer.item;
             if (offer.goodsSource === SHIPPER_GOODS_SOURCE.GARDEN) {
               await assertGardenGoods(tx, playerId, offer, "giao");
@@ -652,7 +668,7 @@ export class ShipperService {
               throw new ConflictException("Không tìm thấy hàng quán đã giao cho đơn này");
             }
           }
-          const firstTrip = !profile.firstTripCompleted && (!offer.mission || offer.mission === SHIPPER_MISSION.M1);
+          const firstTrip = !parcelDelivery && !profile.firstTripCompleted && (!offer.mission || offer.mission === SHIPPER_MISSION.M1);
           const bonus = firstTrip
             ? ShipperBoardSchema.shape.firstTripReward.parse(
                 order.firstTripReward,
@@ -660,19 +676,19 @@ export class ShipperService {
             : { xu: 0, xp: 0, reputation: 0 };
           // Khóa người chơi giữ thứ tự đơn ổn định cho tới khi lưu biên nhận.
           const orderNumber = offer.mission ? 0 : (await completedShipperOrdersToday(tx, playerId, arrivedAt)) + 1;
-          const farePct = shipperFarePct(cfg, orderNumber);
+          const farePct = parcelDelivery ? 1 : shipperFarePct(cfg, orderNumber);
           const dailyXpMilestone = shipperDailyXpMilestone(cfg, orderNumber);
           const fare = offer.rewardXu - offer.goodsXu;
           const { fareXu, platformFeeXu } = shipperFareAndFee(
             shipperLockedFare(fare, order.fareMultiplier, order.fareCapXu ?? Infinity),
             farePct, order.platformFeePct ?? 0,
           );
-          const rating = await shipperDeliveryRating(this.redis, order, arrivedAt, fare, farePct, cfg, handoff, incident);
+          const rating = await shipperDeliveryRating(this.redis, order, arrivedAt, parcelDelivery ? 0 : fare, farePct, cfg, handoff, incident);
           const progress = shipperMissionDelivery(profile.missionStep, profile.missionStreak, offer.mission, rating.stars);
           const missionCompleted = progress.step > profile.missionStep ? offer.mission : undefined;
           const missionBonus = (missionCompleted ? offer.missionBonus : undefined) ?? { xu: 0, xp: 0 };
           const goodsXu = offer.goodsSource === SHIPPER_GOODS_SOURCE.GARDEN ? offer.goodsXu : 0;
-          const bonusXu = bonus.xu + missionBonus.xu + Math.round((incident?.bonusXu ?? 0) * farePct);
+          const bonusXu = parcelDelivery ? 0 : bonus.xu + missionBonus.xu + Math.round((incident?.bonusXu ?? 0) * farePct);
           const reputationGained = offer.reputation + bonus.reputation;
           const payout = { fareXu, goodsXu, tipXu: rating.tipXu, bonusXu, platformFeeXu };
           const wallet = await settleShipperDeliveryLedger(tx, playerId, orderId, payout);
@@ -704,7 +720,7 @@ export class ShipperService {
           const careerTier = shipperCareerTier(profile.completedTotal + 1, cfg.tiers);
           if (careerTier > shipperCareerTier(profile.completedTotal, cfg.tiers))
             await grantShipperCareerTitles(tx, playerId, careerTier);
-          await recordShipperRegularDelivery(tx, this.config, playerId, offer, order.acceptedAt, arrivedAt, cfg);
+          if (!parcelDelivery) await recordShipperRegularDelivery(tx, this.config, playerId, offer, order.acceptedAt, arrivedAt, cfg);
           const receipt: ShipperDelivery = {
             orderId,
             ...rating,

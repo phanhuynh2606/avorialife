@@ -54,7 +54,8 @@ export function shipperArrivalView(
   const dropoff = pickedUp && status !== SHIPPER_STATUS.RETURNING;
   const poi = waypoint ?? (dropoff ? offer.dropoffPoi : offer.pickupPoi);
   const parking = !waypoint && handoffEnabled ? shipperDeliveryParking(offer, dropoff) : undefined;
-  const point = parking || POIS.find((entry) => entry.code === poi)?.at;
+  const parcelStop = !waypoint && (dropoff ? offer.parcelStops?.dropoff : offer.parcelStops?.pickup);
+  const point = parking || parcelStop || POIS.find((entry) => entry.code === poi)?.at;
   if (!point) return;
   return {
     ...point, poi,
@@ -99,7 +100,7 @@ export async function assertShipperHandoffPosition(
   carStop?: { handoff: ShipperHandoffState; since: Date },
 ) {
   const door = !!shipperDeliveryParking(offer, dropoff);
-  const point = POIS.find(
+  const point = (dropoff ? offer.parcelStops?.dropoff : offer.parcelStops?.pickup) ?? POIS.find(
     (p) => p.code === (dropoff ? offer.dropoffPoi : offer.pickupPoi),
   )?.at;
   const visit = await getCityVisit(redis, playerId);

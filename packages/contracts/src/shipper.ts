@@ -74,7 +74,47 @@ export type ShipperRankUp = z.infer<typeof ShipperRankUpSchema>;
 export const SHIPPER_GOODS_SOURCE = {
   MERCHANT: "MERCHANT",
   GARDEN: "GARDEN",
+  PARCEL: "PARCEL",
 } as const;
+
+export const SHIPPER_PARCEL_STOP = { PICKUP: "crab:parcel-pickup", DROPOFF: "crab:parcel-dropoff" } as const;
+export const SHIPPER_PARCEL_STOP_NAMES: Readonly<Record<string, string>> = {
+  [SHIPPER_PARCEL_STOP.PICKUP]: "Điểm lấy quà",
+  [SHIPPER_PARCEL_STOP.DROPOFF]: "Cổng về vườn",
+};
+const ParcelPointSchema = z.object({ x: z.number().finite(), y: z.number().finite() });
+export const ShipperParcelRequestSchema = z.object({
+  recipientId: z.string().uuid(),
+  itemCode: z.string().min(1).max(100),
+}).strict();
+export type ShipperParcelRequest = z.infer<typeof ShipperParcelRequestSchema>;
+export const ShipperParcelPlaceSchema = ShipperParcelRequestSchema.extend({
+  maxTotalXu: z.number().int().positive(),
+});
+export type ShipperParcelPlace = z.infer<typeof ShipperParcelPlaceSchema>;
+export const ShipperParcelIdSchema = z.string().uuid();
+export interface ShipperParcelQuote {
+  distanceM: number;
+  fareXu: number;
+  feeXu: number;
+}
+export interface ShipperParcelView extends ShipperParcelQuote {
+  id: string;
+  itemName: string;
+  recipientName: string;
+  offerUntil: string;
+  claimed: boolean;
+  canCancel: boolean;
+  cancelled: boolean;
+  delivered: boolean;
+}
+export interface ShipperParcelBoard {
+  unlockLevel: number;
+  eligible: boolean;
+  items: { code: string; name: string }[];
+  friends: { id: string; name: string }[];
+  sent: ShipperParcelView[];
+}
 
 export const SHIPPER_CAR_KIND = { GROUP: "GROUP", BULKY: "BULKY" } as const;
 
@@ -93,6 +133,7 @@ export const ShipperOfferSchema = z.object({
   missionBonus: z.object({ xu: z.number().int().nonnegative(), xp: z.number().int().nonnegative() }).optional(),
   pickupPoi: z.string(),
   dropoffPoi: z.string(),
+  parcelStops: z.object({ pickup: ParcelPointSchema, dropoff: ParcelPointSchema }).optional(),
   distanceM: z.number().finite().positive(),
   durationSeconds: z.number().int().positive(),
   // Đơn đã lưu trước đây dùng hàng của người chơi.

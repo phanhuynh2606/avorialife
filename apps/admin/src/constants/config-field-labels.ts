@@ -1,6 +1,11 @@
 export const FIELD_LABELS: Record<string, string> = {
   amount: "Số lượng",
   npcRide: "Gọi xe Crab",
+  parcel: "Gửi quà qua Crab",
+  offerSeconds: "Thời gian tìm Shipper",
+  pairDailyLimit: "Giới hạn đơn mỗi cặp/ngày",
+  botMinSeconds: "Thời gian giao bot tối thiểu",
+  botMaxSeconds: "Thời gian giao bot tối đa",
   openingXu: "Phí mở cửa (Xu)",
   minimumXu: "Cước sàn (Xu)",
   pricePerMeter: "Cước mỗi mét (Xu/m)",

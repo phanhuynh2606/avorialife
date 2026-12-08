@@ -205,6 +205,16 @@ export const ShipperSchema = z
       .default({ MOTO: 500, CAR: 1500 }),
     drivingExam: DrivingExamConfigSchema,
     boardRefreshSeconds: positiveInt,
+    parcel: z.object({
+      unlockLevel: positiveInt.default(10),
+      openingXu: positiveInt.max(100_000).default(100),
+      xuPerMeter: z.number().min(0).max(100).default(0.5),
+      feePct: ratio.default(0.1),
+      offerSeconds: z.number().int().min(120).max(180).default(150),
+      pairDailyLimit: positiveInt.default(3),
+      botMinSeconds: positiveInt.max(180).default(60),
+      botMaxSeconds: positiveInt.max(600).default(180),
+    }).strict().refine((v) => v.botMinSeconds <= v.botMaxSeconds).default({}),
     cancelCooldownSeconds: positiveInt,
     offerLeaseSeconds: positiveInt.max(120).default(15),
     carOrders: z.object({

@@ -54,6 +54,8 @@ const REASON_LABELS: Record<LedgerReason, string> = {
   SHIPPER_REWARD: "Cước giao hàng Crab",
   NPC_RIDE_FARE: "Cước gọi xe Crab",
   NPC_RIDE_REFUND: "Hoàn cước gọi xe Crab",
+  SHIPPER_PARCEL_CHARGE: "Cước và phí gửi quà Crab",
+  SHIPPER_PARCEL_REFUND: "Hoàn cước gửi quà Crab",
   SHIPPER_TIP: "Tiền boa Crab",
   SHIPPER_BONUS: "Tiền thưởng Crab",
   SHIPPER_COMPENSATION: "Bồi hoàn Crab",

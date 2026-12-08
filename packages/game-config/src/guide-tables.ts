@@ -456,6 +456,9 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Cao điểm theo giờ Việt Nam", shipper.demandByHour.map(shipperWindow).join(" · ") || "Không có"],
         ["Cước đêm / mưa / trần cộng dồn", `${shipperWindow(shipper.nightBonus)} · Mưa +${percent.format(shipper.weatherBonus)} · Tối đa +${percent.format(shipper.maxBonusPct)}`],
         ["Phí dịch vụ Crab", `${percent.format(shipper.platformFeePct)} cước giao sau điều chỉnh`],
+        ["Gửi quà cho bạn bè", `Từ cấp ${shipper.parcel.unlockLevel} · ${number.format(shipper.parcel.openingXu)} Xu + ${number.format(shipper.parcel.xuPerMeter)} Xu/m theo tuyến xe, cộng phí ${percent.format(shipper.parcel.feePct)}`],
+        ["Ca giao quà", `Mời trong ${duration(shipper.parcel.offerSeconds)} · Tối đa ${shipper.parcel.pairDailyLimit} đơn mỗi cặp người gửi–tài xế mỗi ngày Việt Nam`],
+        ["Crab tự giao quà", `Quà vào Hộp thư sau ${duration(shipper.parcel.botMinSeconds)}–${duration(shipper.parcel.botMaxSeconds)} chạy xe, tính theo độ dài tuyến`],
         ["Thể lực mỗi đơn", `${shipper.energyPerOrder} điểm khi giao thành công, gồm cả đơn nhập môn. Thiếu Thể lực vẫn giao được đơn đang chở. Tiêu Thể lực làm giảm No bụng.`],
         ["Chờ lời mời sau chuyến", `Thường ${shipper.offerWaitSeconds} giây · Cao điểm ${shipper.peakOfferWaitSeconds} giây`],
         [

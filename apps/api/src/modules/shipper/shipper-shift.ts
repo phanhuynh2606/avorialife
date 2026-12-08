@@ -50,8 +50,9 @@ export async function assertStopped(
   cfg: ShipperConfig,
   parking?: Point,
   vehicle?: string,
+  stop?: Point,
 ) {
-  const point = parking ?? POIS.find((poi) => poi.code === code)?.at;
+  const point = parking ?? stop ?? POIS.find((poi) => poi.code === code)?.at;
   const visit = await getCityVisit(redis, playerId);
   if (point && visit) {
     const samples = await readShipperPath(redis, orderId, visit.cityVisit);

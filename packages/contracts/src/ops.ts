@@ -15,6 +15,7 @@ export const OPS_WORKER_QUEUE = {
   EVENT_CLOSE: "event-close",
   NOTIFICATION: "notification-queue",
   MAIL_BROADCAST: "mail-broadcast",
+  SHIPPER_PARCELS: "shipper-parcels",
 } as const;
 
 export const OPS_QUEUE_JOB_STATES = [

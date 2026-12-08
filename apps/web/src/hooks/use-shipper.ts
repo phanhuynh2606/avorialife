@@ -277,7 +277,9 @@ export function useShipper({
     else if (old) setNavTarget((current) => (current === old ? null : current));
   }, [inCity, setNavTarget, target]);
 
-  const doorDropoff = !!order?.handoffEnabled && order.pickedUp && !order.incident?.waypoint &&
+  const parcelPoint = waypoint ? null : order?.pickedUp && order.status !== SHIPPER_STATUS.RETURNING
+    ? order.parcelStops?.dropoff : order?.parcelStops?.pickup;
+  const doorDropoff = !!order?.handoffEnabled && !order.parcelStops && order.pickedUp && !order.incident?.waypoint &&
     order.kind !== SHIPPER_KIND.PASSENGER && !order.carOrder && order.status !== SHIPPER_STATUS.RETURNING;
-  return { board, clockOffset, error, refresh, target, doorDropoff, arrivalKey };
+  return { board, clockOffset, error, refresh, target, doorDropoff, arrivalKey, parcelPoint };
 }

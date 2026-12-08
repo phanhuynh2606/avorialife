@@ -768,6 +768,7 @@ export default function PlayPage() {
           marks={mapMarks}
           shipperTarget={shipper.target}
           shipperDoorDropoff={shipper.doorDropoff}
+          shipperParcelPoint={shipper.parcelPoint}
         />
       )}
       {place === "city" && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (

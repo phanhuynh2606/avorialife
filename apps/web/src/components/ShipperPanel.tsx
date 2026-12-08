@@ -4,6 +4,7 @@ import {
   ApiRoutes,
   SHIPPER_ACTION,
   SHIPPER_CAR_KIND,
+  SHIPPER_PARCEL_STOP_NAMES,
   SHIPPER_STATUS,
   ShipperDeliverySchema,
   ShipperIncidentReceiptSchema,
@@ -74,7 +75,7 @@ const TITLE = {
 };
 const { ACCEPT, PICKUP, DELIVER, CANCEL } = SHIPPER_ACTION;
 const poiName = (code: string) =>
-  POIS.find((poi) => poi.code === code)?.name ?? code;
+  SHIPPER_PARCEL_STOP_NAMES[code] ?? POIS.find((poi) => poi.code === code)?.name ?? code;
 const formatXu = (xu: number) => xu.toLocaleString("vi-VN");
 const CLASS_NAME = {
   [SHIPPER_CLASS.BIKE]: "Hạng Đạp",
@@ -595,7 +596,7 @@ export function ShipperPanel({
 function OrderInfo({ offer, farePct, multiplier, fareQuoteXu }: {
   offer: ShipperOffer; farePct: number; multiplier?: number; fareQuoteXu?: number;
 }) {
-  const gross = fareQuoteXu ?? offer.goodsXu + Math.round((offer.rewardXu - offer.goodsXu) * (offer.mission ? 1 : farePct));
+  const gross = fareQuoteXu ?? offer.goodsXu + Math.round((offer.rewardXu - offer.goodsXu) * (offer.mission || offer.parcelStops ? 1 : farePct));
   return (
     <>
       <div className="gpn-ohead">
@@ -605,7 +606,7 @@ function OrderInfo({ offer, farePct, multiplier, fareQuoteXu }: {
           ) : (
             <GiCardboardBox aria-hidden />
           )}{" "}
-          {offer.mission ? `M${offer.mission} · ${SHIPPER_MISSION_CONTENT[offer.mission - SHIPPER_MISSION.M1]?.name}` : TITLE[offer.kind]}
+          {offer.parcelStops ? "Giao quà cho bạn" : offer.mission ? `M${offer.mission} · ${SHIPPER_MISSION_CONTENT[offer.mission - SHIPPER_MISSION.M1]?.name}` : TITLE[offer.kind]}
         </strong>
         {offer.vip && (
           <span>
@@ -624,7 +625,7 @@ function OrderInfo({ offer, farePct, multiplier, fareQuoteXu }: {
         {(offer.item || offer.carOrder) && <div>{shipperOrderLabel(offer)}</div>}
         {offer.customer?.greeting && <div><b>{offer.customer.name} · Khách quen</b><br />{offer.customer.greeting}</div>}
         <div>
-          {formatXu(gross)} Xu trước phí · {offer.xp} XP · {offer.reputation} uy
+          {formatXu(gross)} Xu{offer.parcelStops ? "" : " trước phí"} · {offer.xp} XP · {offer.reputation} uy
           tín
         </div>
         {multiplier !== undefined && multiplier > 1 && <div>Hệ số lúc nhận ×{multiplier.toLocaleString("vi-VN")}</div>}

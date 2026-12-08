@@ -10,9 +10,10 @@ import { ShipperPanel } from "../ShipperPanel";
 import { PhoneFarmSummary } from "./PhoneFarmSummary";
 import { PhoneWallet } from "./PhoneWallet";
 import { NpcRidePanel } from "./NpcRidePanel";
+import { ShipperParcelPanel } from "./ShipperParcelPanel";
 import { Segmented } from "../ui";
 
-const CRAB_SCREEN = { RIDE: "Gọi xe", DRIVER: "Tài xế" } as const;
+const CRAB_SCREEN = { RIDE: "Gọi xe", PARCEL: "Gửi quà", DRIVER: "Tài xế" } as const;
 
 interface PlayPhoneProps extends Omit<
   ComponentProps<typeof PhonePanel>,
@@ -38,18 +39,19 @@ export function PlayPhone({
   ...phone
 }: PlayPhoneProps) {
   const signIn = <p>Đăng nhập để sử dụng ứng dụng này.</p>;
-  const [crabScreen, setCrabScreen] = useState<typeof CRAB_SCREEN[keyof typeof CRAB_SCREEN]>(CRAB_SCREEN.RIDE);
+  const [crabScreen, setCrabScreen] = useState<typeof CRAB_SCREEN[keyof typeof CRAB_SCREEN]>(ride ? CRAB_SCREEN.RIDE : CRAB_SCREEN.PARCEL);
   return (
     <PhonePanel
       {...phone}
-      crabLocked={!ride && crab.board?.registered === false}
       badges={profile ? { [PHONE_APP.EVENTS]: badges.events, [PHONE_APP.FARM]: badges.farm } : undefined}
       apps={{
         [PHONE_APP.CRAB]: profile ? (
           <>
-            {ride && <Segmented value={crabScreen} options={Object.values(CRAB_SCREEN)}
-              onChange={setCrabScreen} label="Dịch vụ Crab" />}
-            {ride && crabScreen === CRAB_SCREEN.RIDE ? <NpcRidePanel {...ride} /> : <ShipperPanel {...crab} onClose={phone.onClose} embedded />}
+            <Segmented value={crabScreen} options={ride ? Object.values(CRAB_SCREEN) : [CRAB_SCREEN.PARCEL, CRAB_SCREEN.DRIVER]}
+              onChange={setCrabScreen} label="Dịch vụ Crab" />
+            {ride && crabScreen === CRAB_SCREEN.RIDE ? <NpcRidePanel {...ride} />
+              : crabScreen === CRAB_SCREEN.PARCEL ? <ShipperParcelPanel inCity={crab.inCity} onChanged={crab.onChanged} />
+              : <ShipperPanel {...crab} onClose={phone.onClose} embedded />}
           </>
         ) : (
           signIn

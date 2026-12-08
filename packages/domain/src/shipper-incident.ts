@@ -71,6 +71,8 @@ export function drawShipperIncident(
         ? SHIPPER_KIND.AGRI
         : offer.kind;
   const choices = Object.values(I).filter((code) => {
+    if (offer.goodsSource === SHIPPER_GOODS_SOURCE.PARCEL &&
+      (code === I.CHANGE_DROPOFF || code === I.EXTRA_STOP || code === I.SLOW_KITCHEN)) return false;
     const rule = incidents[code];
     const compatible =
       code === I.CARSICK
@@ -141,7 +143,12 @@ export function drawShipperIncident(
         return {};
     }
   };
-  const state = ShipperIncidentStateSchema.parse({ ...initial, ...terms() });
+  const state = ShipperIncidentStateSchema.parse({
+    ...initial, ...terms(),
+    ...(offer.goodsSource === SHIPPER_GOODS_SOURCE.PARCEL && {
+      compensationPct: 0, acceptXu: 0, acceptTip: 0, refuseTip: 0,
+    }),
+  });
   // Giữ giới hạn riêng để chỉ kích hoạt sau khi người chơi đồng ý.
   if (code === I.BULKY) state.speedMps = incidents.BULKY.accept.speedMps;
   return state;
