@@ -26,6 +26,18 @@ const CANDIDATE: LivestockConfig = {
   meat: { wholeXu: 215, cut: { ...FISH.meat!.cut, quantity: 4 } },
 };
 
+export function livestockCycleCosts(
+  animal: LivestockConfig,
+  feed: NonNullable<LivestockConfig["feed"]>,
+  cycles: number,
+) {
+  return {
+    feedCost:
+      (cycles * animal.feedPerCycle * feed.bagPriceXu) / feed.portionsPerBag,
+    seedCost: (animal.animalCostXu * cycles) / (animal.lifespanCycles ?? 1),
+  };
+}
+
 function profit(animal: LivestockConfig, offline: boolean, cut: boolean) {
   const current = { ...CONFIG.livestock, [animal.type]: animal };
   const cfgs = { version: 1, current, byVersion: () => current };
@@ -72,11 +84,8 @@ function profit(animal: LivestockConfig, offline: boolean, cut: boolean) {
   const revenue =
     cycles * (product ? product.quantity * product.sellXu : 0) +
     exits * salePerExit;
-  const feedCost =
-    (cycles * animal.feedPerCycle * feed.bagPriceXu) / feed.portionsPerBag;
   // Tính vốn giống và cám theo số lứa hoàn tất để giá trị đàn còn nuôi không làm lệch kỳ cuối.
-  const seedCost =
-    (animal.animalCostXu * cycles) / (animal.lifespanCycles ?? 1);
+  const { feedCost, seedCost } = livestockCycleCosts(animal, feed, cycles);
   return {
     daily: (revenue - feedCost - seedCost) / DAYS,
     xp: (cycles * animal.xpPerCycle) / DAYS,

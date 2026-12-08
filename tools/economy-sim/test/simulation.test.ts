@@ -22,10 +22,38 @@ const sum = (values: Record<string, number>) =>
 
 describe("Economy Simulation v3", () => {
   it("giữ lãi Crab không quá 5 lần trồng trọt ở cấp 30, 8 giờ, mưa", () => {
-    const { farm, run } = simulateShipperEconomy(30, 8, true);
-    expect(farm.xu).toBeGreaterThan(0);
+    const { fullFarm, run } = simulateShipperEconomy(30, 8, true);
+    expect(fullFarm.xu).toBeGreaterThan(0);
     expect(run.trips).toBeGreaterThan(30);
-    expect(run.xu).toBeLessThanOrEqual(5 * farm.xu);
+    expect(run.xu).toBeLessThanOrEqual(5 * fullFarm.xu);
+    expect(run.milestoneXp).toBe(350);
+  }, 15_000);
+  it("dùng cước A+B và tính cả chuồng, bếp vào mốc nông trại", () => {
+    const { farm, fullFarm, run, ratio } = simulateShipperEconomy(18, 1, true);
+    expect(farm.xu).toBe(900);
+    expect(fullFarm.xu).toBeGreaterThan(farm.xu);
+    expect(fullFarm.earned["Món nấu"]).toBeGreaterThan(0);
+    expect(fullFarm.spent["Cám và thính theo lứa"]).toBeGreaterThan(0);
+    expect(fullFarm.minEnergy).toBeGreaterThanOrEqual(0);
+    expect(run.xu).toBe(11_457);
+    expect(ratio).toBeCloseTo(run.xu / fullFarm.xu);
+  });
+  it("ghi giờ chơi và ngày lịch tại các mốc ngoài giai đoạn đầu", () => {
+    const { milestones } = simulate(PROFILES[1]!, {
+      earlyGame: true,
+      showroom: false,
+      targetLevel: 30,
+      maxDays: 90,
+    });
+    const level10 = milestones.get(10)!;
+    const level18 = milestones.get(18)!;
+    const level30 = milestones.get(30)!;
+    expect(level30.playedMs).toBeGreaterThan(level18.playedMs);
+    expect(level18.playedMs).toBeGreaterThan(level10.playedMs);
+    expect(level30.elapsedMs).toBeGreaterThan(level30.playedMs);
+    expect(level30.activeMs).toBeGreaterThan(level18.activeMs);
+    expect(level30.playedMs).toBeGreaterThan(level30.activeMs);
+    expect(sum(level30.xp)).toBeGreaterThan(sum(level18.xp));
   });
   it("tính lãi vòng đời và trần mẻ khi quay lại mỗi 8 giờ", () => {
     const report = renderLivestockLifecycle();

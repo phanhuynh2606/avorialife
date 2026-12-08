@@ -1,13 +1,14 @@
 import {
   QuestEvents,
   STARTING_STATE,
+  hungerAfterFood,
   planFoodIntake,
   type FishDef,
   type FoodState,
 } from "@avoria/game-config";
 
 import { CROPS } from "./farm";
-import { CONFIG, SECOND_MS } from "./scenario";
+import { ACTION_MS, CONFIG, SECOND_MS } from "./scenario";
 import type { Simulation } from "./simulation";
 
 type Recipe = (typeof CONFIG.cooking.recipes)[string];
@@ -59,10 +60,24 @@ for (const recipe of RECIPES)
     tradeable: true,
   });
 
+const RECIPE_MARGIN = new Map(
+  RECIPES.map((recipe) => [
+    recipe,
+    recipe.sellXu -
+      recipe.ingredients.reduce(
+        (total, part) =>
+          total +
+          part.quantity *
+            Math.max(
+              ...part.codes.map((code) => saleItems.get(code)?.price ?? 0),
+            ),
+        0,
+      ),
+  ]),
+);
+
 export class Provisions {
-  private readonly inventory = new Map(
-    STARTING_STATE.ITEMS.map((item) => [item.code, item.quantity]),
-  );
+  private readonly inventory: Map<string, number>;
   private readonly kitchen: { recipe: Recipe; due: number }[] = [];
   private readonly fishItems = new Map<string, MarketItem>();
   private food: Pick<
@@ -75,6 +90,14 @@ export class Provisions {
   };
   private shopMeals = 0;
   private marketDay = false;
+
+  constructor(withStarterItems = true) {
+    this.inventory = new Map(
+      withStarterItems
+        ? STARTING_STATE.ITEMS.map((item) => [item.code, item.quantity])
+        : [],
+    );
+  }
 
   count = (code: string) => this.inventory.get(code) ?? 0;
 
@@ -184,31 +207,70 @@ export class Provisions {
       this.stock(batch.recipe.code, 1);
       sim.gainXp(batch.recipe.xp, "Nấu ăn");
       this.kitchen.splice(index, 1);
-      return;
+      return true;
     }
+    return false;
   }
 
-  startCooking(sim: Simulation) {
-    if (
-      !sim.houseReadyForKitchen() ||
-      this.kitchen.length >= sim.stoveCapacity
-    )
+  private farmRecipes(sim: Simulation) {
+    return RECIPES.filter(
+      (recipe) =>
+        recipe.unlockLevel <= sim.level && RECIPE_MARGIN.get(recipe)! > 0,
+    );
+  }
+
+  sellFarm(sim: Simulation, finalSale: boolean) {
+    const recipes = finalSale ? [] : this.farmRecipes(sim);
+    for (const [code, quantity] of this.inventory) {
+      const item = saleItems.get(code);
+      if (!item?.tradeable || item.price <= 0 || !quantity) continue;
+      const reserve = Math.max(
+        0,
+        ...recipes.flatMap((recipe) =>
+          recipe.ingredients
+            .filter((part) => part.codes.includes(code))
+            .map((part) => part.quantity * sim.stoveCapacity),
+        ),
+      );
+      const sold = Math.min(CONFIG.inventory.MAX_STACK, quantity - reserve);
+      if (sold <= 0) continue;
+      sim.earn(item.source, sold * item.price);
+      this.stock(code, -sold);
+      return true;
+    }
+    return false;
+  }
+
+  startCooking(sim: Simulation, saleEnd?: number) {
+    if (!sim.houseReadyForKitchen() || this.kitchen.length >= sim.stoveCapacity)
       return false;
     const need = this.demand(sim);
-    const candidates = RECIPES.filter(
-      (recipe) => sim.level >= recipe.unlockLevel,
-    ).sort(
-      (a, b) =>
-        (need[b.code] ?? 0) - (need[a.code] ?? 0) ||
-        a.cookSeconds - b.cookSeconds,
-    );
+    const candidates =
+      saleEnd === undefined
+        ? RECIPES.filter((recipe) => sim.level >= recipe.unlockLevel).sort(
+            (a, b) =>
+              (need[b.code] ?? 0) - (need[a.code] ?? 0) ||
+              a.cookSeconds - b.cookSeconds,
+          )
+        : this.farmRecipes(sim)
+            .filter(
+              (recipe) =>
+                sim.now + recipe.cookSeconds * SECOND_MS + 2 * ACTION_MS <=
+                saleEnd,
+            )
+            .sort(
+              (a, b) =>
+                RECIPE_MARGIN.get(b)! / b.cookSeconds -
+                RECIPE_MARGIN.get(a)! / a.cookSeconds,
+            );
     for (const recipe of candidates) {
       const pending = this.kitchen.filter(
         (batch) => batch.recipe === recipe,
       ).length;
       if (
+        saleEnd === undefined &&
         this.count(recipe.code) + pending >=
-        Math.max(sim.earlyGame ? 2 : 1, need[recipe.code] ?? 0)
+          Math.max(sim.earlyGame ? 2 : 1, need[recipe.code] ?? 0)
       )
         continue;
       const ingredients: Record<string, number> = {};
@@ -287,6 +349,13 @@ export class Provisions {
       this.shopMeals++;
     } else this.stock(food.code, -1);
     sim.energy += plan.recovered;
+    if (sim.farmNeeds)
+      sim.farmNeeds.hunger = hungerAfterFood(
+        sim.farmNeeds.hunger,
+        food.energy,
+        sim.level,
+        CONFIG.energy.needs,
+      );
     sim.day[food.source] += plan.recovered;
     sim.day.foodEnergy = plan.foodEnergyToday;
     this.food = {

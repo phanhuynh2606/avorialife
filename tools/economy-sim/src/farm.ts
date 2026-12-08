@@ -32,13 +32,16 @@ const STARTER_COST = Math.min(
 const PLOT_MILESTONES = getPlotMilestones(CONFIG.quest.plotMilestoneXuPerPlot);
 
 export class Farm {
-  private readonly plots = Array<CropPlot | undefined>(
-    STARTING_STATE.PLOTS,
-  ).fill(undefined);
+  private readonly plots: (CropPlot | undefined)[];
   private readonly trees = new Map<Tree, number>();
   private expansions = 0;
 
-  constructor(private readonly seed: string) {}
+  constructor(
+    private readonly seed: string,
+    plots = STARTING_STATE.PLOTS,
+  ) {
+    this.plots = Array<CropPlot | undefined>(plots).fill(undefined);
+  }
 
   startDay() {
     this.expansions = 0;
@@ -92,6 +95,39 @@ export class Farm {
       return true;
     }
     return false;
+  }
+
+  plantForSale(sim: Simulation, crop: CropConfig, rainy: boolean, end: number) {
+    const index = this.plots.indexOf(undefined);
+    const energy = CONFIG.energy;
+    const planted = this.plots.filter(Boolean).length;
+    if (
+      index < 0 ||
+      sim.energy < energy.PLANT_SEED_COST + energy.HARVEST_COST * (planted + 1)
+    )
+      return false;
+    const needsSeeds = !sim.provisions.count(crop.code);
+    const now = new Date(sim.now + (needsSeeds ? ACTION_MS : 0));
+    const due = rainy
+      ? new Date(+now + crop.growSeconds * SECOND_MS)
+      : dryHarvestDue(now, crop.growSeconds, CONFIG.care);
+    if (+due + 2 * ACTION_MS > end) return false;
+    if (needsSeeds) {
+      // ShopBuyRequestSchema caps each purchase at 99 units.
+      const quantity = Math.min(
+        99,
+        this.plots.length,
+        Math.floor(sim.balance / crop.seedCostXu),
+      );
+      if (quantity <= 0 || !sim.pay("Hạt giống", quantity * crop.seedCostXu))
+        return false;
+      sim.provisions.stock(crop.code, quantity);
+      return true;
+    }
+    sim.provisions.stock(crop.code, -1);
+    sim.useEnergy(energy.PLANT_SEED_COST);
+    this.setPlot(index, crop, now, due);
+    return true;
   }
 
   plant(sim: Simulation, farmEnd: number, nextVisit: number) {
@@ -164,6 +200,11 @@ export class Farm {
         sim.provisions.stock(fertilizer.code, -1);
       due = fertilizedHarvestDue(due, now, fertilizer.reduction);
     }
+    this.setPlot(index, crop, now, due);
+    return true;
+  }
+
+  private setPlot(index: number, crop: CropConfig, now: Date, due: Date) {
     this.plots[index] = {
       crop,
       due,
@@ -174,7 +215,6 @@ export class Farm {
         CONFIG.care,
       ),
     };
-    return true;
   }
 
   expand(sim: Simulation, reserve: number) {

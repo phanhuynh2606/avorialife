@@ -400,6 +400,13 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           "Cước giảm dần theo số đơn trong ngày",
           shipper.fareTiers.map((t) => `từ đơn ${t.fromOrder}: ${percent.format(t.pct)}`).join(" · "),
         ],
+        [
+          "Thưởng XP mốc đơn giao trong ngày",
+          shipper.dailyXpMilestones.length
+            ? `${shipper.dailyXpMilestones.map(({ orders, xp }) => `${number.format(orders)} đơn: +${number.format(xp)} XP`).join(" · ")}. Mỗi mốc nhận một lần, làm mới lúc 00:00 giờ Việt Nam. Chỉ tính đơn giao thành công ngoài nhập môn.`
+            : "Không có",
+        ],
+        ["XP nền mỗi đơn", `Thường ${shipper.normal.xp} XP · VIP ${shipper.vip.xp} XP`],
         ["Cao điểm theo giờ Việt Nam", shipper.demandByHour.map(shipperWindow).join(" · ") || "Không có"],
         ["Cước đêm / mưa / trần cộng dồn", `${shipperWindow(shipper.nightBonus)} · Mưa +${percent.format(shipper.weatherBonus)} · Tối đa +${percent.format(shipper.maxBonusPct)}`],
         ["Phí dịch vụ Crab", `${percent.format(shipper.platformFeePct)} cước giao sau điều chỉnh`],
@@ -429,12 +436,12 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Vua Shipper", `Từ ${shipper.minTrips} đơn đạt ${SHIPPER_QUALIFYING_STARS} sao trở lên trong tuần Việt Nam · Top ${SHIPPER_WEEKLY_PLACES} gắn huy hiệu bảng tên 3D tuần sau`],
         [
           "Đơn Nông sản",
-          `Từ Xe đạp trở lên · ${shipper.rules[SHIPPER_KIND.AGRI].xuPerMeter} Xu/m · tối thiểu ${shipper.rules[SHIPPER_KIND.AGRI].minSeconds} giây`,
+          `Từ Xe đạp trở lên · ${number.format(shipper.rules[SHIPPER_KIND.AGRI].baseXu)} Xu + ${number.format(shipper.rules[SHIPPER_KIND.AGRI].xuPerMeter)} Xu/m · tối thiểu ${shipper.rules[SHIPPER_KIND.AGRI].minSeconds} giây`,
         ],
-        ["Đơn Đồ ăn", `Từ Xe đạp trở lên · ${shipper.rules[SHIPPER_KIND.FOOD].xuPerMeter} Xu/m · tối thiểu ${shipper.rules[SHIPPER_KIND.FOOD].minSeconds} giây`],
+        ["Đơn Đồ ăn", `Từ Xe đạp trở lên · ${number.format(shipper.rules[SHIPPER_KIND.FOOD].baseXu)} Xu + ${number.format(shipper.rules[SHIPPER_KIND.FOOD].xuPerMeter)} Xu/m · tối thiểu ${shipper.rules[SHIPPER_KIND.FOOD].minSeconds} giây`],
         [
           "Đơn Chở khách",
-          `Từ Xe máy / Ô tô trở lên · ${shipper.rules[SHIPPER_KIND.PASSENGER].xuPerMeter} Xu/m · tối thiểu ${shipper.rules[SHIPPER_KIND.PASSENGER].minSeconds} giây`,
+          `Từ Xe máy / Ô tô trở lên · ${number.format(shipper.rules[SHIPPER_KIND.PASSENGER].baseXu)} Xu + ${number.format(shipper.rules[SHIPPER_KIND.PASSENGER].xuPerMeter)} Xu/m · tối thiểu ${shipper.rules[SHIPPER_KIND.PASSENGER].minSeconds} giây`,
         ],
         ["Đơn giao hàng", "Quán đưa hàng vào túi khi xác nhận lấy. Hàng đang chở được khóa và sẽ rời túi khi giao, trả, hủy hoặc hết hạn. Tiền đơn tính theo cước."],
         ["Đơn từ vườn", `${percent.format(shipper.gardenOrderShare)} số đơn hàng. Cần có đủ món trong túi lúc nhận và lúc giao. Tiền đơn gồm giá trị hàng và cước.`],

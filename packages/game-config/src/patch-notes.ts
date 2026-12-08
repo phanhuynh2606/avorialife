@@ -132,6 +132,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   reviewLines: "Câu nhận xét của khách",
   dailyLimit: "Giới hạn mỗi ngày",
   fareTiers: "Cước giảm dần theo số đơn",
+  dailyXpMilestones: "Thưởng XP theo mốc đơn giao trong ngày",
   demandByHour: "Khung giờ cao điểm Crab",
   weatherBonus: "Tăng cước Crab khi mưa",
   nightBonus: "Tăng cước Crab ban đêm",

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { SHIPPER_ACTION, SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF, SHIPPER_STATUS, ShipperDeliverySchema } from "@avoria/contracts";
 import { getDatabaseClient, LedgerReason, Prisma } from "@avoria/database";
 import { shipperPathKey } from "@avoria/domain";
-import { DAY_MS, getGameDayStart, HOUR_MS, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
+import { DAY_MS, getGameDayStart, HOUR_MS, moodXp, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE, SHIPPER_VEHICLE_TIER } from "@avoria/game-config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import { countInventoryItem } from "../src/common/inventory";
@@ -40,6 +40,65 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
     // Dùng DB kiểm thử bỏ đi vì ledger là append-only.
     beforeAll(() => config.seedDefaults());
     afterAll(() => db.$disconnect());
+
+    it("cộng XP một lần tại mốc 5, 10, 20 dù giao song song và đếm lại từ ngày mới", async () => {
+      const key = randomUUID();
+      const account = await db.account.create({ data: { email: `${key}@t.dev`, passwordHash: "x" } });
+      const day = +getGameDayStart() + DAY_MS;
+      const { id: playerId } = await db.player.create({
+        data: {
+          accountId: account.id, username: key, displayName: key,
+          level: 18, activeVehicle: "bicycle", vehicles: { create: { kind: "bicycle" } },
+          wallet: { create: {} },
+          shipperProfile: { create: {
+            registeredAt: new Date(day), gearIssuedAt: new Date(day), firstTripCompleted: true,
+            missionStep: SHIPPER_MISSION.COMPLETE, tutorialStep: SHIPPER_PRACTICE_STEP.COMPLETE,
+          } },
+        },
+      });
+      const { data: shipper } = await config.get("shipper");
+      const { data: energy } = await config.get("energy");
+      const { at: point, code: dropoffPoi, zoneId } = POIS.find((poi) => poi.code === "quan_an_vat")!;
+      const cityVisit = "test-visit";
+      data.set(`presence:${playerId}`, JSON.stringify({ ...point, zoneId, cityVisit }));
+
+      const milestones = new Map([[5, 50], [10, 100], [20, 200]]);
+      for (const [start, daysOrders] of [[day, 21], [day + DAY_MS, 6]] as const) {
+        expect((await service.getBoard(playerId, new Date(start))).completedToday).toBe(0);
+        for (let nth = 1; nth <= daysOrders; nth++) {
+          const id = randomUUID();
+          const at = new Date(start + nth * 90_000);
+          const acceptedAt = new Date(+at - 30_000);
+          await db.shipperOrder.create({
+            data: {
+              id, playerId, status: SHIPPER_STATUS.CARRYING, acceptedAt, pickedUpAt: acceptedAt,
+              deadlineAt: new Date(+at + 60_000), firstTripReward: shipper.firstTrip,
+              offer: {
+                id, kind: SHIPPER_KIND.AGRI, minVehicleTier: SHIPPER_VEHICLE_TIER.BICYCLE, vip: false,
+                pickupPoi: "cho_troi", dropoffPoi, distanceM: 100, durationSeconds: 90,
+                rewardXu: 60, goodsXu: 0, item: null, xp: shipper.normal.xp, reputation: 5,
+              },
+            },
+          });
+          paths.set(shipperPathKey(id), Array.from({ length: 5 }, (_, i) => JSON.stringify({
+            ...point, cityVisit, at: +at - i * 500, meters: 0,
+          })));
+          const before = await db.player.findUniqueOrThrow({ where: { id: playerId } });
+          const bonus = milestones.get(nth);
+          const cmd = (deliveryKey: string) => service.command(playerId, SHIPPER_ACTION.DELIVER, id, deliveryKey, at);
+          const deliveryKeys = Array.from({ length: bonus ? 4 : 1 }, () => randomUUID());
+          const results = await Promise.allSettled(deliveryKeys.map(cmd));
+          const fulfilled = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+          expect(fulfilled).toHaveLength(1);
+          const receipt = ShipperDeliverySchema.parse(fulfilled[0]);
+          expect(receipt.fareXu).toBe(nth <= 10 ? 60 : 30);
+          expect(receipt.dailyXpMilestone).toEqual(bonus ? { orders: nth, xp: bonus } : undefined);
+          expect(receipt.xpGained).toBe(moodXp(shipper.normal.xp, before.mood, before.level, energy.needs) + (bonus ?? 0));
+          const after = await db.player.findUniqueOrThrow({ where: { id: playerId } });
+          expect(after.currentXp - before.currentXp).toBe(BigInt(receipt.xpGained));
+        }
+      }
+    }, 30_000);
 
     it("khóa riêng hàng quán trong túi và trả đúng stack khi hủy", async () => {
       const key = randomUUID();

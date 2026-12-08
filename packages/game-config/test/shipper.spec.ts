@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   shipperClassForVehicle,
+  shipperDailyXpMilestone,
   shipperFarePct,
   shipperDemandAt,
   shipperFareAfterBonus,
@@ -36,7 +37,7 @@ describe("config Shipper", () => {
   });
 
   it("tính phí trên cước đã áp hệ số, bậc và giới hạn hạng Đạp", () => {
-    expect([15, 16, 30, 31].map((n) => shipperFarePct(SHIPPER_CONFIG, n))).toEqual([1, 0.5, 0.5, 0.1]);
+    expect([10, 11, 30, 31].map((n) => shipperFarePct(SHIPPER_CONFIG, n))).toEqual([1, 0.5, 0.5, 0.1]);
     const capped = shipperFareAfterBonus(55, 1.3, 60);
     expect(shipperFareAndFee(capped, 0.5, 0.1)).toEqual({ fareXu: 30, platformFeeXu: 3 });
     expect(shipperFareAndFee(shipperFareAfterBonus(100, 1.3, Infinity), 0.1, 0.1))
@@ -77,20 +78,35 @@ describe("config Shipper", () => {
 
   it("cước giảm dần theo thứ tự đơn trong ngày và hạng xe theo loại xe", () => {
     expect(shipperFarePct(SHIPPER_CONFIG, 1)).toBe(1);
-    expect(shipperFarePct(SHIPPER_CONFIG, 15)).toBe(1);
-    expect(shipperFarePct(SHIPPER_CONFIG, 16)).toBe(0.5);
+    expect(shipperFarePct(SHIPPER_CONFIG, 10)).toBe(1);
+    expect(shipperFarePct(SHIPPER_CONFIG, 11)).toBe(0.5);
     expect(shipperFarePct(SHIPPER_CONFIG, 30)).toBe(0.5);
     expect(shipperFarePct(SHIPPER_CONFIG, 31)).toBe(0.1);
     expect(shipperClassForVehicle(VEHICLES.bicycle!)).toBe("BIKE");
     expect(shipperClassForVehicle(VEHICLES.ebike!)).toBe("MOTO");
     expect(shipperClassForVehicle(VEHICLES.car!)).toBe("CAR");
     // Config cũ đã publish còn dailyLimit, chưa có fareTiers vẫn đọc được
-    const { fareTiers: _f, registrationFeeXu: _r, rankUpFeeXu: _u, gardenOrderShare: _g, energyPerOrder: _e, ...old } = SHIPPER_CONFIG;
+    const { fareTiers: _f, dailyXpMilestones: _m, registrationFeeXu: _r, rankUpFeeXu: _u, gardenOrderShare: _g, energyPerOrder: _e, ...old } = SHIPPER_CONFIG;
     expect(parseConfigPayload("shipper", { ...old, dailyLimit: 15 })).toMatchObject({
       fareTiers: SHIPPER_CONFIG.fareTiers,
+      dailyXpMilestones: SHIPPER_CONFIG.dailyXpMilestones,
       gardenOrderShare: SHIPPER_CONFIG.gardenOrderShare,
       energyPerOrder: SHIPPER_CONFIG.energyPerOrder,
     });
+  });
+
+  it("dùng chung cước theo mét và chỉ thưởng XP đúng số đơn ở từng mốc", () => {
+    for (const rule of Object.values(SHIPPER_CONFIG.rules)) {
+      expect(rule).toMatchObject({ baseXu: 100, xuPerMeter: 0.5 });
+    }
+    expect(SHIPPER_CONFIG.bikeOrders.maxFeeXu).toBe(60);
+    expect(SHIPPER_CONFIG.normal.xp).toBe(35);
+    expect(SHIPPER_CONFIG.vip.xp).toBe(70);
+    const bonuses = Array.from({ length: 22 }, (_, i) => shipperDailyXpMilestone(SHIPPER_CONFIG, i));
+    expect(bonuses.filter(Boolean)).toEqual([{ orders: 5, xp: 50 }, { orders: 10, xp: 100 }, { orders: 20, xp: 200 }]);
+    expect(ShipperSchema.safeParse({
+      ...SHIPPER_CONFIG, dailyXpMilestones: [{ orders: 5, xp: 50 }, { orders: 5, xp: 100 }],
+    }).success).toBe(false);
   });
 
   it("phân loại phương tiện bằng thuộc tính xe", () => {

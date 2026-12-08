@@ -68,6 +68,7 @@ import {
   shipperCareerTier,
   shipperWeekWindow,
   SHIPPER_QUALIFYING_STARS,
+  shipperDailyXpMilestone,
   shipperFarePct,
   shipperFareAndFee,
   shipperDemandAt,
@@ -97,7 +98,7 @@ import { assertGardenGoods, pickUpMerchantGoods } from "./shipper-cargo";
 import { randomInt } from "node:crypto";
 import { incidentOrderView, respondToShipperIncident, settleShipperNoShow, syncShipperIncident } from "./shipper-incident";
 import {
-  completedShipperOrdersToday, nextShipperFarePct, nextShipperOfferAt, settleShipperDeliveryLedger,
+  completedShipperOrdersToday, nextShipperOfferAt, settleShipperDeliveryLedger,
   shipperCalendar, shipperLockedFare, shipperTripCost,
 } from "./shipper-economy";
 import { grantShipperCareerTitles, personalizeShipperOffer, recordShipperRegularDelivery, shipperCareerView } from "./shipper-regular";
@@ -644,8 +645,10 @@ export class ShipperService {
                 order.firstTripReward,
               )
             : { xu: 0, xp: 0, reputation: 0 };
-          // Cước giảm dần theo số đơn đã giao trong ngày game (thay cho chặn cứng); thưởng chuyến đầu giữ nguyên
-          const farePct = offer.mission ? 1 : await nextShipperFarePct(tx, playerId, arrivedAt, cfg);
+          // Khóa người chơi giữ thứ tự đơn ổn định cho tới khi lưu biên nhận.
+          const orderNumber = offer.mission ? 0 : (await completedShipperOrdersToday(tx, playerId, arrivedAt)) + 1;
+          const farePct = shipperFarePct(cfg, orderNumber);
+          const dailyXpMilestone = shipperDailyXpMilestone(cfg, orderNumber);
           const fare = offer.rewardXu - offer.goodsXu;
           const { fareXu, platformFeeXu } = shipperFareAndFee(
             shipperLockedFare(fare, order.fareMultiplier, order.fareCapXu ?? Infinity),
@@ -666,6 +669,7 @@ export class ShipperService {
             playerId,
             offer.xp + bonus.xp + missionBonus.xp,
             energyCfg.needs,
+            ...(dailyXpMilestone ? [dailyXpMilestone.xp] : []),
           );
           await changeEnergy(tx, playerId, -cfg.energyPerOrder, energyCfg, arrivedAt, { allowPartialSpend: true });
           await tx.player.update({
@@ -694,6 +698,7 @@ export class ShipperService {
             fareXu, bonusXu, platformFeeXu,
             rewardXu: goodsXu + fareXu + bonusXu + rating.tipXu - platformFeeXu,
             xpGained,
+            ...(dailyXpMilestone && { dailyXpMilestone }),
             reputationGained,
             firstTrip,
             remainingGold: Number(wallet.gold),

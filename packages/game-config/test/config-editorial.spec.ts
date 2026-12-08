@@ -126,6 +126,7 @@ describe("Published config presentation", () => {
     config.shipper.bikeOrders.maxFeeXu = 25;
     config.shipper.normal.xp = 36;
     config.shipper.missionRewards.training = { xu: 40, xp: 21 };
+    config.shipper.dailyXpMilestones = [{ orders: 6, xp: 120 }];
     config.shipper.rules.FOOD = {
       ...config.shipper.rules.FOOD,
       xuPerMeter: 1.25,
@@ -136,7 +137,8 @@ describe("Published config presentation", () => {
     expect(markdown).toContain("123 Xu (Văn phòng Phường)");
     expect(markdown).toContain("Tối đa 25 Xu cước mỗi đơn");
     expect(markdown).toContain("XP nền mỗi đơn: M1–M2 36, M3–M4 21");
-    expect(markdown).toContain("| Đơn Đồ ăn | Từ Xe đạp trở lên · 1.25 Xu/m · tối thiểu 101 giây |");
+    expect(markdown).toContain("| Đơn Đồ ăn | Từ Xe đạp trở lên · 100 Xu + 1,25 Xu/m · tối thiểu 101 giây |");
+    expect(markdown).toContain("6 đơn: +120 XP. Mỗi mốc nhận một lần");
   });
 
   it("covers every ConfigDomain in GUIDE_DOMAIN_STATUS and Vietnamese patch notes", () => {

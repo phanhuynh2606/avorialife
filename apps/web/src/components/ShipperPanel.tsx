@@ -116,10 +116,11 @@ export function ShipperPanel({
       }
       const receipt = ShipperDeliverySchema.safeParse(result);
       if (receipt.success) {
-        const { rewardXu, xpGained, firstTrip } = receipt.data;
+        const { rewardXu, xpGained, firstTrip, dailyXpMilestone } = receipt.data;
         playSound("ship_done");
         if (receipt.data.stars !== undefined) setDelivery(receipt.data);
-        else onToast(
+        if (dailyXpMilestone) onToast(`Đạt mốc ${dailyXpMilestone.orders} đơn hôm nay · +${dailyXpMilestone.xp} XP`);
+        else if (receipt.data.stars === undefined) onToast(
           `${firstTrip ? "Hoàn thành chuyến đầu tiên" : "Đã giao đơn"} · +${formatXu(rewardXu)} Xu · +${xpGained} XP`,
         );
       }
@@ -232,9 +233,17 @@ export function ShipperPanel({
         board &&
         (board.unlocked || active) && (
           <div className="gpn-obar">
-            Hôm nay <b>{board.completedToday} đơn</b> · Cước đang nhận:{" "}
-            <b>{Math.round(board.farePct * 100)}%</b> · Làm mới lúc 00:00 giờ
-            Việt Nam
+            <span>
+              Hôm nay <b>{board.completedToday} đơn</b> · Cước đang nhận:{" "}
+              <b>{Math.round(board.farePct * 100)}%</b> · Làm mới lúc 00:00 giờ Việt Nam
+            </span>
+            {!!board.dailyXpMilestones?.length && (
+              <span>
+                Mốc hôm nay: {board.dailyXpMilestones.map(({ orders }) =>
+                  `${Math.min(board.completedToday, orders)}/${orders}`,
+                ).join(" · ")}
+              </span>
+            )}
           </div>
         )
       }

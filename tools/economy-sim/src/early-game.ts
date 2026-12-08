@@ -17,6 +17,71 @@ import { simulate } from "./simulation";
 const int = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 const one = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
+export function renderProgression() {
+  const targetLevel = 30;
+  const maxDays = 365;
+  const profiles = [
+    { base: PROFILES[1]!, name: "Thường", hours: [1, 2], starts: [8, 20] },
+    { base: PROFILES[2]!, name: "Cày", hours: [6, 8], starts: [6, 10, 15, 20] },
+  ];
+  const rows = profiles.flatMap(({ base, name, hours, starts }) =>
+    hours.flatMap((dailyHours) => {
+      const sessions = starts.map((hour) => ({
+        hour,
+        minutes: (60 * dailyHours) / starts.length,
+      }));
+      const { milestones } = simulate(
+        { ...base, name, sessions },
+        { earlyGame: true, showroom: false, targetLevel, maxDays },
+      );
+      return (
+        [
+          [1, 10],
+          [10, 18],
+          [18, 30],
+        ] as const
+      ).map(([from, to]) => {
+        const needed = Array.from({ length: to - from }, (_, index) =>
+          getRequiredXpForLevel(from + index),
+        ).reduce((a, b) => a + b, 0);
+        const start = milestones.get(from);
+        const end = milestones.get(to);
+        const prefix = `| ${name} | ${dailyHours} | ${from} → ${to} | ${int.format(needed)} |`;
+        if (!end) return `${prefix} — | — | Chưa đạt sau ${maxDays} ngày | — |`;
+        const animals = Object.values(CONFIG.livestock).flatMap((animal) =>
+          animal ? [animal.name] : [],
+        );
+        const sources = [
+          ["Cây trồng", ["Thu hoạch"]],
+          ["Vật nuôi", animals],
+          ["Bếp", ["Nấu ăn"]],
+          ["Làm thêm", ["Làm thêm"]],
+          ["Crab", ["Shipper Đạp"]],
+          ["Cốt truyện", ["Cốt truyện"]],
+        ] as const;
+        const diff = (key: string) =>
+          (end.xp[key] ?? 0) - (start?.xp[key] ?? 0);
+        const other = Object.keys(end.xp).filter(
+          (key) =>
+            !sources.some(([, keys]) => keys.some((source) => source === key)),
+        );
+        const breakdown = [...sources, ["Khác", other] as const]
+          .map(
+            ([label, keys]) =>
+              `${label} ${int.format(keys.reduce((sum, key) => sum + diff(key), 0))}`,
+          )
+          .join(" · ");
+        return `${prefix} ${one.format((end.activeMs - (start?.activeMs ?? 0)) / HOUR_MS)} | ${one.format((end.playedMs - (start?.playedMs ?? 0)) / HOUR_MS)} | ${one.format((end.elapsedMs - (start?.elapsedMs ?? 0)) / (24 * HOUR_MS))} | ${breakdown} |`;
+      });
+    }),
+  );
+  return [
+    "| Hồ sơ | Giờ/ngày | Chặng | XP yêu cầu | Giờ thao tác | Giờ trong phiên | Ngày lịch trôi qua | XP theo nguồn |",
+    "| --- | ---: | --- | ---: | ---: | ---: | ---: | --- |",
+    ...rows,
+  ].join("\n");
+}
+
 export function renderEarlyGame() {
   const runs = PROFILES.map((profile) => ({
     profile,
@@ -37,14 +102,20 @@ export function renderEarlyGame() {
     const start = milestones.get(CONFIG.shipper.unlockLevel);
     const hit = milestones.get(10);
     if (!start || !hit || hit.playedMs <= start.playedMs) return [];
-    const earned = (key: string) => (hit.earned[key] ?? 0) - (start.earned[key] ?? 0);
-    const spent = (key: string) => (hit.spent[key] ?? 0) - (start.spent[key] ?? 0);
-    const rate = (xu: number) => xu / ((hit.playedMs - start.playedMs) / HOUR_MS);
+    const earned = (key: string) =>
+      (hit.earned[key] ?? 0) - (start.earned[key] ?? 0);
+    const spent = (key: string) =>
+      (hit.spent[key] ?? 0) - (start.spent[key] ?? 0);
+    const rate = (xu: number) =>
+      xu / ((hit.playedMs - start.playedMs) / HOUR_MS);
     return [
       {
         name: profile.name,
         farm: rate(
-          earned("Nông sản") + earned("Đơn thường") + earned("Hoàn giá hàng Shipper") - spent("Hạt giống"),
+          earned("Nông sản") +
+            earned("Đơn thường") +
+            earned("Hoàn giá hàng Shipper") -
+            spent("Hạt giống"),
         ),
         cook: rate(earned("Món nấu")),
         fish: rate(earned("Câu cá") - spent("Mồi câu")),

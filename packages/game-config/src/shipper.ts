@@ -48,6 +48,10 @@ export function shipperFarePct(cfg: Pick<ShipperConfig, "fareTiers">, nth: numbe
   return [...cfg.fareTiers].reverse().find((t) => nth >= t.fromOrder)?.pct ?? 1;
 }
 
+export function shipperDailyXpMilestone(cfg: Pick<ShipperConfig, "dailyXpMilestones">, nth: number) {
+  return cfg.dailyXpMilestones.find(({ orders }) => orders === nth);
+}
+
 const { AGRI, FOOD, PASSENGER } = SHIPPER_KIND;
 const missionRoutes = new Map<ShipperKind, Readonly<{ pickupPoi: string; dropoffPoi: string; kind: ShipperKind; meters: number }>>();
 export function shipperMissionRoute(mission: number) {
@@ -73,7 +77,9 @@ const routeMeters = z
   .refine((r) => r.min < r.max, "min phải nhỏ hơn max");
 const BIKE_ORDERS = { routeMeters: { min: 80, max: 450 }, maxFeeXu: 60 };
 const ADVANCED_UNLOCK_LEVEL = 18;
-const FARE_TIERS = [{ fromOrder: 1, pct: 1 }, { fromOrder: 16, pct: 0.5 }, { fromOrder: 31, pct: 0.1 }];
+const FARE_TIERS = [{ fromOrder: 1, pct: 1 }, { fromOrder: 11, pct: 0.5 }, { fromOrder: 31, pct: 0.1 }];
+const DAILY_XP_MILESTONES = [{ orders: 5, xp: 50 }, { orders: 10, xp: 100 }, { orders: 20, xp: 200 }];
+const DISTANCE_FARE = { baseXu: 100, xuPerMeter: 0.5 };
 const PIN_WRONG_ATTEMPTS = 3;
 const ratio = z.number().min(0).max(1);
 const reviewLines = z.array(z.string().trim().min(1).max(240)).min(1).max(12);
@@ -97,7 +103,7 @@ const rule = z
   .object({
     minSeconds: positiveInt,
     xuPerMeter: z.number().positive().max(100),
-    baseXu: positiveInt.default(100),
+    baseXu: positiveInt.default(DISTANCE_FARE.baseXu),
     pickupPois: poiList.default([]),
   })
   .strict();
@@ -169,6 +175,9 @@ export const ShipperSchema = z
       .max(10)
       .refine((t) => t[0]!.fromOrder === 1 && t.every((x, i) => !i || x.fromOrder > t[i - 1]!.fromOrder), "fromOrder phải bắt đầu từ 1 và tăng dần")
       .default(FARE_TIERS),
+    dailyXpMilestones: z.array(z.object({ orders: positiveInt, xp: positiveInt }).strict()).max(10)
+      .refine((milestones) => milestones.every((m, i) => !i || m.orders > milestones[i - 1]!.orders), "Mốc số đơn phải tăng dần")
+      .default(DAILY_XP_MILESTONES),
     /** Phí giấy phép đăng ký nghề ở Văn phòng Phường. */
     registrationFeeXu: z.number().int().min(0).max(1_000_000).default(100),
     /** Phí nâng hạng hồ sơ sau khi có bằng lái. */
@@ -265,9 +274,9 @@ export const SHIPPER_CONFIG = ShipperSchema.parse({
   firstTrip: { xu: 200, xp: 50, reputation: 20 },
   rules: {
     // nông sản đón ở chợ/trạm thu mua/tiệm hạt giống, đồ ăn ở quán; khách đón ở bất kỳ điểm nào đã mở
-    [AGRI]: { minSeconds: 90, xuPerMeter: 0.6, minVehicleTier: BICYCLE, baseXu: 100, pickupPois: ["cho_troi", "tram_thu_mua", "tiem_hat_giong"] },
-    [FOOD]: { minSeconds: 90, xuPerMeter: 0.6, minVehicleTier: BICYCLE, baseXu: 140, pickupPois: ["quan_an_vat", "tra_da_ba_tu", "tiem_tien_loi"] },
-    [PASSENGER]: { minSeconds: 75, xuPerMeter: 1, minVehicleTier: MOTORBIKE, baseXu: 180, pickupPois: [] },
+    [AGRI]: { ...DISTANCE_FARE, minSeconds: 90, minVehicleTier: BICYCLE, pickupPois: ["cho_troi", "tram_thu_mua", "tiem_hat_giong"] },
+    [FOOD]: { ...DISTANCE_FARE, minSeconds: 90, minVehicleTier: BICYCLE, pickupPois: ["quan_an_vat", "tra_da_ba_tu", "tiem_tien_loi"] },
+    [PASSENGER]: { ...DISTANCE_FARE, minSeconds: 75, minVehicleTier: MOTORBIKE, pickupPois: [] },
   },
   routeMeters: { min: 300, max: 1500 },
   maintenanceNoPenalty: true,

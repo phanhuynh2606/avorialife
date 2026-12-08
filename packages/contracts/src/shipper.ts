@@ -219,6 +219,11 @@ export const ShipperWeeklyLeaderboardSchema = z.object({
 });
 export type ShipperWeeklyLeaderboard = z.infer<typeof ShipperWeeklyLeaderboardSchema>;
 
+const shipperDailyXpMilestoneSchema = z.object({
+  orders: z.number().int().positive(),
+  xp: z.number().int().positive(),
+});
+
 export const ShipperBoardSchema = z.object({
   career: z.object({
     completed: z.number().int().nonnegative(),
@@ -257,6 +262,7 @@ export const ShipperBoardSchema = z.object({
   /** Hệ số cước của đơn kế tiếp (cước giảm dần theo số đơn trong ngày). */
   farePct: z.number(),
   fareTiers: z.array(z.object({ fromOrder: z.number().int(), pct: z.number() })),
+  dailyXpMilestones: z.array(shipperDailyXpMilestoneSchema).optional(),
   /** Hồ sơ nghề: chưa đăng ký / chưa nhận đồ nghề / tạm nghỉ thì không nhận đơn. */
   registered: z.boolean(),
   gearIssued: z.boolean(),
@@ -291,6 +297,7 @@ export const ShipperDeliverySchema = z.object({
   orderId: z.string().uuid(),
   rewardXu: z.number().int(),
   xpGained: z.number().int(),
+  dailyXpMilestone: shipperDailyXpMilestoneSchema.optional(),
   reputationGained: z.number().int(),
   firstTrip: z.boolean(),
   remainingGold: z.number().int(),

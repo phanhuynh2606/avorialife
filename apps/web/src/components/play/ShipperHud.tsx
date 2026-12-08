@@ -177,7 +177,12 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   const practiceInstruction = practice && PRACTICE_INSTRUCTION[practice.step]?.replace("{seconds}", String(practice.holdSeconds));
   const { act, busy, error } = usePanelAction(card.onRefresh, onChanged, (result) => {
     const receipt = ShipperDeliverySchema.safeParse(result);
-    if (receipt.success) onToast(`Đã giao đơn · +${receipt.data.rewardXu.toLocaleString("vi-VN")} Xu · ${receipt.data.stars ?? 0} sao`);
+    if (receipt.success) {
+      const { rewardXu, stars, dailyXpMilestone } = receipt.data;
+      onToast(`Đã giao đơn · +${rewardXu.toLocaleString("vi-VN")} Xu · ${stars ?? 0} sao${dailyXpMilestone
+        ? ` · Mốc ${dailyXpMilestone.orders} đơn hôm nay +${dailyXpMilestone.xp} XP`
+        : ""}`);
+    }
     const incidentReceipt = ShipperIncidentReceiptSchema.safeParse(result);
     if (incidentReceipt.success) {
       const { compensationXu, retainedMeal } = incidentReceipt.data;

@@ -41,10 +41,10 @@ export async function lockPlayer(tx: Tx, playerId: string) {
  * Truyền `needs` thì Tâm trạng cao được thưởng thêm XP (28.6 mục 9b).
  * Dùng `withAnalyticsTransaction` ở caller để chỉ ghi lượt lên cấp sau khi commit.
  */
-export async function grantXp(tx: Tx, playerId: string, xp: number, needs?: NeedsConfig, guildBonus = 0) {
+export async function grantXp(tx: Tx, playerId: string, xp: number, needs?: NeedsConfig, flatBonus = 0) {
   const current = await lockPlayer(tx, playerId);
   if (needs) xp = moodXp(xp, current.mood, current.level, needs);
-  xp += guildBonus;
+  xp += flatBonus;
   const res = calculateXpGain(current.level, current.currentXp, xp);
   const player = await tx.player.update({
     where: { id: playerId },

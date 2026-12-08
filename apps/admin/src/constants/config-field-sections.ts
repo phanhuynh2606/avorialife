@@ -68,7 +68,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Tiền công, cước & thưởng",
       desc: "Giá tính bằng Xu, hệ số cước áp dụng theo số đơn hoàn thành trong ngày.",
-      keys: ["fareTiers", "platformFeePct", "energyPerOrder", "bikeOrders", "normal", "vip", "firstTrip", "missionRewards", "rules"],
+      keys: ["fareTiers", "dailyXpMilestones", "platformFeePct", "energyPerOrder", "bikeOrders", "normal", "vip", "firstTrip", "missionRewards", "rules"],
     },
     {
       label: "Lịch cước Crab",

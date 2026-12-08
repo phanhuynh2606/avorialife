@@ -46,6 +46,7 @@ export function shipperBoardView(
     completedToday,
     farePct: shipperFarePct(cfg, completedToday + 1),
     fareTiers: cfg.fareTiers,
+    dailyXpMilestones: cfg.dailyXpMilestones,
     registered: !!profile?.registeredAt,
     gearIssued: !!profile?.gearIssuedAt,
     practice: { step: profile?.tutorialStep ?? SHIPPER_PRACTICE_STEP.MOUNT, holdSeconds: cfg.arrivalHoldSeconds, maxSpeed: cfg.arrivalMaxSpeed },

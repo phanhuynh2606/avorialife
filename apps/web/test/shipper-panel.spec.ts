@@ -25,9 +25,10 @@ it("hiện đúng một nút dẫn đường ở cấp mở hạng dù chưa xon
     averageRating: null,
     vipMinRating: cfg.vipMinRating,
     rank: "NORMAL",
-    completedToday: 0,
+    completedToday: 7,
     farePct: 1,
     fareTiers: cfg.fareTiers,
+    dailyXpMilestones: cfg.dailyXpMilestones,
     registered: true,
     gearIssued: true,
     paused: false,
@@ -70,5 +71,6 @@ it("hiện đúng một nút dẫn đường ở cấp mở hạng dù chưa xon
 
   expect(html.match(/Dẫn đường tới Văn phòng Phường/g)).toHaveLength(1);
   expect(html).toContain("hoàn thành M1–M4 trước khi nâng hạng");
+  expect(html).toContain("5/5 · 7/10 · 7/20");
   expect(html).not.toMatch(/<button[^>]*>Nâng lên/);
 });
