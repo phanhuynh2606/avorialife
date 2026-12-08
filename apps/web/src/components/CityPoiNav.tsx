@@ -72,7 +72,9 @@ function useCityRoute(target: PoiDef | null, x: number, y: number, driving: bool
     if (previous?.target === target && previous.driving === driving && previous.parking === parking &&
         now - previous.time < REPATH_INTERVAL_MS &&
         (previous.route.length < 2 || closestRouteSegment(pos, previous.route).distanceSquared <= REPATH_DISTANCE ** 2)) return;
-    const route = findCityNavigationRoute(pos, parking ?? target.at, driving, parking ? undefined : target.code);
+    let route = parking ? findCityNavigationRoute(pos, parking, driving) : [];
+    // Điểm dừng nằm ngoài lưới đi được thì vẫn dẫn tới POI, còn hơn mất chỉ đường.
+    if (!route.length) route = findCityNavigationRoute(pos, target.at, driving, target.code);
     const next = { target, driving, parking, time: now, route: route.length ? route : EMPTY_ROUTE };
     last.current = next;
     setResult(next);
@@ -99,6 +101,7 @@ export function CityPoiNav({
   marks = {},
   shipperTarget,
   shipperDoorDropoff,
+  shipperStop,
   shipperParcelPoint,
 }: {
   bridge: GameBridge;
@@ -116,6 +119,8 @@ export function CityPoiNav({
   marks?: Record<string, string>;
   shipperTarget?: string | null;
   shipperDoorDropoff?: boolean;
+  /** Vòng xanh Crab phải dừng; dẫn đường tới đây thay vì cửa POI. */
+  shipperStop?: Point | null;
   shipperParcelPoint?: Point | null;
 }) {
   const [fullMode, setFullMode] = useState<MapMode>("all");
@@ -268,7 +273,12 @@ export function CityPoiNav({
 
   const gpsSound = useSetting("gpsSound");
   const lastGuidanceCue = useRef<string | undefined>(undefined);
-  const parking = pos.riding && shipperDoorDropoff && target?.code === shipperTarget ? target?.shipperDoor?.parking : undefined;
+  const stopX = shipperStop?.x;
+  const stopY = shipperStop?.y;
+  const stop = useMemo(() => stopX === undefined || stopY === undefined ? undefined : { x: stopX, y: stopY }, [stopX, stopY]);
+  const parking = target?.code === shipperTarget
+    ? stop ?? (pos.riding && shipperDoorDropoff ? target?.shipperDoor?.parking : undefined)
+    : undefined;
   const activeRoute = useCityRoute(inCity ? target : null, pos.x, pos.y, pos.riding, parking);
   const previewTarget = mapOpen && !selectedIsTarget && !pinnedSelection ? selected : null;
   const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);

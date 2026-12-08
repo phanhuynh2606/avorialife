@@ -459,6 +459,8 @@ export function Hud({
           </div>
         </div>
         {pinned}
+        {/* Thẻ thi bằng, gọi xe portal vào đây để xếp theo cột trái, không đè avatar hay nhiệm vụ. */}
+        <div id="city-status" />
       </section>
 
       {/* Trên giữa: dải mẹo */}

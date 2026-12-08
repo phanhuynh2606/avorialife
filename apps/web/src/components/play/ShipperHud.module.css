@@ -48,7 +48,25 @@
 }
 
 .leg strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-basis: 100%;
+}
+
+/* Mũi tên tam giác chỉ hướng điểm cần tới so với hướng đang nhìn. */
+.arrow {
+  flex: none;
+  width: 12px;
+  height: 14px;
+  background: #7ee08a;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+}
+
+.more {
+  margin-inline-start: auto;
+  font-weight: 600;
+  opacity: 0.75;
 }
 
 :global(.cm-hud) > .active {

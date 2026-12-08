@@ -35,7 +35,7 @@ import { getPlayLoadingState } from "../../lib/play-loading";
 import type { VisitFarmData } from "../../components/FriendsPanel";
 import { useShipper, useShipperOfferBadge } from "../../hooks/use-shipper";
 import { drivingExamVehicleBlock, useDrivingExam } from "../../hooks/use-driving-exam";
-import { DrivingExamHud, DrivingExamPanel, drivingExamOutcome } from "../../components/play/DrivingExam";
+import { CityStatusSlot, DrivingExamHud, DrivingExamPanel, drivingExamOutcome } from "../../components/play/DrivingExam";
 import drivingExamStyles from "../../components/play/DrivingExam.module.css";
 import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
 import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
@@ -768,20 +768,19 @@ export default function PlayPage() {
           marks={mapMarks}
           shipperTarget={shipper.target}
           shipperDoorDropoff={shipper.doorDropoff}
+          shipperStop={shipper.arrival}
           shipperParcelPoint={shipper.parcelPoint}
         />
       )}
       {place === "city" && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
         <>
-          {roadExam && (
-            <div className={`${drivingExamStyles.cityStatus} ${drivingExamStyles.examStatus}`}>
-              <DrivingExamHud attempt={roadExam} exam={drivingExam} inGround={inDrivingGround}
-                onEnter={() => enterInterior(DRIVING_GROUND.code)} onAbandon={abandonDrivingExam} />
-            </div>
+          {(roadExam || npcRide) && (
+            <CityStatusSlot>
+              {roadExam && <DrivingExamHud attempt={roadExam} exam={drivingExam} inGround={inDrivingGround}
+                onEnter={() => enterInterior(DRIVING_GROUND.code)} onAbandon={abandonDrivingExam} />}
+              {npcRide && <NpcRideStatus key={npcRide.id} ride={npcRide} client={realtimeRef.current} />}
+            </CityStatusSlot>
           )}
-          {npcRide && <div className={drivingExamStyles.cityStatus}>
-            <NpcRideStatus key={npcRide.id} ride={npcRide} client={realtimeRef.current} />
-          </div>}
           {!interior && !npcRide && (
             <div className={drivingExamStyles.cityStatus}>
               <ShipperHud

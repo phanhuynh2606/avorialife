@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   DRIVING_EXAM_ACTION,
   DRIVING_EXAM_PHASE,
@@ -238,6 +239,15 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
       )}
     </Sheet>
   );
+}
+
+/** Đặt các thẻ trạng thái ngoài phố vào cột trái HUD (#city-status); HUD chưa có thì nổi tạm ở góc trái. */
+export function CityStatusSlot({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("city-status")), []);
+  return slot
+    ? createPortal(<div className={styles.slot}>{children}</div>, slot)
+    : <div className={styles.cityStatus}>{children}</div>;
 }
 
 interface DrivingExamHudProps {

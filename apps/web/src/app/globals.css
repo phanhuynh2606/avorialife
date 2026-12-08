@@ -5113,7 +5113,9 @@ html[data-hc="true"] .gpn-detail-txt div {
 .ph-inline-body .lg-seg button,
 .ph-map-app .ph-map-filters button {
   min-width: 0;
-  padding: 3px 5px;
+  /* Vùng chạm tối thiểu 44px trên điện thoại cảm ứng. */
+  min-height: 44px;
+  padding: 6px 5px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -5560,7 +5562,8 @@ html[data-hc="true"] .gpn-detail-txt div {
 }
 .ph-map-back,
 .ph-map-exp {
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 4px;
   border: 0;
   background: transparent;

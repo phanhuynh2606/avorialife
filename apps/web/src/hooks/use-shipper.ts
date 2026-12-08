@@ -281,5 +281,5 @@ export function useShipper({
     ? order.parcelStops?.dropoff : order?.parcelStops?.pickup;
   const doorDropoff = !!order?.handoffEnabled && !order.parcelStops && order.pickedUp && !order.incident?.waypoint &&
     order.kind !== SHIPPER_KIND.PASSENGER && !order.carOrder && order.status !== SHIPPER_STATUS.RETURNING;
-  return { board, clockOffset, error, refresh, target, doorDropoff, arrivalKey, parcelPoint };
+  return { board, clockOffset, error, refresh, target, doorDropoff, arrival, arrivalKey, parcelPoint };
 }

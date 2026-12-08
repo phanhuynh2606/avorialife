@@ -256,8 +256,13 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
     }, Math.max(0, readyAt - card.clockOffset - shipperClockNow()) + 500);
     return () => { clearTimeout(timer); clearInterval(retry); };
   }, [card.clockOffset, readyAt, readyOrderId]);
+  const legTarget = arrival ?? doorPoint;
+  // Cùng quy ước với mũi tên CityPoiNav: 0° là thẳng phía trước mặt người chơi.
+  const legArrow = legTarget && position
+    ? (Math.atan2(legTarget.x - position.x, -(legTarget.y - position.y)) + position.heading) * 180 / Math.PI
+    : undefined;
   const leg = active && <ShipperLeg active={active} distance={arrival ? distance : door ? doorDistance : 0}
-    clockOffset={card.clockOffset} onOpen={onOpen} />;
+    arrow={legArrow} clockOffset={card.clockOffset} onOpen={onOpen} />;
   const hud = (receiving || active || practiceInstruction) && (
     <aside className={`${styles.hud} ${active ? styles.active : ""}`} aria-label="Trạng thái Shipper" data-shipper-hud>
       {!legSlot && leg}
@@ -290,9 +295,10 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   </>;
 }
 
-function ShipperLeg({ active, distance, clockOffset, onOpen }: {
+function ShipperLeg({ active, distance, arrow, clockOffset, onOpen }: {
   active: ShipperActive;
   distance: number | undefined;
+  arrow: number | undefined;
   clockOffset: number;
   onOpen: () => void;
 }) {
@@ -307,7 +313,11 @@ function ShipperLeg({ active, distance, clockOffset, onOpen }: {
       : active.pickedUp ? "Giao hàng" : "Lấy hàng";
   return (
     <button className={`${styles.status} ${styles.leg}`} type="button" onClick={onOpen} data-shipper-leg>
-      <strong>{stage}</strong>
+      <strong>
+        {arrow !== undefined && <i className={styles.arrow} style={{ transform: `rotate(${arrow}deg)` }} aria-hidden />}
+        {stage}
+        <small className={styles.more}>Chi tiết ›</small>
+      </strong>
       <span>{distance === undefined ? "Đang đo" : `Còn ${formatDistance(distance)}`}</span>
       <span className="num">{seconds ? `Hạn ${formatShipperClock(seconds)}` : "Đã hết hạn"}</span>
     </button>

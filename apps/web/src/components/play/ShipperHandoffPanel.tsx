@@ -33,6 +33,8 @@ export function ShipperHandoffPanel({
   const [remindHelmet, setRemindHelmet] = useState(false);
   const remaining = Math.max(0, (handoff.readyAt ?? 0) - (now + clockOffset));
   useEffect(() => {
+    // Bảng làm mới đổi clockOffset giữa chừng; cập nhật giờ ngay để không kẹt ở số cũ khi đã quá hạn.
+    setNow(shipperClockNow());
     if (!handoff.readyAt || handoff.readyAt <= shipperClockNow() + clockOffset) return;
     const timer = setInterval(() => {
       const current = shipperClockNow();

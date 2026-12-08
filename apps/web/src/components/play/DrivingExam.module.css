@@ -31,22 +31,17 @@
   position: static;
 }
 
-.examStatus {
-  inset-inline: 0;
-  justify-content: center;
-  inset-block-start: max(152px, calc(env(safe-area-inset-top) + 144px));
+/* Trong cột trái HUD: xếp chồng theo dòng chảy, cột trái tự chừa chỗ cho bản đồ bên phải. */
+.slot {
+  display: grid;
+  gap: 6px;
+  max-width: 300px;
+  pointer-events: auto;
 }
 
-@media (max-width: 520px) {
-  .examStatus {
-    inset-inline-start: max(12px, env(safe-area-inset-left));
-    inset-inline-end: 70px;
-    justify-content: start;
-  }
-
-  .hud {
-    width: min(300px, calc(100vw - 82px));
-  }
+.slot > aside {
+  position: static;
+  width: auto;
 }
 
 .head {

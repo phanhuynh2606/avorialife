@@ -188,6 +188,20 @@
 }
 
 @media (width <= 700px) and (orientation: portrait) {
+  /* Khung thoại tân thủ chừa cột nút bên phải (2 × 60px), để nút Điện thoại vẫn bấm được. */
+  .tut-wrap {
+    left: max(8px, env(safe-area-inset-left));
+    right: calc(var(--safe-right) + 136px);
+    width: auto;
+    transform: none;
+    /* tut-in dịch -50% theo kiểu căn giữa, sẽ làm khung giật sang trái khi đã neo hai mép. */
+    animation: none;
+  }
+  .tut-npc {
+    flex-basis: 52px;
+    height: 76px;
+    margin: -18px 0 -4px -4px;
+  }
   /* Chừa vùng nút tính năng bên dưới bản đồ khi Crab hiện thẻ dài. */
   .hd2-outdoors ~ .cm-hud:has(> [data-shipper-hud]) {
     max-height: max(144px, calc(100dvh - var(--cm-top) - var(--safe-bottom) - 332px));
