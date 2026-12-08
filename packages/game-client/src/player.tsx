@@ -637,7 +637,7 @@ export function PlayerController({
     else if (mount) bicycle.toggle(ridingRef.current, true);
     const { transition, brakeKeys, started, blocked } = bicycle.advance(pos, oldYaw, ridingRef.current, rideV.current);
     if (blocked) bridge?.emit({ type: "notice", message: "Hai bên xe bị chắn, hãy đỗ chỗ thoáng hơn" });
-    if (started && transition) bridge?.emit({ type: "vehicleTransition", transition: { vehicle: transition.vehicle, mount: transition.mount, pose: { x: transition.bike.x, y: transition.bike.z, yaw: vehicleYawDelta(0, transition.bike.yaw) } } });
+    if (started && transition) bridge?.emit({ type: "vehicleTransition", transition: { vehicle: transition.vehicle, mount: transition.mount, side: transition.side, pose: { x: transition.bike.x, y: transition.bike.z, yaw: vehicleYawDelta(0, transition.bike.yaw) } } });
     if (started) setOneShot(null);
     doorTime.current = started ? 0 : doorTime.current + dt;
     const exitSide = transition?.side ?? 1;
