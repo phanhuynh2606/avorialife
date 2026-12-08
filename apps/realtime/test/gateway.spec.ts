@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import jwt from "jsonwebtoken";
 import { io as connect, type Socket } from "socket.io-client";
 import { PET_REACTION_EVENT, REALTIME_PROTOCOL_VERSION, RealtimeEvents,
-  type PlayerMarriageEvent, type PlayerMovedEvent, type RealtimeMarriage, type RealtimePlayerState, type ZoneSnapshotEvent,
+  type PlayerMarriageEvent, type PlayerMovedEvent, type RealtimeMarriage, type RealtimePlayerState, type VehicleTransitionEvent, type ZoneSnapshotEvent,
 } from "@avoria/contracts";
 import {
   findCityVault,
@@ -123,6 +123,7 @@ beforeAll(async () => {
           await delayedBikeLookup.gate;
         }
         if (id === "jeep-by-lake") return { kind: "jeep", fuelM: 8 };
+        if (id === "ride-actor") return { kind: "bicycle", fuelM: 0 };
         return id === "car-at-post" || id === "si1" ? { kind: "car", fuelM: 100 } : null;
       },
       burn: async () => undefined,
@@ -178,6 +179,66 @@ const move = (s: Socket, x: number, y: number, riding?: boolean, vehicleYaw?: nu
   });
 
 describe("Zone Gateway (task 21)", () => {
+  it("broadcasts a vehicle transition only from its owner and only to nearby observers", async () => {
+    for (const id of ["ride-actor", "ride-observer"])
+      saved.set(id, SPAWN_POINT);
+    saved.set("ride-far", { zoneId: "z1_xom_cho", x: 200, y: 185 });
+    const actor = client({ token: token("ride-actor") });
+    const observer = client({ token: token("ride-observer") });
+    const far = client({ token: token("ride-far") });
+    const event = RealtimeEvents.VEHICLE_TRANSITION;
+    const seen = vi.fn();
+    const seenFar = vi.fn();
+    const seenSelf = vi.fn();
+    observer.on(event, seen);
+    far.on(event, seenFar);
+    actor.on(event, seenSelf);
+    await join(observer);
+    await join(far);
+    const pose = { x: SPAWN_POINT.x, y: SPAWN_POINT.y, yaw: 0 };
+    const mount = { vehicle: "bicycle", mount: true, pose };
+    const nextPosition = () => once<PlayerMovedEvent>(observer, RealtimeEvents.PLAYER_MOVED);
+    actor.emit(event, mount);
+    await join(actor);
+    for (const invalid of [
+      { ...mount, pose: { ...pose, yaw: 9 } },
+      { ...mount, vehicle: "car" },
+      { ...mount, mount: false },
+      { ...mount, pose: { ...pose, x: pose.x + 20 } },
+    ]) {
+      const moved = nextPosition();
+      actor.emit(event, invalid);
+      move(actor, pose.x, pose.y, false);
+      expect(await moved).toMatchObject({ riding: false });
+      expect(seen).not.toHaveBeenCalled();
+    }
+
+    const started = once<VehicleTransitionEvent>(observer, event);
+    actor.emit(event, { ...mount, playerId: "spoofed" });
+    actor.emit(event, mount);
+    expect(await started).toEqual({ ...mount, playerId: "ride-actor" });
+    const moved = nextPosition();
+    move(actor, pose.x, pose.y, true);
+    expect(await moved).toMatchObject({ riding: true });
+    const dismount = { ...mount, mount: false };
+    actor.emit(event, dismount);
+    const stillRiding = nextPosition();
+    move(actor, pose.x, pose.y, true);
+    expect(await stillRiding).toMatchObject({ riding: true });
+    expect(seen).toHaveBeenCalledTimes(1);
+
+    await sleep(750);
+    const ending = once<VehicleTransitionEvent>(observer, event);
+    actor.emit(event, dismount);
+    expect(await ending).toEqual({ ...dismount, playerId: "ride-actor" });
+    const walking = nextPosition();
+    move(actor, pose.x, pose.y, false);
+    expect(await walking).toMatchObject({ riding: false });
+    expect(seen).toHaveBeenCalledTimes(2);
+    expect(seenFar).not.toHaveBeenCalled();
+    expect(seenSelf).not.toHaveBeenCalled();
+  });
+
   it("vào bãi thi A1 ngay sau khi xuống xe, đổi xe và lên lại trước bản tin Redis", async () => {
     const playerId = "exam-switch";
     const { at, zoneId } = LICENSE_CENTER_POI;

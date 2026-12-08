@@ -295,6 +295,7 @@ export function useCity(input: Input) {
         cb.current.onToast(`Chúc mừng ${event.nameA} và ${event.nameB} vừa kết hôn tại Công viên!`);
       },
       onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
+      onVehicleTransition: (transition) => bridge.send({ type: "remoteVehicleTransition", transition }),
       onRideDriver: (driver) => bridge.send({ type: "npcRideDriver", driver }),
       onRide: (ride) => {
         const inTrip = ride.phase === RIDE_PHASE.PICKUP || ride.phase === RIDE_PHASE.RIDING;
@@ -358,7 +359,11 @@ export function useCity(input: Input) {
       },
     });
     realtimeRef.current = rt;
+    const offBridge = bridge.onEvent((event) => {
+      if (event.type === "vehicleTransition") rt.vehicleTransition(event.transition);
+    });
     return () => {
+      offBridge();
       rt.dispose();
       realtimeRef.current = null;
       setJobState(null);

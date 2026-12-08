@@ -17,6 +17,7 @@ export const RealtimeEvents = {
   ZONE_SNAPSHOT: "zone:snapshot",
   PLAYER_MOVE: "player:move",
   PLAYER_MOVED: "player:moved",
+  VEHICLE_TRANSITION: "vehicle:transition",
   PLAYER_MARRIAGE: "player:marriage",
   MARRIAGE_CELEBRATION: "marriage:celebration",
   PLAYER_SPAWN: "player:spawn",

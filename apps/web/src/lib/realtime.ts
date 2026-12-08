@@ -30,6 +30,8 @@ import {
   type RideState,
   type TableView,
   type VehicleFuelEvent,
+  type VehicleTransitionEvent,
+  type VehicleTransitionIntent,
   type ZoneJoinIntent,
   type ZoneSnapshotEvent,
 } from "@avoria/contracts";
@@ -57,6 +59,7 @@ export interface RealtimeHandlers {
   onPlayerEmote?: (e: PlayerEmoteEvent) => void;
   onPetReaction?: (e: PetReactionEvent) => void;
   onVehicleFuel?: (e: VehicleFuelEvent) => void;
+  onVehicleTransition?: (e: VehicleTransitionEvent) => void;
   onMinigameState?: (t: TableView) => void;
   onMinigameInvite?: (invite: MinigameInvite | null) => void;
   onShipperShiftEnd?: () => void;
@@ -217,6 +220,9 @@ export function createRealtimeClient(
   });
   socket.on(RealtimeEvents.PLAYER_SPAWN, handlers.onSpawn);
   socket.on(RealtimeEvents.PLAYER_MOVED, handlers.onMoved);
+  socket.on(RealtimeEvents.VEHICLE_TRANSITION, (event: VehicleTransitionEvent) => {
+    if (!awaitingSnapshot) handlers.onVehicleTransition?.(event);
+  });
   socket.on(RealtimeEvents.PLAYER_DESPAWN, handlers.onDespawn);
   socket.on(RealtimeEvents.PLAYER_MARRIAGE, (event: PlayerMarriageEvent) => handlers.onMarriage?.(event));
   socket.on(RealtimeEvents.MARRIAGE_CELEBRATION, (event: MarriageCelebration) => handlers.onMarriageCelebration?.(event));
@@ -314,6 +320,9 @@ export function createRealtimeClient(
     },
     leaveInterior: () => {
       if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_LEAVE);
+    },
+    vehicleTransition: (transition: VehicleTransitionIntent) => {
+      if (socket.connected && !awaitingSnapshot) socket.emit(RealtimeEvents.VEHICLE_TRANSITION, transition);
     },
     move: (x: number, y: number, riding?: boolean, vehicleYaw?: number, vault?: true) => {
       if (!socket.connected || awaitingSnapshot) return;

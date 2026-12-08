@@ -1,7 +1,7 @@
 import type { BarnType, DrivingCourse, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
-import type { CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary } from "@avoria/contracts";
+import type { CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary, VehicleTransitionEvent, VehicleTransitionIntent } from "@avoria/contracts";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
@@ -128,6 +128,7 @@ export type GameCommand =
   // Người chơi khác trong zone: snapshot thay cả danh sách, spawn/moved/despawn cập nhật từng người
   | { type: "remotes"; players: RemotePlayerView[]; selfMarriage?: RealtimeMarriage }
   | { type: "remoteMoved"; player: RemotePlayerView }
+  | { type: "remoteVehicleTransition"; transition: VehicleTransitionEvent }
   | { type: "remoteMarriage"; playerId: string; marriage: RealtimeMarriage | null }
   | { type: "remoteDespawn"; playerId: string }
   // Bong bóng chat & emote trên đầu nhân vật (Task 54 + Task 23)
@@ -233,6 +234,7 @@ export type GameEvent =
   | { type: "returnFarm" }
   // Trong showroom bước ra cửa: HUD báo server ra lại phố
   | { type: "leaveInterior" }
+  | { type: "vehicleTransition"; transition: VehicleTransitionIntent }
   // Ngoài phố: vị trí mình (toạ độ bản đồ) + hướng camera (rad, 0 = nhìn về -y) ~7 lần/giây khi đang đi
   | {
       type: "cityMove";

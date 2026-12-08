@@ -2,7 +2,9 @@ import {
   MOVEMENT_CORRECTION_REASON,
   PlayerMoveIntentSchema,
   RealtimeEvents,
+  VehicleTransitionIntentSchema,
   type MovementCorrectionEvent,
+  type VehicleTransitionEvent,
 } from "@avoria/contracts";
 import { validatePlayerMovement, type Position } from "@avoria/domain";
 import {
@@ -21,9 +23,13 @@ import {
 import type { ChatStore } from "../chat-store";
 import type { ShipperRuntime } from "../shipper/runtime";
 import type { GameSocket, SocketData } from "../socket-auth";
+import { nearbyRooms } from "./area-of-interest";
 
 // Quỹ thời gian đủ nuốt mạng giật vài gói, không đủ để tích dồn dịch chuyển xa.
 const MOVE_CREDIT_MAX_S = 0.5;
+const VEHICLE_TRANSITION_INTERVAL_MS = 750;
+// Khi lên xe, tâm xe lệch khỏi vị trí đứng cạnh cửa đã được server xác nhận.
+const VEHICLE_TRANSITION_RANGE_M = 2.5;
 
 export function registerMovement(
   socket: GameSocket,
@@ -263,15 +269,62 @@ export function registerMovement(
 
     await publishPosition(prevPos, target, now, lifecycle);
   };
-  socket.on(RealtimeEvents.PLAYER_MOVE, (data: unknown) => {
+  const enqueue = (operation: () => void | Promise<void>) => {
     const lifecycle = socket.data.lifecycle;
     latestMove = latestMove
       .then(async () => {
-        if (isCurrent(socket, lifecycle)) await movePlayer(data);
+        if (isCurrent(socket, lifecycle)) await operation();
       })
       .catch((error) =>
         console.error("[Realtime] Không xác nhận được di chuyển:", error),
       );
+    return latestMove;
+  };
+  socket.on(RealtimeEvents.PLAYER_MOVE, (data: unknown) =>
+    enqueue(() => movePlayer(data)),
+  );
+
+  let nextTransitionAt = 0;
+  let transitionPending = false;
+  socket.on(RealtimeEvents.VEHICLE_TRANSITION, (data: unknown) => {
+    const receivedAt = Date.now();
+    if (
+      transitionPending ||
+      receivedAt < nextTransitionAt ||
+      !socket.data.zoneId
+    )
+      return;
+    const parsed = VehicleTransitionIntentSchema.safeParse(data);
+    if (!parsed.success) return;
+    transitionPending = true;
+    void enqueue(() => {
+      const d = socket.data;
+      const { vehicle, mount, pose } = parsed.data;
+      const now = Date.now();
+      if (
+        !d.zoneId ||
+        !d.pos ||
+        d.interior ||
+        deps.blocked() ||
+        now - receivedAt >= VEHICLE_TRANSITION_INTERVAL_MS ||
+        vehicle !== d.vehicle ||
+        mount === !!d.riding ||
+        (mount && now < d.chargeUntil) ||
+        Math.hypot(pose.x - d.pos.x, pose.y - d.pos.y) >
+          VEHICLE_TRANSITION_RANGE_M
+      )
+        return;
+
+      nextTransitionAt = now + VEHICLE_TRANSITION_INTERVAL_MS;
+      socket
+        .to(nearbyRooms(d.zoneId, d.pos))
+        .emit(RealtimeEvents.VEHICLE_TRANSITION, {
+          ...parsed.data,
+          playerId: d.playerId,
+        } satisfies VehicleTransitionEvent);
+    }).then(() => {
+      transitionPending = false;
+    });
   });
 
   return () => latestMove;

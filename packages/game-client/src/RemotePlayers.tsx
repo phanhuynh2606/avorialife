@@ -6,7 +6,7 @@ import { useDispose } from "./hooks/use-dispose";
 import { useContactShadow } from "./ContactShadows";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PresetAvatar } from "./avatar/PresetAvatar";
-import { SIT_CLIP } from "./avatar/constants";
+import { BICYCLE_CLIP, CAR_CLIP, SIT_CLIP } from "./avatar/constants";
 import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -16,14 +16,14 @@ const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset
 import type { GameBridge, RemotePlayerView } from "./bridge";
 import { namePlate } from "./npcs";
 import { usePlayerPos } from "./hooks/use-player-pos";
-import { VehicleMesh, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
+import { CAR_CLIP_STAND, driverDoorAngle, driverSeatBlend, VehicleMesh, vehicleDriverDoor, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
 import { RiderRig } from "./rider-rig";
 import { ShipperCargoBox } from "./ShipperGear";
 
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
 import { hallSeatOf } from "./interior/hall-seats";
-import type { RealtimeMarriage } from "@avoria/contracts";
+import type { RealtimeMarriage, VehicleTransitionEvent } from "@avoria/contracts";
 import { MarriageHearts } from "./MarriageHearts";
 import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
 
@@ -31,8 +31,20 @@ import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
 const NEAR_R = 90;
 // xa quá ngần này (dịch chuyển, đổi zone, mất gói lâu) thì đặt thẳng tới chỗ mới thay vì trượt dài
 const TELEPORT = 6;
+const VEHICLE_TRANSITION_TIMEOUT_MS = 2_500;
+const CAR_CLIP_Y = 0.03;
 
 type Remote = RemotePlayerView & { pos: THREE.Vector3; motionSpeed: number; vehicleSpeed: number; updatedAt: number };
+type RemoteTransition = VehicleTransitionEvent & { startedAt: number; seconds: number; finished: boolean };
+
+export function isRemoteVehicleTransitionActive(
+  transition: Pick<RemoteTransition, "mount" | "startedAt" | "finished"> | null,
+  riding: boolean,
+  now: number,
+) {
+  return !!transition && now - transition.startedAt < VEHICLE_TRANSITION_TIMEOUT_MS &&
+    (!transition.finished || transition.mount !== riding);
+}
 
 function stepPos(pos: THREE.Vector3, r: Remote, dt: number) {
   const dx = r.x - pos.x,
@@ -75,6 +87,8 @@ const RemoteAvatar = memo(function RemoteAvatar({
   bridge: GameBridge;
 }) {
   const group = useRef<THREE.Group>(null);
+  const avatarGroup = useRef<THREE.Group>(null);
+  const doorAngle = useRef(0);
   const speedRef = useRef(0);
   const idleSteer = useRef(0);
   const showRider = useRef(false);
@@ -82,15 +96,33 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [moving, setMoving] = useState(false);
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
+  const [transition, setTransition] = useState<RemoteTransition | null>(null);
   const [npcPassenger, setNpcPassenger] = useState(r.npcRideYaw !== undefined);
   const [shipperOnDuty, setShipperOnDuty] = useState(!!r.shipperOnDuty);
   const [shipperCargoBoxSkin, setShipperCargoBoxSkin] = useState(r.shipperCargoBoxSkin);
   const shipperStyle = SHIPPER_TIER_STYLES[(r.shipperCareerTier ?? 0) - 1];
-  useContactShadow(group, riding ? vehicleKindOf(r.vehicle ?? "bicycle") : undefined);
+  const remoteCode = transition?.vehicle ?? r.vehicle ?? "bicycle";
+  const vehicleKind = vehicleKindOf(remoteCode);
+  const carDoor = transition ? vehicleDriverDoor(remoteCode) : null;
+  const showVehicle = riding || !!transition;
+  const remoteSeat = riding && !transition ? vehicleRiderSeat(remoteCode) : null;
+  const avatarY = npcPassenger ? NPC_RIDE_SEAT.y : remoteSeat?.y ?? 0;
+  const avatarZ = npcPassenger ? NPC_RIDE_SEAT.z : remoteSeat?.z ?? 0;
+  useContactShadow(group, showVehicle ? vehicleKind : undefined);
   const [seated, setSeated] = useState(false);
   // "Ngồi" cạnh ghế đá: ngồi tới khi server báo người đó rời chỗ đứng (biểu cảm chỉ sống 3 giây)
   const bench = useRef<{ seat: BenchSeat; x: number; y: number } | null>(null);
   const [onBench, setOnBench] = useState(false);
+  const playerId = r.playerId;
+  useEffect(() => bridge.onCommand((command) => {
+    if (command.type === "remotes" || (command.type === "remoteDespawn" && command.playerId === playerId)) {
+      setTransition(null);
+    } else if (command.type === "remoteVehicleTransition" && command.transition.playerId === playerId) {
+      const event = command.transition;
+      if (vehicleKindOf(event.vehicle) === "car" && !vehicleDriverDoor(event.vehicle)) return;
+      setTransition({ ...event, startedAt: performance.now(), seconds: 0, finished: false });
+    }
+  }), [bridge, playerId]);
   useEffect(() => {
     if (emote !== "sit" || r.riding) return;
     const seat = nearestBenchSeat(r.x, r.y);
@@ -124,6 +156,34 @@ const RemoteAvatar = memo(function RemoteAvatar({
     if (pet.id !== r.petId || pet.species !== r.petSpecies || pet.name !== r.petName || pet.scale !== r.petScale || pet.bestie !== r.petBestie || pet.accessory !== r.petAccessory) {
       setPet({ id: r.petId, species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie, accessory: r.petAccessory });
     }
+    if (!!r.riding !== riding) setRiding(!!r.riding);
+    if (transition) {
+      const { mount, pose } = transition;
+      if (isRemoteVehicleTransitionActive(transition, !!r.riding, performance.now()) &&
+          r.npcRideYaw === undefined && Math.hypot(r.x - pose.x, r.y - pose.y) <= TELEPORT) {
+        g.position.set(pose.x, citySurfaceHeight(pose.x, pose.y) + 0.008, pose.y);
+        g.rotation.y = pose.yaw;
+        r.pos.copy(g.position);
+        speedRef.current = 0;
+        transition.seconds += dt;
+        if (carDoor) {
+          const blend = driverSeatBlend(mount, transition.seconds);
+          const [seatX, seatY, seatZ] = carDoor.seatShift ?? [0, 0, 0];
+          avatarGroup.current?.position.set(
+            THREE.MathUtils.lerp(carDoor.stand[0] - CAR_CLIP_STAND[0], seatX, blend),
+            CAR_CLIP_Y + seatY * blend,
+            THREE.MathUtils.lerp(carDoor.stand[1] - CAR_CLIP_STAND[1], seatZ, blend),
+          );
+          doorAngle.current = driverDoorAngle(mount, transition.seconds, carDoor);
+        } else avatarGroup.current?.position.set(0, 0, 0);
+        return;
+      }
+      // Kết thúc ở vị trí server đã xác nhận, sau khi clip tự dịch nhân vật khỏi gốc xe.
+      if (transition.finished && mount === !!r.riding) g.position.set(r.x, 0, r.y);
+      setTransition(null);
+    }
+    doorAngle.current = 0;
+    avatarGroup.current?.position.set(remoteSeat?.x ?? 0, avatarY, avatarZ);
     // ngồi bàn Cung Giải Trí: đặt vào ghế, quay vào bàn (presence vẫn là chỗ đứng trước bàn)
     if (bench.current && Math.hypot(r.x - bench.current.x, r.y - bench.current.y) > 0.1) {
       bench.current = null;
@@ -147,14 +207,13 @@ const RemoteAvatar = memo(function RemoteAvatar({
     if (go !== moving) setMoving(go);
     const run = !r.riding && r.motionSpeed > WORLD_CONFIG.walkSpeed;
     if (run !== running) setRunning(run);
-    if (!!r.riding !== riding) setRiding(!!r.riding);
     if ((r.npcRideYaw !== undefined) !== npcPassenger) setNpcPassenger(!npcPassenger);
   });
-  const remoteCode = r.vehicle ?? "bicycle";
-  const vehicleKind = vehicleKindOf(remoteCode);
-  const remoteSeat = riding ? vehicleRiderSeat(remoteCode) : null;
   const wetBike = rain && riding && vehicleKind !== "car";
-  const coat = wetBike ? vehicleKind : rain && !riding && !seated ? "walk" : undefined;
+  const coat = transition ? undefined : wetBike ? vehicleKind : rain && !riding && !seated ? "walk" : undefined;
+  const transitionClip = transition && (carDoor
+    ? transition.mount ? CAR_CLIP.ENTER : CAR_CLIP.EXIT
+    : transition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT);
   return (
     <>
       {pet.species && <PetCompanion owner={group} species={pet.species} name={pet.name} scale={pet.scale} bestie={pet.bestie} ownerName={r.username} accessory={pet.accessory}
@@ -172,9 +231,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
       onPointerOut={() => (document.body.style.cursor = "")}
     >
       <group
-        position-x={remoteSeat?.x ?? 0}
-        position-y={npcPassenger ? NPC_RIDE_SEAT.y : remoteSeat?.y ?? 0}
-        position-z={npcPassenger ? NPC_RIDE_SEAT.z : remoteSeat?.z ?? 0}
+        ref={avatarGroup}
         visible={remoteSeat ? remoteSeat.visible : true}
       >
         <Suspense fallback={null}>
@@ -182,17 +239,20 @@ const RemoteAvatar = memo(function RemoteAvatar({
           <PresetAvatar
             preset={r.look?.preset}
             colors={r.look?.colors ?? DEFAULT_COLORS}
-            clip={npcPassenger ? SIT_CLIP : onBench && !riding ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
+            clip={transitionClip || (npcPassenger ? SIT_CLIP : onBench && !riding ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle")}
+            nonce={transition?.startedAt}
+            onFinished={transition ? () => { transition.finished = true; } : undefined}
             raincoat={coat}
             shipperOnDuty={shipperOnDuty}
             shipperCareerTier={r.shipperCareerTier}
           />
           {/* cùng chỗ ngồi + IK tay lái như người lái của mình, để máy nào nhìn cũng một dáng */}
-          {riding && <RiderRig hide={showRider} steer={idleSteer} speed={speedRef} vehicle={remoteCode} />}
+          {showVehicle && <RiderRig hide={showRider} steer={idleSteer} speed={speedRef} vehicle={carDoor && transition?.mount ? null : remoteCode}
+            bicycleTransition={!!transition} keepDoorWristClear={carDoor?.keepWristClear} />}
         </Suspense>
       </group>
-      {riding && <VehicleMesh kind={remoteCode} speedRef={speedRef} rain={rain} night={night} />}
-      {riding && shipperOnDuty && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} careerTier={r.shipperCareerTier} />}
+      {showVehicle && <VehicleMesh kind={remoteCode} speedRef={speedRef} doorRef={doorAngle} rain={rain} night={night} />}
+      {showVehicle && shipperOnDuty && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} careerTier={r.shipperCareerTier} />}
       <primitive object={plate} position={[0, 1.95, 0]} />
       {marriage && spousePosition && <MarriageHearts ringCode={marriage.ringCode} inRange={() => {
         const spouse = spousePosition();

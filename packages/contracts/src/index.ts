@@ -558,6 +558,21 @@ export const InteriorEnterIntentSchema = z.object({
   room: z.number().int().min(1).max(999).optional(),
 });
 
+const VehicleKindSchema = z.string().regex(/^[a-z0-9_]{1,32}$/);
+export const VehicleTransitionIntentSchema = z.object({
+  vehicle: VehicleKindSchema,
+  mount: z.boolean(),
+  pose: z.object({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    yaw: z.number().min(-Math.PI).max(Math.PI),
+  }),
+});
+export type VehicleTransitionIntent = z.infer<typeof VehicleTransitionIntentSchema>;
+export interface VehicleTransitionEvent extends VehicleTransitionIntent {
+  playerId: string;
+}
+
 export const PlayerMoveIntentSchema = z.object({
   targetX: z.number().finite(),
   targetY: z.number().finite(),
@@ -746,7 +761,6 @@ export type DecorPlaceRequest = z.infer<typeof DecorPlaceRequestSchema>;
 export const DecorRemoveRequestSchema = z.object({ id: z.string().uuid() });
 
 // kind = mã mẫu xe (VEHICLES trong game-config); server kiểm mã có thật
-const VehicleKindSchema = z.string().regex(/^[a-z0-9_]{1,32}$/);
 export const VehicleBuyRequestSchema = z.object({ kind: VehicleKindSchema, currency: z.enum(["GOLD", "GEMS"]).default("GOLD") });
 export type VehicleBuyRequest = z.infer<typeof VehicleBuyRequestSchema>;
 // null = cất xe, đi bộ
