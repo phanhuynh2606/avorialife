@@ -17,7 +17,7 @@ const isSkinned = (o: THREE.Object3D | undefined): o is THREE.SkinnedMesh =>
 
 export function Raincoat({ avatar, fit }: RaincoatProps) {
   // Service worker cache-first: phân biệt áo mới với GLB cũ ở cùng đường dẫn.
-  const { scene } = useGLTF(`${RAINCOATS_MODEL}?v=2`);
+  const { scene } = useGLTF(`${RAINCOATS_MODEL}?v=3`);
   const templateName = fit === "walk" ? "RaincoatWalk" : "RaincoatRide";
   const mesh = useMemo(() => {
     const source = scene.getObjectByName(templateName);
