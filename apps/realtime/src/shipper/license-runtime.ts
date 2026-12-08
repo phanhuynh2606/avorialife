@@ -9,7 +9,9 @@ import {
 import {
   DRIVING_LICENSE,
   DRIVING_LEGACY,
-  DRIVING_YARDS,
+  DRIVING_FORMER_B,
+  DRIVING_FORMER_B_RETURN,
+  drivingCourseYard,
   DRIVING_STATIONS,
   drivingCoursePrecinct,
   atDrivingStation,
@@ -80,6 +82,7 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
         return "Sa hình chưa sẵn sàng. Mở Trung tâm sát hạch để bỏ thi nếu không thể tiếp tục";
       const [spawn, next] = snapshot.data.course.checkpoints;
       const precinct = drivingCoursePrecinct(spawn!);
+      const yard = drivingCourseYard(spawn!, snapshot.data.course.layout);
       if (
         destination === DRIVING_LEGACY.code &&
         (precinct || attempt.phase !== DrivingExamPhase.SAFETY)
@@ -87,7 +90,7 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
         return null;
       if (
         precinct &&
-        (destination !== DRIVING_YARDS[precinct].code ||
+        (destination !== yard?.code ||
           attempt.license !== precinct ||
           attempt.phase !== DrivingExamPhase.SAFETY)
       )
@@ -106,15 +109,18 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
         return expected === SHIPPER_CLASS.MOTO
           ? "Xuống xe, chọn và lên xe máy hoặc xe điện để thi A1"
           : "Xuống xe, chọn và lên ô tô để thi bằng B";
-      if (precinct)
+      if (precinct && yard)
         return {
           attemptId: attempt.id,
           vehicle,
-          spawn: DRIVING_YARDS[precinct].spawn,
+          spawn: yard.spawn,
           yaw: Math.PI,
           riding: false,
           pickup: DRIVING_STATIONS[precinct].pickup,
-          return: DRIVING_STATIONS[precinct].return,
+          return:
+            yard.code === DRIVING_FORMER_B.code
+              ? DRIVING_FORMER_B_RETURN
+              : DRIVING_STATIONS[precinct].return,
         };
       if (!riding || attempt.phase !== DrivingExamPhase.SAFETY)
         return "Hãy hoàn thành lý thuyết và lên xe đúng hạng bằng trước khi vào bãi";

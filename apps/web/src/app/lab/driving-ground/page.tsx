@@ -39,7 +39,10 @@ export default function DrivingGroundLab() {
   const view = query.get("view") ?? "overview";
   const previewDoor = query.has("door");
   const lobby =
-    view === "reception" || view === "gate" || view === "lobby-driver";
+    view === "reception" ||
+    view === "gate" ||
+    view === "lobby-driver" ||
+    view === "theory";
   const switchRoom = () => {
     if (fade) return;
     const next = new URLSearchParams(query);
@@ -138,15 +141,23 @@ function Preview({ course, checkpoint, view, lowDetail }: PreviewProps) {
     const length = Math.hypot(dx, dz);
     const fx = dx / length;
     const fz = dz / length;
+    camera.fov = view === "theory" ? 62 : 48;
+    camera.updateProjectionMatrix();
     if (view === "gate") {
-      camera.position.set(162, 4.6, 158);
-      camera.lookAt(154, 1.8, 128);
+      camera.position.set(162, 2.7, 149.5);
+      camera.lookAt(162, 2.25, 129);
     } else if (view === "reception") {
-      camera.position.set(164.5, 79, 125.01);
-      camera.lookAt(164.5, 0, 125);
+      camera.position.set(162, 59, 125.51);
+      camera.lookAt(162, 0, 125.5);
     } else if (view === "lobby-driver") {
-      camera.position.set(162, 1.65, 133.5);
-      camera.lookAt(158, 1.65, 120);
+      camera.position.set(161.5, 1.65, 131.2);
+      camera.lookAt(156.8, 1.55, 124);
+    } else if (view === "theory") {
+      camera.position.set(153, 1.65, 125.25);
+      camera.lookAt(153, 1.72, 118.7);
+    } else if (view === "stage" && !next && course.stages?.length === 11) {
+      camera.position.set(182, 31, 114);
+      camera.lookAt(195, 0, 93);
     } else if (view === "stage") {
       camera.position.set(
         point.x - 10 * fx - 9 * fz,
@@ -190,7 +201,10 @@ function Preview({ course, checkpoint, view, lowDetail }: PreviewProps) {
         : "WebGL2";
   }, 1);
   const code =
-    view === "gate" || view === "reception" || view === "lobby-driver"
+    view === "gate" ||
+    view === "reception" ||
+    view === "lobby-driver" ||
+    view === "theory"
       ? DRIVING_GROUND.code
       : DRIVING_YARDS[course.stages?.length === 4 ? "A1" : "B"].code;
   return (
@@ -199,6 +213,7 @@ function Preview({ course, checkpoint, view, lowDetail }: PreviewProps) {
       code={code}
       bridge={bridge}
       lowDetail={lowDetail}
+      cutaway={view === "reception"}
     />
   );
 }

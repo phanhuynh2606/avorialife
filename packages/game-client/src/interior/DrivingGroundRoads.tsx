@@ -7,9 +7,11 @@ import {
   type BufferGeometry,
 } from "three/webgpu";
 import {
-  DRIVING_GROUND,
+  DRIVING_B_ROADS,
+  DRIVING_B_EXIT_ROAD,
+  DRIVING_FORMER_B_RETURN,
+  DRIVING_PRECINCTS,
   DRIVING_STAGE,
-  DRIVING_LOBBY_EXIT,
   DRIVING_STATIONS,
   DRIVING_YARDS,
   type DrivingLicense,
@@ -24,6 +26,7 @@ interface DrivingGroundRoadsProps {
   lowDetail: boolean;
   lobby?: boolean;
   yard?: DrivingLicense;
+  revised?: boolean;
 }
 
 export function DrivingGroundRoads({
@@ -31,9 +34,17 @@ export function DrivingGroundRoads({
   lowDetail,
   lobby,
   yard,
+  revised,
 }: DrivingGroundRoadsProps) {
   const geometry = useMemo(() => {
+    if (yard === "A1" && revised) {
+      const { x, y, w, h } = DRIVING_PRECINCTS.A1;
+      return new PlaneGeometry(w - 3.6, h - 3.6)
+        .rotateX(-Math.PI / 2)
+        .translate(x + w / 2, 0, y + h / 2);
+    }
     const signal =
+      !revised &&
       yard === "B" &&
       courses[0]?.stages?.find(({ kind }) => kind === DRIVING_STAGE.SIGNAL);
     const intersection = signal && courses[0]?.checkpoints[signal.at];
@@ -56,8 +67,11 @@ export function DrivingGroundRoads({
             },
           ]
         : []),
-      ...(lobby
-        ? [{ points: [DRIVING_GROUND.door, DRIVING_LOBBY_EXIT], radius: 3.5 }]
+      ...(yard === "B" && revised
+        ? DRIVING_B_ROADS.map((points) => ({
+            points: points.map(([x, y]) => ({ x, y })),
+            radius: 3.55,
+          }))
         : []),
       ...(yard
         ? [
@@ -72,7 +86,13 @@ export function DrivingGroundRoads({
             {
               points: [
                 courses[0]!.checkpoints.at(-1)!,
-                DRIVING_STATIONS[yard].return,
+                ...(yard === "B" && revised
+                  ? DRIVING_B_EXIT_ROAD.slice(1).map(([x, y]) => ({ x, y }))
+                  : [
+                      yard === "B"
+                        ? DRIVING_FORMER_B_RETURN
+                        : DRIVING_STATIONS[yard].return,
+                    ]),
               ],
               radius: 3.1,
             },
@@ -98,9 +118,9 @@ export function DrivingGroundRoads({
     surfaces.forEach((surface) => surface.dispose());
     surfaceUV(merged);
     return merged;
-  }, [courses, lobby, yard]);
+  }, [courses, lobby, yard, revised]);
   const maps = useMemo(() => {
-    if (lowDetail) return null;
+    if (lowDetail || lobby || yard === "A1") return null;
     const textures = surfaceTextures("asphalt");
     const pixels = textures.map.image.data;
     if (pixels instanceof Uint8Array) {
@@ -110,7 +130,7 @@ export function DrivingGroundRoads({
       }
     }
     return textures;
-  }, [lowDetail]);
+  }, [lowDetail, lobby, yard]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
   useEffect(
     () => () => {
@@ -123,7 +143,15 @@ export function DrivingGroundRoads({
       <mesh geometry={geometry}>
         <meshStandardMaterial
           {...maps}
-          color={maps ? "#f2f2f2" : "#666a6c"}
+          color={
+            lobby
+              ? "#b8ac90"
+              : yard === "A1" && revised
+                ? "#c5c2b3"
+                : maps
+                  ? "#d2d4d2"
+                  : "#666a6c"
+          }
           roughness={0.94}
         />
       </mesh>

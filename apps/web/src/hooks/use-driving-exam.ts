@@ -19,7 +19,9 @@ import {
   DRIVING_GROUND,
   DRIVING_LOBBY_EXIT,
   DRIVING_STATIONS,
-  DRIVING_YARDS,
+  drivingCourseYard,
+  DRIVING_FORMER_B,
+  DRIVING_FORMER_B_RETURN,
   isDrivingInterior,
   drivingCoursePrecinct,
   atDrivingStation,
@@ -156,6 +158,7 @@ export function useDrivingExam(
   const shownCourse = course ?? (inGround ? completed?.course : undefined);
   const first = shownCourse?.checkpoints[0];
   const precinct = first && drivingCoursePrecinct(first);
+  const yardCode = first && drivingCourseYard(first, shownCourse?.layout)?.code;
   const theoryStation =
     active?.license === DRIVING_LICENSE.B
       ? DRIVING_STATIONS.B.theory
@@ -183,7 +186,11 @@ export function useDrivingExam(
     setStations(EMPTY_STATIONS);
     if (!inGround) return;
     const zone = precinct && DRIVING_STATIONS[precinct];
-    const yard = precinct && interior === DRIVING_YARDS[precinct].code;
+    const yard = yardCode && interior === yardCode;
+    const returnStation =
+      yardCode === DRIVING_FORMER_B.code
+        ? DRIVING_FORMER_B_RETURN
+        : zone && zone.return;
     return bridge.onEvent((event) => {
       if (event.type !== "cityMove") return;
       const next = {
@@ -201,7 +208,11 @@ export function useDrivingExam(
             r: shownCourse.checkpointRadiusM,
           })
         ),
-        return: !!(yard && zone && atDrivingStation(event, zone.return)),
+        return: !!(
+          yard &&
+          returnStation &&
+          atDrivingStation(event, returnStation)
+        ),
         riding: !!event.riding,
       };
       setStations((old) =>
@@ -225,6 +236,7 @@ export function useDrivingExam(
     precinct,
     shownCourse,
     theoryStation,
+    yardCode,
   ]);
 
   useEffect(() => {
@@ -332,6 +344,7 @@ export function useDrivingExam(
     run,
     completed,
     precinct,
+    yardCode,
     stations,
     ride,
     lobby,

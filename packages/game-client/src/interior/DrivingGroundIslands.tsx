@@ -4,6 +4,7 @@ import { Shape, ShapeGeometry } from "three/webgpu";
 import {
   DRIVING_A1_ISLANDS,
   DRIVING_B_ISLANDS,
+  DRIVING_FORMER_B_ISLANDS,
   type Point,
 } from "@avoria/game-config";
 import {
@@ -13,34 +14,45 @@ import {
 
 interface DrivingGroundIslandsProps {
   showFigureEight: boolean;
+  formerB?: boolean;
 }
 
 export function DrivingGroundIslands({
   showFigureEight,
+  formerB,
 }: DrivingGroundIslandsProps) {
   const { grass, curb } = useMemo(() => {
     const curb: DrivingGroundPart[] = [];
-    const islands = showFigureEight ? DRIVING_A1_ISLANDS : DRIVING_B_ISLANDS;
-    const surfaces = islands.map(({ x, y, w, h, radius }) => {
-      const outline: Point[] = [];
-      const corners = [
-        [x + w - radius, y + h - radius],
-        [x + radius, y + h - radius],
-        [x + radius, y + radius],
-        [x + w - radius, y + radius],
-      ] as const;
-      corners.forEach(([cx, cy], i) => {
-        for (let step = 0; step <= 5; step++) {
-          const theta = ((i + step / 5) * Math.PI) / 2;
-          const p = {
-            x: cx + radius * Math.cos(theta),
-            y: cy + radius * Math.sin(theta),
-          };
-          const prev = outline.at(-1);
-          if (!prev || Math.hypot(prev.x - p.x, prev.y - p.y) > 0.01)
-            outline.push(p);
-        }
-      });
+    const rounded = showFigureEight
+      ? DRIVING_A1_ISLANDS
+      : DRIVING_FORMER_B_ISLANDS;
+    const outlines: readonly Point[][] =
+      !showFigureEight && !formerB
+        ? DRIVING_B_ISLANDS.map((island) => island.map(([x, y]) => ({ x, y })))
+        : rounded.map(({ x, y, w, h, radius }) => {
+            const outline: Point[] = [];
+            const corners = [
+              [x + w - radius, y + h - radius],
+              [x + radius, y + h - radius],
+              [x + radius, y + radius],
+              [x + w - radius, y + radius],
+            ] as const;
+            corners.forEach(([cx, cy], i) => {
+              const steps = showFigureEight ? 24 : 5;
+              for (let step = 0; step <= steps; step++) {
+                const theta = ((i + step / steps) * Math.PI) / 2;
+                const p = {
+                  x: cx + radius * Math.cos(theta),
+                  y: cy + radius * Math.sin(theta),
+                };
+                const prev = outline.at(-1);
+                if (!prev || Math.hypot(prev.x - p.x, prev.y - p.y) > 0.01)
+                  outline.push(p);
+              }
+            });
+            return outline;
+          });
+    const surfaces = outlines.map((outline) => {
       const shape = new Shape();
       let stripe = 0;
       outline.forEach((from, i) => {
@@ -70,7 +82,7 @@ export function DrivingGroundIslands({
     const grass = mergeGeometries(surfaces);
     surfaces.forEach((surface) => surface.dispose());
     return { grass, curb };
-  }, [showFigureEight]);
+  }, [showFigureEight, formerB]);
   useEffect(() => () => grass.dispose(), [grass]);
   return (
     <>

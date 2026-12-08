@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { DRIVING_GROUND, DRIVING_YARDS, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { PHONE_APP } from "../../components/PhonePanel";
@@ -372,7 +372,8 @@ export default function PlayPage() {
     if (event.type === "returnFarm") { leaveCity(); return; }
     if (event.type === "leaveInterior") {
       closeModals();
-      const yard = interior && Object.values(DRIVING_YARDS).find((room) => room.code === interior);
+      const room = interior ? INTERIORS[interior] : undefined;
+      const yard = room?.kind === DRIVING_GROUND.kind && room.yard;
       if (yard) enterInterior(DRIVING_GROUND.code);
       else leaveInterior();
       return;
@@ -785,7 +786,7 @@ export default function PlayPage() {
               )}
               {roadExam && <DrivingExamHud attempt={roadExam} exam={drivingExam} inGround={inDrivingGround}
                 onEnter={() => enterInterior(DRIVING_GROUND.code)}
-                onYard={() => { if (drivingExam.precinct) enterInterior(DRIVING_YARDS[drivingExam.precinct].code); }}
+                onYard={() => { if (drivingExam.yardCode) enterInterior(drivingExam.yardCode); }}
                 onAbandon={abandonDrivingExam} onTheory={() => setDrivingExamOpen(true)} />}
               {npcRide && <NpcRideStatus key={npcRide.id} ride={npcRide} client={realtimeRef.current} />}
             </CityStatusSlot>

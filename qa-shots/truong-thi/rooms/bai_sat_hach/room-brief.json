@@ -32,7 +32,7 @@
   },
   "artifacts": {
     "floorPlan": "../../sau-sanh.png",
-    "driverCamera": "../../sanh-goc-nguoi-choi.png",
+    "driverCamera": "../../phong-ly-thuyet-goc-nguoi-choi.png",
     "visualTarget": "../../doi-chieu-sanh.jpg"
   }
 }

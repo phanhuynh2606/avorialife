@@ -17,6 +17,11 @@ import {
   DRIVING_B_RAMP,
   drivingRampHeight,
   DRIVING_GROUND,
+  DRIVING_B_EXIT_ROAD,
+  DRIVING_CHECK_IN,
+  DRIVING_LOBBY_EXIT,
+  DRIVING_STATIONS,
+  DRIVING_FORMER_B,
   DRIVING_YARDS,
   interiorWalkable,
   findCityNavigationRoute,
@@ -254,6 +259,55 @@ describe("config trung tâm sát hạch", () => {
       expect(drivingGroundWalkable({ x: 0.5, y: 0.5 }, vehicle)).toBe(false);
     },
   );
+
+  it("đi qua cửa chính, hành lang và cửa sân nhưng không đi xuyên tường sảnh", () => {
+    const { code, arrival } = DRIVING_GROUND;
+    for (let y = arrival.y; y >= DRIVING_LOBBY_EXIT.y; y -= 0.25)
+      expect(interiorWalkable(code, { x: arrival.x, y })).toBe(true);
+    expect(interiorWalkable(code, DRIVING_CHECK_IN)).toBe(true);
+    expect(interiorWalkable(code, DRIVING_STATIONS.A1.theory)).toBe(true);
+    expect(interiorWalkable(code, DRIVING_STATIONS.B.theory)).toBe(true);
+    expect(interiorWalkable(code, { x: 145, y: 122 })).toBe(false);
+  });
+
+  it("sân B mới dùng ngã tư ở giữa và giữ collision sân B trước cho lượt cũ", () => {
+    expect(
+      drivingGroundWalkable({ x: 218, y: 56 }, "car", DRIVING_YARDS.B.code),
+    ).toBe(true);
+    expect(
+      drivingGroundWalkable({ x: 195, y: 35 }, "car", DRIVING_YARDS.B.code),
+    ).toBe(false);
+    expect(
+      drivingGroundWalkable({ x: 195, y: 35 }, "car", DRIVING_FORMER_B.code),
+    ).toBe(true);
+    const parking = DRIVING_STATIONS.B.return;
+    const finish =
+      DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses.B.checkpoints.at(-1)!;
+    expect(DRIVING_B_EXIT_ROAD[0]).toEqual([finish.x, finish.y]);
+    const start =
+      DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses.B.checkpoints[0]!;
+    const beforeStart = DRIVING_B_EXIT_ROAD.at(-2)!;
+    expect(beforeStart[0]).toBeLessThan(start.x);
+    expect(beforeStart[1]).toBeLessThan(start.y);
+    expect(parking.x + parking.r).toBeLessThan(
+      DRIVING_STATIONS.B.pickup.x - DRIVING_STATIONS.B.pickup.r,
+    );
+    for (const [[x, y], [tx, ty]] of DRIVING_B_EXIT_ROAD.slice(1).map(
+      (point, i) => [DRIVING_B_EXIT_ROAD[i]!, point] as const,
+    )) {
+      for (let t = 0; t <= 1; t += 0.05)
+        expect(
+          drivingGroundWalkable(
+            { x: x + (tx - x) * t, y: y + (ty - y) * t },
+            "car",
+            DRIVING_YARDS.B.code,
+          ),
+        ).toBe(true);
+    }
+    expect(interiorWalkable(DRIVING_YARDS.B.code, { x: 184, y: 104.5 })).toBe(
+      true,
+    );
+  });
 
   it("từ chối tuyến Published có làn chạy qua bồn cây dù các cọc nằm ngoài", () => {
     const { shipper } = DEFAULT_GAMEPLAY_CONFIG;

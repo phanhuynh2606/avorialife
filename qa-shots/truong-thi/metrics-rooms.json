@@ -1,140 +1,146 @@
 {
   "sau-sanh": {
     "query": "view=reception",
-    "draws": "42",
-    "triangles": "52587",
+    "draws": "16",
+    "triangles": "84879",
     "backend": "WebGL2"
   },
   "sau-cong": {
     "query": "view=gate",
-    "draws": "17",
-    "triangles": "14987",
+    "draws": "20",
+    "triangles": "84927",
     "backend": "WebGL2"
   },
   "sanh-goc-nguoi-choi": {
     "query": "view=lobby-driver",
-    "draws": "13",
-    "triangles": "12327",
+    "draws": "18",
+    "triangles": "83987",
+    "backend": "WebGL2"
+  },
+  "phong-ly-thuyet-goc-nguoi-choi": {
+    "query": "view=theory",
+    "draws": "17",
+    "triangles": "83907",
     "backend": "WebGL2"
   },
   "sau-a1-mat-bang": {
     "query": "view=course&license=A1",
-    "draws": "22",
-    "triangles": "24751",
+    "draws": "21",
+    "triangles": "58998",
     "backend": "WebGL2"
   },
   "sau-b-mat-bang": {
     "query": "view=course&license=B",
     "draws": "45",
-    "triangles": "35961",
+    "triangles": "87516",
     "backend": "WebGL2"
   },
   "lai-a1": {
     "query": "view=driver&license=A1",
-    "draws": "17",
-    "triangles": "23563",
+    "draws": "16",
+    "triangles": "57810",
     "backend": "WebGL2"
   },
   "lai-b": {
     "query": "view=driver&license=B",
-    "draws": "22",
-    "triangles": "33909",
+    "draws": "19",
+    "triangles": "82784",
     "backend": "WebGL2"
   },
   "sau-do-hoa-thap": {
     "query": "view=course&license=B&low=1",
     "draws": "43",
-    "triangles": "27529",
+    "triangles": "29096",
     "backend": "WebGL2"
   },
   "a1-bai-1": {
     "query": "view=stage&license=A1&stage=1",
     "draws": "19",
-    "triangles": "23787",
+    "triangles": "58894",
     "backend": "WebGL2"
   },
   "a1-bai-2": {
     "query": "view=stage&license=A1&stage=2",
-    "draws": "17",
-    "triangles": "23563",
+    "draws": "15",
+    "triangles": "57730",
     "backend": "WebGL2"
   },
   "a1-bai-3": {
     "query": "view=stage&license=A1&stage=3",
-    "draws": "21",
-    "triangles": "24671",
+    "draws": "20",
+    "triangles": "58918",
     "backend": "WebGL2"
   },
   "a1-bai-4": {
     "query": "view=stage&license=A1&stage=4",
-    "draws": "19",
-    "triangles": "23667",
+    "draws": "17",
+    "triangles": "57834",
     "backend": "WebGL2"
   },
   "b-bai-1": {
     "query": "view=stage&license=B&stage=1",
-    "draws": "25",
-    "triangles": "31441",
+    "draws": "24",
+    "triangles": "70480",
     "backend": "WebGL2"
   },
   "b-bai-2": {
     "query": "view=stage&license=B&stage=2",
-    "draws": "26",
-    "triangles": "33273",
+    "draws": "21",
+    "triangles": "74712",
     "backend": "WebGL2"
   },
   "b-bai-3": {
     "query": "view=stage&license=B&stage=3",
-    "draws": "17",
-    "triangles": "32793",
+    "draws": "15",
+    "triangles": "75644",
     "backend": "WebGL2"
   },
   "b-bai-4": {
     "query": "view=stage&license=B&stage=4",
-    "draws": "21",
-    "triangles": "33633",
+    "draws": "15",
+    "triangles": "82920",
     "backend": "WebGL2"
   },
   "b-bai-5": {
     "query": "view=stage&license=B&stage=5",
     "draws": "36",
-    "triangles": "34541",
+    "triangles": "86096",
     "backend": "WebGL2"
   },
   "b-bai-6": {
     "query": "view=stage&license=B&stage=6",
-    "draws": "16",
-    "triangles": "34221",
+    "draws": "17",
+    "triangles": "85860",
     "backend": "WebGL2"
   },
   "b-bai-7": {
     "query": "view=stage&license=B&stage=7",
     "draws": "16",
-    "triangles": "34221",
+    "triangles": "85776",
     "backend": "WebGL2"
   },
   "b-bai-8": {
     "query": "view=stage&license=B&stage=8",
-    "draws": "24",
-    "triangles": "33561",
+    "draws": "18",
+    "triangles": "80888",
     "backend": "WebGL2"
   },
   "b-bai-9": {
     "query": "view=stage&license=B&stage=9",
-    "draws": "25",
-    "triangles": "33725",
+    "draws": "16",
+    "triangles": "78540",
     "backend": "WebGL2"
   },
   "b-bai-10": {
     "query": "view=stage&license=B&stage=10",
-    "draws": "24",
-    "triangles": "32517",
+    "draws": "20",
+    "triangles": "86104",
     "backend": "WebGL2"
   },
   "b-bai-11": {
     "query": "view=stage&license=B&stage=11",
-    "draws": "22",
-    "triangles": "34653",
+    "draws": "24",
+    "triangles": "76788",
     "backend": "WebGL2"
   }
 }

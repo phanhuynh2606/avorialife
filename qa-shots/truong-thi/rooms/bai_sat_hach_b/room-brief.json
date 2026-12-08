@@ -1,6 +1,6 @@
 {
   "schema": "game-room.room-brief.v1",
-  "roomId": "bai_sat_hach_b",
+  "roomId": "bai_sat_hach_b_v2",
   "family": "gameplay-room",
   "purpose": "Sân thực hành B",
   "boundsMeters": [

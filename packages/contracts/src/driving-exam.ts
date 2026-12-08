@@ -62,6 +62,7 @@ export const DrivingExamViewSchema = z.object({
     checkpoints: z.array(point),
     checkpointRadiusM: z.number(),
     laneRadiusM: z.number(),
+    layout: z.number().int().positive().optional(),
     stages: z
       .array(z.object({ kind: z.string(), at: z.number().int().nonnegative() }))
       .optional(),

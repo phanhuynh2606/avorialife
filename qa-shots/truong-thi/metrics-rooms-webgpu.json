@@ -1,20 +1,20 @@
 {
   "sanh": {
     "query": "view=reception&gpu=1",
-    "draws": "42",
-    "triangles": "52587",
+    "draws": "16",
+    "triangles": "84879",
     "backend": "WebGPU"
   },
   "a1": {
     "query": "view=course&license=A1&gpu=1",
-    "draws": "22",
-    "triangles": "24751",
+    "draws": "21",
+    "triangles": "58998",
     "backend": "WebGPU"
   },
   "b": {
     "query": "view=course&license=B&gpu=1",
     "draws": "45",
-    "triangles": "35961",
+    "triangles": "87516",
     "backend": "WebGPU"
   }
 }

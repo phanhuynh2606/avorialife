@@ -3,7 +3,10 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
     version: "2026.12.09",
     date: "09/12/2026",
-    items: ["Thi bằng lái tại sảnh check-in, phòng lý thuyết và sân riêng cho xe máy A1 hoặc ô tô B."],
+    items: [
+      "Trung tâm Hoa Sữa có phòng thi với bàn máy tính, sân A1 với vòng số 8 và vạch cản xen kẽ, cùng sân B với vành đai, ngã tư đèn tín hiệu và nhánh trả xe riêng sau đích.",
+      "Thi bằng lái tại sảnh check-in, phòng lý thuyết và sân riêng cho xe máy A1 hoặc ô tô B.",
+    ],
   },
   {
     version: "2026.12.08",

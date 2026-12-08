@@ -6,6 +6,14 @@ import { DRIVING_GROUND_ASSETS } from "@avoria/assets-manifest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   DRIVING_B_RAMP,
+  DRIVING_B_ROADS,
+  DRIVING_B_EXIT_ROAD,
+  DRIVING_A1_ISLANDS,
+  DRIVING_A1_PAINT,
+  drivingA1Barriers,
+  DRIVING_COURSE_LAYOUT,
+  DRIVING_FORMER_B_COURSE,
+  DRIVING_STATIONS,
   DRIVING_STAGE,
   drivingRampHeight,
   DRIVING_STAGE_NAMES,
@@ -31,6 +39,7 @@ interface DrivingCourseMarksProps {
   bridge: GameBridge;
   lowDetail: boolean;
   yard?: DrivingLicense;
+  formerB?: boolean;
 }
 
 const DEFAULT_COURSES = DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses;
@@ -46,6 +55,7 @@ export function DrivingCourseMarks({
   bridge,
   lowDetail,
   yard,
+  formerB,
 }: DrivingCourseMarksProps) {
   const [marks, setMarks] =
     useState<Extract<GameCommand, { type: "drivingCourse" }>>();
@@ -59,18 +69,32 @@ export function DrivingCourseMarks({
   const markedCourse = marks?.course;
   const active =
     markedCourse &&
-    drivingCoursePrecinct(markedCourse.checkpoints[0]!) === yard;
-  const course = active
+    drivingCoursePrecinct(markedCourse.checkpoints[0]!) === yard &&
+    (yard !== "B" || formerB === !markedCourse.layout);
+  const course: DrivingCourse | undefined = active
     ? markedCourse
     : yard
-      ? DEFAULT_COURSES[yard]
+      ? formerB
+        ? DRIVING_FORMER_B_COURSE
+        : DEFAULT_COURSES[yard]
       : undefined;
   const checkpoint = marks?.checkpoint ?? 0;
   const roads = useMemo(() => (course ? [course] : []), [course]);
+  const revised = course?.layout === DRIVING_COURSE_LAYOUT.FACILITY;
   return (
     <>
-      <DrivingGroundRoads yard={yard} courses={roads} lowDetail={lowDetail} />
-      {yard && <DrivingGroundIslands showFigureEight={yard === "A1"} />}
+      <DrivingGroundRoads
+        yard={yard}
+        courses={roads}
+        lowDetail={lowDetail}
+        revised={revised}
+      />
+      {(yard === "B" || (yard === "A1" && revised)) && (
+        <DrivingGroundIslands
+          showFigureEight={yard === "A1"}
+          formerB={formerB}
+        />
+      )}
       {course && (
         <CoursePaint
           course={course}
@@ -133,7 +157,8 @@ interface Fixture {
   yaw: number;
 }
 
-function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
+function buildCoursePaint(course: DrivingCourse) {
+  const { checkpoints, laneRadiusM, stages, layout } = course;
   const paint: DrivingGroundPart[] = [];
   const props: DrivingGroundPart[] = [];
   const cones: DrivingGroundPart[] = [];
@@ -144,15 +169,74 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
   const segments = new Set<string>();
   const coneAt = new Set<string>();
   const carCourse = stages?.[0]?.kind === S.START;
-  const edge = (from: Point, to: Point) => {
+  const revised = layout === DRIVING_COURSE_LAYOUT.FACILITY;
+  const a1 = revised && !carCourse;
+  const edge = (from: Point, to: Point, color = a1 ? "#435d67" : WHITE) => {
     paint.push({
       at: [(from.x + to.x) / 2, 0.022, (from.y + to.y) / 2],
       size: [0.13, 0.012, Math.hypot(to.x - from.x, to.y - from.y) + 0.04],
       yaw: Math.atan2(to.x - from.x, to.y - from.y),
-      color: WHITE,
+      color,
     });
   };
-  const joins = [-1, 1].map((side) =>
+  if (a1) {
+    const end = checkpoints.at(-1)!;
+    const parking = DRIVING_STATIONS.A1.return;
+    const way = [
+      end,
+      { x: end.x + 2.4, y: end.y + 0.6 },
+      { x: end.x + 4.5, y: end.y + 2.7 },
+      { x: end.x + 4.6, y: end.y + 5.2 },
+      parking,
+    ];
+    for (const [i, from] of way.slice(0, -1).entries()) {
+      const to = way[i + 1]!;
+      edge(
+        {
+          x: from.x + (to.x - from.x) * 0.24,
+          y: from.y + (to.y - from.y) * 0.24,
+        },
+        {
+          x: from.x + (to.x - from.x) * 0.67,
+          y: from.y + (to.y - from.y) * 0.67,
+        },
+      );
+    }
+  }
+  const narrow = stages?.find(({ kind }) => kind === S.NARROW);
+  const slalom = stages?.find(({ kind }) => kind === S.SLALOM);
+  const bumps = stages?.find(({ kind }) => kind === S.BUMPS);
+  if (a1 && narrow && slalom && bumps) {
+    paintA1(checkpoints, narrow.at, slalom.at, bumps.at, edge);
+  }
+  if (revised && carCourse) {
+    const [mergeX, mergeY] = DRIVING_B_EXIT_ROAD.at(-2)!;
+    for (const road of [...DRIVING_B_ROADS, DRIVING_B_EXIT_ROAD]) {
+      for (const [[x, y], [tx, ty]] of road
+        .slice(1)
+        .map((point, i) => [road[i]!, point] as const)) {
+        const count = Math.ceil(Math.hypot(tx - x, ty - y) / 4);
+        for (let n = 0; n < count; n++) {
+          const from = n / count;
+          const to = (n + 0.42) / count;
+          const middle = (from + to) / 2;
+          // Leave the junction clear where the finish branch meets the ring road.
+          if (
+            Math.hypot(
+              x + (tx - x) * middle - mergeX,
+              y + (ty - y) * middle - mergeY,
+            ) < 4
+          )
+            continue;
+          edge(
+            { x: x + (tx - x) * from, y: y + (ty - y) * from },
+            { x: x + (tx - x) * to, y: y + (ty - y) * to },
+          );
+        }
+      }
+    }
+  }
+  const joins = (a1 || (revised && carCourse) ? [] : [-1, 1]).map((side) =>
     checkpoints.map((point, i) => {
       const before = checkpoints[i - 1];
       const next = checkpoints[i + 1];
@@ -180,7 +264,7 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
     }),
   );
   let stageIndex = 0;
-  for (let i = 1; i < checkpoints.length; i++) {
+  for (let i = 1; !a1 && i < checkpoints.length; i++) {
     if (stages?.[stageIndex + 1]?.at === i - 1) stageIndex++;
     const from = checkpoints[i - 1]!;
     const to = checkpoints[i]!;
@@ -194,6 +278,9 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
     const x = (from.x + to.x) / 2;
     const z = (from.y + to.y) / 2;
     const kind = stages?.[stageIndex]?.kind;
+    if (revised && kind !== S.WHEEL_TRACK && kind !== S.S_BEND) {
+      continue;
+    }
     if (kind === S.FIGURE_EIGHT || !stages) {
       paint.push({
         at: [x, 0.025, z],
@@ -220,10 +307,11 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
     for (const [sideIndex, side] of [-1, 1].entries()) {
       const nx = (side * laneRadiusM * dz) / length;
       const nz = (-side * laneRadiusM * dx) / length;
-      edge(
-        joins[sideIndex]?.[i - 1]?.out ?? { x: from.x + nx, y: from.y + nz },
-        joins[sideIndex]?.[i]?.in ?? { x: to.x + nx, y: to.y + nz },
-      );
+      if (!revised)
+        edge(
+          joins[sideIndex]?.[i - 1]?.out ?? { x: from.x + nx, y: from.y + nz },
+          joins[sideIndex]?.[i]?.in ?? { x: to.x + nx, y: to.y + nz },
+        );
       if (carCourse && !stages?.some(({ at }) => at === i)) continue;
       const cx = to.x + nx * 1.08;
       const cz = to.y + nz * 1.08;
@@ -260,8 +348,9 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
     const dx = arriveFrom && before ? p.x - before.x : (after?.x ?? p.x) - p.x;
     const dz = arriveFrom && before ? p.y - before.y : (after?.y ?? p.y) - p.y;
     const yaw = Math.atan2(dx, dz);
-    const sin = Math.sin(yaw);
-    const cos = Math.cos(yaw);
+    const adjustedYaw = a1 && stage.kind === S.SLALOM ? -Math.PI / 2 : yaw;
+    const sin = Math.sin(adjustedYaw);
+    const cos = Math.cos(adjustedYaw);
     const at = (
       side: number,
       height: number,
@@ -285,7 +374,7 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
           along,
         ),
         size: [w, 0.018, d],
-        yaw,
+        yaw: adjustedYaw,
         color,
       });
     const signSide = laneRadiusM + 2.1;
@@ -372,13 +461,19 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
       }
     }
     if (stage.kind === S.PARKING && after) {
-      const long = -Math.hypot(after.x - p.x, after.y - p.y);
+      const long = revised ? -0.9 : -Math.hypot(after.x - p.x, after.y - p.y);
       const width = HATCHBACK_WIDTH + 0.6;
       const length = HATCHBACK_LENGTH + 1;
       for (const side of [-1, 1]) slab((side * width) / 2, long, 0.13, length);
-      slab(0, long - length / 2, width, 0.13);
+      slab(0, long + ((revised ? 1 : -1) * length) / 2, width, 0.13);
     }
-    if (stage.kind === S.PARALLEL_PARKING) {
+    if (stage.kind === S.PARALLEL_PARKING && revised) {
+      const width = HATCHBACK_WIDTH * 1.25;
+      const length = (HATCHBACK_LENGTH * 5) / 3;
+      for (const side of [-1, 1]) slab((side * width) / 2, -1.3, 0.13, length);
+      slab(0, -1.3 + length / 2, width, 0.13);
+    }
+    if (stage.kind === S.PARALLEL_PARKING && !revised) {
       const width = HATCHBACK_WIDTH * 1.25;
       const length = (HATCHBACK_LENGTH * 5) / 3;
       for (const side of [0, width]) slab(side, 2.7, 0.13, length);
@@ -411,7 +506,18 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
       });
       barriers.push({ at: at(-laneRadiusM - 0.65, 0, -1.05), yaw });
     }
-    if (stage.kind === S.SLALOM) {
+    if (a1 && stage.kind === S.SLALOM) {
+      const { barrierOverCenter, barrierDepth } = DRIVING_A1_PAINT;
+      for (const barrier of drivingA1Barriers(course, stage.at))
+        slab(
+          (barrier.side * (laneRadiusM - barrierOverCenter)) / 2,
+          p.x - barrier.x,
+          laneRadiusM + barrierOverCenter,
+          barrierDepth,
+          "#435d67",
+        );
+    }
+    if (stage.kind === S.SLALOM && !a1) {
       for (let i = 0; i < 4; i++) {
         const edge = checkpoints[stage.at + i];
         const following = checkpoints[stage.at + i + 1];
@@ -433,7 +539,7 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
       }
     }
     if (stage.kind === S.BUMPS) {
-      for (let row = 0; row < 5; row++) {
+      for (let row = 0; row < (a1 ? 10 : 5); row++) {
         props.push({
           at: at(0, 0.028, row * 1.3),
           size: [laneRadiusM * 1.8, 0.056, 0.33],
@@ -448,7 +554,7 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
       stage.kind === S.START ||
       stage.kind === S.FIGURE_EIGHT
     )
-      slab(0, 0, laneRadiusM * 2, 0.22);
+      slab(0, 0, laneRadiusM * 2, 0.22, a1 ? "#d9a52e" : WHITE);
     if (
       stage.kind === S.START ||
       stage.kind === S.FIGURE_EIGHT ||
@@ -458,13 +564,14 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
         title: stage.kind === S.FINISH ? "KẾT THÚC" : "XUẤT PHÁT",
         label: "",
         ground: true,
+        groundColor: a1 ? "#435d67" : undefined,
         at: at(0, 0.058, stage.kind === S.FINISH ? 1.1 : -2.0),
         yaw: yaw + Math.PI,
         width: laneRadiusM * 1.86,
         height: 1.11,
       });
     }
-    if (stage.kind === S.BUMPS) {
+    if (stage.kind === S.BUMPS || (revised && stage.kind === S.FINISH)) {
       const last = checkpoints.at(-1)!;
       const endAlong = (last.x - p.x) * sin + (last.y - p.y) * cos;
       for (let row = 0; row < 2; row++)
@@ -480,6 +587,7 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
         title: "KẾT THÚC",
         label: "",
         ground: true,
+        groundColor: a1 ? "#435d67" : undefined,
         at: at(0, 0.058, endAlong + 0.9),
         yaw: yaw + Math.PI,
         width: laneRadiusM * 1.86,
@@ -488,6 +596,72 @@ function buildCoursePaint({ checkpoints, laneRadiusM, stages }: DrivingCourse) {
     }
   }
   return { paint, props, cones, stripes, signs, signals, barriers };
+}
+
+function paintA1(
+  checkpoints: Point[],
+  narrowAt: number,
+  slalomAt: number,
+  bumpsAt: number,
+  edge: (from: Point, to: Point) => void,
+) {
+  const centers = DRIVING_A1_ISLANDS.map(({ x, y, radius }) => ({
+    x: x + radius,
+    y: y + radius,
+  }));
+  const outer = 10.05;
+  const { narrowHalfWidth } = DRIVING_A1_PAINT;
+  for (const [i, center] of centers.entries()) {
+    const other = centers[1 - i]!;
+    const rim = (step: number) => {
+      const theta = (step * Math.PI) / 48;
+      return {
+        x: center.x + outer * Math.cos(theta),
+        y: center.y + outer * Math.sin(theta),
+      };
+    };
+    for (let step = 0; step < 96; step++) {
+      const middle = rim(step + 0.5);
+      if (Math.hypot(middle.x - other.x, middle.y - other.y) < outer) continue;
+      if (i === 1 && middle.x > 120.5 && middle.y >= 49 && middle.y <= 57)
+        continue;
+      edge(rim(step), rim(step + 1));
+    }
+  }
+  const narrow = checkpoints[narrowAt]!;
+  const slalom = checkpoints[slalomAt]!;
+  const bumps = checkpoints[bumpsAt]!;
+  for (const [point, width] of [
+    [narrow, narrowHalfWidth],
+    [slalom, 2.05],
+    [bumps, 2.05],
+  ] as const) {
+    for (const side of [-1, 1]) {
+      const y = point.y + side * width;
+      edge({ x: narrow.x, y }, { x: slalom.x, y });
+    }
+  }
+  edge({ x: 124.9, y: 48.9 }, { x: narrow.x, y: narrow.y - narrowHalfWidth });
+  edge({ x: 122.8, y: 57.1 }, { x: narrow.x, y: narrow.y + narrowHalfWidth });
+  for (const [x, from, to, side] of [
+    [slalom.x, narrow.y, slalom.y, 1],
+    [narrow.x, slalom.y, bumps.y, -1],
+  ] as const) {
+    const centerY = (from + to) / 2;
+    for (const border of [-1, 1]) {
+      const arc = (step: number) => {
+        const angle = (Math.PI * step) / 24;
+        const radius = (to - from) / 2;
+        const startWidth = from === narrow.y ? narrowHalfWidth : 2.05;
+        const width = startWidth + (2.05 - startWidth) * (step / 24);
+        return {
+          x: x + side * (radius + border * width) * Math.sin(angle),
+          y: centerY - (radius + border * width) * Math.cos(angle),
+        };
+      };
+      for (let step = 0; step < 24; step++) edge(arc(step), arc(step + 1));
+    }
+  }
 }
 
 const COLORS = ["#ff544f", "#ffbb3d", "#4de57d"];

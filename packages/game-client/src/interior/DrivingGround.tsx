@@ -6,17 +6,20 @@ import {
   DRIVING_CHECK_IN,
   drivingRampHeight,
   DRIVING_GROUND,
-  DRIVING_GROUND_OBSTACLES,
+  DRIVING_LOBBY_BUILDING,
+  DRIVING_LOBBY_WALLS,
+  DRIVING_FORMER_B,
+  DRIVING_FORMER_B_RETURN,
+  drivingBIslandBlocks,
+  DRIVING_FORMER_B_ISLANDS,
   DRIVING_LOBBY_EXIT,
   INTERIORS,
   drivingFences,
   DRIVING_PRECINCTS,
-  DRIVING_RECEPTION_OFFSET,
   DRIVING_STATIONS,
 } from "@avoria/game-config";
 import type { GameBridge } from "../bridge";
 import { StreetTrees, type StreetTreeInstance } from "../trees";
-import { vehicleModelUrl } from "../vehicles";
 import { DrivingGroundRoads } from "./DrivingGroundRoads";
 import { DrivingCourseMarks } from "./DrivingCourseMarks";
 import {
@@ -33,10 +36,10 @@ interface DrivingGroundProps {
   bridge: GameBridge;
   code?: string;
   lowDetail?: boolean;
+  cutaway?: boolean;
 }
 
 const { door } = DRIVING_GROUND;
-const OFFSET = DRIVING_RECEPTION_OFFSET;
 const GATE_SIGNS: DrivingGroundSign[] = [
   {
     at: [door.x, 4.32, 138.33],
@@ -52,31 +55,18 @@ const GATE_SIGNS: DrivingGroundSign[] = [
     title: "TRUNG TÂM SÁT HẠCH LÁI XE",
     label: "",
   },
-  {
-    at: [135, 3.66, 123.84],
-    width: 5.6,
-    yaw: 0,
-    title: "NHÀ ĐIỀU HÀNH",
-    label: "",
-  },
-  {
-    at: [165.5, 2.42, 133.06],
-    width: 2.73,
-    height: 0.35,
-    yaw: 0,
-    title: "CHẤM ĐIỂM",
-    label: "",
-  },
 ];
 const LOBBY_DETAIL = buildPerimeter();
 const A1_DETAIL = buildPerimeter("A1");
 const B_DETAIL = buildPerimeter("B");
+const FORMER_B_DETAIL = buildPerimeter("B", true);
 const EMPTY_COURSES = [] as const;
 
 export function DrivingGround({
   bridge,
   lowDetail = false,
   code = DRIVING_GROUND.code,
+  cutaway = false,
 }: DrivingGroundProps) {
   const def = INTERIORS[code];
   const bYard = def?.kind === DRIVING_GROUND.kind && def.yard === "B";
@@ -84,12 +74,15 @@ export function DrivingGround({
   if (def?.kind !== DRIVING_GROUND.kind) return null;
   const { x, y, w, h } = def.bounds;
   const lobby = code === DRIVING_GROUND.code;
+  const formerB = code === DRIVING_FORMER_B.code;
   const detail = lobby
     ? LOBBY_DETAIL
     : def.yard === "A1"
       ? A1_DETAIL
       : def.yard === "B"
-        ? B_DETAIL
+        ? formerB
+          ? FORMER_B_DETAIL
+          : B_DETAIL
         : undefined;
   const markers = lobby
     ? [door, DRIVING_CHECK_IN, DRIVING_LOBBY_EXIT]
@@ -97,7 +90,7 @@ export function DrivingGround({
       ? [
           def.door,
           DRIVING_STATIONS[def.yard].pickup,
-          DRIVING_STATIONS[def.yard].return,
+          formerB ? DRIVING_FORMER_B_RETURN : DRIVING_STATIONS[def.yard].return,
         ]
       : [def.door];
   return (
@@ -118,6 +111,12 @@ export function DrivingGround({
         <>
           <DrivingGroundBatch parts={detail.structure} />
           <DrivingGroundBatch parts={detail.paint} paint />
+          {lobby && !cutaway && (
+            <mesh position={[162, 4.37, 124.5]}>
+              <boxGeometry args={[34.65, 0.22, 15.6]} />
+              <meshStandardMaterial color="#d9c6a7" />
+            </mesh>
+          )}
           <Suspense fallback={null}>
             <StreetTrees
               kind="sau"
@@ -140,11 +139,6 @@ export function DrivingGround({
           <meshBasicMaterial color="#b9edb8" />
         </mesh>
       ))}
-      {lobby && (
-        <Suspense fallback={null}>
-          <TheoryRoof />
-        </Suspense>
-      )}
       {lobby ? (
         <>
           <DrivingGroundRoads
@@ -153,8 +147,7 @@ export function DrivingGround({
             lowDetail={lowDetail}
           />
           <Suspense fallback={null}>
-            <Facility />
-            <ParkedVehicles />
+            <LobbyRoof cutaway={cutaway} />
           </Suspense>
         </>
       ) : (
@@ -162,6 +155,7 @@ export function DrivingGround({
           <DrivingCourseMarks
             bridge={bridge}
             yard={def.yard}
+            formerB={formerB}
             lowDetail={lowDetail}
           />
           {def.yard && (
@@ -198,61 +192,48 @@ function BridgeRamp() {
   );
 }
 
-function TheoryRoof() {
-  const { scene } = useGLTF(DRIVING_GROUND_ASSETS.shelter, false, true);
-  return (
-    <>
-      {Object.values(DRIVING_STATIONS).map(({ theory }) => (
-        <Clone
-          key={theory.x}
-          object={scene}
-          position={[theory.x, 0, theory.y]}
-          scale={[1.61, 1, 1.61]}
-        />
-      ))}
-    </>
-  );
-}
-
-function Facility() {
-  const { scene } = useGLTF(DRIVING_GROUND_ASSETS.facility, false, true);
+function LobbyRoof({ cutaway }: { cutaway: boolean }) {
+  const shelter = useGLTF(DRIVING_GROUND_ASSETS.shelter, false, true).scene;
   const bench = useGLTF(DRIVING_GROUND_ASSETS.bench, false, true).scene;
+  const { x, y, w, h } = DRIVING_LOBBY_BUILDING;
+  const ridge = 6.4;
   return (
     <>
-      <Clone object={scene} position={[OFFSET.x, 0, OFFSET.y]} />
-      {[12, 18, 24].map((x) => (
+      {!cutaway && (
+        <group position={[x + w / 2, ridge, y + h / 2]}>
+          {[-1, 1].map((side) => (
+            <mesh
+              key={side}
+              position={[0, -0.87, side * 3.9]}
+              rotation-x={side * 0.22}
+            >
+              <boxGeometry args={[w + 1.4, 0.22, 8.35]} />
+              <meshStandardMaterial color="#3e6661" />
+            </mesh>
+          ))}
+          <mesh>
+            <boxGeometry args={[w + 1.45, 0.19, 0.26]} />
+            <meshStandardMaterial color="#32564f" />
+          </mesh>
+        </group>
+      )}
+      <Clone
+        object={shelter}
+        position={[162, 0, 114.6]}
+        scale={[1.6, 1, 0.66]}
+      />
+      {[-1, 1].map((side) => (
         <Clone
-          key={x}
+          key={side}
           object={bench}
-          position={[x + OFFSET.x, 0.02, 98 + OFFSET.y]}
-          rotation-y={Math.PI}
+          position={[162 + side * 4.3, 0.015, 114.7]}
         />
       ))}
     </>
   );
 }
 
-function ParkedVehicles() {
-  const hatchback = useGLTF(vehicleModelUrl("car")).scene;
-  const motorbike = useGLTF(vehicleModelUrl("motorbike")).scene;
-  const parking = DRIVING_GROUND_OBSTACLES.parkedCars;
-  return (
-    <>
-      <Clone
-        object={hatchback}
-        position={[parking.x + 3.4, 0.015, parking.y + 3]}
-        rotation-y={Math.PI}
-      />
-      <Clone
-        object={motorbike}
-        position={[parking.x + 12.2, 0.015, parking.y + 3]}
-        rotation-y={Math.PI}
-      />
-    </>
-  );
-}
-
-function buildPerimeter(yard?: "A1" | "B") {
+function buildPerimeter(yard?: "A1" | "B", formerB = false) {
   const structure: DrivingGroundPart[] = [];
   const paint: DrivingGroundPart[] = [];
   const signs: DrivingGroundSign[] = [];
@@ -313,31 +294,64 @@ function buildPerimeter(yard?: "A1" | "B") {
   ) => signs.push({ at: [x, height, z], yaw: 0, width, title, label: "" });
 
   if (!yard) {
-    sign(DRIVING_CHECK_IN.x, DRIVING_CHECK_IN.y - 1.8, "QUẦY CHECK-IN", 4.8);
-    sign(DRIVING_LOBBY_EXIT.x, 112.45, "LỐI RA SÂN", 7.4, 3.6);
-    part(162, 3.25, 112, 7.8, 0.22, 0.23, "#5c746b");
+    const building = DRIVING_LOBBY_BUILDING;
     part(
-      DRIVING_CHECK_IN.x,
-      0.56,
-      DRIVING_CHECK_IN.y - 1.1,
-      3.25,
-      1.12,
-      0.88,
-      "#a18551",
+      building.x + building.w / 2,
+      -0.011,
+      building.y + building.h / 2,
+      building.w,
+      0.054,
+      building.h,
+      "#d0ba96",
     );
-    part(
-      DRIVING_CHECK_IN.x,
-      1.155,
-      DRIVING_CHECK_IN.y - 1.1,
-      3.45,
-      0.09,
-      1.08,
-      "#59665c",
-    );
+    for (let i = 1; i < building.w; i++)
+      paint.push({
+        at: [building.x + i, 0.018, building.y + building.h / 2],
+        size: [0.018, 0.006, building.h],
+        color: "#ad9b7e",
+      });
+    for (let i = 1; i < building.h; i++)
+      paint.push({
+        at: [building.x + building.w / 2, 0.018, building.y + i],
+        size: [building.w, 0.006, 0.018],
+        color: "#ad9b7e",
+      });
+    for (const wall of DRIVING_LOBBY_WALLS) {
+      const x = wall.x + wall.w / 2;
+      const z = wall.y + wall.h / 2;
+      const exterior = wall.y !== 125.8;
+      const height = exterior ? 4.38 : 2.85;
+      part(x, height / 2, z, wall.w, height, wall.h, "#e5cfac");
+      part(x, 0.22, z, wall.w + 0.04, 0.44, wall.h + 0.04, "#7d9a8d");
+      if (!exterior || wall.w < 6) continue;
+      const facade = wall.y < 120 ? wall.y : wall.y + wall.h;
+      for (const dx of [-4.8, 0, 4.8]) {
+        part(x + dx, 2.3, facade, 3.4, 1.35, 0.1, "#476d66");
+        part(x + dx, 2.3, facade, 3.13, 1.13, 0.12, "#a9c9bc");
+        part(x + dx, 2.3, facade, 0.08, 1.25, 0.14, "#476d66");
+      }
+    }
+    for (const z of [117.13, 131.85]) {
+      part(162, 3.64, z, 4, 1.49, 0.28, "#e5cfac");
+      part(162, 2.94, z, 4.35, 0.2, 0.44, "#52786c");
+      for (const x of [160, 164]) part(x, 1.48, z, 0.19, 2.96, 0.34, "#52786c");
+    }
+
+    for (const x of [157, 167]) part(x, 2.2, 138, 0.48, 4.4, 0.5, "#667f72");
+    part(162, 4.14, 138, 10.5, 0.6, 0.46, "#667f72");
+    sign(162, 132.08, "NHÀ ĐIỀU HÀNH", 5.6, 3.55);
+    sign(162, 117.38, "LỐI RA SÂN", 3.62, 2.62);
+    sign(162, 115.83, "KHU CH?", 3.2, 2.57);
+    sign(162, 114.18, "LỐI VÀO SÂN SÁT HẠCH", 3.6, 2.59);
+    sign(DRIVING_CHECK_IN.x - 2.5, 127.65, "QUẦY CHECK-IN", 4.1);
+    part(156.5, 0.56, 127.6, 4.4, 1.12, 0.83, "#a18551");
+    part(156.5, 1.155, 127.6, 4.59, 0.09, 1.06, "#59665c");
+    part(155.4, 1.4, 127.53, 0.63, 0.4, 0.08, "#344a4b");
   }
   for (const tier of ["A1", "B"] as const) {
     const { gate } = DRIVING_PRECINCTS[tier];
-    const { theory, pickup, return: parking } = DRIVING_STATIONS[tier];
+    const { theory, pickup, return: currentParking } = DRIVING_STATIONS[tier];
+    const parking = formerB ? DRIVING_FORMER_B_RETURN : currentParking;
     if (yard && yard !== tier) continue;
     if (yard) {
       for (const side of [-1, 1]) {
@@ -356,7 +370,27 @@ function buildPerimeter(yard?: "A1" | "B") {
 
       sign(pickup.x + 4, pickup.y, "NHẬN XE", 3.2, 1.9);
       sign(gate.x + 7, gate.y - 2.3, "KHU CHỜ", 3.4, 1.9);
-      sign(parking.x, parking.y - 2.65, "TRẢ XE", 4.3, 1.6);
+      if (tier === "B" && !formerB) {
+        signs.push({
+          at: [parking.x - 3.9, 1.55, parking.y - 0.35],
+          yaw: Math.PI,
+          width: 3.1,
+          title: "TRẢ XE",
+          label: "",
+        });
+        for (let row = 0; row < 4; row++)
+          part(
+            parking.x + 2.45 + row * 0.59,
+            -0.035,
+            parking.y + 1.2,
+            0.47,
+            0.04,
+            1.36,
+            "#c7ba9f",
+          );
+      } else {
+        sign(parking.x, parking.y - 2.65, "TRẢ XE", 4.3, 1.6);
+      }
       for (const side of [-1, 1])
         paint.push({
           at: [parking.x + side * 2.4, 0.024, parking.y],
@@ -365,10 +399,7 @@ function buildPerimeter(yard?: "A1" | "B") {
         });
       continue;
     }
-    part(theory.x, 0.015, theory.y, 11, 0.03, 7, "#ae9d80");
-    part(theory.x, 1.12, theory.y - 3.48, 11, 2.24, 0.2, "#d6bc97");
     for (const side of [-1, 1]) {
-      part(theory.x + side * 5.44, 0.68, theory.y, 0.18, 1.36, 7, "#d6bc97");
       for (const row of [-1, 1]) {
         const x = theory.x + side * 3.35;
         const z = theory.y + row * 1.48;
@@ -376,14 +407,24 @@ function buildPerimeter(yard?: "A1" | "B") {
         for (const leg of [-1, 1])
           part(x + leg * 0.68, 0.37, z - 0.35, 0.09, 0.74, 0.65, "#435c5c");
         part(x, 0.4, z + 0.47, 0.47, 0.13, 0.47, "#6d805f");
+        part(x, 0.22, z + 0.47, 0.34, 0.4, 0.34, "#435c5c");
         part(x, 0.62, z + 0.68, 0.47, 0.51, 0.09, "#6d805f");
+        part(x, 0.9, z - 0.55, 0.08, 0.2, 0.08, "#30484b");
+        part(x, 0.84, z - 0.55, 0.26, 0.04, 0.17, "#30484b");
+        part(x, 1.12, z - 0.55, 0.64, 0.39, 0.07, "#30484b");
+        part(x, 1.13, z - 0.505, 0.55, 0.3, 0.025, "#759aa5");
+        part(x, 0.855, z - 0.23, 0.44, 0.035, 0.15, "#4e625f");
       }
     }
-    part(theory.x, 0.78, theory.y - 0.95, 1.52, 0.14, 0.8, "#a87146");
-    part(theory.x, 0.38, theory.y - 0.95, 1.38, 0.69, 0.55, "#435c5c");
+    part(theory.x, 0.78, theory.y - 1.55, 1.52, 0.14, 0.8, "#a87146");
+    part(theory.x, 0.38, theory.y - 1.55, 1.38, 0.69, 0.55, "#435c5c");
+    part(theory.x, 1.12, theory.y - 1.77, 0.64, 0.39, 0.07, "#30484b");
+    part(theory.x, 1.13, theory.y - 1.725, 0.55, 0.3, 0.025, "#759aa5");
+    part(theory.x, 0.9, theory.y - 1.77, 0.08, 0.2, 0.08, "#30484b");
+    part(theory.x, 0.855, theory.y - 1.43, 0.44, 0.035, 0.15, "#4e625f");
     part(theory.x, 0.42, theory.y, 0.47, 0.12, 0.47, "#6d805f");
     part(theory.x, 0.22, theory.y, 0.34, 0.44, 0.34, "#435c5c");
-    sign(theory.x, theory.y - 3.33, `PHÒNG THI LÝ THUYẾT ${tier}`, 8.75, 2.03);
+    sign(theory.x, 117.46, `PHÒNG THI LÝ THUYẾT ${tier}`, 7.2, 2.65);
   }
   for (const [x, z] of [
     [104, 85],
@@ -419,34 +460,48 @@ function buildPerimeter(yard?: "A1" | "B") {
         scale: scale * (0.9 + (i % 3) * 0.08),
         rotationY: i * 1.17,
       }));
+  const perimeter: [number, number][] = [];
+  const spacing = yard === "B" ? 13 : 7;
+  for (let x = area.x + 2; x < area.x + area.w; x += spacing) {
+    if (yard || Math.abs(x - 162) > 8) perimeter.push([x, area.y - 3]);
+    if (Math.abs(x - area.gate.x) > 7) perimeter.push([x, area.y + area.h + 3]);
+  }
+  for (let z = area.y + 4; z < area.y + area.h; z += spacing)
+    perimeter.push([area.x - 3, z], [area.x + area.w + 3, z]);
+  if (!yard) {
+    for (const x of [128, 136, 141, 184, 191, 199, 205])
+      perimeter.push([x, 127], [x - 2, 115]);
+  }
+  const islandTrees: [number, number][] = [];
+  if (yard === "B" && formerB)
+    for (const { x, y, w, h } of DRIVING_FORMER_B_ISLANDS)
+      for (let z = y + 4; w >= 6 && z < y + h - 2; z += 7)
+        for (let dx = 3; dx < w - 2; dx += 8) islandTrees.push([x + dx, z]);
+  if (yard === "B" && !formerB)
+    for (const [x, z] of [
+      [190, 27],
+      [196, 44],
+      [210, 49],
+      [230, 33],
+      [240, 37],
+      [249, 50],
+      [189, 76],
+      [191, 89],
+      [209, 70],
+      [209, 86],
+      [228, 76],
+      [237, 87],
+      [248, 88],
+      [250, 67],
+    ] as const)
+      if (drivingBIslandBlocks({ x, y: z }, 0)) islandTrees.push([x, z]);
   const sau = trees(
-    [
-      [97, 50],
-      [97, 82],
-      [160, 39],
-      [161, 76],
-      [170, 13],
-      [226, 27],
-      [222, 87],
-      [270, 18],
-      [270, 63],
-      [208, 139],
-    ],
-    0.83,
+    [...islandTrees, ...perimeter.filter((_, i) => i % 2 === 0)],
+    0.76,
   );
   const bang = trees(
-    [
-      [101, 32],
-      [158, 60],
-      [166, 93],
-      [172, 55],
-      [268, 103],
-      [250, 85],
-      [220, 134],
-      [120, 136],
-      [115, 101],
-    ],
-    0.74,
+    perimeter.filter((_, i) => i % 2 > 0),
+    0.73,
   );
   return { structure, paint, sau, bang, signs };
 }

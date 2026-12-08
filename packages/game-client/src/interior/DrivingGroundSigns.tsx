@@ -10,6 +10,7 @@ export interface DrivingGroundSign {
   width?: number;
   height?: number;
   ground?: boolean;
+  groundColor?: string;
 }
 
 interface DrivingGroundSignsProps {
@@ -36,6 +37,7 @@ export function DrivingGroundSigns({ signs }: DrivingGroundSignsProps) {
           width = 3.3,
           height = label ? 0.93 : 0.66,
           ground = false,
+          groundColor,
         },
         index,
       ) => {
@@ -53,7 +55,7 @@ export function DrivingGroundSigns({ signs }: DrivingGroundSignsProps) {
         ctx.fillStyle = "#f5ce75";
         ctx.font = "bold 28px Arial";
         if (label) ctx.fillText(label, x + 256, y + 46);
-        ctx.fillStyle = "#fff6d6";
+        ctx.fillStyle = groundColor ?? "#fff6d6";
         ctx.font = ground ? "bold 91px Arial" : "bold 38px Arial";
         ctx.fillText(title, x + 256, y + (label ? 91 : 74), 467);
 

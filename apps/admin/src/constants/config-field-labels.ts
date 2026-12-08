@@ -71,6 +71,7 @@ export const FIELD_LABELS: Record<string, string> = {
   y: "Tọa độ Y",
   checkpointRadiusM: "Bán kính điểm kiểm tra (mét)",
   laneRadiusM: "Bán kính làn thi (mét)",
+  layout: "Phiên bản mặt bằng sa hình",
   pickupPoi: "Điểm nhận hàng",
   dropoffPoi: "Điểm giao hàng",
   presets: "Danh sách mẫu",

@@ -1,7 +1,7 @@
 // Cảnh trong nhà (showroom…): toạ độ riêng của phòng, gốc góc trong-trái, x sang phải, y hướng ra cửa (= +z trong 3D).
 // Realtime coi mỗi phòng là 1 vùng "in:<mã>"; presence vẫn ghi chỗ cửa ngoài phố để API kiểm "đứng gần" như cũ.
 import type { MinigameCode } from "./minigame";
-import { DRIVING_GROUND, DRIVING_LICENSE, DRIVING_GROUND_OBSTACLES, DRIVING_CHECK_IN, DRIVING_PRECINCTS, DRIVING_YARDS, DRIVING_LEGACY, DRIVING_B_ISLANDS, drivingCoursePrecinct, drivingFences, LICENSE_CENTER_POI } from "./driving-exam";
+import { DRIVING_GROUND, DRIVING_LICENSE, DRIVING_LOBBY_WALLS, DRIVING_CHECK_IN, DRIVING_PRECINCTS, DRIVING_YARDS, DRIVING_LEGACY, drivingBIslandBlocks, DRIVING_FORMER_B, DRIVING_FORMER_B_ISLANDS, drivingCoursePrecinct, drivingFences, LICENSE_CENTER_POI } from "./driving-exam";
 import { HANOI_VEHICLE_FOOTPRINTS } from "./hanoi-vehicle-collision";
 import { HANG_HANH, HANG_HANH_NAME, HANG_HANH_SIZE, hangHanhPoint, hangHanhSolids } from "./hang-hanh";
 import type { PetSpecies } from "./pets";
@@ -325,7 +325,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
     bounds: DRIVING_PRECINCTS.reception,
     counter: DRIVING_CHECK_IN,
     zones: [],
-    solids: [...Object.values(DRIVING_GROUND_OBSTACLES), ...drivingFences(DRIVING_PRECINCTS.reception)],
+    solids: [...DRIVING_LOBBY_WALLS, ...drivingFences(DRIVING_PRECINCTS.reception)],
   },
   [DRIVING_LEGACY.code]: {
     ...DRIVING_GROUND,
@@ -336,13 +336,23 @@ export const INTERIORS: Record<string, InteriorDef> = {
     zones: [],
     solids: [],
   },
+  [DRIVING_FORMER_B.code]: {
+    ...DRIVING_GROUND,
+    ...DRIVING_FORMER_B,
+    yard: DRIVING_LICENSE.B,
+    bounds: DRIVING_PRECINCTS.B,
+    poi: LICENSE_CENTER_POI.code,
+    counter: DRIVING_FORMER_B.spawn,
+    zones: [],
+    solids: [...drivingFences(DRIVING_PRECINCTS.B), ...DRIVING_FORMER_B_ISLANDS],
+  },
   ...Object.fromEntries(Object.values(DRIVING_LICENSE).map((license) => {
     const yard = DRIVING_YARDS[license];
     const bounds = DRIVING_PRECINCTS[license];
     const def: InteriorDef = {
       ...DRIVING_GROUND, ...yard, yard: license, bounds,
       poi: LICENSE_CENTER_POI.code, counter: yard.spawn, zones: [],
-      solids: [...drivingFences(bounds), ...(license === "B" ? DRIVING_B_ISLANDS : [])],
+      solids: drivingFences(bounds),
     };
     return [yard.code, def];
   })),
@@ -489,6 +499,7 @@ export function interiorWalkable(code: string, p: Point, r = 0.3, room = 1): boo
     ? def.bounds
     : { x: 0, y: 0, w: def.w, h: def.d };
   if (p.x < x + r || p.y < y + r || p.x > x + w - r || p.y > y + h - r) return false;
+  if (code === DRIVING_YARDS.B.code && drivingBIslandBlocks(p, r)) return false;
   if (def.kind === "showroom") return showroomWalkable(def, p, r);
   const solids = def.kind === "game_hall" ? [...def.solids, ...stairSolids(def, room)] : def.solids;
   return !solids.some((s) => p.x > s.x - r && p.x < s.x + s.w + r && p.y > s.y - r && p.y < s.y + s.h + r);

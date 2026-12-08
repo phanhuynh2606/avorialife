@@ -1,6 +1,10 @@
 import { DRIVING_THEORY_RESULT } from "@avoria/contracts";
 import {
   SHIPPER_ARRIVAL_SAMPLING,
+  DRIVING_A1_PAINT,
+  DRIVING_COURSE_LAYOUT,
+  DRIVING_STAGE,
+  drivingA1Barriers,
   type DrivingCourse,
   type Point,
 } from "@avoria/game-config";
@@ -63,7 +67,16 @@ export function gradeDrivingPractice(
   },
   now: number,
 ) {
-  const { checkpoints, checkpointRadiusM, laneRadiusM } = exam.course;
+  const { checkpoints, checkpointRadiusM, laneRadiusM, layout, stages } =
+    exam.course;
+  const revised = layout === DRIVING_COURSE_LAYOUT.FACILITY;
+  const narrow = revised
+    ? stages?.find(({ kind }) => kind === DRIVING_STAGE.NARROW)
+    : undefined;
+  const slalom = revised
+    ? stages?.find(({ kind }) => kind === DRIVING_STAGE.SLALOM)
+    : undefined;
+  const barriers = slalom ? drivingA1Barriers(exam.course, slalom.at) : [];
   // API xác nhận xe đã ở trong vòng cọc đầu trước khi mở đồng hồ thi.
   let next = 1;
   let lastAt = exam.start;
@@ -85,7 +98,17 @@ export function gradeDrivingPractice(
         return { result: "interrupted", next } as const;
       const target = checkpoints[next]!;
       const from = checkpoints[next - 1]!;
-      if (segmentDistance(point, from, target) > laneRadiusM)
+      const tacklingNarrow = narrow && next === narrow.at + 1;
+      const laneWidth = tacklingNarrow
+        ? DRIVING_A1_PAINT.narrowHalfWidth
+        : laneRadiusM;
+      const crossedBarrier = barriers.some(
+        ({ x, y, side }) =>
+          Math.abs(point.x - x) <= DRIVING_A1_PAINT.barrierDepth &&
+          (point.y - y) * side >= -DRIVING_A1_PAINT.barrierOverCenter &&
+          Math.abs(point.y - y) <= laneRadiusM,
+      );
+      if (crossedBarrier || segmentDistance(point, from, target) > laneWidth)
         return { result: "off_course", next } as const;
       if (
         distance(point, target) <= checkpointRadiusM &&

@@ -3,8 +3,11 @@ import { POIS, toHanoiWorld } from "./hanoi-world";
 import {
   DRIVING_GROUND,
   DRIVING_GROUND_SOLIDS,
+  drivingBIslandBlocks,
+  DRIVING_COURSE_LAYOUT,
   DRIVING_PRECINCTS,
   drivingCoursePrecinct,
+  drivingFences,
 } from "./driving-ground-layout";
 export * from "./driving-ground-layout";
 import { POI_SERVICE, VEHICLE_SHOP_POI, type Point } from "./world";
@@ -68,6 +71,11 @@ const point = z
 const courseShape = z
   .object({
     checkpoints: z.array(point).min(3).max(40),
+    layout: z
+      .number()
+      .min(DRIVING_COURSE_LAYOUT.FACILITY)
+      .max(DRIVING_COURSE_LAYOUT.FACILITY)
+      .optional(),
     checkpointRadiusM: z.number().positive().max(5),
     laneRadiusM: z.number().positive().max(6),
     stages: z
@@ -105,8 +113,29 @@ const course = courseShape.transform((value) => {
   };
 });
 
-function crossesGroundObstacle(from: Point, to: Point, clearance: number) {
-  return DRIVING_GROUND_SOLIDS.some(({ x, y, w, h }) => {
+function crossesGroundObstacle(
+  from: Point,
+  to: Point,
+  clearance: number,
+  revisedB: boolean,
+) {
+  if (revisedB) {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.25));
+    for (let i = 0; i <= steps; i++)
+      if (
+        drivingBIslandBlocks(
+          { x: from.x + (dx * i) / steps, y: from.y + (dy * i) / steps },
+          clearance,
+        )
+      )
+        return true;
+  }
+  const solids = revisedB
+    ? drivingFences(DRIVING_PRECINCTS.B)
+    : DRIVING_GROUND_SOLIDS;
+  return solids.some(({ x, y, w, h }) => {
     let enter = 0;
     let leave = 1;
     for (const [start, end, low, high] of [
@@ -128,7 +157,7 @@ function crossesGroundObstacle(from: Point, to: Point, clearance: number) {
 }
 
 const groundCourse = course.refine(
-  ({ checkpoints, checkpointRadiusM, laneRadiusM, stages }) =>
+  ({ checkpoints, checkpointRadiusM, laneRadiusM, stages, layout }) =>
     checkpointRadiusM <= laneRadiusM &&
     (!stages ||
       (stages[0]?.at === 0 &&
@@ -151,7 +180,12 @@ const groundCourse = course.refine(
         p.x <= DRIVING_GROUND.w - laneRadiusM &&
         p.y >= laneRadiusM &&
         p.y <= DRIVING_GROUND.d - laneRadiusM &&
-        !crossesGroundObstacle(previous ?? p, p, laneRadiusM) &&
+        !crossesGroundObstacle(
+          previous ?? p,
+          p,
+          laneRadiusM,
+          precinct === DRIVING_LICENSE.B && !!layout,
+        ) &&
         (!previous ||
           Math.hypot(p.x - previous.x, p.y - previous.y) >
             2 * checkpointRadiusM)
@@ -375,7 +409,7 @@ function shiftCourse(
   };
 }
 
-const courseA1 = shiftCourse(
+const formerCourseA1 = shiftCourse(
   {
     ...sharedCourseA1,
     checkpoints: sharedCourseA1.checkpoints.map((point, i) =>
@@ -385,7 +419,7 @@ const courseA1 = shiftCourse(
   DRIVING_LICENSE.A1,
 );
 const splitCourseB = shiftCourse(sharedCourseB, DRIVING_LICENSE.B);
-const courseB = markedCourse(
+export const DRIVING_FORMER_B_COURSE = markedCourse(
   [
     [186, 98, S.START],
     [199, 98, S.CROSSWALK],
@@ -429,8 +463,107 @@ const courseB = markedCourse(
   2.8,
 );
 
+const courseA1 = {
+  ...markedCourse(
+    [
+      [115, 75, S.FIGURE_EIGHT],
+      [109.34, 72.66],
+      [107, 67],
+      [109.34, 61.34],
+      [115, 59],
+      [120.66, 56.66],
+      [123, 51],
+      [120.66, 45.34],
+      [115, 43],
+      [109.34, 45.34],
+      [107, 51],
+      [109.34, 56.66],
+      [115, 59],
+      [120.66, 61.34],
+      [123, 67],
+      [120.66, 72.66],
+      [115, 75],
+      [109.34, 72.66],
+      [107, 67],
+      [109.34, 61.34],
+      [115, 59],
+      [120.66, 56.66],
+      [125, 52],
+      [132.5, 51, S.NARROW],
+      [146, 51],
+      [149.54, 52.46],
+      [151, 56],
+      [149.54, 59.54],
+      [146, 61, S.SLALOM],
+      [143.3, 61.8],
+      [140.55, 60.2],
+      [137.8, 61.8],
+      [135.15, 60.2],
+      [132.5, 61],
+      [128.96, 62.46],
+      [127.5, 66],
+      [128.96, 69.54],
+      [132.5, 71, S.BUMPS],
+      [146, 71],
+    ],
+    1.15,
+    2.05,
+  ),
+  layout: DRIVING_COURSE_LAYOUT.FACILITY,
+};
+
+const courseB = {
+  ...markedCourse(
+    [
+      [187, 98, S.START],
+      [199, 98, S.CROSSWALK],
+      [224, 98, S.SLOPE],
+      [251, 98],
+      [259, 90],
+      [259, 78],
+      [248, 78, S.WHEEL_TRACK],
+      [239, 78],
+      [239, 67],
+      [228, 67],
+      [228, 56],
+      [218, 56, S.SIGNAL],
+      [218, 45],
+      [225, 38, S.S_BEND],
+      [232, 38],
+      [240, 46],
+      [248, 46],
+      [254, 40],
+      [254, 33],
+      [247, 26],
+      [224, 26],
+      [216, 32],
+      [204, 32],
+      [204, 41, S.PARKING],
+      [204, 32],
+      [216, 32],
+      [224, 26],
+      [247, 26],
+      [251, 22],
+      [248, 17],
+      [235, 17, S.RAILWAY],
+      [210, 17, S.ACCELERATION],
+      [189, 17],
+      [181, 25],
+      [181, 56],
+      [190, 56],
+      [190, 66],
+      [201, 66, S.PARALLEL_PARKING],
+      [201, 83, S.FINISH],
+    ],
+    1.9,
+    2.8,
+  ),
+  layout: DRIVING_COURSE_LAYOUT.FACILITY,
+};
+
 function previousDefault(value: DrivingCourse, previous: DrivingCourse) {
   return (
+    value.layout === previous.layout &&
     (value.stages?.length ?? 0) === (previous.stages?.length ?? 0) &&
     (!value.stages ||
       value.stages.every(
@@ -492,13 +625,15 @@ export const DrivingExamConfigSchema = z
     courses: {
       A1:
         previousDefault(cfg.courses.A1, previousCourseA1) ||
-        previousDefault(cfg.courses.A1, sharedCourseA1)
+        previousDefault(cfg.courses.A1, sharedCourseA1) ||
+        previousDefault(cfg.courses.A1, formerCourseA1)
           ? courseA1
           : cfg.courses.A1,
       B:
         previousDefault(cfg.courses.B, previousCourseB) ||
         previousDefault(cfg.courses.B, sharedCourseB) ||
-        previousDefault(cfg.courses.B, splitCourseB)
+        previousDefault(cfg.courses.B, splitCourseB) ||
+        previousDefault(cfg.courses.B, DRIVING_FORMER_B_COURSE)
           ? courseB
           : cfg.courses.B,
     },
@@ -506,6 +641,23 @@ export const DrivingExamConfigSchema = z
   .default({});
 
 export type DrivingCourse = z.infer<typeof course>;
+
+export const DRIVING_A1_PAINT = {
+  narrowHalfWidth: 1.36,
+  barrierOverCenter: 0.15,
+  barrierDepth: 0.17,
+} as const;
+
+export function drivingA1Barriers(course: DrivingCourse, at: number) {
+  const start = course.checkpoints[at];
+  if (!start) return [];
+  return course.checkpoints.slice(at + 1, at + 5).map(({ x }, index) => ({
+    x,
+    y: start.y,
+    side: index % 2 === 0 ? -1 : 1,
+  }));
+}
+
 export const DrivingExamSnapshotSchema = z.object({
   questions: z.array(question),
   passScore: z.number().int().positive(),

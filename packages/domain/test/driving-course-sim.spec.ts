@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   DRIVING_STAGE,
+  drivingA1Barriers,
   RIDE_HANDLING,
   drivingGroundWalkable,
   type DrivingCourse,
@@ -52,22 +53,37 @@ function driveCourse(
     const count = Math.ceil(ms / 90);
     for (let i = 0; i < count; i++) append(pos, ms / count);
   };
-  const stretch = (point: Point, velocity = speed) => {
+  const stretch = (
+    point: Point,
+    velocity = speed,
+    stopping = false,
+    departing = false,
+  ) => {
     const start = pos;
     const length = Math.hypot(point.x - start.x, point.y - start.y);
     const count = Math.max(1, Math.ceil(length / 0.15));
     for (let i = 1; i <= count; i++) {
+      const distance = (length * (i - 0.5)) / count;
+      const climb = car && velocity === speed ? 7 : velocity;
+      const sampleSpeed = Math.min(
+        climb,
+        Math.sqrt((departing ? 0 : velocity ** 2) + 2 * accel * distance),
+        Math.sqrt(
+          (stopping ? 0 : velocity ** 2) + 5 * accel * (length - distance),
+        ),
+      );
       append(
         {
           x: start.x + ((point.x - start.x) * i) / count,
           y: start.y + ((point.y - start.y) * i) / count,
         },
-        (length * 1000) / (count * velocity),
+        (length * 1000) / (count * sampleSpeed),
       );
     }
   };
 
-  wait((speed * 1000) / accel);
+  let departing = true;
+  let backing = false;
   for (let i = 1; i < course.checkpoints.length - 1; i++) {
     const p = course.checkpoints[i]!;
     const before = course.checkpoints[i - 1]!;
@@ -83,15 +99,20 @@ function driveCourse(
     const stage = course.stages?.find(({ at: step }) => step === i)?.kind;
     const reversing = dot < -0.999;
     if (reversing || Math.abs(turn) < 0.001) {
-      stretch(p, reversing ? Math.min(speed, max * 0.22) : speed);
-      if (
+      const stop =
         reversing ||
         stage === DRIVING_STAGE.CROSSWALK ||
         stage === DRIVING_STAGE.SLOPE ||
-        stage === DRIVING_STAGE.RAILWAY
-      ) {
-        wait(1000 + (speed * 1000) / accel);
-      }
+        stage === DRIVING_STAGE.RAILWAY;
+      stretch(
+        p,
+        backing ? Math.min(speed, max * 0.22) : speed,
+        stop,
+        departing,
+      );
+      if (stop) wait(1000);
+      departing = stop;
+      if (reversing) backing = !backing;
       continue;
     }
 
@@ -104,7 +125,9 @@ function driveCourse(
       x: entry.x - uy * radius * Math.sign(turn),
       y: entry.y + ux * radius * Math.sign(turn),
     };
-    stretch(entry);
+    stretch(entry, speed, false, departing);
+    departing = false;
+    backing = false;
     const angle = Math.atan2(entry.y - center.y, entry.x - center.x);
     const count = Math.ceil((radius * Math.abs(turn)) / 0.15);
     for (let j = 1; j <= count; j++) {
@@ -118,7 +141,7 @@ function driveCourse(
       );
     }
   }
-  stretch(course.checkpoints.at(-1)!);
+  stretch(course.checkpoints.at(-1)!, speed, true, departing);
   return { samples, at };
 }
 
@@ -152,4 +175,30 @@ describe("lái hết sa hình với giới hạn quay và tốc độ của xe",
       );
     },
   );
+});
+
+it("sân A1 bắt lỗi chạy thẳng qua vạch cản", () => {
+  const course = EXAM.courses.A1;
+  const { samples, at } = driveCourse(course, "motorbike", 3.3);
+  const slalom = course.stages!.find(
+    ({ kind }) => kind === DRIVING_STAGE.SLALOM,
+  )!;
+  const barrier = drivingA1Barriers(course, slalom.at)[0]!;
+  const cutAcross = samples.map((sample) =>
+    Math.abs(sample.x - barrier.x) < 0.2 && Math.abs(sample.y - barrier.y) < 1.5
+      ? { ...sample, y: barrier.y }
+      : sample,
+  );
+  expect(
+    gradeDrivingPractice(
+      cutAcross,
+      {
+        course,
+        start: 0,
+        deadline: EXAM.practicalSeconds * 1000,
+        cityVisit: VISIT,
+      },
+      at,
+    ).result,
+  ).toBe("off_course");
 });

@@ -8,6 +8,9 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   DRIVING_YARDS,
   DRIVING_STATIONS,
+  DRIVING_FORMER_B,
+  DRIVING_FORMER_B_COURSE,
+  DRIVING_FORMER_B_RETURN,
 } from "@avoria/game-config";
 import type Redis from "ioredis";
 import { afterEach, expect, it, vi } from "vitest";
@@ -126,3 +129,33 @@ it.each([
     ).toBe(false);
   },
 );
+
+it("giữ lượt B đã trả phí trên mặt bằng B trước đây", async () => {
+  const {
+    vehicles,
+    shipper: { drivingExam },
+  } = DEFAULT_GAMEPLAY_CONFIG;
+  const runtime = createLicenseRuntime(
+    {
+      drivingExamAttempt: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "attempt",
+          license: "B",
+          phase: "SAFETY",
+          snapshot: { ...drivingExam, course: DRIVING_FORMER_B_COURSE },
+        }),
+      },
+    } as unknown as PrismaClient,
+    {} as Redis,
+  );
+  await expect(
+    runtime.entry("player", "car", vehicles, false, DRIVING_YARDS.B.code),
+  ).resolves.toEqual(expect.any(String));
+  await expect(
+    runtime.entry("player", "car", vehicles, false, DRIVING_FORMER_B.code),
+  ).resolves.toMatchObject({
+    attemptId: "attempt",
+    spawn: DRIVING_FORMER_B.spawn,
+    return: DRIVING_FORMER_B_RETURN,
+  });
+});
