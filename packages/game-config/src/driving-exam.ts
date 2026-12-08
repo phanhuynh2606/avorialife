@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { POIS, toHanoiWorld } from "./hanoi-world";
-import { DRIVING_GROUND, DRIVING_GROUND_SOLIDS, DRIVING_PRECINCTS, drivingCoursePrecinct } from "./driving-ground-layout";
+import {
+  DRIVING_GROUND,
+  DRIVING_GROUND_SOLIDS,
+  DRIVING_PRECINCTS,
+  drivingCoursePrecinct,
+} from "./driving-ground-layout";
 export * from "./driving-ground-layout";
 import { POI_SERVICE, VEHICLE_SHOP_POI, type Point } from "./world";
 
@@ -134,7 +139,12 @@ const groundCourse = course.refine(
         ))) &&
     checkpoints.every((p, i) => {
       const precinct = drivingCoursePrecinct(checkpoints[0]!);
-      if (precinct ? drivingCoursePrecinct(p) !== precinct : p.x > 90 - laneRadiusM) return false;
+      if (
+        precinct
+          ? drivingCoursePrecinct(p) !== precinct
+          : p.x > 90 - laneRadiusM
+      )
+        return false;
       const previous = checkpoints[i - 1];
       return (
         p.x >= laneRadiusM &&
@@ -351,20 +361,29 @@ const sharedCourseB = markedCourse(
   2.8,
 );
 
-function shiftCourse(course: DrivingCourse, license: DrivingLicense): DrivingCourse {
+function shiftCourse(
+  course: DrivingCourse,
+  license: DrivingLicense,
+): DrivingCourse {
   const offset = DRIVING_PRECINCTS[license].offset;
   return {
     ...course,
-    checkpoints: course.checkpoints.map(({ x, y }) => ({ x: x + offset.x, y: y + offset.y })),
+    checkpoints: course.checkpoints.map(({ x, y }) => ({
+      x: x + offset.x,
+      y: y + offset.y,
+    })),
   };
 }
 
-const courseA1 = shiftCourse({
-  ...sharedCourseA1,
-  checkpoints: sharedCourseA1.checkpoints.map((point, i) =>
-    i >= 30 && i <= 32 ? { ...point, y: 31 } : point,
-  ),
-}, DRIVING_LICENSE.A1);
+const courseA1 = shiftCourse(
+  {
+    ...sharedCourseA1,
+    checkpoints: sharedCourseA1.checkpoints.map((point, i) =>
+      i >= 30 && i <= 32 ? { ...point, y: 31 } : point,
+    ),
+  },
+  DRIVING_LICENSE.A1,
+);
 const splitCourseB = shiftCourse(sharedCourseB, DRIVING_LICENSE.B);
 const courseB = markedCourse(
   [
@@ -413,9 +432,11 @@ const courseB = markedCourse(
 function previousDefault(value: DrivingCourse, previous: DrivingCourse) {
   return (
     (value.stages?.length ?? 0) === (previous.stages?.length ?? 0) &&
-    (!value.stages || value.stages.every(({ at, kind }, i) =>
-      at === previous.stages?.[i]?.at && kind === previous.stages[i]?.kind,
-    )) &&
+    (!value.stages ||
+      value.stages.every(
+        ({ at, kind }, i) =>
+          at === previous.stages?.[i]?.at && kind === previous.stages[i]?.kind,
+      )) &&
     value.checkpointRadiusM === previous.checkpointRadiusM &&
     value.laneRadiusM === previous.laneRadiusM &&
     value.checkpoints.length === previous.checkpoints.length &&
@@ -455,16 +476,31 @@ export const DrivingExamConfigSchema = z
       cfg.questions.filter((q) => q.critical).length === 1,
     "Số câu/điểm sàn không hợp lệ hoặc thiếu đúng một câu điểm liệt",
   )
+  .refine(
+    ({ courses }) =>
+      Object.values(DRIVING_LICENSE).every((license) => {
+        const precinct = drivingCoursePrecinct(
+          courses[license].checkpoints[0]!,
+        );
+        return !precinct || precinct === license;
+      }),
+    "Tuyến thi phải thuộc đúng sân của hạng bằng",
+  )
   .transform((cfg) => ({
     ...cfg,
     // Chỉ nâng mặc định cũ khi đọc config Published, lượt đã trả phí đọc schema snapshot riêng.
     courses: {
-      A1: (previousDefault(cfg.courses.A1, previousCourseA1) || previousDefault(cfg.courses.A1, sharedCourseA1))
-        ? courseA1
-        : cfg.courses.A1,
-      B: (previousDefault(cfg.courses.B, previousCourseB) || previousDefault(cfg.courses.B, sharedCourseB) || previousDefault(cfg.courses.B, splitCourseB))
-        ? courseB
-        : cfg.courses.B,
+      A1:
+        previousDefault(cfg.courses.A1, previousCourseA1) ||
+        previousDefault(cfg.courses.A1, sharedCourseA1)
+          ? courseA1
+          : cfg.courses.A1,
+      B:
+        previousDefault(cfg.courses.B, previousCourseB) ||
+        previousDefault(cfg.courses.B, sharedCourseB) ||
+        previousDefault(cfg.courses.B, splitCourseB)
+          ? courseB
+          : cfg.courses.B,
     },
   }))
   .default({});

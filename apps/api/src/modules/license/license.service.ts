@@ -146,8 +146,14 @@ export class LicenseService {
         ),
       ),
     ]);
-    const { feeXu, questionCount, passScore, practicalSeconds, practicalSecondsB, retryCooldown } =
-      data.drivingExam;
+    const {
+      feeXu,
+      questionCount,
+      passScore,
+      practicalSeconds,
+      practicalSecondsB,
+      retryCooldown,
+    } = data.drivingExam;
     const now = Date.now();
     const views = await Promise.all(
       attempts
@@ -220,7 +226,9 @@ export class LicenseService {
       ]);
       const now = Date.now();
       if (await findLiveNpcRide(tx, playerId, new Date(now)))
-        throw new ConflictException("Hãy kết thúc chuyến Crab trước khi đăng ký sát hạch.");
+        throw new ConflictException(
+          "Hãy kết thúc chuyến Crab trước khi đăng ký sát hạch.",
+        );
       const eligibility = drivingExamStart(
         {
           active: !!active,
@@ -251,9 +259,15 @@ export class LicenseService {
           "Chọn xe đúng hạng bằng trước khi đăng ký sát hạch",
         );
       if (drivingCoursePrecinct(cfg.courses[license.data].checkpoints[0]!)) {
-        await this.assertLobbyStation(playerId, DRIVING_CHECK_IN, "Hãy đến quầy check-in để đăng ký sát hạch");
-      } else {
-        await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, { outdoorsOnly: true });
+        await this.assertLobbyStation(
+          playerId,
+          DRIVING_CHECK_IN,
+          "Hãy đến quầy check-in để đăng ký sát hạch",
+        );
+      } else if (!(await this.atLobbyStation(playerId, DRIVING_CHECK_IN))) {
+        await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, {
+          outdoorsOnly: true,
+        });
       }
       const critical = cfg.questions.find((q) => q.critical)!;
       const pool = cfg.questions.filter((q) => !q.critical);
@@ -274,7 +288,10 @@ export class LicenseService {
             questions,
             passScore: cfg.passScore,
             retryCooldown: cfg.retryCooldown,
-            practicalSeconds: license.data === DRIVING_LICENSE.B ? cfg.practicalSecondsB : cfg.practicalSeconds,
+            practicalSeconds:
+              license.data === DRIVING_LICENSE.B
+                ? cfg.practicalSecondsB
+                : cfg.practicalSeconds,
             course: cfg.courses[license.data],
           },
         },
@@ -327,10 +344,21 @@ export class LicenseService {
       ) {
         const precinct = drivingCoursePrecinct(snapshot.course.checkpoints[0]!);
         if (precinct) {
-          await this.assertLobbyStation(playerId, DRIVING_STATIONS[precinct].theory,
-            "Hãy vào đúng bàn thi lý thuyết trước khi nộp bài");
-        } else {
-          await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, { outdoorsOnly: true });
+          await this.assertLobbyStation(
+            playerId,
+            DRIVING_STATIONS[precinct].theory,
+            "Hãy vào đúng bàn thi lý thuyết trước khi nộp bài",
+          );
+        } else if (
+          !(await this.atLobbyStation(
+            playerId,
+            DRIVING_STATIONS[DrivingLicenseSchema.parse(attempt.license)]
+              .theory,
+          ))
+        ) {
+          await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, {
+            outdoorsOnly: true,
+          });
         }
         if (
           command.answers.length !== snapshot.questions.length ||
@@ -397,11 +425,22 @@ export class LicenseService {
     });
   }
 
-  private async assertLobbyStation(playerId: string, station: { x: number; y: number; r: number }, message: string) {
+  private async assertLobbyStation(
+    playerId: string,
+    station: { x: number; y: number; r: number },
+    message: string,
+  ) {
+    if (!(await this.atLobbyStation(playerId, station)))
+      throw new BadRequestException(message);
+  }
+
+  private async atLobbyStation(
+    playerId: string,
+    station: { x: number; y: number; r: number },
+  ) {
     const raw = await this.redis.get(`presence:${playerId}`);
     const parsed = lobbyPresence.safeParse(raw ? JSON.parse(raw) : null);
-    if (!parsed.success || !atDrivingStation(parsed.data.lobby, station))
-      throw new BadRequestException(message);
+    return parsed.success && atDrivingStation(parsed.data.lobby, station);
   }
 
   private async startPractice(attempt: DrivingExamAttempt, snapshot: Snapshot) {

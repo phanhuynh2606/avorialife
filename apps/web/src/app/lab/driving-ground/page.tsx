@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   ACESFilmicToneMapping,
@@ -20,11 +20,16 @@ const COURSES = DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses;
 
 export default function DrivingGroundLab() {
   const [query, setQuery] = useState<URLSearchParams>();
+  const [fade, setFade] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     const readLocation = () => setQuery(new URLSearchParams(location.search));
     readLocation();
     addEventListener("popstate", readLocation);
-    return () => removeEventListener("popstate", readLocation);
+    return () => {
+      removeEventListener("popstate", readLocation);
+      clearTimeout(timer.current);
+    };
   }, []);
   if (!query) return null;
   const license = query.get("license") === "B" ? "B" : "A1";
@@ -32,6 +37,21 @@ export default function DrivingGroundLab() {
   const selected = Number(query.get("stage")) || 0;
   const stage = selected > 0 ? course.stages?.[selected - 1] : undefined;
   const view = query.get("view") ?? "overview";
+  const previewDoor = query.has("door");
+  const lobby =
+    view === "reception" || view === "gate" || view === "lobby-driver";
+  const switchRoom = () => {
+    if (fade) return;
+    const next = new URLSearchParams(query);
+    next.set("view", lobby ? "driver" : "lobby-driver");
+    setFade(
+      lobby ? `Đang vào ${DRIVING_YARDS[license].name}…` : "Đang về sảnh…",
+    );
+    timer.current = setTimeout(() => {
+      setQuery(next);
+      timer.current = setTimeout(() => setFade(""), 650);
+    }, 240);
+  };
   const title = stage
     ? DRIVING_STAGE_NAMES[stage.kind]
     : "Bãi sát hạch Hoa Sữa";
@@ -75,6 +95,23 @@ export default function DrivingGroundLab() {
         {title}
         {stage && ` · ${license} · Bài ${selected}`}
       </output>
+      {previewDoor && (
+        <>
+          <button
+            className="gpn-btn"
+            style={{ position: "fixed", bottom: 24, right: 24 }}
+            onClick={switchRoom}
+          >
+            {lobby ? `Xem lối ra sân ${license}` : "Về sảnh"}
+          </button>
+          <div
+            className={`scene-fade${fade ? " is-on" : ""}`}
+            aria-hidden={!fade}
+          >
+            <span>{fade}</span>
+          </div>
+        </>
+      )}
     </main>
   );
 }
@@ -105,8 +142,8 @@ function Preview({ course, checkpoint, view, lowDetail }: PreviewProps) {
       camera.position.set(162, 4.6, 158);
       camera.lookAt(154, 1.8, 128);
     } else if (view === "reception") {
-      camera.position.set(169, 33, 145);
-      camera.lookAt(160, 0, 120);
+      camera.position.set(164.5, 79, 125.01);
+      camera.lookAt(164.5, 0, 125);
     } else if (view === "lobby-driver") {
       camera.position.set(162, 1.65, 133.5);
       camera.lookAt(158, 1.65, 120);
@@ -129,12 +166,12 @@ function Preview({ course, checkpoint, view, lowDetail }: PreviewProps) {
         z1 = Math.max(...zs);
       const centerX = (x0 + x1) / 2;
       const centerZ = (z0 + z1) / 2;
-      const height = 11 + 1.22 * Math.max((x1 - x0) / 1.3, z1 - z0);
+      const height = 15 + 1.28 * Math.max((x1 - x0) / 1.3, z1 - z0);
       camera.position.set(centerX, height, centerZ + 0.01);
       camera.lookAt(centerX, 0, centerZ);
     } else {
-      camera.position.set(163, 167, 75.01);
-      camera.lookAt(163, 0, 75);
+      camera.position.set(point.x + 14, 58, point.y + 28);
+      camera.lookAt(point.x + 14, 0, point.y - 16);
     }
   }, [camera, course, checkpoint, view]);
   useFrame(({ gl, scene, camera: currentCamera }) => {
@@ -152,8 +189,16 @@ function Preview({ course, checkpoint, view, lowDetail }: PreviewProps) {
         ? "WebGPU"
         : "WebGL2";
   }, 1);
-  const code = view === "gate" || view === "reception" || view === "lobby-driver"
-    ? DRIVING_GROUND.code
-    : DRIVING_YARDS[course.stages?.length === 4 ? "A1" : "B"].code;
-  return <DrivingGround key={code} code={code} bridge={bridge} lowDetail={lowDetail} />;
+  const code =
+    view === "gate" || view === "reception" || view === "lobby-driver"
+      ? DRIVING_GROUND.code
+      : DRIVING_YARDS[course.stages?.length === 4 ? "A1" : "B"].code;
+  return (
+    <DrivingGround
+      key={code}
+      code={code}
+      bridge={bridge}
+      lowDetail={lowDetail}
+    />
+  );
 }

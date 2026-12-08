@@ -121,7 +121,7 @@ export function registerMovement(
         return;
       }
     }
-    if (deps.blocked()) return;
+    if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId || d.interior?.exam !== exam || deps.blocked()) return;
     // Compute against the latest accepted state AFTER async lookups. Each packet only
     // spends actual server time since the last accepted move, never a free 50ms slice.
     const now = Date.now();

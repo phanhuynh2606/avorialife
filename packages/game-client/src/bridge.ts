@@ -151,6 +151,7 @@ export type GameCommand =
   | { type: "drivingCourse"; course?: DrivingCourse; checkpoint: number }
   // Nút HUD bật/tắt lái xe (B) và đổi góc nhìn khi lái (V)
   | { type: "toggleRide"; on?: boolean }
+  | { type: "drivingTheorySeat"; seat?: { x: number; z: number; yaw: number } }
   | { type: "cycleRideView" };
 
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */

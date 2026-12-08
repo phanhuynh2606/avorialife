@@ -279,12 +279,13 @@ export default function PlayPage() {
     interior,
     inDrivingGround && sceneReady && !sceneFade && !sceneLoading,
     drivingExamOpen || garageOpen || phoneOpen,
+    drivingExamOpen,
     bridge,
     onDrivingExamChanged,
   );
   const visibleExam = drivingExam.active ?? (inDrivingGround ? drivingExam.completed : undefined);
   const roadExam = place === "city" && (!interior || inDrivingGround) && !cityPoi && !drivingExamOpen && visibleExam &&
-    (drivingExam.precinct || visibleExam.phase === DRIVING_EXAM_PHASE.SAFETY || visibleExam.phase === DRIVING_EXAM_PHASE.PRACTICE)
+    (inDrivingLobby || drivingExam.precinct || visibleExam.phase === DRIVING_EXAM_PHASE.SAFETY || visibleExam.phase === DRIVING_EXAM_PHASE.PRACTICE)
     ? visibleExam : null;
   const examId = drivingExam.active?.id;
   const runExam = drivingExam.run;
@@ -776,7 +777,7 @@ export default function PlayPage() {
       )}
       {place === "city" && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
         <>
-          {(roadExam || npcRide) && (
+          {(roadExam || npcRide || inDrivingLobby) && (
             <CityStatusSlot>
               {inDrivingLobby && !visibleExam && !drivingExamOpen && (
                 <button type="button" className="gpn-btn sm" disabled={!drivingExam.stations.checkIn}

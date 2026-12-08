@@ -4,7 +4,11 @@ import {
   gradeDrivingPractice,
   type DrivingTraceSample,
 } from "@avoria/domain";
-import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import {
+  DEFAULT_GAMEPLAY_CONFIG,
+  DRIVING_YARDS,
+  DRIVING_STATIONS,
+} from "@avoria/game-config";
 import type Redis from "ioredis";
 import { afterEach, expect, it, vi } from "vitest";
 import { createLicenseRuntime } from "../src/shipper/license-runtime";
@@ -73,3 +77,52 @@ it("bắt việc rời vạch trước mẫu thi đầu tiên dù không có đ�
     ).result,
   ).toBe("off_course");
 });
+
+it.each([
+  ["A1", "motorbike", "B"],
+  ["B", "car", "A1"],
+] as const)(
+  "chỉ cho lượt %s đã qua lý thuyết vào đúng sân và nhận đúng xe",
+  async (license, vehicle, other) => {
+    const {
+      vehicles,
+      shipper: { drivingExam },
+    } = DEFAULT_GAMEPLAY_CONFIG;
+    const row = {
+      id: "attempt",
+      license,
+      phase: "THEORY",
+      snapshot: { ...drivingExam, course: drivingExam.courses[license] },
+    };
+    const findFirst = vi.fn().mockResolvedValue(row);
+    const runtime = createLicenseRuntime(
+      { drivingExamAttempt: { findFirst } } as unknown as PrismaClient,
+      {} as Redis,
+    );
+    const enter = (code: string) =>
+      runtime.entry("player", vehicle, vehicles, false, code);
+    await expect(enter(DRIVING_YARDS[license].code)).resolves.toEqual(
+      expect.any(String),
+    );
+    row.phase = "SAFETY";
+    await expect(enter(DRIVING_YARDS[other].code)).resolves.toEqual(
+      expect.any(String),
+    );
+    await expect(enter(DRIVING_YARDS[license].code)).resolves.toMatchObject({
+      attemptId: "attempt",
+      vehicle,
+      riding: false,
+      spawn: DRIVING_YARDS[license].spawn,
+      pickup: DRIVING_STATIONS[license].pickup,
+      return: DRIVING_STATIONS[license].return,
+    });
+    expect(
+      await runtime.canPickUp(
+        "player",
+        row.id,
+        { x: 0, y: 0 },
+        DRIVING_STATIONS[license].pickup,
+      ),
+    ).toBe(false);
+  },
+);

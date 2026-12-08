@@ -29,6 +29,7 @@ import {
   RIDE_HANDLING,
   vehicleSpeed,
   interiorWalkable,
+  DRIVING_GROUND,
   isDrivingInterior,
   drivingGroundWalkable,
   findCityRoute,
@@ -194,11 +195,13 @@ export function PlayerController({
             emoteTimerRef.current = null;
             setEmote(null);
           }, c.durationMs ?? 3000);
+        } else if (c.type === "drivingTheorySeat" && interior === DRIVING_GROUND.code) {
+          setBench(c.seat ?? null);
         } else if (c.type === "cycleRideView") {
           if (cityRef.current) rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
         }
       }),
-    [bridge, selfPlayerId],
+    [bridge, interior, selfPlayerId],
   );
   // Ngồi bàn Cung Giải Trí: nhân vật vào ghế, khoá đi lại, rời bàn thì đứng lại chỗ cũ
   const seat = useHallSeat(indoor ? selfPlayerId : undefined);

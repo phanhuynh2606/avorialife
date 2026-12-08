@@ -65,19 +65,32 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
       destination: string,
     ) {
       const attempt = await db.drivingExamAttempt.findFirst({
-        where: { playerId, phase: { in: [DrivingExamPhase.THEORY, DrivingExamPhase.SAFETY] } },
+        where: {
+          playerId,
+          phase: { in: [DrivingExamPhase.THEORY, DrivingExamPhase.SAFETY] },
+        },
         select: { id: true, license: true, snapshot: true, phase: true },
       });
       if (!attempt)
-        return destination === DRIVING_LEGACY.code ? null : "Hãy đăng ký và đậu lý thuyết trước khi ra sân";
+        return destination === DRIVING_LEGACY.code
+          ? null
+          : "Hãy đăng ký và đậu lý thuyết trước khi ra sân";
       const snapshot = DrivingExamSnapshotSchema.safeParse(attempt.snapshot);
       if (!snapshot.success)
         return "Sa hình chưa sẵn sàng. Mở Trung tâm sát hạch để bỏ thi nếu không thể tiếp tục";
       const [spawn, next] = snapshot.data.course.checkpoints;
       const precinct = drivingCoursePrecinct(spawn!);
-      if (destination === DRIVING_LEGACY.code && (precinct || attempt.phase !== DrivingExamPhase.SAFETY))
+      if (
+        destination === DRIVING_LEGACY.code &&
+        (precinct || attempt.phase !== DrivingExamPhase.SAFETY)
+      )
         return null;
-      if (precinct && (destination !== DRIVING_YARDS[precinct].code || attempt.license !== precinct || attempt.phase !== DrivingExamPhase.SAFETY))
+      if (
+        precinct &&
+        (destination !== DRIVING_YARDS[precinct].code ||
+          attempt.license !== precinct ||
+          attempt.phase !== DrivingExamPhase.SAFETY)
+      )
         return "Hãy đậu lý thuyết và tới đúng sân sát hạch";
       if (!precinct && destination !== DRIVING_LEGACY.code)
         return "Lượt thi hiện tại dùng sân cũ. Hãy vào từ cổng chính";
@@ -86,14 +99,23 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
           ? SHIPPER_CLASS.MOTO
           : SHIPPER_CLASS.CAR;
       if (
-        !vehicle || !Object.hasOwn(vehicles, vehicle) ||
+        !vehicle ||
+        !Object.hasOwn(vehicles, vehicle) ||
         shipperClassForVehicle(vehicles[vehicle]) !== expected
       )
         return expected === SHIPPER_CLASS.MOTO
           ? "Xuống xe, chọn và lên xe máy hoặc xe điện để thi A1"
           : "Xuống xe, chọn và lên ô tô để thi bằng B";
       if (precinct)
-        return { attemptId: attempt.id, vehicle, spawn: DRIVING_YARDS[precinct].spawn, yaw: Math.PI, riding: false, pickup: DRIVING_STATIONS[precinct].pickup, return: DRIVING_STATIONS[precinct].return };
+        return {
+          attemptId: attempt.id,
+          vehicle,
+          spawn: DRIVING_YARDS[precinct].spawn,
+          yaw: Math.PI,
+          riding: false,
+          pickup: DRIVING_STATIONS[precinct].pickup,
+          return: DRIVING_STATIONS[precinct].return,
+        };
       if (!riding || attempt.phase !== DrivingExamPhase.SAFETY)
         return "Hãy hoàn thành lý thuyết và lên xe đúng hạng bằng trước khi vào bãi";
       return {
@@ -106,12 +128,27 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
     },
     async canReturn(playerId: string, attemptId: string) {
       const attempt = await db.drivingExamAttempt.findFirst({
-        where: { playerId, id: attemptId, phase: { in: [DrivingExamPhase.SAFETY, DrivingExamPhase.PASSED, DrivingExamPhase.FAILED] } },
+        where: {
+          playerId,
+          id: attemptId,
+          phase: {
+            in: [
+              DrivingExamPhase.SAFETY,
+              DrivingExamPhase.PASSED,
+              DrivingExamPhase.FAILED,
+            ],
+          },
+        },
         select: { id: true },
       });
       return !!attempt;
     },
-    async canPickUp(playerId: string, attemptId: string, position: { x: number; y: number }, pickup: { x: number; y: number; r: number }) {
+    async canPickUp(
+      playerId: string,
+      attemptId: string,
+      position: { x: number; y: number },
+      pickup: { x: number; y: number; r: number },
+    ) {
       if (!atDrivingStation(position, pickup)) return false;
       const attempt = await db.drivingExamAttempt.findFirst({
         where: { id: attemptId, playerId, phase: DrivingExamPhase.SAFETY },

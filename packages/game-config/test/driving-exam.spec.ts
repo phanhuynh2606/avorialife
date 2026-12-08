@@ -14,6 +14,11 @@ import {
   LICENSE_CENTER_POI,
   TRUNG_TAM_SAT_HACH_LOT_ID,
   drivingGroundWalkable,
+  DRIVING_B_RAMP,
+  drivingRampHeight,
+  DRIVING_GROUND,
+  DRIVING_YARDS,
+  interiorWalkable,
   findCityNavigationRoute,
   hasReachedCityNavigationTarget,
   hanoiSurfaceAt,
@@ -153,16 +158,33 @@ describe("config trung tâm sát hạch", () => {
     const course = shipper.drivingExam.courses.A1;
     const old = {
       checkpoints: [
-        [22, 16], [20, 11], [15, 9], [10, 11], [8, 16], [10, 21],
-        [15, 23], [20, 21], [22, 16], [24, 11], [29, 9], [34, 11],
-        [36, 16], [34, 21], [29, 23], [24, 21], [22, 16],
+        [22, 16],
+        [20, 11],
+        [15, 9],
+        [10, 11],
+        [8, 16],
+        [10, 21],
+        [15, 23],
+        [20, 21],
+        [22, 16],
+        [24, 11],
+        [29, 9],
+        [34, 11],
+        [36, 16],
+        [34, 21],
+        [29, 23],
+        [24, 21],
+        [22, 16],
       ].map(([x, y]) => ({ x: x!, y: y! })),
       checkpointRadiusM: 1.65,
       laneRadiusM: 2.15,
     };
     const legacy = {
       ...old,
-      checkpoints: old.checkpoints.map(({ x, y }) => ({ x: x + 257, y: y + 84 })),
+      checkpoints: old.checkpoints.map(({ x, y }) => ({
+        x: x + 257,
+        y: y + 84,
+      })),
     };
     const parsed = ShipperSchema.parse({
       ...shipper,
@@ -254,4 +276,33 @@ describe("config trung tâm sát hạch", () => {
     });
     expect(parsed.success).toBe(false);
   });
+});
+
+it("dốc B lên 10% qua 6 m, đỉnh bằng và xuống lại mặt đường trong tổng 15 m", () => {
+  const { x, y, length, climb, grade, halfWidth } = DRIVING_B_RAMP;
+  const foot = x - length / 2;
+  expect(drivingRampHeight(foot, y)).toBe(0);
+  expect(drivingRampHeight(foot + 1, y)).toBeCloseTo(grade);
+  expect(drivingRampHeight(foot + climb, y)).toBeCloseTo(0.6);
+  expect(drivingRampHeight(x, y)).toBeCloseTo(0.6);
+  expect(drivingRampHeight(x + length / 2, y)).toBe(0);
+  expect(drivingRampHeight(x, y + halfWidth + 0.01)).toBe(0);
+});
+
+it("mỗi map chỉ dùng vùng di chuyển của chính nó", () => {
+  const codes = [
+    DRIVING_GROUND.code,
+    DRIVING_YARDS.A1.code,
+    DRIVING_YARDS.B.code,
+  ];
+  const arrivals = [
+    DRIVING_GROUND.arrival,
+    DRIVING_YARDS.A1.spawn,
+    DRIVING_YARDS.B.spawn,
+  ];
+  for (const [roomIndex, code] of codes.entries()) {
+    for (const [spawnIndex, point] of arrivals.entries()) {
+      expect(interiorWalkable(code, point)).toBe(roomIndex === spawnIndex);
+    }
+  }
 });

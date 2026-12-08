@@ -36,7 +36,9 @@ function driveCourse(
   let pos = course.checkpoints[0]!;
   const append = (point: Point, ms: number) => {
     at += ms;
-    expect(drivingGroundWalkable(point, vehicle), JSON.stringify(point)).toBe(true);
+    expect(drivingGroundWalkable(point, vehicle), JSON.stringify(point)).toBe(
+      true,
+    );
     samples.push({
       ...point,
       at,
@@ -94,7 +96,9 @@ function driveCourse(
     }
 
     const tangent = radius * Math.tan(Math.abs(turn) / 2);
-    expect(tangent, `cọc ${i} (${p.x}, ${p.y})`).toBeLessThan(Math.min(a, b) / 2);
+    expect(tangent, `cọc ${i} (${p.x}, ${p.y})`).toBeLessThan(
+      Math.min(a, b) / 2,
+    );
     const entry = { x: p.x - ux * tangent, y: p.y - uy * tangent };
     const center = {
       x: entry.x - uy * radius * Math.sign(turn),
@@ -127,7 +131,8 @@ describe("lái hết sa hình với giới hạn quay và tốc độ của xe",
     (license: DrivingLicense, vehicle: VehicleCode, speed, stages) => {
       const course = EXAM.courses[license];
       expect(course.stages).toHaveLength(stages);
-      const seconds = license === "B" ? EXAM.practicalSecondsB : EXAM.practicalSeconds;
+      const seconds =
+        license === "B" ? EXAM.practicalSecondsB : EXAM.practicalSeconds;
       const { samples, at } = driveCourse(course, vehicle, speed);
       expect(at).toBeLessThanOrEqual(seconds * 700);
       expect(

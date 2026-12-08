@@ -25,6 +25,8 @@ export const DRIVING_GROUND_ASSETS = {
   facility: "/models/driving-ground/facility.glb",
   barrier: "/models/driving-ground/barrier.glb",
   bench: "/models/driving-ground/park-bench.glb",
+  ramp: "/models/driving-ground/ramp.glb",
+  shelter: "/models/driving-ground/shelter.glb",
 } as const;
 
 export const GAME_HALL_ASSETS = {

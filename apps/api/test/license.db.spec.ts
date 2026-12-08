@@ -6,6 +6,7 @@ import {
   DRIVING_GROUND,
   DRIVING_CHECK_IN,
   DrivingExamSnapshotSchema,
+  drivingCoursePrecinct,
   LICENSE_CENTER_POI,
 } from "@avoria/game-config";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -96,17 +97,34 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         const row = await db.drivingExamAttempt.findUniqueOrThrow({
           where: { id: attempt.id },
         });
-        const { questions } = DrivingExamSnapshotSchema.parse(row.snapshot);
-        const station = DRIVING_STATIONS[license].theory;
-        const get = vi.spyOn(redis, "get").mockResolvedValueOnce(
-          JSON.stringify({ interiorCode: DRIVING_GROUND.code, riding: false, lobby: station }),
+        const { course, questions } = DrivingExamSnapshotSchema.parse(
+          row.snapshot,
         );
+        const station = DRIVING_STATIONS[license].theory;
+        const get = vi
+          .spyOn(redis, "get")
+          .mockResolvedValueOnce(
+            JSON.stringify(
+              drivingCoursePrecinct(course.checkpoints[0]!)
+                ? {
+                    interiorCode: DRIVING_GROUND.code,
+                    riding: false,
+                    lobby: station,
+                  }
+                : {
+                    ...LICENSE_CENTER_POI.at,
+                    zoneId: LICENSE_CENTER_POI.zoneId,
+                  },
+            ),
+          );
         try {
-          expect(await service.advance(player.id, {
-            action: DRIVING_EXAM_ACTION.THEORY,
-            attemptId: attempt.id,
-            answers: questions.map((question) => question.correct),
-          })).toMatchObject({ phase: DRIVING_EXAM_PHASE.SAFETY });
+          expect(
+            await service.advance(player.id, {
+              action: DRIVING_EXAM_ACTION.THEORY,
+              attemptId: attempt.id,
+              answers: questions.map((question) => question.correct),
+            }),
+          ).toMatchObject({ phase: DRIVING_EXAM_PHASE.SAFETY });
         } finally {
           get.mockRestore();
         }

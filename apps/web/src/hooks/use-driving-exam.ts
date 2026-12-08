@@ -15,6 +15,7 @@ import {
   shipperClassForVehicle,
   VEHICLES,
   DRIVING_CHECK_IN,
+  DRIVING_LICENSE,
   DRIVING_GROUND,
   DRIVING_LOBBY_EXIT,
   DRIVING_STATIONS,
@@ -29,7 +30,15 @@ import { api, ApiError, idempotentApi } from "../lib/api";
 const path = ApiRoutes.DRIVING_EXAM.BASE;
 const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
 const STATUS_INTERVAL_MS = 1000;
-const EMPTY_STATIONS = { checkIn: false, yardDoor: false, theory: false, pickup: false, start: false, return: false, riding: false };
+const EMPTY_STATIONS = {
+  checkIn: false,
+  yardDoor: false,
+  theory: false,
+  pickup: false,
+  start: false,
+  return: false,
+  riding: false,
+};
 const message = (error: unknown) =>
   error instanceof ApiError
     ? error.message
@@ -60,6 +69,7 @@ export function useDrivingExam(
   interior: string | null,
   groundReady: boolean,
   panelOpen: boolean,
+  theoryOpen: boolean,
   bridge: GameBridge,
   onChanged: (attempt: DrivingExamView) => void,
 ) {
@@ -146,12 +156,18 @@ export function useDrivingExam(
   const shownCourse = course ?? (inGround ? completed?.course : undefined);
   const first = shownCourse?.checkpoints[0];
   const precinct = first && drivingCoursePrecinct(first);
+  const theoryStation =
+    active?.license === DRIVING_LICENSE.B
+      ? DRIVING_STATIONS.B.theory
+      : DRIVING_STATIONS.A1.theory;
   const checkpoint = active?.next ?? 0;
   useEffect(() => {
     bridge.send({
       type: "drivingCourse",
       course:
-        inGround && !lobby && (phase === SAFETY || phase === PRACTICE || precinct)
+        inGround &&
+        !lobby &&
+        (phase === SAFETY || phase === PRACTICE || precinct)
           ? shownCourse
           : undefined,
       checkpoint,
@@ -173,16 +189,52 @@ export function useDrivingExam(
       const next = {
         checkIn: lobby && atDrivingStation(event, DRIVING_CHECK_IN),
         yardDoor: lobby && atDrivingStation(event, DRIVING_LOBBY_EXIT),
-        theory: !!(lobby && zone && !event.riding && atDrivingStation(event, zone.theory)),
+        theory:
+          lobby && !event.riding && atDrivingStation(event, theoryStation),
         pickup: !!(yard && zone && atDrivingStation(event, zone.pickup)),
-        start: !!(yard && first && shownCourse && atDrivingStation(event, { ...first, r: shownCourse.checkpointRadiusM })),
+        start: !!(
+          yard &&
+          first &&
+          shownCourse &&
+          atDrivingStation(event, {
+            ...first,
+            r: shownCourse.checkpointRadiusM,
+          })
+        ),
         return: !!(yard && zone && atDrivingStation(event, zone.return)),
         riding: !!event.riding,
       };
-      setStations((old) => old.checkIn === next.checkIn && old.yardDoor === next.yardDoor && old.theory === next.theory && old.pickup === next.pickup &&
-        old.start === next.start && old.return === next.return && old.riding === next.riding ? old : next);
+      setStations((old) =>
+        old.checkIn === next.checkIn &&
+        old.yardDoor === next.yardDoor &&
+        old.theory === next.theory &&
+        old.pickup === next.pickup &&
+        old.start === next.start &&
+        old.return === next.return &&
+        old.riding === next.riding
+          ? old
+          : next,
+      );
     });
-  }, [bridge, first, inGround, interior, lobby, precinct, shownCourse]);
+  }, [
+    bridge,
+    first,
+    inGround,
+    interior,
+    lobby,
+    precinct,
+    shownCourse,
+    theoryStation,
+  ]);
+
+  useEffect(() => {
+    if (!theoryOpen || !lobby || !stations.theory || phase !== THEORY) return;
+    const { x, y } = theoryStation;
+    bridge.send({ type: "drivingTheorySeat", seat: { x, z: y, yaw: Math.PI } });
+    return () => {
+      bridge.send({ type: "drivingTheorySeat" });
+    };
+  }, [bridge, lobby, phase, stations.theory, theoryOpen, theoryStation]);
 
   useEffect(() => {
     if (!inCity || phase !== PRACTICE || !attemptId) return;
@@ -258,12 +310,32 @@ export function useDrivingExam(
   );
 
   useEffect(() => {
-    if (groundReady && phase === SAFETY && attemptId && !missingVehicle && !precinct)
+    if (
+      groundReady &&
+      !lobby &&
+      phase === SAFETY &&
+      attemptId &&
+      !missingVehicle &&
+      !precinct
+    )
       void run({ action: DRIVING_EXAM_ACTION.SAFETY, attemptId });
-  }, [attemptId, groundReady, missingVehicle, phase, precinct, run]);
+  }, [attemptId, groundReady, lobby, missingVehicle, phase, precinct, run]);
 
   const ride = (on: boolean) => bridge.send({ type: "toggleRide", on });
-  return { active, board, error, busy, offset, refresh, run, completed, precinct, stations, ride, lobby };
+  return {
+    active,
+    board,
+    error,
+    busy,
+    offset,
+    refresh,
+    run,
+    completed,
+    precinct,
+    stations,
+    ride,
+    lobby,
+  };
 }
 
 export type DrivingExamState = ReturnType<typeof useDrivingExam>;

@@ -125,7 +125,16 @@ function fixture(
       callback(tx),
   };
   const redis = {
-    get: async () => JSON.stringify({ ...position, exam: examPresence, ...(lobby && { interiorCode: DRIVING_GROUND.code, riding: false, lobby }) }),
+    get: async () =>
+      JSON.stringify({
+        ...position,
+        exam: examPresence,
+        ...(lobby && {
+          interiorCode: DRIVING_GROUND.code,
+          riding: false,
+          lobby,
+        }),
+      }),
     readList: async (key: string) => paths.get(key) ?? [],
   };
   const config = {
@@ -145,9 +154,16 @@ function fixture(
     now,
     player,
     snapshot: () => DrivingExamSnapshotSchema.parse(attempt?.snapshot),
-    goToTheory: (_attemptId: string, station = DRIVING_STATIONS.A1.theory) => { lobby = station; },
-    goToCheckIn: () => { lobby = DRIVING_CHECK_IN; },
-    leaveExam: () => { lobby = undefined; examPresence = undefined; },
+    goToTheory: (_attemptId: string, station = DRIVING_STATIONS.A1.theory) => {
+      lobby = station;
+    },
+    goToCheckIn: () => {
+      lobby = DRIVING_CHECK_IN;
+    },
+    leaveExam: () => {
+      lobby = undefined;
+      examPresence = undefined;
+    },
     goToStart: (attemptId: string, vehicle = "motorbike") => {
       lobby = undefined;
       examPresence = {
@@ -299,7 +315,8 @@ it.each([
 
 it("dùng lại lượt đã thu phí kể cả khi lượt cũ đã đóng; request khác không trừ phí trong cooldown", async () => {
   vi.useFakeTimers();
-  const { now, service, snapshot, tx, goToTheory, leaveExam, goToCheckIn } = fixture();
+  const { now, service, snapshot, tx, goToTheory, leaveExam, goToCheckIn } =
+    fixture();
   const initial = await service.start("player", "A1", "same");
   expect(DrivingExamViewSchema.parse(initial).questions).toHaveLength(5);
   expect(initial.questions.some((question) => "correct" in question)).toBe(
@@ -412,7 +429,17 @@ it("bỏ lượt đang chạy sa hình và áp dụng thời gian chờ", async 
 
 it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi hợp lệ", async () => {
   vi.useFakeTimers();
-  const { service, now, snapshot, goToStart, goToTheory, leaveExam, paths, player, tx } = fixture();
+  const {
+    service,
+    now,
+    snapshot,
+    goToStart,
+    goToTheory,
+    leaveExam,
+    paths,
+    player,
+    tx,
+  } = fixture();
   const { id } = await service.start("player", "A1", "exam");
   expect(
     (await service.advance("player", { action: JUDGE, attemptId: id })).phase,
@@ -425,9 +452,13 @@ it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi h
     attemptId: id,
     answers: questions.map((q) => q.correct),
   };
-  await expect(service.advance("player", theory)).rejects.toThrow("đúng bàn thi");
+  await expect(service.advance("player", theory)).rejects.toThrow(
+    "đúng bàn thi",
+  );
   goToTheory(id, DRIVING_STATIONS.B.theory);
-  await expect(service.advance("player", theory)).rejects.toThrow("đúng bàn thi");
+  await expect(service.advance("player", theory)).rejects.toThrow(
+    "đúng bàn thi",
+  );
   goToTheory(id);
   await service.advance("player", theory);
   leaveExam();
@@ -467,12 +498,16 @@ it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi h
 it("chặn đăng ký ngoài sảnh và chặn nộp lý thuyết tại quầy check-in", async () => {
   const { service, snapshot, leaveExam, goToCheckIn } = fixture();
   leaveExam();
-  await expect(service.start("player", "A1", "desk")).rejects.toThrow("quầy check-in");
+  await expect(service.start("player", "A1", "desk")).rejects.toThrow(
+    "quầy check-in",
+  );
   goToCheckIn();
   const attempt = await service.start("player", "A1", "desk");
-  await expect(service.advance("player", {
-    action: THEORY,
-    attemptId: attempt.id,
-    answers: snapshot().questions.map((question) => question.correct),
-  })).rejects.toThrow("bàn thi lý thuyết");
+  await expect(
+    service.advance("player", {
+      action: THEORY,
+      attemptId: attempt.id,
+      answers: snapshot().questions.map((question) => question.correct),
+    }),
+  ).rejects.toThrow("bàn thi lý thuyết");
 });

@@ -20,9 +20,7 @@ export function DrivingGroundIslands({
 }: DrivingGroundIslandsProps) {
   const { grass, curb } = useMemo(() => {
     const curb: DrivingGroundPart[] = [];
-    const islands = showFigureEight
-      ? DRIVING_A1_ISLANDS
-      : DRIVING_B_ISLANDS;
+    const islands = showFigureEight ? DRIVING_A1_ISLANDS : DRIVING_B_ISLANDS;
     const surfaces = islands.map(({ x, y, w, h, radius }) => {
       const outline: Point[] = [];
       const corners = [

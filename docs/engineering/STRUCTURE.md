@@ -48,7 +48,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `fishing.ts` khai báo hạng cỡ cá Published và hàm `simulateFishingFight` dùng chung để web vẽ thanh giằng co và API kiểm tra lượt kéo.
 - `shipper-economy.ts` dùng lịch UTC+7, thời tiết và config Published để tính hệ số cước, phí giao và boa. API lưu hệ số trên đơn lúc nhận. Economy sim dùng lại các công thức này.
 - API kiểm tra Thể lực thực tế khi nhận đơn. Khi giao thành công, Crab dùng `changeEnergy` trong `apps/api/src/common/player-state.ts` để trừ tới mức còn lại và áp dụng No bụng theo số Thể lực thực tiêu.
-- `driving-exam.ts` khai báo bộ đề, sa hình A1/B và vật cản của Bãi sát hạch. Admin chỉnh qua mục `shipper.drivingExam` trong domain Shipper. Public config chỉ trả thông số hiển thị, đề và tọa độ thi dùng snapshot từ API của lượt.
+- `driving-exam.ts` khai báo bộ đề và tuyến thi A1/B. `driving-ground-layout.ts` giữ tọa độ sảnh, sân, cổng, dốc và vật cản dùng chung bởi renderer và realtime. Admin chỉnh qua mục `shipper.drivingExam` trong domain Shipper. Public config chỉ trả thông số hiển thị, đề và tọa độ thi dùng snapshot từ API của lượt.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
 - `hanoi-vehicle-collision.ts` lưu footprint theo GLB và quét vị trí, góc xoay của xe. `hanoi-walk.ts` truy vấn vật cản, `hanoi-world.ts` cung cấp cùng một hàm kiểm tra cho client và realtime.
 - `planHanoiMapStreets` trong `hanoi-layout.ts` cấp cùng polygon dải phân cách cho renderer và bộ va chạm xe, kể cả các khoảng cắt tại giao lộ.

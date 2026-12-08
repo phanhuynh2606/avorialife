@@ -10,7 +10,7 @@ import {
   INTERIORS,
   floorArrival,
   interiorZone,
-  isDrivingInterior as isDrivingRoom,
+  isDrivingInterior,
   isNearPoi,
   type Point,
   type ZoneId,
@@ -32,7 +32,12 @@ export interface InteriorSocketData {
     door: Point;
     doorZone: ZoneId;
     parkedRide?: { vehicle: string; yaw?: number };
-    exam?: { id: string; vehicle: string; pickup?: Point & { r: number }; return?: Point & { r: number } };
+    exam?: {
+      id: string;
+      vehicle: string;
+      pickup?: Point & { r: number };
+      return?: Point & { r: number };
+    };
   };
 }
 
@@ -49,7 +54,10 @@ export interface InteriorDeps<S extends InteriorSocket> {
   fail(socket: S, code: string, error: string): void;
   /** Số người đang ở một vùng. */
   zoneSize(zoneId: string): number;
-  examEntry?(socket: S, destination: string): Promise<
+  examEntry?(
+    socket: S,
+    destination: string,
+  ): Promise<
     | {
         zoneId: string;
         attemptId: string;
@@ -92,7 +100,12 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
 ): void {
   // Kiểm cửa POI trước khi đổi vùng. Bãi sát hạch còn phải xác nhận lượt thi và xe.
   socket.on(RealtimeEvents.INTERIOR_ENTER, async (raw) => {
-    if (deps.blocked?.()) return deps.fail(socket, "RIDE_IN_PROGRESS", "Hãy kết thúc chuyến Crab trước khi vào nhà.");
+    if (deps.blocked?.())
+      return deps.fail(
+        socket,
+        "RIDE_IN_PROGRESS",
+        "Hãy kết thúc chuyến Crab trước khi vào nhà.",
+      );
     const parse = InteriorEnterIntentSchema.safeParse(raw);
     if (!parse.success)
       return deps.fail(socket, "BAD_INTERIOR", "Gói vào nhà không hợp lệ");
@@ -102,14 +115,22 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
     const origin = d.interior;
     const wantsYard = def?.kind === DRIVING_GROUND.kind && !!def.yard;
     const returning = code === DRIVING_GROUND.code && !!origin?.exam?.pickup;
-    const examMove = (wantsYard && origin?.code === DRIVING_GROUND.code) || returning;
+    const examMove =
+      (wantsYard && origin?.code === DRIVING_GROUND.code) || returning;
     // Đang trong nhà này mà xin phòng khác = đổi phòng, giữ chỗ cửa ngoài phố cũ
     const moving =
       def?.kind === "game_hall" &&
       d.interior?.code === code &&
       wanted !== undefined &&
       wanted !== d.interior.room;
-    if (!def || !d.pos || !d.zoneId || (origin && !moving && !examMove) || (wantsYard && !examMove) || code === DRIVING_LEGACY.code)
+    if (
+      !def ||
+      !d.pos ||
+      !d.zoneId ||
+      (origin && !moving && !examMove) ||
+      (wantsYard && !examMove) ||
+      code === DRIVING_LEGACY.code
+    )
       return deps.fail(socket, "BAD_INTERIOR", "Không vào được chỗ này");
     if (
       !moving &&
@@ -137,19 +158,44 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
       );
     let exam;
     let nextCode = code;
-    const parkedRide = origin?.parkedRide ?? (!origin && d.riding && d.vehicle ? { vehicle: d.vehicle, yaw: d.vehicleYaw } : undefined);
     const lifecycle = d.lifecycle;
     if (def.kind === DRIVING_GROUND.kind) {
       if (returning) {
-        if (!nearInteriorDoor(origin!.code, d.pos) || d.riding ||
-            !await deps.examReturn?.(socket, origin!.exam!.id).catch(() => false))
-          return deps.fail(socket, "BAD_INTERIOR", "Hãy hoàn tất bài thi, trả xe rồi tới cửa về sảnh");
+        if (
+          !nearInteriorDoor(origin!.code, d.pos) ||
+          d.riding ||
+          !(await deps
+            .examReturn?.(socket, origin!.exam!.id)
+            .catch(() => false))
+        )
+          return deps.fail(
+            socket,
+            "BAD_INTERIOR",
+            "Hãy hoàn tất bài thi, trả xe rồi tới cửa về sảnh",
+          );
       } else {
-        exam = await deps.examEntry?.(socket, wantsYard ? code : DRIVING_LEGACY.code).catch(() => undefined);
+        exam = await deps
+          .examEntry?.(socket, wantsYard ? code : DRIVING_LEGACY.code)
+          .catch(() => undefined);
       }
-      if (d.lifecycle !== lifecycle || d.interior !== origin || !d.zoneId || !d.pos) return;
-      if (wantsYard && (!atDrivingStation(d.pos, DRIVING_LOBBY_EXIT) || d.riding))
-        return deps.fail(socket, "NOT_IN_RANGE", "Hãy đi bộ tới lối ra sân trong sảnh");
+      if (
+        d.lifecycle !== lifecycle ||
+        d.interior !== origin ||
+        !d.zoneId ||
+        !d.pos
+      )
+        return;
+      if (returning && (d.riding || !nearInteriorDoor(origin!.code, d.pos)))
+        return;
+      if (
+        wantsYard &&
+        (!atDrivingStation(d.pos, DRIVING_LOBBY_EXIT) || d.riding)
+      )
+        return deps.fail(
+          socket,
+          "NOT_IN_RANGE",
+          "Hãy đi bộ tới lối ra sân trong sảnh",
+        );
       if (!examMove && !isNearPoi(d.pos, def.poi))
         return deps.fail(
           socket,
@@ -157,17 +203,34 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
           "Hãy dừng xe trong vòng xanh trước vòm bên phải",
         );
       if (typeof exam === "string" || (wantsYard && !exam))
-        return deps.fail(socket, "BAD_INTERIOR", exam ?? "Chưa kết nối được với sân sát hạch");
+        return deps.fail(
+          socket,
+          "BAD_INTERIOR",
+          exam ?? "Chưa kết nối được với sân sát hạch",
+        );
       if (exam && !wantsYard) nextCode = DRIVING_LEGACY.code;
     }
-    if (deps.blocked?.()) return deps.fail(socket, "RIDE_IN_PROGRESS", "Hãy kết thúc chuyến Crab trước khi vào nhà.");
+    if (deps.blocked?.())
+      return deps.fail(
+        socket,
+        "RIDE_IN_PROGRESS",
+        "Hãy kết thúc chuyến Crab trước khi vào nhà.",
+      );
+    const parkedRide =
+      origin?.parkedRide ??
+      (!origin && d.riding && d.vehicle
+        ? { vehicle: d.vehicle, yaw: d.vehicleYaw }
+        : undefined);
     const door = d.interior?.door ?? { ...d.pos };
     const doorZone = d.interior?.doorZone ?? (d.zoneId as ZoneId);
     deps.leaveZone(socket, def.kind === DRIVING_GROUND.kind);
     // đi thang lên thì ló ra ở lỗ thang xuống tầng trên, đi xuống thì đứng chân thang lên tầng dưới
     const from = d.interior?.room;
     const spawn =
-      exam?.spawn ?? (returning ? { x: DRIVING_LOBBY_EXIT.x, y: DRIVING_LOBBY_EXIT.y + 2.4 } : undefined) ??
+      exam?.spawn ??
+      (returning
+        ? { x: DRIVING_LOBBY_EXIT.x, y: DRIVING_LOBBY_EXIT.y + 2.4 }
+        : undefined) ??
       (hall && from ? floorArrival(hall, from, room) : def.spawn);
     d.interior = {
       code: nextCode,
@@ -185,8 +248,9 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
       }),
     };
     d.pos = { ...spawn };
-    d.riding = exam ? exam.riding ?? true : false;
-    d.vehicleYaw = exam?.yaw ?? (def.kind === DRIVING_GROUND.kind ? Math.PI : undefined);
+    d.riding = exam ? (exam.riding ?? true) : false;
+    d.vehicleYaw =
+      exam?.yaw ?? (def.kind === DRIVING_GROUND.kind ? Math.PI : undefined);
     d.moveCredit = 0;
     d.lastMoveAt = Date.now();
     await deps.enterZone(
@@ -201,15 +265,22 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
     const d = socket.data;
     if (!d.interior) return;
     const { code, door, doorZone, exam, parkedRide } = d.interior;
-    if (exam?.pickup) return deps.fail(socket, "BAD_INTERIOR", "Hãy về sảnh qua cổng sân");
-    if (code === DRIVING_GROUND.code && (!d.pos || !nearInteriorDoor(code, d.pos)))
+    if (exam?.pickup)
+      return deps.fail(socket, "BAD_INTERIOR", "Hãy về sảnh qua cổng sân");
+    if (
+      code === DRIVING_GROUND.code &&
+      (!d.pos || !nearInteriorDoor(code, d.pos))
+    )
       return deps.fail(socket, "NOT_IN_RANGE", "Hãy tới cổng chính để ra phố");
     const lifecycle = d.lifecycle;
     deps.leaveZone(socket);
     d.interior = undefined;
     d.pos = { ...door };
-    if (isDrivingRoom(code)) {
-      d.riding = !!parkedRide && d.vehicle === parkedRide.vehicle && Date.now() >= (d.chargeUntil ?? 0);
+    if (isDrivingInterior(code)) {
+      d.riding =
+        !!parkedRide &&
+        d.vehicle === parkedRide.vehicle &&
+        Date.now() >= (d.chargeUntil ?? 0);
       d.vehicleYaw = d.riding ? parkedRide?.yaw : undefined;
     }
     d.moveCredit = 0;

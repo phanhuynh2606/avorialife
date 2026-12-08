@@ -154,13 +154,22 @@ it.each(
 });
 
 it("chỉ mở cổng sân từ lối ra sảnh và giữ tọa độ cổng ngoài phố khi chuyển map", async () => {
-  const data: InteriorSocketData = { pos: LICENSE_CENTER_POI.at, zoneId: LICENSE_CENTER_POI.zoneId, lifecycle: 0, lastMoveAt: 0 };
+  const data: InteriorSocketData = {
+    pos: LICENSE_CENTER_POI.at,
+    zoneId: LICENSE_CENTER_POI.zoneId,
+    lifecycle: 0,
+    lastMoveAt: 0,
+  };
   const entry = vi.fn(async (_socket: unknown, destination: string) => {
     if (destination === DRIVING_LEGACY.code) return null;
     if (destination !== DRIVING_YARDS.A1.code) return "Sai sân";
     return {
-      attemptId: "exam", vehicle: "motorbike", spawn: DRIVING_YARDS.A1.spawn,
-      yaw: Math.PI, riding: false, zoneId: drivingGroundZone("player", destination),
+      attemptId: "exam",
+      vehicle: "motorbike",
+      spawn: DRIVING_YARDS.A1.spawn,
+      yaw: Math.PI,
+      riding: false,
+      zoneId: drivingGroundZone("player", destination),
     };
   });
   const { handlers, fail } = driver(data, entry);
@@ -176,6 +185,9 @@ it("chỉ mở cổng sân từ lối ra sảnh và giữ tọa độ cổng ngo
   await enter({ code: DRIVING_YARDS.B.code });
   expect(fail).toHaveBeenCalledTimes(3);
   await enter({ code: DRIVING_YARDS.A1.code });
-  expect(data.interior).toMatchObject({ code: DRIVING_YARDS.A1.code, door: LICENSE_CENTER_POI.at });
+  expect(data.interior).toMatchObject({
+    code: DRIVING_YARDS.A1.code,
+    door: LICENSE_CENTER_POI.at,
+  });
   expect(data.zoneId).toBe(drivingGroundZone("player", DRIVING_YARDS.A1.code));
 });

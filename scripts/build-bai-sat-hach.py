@@ -1,5 +1,6 @@
 """Build Avoria's training-ground architecture with Blender 5.3 in background mode."""
 
+import sys
 from pathlib import Path
 
 import bpy
@@ -11,6 +12,7 @@ PALETTE = {
     "green": (0.06, 0.24, 0.19), "glass": (0.17, 0.42, 0.49),
     "red": (0.55, 0.11, 0.065), "steel": (0.19, 0.22, 0.23),
     "stone": (0.43, 0.45, 0.42), "black": (0.06, 0.08, 0.08),
+    "asphalt": (0.145, 0.153, 0.16), "yellow": (0.90, 0.68, 0.16),
 }
 
 
@@ -118,6 +120,51 @@ def barrier():
     mesh.materials.append(MATERIAL)
 
 
+def ramp():
+    # 6 m lên + 3 m bằng + 6 m xuống. Vạch 2,8 m từ tim làn như config B.
+    sections = [(-7.5, 0), (-1.5, 0.6), (1.5, 0.6), (7.5, 0)]
+    # Sơn là một dải mặt cùng mesh để qua mối nối mà không tạo mặt chồng.
+    profile = (-3.35, 3.35, 3.35, 2.85, 2.75, -2.75, -2.85, -3.35)
+    count = len(profile)
+    verts = [
+        (x, y, -0.055 if side < 2 else height)
+        for x, height in sections
+        for side, y in enumerate(profile)
+    ]
+    faces = [tuple(reversed(range(count)))]
+    for row in range(3):
+        for side in range(count):
+            a = row * count + side
+            b = row * count + (side + 1) % count
+            faces.append((a, b, b + count, a + count))
+    faces.append(tuple(range(3 * count, 4 * count)))
+    mesh = bpy.data.meshes.new("Concrete ramp 10 percent")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    colors = mesh.color_attributes.new(name="Paint", type="FLOAT_COLOR", domain="CORNER")
+    for face in mesh.polygons:
+        side = (face.index - 1) % count
+        if 0 < face.index < len(faces) - 1 and 2 <= side <= 6:
+            shade = "white" if side in (3, 5) else "asphalt"
+        else:
+            shade = "stone"
+        for index in face.loop_indices:
+            colors.data[index].color = (*PALETTE[shade], 1)
+    obj = bpy.data.objects.new("Ramp deck", mesh)
+    bpy.context.collection.objects.link(obj)
+    mesh.materials.append(MATERIAL)
+
+
+def shelter():
+    for x in (-2.9, 2.9):
+        for y in (-1.8, 1.8):
+            box("Base", x, y, 0, 0.32, 0.32, 0.15, "stone")
+            box("Leg", x, y, 0.14, 0.15, 0.15, 2.95, "steel")
+        box("Transverse beam", x, 0, 2.97, 0.22, 3.88, 0.15, "green")
+    box("Canopy", 0, 0, 3.105, 6.68, 4.18, 0.19, "green")
+    box("Soffit", 0, 0, 3.055, 6.48, 3.99, 0.06, "white")
+
+
 def export(name):
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
@@ -148,7 +195,12 @@ if __name__ == "__main__":
     colors = nodes.new("ShaderNodeVertexColor")
     colors.layer_name = "Paint"
     MATERIAL.node_tree.links.new(colors.outputs["Color"], surface.inputs["Base Color"])
-    facility()
-    export("facility")
-    barrier()
-    export("barrier")
+    if "--rooms-only" not in sys.argv:
+        facility()
+        export("facility")
+        barrier()
+        export("barrier")
+    ramp()
+    export("ramp")
+    shelter()
+    export("shelter")

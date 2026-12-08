@@ -1,7 +1,7 @@
 // Cảnh trong nhà (showroom…): toạ độ riêng của phòng, gốc góc trong-trái, x sang phải, y hướng ra cửa (= +z trong 3D).
 // Realtime coi mỗi phòng là 1 vùng "in:<mã>"; presence vẫn ghi chỗ cửa ngoài phố để API kiểm "đứng gần" như cũ.
 import type { MinigameCode } from "./minigame";
-import { DRIVING_GROUND, DRIVING_GROUND_OBSTACLES, DRIVING_PRECINCTS, DRIVING_YARDS, DRIVING_LEGACY, DRIVING_B_ISLANDS, drivingCoursePrecinct, drivingFences, LICENSE_CENTER_POI } from "./driving-exam";
+import { DRIVING_GROUND, DRIVING_LICENSE, DRIVING_GROUND_OBSTACLES, DRIVING_CHECK_IN, DRIVING_PRECINCTS, DRIVING_YARDS, DRIVING_LEGACY, DRIVING_B_ISLANDS, drivingCoursePrecinct, drivingFences, LICENSE_CENTER_POI } from "./driving-exam";
 import { HANOI_VEHICLE_FOOTPRINTS } from "./hanoi-vehicle-collision";
 import { HANG_HANH, HANG_HANH_NAME, HANG_HANH_SIZE, hangHanhPoint, hangHanhSolids } from "./hang-hanh";
 import type { PetSpecies } from "./pets";
@@ -323,7 +323,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
     poi: LICENSE_CENTER_POI.code,
     spawn: DRIVING_GROUND.arrival,
     bounds: DRIVING_PRECINCTS.reception,
-    counter: DRIVING_GROUND.door,
+    counter: DRIVING_CHECK_IN,
     zones: [],
     solids: [...Object.values(DRIVING_GROUND_OBSTACLES), ...drivingFences(DRIVING_PRECINCTS.reception)],
   },
@@ -336,8 +336,8 @@ export const INTERIORS: Record<string, InteriorDef> = {
     zones: [],
     solids: [],
   },
-  ...Object.fromEntries(Object.entries(DRIVING_YARDS).map(([key, yard]) => {
-    const license = key as keyof typeof DRIVING_YARDS;
+  ...Object.fromEntries(Object.values(DRIVING_LICENSE).map((license) => {
+    const yard = DRIVING_YARDS[license];
     const bounds = DRIVING_PRECINCTS[license];
     const def: InteriorDef = {
       ...DRIVING_GROUND, ...yard, yard: license, bounds,
