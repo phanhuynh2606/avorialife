@@ -19,7 +19,9 @@ function makeFakeSocket() {
     return ee;
   });
   ee.disconnect = vi.fn(() => {
+    const wasConnected = ee.connected;
     ee.connected = false;
+    if (wasConnected) ee.emit("disconnect");
     return ee;
   });
   const origEmit = ee.emit.bind(ee);
@@ -172,4 +174,93 @@ describe("Web realtime chat client (R7)", () => {
     expect(onChat).toHaveBeenCalledTimes(1);
     rt.dispose();
   });
+});
+
+describe("Khôi phục realtime khi mở lại /play", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(["resume", "visibilitychange", "pageshow"])(
+    "%s kiểm tra ack, nối lại socket chết một lần và chờ snapshot",
+    async (event) => {
+      vi.useFakeTimers();
+      const browser = Object.assign(new EventTarget(), { navigator: { onLine: true } });
+      const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+      vi.stubGlobal("window", browser);
+      vi.stubGlobal("document", page);
+
+      const sock = makeFakeSocket();
+      let alive = false;
+      const ping = vi.fn();
+      const timeout = (ms: number) => ({
+        emit(ev: string, ack: (error: Error | null) => void) {
+          ping(ev);
+          if (alive) ack(null);
+          else setTimeout(() => ack(new Error("ack timeout")), ms);
+        },
+      });
+      const onSnapshot = vi.fn();
+      const onReconnecting = vi.fn();
+      const rt = createRealtimeClient({
+        onSnapshot, onReconnecting,
+        onSpawn: vi.fn(), onMoved: vi.fn(), onDespawn: vi.fn(),
+        onCorrection: vi.fn(), onReplaced: vi.fn(), onError: vi.fn(),
+      }, () => Object.assign(sock, { timeout }) as unknown as ReturnType<
+        NonNullable<Parameters<typeof createRealtimeClient>[1]>
+      >);
+      try {
+        rt.joinZone();
+        const snapshot = { zoneId: "in:showroom_oto", self: { x: 2, y: 3 }, players: [] };
+        sock.emit(RealtimeEvents.ZONE_SNAPSHOT, snapshot);
+        onReconnecting.mockClear();
+        browser.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: false }));
+        page.visibilityState = "hidden";
+        page.dispatchEvent(new Event("visibilitychange"));
+        expect(ping).not.toHaveBeenCalled();
+        page.visibilityState = "visible";
+
+        const target = event === "pageshow" ? browser : page;
+        const signal = Object.assign(new Event(event), { persisted: true });
+        await vi.advanceTimersByTimeAsync(5 * 60_000);
+        target.dispatchEvent(signal);
+        target.dispatchEvent(signal);
+        expect(ping).toHaveBeenCalledExactlyOnceWith(RealtimeEvents.SESSION_PING);
+        await vi.advanceTimersByTimeAsync(1_200);
+        expect(sock.disconnect).toHaveBeenCalledTimes(1);
+        expect(sock.connect).toHaveBeenCalledTimes(1);
+        expect(onReconnecting.mock.calls).toEqual([[true]]);
+        sock.emit("connect");
+        expect(onReconnecting.mock.calls).toEqual([[true]]);
+        const joins = sock.emitted.filter((packet) => packet.ev === RealtimeEvents.ZONE_JOIN);
+        expect(joins).toHaveLength(2);
+        expect(joins[1]?.payload).toEqual(joins[0]?.payload);
+        sock.emit(RealtimeEvents.ZONE_SNAPSHOT, snapshot);
+        expect(onSnapshot.mock.calls).toEqual([[snapshot], [snapshot]]);
+        expect(onReconnecting).toHaveBeenLastCalledWith(false);
+        expect(sock.listenerCount(RealtimeEvents.ZONE_SNAPSHOT)).toBe(1);
+
+        browser.navigator.onLine = false;
+        browser.dispatchEvent(new Event("offline"));
+        target.dispatchEvent(signal);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(sock.connect).toHaveBeenCalledTimes(1);
+        browser.navigator.onLine = true;
+        browser.dispatchEvent(new Event("online"));
+        expect(sock.connect).toHaveBeenCalledTimes(2);
+
+        alive = true;
+        browser.dispatchEvent(new Event("online"));
+        expect(ping).toHaveBeenCalledTimes(2);
+        expect(sock.disconnect).toHaveBeenCalledTimes(2);
+      } finally {
+        rt.dispose();
+      }
+      page.dispatchEvent(new Event("resume"));
+      browser.dispatchEvent(new Event("online"));
+      expect(ping).toHaveBeenCalledTimes(2);
+      expect(sock.connect).toHaveBeenCalledTimes(2);
+    },
+  );
 });

@@ -56,7 +56,8 @@ import { loadSettings, playbackSettings } from "../../lib/settings";
 import { useSingleTab } from "../../hooks/use-single-tab";
 import { AlertDialog } from "../../components/ui";
 
-import { GiEnvelope, GiFarmer, StatusIcon } from "../../components/icons";
+import { GiEnvelope, StatusIcon } from "../../components/icons";
+import { PlaySessionStatus } from "../../components/play/PlaySessionStatus";
 // WebGL/WebGPU chỉ chạy trên trình duyệt
 const GameCanvas = dynamic(
   () => import("@avoria/game-client").then((m) => m.GameCanvas),
@@ -1066,18 +1067,7 @@ export default function PlayPage() {
           {toast.replace(/^✓ /, "")}
         </div>
       )}
-      {(reconnecting || cityReconnecting) && <div className="guest-bar" role="status"><span className="guest-ic" aria-hidden><StatusIcon.hourglass /></span><div className="guest-txt"><b>Đang kết nối lại máy chủ…</b></div></div>}
-      {/* xem dạng khách (chưa có phiên hoặc API tắt lúc mở trang): chừa lối đăng nhập để chơi thật */}
-      {guest && (
-        <div className="guest-bar" role="status">
-          <span className="guest-ic" aria-hidden><GiFarmer /></span>
-          <div className="guest-txt">
-            <b>Đang xem vườn mẫu</b>
-            <small>Đăng nhập để có vườn riêng, gieo trồng và nhận quà tân thủ</small>
-          </div>
-          <button type="button" className="gpn-btn" onClick={() => router.push("/login")}>Đăng nhập để chơi</button>
-        </div>
-      )}
+      <PlaySessionStatus reconnecting={reconnecting || cityReconnecting} guest={guest} onLogin={() => router.push("/login")} />
       <PlayLoading
         place={place}
         destinationKnown={destinationKnown}

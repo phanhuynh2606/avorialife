@@ -1,0 +1,55 @@
+import { z } from "zod";
+
+// Tăng khi đổi payload không tương thích; server từ chối client lệch phiên bản
+export const REALTIME_PROTOCOL_VERSION = 1;
+
+export const RealtimeEvents = {
+  SHIPPER_OFFER: "shipper:offer",
+  SHIPPER_SHIFT_END: "shipper:shift:end",
+  SESSION_PING: "session:ping",
+  ZONE_JOIN: "zone:join",
+  ZONE_LEAVE: "zone:leave",
+  ZONE_SNAPSHOT: "zone:snapshot",
+  PLAYER_MOVE: "player:move",
+  PLAYER_MOVED: "player:moved",
+  PLAYER_MARRIAGE: "player:marriage",
+  MARRIAGE_CELEBRATION: "marriage:celebration",
+  PLAYER_SPAWN: "player:spawn",
+  PLAYER_DESPAWN: "player:despawn",
+  MOVEMENT_CORRECTION: "movement:correction",
+  CHAT_SEND: "chat:send",
+  CHAT_MESSAGE: "chat:message",
+  PLAYER_EMOTE: "player:emote",
+  COMMAND_ERROR: "command:error",
+  VEHICLE_FUEL: "vehicle:fuel",
+  // Vào/ra cảnh trong nhà (showroom…): server kiểm đứng ở cửa rồi chuyển sang vùng "in:<mã>"
+  INTERIOR_ENTER: "interior:enter",
+  INTERIOR_LEAVE: "interior:leave",
+  MINIGAME_LOBBY: "minigame:lobby",
+  MINIGAME_CREATE: "minigame:create",
+  MINIGAME_JOIN: "minigame:join",
+  MINIGAME_LEAVE: "minigame:leave",
+  MINIGAME_CMD: "minigame:cmd",
+  MINIGAME_ACT: "minigame:act",
+  MINIGAME_STATE: "minigame:state",
+  MINIGAME_INVITE_OPTIONS: "minigame:invite:options",
+  MINIGAME_INVITE_SEND: "minigame:invite:send",
+  MINIGAME_INVITE_REPLY: "minigame:invite:reply",
+  MINIGAME_INVITE_STATE: "minigame:invite:state",
+  // Làm thêm ngoài phố: nhận ca, thao tác (Phụ quán), bỏ ca, xem trạng thái
+  JOB_START: "job:start",
+  JOB_ACT: "job:act",
+  JOB_QUIT: "job:quit",
+  JOB_INFO: "job:info",
+  JOB_STATE: "job:state",
+} as const;
+
+// Ra phố: server tự chọn zone + vị trí (checkpoint cũ hoặc Cổng Xóm Vườn), client không chọn zone (ADR-033)
+export const ZoneJoinIntentSchema = z.object({
+  protocolVersion: z.literal(REALTIME_PROTOCOL_VERSION),
+  resumeKey: z
+    .string()
+    .regex(/^[0-9a-f]{32}$/)
+    .optional(),
+});
+export type ZoneJoinIntent = z.infer<typeof ZoneJoinIntentSchema>;

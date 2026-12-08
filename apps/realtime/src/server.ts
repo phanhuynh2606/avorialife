@@ -67,6 +67,7 @@ import type { JobStore } from "./jobs/store";
 import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
 import { authenticateSocket, isCurrentSession, type GameSocket, type SocketData, type WalkingPet } from "./socket-auth";
 import { createVehicleRuntime, type VehicleStore } from "./vehicles/runtime";
+import { canResumeZone, createZoneResume } from "./zone/resume";
 
 export const PRESENCE_TTL_SECONDS = 60;
 // Gia hạn presence tối đa 1 lần / 20 giây thay vì mỗi gói di chuyển (đỡ tải Redis)
@@ -262,6 +263,7 @@ export function createRealtimeServer(
   if (minigame) server.once("close", () => minigame.close());
   if (invites) server.once("close", () => invites.close());
   const checkpointWrites = new Map<string, Promise<void>>();
+  const zoneResume = createZoneResume();
   const isCurrent = (socket: GameSocket, lifecycle: number) =>
     socket.connected && socket.data.lifecycle === lifecycle;
   // Gia hạn presence định kỳ cho người đứng yên ở quầy (tránh hết TTL 60s khi không di chuyển)
@@ -277,6 +279,7 @@ export function createRealtimeServer(
   };
   let guildRefreshPending = false;
   const refreshTimer = setInterval(() => {
+    zoneResume.prune(Date.now());
     void syncVehicleConfig().catch((e) => console.error("[Realtime] Không tải được cấu hình xe:", e));
     for (const s of online.values()) {
       if (s.data.zoneId && s.data.pos) writePresence(s.data);
@@ -554,10 +557,15 @@ export function createRealtimeServer(
     writePresence(socket.data);
     if (minigame) registerMinigameHandlers(socket, minigame, invites);
     const jobs = opts.jobs && registerJobHandlers(socket, { store: opts.jobs, fail });
+    socket.on(RealtimeEvents.SESSION_PING, (ack: unknown) => {
+      if (typeof ack === "function") ack();
+    });
+    const zoneSize = (zoneId: string) => io.of("/").adapter.rooms.get(zoneId)?.size ?? 0;
 
     // Ra phố: đứng lại chỗ cũ nếu checkpoint còn hợp lệ, không thì đứng trước Cổng Xóm Vườn
     socket.on(RealtimeEvents.ZONE_JOIN, async (data: unknown) => {
-      if (!ZoneJoinIntentSchema.safeParse(data).success)
+      const join = ZoneJoinIntentSchema.safeParse(data);
+      if (!join.success)
         return fail(
           socket,
           "BAD_JOIN",
@@ -585,11 +593,14 @@ export function createRealtimeServer(
             "Hệ thống kiểm duyệt đang bận",
           );
         }
-        let saved: Awaited<ReturnType<CheckpointStore["load"]>>;
+        const resumed = zoneResume.load(socket.data, join.data.resumeKey);
+        let saved: Awaited<ReturnType<CheckpointStore["load"]>> = null;
         try {
-          await checkpointWrites.get(playerId);
-          if (!isCurrent(socket, lifecycle)) return;
-          saved = await opts.checkpoints.load(playerId);
+          if (!resumed) {
+            await checkpointWrites.get(playerId);
+            if (!isCurrent(socket, lifecycle)) return;
+            saved = await opts.checkpoints.load(playerId);
+          }
         } catch {
           if (!isCurrent(socket, lifecycle)) return;
           return fail(
@@ -618,12 +629,20 @@ export function createRealtimeServer(
         socket.data.marriage = marriage;
         socket.data.guildTag = guild?.tag ?? null;
         socket.data.guildBadge = guild?.badge ?? null;
-        socket.data.pos = { x: at.x, y: at.y };
-        socket.data.riding = false;
-        socket.data.vehicleYaw = undefined;
+        const restore = resumed && canResumeZone(resumed, socket.data, zoneSize) ? resumed : undefined;
+        const position = restore?.pos ?? resumed?.interior?.door ?? at;
+        socket.data.pos = { x: position.x, y: position.y };
+        socket.data.interior = restore?.interior;
+        socket.data.cityVisit = restore?.cityVisit;
+        socket.data.riding = !!restore?.riding &&
+          !!socket.data.vehicle && socket.data.vehicle === restore.vehicle &&
+          Date.now() >= socket.data.chargeUntil;
+        socket.data.vehicleYaw = socket.data.riding ? restore?.vehicleYaw : undefined;
         socket.data.lastMoveAt = Date.now();
-        await enterZone(socket, zoneAt(at)!, lifecycle);
+        await enterZone(socket, restore?.zoneId ?? zoneAt(position)!, lifecycle);
         if (isCurrent(socket, lifecycle)) {
+          socket.data.resumeKey = join.data.resumeKey;
+          zoneResume.clear(playerId);
           saveCheckpoint(socket.data, true);
           if (socket.data.zoneId) opts.onZoneJoin?.(playerId);
         }
@@ -666,12 +685,14 @@ export function createRealtimeServer(
         return { ...entry, vehicle, zoneId: drivingGroundZone(d.playerId) };
       },
       // shortcut: đếm socket trên process này; nhiều process realtime thì cần đếm qua Redis
-      zoneSize: (zoneId) => io.of("/").adapter.rooms.get(zoneId)?.size ?? 0,
+      zoneSize,
     });
 
     // Về nhà (vào cổng): lưu chỗ đứng để lần sau ra phố đứng đúng chỗ
 
     socket.on(RealtimeEvents.ZONE_LEAVE, () => {
+      socket.data.resumeKey = undefined;
+      zoneResume.clear(playerId);
       socket.data.lifecycle++;
       socket.data.joining = false;
       saveCheckpoint(socket.data, false);
@@ -875,6 +896,7 @@ export function createRealtimeServer(
       jobs?.dispose();
       socket.data.lifecycle++;
       socket.data.joining = false;
+      zoneResume.save(socket.data);
       saveCheckpoint(socket.data);
       void flushFuel(socket);
       leaveZone(socket);

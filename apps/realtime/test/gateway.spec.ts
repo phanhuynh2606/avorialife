@@ -158,10 +158,11 @@ const client = (auth: object) => {
 const once = <T = any>(s: Socket, ev: string) =>
   new Promise<T>((r) => s.once(ev, r));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const join = async (s: Socket) => {
+const join = async (s: Socket, resumeKey?: string) => {
   const snap = once(s, RealtimeEvents.ZONE_SNAPSHOT);
   s.emit(RealtimeEvents.ZONE_JOIN, {
     protocolVersion: REALTIME_PROTOCOL_VERSION,
+    ...(resumeKey ? { resumeKey } : {}),
   });
   return snap;
 };
@@ -798,6 +799,58 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     a.emit(RealtimeEvents.INTERIOR_LEAVE);
     expect((await out).self).toEqual({ x: sr.at.x, y: sr.at.y });
     expect(JSON.parse(store.get(presenceKey("si1"))!).interiorCode).toBeUndefined();
+  });
+
+  it("nối lại phòng và vị trí cũ khi socket đã chết, không nhân đôi người chơi", async () => {
+    const showroom = INTERIORS.showroom_oto!;
+    const poi = POIS.find((p) => p.code === showroom.poi)!;
+    const playerId = "resume-showroom";
+    const observerId = "resume-observer";
+    for (const id of [playerId, observerId]) saved.set(id, { zoneId: poi.zoneId, ...poi.at });
+    const key = "a".repeat(32);
+    const player = client({ token: token(playerId) });
+    const observer = client({ token: token(observerId) });
+    const enter = (socket: Socket) => {
+      const snapshot = once<ZoneSnapshotEvent>(socket, RealtimeEvents.ZONE_SNAPSHOT);
+      socket.emit(RealtimeEvents.INTERIOR_ENTER, { code: showroom.poi });
+      return snapshot;
+    };
+
+    await join(observer);
+    await enter(observer);
+    await join(player, key);
+    const initial = await enter(player);
+    await expect(player.timeout(1_200).emitWithAck(RealtimeEvents.SESSION_PING)).resolves.toBeUndefined();
+    const moved = once<PlayerMovedEvent>(observer, RealtimeEvents.PLAYER_MOVED);
+    await sleep(150);
+    move(player, initial.self.x, initial.self.y + 0.1);
+    const { x, y } = await moved;
+
+    const despawn = once(observer, RealtimeEvents.PLAYER_DESPAWN);
+    player.io.engine.close();
+    expect(await despawn).toEqual({ playerId });
+    player.disconnect();
+    const resumed = client({ token: token(playerId) });
+    const spawns = vi.fn();
+    observer.on(RealtimeEvents.PLAYER_SPAWN, spawns);
+    const restored = await join(resumed, key);
+    expect(restored.zoneId).toBe(initial.zoneId);
+    expect(restored.self).toEqual({ x, y });
+    const playerIds = restored.players.map((p: RealtimePlayerState) => p.playerId);
+    expect(playerIds.filter((id: string) => id === observerId)).toHaveLength(1);
+    expect(playerIds).not.toContain(playerId);
+    await vi.waitFor(() => expect(spawns).toHaveBeenCalledTimes(1));
+    expect(spawns.mock.calls[0]?.[0]).toMatchObject({ playerId, x, y });
+
+    const left = once(observer, RealtimeEvents.PLAYER_DESPAWN);
+    resumed.disconnect();
+    await left;
+    const fresh = client({ token: token(playerId) });
+    const fromCheckpoint = await join(fresh, "b".repeat(32));
+    expect(fromCheckpoint.zoneId).toBe(poi.zoneId);
+    expect(fromCheckpoint.self).toEqual(poi.at);
+    fresh.disconnect();
+    observer.disconnect();
   });
 
   it("Cung Giải Trí chia tầng: đông thì lên tầng khác, khác tầng không thấy nhau, đổi tầng, kín chỗ, ra đúng cửa", async () => {

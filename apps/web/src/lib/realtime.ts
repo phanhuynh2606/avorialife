@@ -24,6 +24,7 @@ import {
   type RealtimePlayerState,
   type TableView,
   type VehicleFuelEvent,
+  type ZoneJoinIntent,
   type ZoneSnapshotEvent,
 } from "@avoria/contracts";
 import { ApiError, getAccessToken, pendingPasswordChange, refreshSession } from "./api";
@@ -32,6 +33,7 @@ import { ApiError, getAccessToken, pendingPasswordChange, refreshSession } from 
 export const REALTIME_URL =
   process.env.NEXT_PUBLIC_REALTIME_URL || "http://localhost:4001";
 export const CHAT_ACK_TIMEOUT_MS = 5_000;
+const RESUME_ACK_TIMEOUT_MS = 1_200;
 
 export type MinigameEvent = "MINIGAME_LOBBY" | "MINIGAME_CREATE" | "MINIGAME_JOIN" | "MINIGAME_LEAVE" | "MINIGAME_CMD" | "MINIGAME_ACT"
   | "MINIGAME_INVITE_OPTIONS" | "MINIGAME_INVITE_SEND" | "MINIGAME_INVITE_REPLY";
@@ -67,10 +69,17 @@ export function createRealtimeClient(
   let retried = false;
   let seq = 0;
   let handshakeToken: string | null = null;
+  let resumeKey: string | undefined;
+  let probing = false;
+  let awaitingSnapshot = false;
+  let recoveringAuth = false;
 
   const socket: Socket = socketFactory(REALTIME_URL, {
     transports: ["websocket"],
     autoConnect: false,
+    timeout: 2_500,
+    reconnectionDelay: 500,
+    reconnectionDelayMax: 1_000,
     auth: (cb: (auth: { token: string | null }) => void) => {
       handshakeToken = getAccessToken();
       cb({ token: handshakeToken });
@@ -78,12 +87,16 @@ export function createRealtimeClient(
   });
 
   async function handleReplacedSession(message: string) {
+    if (recoveringAuth) return;
+    recoveringAuth = true;
     // Nếu tab này đang đổi mật khẩu, chờ token mới để nối lại chính phiên đó.
     await pendingPasswordChange()?.catch(() => undefined);
+    recoveringAuth = false;
     if (!wantJoin) return;
     const current = getAccessToken();
     if (current && current !== handshakeToken) {
-      socket.disconnect().connect();
+      socket.disconnect();
+      if (!isOffline()) socket.connect();
       return;
     }
     wantJoin = false;
@@ -94,19 +107,50 @@ export function createRealtimeClient(
 
   let tableVenue: string | null = null;
   const emitJoin = () => {
+    awaitingSnapshot = true;
     socket.emit(RealtimeEvents.ZONE_JOIN, {
       protocolVersion: REALTIME_PROTOCOL_VERSION,
+      resumeKey,
+    } satisfies ZoneJoinIntent);
+  };
+
+  const browser = typeof window === "undefined" ? undefined : window;
+  const page = typeof document === "undefined" ? undefined : document;
+  const isOffline = () => browser?.navigator.onLine === false;
+  const offline = () => {
+    if (!wantJoin) return;
+    if (!socket.connected) handlers.onReconnecting(true);
+    socket.disconnect();
+  };
+  const resume = () => {
+    if (!wantJoin || isOffline() || recoveringAuth) return;
+    if (!socket.connected) {
+      if (!socket.active) socket.connect();
+      return;
+    }
+    if (probing) return;
+    probing = true;
+    const id = socket.id;
+    // Socket báo connected dù đường truyền đã chết khi trình duyệt ngủ.
+    socket.timeout(RESUME_ACK_TIMEOUT_MS).emit(RealtimeEvents.SESSION_PING, (error: Error | null) => {
+      probing = false;
+      if (error && wantJoin && !isOffline() && socket.connected && socket.id === id)
+        socket.disconnect().connect();
     });
   };
+  const pageShow = (event: PageTransitionEvent) => { if (event.persisted) resume(); };
+  const visibilityChanged = () => { if (page?.visibilityState === "visible") resume(); };
+  browser?.addEventListener("online", resume);
+  browser?.addEventListener("offline", offline);
+  browser?.addEventListener("pageshow", pageShow);
+  page?.addEventListener("resume", resume);
+  page?.addEventListener("visibilitychange", visibilityChanged);
 
   socket.on("connect", () => {
     retried = false;
-    handlers.onReconnecting(false);
     if (wantJoin) emitJoin();
     // server bỏ ca khi socket cũ đóng: hỏi lại để thanh tiến độ không kẹt ca đã mất
     socket.emit(RealtimeEvents.JOB_INFO);
-    // đang ngồi bàn mà rớt mạng: đọc sảnh để Hub trả lại ghế (còn hạn giữ) và gửi trạng thái bàn mới
-    if (tableVenue) socket.emit(RealtimeEvents.MINIGAME_LOBBY, { venue: tableVenue }, () => undefined);
   });
 
   socket.on("disconnect", () => {
@@ -127,11 +171,13 @@ export function createRealtimeClient(
       return;
     }
     if (/token|Authentication/i.test(msg)) {
+      if (recoveringAuth) return;
       if (!retried) {
         retried = true;
+        recoveringAuth = true;
         try {
           if (await refreshSession()) {
-            if (wantJoin) socket.connect();
+            if (wantJoin && !isOffline()) socket.connect();
             return;
           }
         } catch (error) {
@@ -140,6 +186,8 @@ export function createRealtimeClient(
             handlers.onError(error instanceof ApiError ? error.message : "Không khôi phục được phiên.");
           }
           return;
+        } finally {
+          recoveringAuth = false;
         }
       }
       wantJoin = false;
@@ -150,7 +198,15 @@ export function createRealtimeClient(
     handlers.onError("Không kết nối được khu phố.");
   });
 
-  socket.on(RealtimeEvents.ZONE_SNAPSHOT, handlers.onSnapshot);
+  socket.on(RealtimeEvents.ZONE_SNAPSHOT, (snapshot: ZoneSnapshotEvent) => {
+    if (!wantJoin) return;
+    const joined = awaitingSnapshot;
+    awaitingSnapshot = false;
+    handlers.onSnapshot(snapshot);
+    handlers.onReconnecting(false);
+    // Đọc lại bàn sau khi server đã khôi phục chỗ đứng trong sảnh.
+    if (joined && tableVenue) socket.emit(RealtimeEvents.MINIGAME_LOBBY, { venue: tableVenue }, () => undefined);
+  });
   socket.on(RealtimeEvents.PLAYER_SPAWN, handlers.onSpawn);
   socket.on(RealtimeEvents.PLAYER_MOVED, handlers.onMoved);
   socket.on(RealtimeEvents.PLAYER_DESPAWN, handlers.onDespawn);
@@ -203,11 +259,15 @@ export function createRealtimeClient(
     joinZone: () => {
       wantJoin = true;
       retried = false;
-      if (socket.connected) emitJoin();
+      resumeKey ??= Array.from(crypto.getRandomValues(new Uint32Array(4)),
+        (part) => part.toString(16).padStart(8, "0")).join("");
+      if (isOffline()) offline();
+      else if (socket.connected) emitJoin();
       else socket.connect();
     },
     leaveZone: () => {
       wantJoin = false;
+      resumeKey = undefined;
       handlers.onReconnecting(false);
       if (socket.connected) socket.emit(RealtimeEvents.ZONE_LEAVE);
       socket.disconnect();
@@ -235,7 +295,7 @@ export function createRealtimeClient(
       if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_LEAVE);
     },
     move: (x: number, y: number, riding?: boolean, vehicleYaw?: number, vault?: true) => {
-      if (!socket.connected) return;
+      if (!socket.connected || awaitingSnapshot) return;
       socket.emit(RealtimeEvents.PLAYER_MOVE, {
         targetX: x,
         targetY: y,
@@ -300,6 +360,11 @@ export function createRealtimeClient(
     },
     dispose: () => {
       wantJoin = false;
+      browser?.removeEventListener("online", resume);
+      browser?.removeEventListener("offline", offline);
+      browser?.removeEventListener("pageshow", pageShow);
+      page?.removeEventListener("resume", resume);
+      page?.removeEventListener("visibilitychange", visibilityChanged);
       handlers.onReconnecting(false);
       socket.removeAllListeners();
       socket.disconnect();

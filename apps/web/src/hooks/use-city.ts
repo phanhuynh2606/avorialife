@@ -190,6 +190,7 @@ export function useCity(input: Input) {
   useEffect(() => {
     const celebrations: string[] = [];
     let jobConnectionLost = false;
+    let cityConnectionLost = false;
     const isSelf = (id: string, name?: string) => {
       const me = cb.current.profile;
       return (!!me?.id && id === me.id) || (name !== undefined && name === me?.username);
@@ -245,11 +246,15 @@ export function useCity(input: Input) {
         setInteriorRoom(nextRoom);
         setCitySpawn(snap.self);
         lastCityPosRef.current = { x: snap.self.x, y: snap.self.y, riding: snap.self.riding, vehicleYaw: snap.self.vehicleYaw };
-        resetCityView();
+        if (!cityConnectionLost || !sameScene || roomRef.current !== nextRoom) resetCityView();
+        else setCityErr(null);
         rememberCity(true);
         setPlace("city");
         // Đổi khu sẽ dựng PlayerController mới từ citySpawn. Chỉ dịch chuyển controller đang ở cùng hệ tọa độ.
-        if (sameScene) bridge.send({ type: "citySync", x: snap.self.x, y: snap.self.y });
+        if (sameScene) bridge.send({
+          type: "citySync", x: snap.self.x, y: snap.self.y,
+          ...(cityConnectionLost ? { riding: !!snap.self.riding, vehicleYaw: snap.self.vehicleYaw } : {}),
+        });
         bridge.send({
           type: "remotes",
           selfMarriage: snap.self.marriage,
@@ -305,6 +310,7 @@ export function useCity(input: Input) {
       onReplaced: () => leaveReplacedSession(),
       onReconnecting: (reconnecting) => {
         if (reconnecting) jobConnectionLost = true;
+        cityConnectionLost = reconnecting;
         setCityReconnecting(reconnecting);
       },
       onError: (msg, fatal) => {

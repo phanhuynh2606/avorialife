@@ -28,6 +28,7 @@ export interface SocketData {
   guildBadge?: string | null;
   // vùng phố ZoneId hoặc phòng trong nhà "in:<mã>"
   zoneId?: string;
+  resumeKey?: string;
   pos?: Position;
   /** Đang trong phòng nào; door = chỗ cửa ngoài phố (presence/checkpoint dùng chỗ này). */
   interior?: InteriorSocketData["interior"];
