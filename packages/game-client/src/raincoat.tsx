@@ -16,7 +16,8 @@ const isSkinned = (o: THREE.Object3D | undefined): o is THREE.SkinnedMesh =>
   o !== undefined && "isSkinnedMesh" in o && o.isSkinnedMesh === true;
 
 export function Raincoat({ avatar, fit }: RaincoatProps) {
-  const { scene } = useGLTF(RAINCOATS_MODEL);
+  // Service worker cache-first: phân biệt áo mới với GLB cũ ở cùng đường dẫn.
+  const { scene } = useGLTF(`${RAINCOATS_MODEL}?v=2`);
   const templateName = fit === "walk" ? "RaincoatWalk" : "RaincoatRide";
   const mesh = useMemo(() => {
     const source = scene.getObjectByName(templateName);
@@ -35,9 +36,12 @@ export function Raincoat({ avatar, fit }: RaincoatProps) {
     // Geometry is in the same metre-scale bind space as the preset. Map its
     // joint indices to the preset's live bones so existing clips and IK drive it.
     const coat = new THREE.SkinnedMesh(source.geometry, source.material);
+    // Ghi chiều sâu để các nếp gấp và mép vạt không vẽ đè lên mặt ngoài gần camera.
+    for (const material of Array.isArray(source.material) ? source.material : [source.material]) {
+      material.depthWrite = true;
+    }
     coat.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
     coat.frustumCulled = false;
-    coat.renderOrder = 2;
     return coat;
   }, [avatar, scene, templateName]);
   useDispose(mesh, (coat) => coat?.skeleton.dispose());
