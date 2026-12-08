@@ -17,6 +17,14 @@ it("bảng nhiệm vụ lấy cột từ schema: có rewardXp/rewardXu dù dữ 
   );
 });
 
+it("bảng thưởng mời bạn chỉnh được cấp, đơn vị và số lượng từng mốc", () => {
+  const row = childSchema(childSchema(schemaOf("referral"), "milestones"), "0");
+  expect(objectKeys(row)).toEqual(["level", "currency", "amount"]);
+  expect(fieldKind(childSchema(row, "level"))).toBe("number");
+  expect(fieldKind(childSchema(row, "currency"))).toBe("string");
+  expect(fieldKind(childSchema(row, "amount"))).toBe("number");
+});
+
 it("mỗi domain có nhóm cho tất cả các trường gốc trong Zod", async () => {
   const { CONFIG_DOMAINS } = await import("@avoria/game-config");
   const { FIELD_LABELS, FIELD_SECTIONS } =

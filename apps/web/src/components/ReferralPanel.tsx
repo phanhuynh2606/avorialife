@@ -2,6 +2,7 @@
 
 import {
   ApiRoutes,
+  REFERRAL_MILESTONE_STATUS,
   REFERRAL_QUERY_PARAM,
   type ReferralOverview,
 } from "@avoria/contracts";
@@ -9,6 +10,11 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 
 const PATH = ApiRoutes.SOCIAL.REFERRALS;
+const MILESTONE_LABELS = {
+  [REFERRAL_MILESTONE_STATUS.LOCKED]: "Chưa đạt",
+  [REFERRAL_MILESTONE_STATUS.AVAILABLE]: "Đủ điều kiện",
+  [REFERRAL_MILESTONE_STATUS.CLAIMED]: "Đã nhận",
+};
 
 export function ReferralPanel({ onChanged }: { onChanged: () => void }) {
   const [overview, setOverview] = useState<ReferralOverview | null>(null);
@@ -38,12 +44,15 @@ export function ReferralPanel({ onChanged }: { onChanged: () => void }) {
     void refresh();
   }, []);
 
-  async function claim(id: string) {
+  async function claim(id: string, milestoneLevel: number) {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await api(`${PATH}/${id}/claim`, { method: "PUT" });
+      await api(`${PATH}/${id}/claim`, {
+        method: "PUT",
+        body: JSON.stringify({ milestoneLevel }),
+      });
       onChanged();
       setNotice("Đã nhận thưởng mời bạn.");
       await load();
@@ -63,7 +72,9 @@ export function ReferralPanel({ onChanged }: { onChanged: () => void }) {
       ? `${origin}/register?${new URLSearchParams({ [REFERRAL_QUERY_PARAM]: overview.code })}`
       : "";
   const reward = overview?.reward;
-  const dailyLimitReached = reward && reward.claimedToday >= reward.dailyLimit;
+  const remaining = reward
+    ? Math.max(0, reward.dailyLimit - reward.claimedToday)
+    : 0;
 
   return (
     <div className="gpn-qlist">
@@ -110,15 +121,10 @@ export function ReferralPanel({ onChanged }: { onChanged: () => void }) {
             {reward ? (
               <>
                 <p>
-                  Nhận {reward.amount.toLocaleString("vi-VN")}{" "}
-                  {reward.currencyLabel} khi bạn được mời đạt Cấp{" "}
-                  {reward.targetLevel}.
+                  Hôm nay còn {remaining}/{reward.dailyLimit} lượt (giờ Việt
+                  Nam).
                 </p>
-                <p>
-                  Đã nhận hôm nay {reward.claimedToday}/{reward.dailyLimit} lượt
-                  (giờ Việt Nam).
-                </p>
-                {dailyLimitReached && (
+                {remaining === 0 && (
                   <p>Bạn có thể nhận các lượt còn chờ từ ngày mai.</p>
                 )}
               </>
@@ -136,24 +142,30 @@ export function ReferralPanel({ onChanged }: { onChanged: () => void }) {
             <div key={friend.id} className="gpn-fcard">
               <div className="gpn-finfo">
                 <strong>{friend.displayName}</strong>
-                <small>
-                  Cấp {friend.level}
-                  {reward && !friend.claimed ? ` / ${reward.targetLevel}` : ""}
-                  {friend.claimed ? " · Đã nhận thưởng" : ""}
-                </small>
-              </div>
-              {reward &&
-                !friend.claimed &&
-                friend.level >= reward.targetLevel && (
-                  <button
-                    type="button"
-                    className="gpn-btn sm"
-                    disabled={busy || Boolean(dailyLimitReached)}
-                    onClick={() => void claim(friend.id)}
-                  >
-                    Nhận thưởng
-                  </button>
+                <small>Cấp {friend.level}</small>
+                {friend.milestones.map(
+                  ({ level, amount, currencyLabel, status }) => (
+                    <div key={level} className="gpn-row-wrap">
+                      <small>
+                        Cấp {level} · {amount.toLocaleString("vi-VN")}{" "}
+                        {currencyLabel} · {MILESTONE_LABELS[status]}
+                      </small>
+                      {reward &&
+                        status === REFERRAL_MILESTONE_STATUS.AVAILABLE && (
+                          <button
+                            type="button"
+                            className="gpn-btn sm"
+                            disabled={busy || remaining === 0}
+                            onClick={() => void claim(friend.id, level)}
+                            aria-label={`Nhận thưởng Cấp ${level} của ${friend.displayName}`}
+                          >
+                            Nhận thưởng
+                          </button>
+                        )}
+                    </div>
+                  ),
                 )}
+              </div>
             </div>
           ))}
         </>

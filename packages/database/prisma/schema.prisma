@@ -224,9 +224,22 @@ model PlayerReferral {
   rewardedAt  DateTime? @map("rewarded_at")
   invitee     Player    @relation("ReferralInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
   inviter     Player    @relation("ReferralInviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  claims      PlayerReferralClaim[]
 
+  @@unique([inviteeId, inviterId])
   @@index([inviterId, rewardedAt])
   @@map("player_referrals")
+}
+
+model PlayerReferralClaim {
+  inviteeId      String         @map("invitee_id")
+  milestoneLevel Int            @map("milestone_level")
+  inviterId      String         @map("inviter_id")
+  claimedAt      DateTime       @map("claimed_at")
+  referral       PlayerReferral @relation(fields: [inviteeId, inviterId], references: [inviteeId, inviterId], onDelete: Cascade)
+
+  @@id([inviteeId, milestoneLevel])
+  @@map("player_referral_claims")
 }
 
 // Sổ cái append-only (ADR-024): mọi thay đổi Xu/Gem đi qua applyLedger; wallets là số dư cache.

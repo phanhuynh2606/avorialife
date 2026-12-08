@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { MAX_REFERRAL_MILESTONES } from "@avoria/game-config";
 import {
   FIELD_HINTS,
   FIELD_SECTIONS,
@@ -95,6 +96,7 @@ function TableArraySection({
   onChange,
   schema,
   base = NO_BASE,
+  resizeMilestones = false,
 }: {
   sectionKey: string;
   rows: Record<string, unknown>[];
@@ -102,6 +104,7 @@ function TableArraySection({
   onChange: (next: Record<string, unknown>[]) => void;
   schema?: Schema;
   base?: unknown;
+  resizeMilestones?: boolean;
 }) {
   const [expandedRow, setExpandedRow] = useState<number>();
   const rowSchema = childSchema(schema, "0");
@@ -123,6 +126,7 @@ function TableArraySection({
     ),
   ].slice(0, 3);
   const extra = columns.filter((key) => !main.includes(key));
+  const lastRow = rows.at(-1);
 
   return (
     <Card className="min-w-0">
@@ -130,12 +134,24 @@ function TableArraySection({
         <CardTitle className="text-sm font-semibold">
           {formatFieldLabel(sectionKey)}
         </CardTitle>
-        <Badge
-          variant="secondary"
-          className="shrink-0 font-mono text-[11px] tabular-nums"
-        >
-          {rows.length} dòng
-        </Badge>
+        {resizeMilestones && lastRow ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={rows.length >= MAX_REFERRAL_MILESTONES}
+            onClick={() => onChange([...rows, { ...lastRow }])}
+          >
+            Thêm mốc
+          </Button>
+        ) : (
+          <Badge
+            variant="secondary"
+            className="shrink-0 font-mono text-[11px] tabular-nums"
+          >
+            {rows.length} dòng
+          </Badge>
+        )}
       </CardHeader>
       <Table className="table-fixed text-[13px] [overflow-wrap:anywhere]">
         <TableHeader>
@@ -153,6 +169,11 @@ function TableArraySection({
             {extra.length > 0 && (
               <TableHead scope="col" className="w-[5.75rem] px-2">
                 Chi tiết
+              </TableHead>
+            )}
+            {resizeMilestones && (
+              <TableHead scope="col" className="w-16 px-2">
+                Xóa
               </TableHead>
             )}
           </TableRow>
@@ -231,6 +252,22 @@ function TableArraySection({
                       {hiddenChanges && (
                         <p className="mt-1 text-xs text-amber-600">Đã sửa</p>
                       )}
+                    </TableCell>
+                  )}
+                  {resizeMilestones && (
+                    <TableCell className="px-2 py-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={rows.length <= 1}
+                        aria-label={`Xóa mốc ${rowIndex + 1}`}
+                        onClick={() =>
+                          onChange(rows.filter((_, i) => i !== rowIndex))
+                        }
+                      >
+                        Xóa
+                      </Button>
                     </TableCell>
                   )}
                 </TableRow>
@@ -406,6 +443,7 @@ function ObjectNode({
   base = NO_BASE,
   only,
   parentKey,
+  editReferralMilestones = false,
 }: {
   data: Record<string, unknown>;
   editable: boolean;
@@ -416,6 +454,7 @@ function ObjectNode({
   /** Chỉ hiện các key này (một khối của trang); onChange vẫn trả đủ object */
   only?: (key: string) => boolean;
   parentKey?: string;
+  editReferralMilestones?: boolean;
 }) {
   // Trường lá có trong schema nhưng chưa có trong dữ liệu vẫn hiện ô nhập (trống = mặc định)
   const missing = editable
@@ -493,6 +532,9 @@ function ObjectNode({
                 editable={editable}
                 schema={childSchema(schema, key)}
                 base={baseAt(base, key)}
+                resizeMilestones={
+                  editable && editReferralMilestones && key === "milestones"
+                }
                 onChange={(nextRows) => onChange({ ...data, [key]: nextRows })}
               />
             );
@@ -638,6 +680,7 @@ export function StructuredConfig({
       schema={schema}
       base={editable ? base : NO_BASE}
       only={only}
+      editReferralMilestones={domain === "referral"}
       onChange={(next) => onChange?.(next)}
     />
   );

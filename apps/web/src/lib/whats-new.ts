@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "08/12/2026",
     items: [
       "Mở Bạn bè → Mời bạn để chia sẻ mã hoặc liên kết đăng ký và theo dõi cấp của những bạn đã mời.",
+      "Vào Bạn bè → Mời bạn để nhận 300 Xu khi bạn được mời đạt Cấp 5 và 2.000 Xu khi đạt Cấp 15. Mỗi ngày nhận tối đa 3 lượt, lượt còn lại giữ sang hôm sau.",
       "Phố Hà Nội có thêm xe máy, ô tô và người đi bộ trên vỉa hè khi chọn đồ họa Trung hoặc Cao.",
       "Câu cá có thanh căng dây: giữ để kéo, nhả khi dây đỏ. Thẻ kết quả hiện hạng cỡ cá và Sổ Cá lưu con nặng nhất của mỗi loài.",
       "Mua thêm hạt giống và phân bón ngay từ ô đất khi sắp hết. Ô đất mở nhanh hơn, danh sách Nhà kho, cửa hàng và Hợp tác xã tải dần khi có nhiều mục.",

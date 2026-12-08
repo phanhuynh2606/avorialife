@@ -1,10 +1,11 @@
 import { z } from "zod";
 export * from "./wallet";
-import { AccountIdSchema, InventoryItemIdSchema, PlayerIdSchema } from "./ids";
+import { InventoryItemIdSchema, PlayerIdSchema } from "./ids";
 import type { RealtimeMarriage } from "./marriage";
 export * from "./ids";
 export * from "./admin";
 export * from "./account";
+export * from "./auth";
 export * from "./ops";
 export * from "./feedback";
 export * from "./support";
@@ -207,83 +208,6 @@ export const ApiRoutes = {
     REPORTS: "reports",
   },
 } as const;
-
-// =============================================================
-// 1. Auth DTOs (Register, Login, Token Response)
-// =============================================================
-export const REFERRAL_QUERY_PARAM = "ref";
-export const ReferralCodeSchema = z
-  .string()
-  .trim()
-  .min(3, "Mã mời không hợp lệ")
-  .max(24, "Mã mời không hợp lệ")
-  .regex(/^[a-zA-Z0-9_]+$/, "Mã mời không hợp lệ");
-
-export const RegisterRequestSchema = z.object({
-  email: z.string().email("Email không hợp lệ").max(255),
-  password: z
-    .string()
-    .min(8, "Mật khẩu cần ít nhất 8 ký tự")
-    .max(128, "Mật khẩu tối đa 128 ký tự"),
-  displayName: z
-    .string()
-    .trim()
-    .min(3, "Tên nhân vật cần ít nhất 3 ký tự")
-    .max(16, "Tên nhân vật tối đa 16 ký tự"),
-  referralCode: ReferralCodeSchema.optional(),
-});
-export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
-
-export interface ReferralOverview {
-  code: string;
-  reward: {
-    targetLevel: number;
-    amount: number;
-    currencyLabel: string;
-    dailyLimit: number;
-    claimedToday: number;
-  } | null;
-  invitees: {
-    id: string;
-    displayName: string;
-    level: number;
-    claimed: boolean;
-  }[];
-}
-
-export const ChangePasswordRequestSchema = z.object({
-  currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại"),
-  newPassword: RegisterRequestSchema.shape.password,
-});
-export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
-
-export const LoginRequestSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
-});
-export type LoginRequest = z.infer<typeof LoginRequestSchema>;
-
-export const AuthResponseSchema = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1).optional(),
-  expiresIn: z.number().int().optional(),
-  account: z.object({
-    id: AccountIdSchema,
-    email: z.string().email(),
-    status: z.enum(["ACTIVE", "BANNED", "SUSPENDED"]),
-  }),
-  player: z.object({
-    id: PlayerIdSchema,
-    username: z.string(),
-    displayName: z.string(),
-    level: z.number().int().positive(),
-    currentXp: z.string().optional(),
-    energy: z.number().int().min(0).max(100),
-    maxEnergy: z.number().int().positive(),
-    reputation: z.number().int(),
-  }),
-});
-export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
 // =============================================================
 // 2. Character & Appearance DTOs

@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { SeasonCodeSchema, WeatherConfigSchema, SEASONAL_CROPS } from "./weather";
 import { GuildConfigSchema } from "./guild";
-import { ReferralConfigSchema } from "./referral";
+import { LegacyReferralConfigSchema, ReferralConfigSchema } from "./referral";
 import { PetsSchema } from "./pets";
 import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
@@ -734,6 +734,10 @@ export type MinigameConfig = GameplayConfig["minigame"];
 
 /** Đọc được cả snapshot cũ. Admin gửi đủ các trường hiện hành khi publish. */
 export function parseStoredConfigPayload<D extends ConfigDomain>(domain: D, payload: unknown) {
+  if (domain === "referral") {
+    const legacy = LegacyReferralConfigSchema.safeParse(payload);
+    if (legacy.success) return parseConfigPayload(domain, legacy.data);
+  }
   if (domain === "cooking" && payload && typeof payload === "object" && "stoves" in payload && !("stovesByHouseTier" in payload)) {
     const { unlockLevel, stovesByHouseTier } = COOKING_CONFIG;
     return parseConfigPayload(domain, { unlockLevel, stovesByHouseTier, ...payload });

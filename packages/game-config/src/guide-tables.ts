@@ -146,9 +146,12 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Đăng ký", "Dùng liên kết hoặc nhập mã mời khi tạo tài khoản."],
         ...(referral.enabled
           ? [
-              ["Cấp cần đạt", referral.targetLevel],
-              ["Thưởng mỗi lượt", `${number.format(referral.rewardAmount)} ${REFERRAL_CURRENCY_LABEL[referral.rewardCurrency]}`],
-              ["Lượt nhận mỗi ngày (giờ Việt Nam)", referral.dailyClaimLimit],
+              ...referral.milestones.map(({ level, amount, currency }) => [
+                `Bạn được mời đạt Cấp ${level}`,
+                `${number.format(amount)} ${REFERRAL_CURRENCY_LABEL[currency]}`,
+              ]),
+              ["Cách nhận", "Người mời bấm nhận từng mốc một lần cho mỗi bạn."],
+              ["Lượt nhận mỗi ngày (giờ Việt Nam)", `${referral.dailyClaimLimit} lượt chung cho mọi mốc. Lượt chưa nhận giữ sang hôm sau.`],
             ]
           : [["Phần thưởng", "Chưa mở"]]),
       ],

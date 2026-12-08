@@ -3,7 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type { ReferralOverview } from "@avoria/contracts";
+import {
+  REFERRAL_MILESTONE_STATUS,
+  type ReferralOverview,
+} from "@avoria/contracts";
 import { applyLedger, Prisma, PrismaClient } from "@avoria/database";
 import {
   DAY_MS,
@@ -31,7 +34,7 @@ export class ReferralService {
         where: { inviterId: playerId },
         orderBy: { invitee: { createdAt: "desc" } },
         select: {
-          rewardedAt: true,
+          claims: { select: { milestoneLevel: true } },
           invitee: { select: { id: true, displayName: true, level: true } },
         },
       }),
@@ -40,9 +43,6 @@ export class ReferralService {
       code: username,
       reward: data.enabled
         ? {
-            targetLevel: data.targetLevel,
-            amount: data.rewardAmount,
-            currencyLabel: REFERRAL_CURRENCY_LABEL[data.rewardCurrency],
             dailyLimit: data.dailyClaimLimit,
             claimedToday: await this.claimsToday(
               this.prisma,
@@ -51,28 +51,51 @@ export class ReferralService {
             ),
           }
         : null,
-      invitees: referrals.map(({ invitee, rewardedAt }) => ({
+      invitees: referrals.map(({ invitee, claims }) => ({
         ...invitee,
-        claimed: rewardedAt !== null,
+        milestones: data.milestones.map(({ level, amount, currency }) => ({
+          level,
+          amount,
+          currencyLabel: REFERRAL_CURRENCY_LABEL[currency],
+          status: claims.some((claim) => claim.milestoneLevel === level)
+            ? REFERRAL_MILESTONE_STATUS.CLAIMED
+            : invitee.level >= level
+              ? REFERRAL_MILESTONE_STATUS.AVAILABLE
+              : REFERRAL_MILESTONE_STATUS.LOCKED,
+        })),
       })),
     };
   }
 
-  async claim(playerId: string, inviteeId: string): Promise<void> {
+  async claim(
+    playerId: string,
+    inviteeId: string,
+    milestoneLevel: number,
+  ): Promise<void> {
     const { data } = await this.config.get("referral");
     await this.prisma.$transaction(async (tx) => {
-      // Khóa theo người mời để các lượt của những bạn khác nhau cũng dùng chung trần ngày.
+      // Khóa theo người mời để mọi mốc dùng chung trần ngày.
       await lockPlayerRow(tx, playerId);
       const referral = await tx.playerReferral.findUnique({
         where: { inviteeId, inviterId: playerId },
-        select: { rewardedAt: true, invitee: { select: { level: true } } },
+        select: {
+          invitee: { select: { level: true } },
+          claims: {
+            where: { milestoneLevel },
+            select: { milestoneLevel: true },
+          },
+        },
       });
       if (!referral) throw new NotFoundException("Không tìm thấy lượt mời.");
-      if (referral.rewardedAt) return;
+      if (referral.claims.length > 0) return;
       if (!data.enabled) throw new ConflictException("Thưởng mời bạn chưa mở.");
-      if (referral.invitee.level < data.targetLevel)
+      const milestone = data.milestones.find(
+        ({ level }) => level === milestoneLevel,
+      );
+      if (!milestone) throw new NotFoundException("Không tìm thấy mốc thưởng.");
+      if (referral.invitee.level < milestone.level)
         throw new ConflictException(
-          `Bạn được mời cần đạt Cấp ${data.targetLevel}.`,
+          `Bạn được mời cần đạt Cấp ${milestone.level}.`,
         );
 
       const now = new Date();
@@ -84,15 +107,19 @@ export class ReferralService {
       await applyLedger(
         tx,
         playerId,
-        [{ currency: data.rewardCurrency, delta: BigInt(data.rewardAmount) }],
+        [{ currency: milestone.currency, delta: BigInt(milestone.amount) }],
         "REFERRAL_REWARD",
         { type: "referral", id: inviteeId },
-        `referral:${inviteeId}`,
+        `referral:${inviteeId}:${milestoneLevel}`,
         now,
       );
-      await tx.playerReferral.update({
-        where: { inviteeId },
-        data: { rewardedAt: now },
+      await tx.playerReferralClaim.create({
+        data: {
+          inviteeId,
+          inviterId: playerId,
+          milestoneLevel,
+          claimedAt: now,
+        },
       });
     });
   }
@@ -103,6 +130,7 @@ export class ReferralService {
     now: Date,
   ) {
     const start = getGameDayStart(now);
+    // Sổ cái vẫn giữ lượt đã trả khi tài khoản được mời bị xóa.
     return tx.ledgerTransaction.count({
       where: {
         playerId,

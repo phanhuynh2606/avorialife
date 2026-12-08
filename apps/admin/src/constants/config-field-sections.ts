@@ -435,8 +435,8 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
   referral: [
     {
       label: "Thưởng mời bạn",
-      desc: "Chỉ bật sau khi các mức được duyệt. Giới hạn tính theo ngày Việt Nam.",
-      keys: ["enabled", "targetLevel", "rewardCurrency", "rewardAmount", "dailyClaimLimit"],
+      desc: "Cấp của các mốc phải tăng dần. Mọi mốc dùng chung trần lượt nhận theo ngày Việt Nam.",
+      keys: ["enabled", "milestones", "dailyClaimLimit"],
     },
   ],
   marriage: [

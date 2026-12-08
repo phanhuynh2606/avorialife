@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it, vi } from "vitest";
-import { RegisterRequestSchema } from "@avoria/contracts";
-import { applyLedger, createDatabaseClient } from "@avoria/database";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import {
+  REFERRAL_MILESTONE_STATUS,
+  RegisterRequestSchema,
+} from "@avoria/contracts";
+import { createDatabaseClient } from "@avoria/database";
 import {
   InvalidReferralCodeError,
   RegisterPlayerUseCase,
 } from "@avoria/domain";
-import { getGameDayStart, REFERRAL_CONFIG } from "@avoria/game-config";
+import { REFERRAL_CONFIG } from "@avoria/game-config";
 import { PrismaPlayerOnboardingRepository } from "../src/modules/auth/repositories/prisma-player-onboarding.repository";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { ReferralService } from "../src/modules/social/referral.service";
@@ -14,16 +17,17 @@ import { ReferralService } from "../src/modules/social/referral.service";
 describe.skipIf(!process.env.RUN_DB_TESTS)("Mời bạn trên PostgreSQL", () => {
   const db = createDatabaseClient();
   const config = new GameConfigService(db);
-  const rules = { ...REFERRAL_CONFIG, enabled: true, dailyClaimLimit: 1 };
   const published = vi
     .spyOn(config, "get")
-    .mockResolvedValue({ version: 1, data: rules });
+    .mockResolvedValue({ version: 1, data: REFERRAL_CONFIG });
   const referral = new ReferralService(db, config);
   const register = new RegisterPlayerUseCase(
     new PrismaPlayerOnboardingRepository(db),
     { hash: async () => "unused" },
   );
   const tag = `ref${randomUUID().slice(0, 7)}`;
+
+  afterEach(() => vi.useRealTimers());
 
   function signup(suffix: string, code?: string) {
     return register.execute({
@@ -103,81 +107,86 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mời bạn trên PostgreSQL", () =>
     ).rejects.toThrow("player_referrals_no_self_invite");
   });
 
-  it("kiểm tra Cấp, quyền sở hữu, trần UTC+7 và idempotency khi nhận song song", async () => {
+  it("nhận riêng mốc Cấp 5 và 15, mỗi mốc chỉ trả một lần", async () => {
     const { player: owner, wallet } = await signup("owner");
-    const { player: earlier } = await signup("old", owner.username);
-    const { player: first } = await signup("first", owner.username);
-    const { player: second } = await signup("second", owner.username);
-    await expect(referral.claim(first.id, second.id)).rejects.toThrow(
+    const { player: friend } = await signup("first", owner.username);
+    const status = REFERRAL_MILESTONE_STATUS;
+    await expect(referral.claim(friend.id, friend.id, 5)).rejects.toThrow(
       "Không tìm thấy lượt mời",
     );
-    await expect(referral.claim(owner.id, first.id)).rejects.toThrow(
-      `Cấp ${rules.targetLevel}`,
+    await expect(referral.claim(owner.id, friend.id, 10)).rejects.toThrow(
+      "Không tìm thấy mốc thưởng",
+    );
+    await expect(referral.claim(owner.id, friend.id, 5)).rejects.toThrow(
+      "Cấp 5",
     );
 
-    await db.player.updateMany({
-      where: { id: { in: [earlier.id, first.id, second.id] } },
-      data: { level: rules.targetLevel },
+    await db.player.update({ where: { id: friend.id }, data: { level: 5 } });
+    published.mockResolvedValueOnce({
+      version: 1,
+      data: { ...REFERRAL_CONFIG, enabled: false },
     });
-    published.mockResolvedValueOnce({ version: 1, data: REFERRAL_CONFIG });
-    await expect(referral.claim(owner.id, first.id)).rejects.toThrow(
+    await expect(referral.claim(owner.id, friend.id, 5)).rejects.toThrow(
       "Thưởng mời bạn chưa mở",
     );
-
-    const yesterday = new Date(getGameDayStart(new Date()).getTime() - 1);
-    await db.$transaction(async (tx) => {
-      await applyLedger(
-        tx,
-        owner.id,
-        [{ currency: rules.rewardCurrency, delta: BigInt(rules.rewardAmount) }],
-        "REFERRAL_REWARD",
-        { type: "referral", id: earlier.id },
-        `referral:${earlier.id}`,
-        yesterday,
-      );
-      await tx.playerReferral.update({
-        where: { inviteeId: earlier.id },
-        data: { rewardedAt: yesterday },
-      });
-    });
-
+    expect(
+      (await referral.overview(owner.id)).invitees[0]?.milestones.map(
+        (m) => m.status,
+      ),
+    ).toEqual([status.AVAILABLE, status.LOCKED]);
     await Promise.all([
-      referral.claim(owner.id, first.id),
-      referral.claim(owner.id, first.id),
+      referral.claim(owner.id, friend.id, 5),
+      referral.claim(owner.id, friend.id, 5),
     ]);
-    await expect(referral.claim(owner.id, second.id)).rejects.toThrow(
-      "Đã hết lượt nhận hôm nay",
+    expect(
+      (await db.wallet.findUniqueOrThrow({ where: { playerId: owner.id } }))
+        .gold,
+    ).toBe(wallet.gold + 300n);
+    await expect(referral.claim(owner.id, friend.id, 15)).rejects.toThrow(
+      "Cấp 15",
     );
+
+    await db.player.update({ where: { id: friend.id }, data: { level: 15 } });
+    await referral.claim(owner.id, friend.id, 15);
     const overview = await referral.overview(owner.id);
-    expect(overview.reward?.claimedToday).toBe(1);
-    expect(overview.invitees).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: first.id, claimed: true }),
-        expect.objectContaining({ id: second.id, claimed: false }),
-      ]),
-    );
+    expect(overview.reward).toEqual({ dailyLimit: 3, claimedToday: 2 });
+    expect(overview.invitees[0]?.milestones.map((m) => m.status)).toEqual([
+      status.CLAIMED,
+      status.CLAIMED,
+    ]);
     const after = await db.wallet.findUniqueOrThrow({
       where: { playerId: owner.id },
     });
-    expect(after.gold).toBe(wallet.gold + 2n * BigInt(rules.rewardAmount));
+    expect(after.gold).toBe(wallet.gold + 2_300n);
     expect(
-      await db.ledgerTransaction.count({
+      await db.ledgerTransaction.findMany({
         where: { playerId: owner.id, reason: "REFERRAL_REWARD" },
+        orderBy: { idempotencyKey: "asc" },
+        select: { idempotencyKey: true },
       }),
-    ).toBe(2);
+    ).toEqual([
+      { idempotencyKey: `referral:${friend.id}:15` },
+      { idempotencyKey: `referral:${friend.id}:5` },
+    ]);
   });
 
-  it("hai lượt khác nhau tranh lượt cuối, chỉ một giao dịch được ghi", async () => {
+  it("hai mốc tranh lượt thứ ba, lượt còn chờ nhận được sau nửa đêm UTC+7", async () => {
     const { player: owner } = await signup("race");
     const { player: first } = await signup("race1", owner.username);
     const { player: second } = await signup("race2", owner.username);
     await db.player.updateMany({
       where: { id: { in: [first.id, second.id] } },
-      data: { level: rules.targetLevel },
+      data: { level: 15 },
     });
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-08T16:59:59.999Z"));
+    await referral.claim(owner.id, first.id, 5);
+    await referral.claim(owner.id, first.id, 15);
+    const pending = [5, 15];
     const results = await Promise.allSettled([
-      referral.claim(owner.id, first.id),
-      referral.claim(owner.id, second.id),
+      referral.claim(owner.id, second.id, pending[0]!),
+      referral.claim(owner.id, second.id, pending[1]!),
     ]);
     expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(
       1,
@@ -185,10 +194,27 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mời bạn trên PostgreSQL", () =>
     expect(results.find(({ status }) => status === "rejected")).toMatchObject({
       reason: { message: expect.stringContaining("Đã hết lượt nhận hôm nay") },
     });
+    const remaining =
+      pending[results.findIndex(({ status }) => status === "rejected")]!;
+    const before = await referral.overview(owner.id);
+    expect(before.reward?.claimedToday).toBe(3);
+    expect(
+      before.invitees.find(({ id }) => id === second.id)?.milestones,
+    ).toContainEqual(
+      expect.objectContaining({
+        level: remaining,
+        status: REFERRAL_MILESTONE_STATUS.AVAILABLE,
+      }),
+    );
+
+    vi.setSystemTime(new Date("2026-12-08T17:00:00.000Z"));
+    expect((await referral.overview(owner.id)).reward?.claimedToday).toBe(0);
+    await referral.claim(owner.id, second.id, remaining);
+    expect((await referral.overview(owner.id)).reward?.claimedToday).toBe(1);
     expect(
       await db.ledgerTransaction.count({
         where: { playerId: owner.id, reason: "REFERRAL_REWARD" },
       }),
-    ).toBe(1);
+    ).toBe(4);
   });
 });

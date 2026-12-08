@@ -4,11 +4,53 @@ import {
   CONFIG_DOMAINS,
   DEFAULT_GAMEPLAY_CONFIG,
   formatPatchNotes,
+  parseConfigPayload,
+  parseStoredConfigPayload,
   renderGuideMarkdown,
 } from "../src";
 import { GUIDE_DOMAIN_STATUS } from "../src/guide-tables";
 
 describe("Published config presentation", () => {
+  it("đọc bản Mời bạn một mốc đã lưu, còn bản publish mới cần danh sách mốc", () => {
+    const legacy = {
+      enabled: false,
+      dailyClaimLimit: 3,
+      targetLevel: 10,
+      rewardCurrency: "GOLD",
+      rewardAmount: 200,
+    };
+    expect(parseStoredConfigPayload("referral", legacy)).toEqual({
+      enabled: false,
+      dailyClaimLimit: 3,
+      milestones: [{ level: 10, currency: "GOLD", amount: 200 }],
+    });
+    expect(() => parseConfigPayload("referral", legacy)).toThrow();
+  });
+
+  it("kiểm tra số lượng và thứ tự mốc, hiển thị các mức từ bản Published", () => {
+    const config = structuredClone(DEFAULT_GAMEPLAY_CONFIG);
+    const referral = parseConfigPayload("referral", config.referral);
+    const [first, second] = referral.milestones;
+    expect(referral.enabled).toBe(true);
+    for (const milestones of [
+      [],
+      [second, first],
+      [first, first],
+      Array.from({ length: 6 }, (_, i) => ({ ...first, level: 5 + i })),
+    ]) {
+      expect(() =>
+        parseConfigPayload("referral", { ...referral, milestones }),
+      ).toThrow("milestones");
+    }
+    const markdown = renderGuideMarkdown({
+      config,
+      configVersion: "referral@2",
+    });
+    expect(markdown).toContain("| Bạn được mời đạt Cấp 5 | 300 Xu |");
+    expect(markdown).toContain("| Bạn được mời đạt Cấp 15 | 2.000 Xu |");
+    expect(markdown).toContain("3 lượt chung cho mọi mốc.");
+  });
+
   it.each([
     [
       "crops",

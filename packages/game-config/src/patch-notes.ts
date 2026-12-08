@@ -34,9 +34,8 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
 };
 
 const FIELD_LABELS: Readonly<Record<string, string>> = {
-  targetLevel: "Cấp bạn được mời cần đạt",
-  rewardCurrency: "Đơn vị thưởng mời bạn",
-  rewardAmount: "Mức thưởng mời bạn",
+  milestones: "Các mốc thưởng",
+  amount: "Số lượng",
   dailyClaimLimit: "Số lượt nhận thưởng tối đa mỗi ngày",
   trophies: "Hạng cỡ cá",
   minSizeRatio: "Mốc tối thiểu theo khoảng cân nặng (0–1)",

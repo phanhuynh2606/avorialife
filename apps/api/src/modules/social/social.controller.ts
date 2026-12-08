@@ -21,6 +21,8 @@ import {
   FriendRespondSchema,
   GiftSend,
   GiftSendSchema,
+  ReferralClaimRequest,
+  ReferralClaimRequestSchema,
   UsernameRequest,
   UsernameRequestSchema,
 } from "@avoria/contracts";
@@ -58,8 +60,10 @@ export class SocialController {
   public claimReferral(
     @CurrentUser() u: JwtPayload,
     @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(ReferralClaimRequestSchema))
+    body: ReferralClaimRequest,
   ) {
-    return this.referrals.claim(u.playerId, id);
+    return this.referrals.claim(u.playerId, id, body.milestoneLevel);
   }
 
   @Post(`${ApiRoutes.SOCIAL.FRIENDS}/request`)
