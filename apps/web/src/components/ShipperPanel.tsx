@@ -48,6 +48,7 @@ import { ShipperHandoffPanel } from "./play/ShipperHandoffPanel";
 import { ShipperIncidentBubble } from "./play/ShipperIncidentBubble";
 import { ShipperDeliveryCard, ShipperDemand, ShipperShiftSummary } from "./play/ShipperEconomy";
 import { ShipperCareer, ShipperLeaderboard } from "./play/ShipperCareer";
+import crab from "./play/Crab.module.css";
 
 interface ShipperPanelProps {
   board: ShipperBoard | null;
@@ -381,91 +382,98 @@ export function ShipperPanel({
       )}
       {board && (board.unlocked || active) && !profileStep && (
         <div className="gpn-qlist">
-          <div className="gpn-section">
-            <div className="gpn-obar">
-              <span>
-                Uy tín <b>{board.reputation}</b> ·{" "}
-                {board.rank === "VIP"
-                  ? "Đã mở đơn VIP"
-                  : `Mở VIP khi đạt ${board.vipReputation} uy tín và ${formatXu(board.vipMinRating)} sao trung bình`}
-              </span>
+          {/* Thẻ ca kiểu app tài xế: trạng thái + công tắc to ở đầu, số liệu hôm nay ngay dưới. */}
+          <section className={`gpn-section ${crab.status}${receiving ? ` ${crab.on}` : ""}`} aria-label="Trạng thái ca Crab">
+            <div className={crab.statusTop}>
+              <span className={crab.dot} aria-hidden />
+              <div className={crab.statusText}>
+                <strong>{receiving ? "Đang nhận đơn" : "Đang nghỉ"}</strong>
+                <small>
+                  {receiving
+                    ? "Crab gửi lời mời khi có đơn gần bạn"
+                    : cooldown > 0
+                      ? <>Nhận đơn tiếp sau <b className="num">{clock(cooldown)}</b></>
+                      : "Bật công tắc để bắt đầu ca"}
+                </small>
+              </div>
+              <Switch checked={receiving} label="Đang nhận đơn" onChange={setReceiving}
+                disabled={!receiving && apprentice && (board.practice?.step ?? 0) < SHIPPER_PRACTICE_STEP.APP} />
             </div>
+            <div className={crab.stats}>
+              <div><b className="num">{board.completedToday}</b><small>đơn hôm nay</small></div>
+              <div><b className="num">×{formatXu(board.demand?.multiplier ?? 1)}</b><small>hệ số cước</small></div>
+              <div><b className="num">{board.reputation}</b><small>uy tín</small></div>
+            </div>
+            <p className={crab.vip}>
+              {board.rank === "VIP"
+                ? "Đã mở đơn VIP"
+                : `Mở VIP khi đạt ${board.vipReputation} uy tín và ${formatXu(board.vipMinRating)} sao trung bình`}
+            </p>
             <progress
               aria-label="Uy tín cần để mở đơn Shipper VIP"
               value={Math.min(board.reputation, board.vipReputation)}
               max={board.vipReputation}
             />
-            {mission === SHIPPER_MISSION.M1 && !board.firstTripCompleted && (
-              <p>
-                Thưởng chuyến rau đầu tiên · {formatXu(board.firstTripReward.xu)} Xu,{" "}
-                {board.firstTripReward.xp} XP và{" "}
-                {board.firstTripReward.reputation} uy tín.
-              </p>
+            {!active && board.tired && <p className={`${crab.note} ${crab.warn}`} role="status">{SHIPPER_TIRED_MESSAGE}</p>}
+            {!active && !board.tired && board.offers.length > 0 && (
+              <p className={crab.note}>Đồng hồ chạy ngay khi nhận đơn. Hãy đến gần điểm đón trước khi nhận.</p>
             )}
-            <div className="gpn-row-wrap">
-              <span>Đang nhận đơn</span>
-              <Switch checked={receiving} label="Đang nhận đơn" onChange={setReceiving}
-                disabled={!receiving && apprentice && (board.practice?.step ?? 0) < SHIPPER_PRACTICE_STEP.APP} />
-            </div>
-            {onboarding && missionContent && (
-              <div className="gpn-section">
-                <h3>M{mission} · {missionContent.name}</h3>
-                <p>{missionContent.hint}</p>
-                {apprentice && <p>Hoàn thành M1–M4 để mở đơn thường.</p>}
-                {mission === SHIPPER_MISSION.M3 && (
-                  <p>{onboarding.streak}/{SHIPPER_MISSION_STREAK.count} đơn liên tiếp đạt từ {SHIPPER_MISSION_STREAK.stars} sao.</p>
-                )}
-                {mission === SHIPPER_MISSION.M5 && !onboarding.canDrivePassengerMission && (
-                  <p>Cần cấp {advancedLevel}, bằng A1, hồ sơ Hạng Máy và xe máy hoặc xe điện đang chọn.</p>
-                )}
-              </div>
-            )}
-            {onboarding?.cargoBoxSkin && <p>Đồ nghề đã mở · <b>{SHIPPER_ORANGE_BOX.name}</b></p>}
-            {board.demand && <ShipperDemand demand={board.demand} now={serverNow} />}
-            {practice && (
-              <div className="gpn-section shipper-practice">
-                <h3>Chạy thử với Chú Bảy</h3>
-                <ol className="gpn-list-clean">
-                  {SHIPPER_TUTORIAL_STEPS.map(({ code, title, hint }, index) => (
-                    <li key={code} className="gpn-check-row">
-                      <input type="checkbox" aria-label={title} checked={index < practice.step} disabled />
-                      <span>
-                        <b>{title}</b>
-                        {index === practice.step && <><br />{hint.replace("{seconds}", formatXu(practice.holdSeconds))}</>}
-                      </span>
-                    </li>
+          </section>
+          {onboarding && missionContent && (
+            <section className="gpn-section" aria-label="Nhiệm vụ nhập môn Shipper">
+              {apprentice && (
+                <ol className={crab.steps} aria-label="Tiến độ M1–M4">
+                  {[SHIPPER_MISSION.M1, SHIPPER_MISSION.M2, SHIPPER_MISSION.M3, SHIPPER_MISSION.M4].map((m) => (
+                    <li key={m} className={m < mission! ? crab.done : m === mission ? crab.now : undefined}>M{m}</li>
                   ))}
                 </ol>
-                {practice.step === SHIPPER_PRACTICE_STEP.MOUNT && (
-                  <button className="gpn-btn sm alt" type="button" onClick={() => onNavigate(SHIPPER_GEAR_POI)}>
-                    Dẫn đường tới tiệm Chú Bảy
-                  </button>
-                )}
-              </div>
-            )}
-            {!active && (
-              <button
-                className="gpn-btn sm alt"
-                type="button"
-                disabled={busy}
-                onClick={() => void profileOp("pause")}
-              >
-                Tạm nghỉ nghề
-              </button>
-            )}
-            {cooldown > 0 && (
-              <p>
-                Nhận đơn tiếp sau <b className="num">{clock(cooldown)}</b>
-              </p>
-            )}
-            {!active && board.tired && <p className="gpn-obar" role="status">{SHIPPER_TIRED_MESSAGE}</p>}
-            {!active && !board.tired && board.offers.length > 0 && (
-              <p>
-                Đồng hồ chạy ngay khi nhận đơn. Hãy đến gần điểm đón trước khi
-                nhận.
-              </p>
-            )}
-          </div>
+              )}
+              <h3>M{mission} · {missionContent.name}</h3>
+              <p>{missionContent.hint}</p>
+              {mission === SHIPPER_MISSION.M1 && !board.firstTripCompleted && (
+                <p className={crab.reward}>
+                  Thưởng chuyến đầu · <b>{formatXu(board.firstTripReward.xu)} Xu</b> · {board.firstTripReward.xp} XP ·{" "}
+                  {board.firstTripReward.reputation} uy tín
+                </p>
+              )}
+              {mission === SHIPPER_MISSION.M3 && (
+                <p>{onboarding.streak}/{SHIPPER_MISSION_STREAK.count} đơn liên tiếp đạt từ {SHIPPER_MISSION_STREAK.stars} sao.</p>
+              )}
+              {mission === SHIPPER_MISSION.M5 && !onboarding.canDrivePassengerMission && (
+                <p>Cần cấp {advancedLevel}, bằng A1, hồ sơ Hạng Máy và xe máy hoặc xe điện đang chọn.</p>
+              )}
+              {apprentice && <p className={crab.note}>Hoàn thành M1–M4 để mở đơn thường.</p>}
+              {onboarding.cargoBoxSkin && <p className={crab.note}>Đồ nghề đã mở · <b>{SHIPPER_ORANGE_BOX.name}</b></p>}
+            </section>
+          )}
+          {practice && (
+            <section className={`gpn-section ${crab.practice}`} aria-label="Chạy thử với Chú Bảy">
+              <h3>Chạy thử với Chú Bảy</h3>
+              <ol className="gpn-list-clean">
+                {SHIPPER_TUTORIAL_STEPS.map(({ code, title, hint }, index) => (
+                  <li key={code} className={index < practice.step ? crab.done : index === practice.step ? crab.now : undefined}>
+                    {/* Bước xong: CSS thay số bằng dấu tích vẽ tay, không dùng ký tự/emoji. */}
+                    <span className={crab.num}>{index + 1}</span>
+                    <span>
+                      <b>{title}</b>
+                      {index === practice.step && <small>{hint.replace("{seconds}", formatXu(practice.holdSeconds))}</small>}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {practice.step === SHIPPER_PRACTICE_STEP.MOUNT && (
+                <button className="gpn-btn sm" type="button" onClick={() => onNavigate(SHIPPER_GEAR_POI)}>
+                  Dẫn đường tới tiệm Chú Bảy
+                </button>
+              )}
+            </section>
+          )}
+          {board.demand && <ShipperDemand demand={board.demand} now={serverNow} />}
+          {!active && (
+            <button className={`gpn-btn sm alt ${crab.pause}`} type="button" disabled={busy} onClick={() => void profileOp("pause")}>
+              Tạm nghỉ nghề
+            </button>
+          )}
           {receiving && inCity && !active && offer && (
             <ShipperOfferCard key={offer.offer.id} offer={offer} bag={bag} clockOffset={clockOffset} tired={board.tired}
               onRefresh={onRefresh} onOfferAnswered={onOfferAnswered} />

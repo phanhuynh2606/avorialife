@@ -42,7 +42,7 @@ function renderPhone(screen: PhoneApp | null = null, crabBadge = false, badges?:
 }
 
 describe("Điện thoại", () => {
-  it("chỉ có 7 app và hiện badge theo từng app cùng với offer Crab", () => {
+  it("chỉ có 8 app và hiện badge theo từng app cùng với offer Crab", () => {
     const html = renderPhone(null, true, { [PHONE_APP.EVENTS]: 2, [PHONE_APP.FARM]: 1, [PHONE_APP.GARAGE]: 0 });
     const labels = [
       ...html.matchAll(/class="ph-app(?: dock)?" aria-label="([^"]+)"/g),
@@ -54,6 +54,7 @@ describe("Điện thoại", () => {
       "Lán Xe",
       "Hợp tác xã",
       "Ví",
+      "Cài đặt",
       "Bản Đồ",
     ]);
     expect(html.match(/class="ph-badge"/g)).toHaveLength(3);

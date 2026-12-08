@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.08",
     date: "08/12/2026",
     items: [
+      "Điện thoại có hình nền mới và app Cài đặt để chọn 1 trong 4 hình nền. App Crab hiện rõ trạng thái ca, số đơn hôm nay, tiến độ M1–M4 và các bước chạy thử.",
       "Khi xuống xe ngoài phố, nhân vật chọn bên còn lối ra. Nếu cả hai bên bị chắn, hãy đỗ chỗ thoáng hơn.",
       "Bạn có thể thấy người chơi ở gần lên xuống xe đạp và mở cửa khi lên xuống ô tô có cửa lái.",
       "Từ cấp 10, mở Crab → Gửi quà khi đang ở ngoài phố để gửi nông sản hoặc món ăn cho bạn bè qua Hộp thư.",

@@ -24,6 +24,8 @@ import { useCityPin } from "../lib/city-pin";
 import { jobPinStatus } from "../lib/city-discovery";
 import { matchesMapFilter } from "./city-map-view";
 import { PhoneEventsCard } from "./PhoneEventsCard";
+import { PhoneSettings, usePhoneWallpaper, wallpaperUrl } from "./play/PhoneSettings";
+import styles from "./PhonePanel.module.css";
 import type { DailyQuestResponse } from "./QuestPanel";
 
 export const PHONE_APP = {
@@ -34,6 +36,7 @@ export const PHONE_APP = {
   GUILD: "guild",
   WALLET: "wallet",
   MAP: "map",
+  SETTINGS: "settings",
 } as const;
 export type PhoneApp = (typeof PHONE_APP)[keyof typeof PHONE_APP];
 
@@ -75,6 +78,7 @@ const HOME_APPS: AppSpec[] = [
     tagline: "Cùng xóm làm giàu",
   },
   { id: PHONE_APP.WALLET, icon: Icon.coin, tone: "ph-t-gold", label: "Ví", brand: "Ví Xóm Vườn", tagline: "Số dư và sao kê" },
+  { id: PHONE_APP.SETTINGS, icon: Icon.settings, tone: styles.gray ?? "", label: "Cài đặt", brand: "Cài đặt", tagline: "Hình nền điện thoại" },
 ];
 const MAP_APP: AppSpec = {
   id: PHONE_APP.MAP,
@@ -117,7 +121,7 @@ interface PhonePanelProps {
   onEventsChanged?: () => void;
   daily: DailyQuestResponse | null;
   apps: Record<
-    Exclude<PhoneApp, typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS>,
+    Exclude<PhoneApp, typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.SETTINGS>,
     React.ReactNode
   >;
 }
@@ -141,6 +145,7 @@ export function PhonePanel({
   apps,
 }: PhonePanelProps) {
   const [screen, setScreen] = useState<PhoneApp | null>(initialApp ?? null);
+  const [wallpaper, setWallpaper] = usePhoneWallpaper();
   const [mapMode, setMapMode] = useState<"near" | "all">("near");
   const [jobsOnly, setJobsOnly] = useState(false);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
@@ -249,7 +254,11 @@ export function PhonePanel({
         </button>
 
         <div className="ph-bezel">
-          <div className={screen ? "ph-screen ph-screen-app" : "ph-screen"} data-app={screen ?? undefined}>
+          <div
+            className={screen ? `ph-screen ph-screen-app${screen === PHONE_APP.SETTINGS ? ` ${styles.settings}` : ""}` : `ph-screen ${styles.wall}`}
+            data-app={screen ?? undefined}
+            style={screen ? undefined : { "--ph-wall": `url(${wallpaperUrl(wallpaper)})` } as React.CSSProperties}
+          >
             {app && (
               // Màn chào ngắn như app thật; lớp phủ CSS tự mờ đi, không chặn thao tác.
               <div className="ph-splash" key={app.id} aria-hidden>
@@ -424,6 +433,8 @@ export function PhonePanel({
                   <div className="ph-inline-body" data-phone-app={screen} key={screen}>
                     {screen === PHONE_APP.EVENTS ? (
                       <PhoneEventsCard onChanged={onEventsChanged} />
+                    ) : screen === PHONE_APP.SETTINGS ? (
+                      <PhoneSettings wallpaper={wallpaper} onWallpaper={setWallpaper} />
                     ) : (
                       apps[screen]
                     )}

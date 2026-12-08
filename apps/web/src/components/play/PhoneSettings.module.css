@@ -1,0 +1,49 @@
+/* App Cài đặt: danh sách nhóm kiểu iOS. */
+.label {
+  margin: 6px 14px;
+  color: var(--phone-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--phone-paper);
+  box-shadow: 0 1px 2px rgba(20, 20, 40, 0.06);
+}
+.opt {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--phone-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.opt img {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 12px;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.15s;
+}
+.opt[aria-checked="true"] img { outline-color: var(--phone-action); }
+.opt[aria-checked="true"] span { color: var(--phone-action); font-weight: 800; }
+.opt:focus-visible { outline: none; }
+.opt:focus-visible img { outline-color: #8ab8f0; }
+.foot {
+  margin: 8px 14px 0;
+  color: var(--phone-muted);
+  font-size: 11px;
+}

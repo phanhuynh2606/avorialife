@@ -2,6 +2,7 @@ import { SHIPPER_DRIVING_FAULT, type ShipperBoard, type ShipperDelivery, type Sh
 import { formatDistance } from "@avoria/game-config";
 import { GiCardboardBox } from "../icons";
 import { GamePanel } from "../ui";
+import crab from "./Crab.module.css";
 
 const amount = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat("vi-VN", {
@@ -84,10 +85,13 @@ export function ShipperDemand({
     .filter(Boolean)
     .join(", ");
   return (
-    <details className="gpn-section">
+    <details className={`gpn-section ${crab.demand}`}>
       <summary>
-        Lịch cước Crab · ×{amount.format(demand.multiplier)}
-        {active && ` · ${active}`}
+        <span>Lịch cước Crab</span>
+        <b className={demand.multiplier > 1 ? crab.up : undefined}>
+          ×{amount.format(demand.multiplier)}
+          {active && ` · ${active}`}
+        </b>
       </summary>
       <p>
         {minutes

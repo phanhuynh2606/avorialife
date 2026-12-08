@@ -1,0 +1,39 @@
+/* Màn hình chính có ảnh nền như iPhone: widget và dock là kính mờ, nhãn app chữ trắng có bóng để đọc được trên mọi ảnh. */
+/* Ghép thêm .ph-screen để thắng nền phẳng của .ph-screen bất kể thứ tự nạp CSS. */
+:global(.ph-screen).wall {
+  background: #2a3442 var(--ph-wall) center / cover no-repeat;
+  color: #fff;
+}
+.wall :global(.ph-bat) { border-color: rgba(255, 255, 255, 0.85); }
+.wall :global(.ph-wcard) {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+.wall :global(.ph-wcard) :is(strong, small) {
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.wall :global(.ph-app) { color: #fff; }
+.wall :global(.ph-app) strong {
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.wall :global(.ph-dock) {
+  background: rgba(255, 255, 255, 0.26);
+  backdrop-filter: blur(16px) saturate(1.4);
+}
+.wall :global(.ph-pill-nav) {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.85);
+}
+.gray {
+  background: linear-gradient(160deg, #a2a2aa, #5c5c64);
+}
+/* Màu thanh tiêu đề app Cài đặt, cùng cơ chế biến --app-* như các app khác. */
+.settings {
+  --app-1: #8e8e96;
+  --app-2: #55555d;
+  --phone-bg: #f2f2f7;
+  --phone-action: #0064d2;
+}
