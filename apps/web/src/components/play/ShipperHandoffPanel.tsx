@@ -6,7 +6,7 @@ import {
   type ShipperHandoffInput,
 } from "@avoria/contracts";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { shipperClockNow } from "../../hooks/use-shipper";
 import styles from "./ShipperHandoffPanel.module.css";
 
@@ -29,7 +29,6 @@ export function ShipperHandoffPanel({
 }: Props) {
   const panel = useRef<HTMLElement>(null);
   const [now, setNow] = useState(shipperClockNow);
-  const [pin, setPin] = useState("");
   const [remindHelmet, setRemindHelmet] = useState(false);
   const remaining = Math.max(0, (handoff.readyAt ?? 0) - (now + clockOffset));
   useEffect(() => {
@@ -75,14 +74,6 @@ export function ShipperHandoffPanel({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
-
-  function submitPin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!busy && /^\d{4}$/.test(pin)) {
-      onStep({ step: H.PIN, pin });
-      setPin("");
-    }
-  }
 
   const [step] = handoff.actions;
   const cargoStep = step === H.LOAD_BULKY || step === H.UNLOAD_BULKY;
@@ -230,34 +221,41 @@ export function ShipperHandoffPanel({
         </div>
       )}
       {step === H.PIN && (
-        <form onSubmit={submitPin}>
+        <>
           <p aria-live="polite">
             {handoff.callback ? "Khách gọi lại, nhắc mã" : "Khách đọc mã"} ·{" "}
             <b>{handoff.pin}</b>
           </p>
           {!handoff.callback && !!handoff.wrongPins && (
-            <p>Mã chưa đúng. Bạn đã nhập sai {handoff.wrongPins} lần.</p>
+            <p>Mã chưa đúng. Bạn đã chọn sai {handoff.wrongPins} lần.</p>
           )}
-          <label>
-            Mã nhận hàng
-            <input
-              value={pin}
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              maxLength={4}
-              onChange={(e) => setPin(e.currentTarget.value.replace(/\D/g, ""))}
-            />
-          </label>
-          <button
-            type="submit"
-            data-key="1"
-            disabled={busy || pin.length !== 4}
-          >
-            Xác nhận mã
-          </button>
-        </form>
+          <div className={styles.choices} aria-label="Chọn mã nhận hàng">
+            {pinChoices(handoff.pin ?? "").map((code, index) => (
+              <button
+                key={code}
+                type="button"
+                data-key={index + 1}
+                disabled={busy}
+                onClick={() => onStep({ step: H.PIN, pin: code })}
+              >
+                <kbd>{index + 1}</kbd> {code}
+              </button>
+            ))}
+          </div>
+        </>
       )}
       {error && <p role="alert">{error}</p>}
     </section>
   );
+}
+
+/** Mã đúng lẫn với 2 mã na ná (đảo 2 số cuối, lệch số đầu) để người chơi phải đọc kỹ thay vì gõ lại. */
+export function pinChoices(pin: string): string[] {
+  if (!/^\d{4}$/.test(pin)) return [];
+  const bump = (digit: string) => String((Number(digit) + 1) % 10);
+  const swapped = pin[2] === pin[3] ? pin.slice(0, 3) + bump(pin[3]!) : pin.slice(0, 2) + pin[3] + pin[2];
+  const shifted = bump(pin[0]!) + pin.slice(1);
+  const codes = [pin, swapped, shifted];
+  const turn = [...pin].reduce((sum, digit) => sum + Number(digit), 0) % 3;
+  return [...codes.slice(turn), ...codes.slice(0, turn)];
 }
