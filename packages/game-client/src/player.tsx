@@ -29,7 +29,7 @@ import {
   RIDE_HANDLING,
   vehicleSpeed,
   interiorWalkable,
-  DRIVING_GROUND,
+  isDrivingInterior,
   drivingGroundWalkable,
   findCityRoute,
   findCityVault,
@@ -135,7 +135,7 @@ export function PlayerController({
   const city = mode !== "farm";
   const indoor = mode === "interior";
   const outdoor = city && !indoor;
-  const drivingGround = indoor && interior === DRIVING_GROUND.code;
+  const drivingGround = indoor && isDrivingInterior(interior);
   const [chatBubble, setChatBubble] = useState<string | null>(null);
   const [shipperDuty, setShipperDuty] = useState<{ active: boolean; cargoBoxSkin: string | null; careerTier: number }>({ active: false, cargoBoxSkin: null, careerTier: 0 });
   const shipperSpeed = useRef(Infinity);
@@ -525,7 +525,7 @@ export function PlayerController({
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
   const terrainOk = indoor
     ? (x: number, z: number) => drivingGround && ridingRef.current
-      ? drivingGroundWalkable({ x, y: z }, activeCode)
+      ? drivingGroundWalkable({ x, y: z }, activeCode, interior ?? undefined)
       : interiorWalkable(interior ?? "", { x, y: z }, 0.3, interiorRoom)
     : city
     ? cityWalkable
@@ -776,8 +776,10 @@ export function PlayerController({
       const maxTurn = Math.min(dt, 0.05) * RIDE_HANDLING.turnRate[activeVehicle === "car" ? "car" : "twoWheels"];
       const want = driving ? yaw.current : oldYaw + Math.max(-maxTurn, Math.min(maxTurn, turn));
       const curb = driving && !onRaised && Math.abs(rideV.current) > RIDE_HANDLING.curbClimbSpeed;
-      const move = drivingGround ? moveDrivingGroundVehicle : moveCityVehicle;
-      const motion = move(from, { x: pos.x + dir.x * stepNow, y: pos.z + dir.z * stepNow, yaw: want }, mountedCode.current, curb);
+      const to = { x: pos.x + dir.x * stepNow, y: pos.z + dir.z * stepNow, yaw: want };
+      const motion = drivingGround
+        ? moveDrivingGroundVehicle(from, to, mountedCode.current, interior ?? undefined)
+        : moveCityVehicle(from, to, mountedCode.current, curb);
       pos.set(motion.pose.x, 0, motion.pose.y);
       yaw.current = motion.pose.yaw;
       const speedBefore = Math.abs(rideV.current);

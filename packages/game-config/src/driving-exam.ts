@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { POIS, toHanoiWorld } from "./hanoi-world";
+import { DRIVING_GROUND, DRIVING_GROUND_SOLIDS, DRIVING_PRECINCTS, drivingCoursePrecinct } from "./driving-ground-layout";
+export * from "./driving-ground-layout";
 import { POI_SERVICE, VEHICLE_SHOP_POI, type Point } from "./world";
 
 export const DRIVING_LICENSE = { A1: "A1", B: "B" } as const;
@@ -16,39 +18,7 @@ export const LICENSE_CENTER_POI = POIS.find((p) =>
 // Mốc phố trong bản publish cũ, độc lập với vị trí POI hiện hành.
 const legacyPlaza = toHanoiWorld({ x: 60, y: -410 });
 const LEGACY_PLAZA_RADIUS = 20;
-export const DRIVING_GROUND = {
-  code: "bai_sat_hach",
-  kind: "driving_ground",
-  name: "Bãi sát hạch",
-  w: 90,
-  d: 110,
-  door: { x: 45, y: 106, r: 2 },
-} as const;
 const courseOrigin = { x: 8, y: 32 };
-
-export const DRIVING_B_ISLANDS = [
-  { x: 57.7, y: 26.5, w: 6.1, h: 14.5, radius: 2.3 },
-  { x: 57.7, y: 59.5, w: 12.8, h: 29.5, radius: 3.2 },
-  { x: 83.2, y: 62.5, w: 3.7, h: 15, radius: 1.35 },
-  { x: 82.0, y: 32.0, w: 4.9, h: 19.2, radius: 1.85 },
-] as const;
-
-export const DRIVING_A1_ISLANDS = [
-  { x: 13.3, y: 30.5, w: 5.4, h: 5.4, radius: 2.7 },
-  { x: 14.3, y: 15.3, w: 5.4, h: 5.4, radius: 2.7 },
-  { x: 7, y: 51, w: 36, h: 25, radius: 3.2 },
-] as const;
-
-export const DRIVING_GROUND_OBSTACLES = {
-  office: { x: 8, y: 85, w: 20, h: 10 },
-  tower: { x: 34, y: 83, w: 4, h: 4 },
-  booth: { x: 47, y: 101, w: 3, h: 3 },
-  parkedCars: { x: 67, y: 99, w: 16, h: 6 },
-  bLoopIsland: DRIVING_B_ISLANDS[0],
-  bCenterIsland: DRIVING_B_ISLANDS[1],
-  bParkingIsland: DRIVING_B_ISLANDS[2],
-  bBendIsland: DRIVING_B_ISLANDS[3],
-} as const;
 
 export const DRIVING_STAGE = {
   FIGURE_EIGHT: "figure_eight",
@@ -58,9 +28,11 @@ export const DRIVING_STAGE = {
   START: "start",
   CROSSWALK: "crosswalk",
   SLOPE: "slope",
+  WHEEL_TRACK: "wheel_track",
   SIGNAL: "signal",
   S_BEND: "s_bend",
   PARKING: "parking",
+  PARALLEL_PARKING: "parallel_parking",
   RAILWAY: "railway",
   ACCELERATION: "acceleration",
   FINISH: "finish",
@@ -75,9 +47,11 @@ export const DRIVING_STAGE_NAMES: Readonly<Record<string, string | undefined>> =
     start: "Xuất phát",
     crosswalk: "Nhường người đi bộ",
     slope: "Dừng và khởi hành ngang dốc",
+    wheel_track: "Qua vệt bánh xe và đường vuông góc",
     signal: "Ngã tư có đèn tín hiệu",
     s_bend: "Đường quanh co chữ S",
     parking: "Ghép xe dọc vào nơi đỗ",
+    parallel_parking: "Ghép xe ngang vào nơi đỗ",
     railway: "Tạm dừng trước đường sắt",
     acceleration: "Đường thẳng tăng tốc",
     finish: "Kết thúc",
@@ -127,7 +101,7 @@ const course = courseShape.transform((value) => {
 });
 
 function crossesGroundObstacle(from: Point, to: Point, clearance: number) {
-  return Object.values(DRIVING_GROUND_OBSTACLES).some(({ x, y, w, h }) => {
+  return DRIVING_GROUND_SOLIDS.some(({ x, y, w, h }) => {
     let enter = 0;
     let leave = 1;
     for (const [start, end, low, high] of [
@@ -159,6 +133,8 @@ const groundCourse = course.refine(
             (i === 0 || stage.at > stages[i - 1]!.at),
         ))) &&
     checkpoints.every((p, i) => {
+      const precinct = drivingCoursePrecinct(checkpoints[0]!);
+      if (precinct ? drivingCoursePrecinct(p) !== precinct : p.x > 90 - laneRadiusM) return false;
       const previous = checkpoints[i - 1];
       return (
         p.x >= laneRadiusM &&
@@ -295,7 +271,7 @@ function markedCourse(
 }
 
 const S = DRIVING_STAGE;
-const courseA1 = markedCourse(
+const sharedCourseA1 = markedCourse(
   [
     [8, 44, S.FIGURE_EIGHT],
     [11, 39],
@@ -342,7 +318,7 @@ const courseA1 = markedCourse(
   2.05,
 );
 
-const courseB = markedCourse(
+const sharedCourseB = markedCourse(
   [
     [54, 99, S.START],
     [54, 87, S.CROSSWALK],
@@ -375,9 +351,71 @@ const courseB = markedCourse(
   2.8,
 );
 
+function shiftCourse(course: DrivingCourse, license: DrivingLicense): DrivingCourse {
+  const offset = DRIVING_PRECINCTS[license].offset;
+  return {
+    ...course,
+    checkpoints: course.checkpoints.map(({ x, y }) => ({ x: x + offset.x, y: y + offset.y })),
+  };
+}
+
+const courseA1 = shiftCourse({
+  ...sharedCourseA1,
+  checkpoints: sharedCourseA1.checkpoints.map((point, i) =>
+    i >= 30 && i <= 32 ? { ...point, y: 31 } : point,
+  ),
+}, DRIVING_LICENSE.A1);
+const splitCourseB = shiftCourse(sharedCourseB, DRIVING_LICENSE.B);
+const courseB = markedCourse(
+  [
+    [186, 98, S.START],
+    [199, 98, S.CROSSWALK],
+    [224, 98, S.SLOPE],
+    [250, 98],
+    [258, 93],
+    [258, 77],
+    [247, 77, S.WHEEL_TRACK],
+    [237, 77],
+    [237, 64],
+    [221, 64],
+    [211, 64, S.SIGNAL],
+    [211, 51],
+    [218, 44, S.S_BEND],
+    [226, 36],
+    [231, 36],
+    [236, 45],
+    [243, 47],
+    [249, 41],
+    [252, 30],
+    [249, 22],
+    [239, 17],
+    [205, 17],
+    [196, 25],
+    [196, 36, S.PARKING],
+    [196, 27],
+    [196, 36],
+    [196, 46],
+    [188, 52],
+    [181, 52],
+    [181, 62, S.RAILWAY],
+    [181, 69, S.ACCELERATION],
+    [181, 87],
+    [188, 87, S.PARALLEL_PARKING],
+    [195, 87],
+    [195, 80],
+    [203, 80],
+    [204, 91, S.FINISH],
+  ],
+  1.9,
+  2.8,
+);
+
 function previousDefault(value: DrivingCourse, previous: DrivingCourse) {
   return (
-    !value.stages &&
+    (value.stages?.length ?? 0) === (previous.stages?.length ?? 0) &&
+    (!value.stages || value.stages.every(({ at, kind }, i) =>
+      at === previous.stages?.[i]?.at && kind === previous.stages[i]?.kind,
+    )) &&
     value.checkpointRadiusM === previous.checkpointRadiusM &&
     value.laneRadiusM === previous.laneRadiusM &&
     value.checkpoints.length === previous.checkpoints.length &&
@@ -400,6 +438,7 @@ export const DrivingExamConfigSchema = z
       .default({}),
     retryCooldown: z.number().int().positive().max(86_400).default(60),
     practicalSeconds: z.number().int().min(15).max(180).default(120),
+    practicalSecondsB: z.number().int().min(15).max(180).default(180),
     courses: z
       .object({
         A1: groundCourse.default(courseA1),
@@ -420,10 +459,10 @@ export const DrivingExamConfigSchema = z
     ...cfg,
     // Chỉ nâng mặc định cũ khi đọc config Published, lượt đã trả phí đọc schema snapshot riêng.
     courses: {
-      A1: previousDefault(cfg.courses.A1, previousCourseA1)
+      A1: (previousDefault(cfg.courses.A1, previousCourseA1) || previousDefault(cfg.courses.A1, sharedCourseA1))
         ? courseA1
         : cfg.courses.A1,
-      B: previousDefault(cfg.courses.B, previousCourseB)
+      B: (previousDefault(cfg.courses.B, previousCourseB) || previousDefault(cfg.courses.B, sharedCourseB) || previousDefault(cfg.courses.B, splitCourseB))
         ? courseB
         : cfg.courses.B,
     },

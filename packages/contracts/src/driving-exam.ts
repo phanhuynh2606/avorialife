@@ -83,6 +83,7 @@ export const DrivingExamBoardSchema = z.object({
     questionCount: z.number(),
     passScore: z.number(),
     practicalSeconds: z.number(),
+    practicalSecondsB: z.number().optional(),
     retryCooldown: z.number(),
   }),
   serverNow: z.string().datetime(),

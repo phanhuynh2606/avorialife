@@ -417,6 +417,7 @@ export const GameCanvas = memo(function GameCanvas({
   const interiorDef = place === "interior" && interior ? INTERIORS[interior] : undefined;
   const gameHall = interiorDef?.kind === "game_hall";
   const drivingGround = interiorDef?.kind === DRIVING_GROUND.kind;
+  const examVehicle = drivingGround && interior !== DRIVING_GROUND.code;
   const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
   const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
   const [readyGeometryKey, setReadyGeometryKey] = useState<number>();
@@ -595,7 +596,7 @@ export const GameCanvas = memo(function GameCanvas({
           ) : gameHall ? (
             <GameHallRoom bridge={bridge} code={interior} room={interiorRoom} onReady={onHallReady} />
           ) : drivingGround ? (
-            <DrivingGround bridge={bridge} lowDetail={quality === "Thấp"} />
+            <DrivingGround key={interior} code={interior} bridge={bridge} lowDetail={quality === "Thấp"} />
           ) : interiorDef?.kind === "npc_shop" ? (
             <NpcShopRoom bridge={bridge} code={interior} def={interiorDef} lowQuality={quality === "Thấp"} />
           ) : (
@@ -610,9 +611,9 @@ export const GameCanvas = memo(function GameCanvas({
             interiorRoom={interiorRoom}
             spawn={spawn}
             spawnYaw={drivingGround ? citySpawn?.vehicleYaw : hangHanh ? 0 : Math.PI}
-            autoRide={drivingGround && citySpawn?.riding}
-            vehicle={drivingGround ? vehicle : undefined}
-            fuelM={drivingGround ? fuelM : undefined}
+            autoRide={examVehicle && citySpawn?.riding}
+            vehicle={examVehicle ? vehicle : undefined}
+            fuelM={examVehicle ? fuelM : undefined}
             character={character}
             onAvatarReady={onAvatarReady}
             bridge={bridge}

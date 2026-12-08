@@ -10,8 +10,9 @@ import {
 import { createGameBridge, DrivingGround } from "@avoria/game-client";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
-  DRIVING_GROUND,
   DRIVING_STAGE_NAMES,
+  DRIVING_GROUND,
+  DRIVING_YARDS,
   type DrivingCourse,
 } from "@avoria/game-config";
 
@@ -101,8 +102,14 @@ function Preview({ course, checkpoint, view, lowDetail }: PreviewProps) {
     const fx = dx / length;
     const fz = dz / length;
     if (view === "gate") {
-      camera.position.set(45, 4.6, 135);
-      camera.lookAt(37, 1.8, 102);
+      camera.position.set(162, 4.6, 158);
+      camera.lookAt(154, 1.8, 128);
+    } else if (view === "reception") {
+      camera.position.set(169, 33, 145);
+      camera.lookAt(160, 0, 120);
+    } else if (view === "lobby-driver") {
+      camera.position.set(162, 1.65, 133.5);
+      camera.lookAt(158, 1.65, 120);
     } else if (view === "stage") {
       camera.position.set(
         point.x - 10 * fx - 9 * fz,
@@ -126,9 +133,8 @@ function Preview({ course, checkpoint, view, lowDetail }: PreviewProps) {
       camera.position.set(centerX, height, centerZ + 0.01);
       camera.lookAt(centerX, 0, centerZ);
     } else {
-      const { w, d } = DRIVING_GROUND;
-      camera.position.set(w / 2, 150, d / 2 + 0.01);
-      camera.lookAt(w / 2, 0, d / 2);
+      camera.position.set(163, 167, 75.01);
+      camera.lookAt(163, 0, 75);
     }
   }, [camera, course, checkpoint, view]);
   useFrame(({ gl, scene, camera: currentCamera }) => {
@@ -146,5 +152,8 @@ function Preview({ course, checkpoint, view, lowDetail }: PreviewProps) {
         ? "WebGPU"
         : "WebGL2";
   }, 1);
-  return <DrivingGround bridge={bridge} lowDetail={lowDetail} />;
+  const code = view === "gate" || view === "reception" || view === "lobby-driver"
+    ? DRIVING_GROUND.code
+    : DRIVING_YARDS[course.stages?.length === 4 ? "A1" : "B"].code;
+  return <DrivingGround key={code} code={code} bridge={bridge} lowDetail={lowDetail} />;
 }

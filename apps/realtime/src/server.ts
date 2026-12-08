@@ -25,6 +25,8 @@ import {
   LICENSE_CENTER_POI,
   drivingGroundZone,
   drivingGroundWalkable,
+  DRIVING_GROUND,
+  interiorWalkable,
   applyVehiclesConfig,
   SPAWN_POINT,
   interiorOfZone,
@@ -139,7 +141,7 @@ export function createRealtimeServer(
     (playerId) => {
       const d = online.get(playerId)?.data;
       const attemptId = d?.interior?.exam?.id;
-      if (!attemptId || !d?.cityVisit || !d.pos || d.zoneId !== drivingGroundZone(playerId)) return null;
+      if (!attemptId || !d?.cityVisit || !d.pos || d.zoneId !== drivingGroundZone(playerId, d.interior?.code)) return null;
       return { ...d.pos, attemptId, cityVisit: d.cityVisit, meters: 0, vehicle: d.riding ? d.vehicle ?? null : null };
     }, (nextDuty) => {
       const previous = shipperDuty;
@@ -381,7 +383,7 @@ export function createRealtimeServer(
         JSON.stringify(
           d.interior
             ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true, interiorCode: d.interior.code,
-                riding: !!d.riding, ...(d.interior.exam && d.pos && d.zoneId === drivingGroundZone(d.playerId)
+                riding: !!d.riding, ...(d.interior.code === DRIVING_GROUND.code && d.pos ? { lobby: d.pos } : {}), ...(d.interior.exam && d.pos && d.zoneId === drivingGroundZone(d.playerId, d.interior.code)
                   ? { exam: { ...d.pos, attemptId: d.interior.exam.id, cityVisit: d.cityVisit, vehicle: d.riding ? d.vehicle : null } }
                   : {}) }
             : { zoneId: d.zoneId ?? null, x: d.pos?.x ?? null, y: d.pos?.y ?? null,
@@ -659,22 +661,24 @@ export function createRealtimeServer(
       },
       enterZone,
       fail,
-      examEntry: async (s) => {
+      examEntry: async (s, destination) => {
         await waitForMovement();
         const d = s.data;
         const vehicle = d.vehicle;
         const license = opts.shipper?.license;
         if (!license || !d.cityVisit) return null;
-        if (Date.now() < d.chargeUntil) return "Chờ xe sạc xong rồi lên xe vào bãi";
-        if (!vehicle || !d.riding) return "Hãy lên xe đúng hạng bằng trước khi vào bãi";
-        const entry = await license.entry(d.playerId, vehicle, opts.vehicleConfig ? await opts.vehicleConfig.get() : VEHICLES);
-        if (typeof entry === "string") return entry;
-        if (d.vehicle !== vehicle || !d.riding || Date.now() < d.chargeUntil)
+        const entry = await license.entry(d.playerId, vehicle ?? null, opts.vehicleConfig ? await opts.vehicleConfig.get() : VEHICLES, !!d.riding, destination);
+        if (!entry || typeof entry === "string") return entry;
+        if (d.vehicle !== entry.vehicle || (entry.riding && !d.riding) || Date.now() < d.chargeUntil)
           return "Hãy lên lại xe đúng hạng bằng rồi thử vào bãi";
-        if (!drivingGroundWalkable(entry.spawn, vehicle))
-          return "Chưa đặt được xe ở vạch xuất phát. Mở Trung tâm sát hạch để bỏ thi nếu không thể tiếp tục";
-        return { ...entry, vehicle, zoneId: drivingGroundZone(d.playerId) };
+        if (!d.vehicle || !(entry.riding
+          ? drivingGroundWalkable(entry.spawn, d.vehicle, destination)
+          : interiorWalkable(destination, entry.spawn)))
+          return "Chưa đặt được vị trí vào trung tâm. Hãy thử lại";
+        return { ...entry, zoneId: drivingGroundZone(d.playerId, destination) };
       },
+      examReturn: async (s, attemptId) =>
+        !!await opts.shipper?.license?.canReturn(s.data.playerId, attemptId),
       // shortcut: đếm socket trên process này; nhiều process realtime thì cần đếm qua Redis
       zoneSize,
     });

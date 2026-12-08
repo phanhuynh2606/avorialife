@@ -12,8 +12,8 @@ import { vehicleHitsStreetTree } from "./street-tree-trunks";
 
 export const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
 
-export function moveDrivingGroundVehicle(from: VehiclePose, to: VehiclePose, code: VehicleCode) {
-  return drivingGroundWalkable(to, code)
+export function moveDrivingGroundVehicle(from: VehiclePose, to: VehiclePose, code: VehicleCode, interior?: string) {
+  return drivingGroundWalkable(to, code, interior)
     ? { pose: to, speedScale: 1, blockedBy: undefined }
     : { pose: from, speedScale: 0, blockedBy: VEHICLE_BLOCK.OBSTACLE };
 }

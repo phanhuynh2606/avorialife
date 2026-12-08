@@ -1,6 +1,11 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.09",
+    date: "09/12/2026",
+    items: ["Thi bằng lái tại sảnh check-in, phòng lý thuyết và sân riêng cho xe máy A1 hoặc ô tô B."],
+  },
+  {
     version: "2026.12.08",
     date: "08/12/2026",
     items: [

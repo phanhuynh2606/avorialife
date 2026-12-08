@@ -36,7 +36,7 @@ function driveCourse(
   let pos = course.checkpoints[0]!;
   const append = (point: Point, ms: number) => {
     at += ms;
-    expect(drivingGroundWalkable(point, vehicle)).toBe(true);
+    expect(drivingGroundWalkable(point, vehicle), JSON.stringify(point)).toBe(true);
     samples.push({
       ...point,
       at,
@@ -94,7 +94,7 @@ function driveCourse(
     }
 
     const tangent = radius * Math.tan(Math.abs(turn) / 2);
-    expect(tangent).toBeLessThan(Math.min(a, b) / 2);
+    expect(tangent, `cọc ${i} (${p.x}, ${p.y})`).toBeLessThan(Math.min(a, b) / 2);
     const entry = { x: p.x - ux * tangent, y: p.y - uy * tangent };
     const center = {
       x: entry.x - uy * radius * Math.sign(turn),
@@ -121,28 +121,29 @@ function driveCourse(
 describe("lái hết sa hình với giới hạn quay và tốc độ của xe", () => {
   it.each([
     ["A1", "motorbike", 3.3, 4],
-    ["B", "car", 3.7, 9],
+    ["B", "car", 3.7, 11],
   ] as const)(
     "%s đạt mọi cọc trước 70%% thời hạn",
     (license: DrivingLicense, vehicle: VehicleCode, speed, stages) => {
       const course = EXAM.courses[license];
       expect(course.stages).toHaveLength(stages);
+      const seconds = license === "B" ? EXAM.practicalSecondsB : EXAM.practicalSeconds;
       const { samples, at } = driveCourse(course, vehicle, speed);
-      expect(at).toBeLessThanOrEqual(EXAM.practicalSeconds * 700);
+      expect(at).toBeLessThanOrEqual(seconds * 700);
       expect(
         gradeDrivingPractice(
           samples,
           {
             course,
             start: 0,
-            deadline: EXAM.practicalSeconds * 1000,
+            deadline: seconds * 1000,
             cityVisit: VISIT,
           },
           at,
         ),
       ).toEqual({ result: "passed", next: course.checkpoints.length });
       console.info(
-        `${license}: ${(at / 1000).toFixed(1)} giây trên ${EXAM.practicalSeconds} giây`,
+        `${license}: ${(at / 1000).toFixed(1)} giây trên ${seconds} giây`,
       );
     },
   );

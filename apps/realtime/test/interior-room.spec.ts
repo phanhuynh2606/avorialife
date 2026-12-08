@@ -1,6 +1,9 @@
 import { RealtimeEvents } from "@avoria/contracts";
 import {
   DRIVING_GROUND,
+  DRIVING_LEGACY,
+  DRIVING_LOBBY_EXIT,
+  DRIVING_YARDS,
   INTERIORS,
   LICENSE_CENTER_POI,
   POIS,
@@ -118,7 +121,7 @@ it("giữ xe và hướng ở cửa khi vào/ra bãi thi riêng", async () => {
     zoneId: drivingGroundZone("player"),
   });
   expect(interiorOfZone(data.zoneId)).toEqual({
-    code: DRIVING_GROUND.code,
+    code: DRIVING_LEGACY.code,
     room: 1,
   });
   data.riding = false;
@@ -148,4 +151,31 @@ it.each(
   await handlers.get(RealtimeEvents.INTERIOR_ENTER)!({ code });
   expect(fail).not.toHaveBeenCalled();
   expect(data.riding).toBe(false);
+});
+
+it("chỉ mở cổng sân từ lối ra sảnh và giữ tọa độ cổng ngoài phố khi chuyển map", async () => {
+  const data: InteriorSocketData = { pos: LICENSE_CENTER_POI.at, zoneId: LICENSE_CENTER_POI.zoneId, lifecycle: 0, lastMoveAt: 0 };
+  const entry = vi.fn(async (_socket: unknown, destination: string) => {
+    if (destination === DRIVING_LEGACY.code) return null;
+    if (destination !== DRIVING_YARDS.A1.code) return "Sai sân";
+    return {
+      attemptId: "exam", vehicle: "motorbike", spawn: DRIVING_YARDS.A1.spawn,
+      yaw: Math.PI, riding: false, zoneId: drivingGroundZone("player", destination),
+    };
+  });
+  const { handlers, fail } = driver(data, entry);
+  const enter = handlers.get(RealtimeEvents.INTERIOR_ENTER)!;
+  await enter({ code: DRIVING_YARDS.A1.code });
+  expect(fail).toHaveBeenCalledTimes(1);
+  expect(entry).not.toHaveBeenCalled();
+  await enter({ code: DRIVING_GROUND.code });
+  expect(data.interior?.code).toBe(DRIVING_GROUND.code);
+  await enter({ code: DRIVING_YARDS.A1.code });
+  expect(fail).toHaveBeenCalledTimes(2);
+  data.pos = DRIVING_LOBBY_EXIT;
+  await enter({ code: DRIVING_YARDS.B.code });
+  expect(fail).toHaveBeenCalledTimes(3);
+  await enter({ code: DRIVING_YARDS.A1.code });
+  expect(data.interior).toMatchObject({ code: DRIVING_YARDS.A1.code, door: LICENSE_CENTER_POI.at });
+  expect(data.zoneId).toBe(drivingGroundZone("player", DRIVING_YARDS.A1.code));
 });

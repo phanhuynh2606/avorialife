@@ -7,7 +7,9 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   DRIVING_STAGE,
   DRIVING_STAGE_NAMES,
+  drivingCoursePrecinct,
   type DrivingCourse,
+  type DrivingLicense,
   type Point,
 } from "@avoria/game-config";
 import type { GameBridge, GameCommand } from "../bridge";
@@ -16,6 +18,7 @@ import {
   type DrivingGroundPart,
 } from "./DrivingGroundBatch";
 import { DrivingGroundIslands } from "./DrivingGroundIslands";
+import { DrivingGroundRoads } from "./DrivingGroundRoads";
 import {
   DrivingGroundSigns,
   type DrivingGroundSign,
@@ -23,16 +26,16 @@ import {
 
 interface DrivingCourseMarksProps {
   bridge: GameBridge;
+  lowDetail: boolean;
+  yard?: DrivingLicense;
 }
 
-const DEFAULT_COURSES = Object.values(
-  DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses,
-);
+const DEFAULT_COURSES = DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses;
 const WHITE = "#f1eee1";
 const YELLOW = "#f3c54b";
 const S = DRIVING_STAGE;
 
-export function DrivingCourseMarks({ bridge }: DrivingCourseMarksProps) {
+export function DrivingCourseMarks({ bridge, lowDetail, yard }: DrivingCourseMarksProps) {
   const [marks, setMarks] =
     useState<Extract<GameCommand, { type: "drivingCourse" }>>();
   useEffect(
@@ -42,31 +45,16 @@ export function DrivingCourseMarks({ bridge }: DrivingCourseMarksProps) {
       }),
     [bridge],
   );
-  const course = marks?.course;
+  const markedCourse = marks?.course;
+  const active = markedCourse && drivingCoursePrecinct(markedCourse.checkpoints[0]!) === yard;
+  const course = active ? markedCourse : yard ? DEFAULT_COURSES[yard] : undefined;
   const checkpoint = marks?.checkpoint ?? 0;
-  const standard = useMemo(
-    () =>
-      DEFAULT_COURSES.find(
-        (candidate) =>
-          candidate.checkpoints.length === course?.checkpoints.length &&
-          candidate.checkpoints.every((point, i) => {
-            const compared = course.checkpoints[i];
-            return point.x === compared?.x && point.y === compared.y;
-          }),
-      ),
-    [course],
-  );
+  const roads = useMemo(() => course ? [course] : [], [course]);
   return (
     <>
-      <DrivingGroundIslands showFigureEight={!course || !!standard} />
-      {(!course || standard) &&
-        DEFAULT_COURSES.map(
-          (candidate, i) =>
-            candidate !== standard && (
-              <CoursePaint key={i} course={candidate} />
-            ),
-        )}
-      {course && <CoursePaint course={course} checkpoint={checkpoint} />}
+      <DrivingGroundRoads yard={yard} courses={roads} lowDetail={lowDetail} />
+      {yard && <DrivingGroundIslands showFigureEight={yard === "A1"} />}
+      {course && <CoursePaint course={course} checkpoint={active ? checkpoint : undefined} />}
     </>
   );
 }

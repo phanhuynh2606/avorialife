@@ -9,6 +9,7 @@ import {
 import { validatePlayerMovement, type Position } from "@avoria/domain";
 import {
   drivingGroundWalkable,
+  atDrivingStation,
   FUEL_CONFIG,
   interiorWalkable,
   isCityVaultLanding,
@@ -102,6 +103,24 @@ export function registerMovement(
       await loadVehicle(socket, false);
       if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
     }
+    const exam = d.interior?.exam;
+    if (exam?.return && !parse.data.riding && d.riding &&
+        (!atDrivingStation(d.pos, exam.return) || !await deps.shipper?.license?.canReturn(playerId, exam.id))) {
+      socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, {
+        ...d.pos, sequence, riding: true, reason: MOVEMENT_CORRECTION_REASON.COLLISION,
+      } satisfies MovementCorrectionEvent);
+      return;
+    }
+    if (exam?.pickup && parse.data.riding && !d.riding) {
+      const allowed = d.vehicle === exam.vehicle && await deps.shipper?.license?.canPickUp(playerId, exam.id, d.pos, exam.pickup);
+      if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
+      if (!allowed) {
+        socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, {
+          ...d.pos, sequence, reason: MOVEMENT_CORRECTION_REASON.COLLISION, riding: false,
+        } satisfies MovementCorrectionEvent);
+        return;
+      }
+    }
     if (deps.blocked()) return;
     // Compute against the latest accepted state AFTER async lookups. Each packet only
     // spends actual server time since the last accepted move, never a free 50ms slice.
@@ -165,8 +184,8 @@ export function registerMovement(
         ? !inside && !riding && !d.riding && isCityVaultLanding(d.pos, target)
         : inside
           ? examId && riding
-            ? drivingGroundWalkable(d.pos, d.vehicle!) &&
-              drivingGroundWalkable(target, d.vehicle!)
+            ? drivingGroundWalkable(d.pos, d.vehicle!, inside) &&
+              drivingGroundWalkable(target, d.vehicle!, inside)
             : interiorWalkable(inside, d.pos, 0.3, d.interior!.room) &&
               interiorWalkable(inside, target, 0.3, d.interior!.room)
           : vehicleYaw !== undefined && fromYaw !== undefined

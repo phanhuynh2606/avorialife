@@ -24,6 +24,11 @@ import {
 } from "@avoria/domain";
 import {
   DRIVING_LICENSE,
+  DRIVING_GROUND,
+  DRIVING_CHECK_IN,
+  DRIVING_STATIONS,
+  atDrivingStation,
+  drivingCoursePrecinct,
   DrivingExamSnapshotSchema,
   DrivingLicenseSchema,
   LICENSE_CENTER_POI,
@@ -81,6 +86,12 @@ const examPresence = z.object({
   }),
 });
 
+const lobbyPresence = z.object({
+  interiorCode: z.literal(DRIVING_GROUND.code),
+  riding: z.literal(false),
+  lobby: z.object({ x: z.number().finite(), y: z.number().finite() }),
+});
+
 function view(
   attempt: DrivingExamAttempt,
   next = attempt.phase === PRACTICE ? 1 : 0,
@@ -135,7 +146,7 @@ export class LicenseService {
         ),
       ),
     ]);
-    const { feeXu, questionCount, passScore, practicalSeconds, retryCooldown } =
+    const { feeXu, questionCount, passScore, practicalSeconds, practicalSecondsB, retryCooldown } =
       data.drivingExam;
     const now = Date.now();
     const views = await Promise.all(
@@ -172,6 +183,7 @@ export class LicenseService {
         questionCount,
         passScore,
         practicalSeconds,
+        practicalSecondsB,
         retryCooldown,
       },
       serverNow: new Date().toISOString(),
@@ -238,9 +250,11 @@ export class LicenseService {
         throw new BadRequestException(
           "Chọn xe đúng hạng bằng trước khi đăng ký sát hạch",
         );
-      await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, {
-        outdoorsOnly: true,
-      });
+      if (drivingCoursePrecinct(cfg.courses[license.data].checkpoints[0]!)) {
+        await this.assertLobbyStation(playerId, DRIVING_CHECK_IN, "Hãy đến quầy check-in để đăng ký sát hạch");
+      } else {
+        await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, { outdoorsOnly: true });
+      }
       const critical = cfg.questions.find((q) => q.critical)!;
       const pool = cfg.questions.filter((q) => !q.critical);
       const questions = [critical];
@@ -260,7 +274,7 @@ export class LicenseService {
             questions,
             passScore: cfg.passScore,
             retryCooldown: cfg.retryCooldown,
-            practicalSeconds: cfg.practicalSeconds,
+            practicalSeconds: license.data === DRIVING_LICENSE.B ? cfg.practicalSecondsB : cfg.practicalSeconds,
             course: cfg.courses[license.data],
           },
         },
@@ -311,9 +325,13 @@ export class LicenseService {
         command.action === DRIVING_EXAM_ACTION.THEORY &&
         attempt.phase === THEORY
       ) {
-        await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, {
-          outdoorsOnly: true,
-        });
+        const precinct = drivingCoursePrecinct(snapshot.course.checkpoints[0]!);
+        if (precinct) {
+          await this.assertLobbyStation(playerId, DRIVING_STATIONS[precinct].theory,
+            "Hãy vào đúng bàn thi lý thuyết trước khi nộp bài");
+        } else {
+          await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, { outdoorsOnly: true });
+        }
         if (
           command.answers.length !== snapshot.questions.length ||
           command.answers.some(
@@ -377,6 +395,13 @@ export class LicenseService {
       }
       return view(attempt);
     });
+  }
+
+  private async assertLobbyStation(playerId: string, station: { x: number; y: number; r: number }, message: string) {
+    const raw = await this.redis.get(`presence:${playerId}`);
+    const parsed = lobbyPresence.safeParse(raw ? JSON.parse(raw) : null);
+    if (!parsed.success || !atDrivingStation(parsed.data.lobby, station))
+      throw new BadRequestException(message);
   }
 
   private async startPractice(attempt: DrivingExamAttempt, snapshot: Snapshot) {

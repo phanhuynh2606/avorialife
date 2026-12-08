@@ -151,12 +151,18 @@ describe("config trung tâm sát hạch", () => {
   it("đọc lại khóa courses đã publish với tọa độ phố", () => {
     const { shipper } = DEFAULT_GAMEPLAY_CONFIG;
     const course = shipper.drivingExam.courses.A1;
+    const old = {
+      checkpoints: [
+        [22, 16], [20, 11], [15, 9], [10, 11], [8, 16], [10, 21],
+        [15, 23], [20, 21], [22, 16], [24, 11], [29, 9], [34, 11],
+        [36, 16], [34, 21], [29, 23], [24, 21], [22, 16],
+      ].map(([x, y]) => ({ x: x!, y: y! })),
+      checkpointRadiusM: 1.65,
+      laneRadiusM: 2.15,
+    };
     const legacy = {
-      ...course,
-      checkpoints: course.checkpoints.map(({ x, y }) => ({
-        x: x + 265 - 8,
-        y: y + 116 - 32,
-      })),
+      ...old,
+      checkpoints: old.checkpoints.map(({ x, y }) => ({ x: x + 257, y: y + 84 })),
     };
     const parsed = ShipperSchema.parse({
       ...shipper,
@@ -168,7 +174,7 @@ describe("config trung tâm sát hạch", () => {
     const snapshot = { questions, passScore, retryCooldown, practicalSeconds };
     expect(
       DrivingExamSnapshotSchema.parse({ ...snapshot, course: legacy }).course,
-    ).toEqual(course);
+    ).toEqual(old);
     expect(
       DrivingExamSnapshotSchema.parse({ ...snapshot, course }).course,
     ).toEqual(course);
@@ -236,9 +242,9 @@ describe("config trung tâm sát hạch", () => {
         courses: {
           B: {
             checkpoints: [
-              { x: 55, y: 64 },
-              { x: 69, y: 64 },
-              { x: 77, y: 64 },
+              { x: 182, y: 66 },
+              { x: 208, y: 66 },
+              { x: 210, y: 73 },
             ],
             laneRadiusM: 2.8,
             checkpointRadiusM: 1.6,

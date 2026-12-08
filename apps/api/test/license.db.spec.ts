@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { DRIVING_EXAM_ACTION, DRIVING_EXAM_PHASE } from "@avoria/contracts";
 import { getDatabaseClient, LedgerReason } from "@avoria/database";
 import {
+  DRIVING_STATIONS,
+  DRIVING_GROUND,
+  DRIVING_CHECK_IN,
   DrivingExamSnapshotSchema,
   LICENSE_CENTER_POI,
 } from "@avoria/game-config";
@@ -22,6 +25,9 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
           ...LICENSE_CENTER_POI.at,
           zoneId: LICENSE_CENTER_POI.zoneId,
           cityVisit: "visit",
+          interiorCode: DRIVING_GROUND.code,
+          riding: false,
+          lobby: DRIVING_CHECK_IN,
         }),
     };
     const service = new LicenseService(
@@ -91,13 +97,19 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
           where: { id: attempt.id },
         });
         const { questions } = DrivingExamSnapshotSchema.parse(row.snapshot);
-        expect(
-          await service.advance(player.id, {
+        const station = DRIVING_STATIONS[license].theory;
+        const get = vi.spyOn(redis, "get").mockResolvedValueOnce(
+          JSON.stringify({ interiorCode: DRIVING_GROUND.code, riding: false, lobby: station }),
+        );
+        try {
+          expect(await service.advance(player.id, {
             action: DRIVING_EXAM_ACTION.THEORY,
             attemptId: attempt.id,
             answers: questions.map((question) => question.correct),
-          }),
-        ).toMatchObject({ phase: DRIVING_EXAM_PHASE.SAFETY });
+          })).toMatchObject({ phase: DRIVING_EXAM_PHASE.SAFETY });
+        } finally {
+          get.mockRestore();
+        }
         // Mô phỏng lượt đã kẹt trước bản sửa bằng đúng trạng thái đã lưu.
         await db.player.update({
           where: { id: player.id },

@@ -37,9 +37,11 @@ const FAILURE_TEXT: Record<string, string> = {
 interface DrivingExamPanelProps {
   exam: DrivingExamState;
   onClose(): void;
+  inGround?: boolean;
+  onEnter?: () => void;
 }
 
-export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
+export function DrivingExamPanel({ exam, onClose, inGround = false, onEnter }: DrivingExamPanelProps) {
   const { board, error, active, busy, offset, refresh, run } = exam;
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [confirm, setConfirm] = useState<DrivingLicense | "abandon" | null>(
@@ -74,7 +76,12 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
         {activeVehicleReason && (
           <p className="gpn-hint">{activeVehicleReason}</p>
         )}
-        {active?.phase === THEORY && !activeVehicleReason && (
+        {active?.phase === THEORY && !activeVehicleReason && exam.precinct && (!inGround || !exam.stations.theory) && (
+          <button className="gpn-btn" type="button" onClick={() => { onClose(); if (!inGround) onEnter?.(); }}>
+            {inGround ? `Đi tới bàn lý thuyết ${exam.precinct}` : "Vào sảnh check-in"}
+          </button>
+        )}
+        {active?.phase === THEORY && !activeVehicleReason && (!exam.precinct || (inGround && exam.stations.theory)) && (
           <form
             className="gpn-qlist"
             onSubmit={(event) => {
@@ -141,12 +148,18 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
             Bỏ lượt thi
           </button>
         )}
-        {!active && board && (
+        {!active && board && !exam.stations.checkIn && (
+          <button type="button" className="gpn-btn" onClick={() => { onClose(); if (!inGround) onEnter?.(); }}>
+            {inGround ? "Đi tới quầy check-in trong sảnh" : "Vào sảnh check-in"}
+          </button>
+        )}
+        {!active && board && exam.stations.checkIn && (
           <>
             <p>
               {board.offer.questionCount} câu · cần đúng ít nhất{" "}
               {board.offer.passScore} câu và đúng câu điểm liệt. Thực hành tối
-              đa {board.offer.practicalSeconds} giây. Chọn xe đúng hạng trước
+              đa {board.offer.practicalSeconds} giây với A1 và{" "}
+              {board.offer.practicalSecondsB ?? board.offer.practicalSeconds} giây với B. Chọn xe đúng hạng trước
               khi đăng ký thi.
             </p>
             {Object.values(DRIVING_LICENSE).map((license) => {
@@ -258,6 +271,8 @@ interface DrivingExamHudProps {
   inGround: boolean;
   onEnter: () => void;
   onAbandon: () => void;
+  onTheory?: () => void;
+  onYard?: () => void;
 }
 
 export function DrivingExamHud({
@@ -266,6 +281,8 @@ export function DrivingExamHud({
   inGround,
   onEnter,
   onAbandon,
+  onTheory,
+  onYard,
 }: DrivingExamHudProps) {
   const now = useClock(exam.offset);
   const remaining = attempt.deadlineAt
@@ -274,18 +291,31 @@ export function DrivingExamHud({
   const seconds = Math.max(1, Math.floor(remaining / 1000));
   const vehicleReason = exam.board?.missingVehicleReasons?.[attempt.license];
   const isA1 = attempt.license === DRIVING_LICENSE.A1;
-  const practicing = attempt.phase !== SAFETY && !vehicleReason;
+  const practicing = attempt.phase === PRACTICE && !vehicleReason;
+  const returning = attempt.phase === PASSED || attempt.phase === FAILED;
+  const modern = !!exam.precinct;
   const total = attempt.course.checkpoints.length;
   const done = Math.min(Math.max(attempt.next, 0), total);
   const stage = attempt.course.stages?.filter(({ at }) => at <= attempt.next).at(-1);
   const stageName = DRIVING_STAGE_NAMES[stage?.kind ?? (isA1 ? DRIVING_STAGE.FIGURE_EIGHT : DRIVING_STAGE.S_BEND)];
   // Ba bước người chơi thấy được; bước hiện tại suy ra từ pha thi và việc đã ở trong bãi.
   const step = practicing ? 2 : inGround ? 1 : 0;
-  const tip = vehicleReason
+  const tip = returning
+    ? exam.stations.riding
+      ? "Lái về ô Trả xe, dừng trong vòng xanh rồi trả xe."
+      : exam.lobby ? "Ra phố qua cổng chính của sảnh." : "Đi bộ qua cổng sân để về sảnh."
+    : attempt.phase === THEORY
+      ? inGround ? `Đi tới bàn lý thuyết ${attempt.license} có biển hướng dẫn.` : "Vào sảnh check-in để làm bài lý thuyết."
+    : vehicleReason
     ? vehicleReason
     : attempt.phase === SAFETY
       ? inGround
-        ? "Giữ xe trong vòng vàng để xuất phát, rồi lái theo vạch và cọc tiêu."
+        ? modern && exam.lobby
+          ? `Đi tới Lối ra sân để vào sân hạng ${attempt.license}.`
+          : modern && !exam.stations.riding
+            ? "Qua khu chờ tới vòng xanh Nhận xe."
+            : "Dừng xe trong vòng vàng rồi bắt đầu chạy sa hình."
+        : modern ? "Vào sảnh rồi đi tới Lối ra sân."
         : isA1
           ? "Lên xe máy hoặc xe điện, dừng ở vòng xanh trước vòm bên phải."
           : "Lên ô tô, dừng ở vòng xanh trước vòm bên phải."
@@ -304,7 +334,7 @@ export function DrivingExamHud({
         </span>
         <span className={styles.title}>
           <strong>Sa hình bằng {attempt.license}</strong>
-          <small>{stageName ?? "Trung tâm sát hạch"}</small>
+          <small>{returning ? drivingExamOutcome(attempt) : attempt.phase === THEORY ? "Lý thuyết" : stageName ?? "Trung tâm sát hạch"}</small>
         </span>
         {practicing && remaining > 0 && (
           <span className={`${styles.timer} ${seconds <= 15 ? styles.urgent : ""}`}>
@@ -331,34 +361,47 @@ export function DrivingExamHud({
           {exam.error}
         </p>
       )}
-      {(attempt.phase === SAFETY && !vehicleReason) || inGround || vehicleReason ? (
+      {(attempt.phase === THEORY || (attempt.phase === SAFETY && !vehicleReason) || inGround || vehicleReason) ? (
         <div className={styles.actions}>
-          {attempt.phase === SAFETY && !vehicleReason && (
+          {attempt.phase === THEORY && modern && (
+            <button type="button" className="gpn-btn sm" disabled={inGround && !exam.stations.theory} onClick={inGround ? onTheory : onEnter}>
+              {inGround ? "Vào bàn thi" : "Vào sảnh check-in"}
+            </button>
+          )}
+          {returning && exam.stations.riding && (
+            <button type="button" className="gpn-btn sm" disabled={!exam.stations.return} onClick={() => exam.ride(false)}>Trả xe</button>
+          )}
+          {attempt.phase === SAFETY && !vehicleReason && modern && exam.lobby && (
+            <button type="button" className="gpn-btn sm" disabled={!exam.stations.yardDoor} onClick={onYard}>
+              Ra sân hạng {attempt.license}
+            </button>
+          )}
+          {attempt.phase === SAFETY && !vehicleReason && !(modern && exam.lobby) && (
             <button
               type="button"
               className="gpn-btn sm"
-              disabled={exam.busy}
+              disabled={exam.busy || (modern && inGround && (exam.stations.riding ? !exam.stations.start : !exam.stations.pickup))}
               onClick={
                 inGround
-                  ? () => void exam.run({ action: CHECK, attemptId: attempt.id })
+                  ? modern && !exam.stations.riding ? () => exam.ride(true) : () => void exam.run({ action: CHECK, attemptId: attempt.id })
                   : onEnter
               }
             >
               {inGround
-                ? "Bắt đầu chạy sa hình"
-                : isA1
+                ? modern && !exam.stations.riding ? "Nhận xe" : "Bắt đầu chạy sa hình"
+                : modern ? "Vào sảnh" : isA1
                   ? "Đội mũ và vào bãi"
                   : "Thắt dây an toàn và vào bãi"}
             </button>
           )}
-          {(inGround || vehicleReason) && (
+          {!returning && (inGround || vehicleReason) && (
             <button
               type="button"
               className="gpn-btn sm alt"
               disabled={exam.busy}
               onClick={onAbandon}
             >
-              {inGround ? "Bỏ thi và ra phố" : "Bỏ thi"}
+              {inGround ? "Bỏ lượt thi" : "Bỏ thi"}
             </button>
           )}
         </div>
