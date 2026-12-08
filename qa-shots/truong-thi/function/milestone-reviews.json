@@ -1,0 +1,42 @@
+{
+  "schema": "game-room.milestone-reviews.v1",
+  "roomId": "bai-sat-hach",
+  "function": {
+    "status": "approved",
+    "approvedBy": "Orca coordinator thay mặt PO",
+    "approvedAt": "2026-12-08T16:38:37.506324+00:00",
+    "evidence": [
+      "README.md",
+      "plans/sodo-y-tuong.png",
+      "images/prop-contact-sheet.png",
+      "masks/opening-contact-sheet.png"
+    ],
+    "strangestElement": "Ô đỗ dọc cần hướng dẫn lùi rõ, vì vạch giữa trùng với làn đi tới.",
+    "notes": "Duyệt mặt bằng 90 × 110 m và quy trình thủ công, giao worker duyệt contact sheet."
+  },
+  "form": {
+    "status": "pending",
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": [
+      "images/prop-contact-sheet.png",
+      "../asset-qa.json",
+      "../sau-cong.png"
+    ],
+    "strangestElement": "Kiểm tra cửa thoáng, độ tương phản biển chữ và mặt liền nhau sau Meshopt.",
+    "notes": "Đã kiểm tra mesh nhập lại và cảnh ở lab. Sân ngoài trời không có trần toàn sân."
+  },
+  "runtime": {
+    "status": "pending",
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": [
+      "../metrics.json",
+      "../metrics-webgpu.json",
+      "../lai-a1.png",
+      "../lai-b.png"
+    ],
+    "strangestElement": "Góc nhìn lab dùng camera đặt sẵn theo xương sống đường thi.",
+    "notes": "Đã chụp WebGL2 và WebGPU cục bộ. Chờ duyệt nghiệm thu."
+  }
+}

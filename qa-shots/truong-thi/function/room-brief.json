@@ -1,0 +1,81 @@
+{
+  "schema": "game-room.room-brief.v1",
+  "roomId": "bai-sat-hach",
+  "family": "gameplay-room",
+  "purpose": "Khu sát hạch ngoài trời, A1 bốn bài và B chín bài mô phỏng rút gọn",
+  "runtimeSurface": "packages/game-client/src/interior/DrivingGround.tsx",
+  "boundsMeters": [
+    90,
+    9,
+    110
+  ],
+  "hero": {
+    "id": "sa-hinh",
+    "role": "Vạch dẫn và lộ trình nhìn từ ghế lái",
+    "reservedBoundsMeters": [
+      82,
+      4,
+      88
+    ]
+  },
+  "symmetry": {
+    "mode": "none",
+    "order": 1,
+    "appliesTo": [
+      "architecture",
+      "barriers",
+      "circulation",
+      "repeatedProps"
+    ],
+    "exceptions": [
+      "Cổng đối xứng theo trục vào. Khu A1 và B lệch trục vì có bán kính quay khác nhau."
+    ]
+  },
+  "circulation": {
+    "description": "Cổng phía nam tới khu chờ; A1 ở tây bắc, B ở phía đông. Prop cố định ở ngoài vùng thi trong snapshot cũ.",
+    "minimumClearanceMeters": 6
+  },
+  "productionCamera": {
+    "viewport": [
+      1440,
+      1050
+    ],
+    "location": [
+      54,
+      1.55,
+      90.4
+    ],
+    "target": [
+      54,
+      0.7,
+      74
+    ],
+    "verticalFovDegrees": 48
+  },
+  "performanceBudget": {
+    "maxSceneTriangles": 90000,
+    "maxVLowBytes": 1500000,
+    "maxHighTextureBytes": 1500000
+  },
+  "creditBudget": {
+    "maximumCredits": 1,
+    "approvalRequired": true,
+    "authorizedSpendCredits": 0
+  },
+  "environment": {
+    "type": "none",
+    "identity": "",
+    "source": "",
+    "assignmentKey": ""
+  },
+  "artifacts": {
+    "floorPlan": "plans/sodo-runtime.png",
+    "reflectedCeilingPlan": "plans/mai-va-cao-do.md",
+    "planMetadata": "plan-metadata.json",
+    "wallElevations": [
+      "../sau-cong.png"
+    ],
+    "visualTarget": "../doi-chieu-a1.jpg",
+    "openingContactSheet": "masks/opening-contact-sheet.png"
+  }
+}

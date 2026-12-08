@@ -62,6 +62,10 @@ export const DrivingExamViewSchema = z.object({
     checkpoints: z.array(point),
     checkpointRadiusM: z.number(),
     laneRadiusM: z.number(),
+    layout: z.number().int().positive().optional(),
+    stages: z
+      .array(z.object({ kind: z.string(), at: z.number().int().nonnegative() }))
+      .optional(),
   }),
   questions: z.array(
     z.object({
@@ -80,6 +84,7 @@ export const DrivingExamBoardSchema = z.object({
     questionCount: z.number(),
     passScore: z.number(),
     practicalSeconds: z.number(),
+    practicalSecondsB: z.number().optional(),
     retryCooldown: z.number(),
   }),
   serverNow: z.string().datetime(),

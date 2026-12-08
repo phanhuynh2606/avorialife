@@ -23,6 +23,14 @@ export const RAINCOATS_MODEL = "/models/outfits/raincoats.glb";
 export const SHIPPER_CARGO_MODEL = "/models/crab-cargo.glb";
 export const SHIPPER_HELMET_MODEL = "/models/crab-helmet.glb?v=chin-strap";
 
+export const DRIVING_GROUND_ASSETS = {
+  facility: "/models/driving-ground/facility.glb",
+  barrier: "/models/driving-ground/barrier.glb",
+  bench: "/models/driving-ground/park-bench.glb",
+  ramp: "/models/driving-ground/ramp.glb",
+  shelter: "/models/driving-ground/shelter.glb",
+} as const;
+
 export const GAME_HALL_ASSETS = {
   floors: [
     "/models/game-hall/floor-1.glb",

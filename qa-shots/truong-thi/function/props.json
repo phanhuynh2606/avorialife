@@ -1,0 +1,99 @@
+{
+  "schema": "game-room.prop-manifest.v1",
+  "roomId": "bai-sat-hach",
+  "generation": {
+    "provider": "meshy",
+    "apiModel": "meshy-5",
+    "pricingSource": "https://docs.meshy.ai/en/api/pricing",
+    "pricingVerifiedAt": "2026-12-08T16:38:37.506324+00:00",
+    "creditsPerTexturedTask": 15,
+    "hardCreditCeiling": 1,
+    "maxChargedAttemptsPerAsset": 2,
+    "requestedProvider": "Blender + Polyfork",
+    "actualCreditsSpent": 0,
+    "notes": "Giá 15 là giá trị template dành cho validator. Meshy 5 không có trong bảng giá hiện hành và không có lần gọi Meshy."
+  },
+  "assets": [
+    {
+      "id": "facility",
+      "class": "hero",
+      "dimensionsMeters": [
+        43.1,
+        7.7,
+        28
+      ],
+      "function": "Cổng và cụm điều hành",
+      "description": "Cột chịu lực, biển đỏ, mái xanh, mặt đứng kem; chòi và cabin dùng cùng bảng màu.",
+      "attachmentFace": "floor",
+      "semanticFront": "positive-z",
+      "targetPolycount": 1600,
+      "intendedInstances": 1,
+      "rejectionCriteria": [
+        "Mặt chồng nhấp nháy",
+        "Chi tiết rời điểm tựa",
+        "Vật cản chắn đường thi"
+      ],
+      "image": {
+        "prompt": "Cột chịu lực, biển đỏ, mái xanh, mặt đứng kem; chòi và cabin dùng cùng bảng màu.",
+        "generator": "Blender 5.3 Workbench, dùng GLB đã kiểm tra",
+        "source": "images/facility.png",
+        "approved": true,
+        "approvedBy": "Codex theo ủy quyền của coordinator"
+      }
+    },
+    {
+      "id": "barrier",
+      "class": "reusable",
+      "dimensionsMeters": [
+        0.7,
+        3.63,
+        0.68
+      ],
+      "function": "Nhận biết chỗ giao đường sắt",
+      "description": "Trụ thấp gắn tay chắn sơn đỏ và trắng, để thẳng ngoài hành lang xe.",
+      "attachmentFace": "floor",
+      "semanticFront": "positive-z",
+      "targetPolycount": 100,
+      "intendedInstances": 1,
+      "rejectionCriteria": [
+        "Mặt chồng nhấp nháy",
+        "Chi tiết rời điểm tựa",
+        "Vật cản chắn đường thi"
+      ],
+      "image": {
+        "prompt": "Trụ thấp gắn tay chắn sơn đỏ và trắng, để thẳng ngoài hành lang xe.",
+        "generator": "Blender 5.3 Workbench, dùng GLB đã kiểm tra",
+        "source": "images/barrier.png",
+        "approved": true,
+        "approvedBy": "Codex theo ủy quyền của coordinator"
+      }
+    },
+    {
+      "id": "park-bench",
+      "class": "reusable",
+      "dimensionsMeters": [
+        1.81,
+        0.93,
+        0.81
+      ],
+      "function": "Bố trí chỗ chờ",
+      "description": "Ghế lưng tựa có chân kim loại, kích thước danh mục Polyfork.",
+      "attachmentFace": "floor",
+      "semanticFront": "positive-z",
+      "targetPolycount": 1000,
+      "intendedInstances": 3,
+      "rejectionCriteria": [
+        "Mặt chồng nhấp nháy",
+        "Chi tiết rời điểm tựa",
+        "Vật cản chắn đường thi"
+      ],
+      "image": {
+        "prompt": "Ghế lưng tựa có chân kim loại, kích thước danh mục Polyfork.",
+        "generator": "Blender 5.3 Workbench, dùng GLB đã kiểm tra",
+        "source": "images/park-bench.png",
+        "approved": true,
+        "approvedBy": "Codex theo ủy quyền của coordinator"
+      }
+    }
+  ]
+}

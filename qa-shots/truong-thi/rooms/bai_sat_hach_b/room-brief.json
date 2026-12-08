@@ -1,0 +1,38 @@
+{
+  "schema": "game-room.room-brief.v1",
+  "roomId": "bai_sat_hach_b_v2",
+  "family": "gameplay-room",
+  "purpose": "Sân thực hành B",
+  "boundsMeters": [
+    91,
+    5.2,
+    100
+  ],
+  "runtimeSurface": "packages/game-client/src/interior/DrivingGround.tsx",
+  "arrival": {
+    "name": "Cổng sân B",
+    "widthMeters": 8,
+    "heightMeters": 3.1
+  },
+  "circulation": {
+    "description": "Cổng sân → khu chờ → nhận xe → 11 bài → trả xe → cổng"
+  },
+  "environment": {
+    "type": "outdoor",
+    "lighting": "Đèn bán cầu và đèn hướng trong DrivingGround"
+  },
+  "performanceBudget": {
+    "maxVLowBytes": 1500000,
+    "maxSceneTriangles": 90000
+  },
+  "creditBudget": {
+    "maximumCredits": 1,
+    "approvalRequired": true,
+    "authorizedSpendCredits": 0
+  },
+  "artifacts": {
+    "floorPlan": "../../sau-b-mat-bang.png",
+    "driverCamera": "../../lai-b.png",
+    "visualTarget": "../../doi-chieu-b.jpg"
+  }
+}

@@ -76,9 +76,14 @@ describe("sát hạch bằng lái", () => {
         sample(100 + 500 * index, p.x, p.y),
       );
       const deadline = samples.at(-1)!.at;
+      // Sân B mới bắt dừng trước vạch nên lướt qua cọc là trượt ngay bài 2.
       expect(
         gradeDrivingPractice(samples, { ...exam, course, deadline }, deadline),
-      ).toMatchObject({ result: "passed", next: course.checkpoints.length });
+      ).toMatchObject(
+        course.layout && _license === "B"
+          ? { result: "no_stop", next: 1 }
+          : { result: "passed", next: course.checkpoints.length },
+      );
     },
   );
 

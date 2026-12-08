@@ -29,6 +29,7 @@ import {
   zoneAt,
   GUILD_BADGE,
   DRIVING_GROUND,
+  DRIVING_LEGACY,
   LICENSE_CENTER_POI,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
@@ -248,7 +249,8 @@ describe("Zone Gateway (task 21)", () => {
     let vehicle = "car";
     const entry = vi.fn(async () => ({
       attemptId: "exam",
-      spawn: DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses.A1.checkpoints[0]!,
+      vehicle: "motorbike",
+      spawn: { x: 22, y: 16 },
       yaw: 0,
     }));
     const rt = createRealtimeServer(examServer, {
@@ -294,7 +296,7 @@ describe("Zone Gateway (task 21)", () => {
       move(socket, self.x, self.y, true, 0);
       socket.emit(RealtimeEvents.INTERIOR_ENTER, { code: DRIVING_GROUND.code });
       expect(await result).toMatchObject({ self: { riding: true } });
-      expect(entry).toHaveBeenCalledWith(playerId, "motorbike", expect.anything());
+      expect(entry).toHaveBeenCalledWith(playerId, "motorbike", expect.anything(), true, DRIVING_LEGACY.code);
       expect(JSON.parse(store.get(presenceKey(playerId))!)).toMatchObject({
         riding: true, exam: { vehicle: "motorbike" },
       });

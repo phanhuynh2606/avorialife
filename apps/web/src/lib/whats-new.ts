@@ -8,6 +8,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Crab: biên nhận giao đơn có hàng sao, lời khách, lỗi lái và bảng cước rõ ràng; bảng giao nhận ở điểm lấy/giao gọn lại, không còn thanh cuộn.",
       "Crab: khi khách đọc mã nhận hàng, chỉ cần bấm chọn đúng mã trong 3 mã (phím 1–3), không phải gõ.",
       "Cung Giải Trí: sảnh gọn một màn hình, danh sách trò bên trái, bàn chơi bên phải; đổi tầng, Đuổi Chuột Đồng và Vào nhanh gộp vào dải đầu.",
+      "Trung tâm Hoa Sữa có phòng thi với bàn máy tính, sân A1 với vòng số 8 và vạch cản xen kẽ, cùng sân B với vành đai, ngã tư đèn tín hiệu và nhánh trả xe riêng sau đích.",
+      "Thi bằng lái tại sảnh check-in, phòng lý thuyết và sân riêng cho xe máy A1 hoặc ô tô B.",
+      "Sa hình B chấm như thi thật: dừng hẳn trước vạch người đi bộ, dốc, đường sắt; vượt đèn đỏ là trượt; bài tăng tốc phải đạt 20 km/h; ghép xe phải dừng trong ô.",
     ],
   },
   {
@@ -16,6 +19,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Vào ca Crab, bạn có mũ bảo hiểm lưỡi trai có quai cài và thùng giữ nhiệt có dây chằng, viền phản quang và logo cua. Mũ và thùng đổi màu theo bậc nghề.",
       "Khi trời mưa, nhân vật mặc áo mưa vàng chanh dáng mỏng, có mũ ôm đầu và vành che trán. Khi đi xe hai bánh, áo cánh dơi rủ xuống tay lái và yên.",
+      "Bãi sát hạch có sa hình mới với bốn bài xe máy, chín bài ô tô và biển chỉ dẫn ở từng bài.",
       "Crab: chỉ đường dẫn thẳng tới vòng xanh cần dừng, thẻ chặng có mũi tên hướng đi; hết lỗi kẹt \"1 giây\" khi chờ quán làm món. Màn hình nhỏ: khung tân thủ không còn che nút Điện thoại, thẻ thi bằng và gọi xe không đè lên avatar.",
       "Điện thoại có hình nền mới và app Cài đặt để chọn 1 trong 4 hình nền. App Crab hiện rõ trạng thái ca, số đơn hôm nay, tiến độ M1–M4 và các bước chạy thử.",
       "Khi xuống xe ngoài phố, nhân vật chọn bên còn lối ra. Nếu cả hai bên bị chắn, hãy đỗ chỗ thoáng hơn.",

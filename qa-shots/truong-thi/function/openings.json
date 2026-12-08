@@ -1,0 +1,23 @@
+{
+  "schema": "game-room.opening-schedule.v1",
+  "roomId": "bai-sat-hach",
+  "primaryArrival": {
+    "openingId": "main-gate",
+    "exception": ""
+  },
+  "openings": [
+    {
+      "id": "main-gate",
+      "kind": "door",
+      "wallId": "south-fence",
+      "widthMeters": 10.88,
+      "heightMeters": 3.87,
+      "thresholdMeters": 0,
+      "depthMeters": 0.91,
+      "destination": "Sân chờ và lối vào sa hình A1/B",
+      "mask": "masks/main-gate.png",
+      "cutter": "masks/main-gate.json",
+      "approved": true
+    }
+  ]
+}

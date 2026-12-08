@@ -1,4 +1,4 @@
-// Người chơi điều khiển được trong vườn và ngoài phố: WASD/mũi tên (theo hướng camera) hoặc bấm xuống đất để tự đi tới;
+﻿// Người chơi điều khiển được trong vườn và ngoài phố: WASD/mũi tên (theo hướng camera) hoặc bấm xuống đất để tự đi tới;
 // camera CameraControls bám theo (vẫn xoay/zoom được). Vườn: va chạm rào (chỉ ra ngõ qua cổng), nhà, ao, chuồng, gốc khế.
 // Phố: va chạm theo OBSTACLES của world.ts (cùng nguồn server dùng), toạ độ bản đồ (x, y) = cảnh (x, z); gửi vị trí qua
 // bridge "cityMove" để trang chơi đẩy lên realtime. shortcut: chưa chặn luống ruộng.
@@ -30,6 +30,7 @@ import {
   vehicleSpeed,
   interiorWalkable,
   DRIVING_GROUND,
+  isDrivingInterior,
   drivingGroundWalkable,
   findCityRoute,
   findCityVault,
@@ -62,7 +63,7 @@ import { farmPropFeet } from "./farm-props";
 import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
 import { MOVEMENT_KEYS, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
-import { driveInput, moveCityVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
+import { driveInput, moveCityVehicle, moveDrivingGroundVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
 import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
 
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
@@ -135,7 +136,7 @@ export function PlayerController({
   const city = mode !== "farm";
   const indoor = mode === "interior";
   const outdoor = city && !indoor;
-  const drivingGround = indoor && interior === DRIVING_GROUND.code;
+  const drivingGround = indoor && isDrivingInterior(interior);
   const [chatBubble, setChatBubble] = useState<string | null>(null);
   const [shipperDuty, setShipperDuty] = useState<{ active: boolean; cargoBoxSkin: string | null; careerTier: number }>({ active: false, cargoBoxSkin: null, careerTier: 0 });
   const shipperSpeed = useRef(Infinity);
@@ -194,11 +195,13 @@ export function PlayerController({
             emoteTimerRef.current = null;
             setEmote(null);
           }, c.durationMs ?? 3000);
+        } else if (c.type === "drivingTheorySeat" && interior === DRIVING_GROUND.code) {
+          setBench(c.seat ?? null);
         } else if (c.type === "cycleRideView") {
           if (cityRef.current) rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
         }
       }),
-    [bridge, selfPlayerId],
+    [bridge, interior, selfPlayerId],
   );
   // Ngồi bàn Cung Giải Trí: nhân vật vào ghế, khoá đi lại, rời bàn thì đứng lại chỗ cũ
   const seat = useHallSeat(indoor ? selfPlayerId : undefined);
@@ -525,7 +528,7 @@ export function PlayerController({
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
   const terrainOk = indoor
     ? (x: number, z: number) => drivingGround && ridingRef.current
-      ? drivingGroundWalkable({ x, y: z }, activeCode)
+      ? drivingGroundWalkable({ x, y: z }, activeCode, interior ?? undefined)
       : interiorWalkable(interior ?? "", { x, y: z }, 0.3, interiorRoom)
     : city
     ? cityWalkable
@@ -685,7 +688,7 @@ export function PlayerController({
         if (VEHICLES[activeCode]?.energy === "petrol") playSound("veh_start");
       }
     }
-    const onRaised = city && ridingRef.current && citySurfaceHeight(pos.x, pos.z) > RIDE_HANDLING.raisedAbove;
+    const onRaised = outdoor && ridingRef.current && citySurfaceHeight(pos.x, pos.z) > RIDE_HANDLING.raisedAbove;
     const citySpeed = ridingRef.current
       ? Math.min(
           vehicleSpeed(activeCode, fuelM),
@@ -776,7 +779,10 @@ export function PlayerController({
       const maxTurn = Math.min(dt, 0.05) * RIDE_HANDLING.turnRate[activeVehicle === "car" ? "car" : "twoWheels"];
       const want = driving ? yaw.current : oldYaw + Math.max(-maxTurn, Math.min(maxTurn, turn));
       const curb = driving && !onRaised && Math.abs(rideV.current) > RIDE_HANDLING.curbClimbSpeed;
-      const motion = moveCityVehicle(from, { x: pos.x + dir.x * stepNow, y: pos.z + dir.z * stepNow, yaw: want }, mountedCode.current, curb);
+      const to = { x: pos.x + dir.x * stepNow, y: pos.z + dir.z * stepNow, yaw: want };
+      const motion = drivingGround
+        ? moveDrivingGroundVehicle(from, to, mountedCode.current, interior ?? undefined)
+        : moveCityVehicle(from, to, mountedCode.current, curb);
       pos.set(motion.pose.x, 0, motion.pose.y);
       yaw.current = motion.pose.yaw;
       const speedBefore = Math.abs(rideV.current);

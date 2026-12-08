@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { PHONE_APP } from "../../components/PhonePanel";
@@ -258,7 +258,8 @@ export default function PlayPage() {
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
   const shipper = useShipper({ bridge, enabled: !!profile && !guest, open: shipperOpen || phoneOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget, onToast: setToast, onChanged: refreshAll });
   const phoneBadge = useShipperOfferBadge(outdoors && !guest && !shipper.board?.active ? shipperOffer : null, shipper.clockOffset);
-  const inDrivingGround = interior === DRIVING_GROUND.code;
+  const inDrivingGround = isDrivingInterior(interior);
+  const inDrivingLobby = interior === DRIVING_GROUND.code;
   const pendingExamOutcome = useRef<string | null>(null);
   const onDrivingExamChanged = useCallback((attempt: DrivingExamView) => {
     const outcome = drivingExamOutcome(attempt);
@@ -275,26 +276,22 @@ export default function PlayPage() {
   const drivingExam = useDrivingExam(
     !!profile && !guest,
     place === "city",
-    inDrivingGround,
+    interior,
     inDrivingGround && sceneReady && !sceneFade && !sceneLoading,
     drivingExamOpen || garageOpen || phoneOpen,
+    drivingExamOpen,
     bridge,
     onDrivingExamChanged,
   );
-  const roadExam = place === "city" && (!interior || inDrivingGround) && !cityPoi && !drivingExamOpen && drivingExam.active &&
-    (drivingExam.active.phase === DRIVING_EXAM_PHASE.SAFETY || drivingExam.active.phase === DRIVING_EXAM_PHASE.PRACTICE)
-    ? drivingExam.active : null;
+  const visibleExam = drivingExam.active ?? (inDrivingGround ? drivingExam.completed : undefined);
+  const roadExam = place === "city" && (!interior || inDrivingGround) && !cityPoi && !drivingExamOpen && visibleExam &&
+    (inDrivingLobby || drivingExam.precinct || visibleExam.phase === DRIVING_EXAM_PHASE.SAFETY || visibleExam.phase === DRIVING_EXAM_PHASE.PRACTICE)
+    ? visibleExam : null;
   const examId = drivingExam.active?.id;
   const runExam = drivingExam.run;
   const abandonDrivingExam = useCallback(() => {
     if (examId) void runExam({ action: DRIVING_EXAM_ACTION.ABANDON, attemptId: examId });
-    else leaveInterior();
-  }, [examId, leaveInterior, runExam]);
-  const examLoaded = !!drivingExam.board;
-  const examActive = !!drivingExam.active;
-  useEffect(() => {
-    if (inDrivingGround && examLoaded && !examActive) leaveInterior();
-  }, [examActive, examLoaded, inDrivingGround, leaveInterior]);
+  }, [examId, runExam]);
   useEffect(() => {
     if (!inDrivingGround && !sceneFade && !sceneLoading && pendingExamOutcome.current) {
       setToast(pendingExamOutcome.current);
@@ -373,7 +370,14 @@ export default function PlayPage() {
       return;
     }
     if (event.type === "returnFarm") { leaveCity(); return; }
-    if (event.type === "leaveInterior") { closeModals(); if (inDrivingGround) abandonDrivingExam(); else leaveInterior(); return; }
+    if (event.type === "leaveInterior") {
+      closeModals();
+      const room = interior ? INTERIORS[interior] : undefined;
+      const yard = room?.kind === DRIVING_GROUND.kind && room.yard;
+      if (yard) enterInterior(DRIVING_GROUND.code);
+      else leaveInterior();
+      return;
+    }
     if (event.type === "changeFloor" && interior) {
       const hall = INTERIORS[interior];
       const next = interiorRoom + event.dir;
@@ -502,7 +506,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { reopenTutorial(); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, resendScene, visitingRef, walkThen, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior, citySpawn, inDrivingGround, abandonDrivingExam, reactToPet]);
+  }), [bridge, profile, resendScene, visitingRef, walkThen, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior, citySpawn, reactToPet]);
 
   const clockOffset = farm?.offset ?? 0;
   const visitDog = visiting?.guardDog;
@@ -699,7 +703,7 @@ export default function PlayPage() {
           mailBadge={badges.mail}
           notificationBadge={(notifications?.unreadCount ?? 0) + (guest ? 0 : ops.unread.length)}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
-          locationName={inDrivingGround ? DRIVING_GROUND.name : interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
+          locationName={inDrivingGround && interior ? INTERIORS[interior]?.name : interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
           outdoorPosition={place === "city" && !interior ? citySpawn : undefined}
           visiting={visiting?.owner ?? null}
           onGoHome={goHome}
@@ -774,10 +778,16 @@ export default function PlayPage() {
       )}
       {place === "city" && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
         <>
-          {(roadExam || npcRide) && (
+          {(roadExam || npcRide || inDrivingLobby) && (
             <CityStatusSlot>
+              {inDrivingLobby && !visibleExam && !drivingExamOpen && (
+                <button type="button" className="gpn-btn sm" disabled={!drivingExam.stations.checkIn}
+                  onClick={() => setDrivingExamOpen(true)}>Check-in tại quầy</button>
+              )}
               {roadExam && <DrivingExamHud attempt={roadExam} exam={drivingExam} inGround={inDrivingGround}
-                onEnter={() => enterInterior(DRIVING_GROUND.code)} onAbandon={abandonDrivingExam} />}
+                onEnter={() => enterInterior(DRIVING_GROUND.code)}
+                onYard={() => { if (drivingExam.yardCode) enterInterior(drivingExam.yardCode); }}
+                onAbandon={abandonDrivingExam} onTheory={() => setDrivingExamOpen(true)} />}
               {npcRide && <NpcRideStatus key={npcRide.id} ride={npcRide} client={realtimeRef.current} />}
             </CityStatusSlot>
           )}
@@ -1023,7 +1033,7 @@ export default function PlayPage() {
         document.body,
       )}
       {drivingExamOpen && createPortal(
-        <DrivingExamPanel exam={drivingExam} onClose={() => setDrivingExamOpen(false)} />,
+        <DrivingExamPanel exam={drivingExam} inGround={inDrivingGround} onEnter={() => enterInterior(DRIVING_GROUND.code)} onClose={() => setDrivingExamOpen(false)} />,
         document.body,
       )}
       {place === "city" && <JobTracker rt={realtimeRef.current} />}

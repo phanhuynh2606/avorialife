@@ -48,7 +48,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `fishing.ts` khai báo hạng cỡ cá Published và hàm `simulateFishingFight` dùng chung để web vẽ thanh giằng co và API kiểm tra lượt kéo.
 - `shipper-economy.ts` dùng lịch UTC+7, thời tiết và config Published để tính hệ số cước, phí giao và boa. API lưu hệ số trên đơn lúc nhận. Economy sim dùng lại các công thức này.
 - API kiểm tra Thể lực thực tế khi nhận đơn. Khi giao thành công, Crab dùng `changeEnergy` trong `apps/api/src/common/player-state.ts` để trừ tới mức còn lại và áp dụng No bụng theo số Thể lực thực tiêu.
-- `driving-exam.ts` khai báo bộ đề và sa hình A1/B tại Quảng Trường Bến Sen. Admin chỉnh qua mục `shipper.drivingExam` trong domain Shipper. Public config chỉ trả thông số hiển thị, đề thi dùng API của lượt.
+- `driving-exam.ts` khai báo bộ đề và tuyến thi A1/B. `driving-ground-layout.ts` giữ tọa độ sảnh, sân, cổng, dốc và vật cản dùng chung bởi renderer và realtime. Admin chỉnh qua mục `shipper.drivingExam` trong domain Shipper. Public config chỉ trả thông số hiển thị, đề và tọa độ thi dùng snapshot từ API của lượt.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
 - `hanoi-vehicle-collision.ts` lưu footprint theo GLB và quét vị trí, góc xoay của xe. `hanoi-walk.ts` truy vấn vật cản, `hanoi-world.ts` cung cấp cùng một hàm kiểm tra cho client và realtime.
 - `planHanoiMapStreets` trong `hanoi-layout.ts` cấp cùng polygon dải phân cách cho renderer và bộ va chạm xe, kể cả các khoảng cắt tại giao lộ.
@@ -204,7 +204,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `play/NpcRidePanel.tsx` báo giá và đặt xe trong Crab, cùng trạng thái chuyến trên HUD. `use-city.ts` chuyển vị trí hành khách và tài xế từ realtime đến cảnh phố. `packages/game-client/src/hanoi/NpcRideDrivers.tsx` vẽ tài xế bằng mẫu xe máy của giao thông AI.
 - `play/ShipperEconomy.tsx` hiện biên nhận giao đơn, lịch cước, báo cáo ca, lịch sử gần đây và tải ảnh báo cáo trong app Crab.
 - `components/minigame/MinigameInvite.tsx` hiển thị danh sách trò trên thẻ người chơi và lời mời đến trên HUD. `apps/realtime/src/minigame/invites.ts` kiểm tra vị trí, chặn và giới hạn lời mời; `create-table.ts` dùng chung luật tạo bàn cho sảnh và lời mời.
-- `use-driving-exam.ts` đồng bộ lượt thi với `DrivingExam.tsx` và gửi sa hình tới `game-client/src/interior/DrivingCourseMarks.tsx` qua bridge. `DrivingGround.tsx` chỉ dựng nền, cổng và sa hình; realtime giới hạn mẫu thi trong vùng riêng của người chơi.
+- `use-driving-exam.ts` đồng bộ lượt thi với `DrivingExam.tsx` và gửi course snapshot tới `game-client/src/interior/DrivingCourseMarks.tsx` qua bridge để vẽ vạch, cọc và biển theo từng bài. `DrivingGround.tsx` dựng nền, kiến trúc và cây từ `StreetTrees`. `DrivingGroundIslands.tsx` dựng đảo cỏ và bó vỉa từ kích thước trong game-config. `DrivingGroundBatch.tsx` và `DrivingGroundSigns.tsx` gộp hình lặp và biển chữ. Realtime giới hạn mẫu thi trong vùng riêng của người chơi. `/lab/driving-ground` dùng cùng scene để kiểm tra góc máy và draw call.
 - `play/PlayPhone.tsx` ghép nội dung các app vào `PhonePanel`. Crab, Lán Xe và Hợp tác xã dùng thân `GamePanel` ở chế độ nhúng. Bản Đồ có nút Phóng to. Ví dùng `play/PhoneWallet.tsx` và lịch sử của người chơi từ `apps/api/src/modules/wallet/`.
 - `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với Crab và hiển thị chặng ngoài phố.
 

@@ -1,0 +1,160 @@
+{
+  "truoc-toan-canh-a1": {
+    "query": "before=1&license=A1",
+    "drawCalls": 11,
+    "triangles": 1121,
+    "errors": []
+  },
+  "truoc-toan-canh-b": {
+    "query": "before=1&license=B",
+    "drawCalls": 11,
+    "triangles": 581,
+    "errors": []
+  },
+  "truoc-cong": {
+    "query": "before=1&view=gate",
+    "drawCalls": 11,
+    "triangles": 1121,
+    "errors": []
+  },
+  "sau-toan-canh": {
+    "query": "",
+    "drawCalls": 58,
+    "triangles": 89232,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "sau-cong": {
+    "query": "view=gate",
+    "drawCalls": 32,
+    "triangles": 45500,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "sau-a1-mat-bang": {
+    "query": "view=course&license=A1",
+    "drawCalls": 21,
+    "triangles": 47804,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "sau-b-mat-bang": {
+    "query": "view=course&license=B",
+    "drawCalls": 58,
+    "triangles": 89232,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "lai-a1": {
+    "query": "view=driver&license=A1&stage=2",
+    "drawCalls": 21,
+    "triangles": 47804,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "lai-b": {
+    "query": "view=driver&license=B&stage=2",
+    "drawCalls": 27,
+    "triangles": 48580,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "a1-bai-1": {
+    "query": "view=stage&license=A1&stage=1",
+    "drawCalls": 20,
+    "triangles": 47764,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "a1-bai-2": {
+    "query": "view=stage&license=A1&stage=2",
+    "drawCalls": 21,
+    "triangles": 47804,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "a1-bai-3": {
+    "query": "view=stage&license=A1&stage=3",
+    "drawCalls": 21,
+    "triangles": 47804,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "a1-bai-4": {
+    "query": "view=stage&license=A1&stage=4",
+    "drawCalls": 21,
+    "triangles": 47804,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "b-bai-1": {
+    "query": "view=stage&license=B&stage=1",
+    "drawCalls": 26,
+    "triangles": 44860,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "b-bai-2": {
+    "query": "view=stage&license=B&stage=2",
+    "drawCalls": 28,
+    "triangles": 44756,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "b-bai-3": {
+    "query": "view=stage&license=B&stage=3",
+    "drawCalls": 27,
+    "triangles": 46664,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "b-bai-4": {
+    "query": "view=stage&license=B&stage=4",
+    "drawCalls": 26,
+    "triangles": 47884,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "b-bai-5": {
+    "query": "view=stage&license=B&stage=5",
+    "drawCalls": 21,
+    "triangles": 47804,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "b-bai-6": {
+    "query": "view=stage&license=B&stage=6",
+    "drawCalls": 27,
+    "triangles": 46052,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "b-bai-7": {
+    "query": "view=stage&license=B&stage=7",
+    "drawCalls": 42,
+    "triangles": 74580,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "b-bai-8": {
+    "query": "view=stage&license=B&stage=8",
+    "drawCalls": 40,
+    "triangles": 47049,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "b-bai-9": {
+    "query": "view=stage&license=B&stage=9",
+    "drawCalls": 22,
+    "triangles": 41832,
+    "backend": "WebGL2",
+    "errors": []
+  },
+  "sau-do-hoa-thap": {
+    "query": "low=1",
+    "drawCalls": 56,
+    "triangles": 72804,
+    "backend": "WebGL2",
+    "errors": []
+  }
+}

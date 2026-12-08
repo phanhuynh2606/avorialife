@@ -9,6 +9,8 @@ import {
 import {
   DRIVING_LICENSE,
   DRIVING_EXAM_SHOP_POI,
+  DRIVING_STAGE,
+  DRIVING_STAGE_NAMES,
   POIS,
   type DrivingLicense,
 } from "@avoria/game-config";
@@ -20,13 +22,17 @@ import styles from "./DrivingExam.module.css";
 
 const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
 const { START, THEORY: SUBMIT, SAFETY: CHECK, ABANDON } = DRIVING_EXAM_ACTION;
-const COURSE_NAMES = { A1: "Vòng số 8", B: "Đường chữ S" };
+const COURSE_NAMES = { A1: "Sa hình xe máy", B: "Sa hình ô tô" };
 const FAILURE_TEXT: Record<string, string> = {
   [DRIVING_THEORY_RESULT.SCORE]:
     "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
   [DRIVING_THEORY_RESULT.CRITICAL]:
     "Trượt lý thuyết vì trả lời sai câu điểm liệt.",
   off_course: "Xe ra ngoài vạch hoặc bỏ qua cọc theo thứ tự.",
+  no_stop: "Không dừng hẳn trước vạch dừng (người đi bộ, dốc hoặc đường sắt).",
+  red_light: "Vượt đèn đỏ ở ngã tư.",
+  too_slow: "Chưa đạt 20 km/h ở bài tăng tốc.",
+  no_park: "Chưa dừng hẳn trong ô đỗ.",
   timeout: "Hết giờ thực hành.",
   interrupted: "Mất dấu xe, đổi phiên phố hoặc rời xe trong khi thi.",
   abandoned: "Bạn đã bỏ lượt thi.",
@@ -35,9 +41,16 @@ const FAILURE_TEXT: Record<string, string> = {
 interface DrivingExamPanelProps {
   exam: DrivingExamState;
   onClose(): void;
+  inGround?: boolean;
+  onEnter?: () => void;
 }
 
-export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
+export function DrivingExamPanel({
+  exam,
+  onClose,
+  inGround = false,
+  onEnter,
+}: DrivingExamPanelProps) {
   const { board, error, active, busy, offset, refresh, run } = exam;
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [confirm, setConfirm] = useState<DrivingLicense | "abandon" | null>(
@@ -72,55 +85,76 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
         {activeVehicleReason && (
           <p className="gpn-hint">{activeVehicleReason}</p>
         )}
-        {active?.phase === THEORY && !activeVehicleReason && (
-          <form
-            className="gpn-qlist"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run({
-                action: SUBMIT,
-                attemptId: active.id,
-                answers: active.questions.map((_, i) => answers[i]!),
-              }).then((result) => {
-                if (result?.phase === SAFETY) onClose();
-              });
-            }}
-          >
-            {active.questions.map((question, i) => (
-              <fieldset key={i} className="gpn-section">
-                <legend>
-                  {i + 1}. {question.text}
-                  {question.critical && " (câu điểm liệt)"}
-                </legend>
-                <div className="gpn-qlist">
-                  {question.options.map((option, j) => (
-                    <label key={j} className="gpn-check-row">
-                      <input
-                        type="radio"
-                        name={`exam-${i}`}
-                        checked={answers[i] === j}
-                        disabled={busy}
-                        onChange={() =>
-                          setAnswers((prior) => ({ ...prior, [i]: j }))
-                        }
-                      />
-                      {option}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            ))}
+        {active?.phase === THEORY &&
+          !activeVehicleReason &&
+          (exam.precinct || exam.lobby) &&
+          (!inGround || !exam.stations.theory) && (
             <button
-              type="submit"
               className="gpn-btn"
-              disabled={
-                busy || Object.keys(answers).length !== active.questions.length
-              }
+              type="button"
+              onClick={() => {
+                onClose();
+                if (!inGround) onEnter?.();
+              }}
             >
-              Nộp bài lý thuyết
+              {inGround
+                ? `Đi tới bàn lý thuyết ${active.license}`
+                : "Vào sảnh check-in"}
             </button>
-          </form>
-        )}
+          )}
+        {active?.phase === THEORY &&
+          !activeVehicleReason &&
+          ((!exam.precinct && !exam.lobby) ||
+            (inGround && exam.stations.theory)) && (
+            <form
+              className="gpn-qlist"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run({
+                  action: SUBMIT,
+                  attemptId: active.id,
+                  answers: active.questions.map((_, i) => answers[i]!),
+                }).then((result) => {
+                  if (result?.phase === SAFETY) onClose();
+                });
+              }}
+            >
+              {active.questions.map((question, i) => (
+                <fieldset key={i} className="gpn-section">
+                  <legend>
+                    {i + 1}. {question.text}
+                    {question.critical && " (câu điểm liệt)"}
+                  </legend>
+                  <div className="gpn-qlist">
+                    {question.options.map((option, j) => (
+                      <label key={j} className="gpn-check-row">
+                        <input
+                          type="radio"
+                          name={`exam-${i}`}
+                          checked={answers[i] === j}
+                          disabled={busy}
+                          onChange={() =>
+                            setAnswers((prior) => ({ ...prior, [i]: j }))
+                          }
+                        />
+                        {option}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
+              <button
+                type="submit"
+                className="gpn-btn"
+                disabled={
+                  busy ||
+                  Object.keys(answers).length !== active.questions.length
+                }
+              >
+                Nộp bài lý thuyết
+              </button>
+            </form>
+          )}
         {(active?.phase === SAFETY || active?.phase === PRACTICE) &&
           !activeVehicleReason && (
             <button type="button" className="gpn-btn" onClick={onClose}>
@@ -139,13 +173,26 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
             Bỏ lượt thi
           </button>
         )}
-        {!active && board && (
+        {!active && board && !exam.stations.checkIn && (
+          <button
+            type="button"
+            className="gpn-btn"
+            onClick={() => {
+              onClose();
+              if (!inGround) onEnter?.();
+            }}
+          >
+            {inGround ? "Đi tới quầy check-in trong sảnh" : "Vào sảnh check-in"}
+          </button>
+        )}
+        {!active && board && exam.stations.checkIn && (
           <>
             <p>
               {board.offer.questionCount} câu · cần đúng ít nhất{" "}
               {board.offer.passScore} câu và đúng câu điểm liệt. Thực hành tối
-              đa {board.offer.practicalSeconds} giây. Chọn xe đúng hạng trước
-              khi đăng ký thi.
+              đa {board.offer.practicalSeconds} giây với A1 và{" "}
+              {board.offer.practicalSecondsB ?? board.offer.practicalSeconds}{" "}
+              giây với B. Chọn xe đúng hạng trước khi đăng ký thi.
             </p>
             {Object.values(DRIVING_LICENSE).map((license) => {
               const previous = board.attempts.find(
@@ -245,9 +292,11 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
 export function CityStatusSlot({ children }: { children: ReactNode }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => setSlot(document.getElementById("city-status")), []);
-  return slot
-    ? createPortal(<div className={styles.slot}>{children}</div>, slot)
-    : <div className={styles.cityStatus}>{children}</div>;
+  return slot ? (
+    createPortal(<div className={styles.slot}>{children}</div>, slot)
+  ) : (
+    <div className={styles.cityStatus}>{children}</div>
+  );
 }
 
 interface DrivingExamHudProps {
@@ -256,6 +305,8 @@ interface DrivingExamHudProps {
   inGround: boolean;
   onEnter: () => void;
   onAbandon: () => void;
+  onTheory?: () => void;
+  onYard?: () => void;
 }
 
 export function DrivingExamHud({
@@ -264,6 +315,8 @@ export function DrivingExamHud({
   inGround,
   onEnter,
   onAbandon,
+  onTheory,
+  onYard,
 }: DrivingExamHudProps) {
   const now = useClock(exam.offset);
   const remaining = attempt.deadlineAt
@@ -272,24 +325,52 @@ export function DrivingExamHud({
   const seconds = Math.max(1, Math.floor(remaining / 1000));
   const vehicleReason = exam.board?.missingVehicleReasons?.[attempt.license];
   const isA1 = attempt.license === DRIVING_LICENSE.A1;
-  const practicing = attempt.phase !== SAFETY && !vehicleReason;
+  const practicing = attempt.phase === PRACTICE && !vehicleReason;
+  const returning = attempt.phase === PASSED || attempt.phase === FAILED;
+  const modern = !!exam.precinct;
   const total = attempt.course.checkpoints.length;
   const done = Math.min(Math.max(attempt.next, 0), total);
+  const stage = attempt.course.stages
+    ?.filter(({ at }) => at <= attempt.next)
+    .at(-1);
+  const stageName =
+    DRIVING_STAGE_NAMES[
+      stage?.kind ?? (isA1 ? DRIVING_STAGE.FIGURE_EIGHT : DRIVING_STAGE.S_BEND)
+    ];
   // Ba bước người chơi thấy được; bước hiện tại suy ra từ pha thi và việc đã ở trong bãi.
   const step = practicing ? 2 : inGround ? 1 : 0;
-  const tip = vehicleReason
-    ? vehicleReason
-    : attempt.phase === SAFETY
+  const tip = returning
+    ? exam.stations.riding
+      ? "Lái về ô Trả xe, dừng trong vòng xanh rồi trả xe."
+      : exam.lobby
+        ? "Ra phố qua cổng chính của sảnh."
+        : "Đi bộ qua cổng sân để về sảnh."
+    : attempt.phase === THEORY
       ? inGround
-        ? "Giữ xe trong vòng vàng để xuất phát, rồi lái theo vạch và cọc tiêu."
-        : isA1
-          ? "Lên xe máy hoặc xe điện, dừng ở vòng xanh trước vòm bên phải."
-          : "Lên ô tô, dừng ở vòng xanh trước vòm bên phải."
-      : remaining === 0
-        ? "Đang chấm kết quả…"
-        : attempt.next === 0
-          ? "Xuất phát trong vòng vàng."
-          : `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`;
+        ? `Đi tới bàn lý thuyết ${attempt.license} có biển hướng dẫn.`
+        : "Vào sảnh check-in để làm bài lý thuyết."
+      : vehicleReason
+        ? vehicleReason
+        : attempt.phase === SAFETY
+          ? inGround
+            ? exam.lobby
+              ? modern
+                ? `Đi tới Lối ra sân để vào sân hạng ${attempt.license}.`
+                : "Lượt thi này dùng sân cũ. Hãy ra cổng chính và lên xe trước khi vào lại."
+              : modern && !exam.stations.riding
+                ? "Qua khu chờ tới vòng xanh Nhận xe."
+                : "Dừng xe trong vòng vàng rồi bắt đầu chạy sa hình."
+            : modern
+              ? "Vào sảnh rồi đi tới Lối ra sân."
+              : isA1
+                ? "Lên xe máy hoặc xe điện, dừng ở vòng xanh trước vòm bên phải."
+                : "Lên ô tô, dừng ở vòng xanh trước vòm bên phải."
+          : remaining === 0
+            ? "Đang chấm kết quả…"
+            : attempt.next === 0
+              ? "Xuất phát trong vòng vàng."
+              : ((modern && stage && stageTip(stage.kind, attempt.next - stage.at)) ??
+                `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`);
   return (
     <aside className={styles.hud} aria-label="Thực hành lái xe">
       <header className={styles.head}>
@@ -298,17 +379,30 @@ export function DrivingExamHud({
         </span>
         <span className={styles.title}>
           <strong>Sa hình bằng {attempt.license}</strong>
-          <small>{COURSE_NAMES[attempt.license as keyof typeof COURSE_NAMES] ?? "Sa hình"} · Trung tâm sát hạch</small>
+          <small>
+            {returning
+              ? drivingExamOutcome(attempt)
+              : attempt.phase === THEORY
+                ? "Lý thuyết"
+                : (stageName ?? "Trung tâm sát hạch")}
+          </small>
         </span>
         {practicing && remaining > 0 && (
-          <span className={`${styles.timer} ${seconds <= 15 ? styles.urgent : ""}`}>
+          <span
+            className={`${styles.timer} ${seconds <= 15 ? styles.urgent : ""}`}
+          >
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
           </span>
         )}
       </header>
       <ol className={styles.steps} aria-label="Các bước thi">
         {["Tới vòng xanh", "Vào bãi", "Chạy sa hình"].map((label, i) => (
-          <li key={label} className={i < step ? styles.done : i === step ? styles.current : undefined}>
+          <li
+            key={label}
+            className={
+              i < step ? styles.done : i === step ? styles.current : undefined
+            }
+          >
             <span aria-hidden>{i + 1}</span>
             {label}
           </li>
@@ -316,7 +410,14 @@ export function DrivingExamHud({
       </ol>
       <p className={vehicleReason ? styles.warn : styles.tip}>{tip}</p>
       {practicing && (
-        <div className={styles.track} role="progressbar" aria-label="Cọc đã qua" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+        <div
+          className={styles.track}
+          role="progressbar"
+          aria-label="Cọc đã qua"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+        >
           <i style={{ width: `${(done / Math.max(total, 1)) * 100}%` }} />
         </div>
       )}
@@ -325,40 +426,112 @@ export function DrivingExamHud({
           {exam.error}
         </p>
       )}
-      {(attempt.phase === SAFETY && !vehicleReason) || inGround || vehicleReason ? (
+      {attempt.phase === THEORY ||
+      (attempt.phase === SAFETY && !vehicleReason) ||
+      inGround ||
+      vehicleReason ? (
         <div className={styles.actions}>
-          {attempt.phase === SAFETY && !vehicleReason && (
+          {attempt.phase === THEORY && (modern || exam.lobby) && (
             <button
               type="button"
               className="gpn-btn sm"
-              disabled={exam.busy}
+              disabled={inGround && !exam.stations.theory}
+              onClick={inGround ? onTheory : onEnter}
+            >
+              {inGround ? "Ngồi vào bàn thi" : "Vào sảnh check-in"}
+            </button>
+          )}
+          {returning && exam.stations.riding && (
+            <button
+              type="button"
+              className="gpn-btn sm"
+              disabled={!exam.stations.return}
+              onClick={() => exam.ride(false)}
+            >
+              Trả xe
+            </button>
+          )}
+          {attempt.phase === SAFETY &&
+            !vehicleReason &&
+            modern &&
+            exam.lobby && (
+              <button
+                type="button"
+                className="gpn-btn sm"
+                disabled={!exam.stations.yardDoor}
+                onClick={onYard}
+              >
+                Ra sân hạng {attempt.license}
+              </button>
+            )}
+          {attempt.phase === SAFETY && !vehicleReason && !exam.lobby && (
+            <button
+              type="button"
+              className="gpn-btn sm"
+              disabled={
+                exam.busy ||
+                (modern &&
+                  inGround &&
+                  (exam.stations.riding
+                    ? !exam.stations.start
+                    : !exam.stations.pickup))
+              }
               onClick={
                 inGround
-                  ? () => void exam.run({ action: CHECK, attemptId: attempt.id })
+                  ? modern && !exam.stations.riding
+                    ? () => exam.ride(true)
+                    : () =>
+                        void exam.run({ action: CHECK, attemptId: attempt.id })
                   : onEnter
               }
             >
               {inGround
-                ? "Bắt đầu chạy sa hình"
-                : isA1
-                  ? "Đội mũ và vào bãi"
-                  : "Thắt dây an toàn và vào bãi"}
+                ? modern && !exam.stations.riding
+                  ? "Nhận xe"
+                  : isA1
+                    ? "Đội mũ và xuất phát"
+                    : "Thắt dây và xuất phát"
+                : modern
+                  ? "Vào sảnh"
+                  : isA1
+                    ? "Đội mũ và vào bãi"
+                    : "Thắt dây an toàn và vào bãi"}
             </button>
           )}
-          {(inGround || vehicleReason) && (
+          {!returning && (inGround || vehicleReason) && (
             <button
               type="button"
               className="gpn-btn sm alt"
               disabled={exam.busy}
               onClick={onAbandon}
             >
-              {inGround ? "Bỏ thi và ra phố" : "Bỏ thi"}
+              {inGround ? "Bỏ lượt thi" : "Bỏ thi"}
             </button>
           )}
         </div>
       ) : null}
     </aside>
   );
+}
+
+// Gợi ý luật của bài đang chạy; step là số cọc đã qua kể từ cọc đầu bài.
+function stageTip(kind: string, step: number) {
+  const S = DRIVING_STAGE;
+  if (step === 0 && (kind === S.CROSSWALK || kind === S.RAILWAY))
+    return "Dừng hẳn trước vạch trắng, đầu xe không chạm vạch, rồi đi tiếp.";
+  if (step === 0 && kind === S.SLOPE)
+    return "Dừng hẳn trên dốc trước vạch vàng, rồi khởi hành lên đỉnh.";
+  if (step === 0 && kind === S.SIGNAL)
+    return "Đèn đỏ thì dừng trước vạch, đèn xanh mới qua ngã tư.";
+  if (step === 1 && kind === S.ACCELERATION)
+    return "Tăng tốc trên 20 km/h trước biển Về số.";
+  if (step === 0 && kind === S.PARKING)
+    return "Tiến vào ô đỗ, dừng hẳn trong ô.";
+  if (step === 1 && kind === S.PARKING)
+    return "Lùi ra khỏi ô theo vòng vàng phía sau.";
+  if (step === 0 && kind === S.PARALLEL_PARKING)
+    return "Vào ô ghép ngang, dừng hẳn trong ô rồi về đích.";
+  return undefined;
 }
 
 function useClock(offset: number) {

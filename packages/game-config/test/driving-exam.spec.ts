@@ -14,6 +14,16 @@ import {
   LICENSE_CENTER_POI,
   TRUNG_TAM_SAT_HACH_LOT_ID,
   drivingGroundWalkable,
+  DRIVING_B_RAMP,
+  drivingRampHeight,
+  DRIVING_GROUND,
+  DRIVING_B_EXIT_ROAD,
+  DRIVING_CHECK_IN,
+  DRIVING_LOBBY_EXIT,
+  DRIVING_STATIONS,
+  DRIVING_FORMER_B,
+  DRIVING_YARDS,
+  interiorWalkable,
   findCityNavigationRoute,
   hasReachedCityNavigationTarget,
   hanoiSurfaceAt,
@@ -86,24 +96,38 @@ describe("config trung tâm sát hạch", () => {
     expect(isWalkable(toHanoiWorld(at(-4, 1.5)))).toBe(false);
   });
 
-  it.each([
-    "motorbike",
-    "car",
-  ] as const)("dẫn %s từ phố tới đúng cổng sát hạch", (vehicle) => {
-    const center = LICENSE_CENTER_POI;
-    const door = poiDoorAreas(center.code)![0]!;
-    const approach = door.driveApproach!;
-    const fromStreet = { x: approach.x + 3, y: approach.y - 3 };
-    const route = findCityNavigationRoute(fromStreet, center.at, true, center.code);
-    const yaw = door.yaw + Math.PI;
-    expect(CITY_MAP_POIS).toContain(center);
-    expect(hanoiSurfaceAt(fromHanoiWorld(approach))).toBe("road");
-    expect(route.slice(-2)).toEqual([approach, door.at]);
-    expect(findCityNavigationRoute(approach, center.at, true, center.code)).toEqual([approach, door.at]);
-    expect(sweepHanoiVehicle({ ...approach, yaw }, { ...door.at, yaw }, vehicle).hit).toBeNull();
-    expect(hasReachedCityNavigationTarget(approach, center, true, route)).toBe(false);
-    expect(hasReachedCityNavigationTarget(door.at, center, true, route)).toBe(true);
-  });
+  it.each(["motorbike", "car"] as const)(
+    "dẫn %s từ phố tới đúng cổng sát hạch",
+    (vehicle) => {
+      const center = LICENSE_CENTER_POI;
+      const door = poiDoorAreas(center.code)![0]!;
+      const approach = door.driveApproach!;
+      const fromStreet = { x: approach.x + 3, y: approach.y - 3 };
+      const route = findCityNavigationRoute(
+        fromStreet,
+        center.at,
+        true,
+        center.code,
+      );
+      const yaw = door.yaw + Math.PI;
+      expect(CITY_MAP_POIS).toContain(center);
+      expect(hanoiSurfaceAt(fromHanoiWorld(approach))).toBe("road");
+      expect(route.slice(-2)).toEqual([approach, door.at]);
+      expect(
+        findCityNavigationRoute(approach, center.at, true, center.code),
+      ).toEqual([approach, door.at]);
+      expect(
+        sweepHanoiVehicle({ ...approach, yaw }, { ...door.at, yaw }, vehicle)
+          .hit,
+      ).toBeNull();
+      expect(
+        hasReachedCityNavigationTarget(approach, center, true, route),
+      ).toBe(false);
+      expect(hasReachedCityNavigationTarget(door.at, center, true, route)).toBe(
+        true,
+      );
+    },
+  );
 
   it.each([
     ["A1", ["motorbike", "ebike"], "Cửa Hàng Xe Chú Bảy"],
@@ -137,11 +161,34 @@ describe("config trung tâm sát hạch", () => {
   it("đọc lại khóa courses đã publish với tọa độ phố", () => {
     const { shipper } = DEFAULT_GAMEPLAY_CONFIG;
     const course = shipper.drivingExam.courses.A1;
+    const old = {
+      checkpoints: [
+        [22, 16],
+        [20, 11],
+        [15, 9],
+        [10, 11],
+        [8, 16],
+        [10, 21],
+        [15, 23],
+        [20, 21],
+        [22, 16],
+        [24, 11],
+        [29, 9],
+        [34, 11],
+        [36, 16],
+        [34, 21],
+        [29, 23],
+        [24, 21],
+        [22, 16],
+      ].map(([x, y]) => ({ x: x!, y: y! })),
+      checkpointRadiusM: 1.65,
+      laneRadiusM: 2.15,
+    };
     const legacy = {
-      ...course,
-      checkpoints: course.checkpoints.map(({ x, y }) => ({
-        x: x + 265 - 8,
-        y: y + 116 - 32,
+      ...old,
+      checkpoints: old.checkpoints.map(({ x, y }) => ({
+        x: x + 257,
+        y: y + 84,
       })),
     };
     const parsed = ShipperSchema.parse({
@@ -154,10 +201,49 @@ describe("config trung tâm sát hạch", () => {
     const snapshot = { questions, passScore, retryCooldown, practicalSeconds };
     expect(
       DrivingExamSnapshotSchema.parse({ ...snapshot, course: legacy }).course,
-    ).toEqual(course);
+    ).toEqual(old);
     expect(
       DrivingExamSnapshotSchema.parse({ ...snapshot, course }).course,
     ).toEqual(course);
+  });
+
+  it("lượt mới nâng sa hình Published mặc định, lượt đã trả phí giữ tuyến cũ", () => {
+    const { shipper } = DEFAULT_GAMEPLAY_CONFIG;
+    const { questions, passScore, retryCooldown, practicalSeconds, courses } =
+      shipper.drivingExam;
+    const oldB = {
+      checkpoints: [
+        [14, 50],
+        [19, 50],
+        [23, 49],
+        [27, 52],
+        [30, 56],
+        [34, 59],
+        [38, 58],
+        [41, 54],
+      ].map(([x, y]) => ({ x: x!, y: y! })),
+      checkpointRadiusM: 1.8,
+      laneRadiusM: 2.8,
+    };
+    const published = (course: typeof oldB) =>
+      ShipperSchema.parse({
+        ...shipper,
+        drivingExam: {
+          ...shipper.drivingExam,
+          courses: { A1: courses.A1, B: course },
+        },
+      }).drivingExam.courses.B;
+    expect(published(oldB)).toEqual(courses.B);
+    const custom = { ...oldB, laneRadiusM: 2.9 };
+    expect(published(custom)).toEqual(custom);
+    const snapshot = {
+      questions,
+      passScore,
+      retryCooldown,
+      practicalSeconds,
+      course: oldB,
+    };
+    expect(DrivingExamSnapshotSchema.parse(snapshot).course).toEqual(oldB);
   });
 
   it.each([
@@ -173,4 +259,104 @@ describe("config trung tâm sát hạch", () => {
       expect(drivingGroundWalkable({ x: 0.5, y: 0.5 }, vehicle)).toBe(false);
     },
   );
+
+  it("đi qua cửa chính, hành lang và cửa sân nhưng không đi xuyên tường sảnh", () => {
+    const { code, arrival } = DRIVING_GROUND;
+    for (let y = arrival.y; y >= DRIVING_LOBBY_EXIT.y; y -= 0.25)
+      expect(interiorWalkable(code, { x: arrival.x, y })).toBe(true);
+    expect(interiorWalkable(code, DRIVING_CHECK_IN)).toBe(true);
+    expect(interiorWalkable(code, DRIVING_STATIONS.A1.theory)).toBe(true);
+    expect(interiorWalkable(code, DRIVING_STATIONS.B.theory)).toBe(true);
+    expect(interiorWalkable(code, { x: 145, y: 122 })).toBe(false);
+  });
+
+  it("sân B mới dùng ngã tư ở giữa và giữ collision sân B trước cho lượt cũ", () => {
+    expect(
+      drivingGroundWalkable({ x: 218, y: 56 }, "car", DRIVING_YARDS.B.code),
+    ).toBe(true);
+    expect(
+      drivingGroundWalkable({ x: 195, y: 35 }, "car", DRIVING_YARDS.B.code),
+    ).toBe(false);
+    expect(
+      drivingGroundWalkable({ x: 195, y: 35 }, "car", DRIVING_FORMER_B.code),
+    ).toBe(true);
+    const parking = DRIVING_STATIONS.B.return;
+    const finish =
+      DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses.B.checkpoints.at(-1)!;
+    expect(DRIVING_B_EXIT_ROAD[0]).toEqual([finish.x, finish.y]);
+    const start =
+      DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses.B.checkpoints[0]!;
+    const beforeStart = DRIVING_B_EXIT_ROAD.at(-2)!;
+    expect(beforeStart[0]).toBeLessThan(start.x);
+    expect(beforeStart[1]).toBeLessThan(start.y);
+    expect(parking.x + parking.r).toBeLessThan(
+      DRIVING_STATIONS.B.pickup.x - DRIVING_STATIONS.B.pickup.r,
+    );
+    for (const [[x, y], [tx, ty]] of DRIVING_B_EXIT_ROAD.slice(1).map(
+      (point, i) => [DRIVING_B_EXIT_ROAD[i]!, point] as const,
+    )) {
+      for (let t = 0; t <= 1; t += 0.05)
+        expect(
+          drivingGroundWalkable(
+            { x: x + (tx - x) * t, y: y + (ty - y) * t },
+            "car",
+            DRIVING_YARDS.B.code,
+          ),
+        ).toBe(true);
+    }
+    expect(interiorWalkable(DRIVING_YARDS.B.code, { x: 184, y: 104.5 })).toBe(
+      true,
+    );
+  });
+
+  it("từ chối tuyến Published có làn chạy qua bồn cây dù các cọc nằm ngoài", () => {
+    const { shipper } = DEFAULT_GAMEPLAY_CONFIG;
+    const parsed = ShipperSchema.safeParse({
+      ...shipper,
+      drivingExam: {
+        ...shipper.drivingExam,
+        courses: {
+          B: {
+            checkpoints: [
+              { x: 182, y: 66 },
+              { x: 208, y: 66 },
+              { x: 210, y: 73 },
+            ],
+            laneRadiusM: 2.8,
+            checkpointRadiusM: 1.6,
+          },
+        },
+      },
+    });
+    expect(parsed.success).toBe(false);
+  });
+});
+
+it("dốc B lên 10% qua 6 m, đỉnh bằng và xuống lại mặt đường trong tổng 15 m", () => {
+  const { x, y, length, climb, grade, halfWidth } = DRIVING_B_RAMP;
+  const foot = x - length / 2;
+  expect(drivingRampHeight(foot, y)).toBe(0);
+  expect(drivingRampHeight(foot + 1, y)).toBeCloseTo(grade);
+  expect(drivingRampHeight(foot + climb, y)).toBeCloseTo(0.6);
+  expect(drivingRampHeight(x, y)).toBeCloseTo(0.6);
+  expect(drivingRampHeight(x + length / 2, y)).toBe(0);
+  expect(drivingRampHeight(x, y + halfWidth + 0.01)).toBe(0);
+});
+
+it("mỗi map chỉ dùng vùng di chuyển của chính nó", () => {
+  const codes = [
+    DRIVING_GROUND.code,
+    DRIVING_YARDS.A1.code,
+    DRIVING_YARDS.B.code,
+  ];
+  const arrivals = [
+    DRIVING_GROUND.arrival,
+    DRIVING_YARDS.A1.spawn,
+    DRIVING_YARDS.B.spawn,
+  ];
+  for (const [roomIndex, code] of codes.entries()) {
+    for (const [spawnIndex, point] of arrivals.entries()) {
+      expect(interiorWalkable(code, point)).toBe(roomIndex === spawnIndex);
+    }
+  }
 });

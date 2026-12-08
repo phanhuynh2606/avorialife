@@ -8,7 +8,7 @@ import {
   type PlayerEmoteEvent,
 } from "@avoria/contracts";
 import { prepareChatMessage, type Position } from "@avoria/domain";
-import { DEFAULT_BANNED_WORDS, UNLOCKABLE_EMOTES, drivingGroundZone } from "@avoria/game-config";
+import { DEFAULT_BANNED_WORDS, UNLOCKABLE_EMOTES, isDrivingInterior, interiorOfZone } from "@avoria/game-config";
 import type { ChatRateLimiter } from "../chat-rate-limiter";
 import type { ChatStore } from "../chat-store";
 
@@ -69,7 +69,7 @@ export function registerChatHandlers<S extends ChatSocket>(socket: S, deps: Chat
         if (!scopeZoneId) {
           return replyError("NOT_IN_ZONE", "Chưa ra phố");
         }
-        if (scopeZoneId === drivingGroundZone(playerId))
+        if (isDrivingInterior(interiorOfZone(scopeZoneId)?.code))
           return replyError("NOT_IN_ZONE", "Ra phố để chat khu vực");
 
         // Chặn flood tầng socket trước khi đụng DB/Redis (không đụng quota accepted)
