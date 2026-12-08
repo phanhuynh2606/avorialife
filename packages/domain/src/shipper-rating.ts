@@ -1,6 +1,8 @@
 import { SHIPPER_DRIVING_FAULT, type ShipperDrivingFault } from "@avoria/contracts";
 import {
+  HANOI_VEHICLE_FOOTPRINTS,
   hanoiSurfaceAt,
+  sweepHanoiVehicle,
   SHIPPER_REVIEW_LINES,
   type ShipperConfig,
   type ShipperReviewKey,
@@ -38,8 +40,29 @@ export function shipperDrivingFaults(
     faults.push(SIDEWALK);
   if (speed > rules.speedLimitMps) faults.push(SPEEDING);
   if (Math.abs(acceleration) > rules.roughMps2) faults.push(ROUGH);
-  if (acceleration < -rules.brakeMps2) faults.push(BRAKE);
+  if (acceleration < -rules.brakeMps2)
+    faults.push(speed < rules.crashStopMps && earlier && blockedAhead(earlier, current) ? CRASH : BRAKE);
   return faults;
+}
+
+// Khoảng dò trước đầu xe: xe đã bị game chặn sát vật cản nên chỉ cần nhích nhẹ là chạm.
+const CRASH_PROBE_M = 0.3;
+
+/** Game chặn xe ngay ở mép vật cản nên server không thấy bước đi xuyên tường; dò thẳng trước đầu xe theo hướng vừa chạy. */
+function blockedAhead(from: ShipperDrivingSample, to: ShipperDrivingSample) {
+  const vehicle = to.vehicle;
+  if (!vehicle || !(vehicle in HANOI_VEHICLE_FOOTPRINTS)) return false;
+  const dx = to.x - from.x,
+    dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (!length) return false;
+  const yaw = Math.atan2(dx, dy);
+  const probe = {
+    x: to.x + (dx / length) * CRASH_PROBE_M,
+    y: to.y + (dy / length) * CRASH_PROBE_M,
+    yaw,
+  };
+  return sweepHanoiVehicle({ x: to.x, y: to.y, yaw }, probe, vehicle as keyof typeof HANOI_VEHICLE_FOOTPRINTS).hit;
 }
 
 function speedBetween(

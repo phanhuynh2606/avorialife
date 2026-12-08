@@ -159,6 +159,8 @@ export const ShipperSchema = z
       sidewalkSpeedMps: z.number().nonnegative().max(10),
       brakeMps2: z.number().positive().max(30),
       roughMps2: z.number().positive().max(30),
+      // Phanh gấp tới dưới mức này mà đầu xe áp vật cản thì tính là đâm, bản Published cũ chưa có trường này.
+      crashStopMps: z.number().nonnegative().max(5).default(0.5),
       collisionCooldownMs: positiveInt.max(10_000),
       starThresholds: z.tuple([ratio, ratio, ratio, ratio]).refine(
         (values) => values.every((value, i) => value > (values[i - 1] ?? 0)),
@@ -170,6 +172,7 @@ export const ShipperSchema = z
       sidewalkSpeedMps: 1.5,
       brakeMps2: 6,
       roughMps2: 5,
+      crashStopMps: 0.5,
       collisionCooldownMs: 1000,
       starThresholds: [0.45, 0.6, 0.75, 0.9],
     }),

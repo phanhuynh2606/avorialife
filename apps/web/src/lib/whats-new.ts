@@ -1,6 +1,13 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.09",
+    date: "09/12/2026",
+    items: [
+      "Crab: lao xe vào tường hoặc mặt tiền nhà giờ được ghi là Va chạm trên biên nhận thay vì Phanh gấp.",
+    ],
+  },
+  {
     version: "2026.12.08",
     date: "08/12/2026",
     items: [

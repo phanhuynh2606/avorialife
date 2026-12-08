@@ -172,3 +172,19 @@ it("config cũ có bộ sao mặc định, đồng thời từ chối tổng tr�
     }).success,
   ).toBe(false);
 });
+
+it("dừng sững áp vật cản tính là va chạm, phanh gấp giữa đường vẫn là phanh", () => {
+  // Vết QA 09/12: xe 5,5 m/s lao vào mặt tiền cạnh Trạm Sạc Hàng Trống rồi đứng yên, biên nhận chỉ ghi phanh gấp.
+  const stopAt = (x: number, y: number) => {
+    const dir = { x: 0.61, y: -0.79 };
+    const sample = (back: number, meters: number, at: number) => ({
+      at, x: x - dir.x * back, y: y - dir.y * back, meters, cityVisit: "city", vehicle: "bicycle",
+    });
+    const ms = SHIPPER_CONFIG.arrivalSampleMs;
+    return shipperDrivingFaults([sample(0, 2.77, 2 * ms), sample(0.02, 2.75, ms), sample(2.77, 0, 0)], SHIPPER_CONFIG);
+  };
+  expect(stopAt(130.7, 637.18)).toContain(SHIPPER_DRIVING_FAULT.CRASH);
+  expect(stopAt(130.7, 637.18)).not.toContain(SHIPPER_DRIVING_FAULT.BRAKE);
+  expect(stopAt(122.2, 647.37)).toContain(SHIPPER_DRIVING_FAULT.BRAKE);
+  expect(stopAt(122.2, 647.37)).not.toContain(SHIPPER_DRIVING_FAULT.CRASH);
+});
