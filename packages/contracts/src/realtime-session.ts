@@ -6,6 +6,11 @@ export const REALTIME_PROTOCOL_VERSION = 1;
 export const RealtimeEvents = {
   SHIPPER_OFFER: "shipper:offer",
   SHIPPER_SHIFT_END: "shipper:shift:end",
+  RIDE_QUOTE: "ride:quote",
+  RIDE_BOOK: "ride:book",
+  RIDE_CANCEL: "ride:cancel",
+  RIDE_STATE: "ride:state",
+  RIDE_DRIVER: "ride:driver",
   SESSION_PING: "session:ping",
   ZONE_JOIN: "zone:join",
   ZONE_LEAVE: "zone:leave",

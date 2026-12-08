@@ -101,6 +101,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
   const seventhPlotCost = calculatePlotUnlockCost(6, care.plotExpand);
   const ticket = minigame.economy.ticket;
   const exam = shipper.drivingExam ?? SHIPPER_CONFIG.drivingExam;
+  const ride = shipper.npcRide;
   const cropRows = Object.values(config.crops).map((crop) => [
     crop.name,
     crop.season ? SEASON_NAMES[crop.season] : "Quanh năm",
@@ -413,6 +414,17 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           "Nắng gắt · Khô đất sớm / hệ số chậm",
           `${percent.format(weather.heatwave.dryAfterFraction)} tiến độ · ×${weather.heatwave.dryMultiplier}`,
         ],
+      ],
+    },
+    {
+      id: "goi-xe-crab",
+      label: "Gọi xe Crab",
+      columns: ["Hạng mục", "Thông số"],
+      rows: [
+        ["Cước đi xe", `${number.format(ride.openingXu)} Xu + ${number.format(ride.pricePerMeter)} Xu/m theo tuyến · tối thiểu ${number.format(ride.minimumXu)} Xu`],
+        ["Tới nơi ngay", `×${number.format(ride.instantMultiplier)} cước · luôn tính phí`],
+        ["Chuyến miễn phí", `${ride.freeTripsPerDay} lượt/ngày dưới cấp ${ride.freeBelowLevel} · làm mới lúc 00:00 giờ Việt Nam`],
+        ["Hủy chuyến", `Hoàn toàn bộ trước khi đón. Sau khi đón tính theo quãng đã đi. Chờ ${duration(ride.rideCancelCooldownSeconds)} để đặt lại.`],
       ],
     },
     {

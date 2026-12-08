@@ -130,6 +130,7 @@ model Player {
   shipperOrders      ShipperOrder[]
   shipperRegulars    ShipperRegular[]
   shipperShifts      ShipperShift[]
+  npcRides           NpcRide[]
   drivingExamAttempts DrivingExamAttempt[]
   minigameMatches    MinigameMatchPlayer[]
   trees              TreeSlot[]
@@ -292,6 +293,8 @@ enum LedgerReason {
   SHIPPER_COMPENSATION
   SHIPPER_PLATFORM_FEE
   SHIPPER_REGISTRATION
+  NPC_RIDE_FARE
+  NPC_RIDE_REFUND
   DRIVING_EXAM_FEE
   GUILD_CREATE
   GUILD_DONATE
@@ -337,6 +340,23 @@ model LedgerEntry {
 
   @@index([transactionId])
   @@map("ledger_entries")
+}
+
+model NpcRide {
+  id          String    @id
+  playerId    String    @map("player_id")
+  player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  free        Boolean
+  chargedXu   Int       @map("charged_xu")
+  refundedXu  Int       @default(0) @map("refunded_xu")
+  startedAt   DateTime  @map("started_at")
+  expiresAt   DateTime  @map("expires_at")
+  endedAt     DateTime? @map("ended_at")
+  cooldownAt  DateTime? @map("cooldown_at")
+
+  @@index([playerId, startedAt])
+  @@index([playerId, cooldownAt])
+  @@map("npc_rides")
 }
 
 // RANGE partitions and event-name constraint are maintained by migration M23.

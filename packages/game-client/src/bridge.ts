@@ -1,7 +1,7 @@
 import type { BarnType, DrivingCourse, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
-import type { CharacterLook, MovementCorrectionEvent, RealtimeMarriage, TableSummary } from "@avoria/contracts";
+import type { CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary } from "@avoria/contracts";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
@@ -123,6 +123,8 @@ export type GameCommand =
   // Ngoài phố (toạ độ bản đồ world.ts, mét): server chỉnh lại vị trí (movement:correction / đổi zone)
   | { type: "citySync"; x: number; y: number; vehicleYaw?: number; riding?: boolean }
   | ({ type: "cityCorrection" } & MovementCorrectionEvent)
+  | { type: "npcRide"; ride: RideState | null }
+  | { type: "npcRideDriver"; driver: RideDriver }
   // Người chơi khác trong zone: snapshot thay cả danh sách, spawn/moved/despawn cập nhật từng người
   | { type: "remotes"; players: RemotePlayerView[]; selfMarriage?: RealtimeMarriage }
   | { type: "remoteMoved"; player: RemotePlayerView }
@@ -152,6 +154,7 @@ export type GameCommand =
 
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
 export interface RemotePlayerView {
+  npcRideYaw?: number;
   shipperOnDuty?: boolean;
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;
@@ -274,6 +277,7 @@ export function createGameBridge() {
         cmd.type === "highlight" ||
         cmd.type === "setNavRoute" ||
         cmd.type === "shipperPassenger" ||
+        cmd.type === "npcRide" ||
         cmd.type === "shipperDuty" ||
         cmd.type === "shipperSpeed" ||
         cmd.type === "shipperPractice" ||

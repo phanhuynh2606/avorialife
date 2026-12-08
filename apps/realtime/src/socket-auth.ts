@@ -18,6 +18,7 @@ export interface WalkingPet {
 }
 
 export interface SocketData {
+  npcRideYaw?: number;
   walkingPet?: WalkingPet | null;
   petLoadVersion?: number;
   accountId: string;

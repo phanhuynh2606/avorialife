@@ -154,6 +154,9 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 ### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
 
 - `zone/resume.ts` giữ vùng và vị trí ngắn hạn cho tab nối lại cùng phiên. Checkpoint PostgreSQL dùng cho lần vào phố mới.
+- `zone/movement.ts` kiểm di chuyển từ client. `zone/area-of-interest.ts` cập nhật vị trí và nhóm quan sát cho cả di chuyển thường lẫn chuyến Crab do server điều khiển.
+- `shipper/ride-gateway.ts` báo giá theo router, chạy xe NPC và chốt chuyến. `packages/domain/src/npc-ride.ts` tính cước và vị trí theo tuyến. `packages/database/src/npc-ride.ts` khóa Player khi đặt hoặc hoàn cước và đếm chuyến miễn phí theo ngày Việt Nam.
+- Triển khai migration `20261208200000_npc_rides` trước API và realtime. Migration chỉ thêm bảng, chỉ mục và mã ledger. Nếu cần quay lại bản ứng dụng trước, giữ nguyên bảng và ledger. Realtime hoàn toàn bộ cước chuyến treo khi hết hạn nếu tiến độ trong bộ nhớ bị mất.
 
 `socket-auth.ts` xác thực JWT và mã phiên từ Redis khi handshake. `server.ts` đối chiếu mã phiên định kỳ để thu hồi cả socket đang mở.
 `server.ts` nối các phần; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `interior/gateway.ts` (vào/ra/đổi tầng trong nhà: vùng riêng `in:<mã>` hoặc `in:<mã>#n` cho tầng n, `pickRoom` chọn tầng; presence vẫn ghi ở cửa ngoài phố); `minigame/` (`hub.ts` vòng đời bàn/lượt/bot, bàn gắn bàn 3D theo `spot`; `open-xu-match.ts` mở ván Xu; `table.ts` kiểu bàn/ghế, `HubError`, hàm thuần; `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
@@ -196,6 +199,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `lib/whats-new.ts` chứa nhật ký cập nhật dùng chung cho trang chủ và mục Có gì mới trong Cài đặt.
 - Ảnh bìa và minh họa trang chủ nằm tại `public/images/landing/avoria-*.webp`. Thư viện ảnh gameplay dùng các ảnh chụp trong cùng thư mục. `HeroWind.tsx` phát lặp `gio-qua-vuon.lottie.json`, có nút phát/dừng và dựa vào cài đặt giảm chuyển động để quyết định có tự phát hay không.
 - `ShipperPanel.tsx` mở từ `PhonePanel`. `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với bảng Shipper và hiển thị chặng ngoài phố.
+- `play/NpcRidePanel.tsx` báo giá và đặt xe trong Crab, cùng trạng thái chuyến trên HUD. `use-city.ts` chuyển vị trí hành khách và tài xế từ realtime đến cảnh phố. `packages/game-client/src/hanoi/NpcRideDrivers.tsx` vẽ tài xế bằng mẫu xe máy của giao thông AI.
 - `play/ShipperEconomy.tsx` hiện biên nhận giao đơn, lịch cước, báo cáo ca, lịch sử gần đây và tải ảnh báo cáo trong app Crab.
 - `components/minigame/MinigameInvite.tsx` hiển thị danh sách trò trên thẻ người chơi và lời mời đến trên HUD. `apps/realtime/src/minigame/invites.ts` kiểm tra vị trí, chặn và giới hạn lời mời; `create-table.ts` dùng chung luật tạo bàn cho sảnh và lời mời.
 - `use-driving-exam.ts` đồng bộ lượt thi với `DrivingExam.tsx` và gửi sa hình tới `game-client/src/interior/DrivingCourseMarks.tsx` qua bridge. `DrivingGround.tsx` chỉ dựng nền, cổng và sa hình; realtime giới hạn mẫu thi trong vùng riêng của người chơi.

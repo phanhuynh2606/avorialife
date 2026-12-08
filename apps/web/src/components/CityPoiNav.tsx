@@ -18,6 +18,7 @@ import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 import { CityMinimap } from "./CityMinimap";
 import { CityMapControls } from "./CityMapControls";
 import { showCityPinOnce, useCityDiscovery, useCityPin } from "../lib/city-pin";
+import { RIDE_DESTINATION, type RideDestination } from "@avoria/contracts";
 import { jobPinStatus } from "../lib/city-discovery";
 import { useJobPins } from "../hooks/use-job-pins";
 
@@ -90,6 +91,7 @@ export function CityPoiNav({
   initialPos = SPAWN_POINT,
   mapOpen,
   onMapOpenChange,
+  onRideDestination,
   targetCode: controlledTarget,
   onTargetCodeChange,
   onReturnFarm,
@@ -104,6 +106,7 @@ export function CityPoiNav({
   initialPos?: { x: number; y: number };
   mapOpen: boolean;
   onMapOpenChange: (open: boolean) => void;
+  onRideDestination?: (destination: RideDestination) => void;
   targetCode?: string | null;
   onTargetCodeChange?: (code: string | null) => void;
   onReturnFarm: () => void;
@@ -643,7 +646,12 @@ export function CityPoiNav({
                       setZoom((z) => Math.max(z * 2.2, 4));
                       setPan(at);
                     }}
-                    onPickPoi={pickPoi}
+                    onPickPoi={onRideDestination ? (poi) => {
+                      if (!dragRef.current?.moved) onRideDestination({ kind: RIDE_DESTINATION.POI, code: poi.code });
+                    } : pickPoi}
+                    onPickPoint={onRideDestination && ((point) => {
+                      if (!dragRef.current?.moved) onRideDestination({ kind: RIDE_DESTINATION.PIN, ...point });
+                    })}
                   />
                 </div>
                 <ul className="cm-legend" aria-label="Chú thích màu địa điểm">

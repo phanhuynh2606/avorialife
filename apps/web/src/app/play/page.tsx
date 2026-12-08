@@ -11,6 +11,9 @@ import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
 import { DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
+import { PHONE_APP } from "../../components/PhonePanel";
+import { NpcRideStatus } from "../../components/play/NpcRidePanel";
+import type { RideDestination } from "@avoria/contracts";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { DecorBar } from "../../components/DecorBar";
 import { JobLeaveDialog, JobTracker } from "../../components/JobPanel";
@@ -104,6 +107,9 @@ export default function PlayPage() {
   const [sceneLoading, setSceneLoading] = useState<{ label?: string; description?: string; progress?: number } | null>(null);
   const initialSettings = useMemo(loadSettings, []);
   const [phoneOpen, setPhoneOpen] = useState(false);
+  const [rideMapOpen, setRideMapOpen] = useState(false);
+  const [openCrab, setOpenCrab] = useState(false);
+  const [rideDestination, setRideDestination] = useState<RideDestination | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<string | null>(null);
   const [vetOpen, setVetOpen] = useState<"clinic" | "farm" | null>(null);
@@ -199,12 +205,12 @@ export default function PlayPage() {
     setInventory(false); setInitialSale(undefined); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
-    setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
+    setPhoneOpen(false); setMapOpen(false); setRideMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const {
     minigameInvite,
-    place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
+    place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, npcRide, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, pendingCityExit, cancelCityExit, sendMove, sendChat,
   } = useCity({
     bridge, profile, guest, serverInCityRef, closeModals,
@@ -219,6 +225,7 @@ export default function PlayPage() {
       if (t) { setPlayerCard(null); setMgGame(undefined); setMgVenue(t.venue); }
     },
     onJobFinished: () => void load(),
+    onRideBalance: () => void load(),
   });
   const visitFarm = (visit: VisitFarmData) => {
     if (place === "farm") enterVisit(visit);
@@ -711,7 +718,7 @@ export default function PlayPage() {
           }}
           onKitchen={() => { closeModals(); setKitchenOpen(true); }}
           onMarket={() => { closeModals(); setMarketOpen(true); }}
-          onPhone={() => { closeModals(); setPhoneOpen(true); }}
+          onPhone={() => { closeModals(); setOpenCrab(false); setPhoneOpen(true); }}
           phoneBadge={phoneBadge}
           onLogout={async () => {
             await logout();
@@ -741,7 +748,19 @@ export default function PlayPage() {
           level={profile?.level}
           initialPos={citySpawn}
           mapOpen={mapOpen}
-          onMapOpenChange={setMapOpen}
+          onMapOpenChange={(open) => {
+            setMapOpen(open);
+            if (rideMapOpen && !open) {
+              setRideMapOpen(false);
+              setPhoneOpen(true);
+            }
+          }}
+          onRideDestination={rideMapOpen ? (destination) => {
+            setRideDestination(destination);
+            setRideMapOpen(false);
+            setMapOpen(false);
+            setPhoneOpen(true);
+          } : undefined}
           targetCode={navTarget}
           onTargetCodeChange={setNavTarget}
           onReturnFarm={leaveCity}
@@ -759,7 +778,10 @@ export default function PlayPage() {
                 onEnter={() => enterInterior(DRIVING_GROUND.code)} onAbandon={abandonDrivingExam} />
             </div>
           )}
-          {!interior && (
+          {npcRide && <div className={drivingExamStyles.cityStatus}>
+            <NpcRideStatus key={npcRide.id} ride={npcRide} client={realtimeRef.current} />
+          </div>}
+          {!interior && !npcRide && (
             <div className={drivingExamStyles.cityStatus}>
               <ShipperHud
                 bridge={bridge}
@@ -907,7 +929,25 @@ export default function PlayPage() {
           level={level ?? 1} outside={place === "city" && !interior} onPetsLoaded={setPets} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {phoneOpen && createPortal(
         <PlayPhone
+          initialApp={openCrab ? PHONE_APP.CRAB : undefined}
           onClose={() => setPhoneOpen(false)}
+          ride={{
+            client: cityReconnecting ? null : realtimeRef.current,
+            ride: npcRide,
+            mapDestination: rideDestination,
+            blocked: !outdoors ? "Chỉ gọi xe khi đang ngoài phố."
+              : riding ? "Hãy xuống xe trước khi gọi Crab."
+              : shipper.board?.active || drivingExam.active ? "Hãy kết thúc đơn Crab hoặc bài thi trước khi gọi xe."
+              : undefined,
+            onPickMap: () => {
+              setOpenCrab(true);
+              setPhoneOpen(false);
+              setRideMapOpen(true);
+              setMapOpen(true);
+              setToast("Chọn điểm đến trên bản đồ.");
+            },
+            onBooked: () => setPhoneOpen(false),
+          }}
           onEventsChanged={onPhoneChanged}
           onGuildChanged={onPhoneChanged}
           crabBadge={phoneBadge}

@@ -24,7 +24,7 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
   characters: "Nhân vật và trang phục",
   minigame: "Trò chơi",
   events: "Sự kiện",
-  shipper: "Giao hàng Shipper",
+  shipper: "Giao hàng và gọi xe Crab",
   jobs: "Việc làm thêm ngoài phố",
   fishing: "Câu cá",
   weather: "Thời tiết và mùa vụ",

@@ -22,6 +22,12 @@ import {
   type PlayerEmoteEvent,
   type PlayerMovedEvent,
   type RealtimePlayerState,
+  type RideDestination,
+  type RideDriver,
+  type RideMode,
+  type RideQuote,
+  type RideReply,
+  type RideState,
   type TableView,
   type VehicleFuelEvent,
   type ZoneJoinIntent,
@@ -55,6 +61,8 @@ export interface RealtimeHandlers {
   onMinigameInvite?: (invite: MinigameInvite | null) => void;
   onShipperShiftEnd?: () => void;
   onShipperOffer?: (offer: ShipperOfferEvent) => void;
+  onRide?: (ride: RideState) => void;
+  onRideDriver?: (driver: RideDriver) => void;
   onJobState?: (e: JobStateEvent) => void;
   onReplaced: (msg: string) => void;
   onReconnecting: (on: boolean) => void;
@@ -225,6 +233,8 @@ export function createRealtimeClient(
     if (invite.success) handlers.onMinigameInvite?.(invite.data);
   });
   socket.on(RealtimeEvents.SHIPPER_SHIFT_END, () => handlers.onShipperShiftEnd?.());
+  socket.on(RealtimeEvents.RIDE_STATE, (ride: RideState) => handlers.onRide?.(ride));
+  socket.on(RealtimeEvents.RIDE_DRIVER, (driver: RideDriver) => handlers.onRideDriver?.(driver));
   socket.on(RealtimeEvents.SHIPPER_OFFER, (raw: unknown) => {
     const offer = ShipperOfferEventSchema.safeParse(raw);
     if (offer.success) handlers.onShipperOffer?.(offer.data);
@@ -255,7 +265,18 @@ export function createRealtimeClient(
     else handlers.onError(ev.error, false);
   });
 
+  function rideRequest<T>(event: string, data: unknown): Promise<RideReply<T>> {
+    if (!socket.connected || awaitingSnapshot) return Promise.resolve({ ok: false, error: "Chưa kết nối khu phố." });
+    return new Promise((resolve) => {
+      socket.timeout(CHAT_ACK_TIMEOUT_MS).emit(event, data, (error: Error | null, reply: RideReply<T>) =>
+        resolve(error ? { ok: false, error: "Crab chưa phản hồi. Hãy thử lại." } : reply));
+    });
+  }
+
   return {
+    rideQuote: (destination: RideDestination) => rideRequest<RideQuote>(RealtimeEvents.RIDE_QUOTE, destination),
+    rideBook: (quoteId: string, mode: RideMode) => rideRequest<void>(RealtimeEvents.RIDE_BOOK, { quoteId, mode }),
+    rideCancel: (id: string) => rideRequest<void>(RealtimeEvents.RIDE_CANCEL, id),
     joinZone: () => {
       wantJoin = true;
       retried = false;

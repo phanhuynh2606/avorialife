@@ -101,6 +101,7 @@ interface PhonePosition {
 }
 
 interface PhonePanelProps {
+  initialApp?: PhoneApp;
   onClose: () => void;
   onExpandMap: () => void;
   crabBadge?: boolean;
@@ -122,6 +123,7 @@ interface PhonePanelProps {
 }
 
 export function PhonePanel({
+  initialApp,
   onClose,
   onExpandMap,
   crabBadge,
@@ -138,7 +140,7 @@ export function PhonePanel({
   daily,
   apps,
 }: PhonePanelProps) {
-  const [screen, setScreen] = useState<PhoneApp | null>(null);
+  const [screen, setScreen] = useState<PhoneApp | null>(initialApp ?? null);
   const [mapMode, setMapMode] = useState<"near" | "all">("near");
   const [jobsOnly, setJobsOnly] = useState(false);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);

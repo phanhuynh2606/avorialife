@@ -1,18 +1,16 @@
+import { registerRideHandlers, type RideRuntime } from "./shipper/ride-gateway";
 import { startShipperRuntime, type ShipperRuntime } from "./shipper/runtime";
 import { randomInt, randomUUID } from "node:crypto";
 import type { BotRunner } from "./minigame/bot-worker";
 import type http from "node:http";
 import { Server } from "socket.io";
 import {
-  PlayerMoveIntentSchema,
   PET_REACTION_EVENT,
   type PetReactionEvent,
   REALTIME_PROTOCOL_VERSION,
   RealtimeEvents,
   ZoneJoinIntentSchema,
   type CommandErrorEvent,
-  type MovementCorrectionEvent,
-  MOVEMENT_CORRECTION_REASON,
   type PlayerDespawnEvent,
   type PlayerMovedEvent,
   type PlayerMarriageEvent,
@@ -23,11 +21,6 @@ import {
   type ZoneSnapshotEvent,
 } from "@avoria/contracts";
 import {
-  validatePlayerMovement,
-  type Position,
-} from "@avoria/domain";
-import {
-  FUEL_CONFIG,
   FUEL_STATIONS,
   LICENSE_CENTER_POI,
   drivingGroundZone,
@@ -35,21 +28,12 @@ import {
   applyVehiclesConfig,
   SPAWN_POINT,
   interiorOfZone,
-  interiorWalkable,
   VEHICLES,
-  WORLD_CONFIG,
-  ZONES,
   POIS,
   PARK_POI_CODE,
   isNearPoi,
-  isPathWalkable,
-  isCityVaultLanding,
-  RIDE_HANDLING,
   SHIPPER_PRACTICE_PARK,
-  sweepHanoiVehicle,
-  vehicleYawDelta,
   isWalkable,
-  vehicleSpeed,
   zoneAt,
   type VehicleCode,
   type VehicleDef,
@@ -67,6 +51,8 @@ import type { JobStore } from "./jobs/store";
 import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
 import { authenticateSocket, isCurrentSession, type GameSocket, type SocketData, type WalkingPet } from "./socket-auth";
 import { createVehicleRuntime, type VehicleStore } from "./vehicles/runtime";
+import { registerMovement } from "./zone/movement";
+import { cellOf, cellRoom, createPositionPublisher, nearbyRooms } from "./zone/area-of-interest";
 import { canResumeZone, createZoneResume } from "./zone/resume";
 
 export const PRESENCE_TTL_SECONDS = 60;
@@ -75,7 +61,6 @@ const PRESENCE_REFRESH_MS = 20_000;
 const PET_PRESENCE_REFRESH_MS = 1000;
 const BAN_RECONCILE_MS = 5_000;
 // Trần quỹ thời gian di chuyển: đủ nuốt mạng giật ~3 gói, không đủ để tích dồn rồi dịch chuyển xa
-const MOVE_CREDIT_MAX_S = 0.5;
 const presencePoiCodes = (vehicles: Record<VehicleCode, VehicleDef>) => [...new Set([
   PARK_POI_CODE, LICENSE_CENTER_POI.code, ...Object.keys(FUEL_STATIONS), ...Object.values(vehicles).map((vehicle) => vehicle.soldAt),
 ])];
@@ -102,37 +87,6 @@ export interface CheckpointStore {
 
 export const presenceKey = (playerId: string) => `presence:${playerId}`;
 
-const cellOf = (p: Position) => [
-  Math.floor(p.x / WORLD_CONFIG.aoiCellSize),
-  Math.floor(p.y / WORLD_CONFIG.aoiCellSize),
-];
-// Ô AOI ngoài phố dùng chung mọi zone để hai người đứng hai bên ranh zone vẫn thấy nhau; phòng trong nhà giữ ô riêng
-const cellRoom = (zoneId: string, cx: number, cy: number) =>
-  `${zoneId.startsWith("in:") ? zoneId : "city"}:${cx}:${cy}`;
-// AOI: ô mình đứng + 8 ô quanh (32 m mỗi ô)
-const nearbyRooms = (zoneId: string, p: Position) => {
-  const [cx, cy] = cellOf(p);
-  const rooms: string[] = [];
-  for (let dx = -1; dx <= 1; dx++)
-    for (let dy = -1; dy <= 1; dy++)
-      rooms.push(cellRoom(zoneId, cx! + dx, cy! + dy));
-  return rooms;
-};
-
-/** Đã vượt ranh giới zone hiện tại đủ xa chưa; trả zone mới hoặc null. */
-function crossedInto(current: ZoneId, p: Position): ZoneId | null {
-  const next = zoneAt(p);
-  if (!next || next === current) return null;
-  const b = ZONES[current].bounds;
-  const m = WORLD_CONFIG.zoneSwitchMargin;
-  const out =
-    p.x < b.x - m ||
-    p.x >= b.x + b.w + m ||
-    p.y < b.y - m ||
-    p.y >= b.y + b.h + m;
-  return out ? next : null;
-}
-
 export function createRealtimeServer(
   server: http.Server,
   opts: {
@@ -140,6 +94,7 @@ export function createRealtimeServer(
     origins: string[];
     presence: PresenceStore;
     shipper?: ShipperRuntime;
+    npcRide?: RideRuntime;
     recordEventVisit?(playerId: string, poiCode: string, now: Date): Promise<void>;
     checkpoints: CheckpointStore;
     chat: ChatStore;
@@ -353,6 +308,7 @@ export function createRealtimeServer(
     x: d.pos?.x ?? null,
     y: d.pos?.y ?? null,
     riding: !!d.riding,
+    npcRideYaw: d.npcRideYaw,
     shipperOnDuty: !!d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit,
     shipperCareerTier: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
       ? shipperDuty.get(d.playerId)?.tier ?? 0 : 0,
@@ -473,11 +429,11 @@ export function createRealtimeServer(
     return true;
   };
 
-  const leaveZone = (socket: GameSocket) => {
+  const leaveZone = (socket: GameSocket, previous = socket.data.pos) => {
     const zoneId = socket.data.zoneId;
     if (!zoneId) return;
-    const target = socket.data.pos
-      ? nearbyRooms(zoneId, socket.data.pos)
+    const target = previous
+      ? nearbyRooms(zoneId, previous)
       : zoneId;
     socket.leave(zoneId);
     if (socket.data.cell) socket.leave(socket.data.cell);
@@ -564,6 +520,7 @@ export function createRealtimeServer(
 
     // Ra phố: đứng lại chỗ cũ nếu checkpoint còn hợp lệ, không thì đứng trước Cổng Xóm Vườn
     socket.on(RealtimeEvents.ZONE_JOIN, async (data: unknown) => {
+      if (npcRide?.busy()) return;
       const join = ZoneJoinIntentSchema.safeParse(data);
       if (!join.success)
         return fail(
@@ -659,8 +616,42 @@ export function createRealtimeServer(
       }
     });
 
-    let latestMove = Promise.resolve();
+    const publishPosition = createPositionPublisher(socket, {
+      stateOf, setCell, leaveZone, enterZone, isCurrent, writePresence, saveCheckpoint,
+      trackedPoiCodes: () => trackedPoiCodes,
+      petRefreshMs: PET_PRESENCE_REFRESH_MS, refreshMs: PRESENCE_REFRESH_MS,
+    });
+    let rideMovement = Promise.resolve();
+    const npcRide = opts.npcRide && registerRideHandlers(socket, opts.npcRide, {
+      travel: (pose, passenger) => rideMovement = rideMovement.catch(() => {}).then(async () => {
+        const d = socket.data;
+        d.npcRideYaw = passenger ? pose.yaw : undefined;
+        if (!d.pos || !d.zoneId || !socket.connected) return;
+        const prev = d.pos;
+        d.pos = { x: pose.x, y: pose.y };
+        d.lastMoveAt = Date.now();
+        d.moveCredit = 0;
+        await publishPosition(prev, d.pos, d.lastMoveAt, d.lifecycle);
+        if (!passenger && socket.connected) saveCheckpoint(d);
+      }),
+      driver: (previous, event) => {
+        const rooms = event.pose ? nearbyRooms("city", event.pose) : [];
+        const left = previous ? nearbyRooms("city", previous).filter((room) => !rooms.includes(room)) : [];
+        if (left.length) socket.to(left).emit(RealtimeEvents.RIDE_DRIVER, { id: event.id, pose: null });
+        if (rooms.length) socket.to(rooms).volatile.emit(RealtimeEvents.RIDE_DRIVER, event);
+        socket.emit(RealtimeEvents.RIDE_DRIVER, event);
+      },
+    });
+    const waitForMovement = registerMovement(socket, {
+      banReconcileMs, shipper: opts.shipper,
+      moderation: (id) => opts.chat.getModerationState(id),
+      blocked: () => !!npcRide?.busy(),
+      fail, kickIfBanned, isCurrent, loadVehicle, flushFuel, checkEventVisit, writePresence,
+      onMove: () => jobs?.onMove(),
+      publishPosition,
+    });
     registerInteriorHandlers(socket, {
+      blocked: () => !!npcRide?.busy(),
       leaveZone: (s, keepVisit) => {
         leaveZone(s);
         if (!keepVisit) s.data.cityVisit = undefined;
@@ -669,7 +660,7 @@ export function createRealtimeServer(
       enterZone,
       fail,
       examEntry: async (s) => {
-        await latestMove;
+        await waitForMovement();
         const d = s.data;
         const vehicle = d.vehicle;
         const license = opts.shipper?.license;
@@ -691,6 +682,8 @@ export function createRealtimeServer(
     // Về nhà (vào cổng): lưu chỗ đứng để lần sau ra phố đứng đúng chỗ
 
     socket.on(RealtimeEvents.ZONE_LEAVE, () => {
+      npcRide?.leave();
+      socket.data.npcRideYaw = undefined;
       socket.data.resumeKey = undefined;
       zoneResume.clear(playerId);
       socket.data.lifecycle++;
@@ -707,182 +700,6 @@ export function createRealtimeServer(
       writePresence(socket.data);
     });
 
-    const movePlayer = async (data: unknown) => {
-      const parse = PlayerMoveIntentSchema.safeParse(data);
-      if (!parse.success)
-        return fail(socket, "BAD_MOVE", "Gói di chuyển không hợp lệ");
-      const d = socket.data;
-      if (!d.zoneId || !d.pos)
-        return fail(socket, "NOT_IN_ZONE", "Chưa ra phố");
-      const { targetX, targetY, sequence } = parse.data;
-      const target = { x: targetX, y: targetY };
-      const lifecycle = d.lifecycle;
-      const checkedAt = Date.now();
-      // Đối chiếu trạng thái BAN từ DB nếu đã quá ngưỡng banReconcileMs (chống sót socket khi mất pub/sub)
-      if (checkedAt - d.modCheckedAt >= banReconcileMs) {
-        let mod;
-        try {
-          mod = await opts.chat.getModerationState(playerId);
-        } catch {
-          return fail(
-            socket,
-            "MODERATION_UNAVAILABLE",
-            "Hệ thống kiểm duyệt đang bận",
-          );
-        }
-        if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
-        d.modCheckedAt = checkedAt;
-        if (!mod || mod.accountStatus !== "ACTIVE") {
-          return kickIfBanned(socket);
-        }
-      }
-      if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
-      if (parse.data.riding && !d.riding && !d.interior) {
-        // Gói lên xe có thể tới trước sự kiện vehicle:changed từ Redis.
-        await loadVehicle(socket, false);
-        if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
-      }
-      // Compute against the latest accepted state AFTER async lookups. Each packet only
-      // spends actual server time since the last accepted move, never a free 50ms slice.
-      const now = Date.now();
-      // Quỹ thời gian: 2 gói đến sát nhau (gửi 150ms/gói nhưng mạng dồn) được dùng phần dư của gói trước,
-      // tính trung bình vẫn không nhanh hơn tốc độ cho phép; trước đây gói dồn bị kéo lùi làm xe khựng
-      const elapsed = Math.min(Math.max((now - d.lastMoveAt) / 1000, 0) + (d.moveCredit ?? 0), 1.5);
-      const distance = Math.hypot(target.x - d.pos.x, target.y - d.pos.y);
-      // Xe đang cắm sạc chưa đi được
-      const inside = d.interior?.code;
-      const examId = d.interior?.exam?.id;
-      const riding =
-        (!inside || !!examId) && !!parse.data.riding && !!d.vehicle && Date.now() >= d.chargeUntil;
-      // Xe hết xăng chỉ được dắt bộ, nhưng vẫn cho chạy bộ như người đi bộ
-      const pet = inside ? null : d.walkingPet;
-      const walkBonus = pet?.fedUntil && pet.fedUntil.getTime() > now ? pet.walkSpeedBonus : 0;
-      const footSpeed = Math.max(WORLD_CONFIG.runSpeed, WORLD_CONFIG.walkSpeed * (1 + walkBonus));
-      const speed = riding ? Math.min(vehicleSpeed(d.vehicle!, d.fuelM),
-        inside ? Infinity : opts.shipper?.speedLimit?.(d.playerId) ?? Infinity) : footSpeed;
-      const speedOk =
-        distance === 0 ||
-        (elapsed > 0 &&
-          validatePlayerMovement(d.pos, target, elapsed, speed).valid);
-      const vehicleYaw = riding
-        ? parse.data.vehicleYaw ?? (distance > 0 ? Math.atan2(target.x - d.pos.x, target.y - d.pos.y) : (d.vehicleYaw ?? 0))
-        : undefined;
-      const fromYaw = d.riding ? d.vehicleYaw ?? vehicleYaw : vehicleYaw;
-      const turnRate = d.vehicle && VEHICLES[d.vehicle]?.kind === "car"
-        ? RIDE_HANDLING.turnRate.car : RIDE_HANDLING.turnRate.twoWheels;
-      const turnOk = fromYaw === undefined || vehicleYaw === undefined || parse.data.vehicleYaw === undefined ||
-        Math.abs(vehicleYawDelta(fromYaw, vehicleYaw)) <= Math.max(0.1, elapsed * turnRate);
-      const pathOk = speedOk && turnOk && (parse.data.vault
-        ? !inside && !riding && !d.riding && isCityVaultLanding(d.pos, target)
-        : inside
-        ? examId && riding
-          ? drivingGroundWalkable(d.pos, d.vehicle!) && drivingGroundWalkable(target, d.vehicle!)
-          : interiorWalkable(inside, d.pos, 0.3, d.interior!.room) && interiorWalkable(inside, target, 0.3, d.interior!.room)
-        : vehicleYaw !== undefined && fromYaw !== undefined
-          ? !sweepHanoiVehicle({ ...d.pos, yaw: fromYaw }, { ...target, yaw: vehicleYaw }, d.vehicle!).hit
-          : isPathWalkable(d.pos, target));
-      if (!pathOk) {
-        if (!inside && speedOk && turnOk && riding && !parse.data.vault && d.cityVisit) {
-          void opts.shipper?.collided(d.playerId, now)
-            .catch((error) => console.error("[Realtime] Không ghi được va chạm Shipper:", error));
-        }
-        socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, {
-          x: d.pos.x,
-          y: d.pos.y,
-          sequence,
-          reason: !speedOk ? MOVEMENT_CORRECTION_REASON.SPEED
-            : !turnOk ? MOVEMENT_CORRECTION_REASON.TURN : MOVEMENT_CORRECTION_REASON.COLLISION,
-          ...(parse.data.vehicleYaw !== undefined ? { riding: !!d.riding, vehicleYaw: d.vehicleYaw } : {}),
-        } satisfies MovementCorrectionEvent);
-        return;
-      }
-      const prevPos = d.pos;
-      d.pos = target;
-      checkEventVisit(d, now);
-      d.lastMoveAt = now;
-      d.moveCredit = Math.min(Math.max(elapsed - distance / (speed * 1.1), 0), MOVE_CREDIT_MAX_S);
-      if (!inside) {
-        d.shipperMeters = (d.shipperMeters ?? 0) + distance;
-        if (distance > 0 && d.cityVisit) {
-          void opts.shipper?.moved(d.playerId, {
-            ...target, at: now, meters: d.shipperMeters, cityVisit: d.cityVisit,
-          }).catch((error) => console.error("[Realtime] Không ghi được chuyển động ngoài phố:", error));
-        }
-      } else if (examId && d.cityVisit && (distance > 0 || d.riding !== riding)) {
-        opts.shipper?.license?.moved(d.playerId, { ...target, at: now, meters: 0, cityVisit: d.cityVisit, attemptId: examId }, riding ? d.vehicle ?? null : null);
-      }
-      d.vehicleYaw = vehicleYaw;
-      if (d.riding !== riding) {
-        d.riding = riding;
-        await writePresence(d);
-        if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
-      }
-      jobs?.onMove();
-      if (riding && (VEHICLES[d.vehicle!]?.energy ?? "none") !== "none" && d.fuelM > 0) {
-        const used = Math.min(distance, d.fuelM);
-        d.fuelM -= used;
-        d.fuelUsed += used;
-        if (!d.vehicleLoading && (d.fuelUsed >= FUEL_CONFIG.flushEveryM || d.fuelM <= 0))
-          void flushFuel(socket);
-      }
-
-      const next = inside ? null : crossedInto(d.zoneId as ZoneId, target);
-      if (next) {
-        // Liền mạch: giữ nguyên vị trí, chỉ đổi nhóm người nhận (trễ chuyển zone 0 giây)
-        saveCheckpoint(d);
-        leaveZone(socket);
-        await enterZone(socket, next, lifecycle);
-        return;
-      }
-      if (setCell(socket)) {
-        const oldRooms = nearbyRooms(d.zoneId, prevPos);
-        const newRooms = nearbyRooms(d.zoneId, target);
-        const oldSet = new Set(oldRooms);
-        const newSet = new Set(newRooms);
-        const left = oldRooms.filter((r) => !newSet.has(r));
-        const entered = newRooms.filter((r) => !oldSet.has(r));
-        if (left.length) {
-          socket.to(left).emit(RealtimeEvents.PLAYER_DESPAWN, {
-            playerId: d.playerId,
-          } satisfies PlayerDespawnEvent);
-          const leftSockets = await io.in(left).fetchSockets();
-          if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
-          for (const s of leftSockets)
-            if (s.id !== socket.id)
-              socket.emit(RealtimeEvents.PLAYER_DESPAWN, {
-                playerId: s.data.playerId,
-              } satisfies PlayerDespawnEvent);
-        }
-        if (entered.length) {
-          socket.to(entered).emit(RealtimeEvents.PLAYER_SPAWN, stateOf(d));
-          const enteredSockets = await io.in(entered).fetchSockets();
-          if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
-          for (const s of enteredSockets)
-            if (s.id !== socket.id)
-              socket.emit(RealtimeEvents.PLAYER_SPAWN, stateOf(s.data));
-        }
-      }
-      if (now - d.presenceAt > (d.walkingPet && !inside ? PET_PRESENCE_REFRESH_MS : PRESENCE_REFRESH_MS) ||
-          (!inside && trackedPoiCodes.some(
-            (code) => isNearPoi(prevPos, code) !== isNearPoi(target, code),
-          )))
-        writePresence(d);
-      if (now - d.checkpointAt > WORLD_CONFIG.checkpointIntervalSeconds * 1000)
-        saveCheckpoint(d);
-      socket
-        .to(nearbyRooms(d.zoneId, target))
-        .emit(RealtimeEvents.PLAYER_MOVED, {
-          ...stateOf(d, false),
-          timestamp: now,
-        } satisfies PlayerMovedEvent);
-    };
-    socket.on(RealtimeEvents.PLAYER_MOVE, (data: unknown) => {
-      const lifecycle = socket.data.lifecycle;
-      latestMove = latestMove.then(async () => {
-        if (isCurrent(socket, lifecycle)) await movePlayer(data);
-      }).catch((error) => console.error("[Realtime] Không xác nhận được di chuyển:", error));
-    });
-
     registerChatHandlers(socket, {
       io,
       chat: opts.chat,
@@ -893,6 +710,8 @@ export function createRealtimeServer(
     });
 
     socket.on("disconnect", () => {
+      npcRide?.leave();
+      socket.data.npcRideYaw = undefined;
       jobs?.dispose();
       socket.data.lifecycle++;
       socket.data.joining = false;

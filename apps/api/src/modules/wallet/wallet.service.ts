@@ -52,6 +52,8 @@ const REASON_LABELS: Record<LedgerReason, string> = {
   CLEAN_STREET_REWARD: "Thưởng Phố Sạch",
   EVENT_CONVERT: "Quy đổi vé sự kiện",
   SHIPPER_REWARD: "Cước giao hàng Crab",
+  NPC_RIDE_FARE: "Cước gọi xe Crab",
+  NPC_RIDE_REFUND: "Hoàn cước gọi xe Crab",
   SHIPPER_TIP: "Tiền boa Crab",
   SHIPPER_BONUS: "Tiền thưởng Crab",
   SHIPPER_COMPENSATION: "Bồi hoàn Crab",

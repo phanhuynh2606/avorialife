@@ -15,6 +15,7 @@ export * from "./events";
 export * from "./analytics";
 export * from "./notifications";
 export * from "./shipper";
+export * from "./npc-ride";
 export * from "./driving-exam";
 export * from "./marriage";
 export * from "./guild";
@@ -570,6 +571,7 @@ export * from "./pets";
 
 /** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:moved. */
 export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
+  npcRideYaw?: number;
   shipperOnDuty?: boolean;
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;

@@ -199,6 +199,7 @@ export function CityMap2D({
   pois = CITY_MAP_POIS,
   extraCourts = [],
   onPickPoi,
+  onPickPoint,
   marks: suppliedMarks,
   filter = "all",
   cluster = false,
@@ -224,6 +225,7 @@ export function CityMap2D({
   pois?: readonly PoiDef[];
   extraCourts?: readonly Rect[];
   onPickPoi?: (poi: PoiDef) => void;
+  onPickPoint?: (point: Point) => void;
   marks?: Record<string, string>;
   filter?: MapFilter;
   /** Gộp ghim gần nhau thành vòng có số (bản đồ lớn lúc xem toàn khu) */
@@ -355,6 +357,12 @@ export function CityMap2D({
       preserveAspectRatio="xMidYMid slice"
       className="cm-svg"
       aria-label="Bản đồ Hà Nội 2D"
+      onClick={onPickPoint && ((event) => {
+        const matrix = event.currentTarget.getScreenCTM();
+        if (!matrix) return;
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+        onPickPoint({ x: point.x, y: point.y });
+      })}
     >
       <g
         key={rotation === undefined ? "north-up" : "heading-up"}
