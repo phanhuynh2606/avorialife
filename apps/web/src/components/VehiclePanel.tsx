@@ -6,6 +6,7 @@ import {
   CAR_SHOP_GROUPS,
   vehicleCategoryLabel,
   FUEL_CONFIG,
+  formatDistance,
   FUEL_STATIONS,
   VEHICLES,
   fastChargeCost,
@@ -27,7 +28,6 @@ export interface VehicleState {
 
 const ENERGY_LABEL = { none: "Đạp chân", electric: "Điện", petrol: "Xăng" } as const;
 const vnd = (n: number) => n.toLocaleString("vi-VN");
-const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -103,7 +103,7 @@ export function VehicleShop({
         <b className="vh-name">{v.name}</b>
         <div className="vh-stats">
           <span><VehIcon.speed /> {Math.round(v.speed * 3.6)} km/h</span>
-          <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {v.rangeM ? `${km(v.rangeM)} km` : ENERGY_LABEL[v.energy]}</span>
+          <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {v.rangeM ? formatDistance(v.rangeM) : ENERGY_LABEL[v.energy]}</span>
         </div>
         {owned ? (
           <button type="button" className="vh-btn vh-btn-go" disabled={busy || active || !!selectionBlock} onClick={choose}>
@@ -227,7 +227,7 @@ export function FuelStation({
       ) : (
         <>
           <p>
-            {def.name}: còn {km(active!.fuelM)}/{km(def.rangeM)} km
+            {def.name}: còn {formatDistance(active!.fuelM)} / {formatDistance(def.rangeM)}
           </p>
           <button
             type="button"
@@ -413,7 +413,7 @@ export function VehicleGauge({
 
 
           {def && def.energy !== "none" && (
-            <div className="vhud-energy" title={`${km(active!.fuelM)} km`}>
+            <div className="vhud-energy" title={formatDistance(active!.fuelM)}>
               <div className="vhud-bar">
                 <div
                   className={`vhud-fill ${low ? "low" : def.energy}`}
@@ -423,7 +423,7 @@ export function VehicleGauge({
               <span className={`vhud-energy-txt ${low ? "low" : ""}`}>
                 {charging > 0
                   ? `Sạc ${clock(charging)}`
-                  : `${def.energy === "petrol" ? "Xăng" : "Pin"} ${km(active!.fuelM)} km${low ? " · sắp cạn!" : ""}`}
+                  : `${def.energy === "petrol" ? "Xăng" : "Pin"} ${formatDistance(active!.fuelM)}${low ? " · sắp cạn!" : ""}`}
               </span>
               {charging > 0 && (
                 <FastChargeButton secondsLeft={charging} onToast={onToast} onDone={() => onCharged(active!.kind)} />

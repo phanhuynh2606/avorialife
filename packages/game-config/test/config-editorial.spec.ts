@@ -1,3 +1,4 @@
+import { formatDistance } from "../src/distance-format";
 import { describe, expect, it } from "vitest";
 import {
   CONFIG_DOMAINS,
@@ -148,4 +149,14 @@ describe("Published config presentation", () => {
       expect(notes).toContain("1 → 2");
     }
   });
+});
+
+it.each([
+  [0, "0 m"],
+  [349.7, "350 m"],
+  [999.8, "1000 m"],
+  [1000, "1,0 km"],
+  [1234, "1,2 km"],
+])("định dạng %s mét thành %s", (meters, expected) => {
+  expect(formatDistance(meters)).toBe(expected);
 });

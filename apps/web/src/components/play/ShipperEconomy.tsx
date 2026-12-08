@@ -1,4 +1,5 @@
 import type { ShipperBoard, ShipperShift } from "@avoria/contracts";
+import { formatDistance } from "@avoria/game-config";
 
 const amount = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat("vi-VN", {
@@ -90,7 +91,7 @@ function shiftRows(shift: ShipperShift): [string, string][] {
       ],
       [
         "Quãng đường theo tuyến giao",
-        `${amount.format((shift.distanceM ?? 0) / 1000)} km`,
+        formatDistance(shift.distanceM ?? 0),
       ],
     );
   return rows;

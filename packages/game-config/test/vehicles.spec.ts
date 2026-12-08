@@ -44,9 +44,15 @@ describe("Config xe (16 mẫu, Admin chỉnh số)", () => {
     expect(parseStoredConfigPayload("vehicles", { ...old, fullsize_suv: custom }).fullsize_suv).toEqual(custom);
   });
 
-  it("xe đắt chạy nhanh hơn trong cùng loại; Huyền thoại không bán Kim cương", () => {
-    const cars = Object.values(VEHICLES).filter((v) => v.kind === "car" && v.tier !== "legend").sort((a, b) => a.priceXu - b.priceXu);
-    for (let i = 1; i < cars.length; i++) expect(cars[i]!.speed).toBeGreaterThanOrEqual(cars[i - 1]!.speed);
+  it("xe đắt có tốc độ và tầm theo cùng nguồn năng lượng bằng hoặc cao hơn", () => {
+    const fleet = Object.values(VEHICLES).sort((a, b) => a.priceXu - b.priceXu);
+    expect(fleet.map(v => v.speed)).toEqual([...fleet.map(v => v.speed)].sort((a, b) => a - b));
+    for (const [energy, min, max] of [["electric", 3000, 3500], ["petrol", 5000, 8000]] as const) {
+      const ranges = fleet.filter(v => v.energy === energy).map(v => v.rangeM);
+      expect(ranges).toEqual([...ranges].sort((a, b) => a - b));
+      expect(ranges[0]).toBe(min);
+      expect(ranges.at(-1)).toBe(max);
+    }
     expect(VEHICLES.classic!.priceGems).toBeNull();
   });
 

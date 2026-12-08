@@ -2,14 +2,13 @@
 
 // Bảng Lán Xe tại Nông trại: xem toàn bộ xe đã sở hữu, chọn xe đậu dưới lán và lái ra phố (không sạc miễn phí ở vườn).
 import { useState } from "react";
-import { FUEL_CONFIG, VEHICLES, type VehicleCode, vehicleCategoryLabel } from "@avoria/game-config";
+import { FUEL_CONFIG, formatDistance, VEHICLES, type VehicleCode, vehicleCategoryLabel } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { GamePanel } from "./ui";
 import { GiCar, VehIcon } from "./icons";
 import type { VehicleState } from "./VehiclePanel";
 
-const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function GarageCard({
@@ -47,7 +46,7 @@ function GarageCard({
             ? <><VehIcon.pedal /> Đạp chân</>
             : charging > 0
               ? <><VehIcon.charge /> Sạc {clock(charging)}</>
-              : <>{def.energy === "electric" ? <VehIcon.battery /> : <VehIcon.fuel />} {km(fuelM)}/{km(def.rangeM)} km</>}
+              : <>{def.energy === "electric" ? <VehIcon.battery /> : <VehIcon.fuel />} {formatDistance(fuelM)} / {formatDistance(def.rangeM)}</>}
         </span>
       </div>
       {low && charging <= 0 && <small style={{ color: "#c8342b", fontWeight: 700 }}>Sắp cạn — nạp tại phố</small>}

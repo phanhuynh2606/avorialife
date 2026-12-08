@@ -6,6 +6,7 @@ import {
   SPAWN_POINT,
   ZONES,
   distance,
+  formatDistance,
   findCityNavigationRoute,
   routeLength,
 } from "@avoria/game-config";
@@ -14,12 +15,11 @@ import {
   CityMap2D,
   POI_IMAGES,
   fitWidthZoom,
-  formatKm,
-  formatWalkBikeEta,
 } from "./CityPoiNav";
 import { Icon, VehIcon } from "./icons";
 import { useEscape } from "../hooks/use-escape";
 import { useJobPins } from "../hooks/use-job-pins";
+import { formatWalkBikeEta } from "../lib/city-navigation";
 import { useCityPin } from "../lib/city-pin";
 import { jobPinStatus } from "../lib/city-discovery";
 import { matchesMapFilter } from "./city-map-view";
@@ -216,8 +216,8 @@ export function PhonePanel({
 
   const selectedDist =
     previewRoute.length >= 2
-      ? Math.round(routeLength(previewRoute))
-      : Math.round(distance(pos, selected.at));
+      ? routeLength(previewRoute)
+      : distance(pos, selected.at);
 
   const navigate = (code: string | null) => {
     if (!inCity) return onNotice("Ra ngoài phố để bật chỉ đường.");
@@ -367,7 +367,7 @@ export function PhonePanel({
                         <strong>{selected.name}</strong>
                         <small className="num">
                           {ZONES[selected.zoneId].name} ·{" "}
-                          {formatKm(selectedDist)} (
+                          {formatDistance(selectedDist)} (
                           {formatWalkBikeEta(selectedDist, level)})
                         </small>
                       </div>
@@ -388,7 +388,7 @@ export function PhonePanel({
                     <div className="ph-map-list">
                       {nearbyList.map((p) => {
                         const img = POI_IMAGES[p.code];
-                        const d = Math.round(distance(pos, p.at));
+                        const d = distance(pos, p.at);
                         const active = selected.code === p.code;
                         const job = jobs.find(
                           (entry) => entry.poi.code === p.code,
@@ -412,7 +412,7 @@ export function PhonePanel({
                                 </small>
                               )}
                             </span>
-                            <small className="num">{formatKm(d)}</small>
+                            <small className="num">{formatDistance(d)}</small>
                           </button>
                         );
                       })}

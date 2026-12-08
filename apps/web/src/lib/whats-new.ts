@@ -1,6 +1,13 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.08",
+    date: "08/12/2026",
+    items: [
+      "Bản đồ và Crab hiển thị quãng đường dưới 1 km bằng mét. Xe máy chạy khoảng 40–47 km/h, ô tô khoảng 50–60 km/h và tầm xăng, pin ngắn hơn để vừa với phố Hà Nội.",
+    ],
+  },
+  {
     version: "2026.12.07",
     date: "07/12/2026",
     items: [

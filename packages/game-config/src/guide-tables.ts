@@ -1,3 +1,4 @@
+import { formatDistance } from "./distance-format";
 import { calculatePlotUnlockCost } from "./care";
 import type { ConfigDomain, GameplayConfig } from "./config";
 import { SHIPPER_CLASS, SHIPPER_CONFIG, SHIPPER_KIND, SHIPPER_MISSION_STREAK, shipperUnlockLevel } from "./shipper";
@@ -245,8 +246,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         "Cấp mở",
         "Giá (Xu)",
         "Giá (Kim cương)",
-        "Tốc độ (m/s)",
-        "Quãng đường (m)",
+        "Tốc độ (km/h)",
+        "Tầm khi đầy xăng/pin",
         "Thời gian sạc",
       ],
       rows: Object.values(config.vehicles).map((vehicle) => [
@@ -254,8 +255,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         vehicle.unlockLevel,
         vehicle.priceXu,
         vehicle.priceGems ?? "—",
-        vehicle.speed,
-        vehicle.energy === "none" ? "—" : vehicle.rangeM,
+        Math.round(vehicle.speed * 3.6),
+        vehicle.energy === "none" ? "—" : formatDistance(vehicle.rangeM),
         vehicle.chargeSeconds === undefined
           ? "—"
           : duration(vehicle.chargeSeconds),
