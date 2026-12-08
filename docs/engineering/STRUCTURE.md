@@ -50,6 +50,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
 - `hanoi-vehicle-collision.ts` lưu footprint theo GLB và quét vị trí, góc xoay của xe. `hanoi-walk.ts` truy vấn vật cản, `hanoi-world.ts` cung cấp cùng một hàm kiểm tra cho client và realtime.
 - `planHanoiMapStreets` trong `hanoi-layout.ts` cấp cùng polygon dải phân cách cho renderer và bộ va chạm xe, kể cả các khoảng cắt tại giao lộ.
+- `createHanoiRoadCut` trong `hanoi-street-layout.ts` dùng đa giác lòng đường đã dựng để `road-cut.ts` cắt tam giác nhà, nền, cỏ và sân ngay trong worker hình học phố.
 - `hanoi-house-footprints.ts` cấp ranh tầng trệt lùi vào cho cả mesh và va chạm cửa hàng. `hanoi-station-layout.ts` cấp lối xe vào, dốc nối mặt đường với sân và các khối đặc để dựng cảnh và kiểm tra va chạm tại cây xăng, trạm sạc.
 - `weather.ts`: mốc UTC+7, trọng số khung thời tiết, chu kỳ mùa, hệ số nắng gắt và số liệu bốn giống mùa. `crops.ts` ghép chúng vào danh mục cây dùng chung và giữ thuộc tính `season`.
 - `hanoi-npc-dialogue.ts` giữ lời thoại ngắn và giới hạn hiển thị khi NPC ngoài phố gặp mưa hoặc nghe còi.

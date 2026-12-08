@@ -10,6 +10,9 @@ import { buildMedianShrubs } from "./hanoi-median-shrubs";
 import { frontageGeometry } from "./frontage";
 import { buildLakeShoreDetails } from "./lake";
 import { alleyParapet, buildRoof, roofClutter, rooftop, stripQuad } from "./roofs";
+import { createRoadMeshCut } from "./road-cut";
+
+const GROUND_CELL_SIZE = 32;
 
 /**
  * Mỗi tam giác tường đứng nhận (u dọc cạnh, độ dài cạnh, đỉnh nhà) để shader vẽ cửa sổ căn giữa cạnh;
@@ -234,6 +237,7 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
     else if (!minHeight && !simple) buildings.push(...roofClutter(house, height, wall));
   }
   const streets = planHanoiMapStreets(map);
+  const cutRoad = createRoadMeshCut(streets.roads);
   const flatMesh = (rings: Point[][], height: number) => {
     const vertices: number[] = [];
     for (const ring of rings)
@@ -373,9 +377,14 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
   ])
     surfaceUV(geometry);
   const { west, north, east, south } = map.bounds;
+  const groundWidth = east - west + 80;
+  const groundDepth = south - north + 80;
+  // Chia nền trước khi cắt để mỗi tam giác chỉ xét các đoạn đường gần nó.
   const groundMesh = new THREE.PlaneGeometry(
-    east - west + 80,
-    south - north + 80,
+    groundWidth,
+    groundDepth,
+    Math.ceil(groundWidth / GROUND_CELL_SIZE),
+    Math.ceil(groundDepth / GROUND_CELL_SIZE),
   )
     .rotateX(-Math.PI / 2)
     .translate((west + east) / 2, HANOI_SURFACE.ground, (north + south) / 2);
@@ -406,6 +415,9 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
     }
     buildingMesh.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   }
+  for (const geometry of [groundMesh, buildingMesh, facades.solid, facades.glass, facades.lit, facades.signs]) {
+    if (geometry) cutRoad(geometry);
+  }
   return {
     ground: groundMesh,
     buildings: buildingMesh,
@@ -423,9 +435,9 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
     medianHedges,
     courts: courtsMesh,
     pavedCourts: map.pavedCourts?.length
-      ? new THREE.ShapeGeometry(map.pavedCourts.map((area, id) => polygon({ ...area, id })))
+      ? cutRoad(new THREE.ShapeGeometry(map.pavedCourts.map((area, id) => polygon({ ...area, id })))
         .rotateX(-Math.PI / 2)
-        .translate(0, (HANOI_SURFACE.ground + HANOI_SURFACE.greenery) / 2, 0)
+        .translate(0, (HANOI_SURFACE.ground + HANOI_SURFACE.greenery) / 2, 0))
       : undefined,
     embankment: embankmentMesh,
     frontages: facades.solid,
@@ -437,18 +449,18 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
       map.greenery
         .filter(({ kind }) => kind !== "flowerbed")
         .map((area) =>
-          new THREE.ShapeGeometry(polygon(area))
+          cutRoad(new THREE.ShapeGeometry(polygon(area))
             .rotateX(-Math.PI / 2)
-            .translate(0, HANOI_SURFACE.greenery, 0),
+            .translate(0, HANOI_SURFACE.greenery, 0)),
         ),
     ),
     flowers: merge(
       map.greenery
         .filter(({ kind }) => kind === "flowerbed")
         .map((area) =>
-          new THREE.ShapeGeometry(polygon(area))
+          cutRoad(new THREE.ShapeGeometry(polygon(area))
             .rotateX(-Math.PI / 2)
-            .translate(0, HANOI_SURFACE.greenery + 0.006, 0),
+            .translate(0, HANOI_SURFACE.greenery + 0.006, 0)),
         ),
     ),
     islands: merge(

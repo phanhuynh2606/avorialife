@@ -8,6 +8,36 @@ import { buildI2tGeometry } from "../src/hanoi/i2t-parts";
 import { NHA_PHAP_VANG_PARTS } from "../src/hanoi/nha-phap-vang.generated";
 import { buildRoof } from "../src/hanoi/roofs";
 
+it("cắt nền, cỏ, sân, tường và mái theo lòng đường khi dựng mesh", () => {
+  const outline = [{ x: -8, y: -4 }, { x: 0, y: -4 }, { x: 0, y: 4 }, { x: -8, y: 4 }, { x: -8, y: -4 }];
+  const meshes = buildHanoiMeshes({
+    bounds: { west: -25, east: 25, north: -25, south: 25 },
+    buildings: [{ id: 90000, outline, height: 6 }],
+    greenery: [{ id: 1, outline, kind: "park" }, { id: 2, outline, kind: "flowerbed" }],
+    pavedCourts: [{ outline, holes: [] }],
+    roads: [{ id: 1, kind: "primary", line: [{ x: 0, y: -20 }, { x: 0, y: 20 }] }],
+    water: [],
+  });
+  const material = new MeshBasicMaterial({ side: DoubleSide });
+  const down = new Vector3(0, -1, 0);
+  const across = new Vector3(0, 0, 1);
+  expect(new Raycaster(new Vector3(-5.9, 25, 0), down)
+    .intersectObject(new Mesh(meshes.roadsBy[0]!.geometry, material))).toHaveLength(1);
+  for (const geometry of [meshes.ground, meshes.grass, meshes.flowers, meshes.pavedCourts, meshes.buildings]) {
+    const mesh = new Mesh(geometry!, material);
+    expect(new Raycaster(new Vector3(-5.9, 25, 0), down).intersectObject(mesh)).toHaveLength(0);
+    expect(new Raycaster(new Vector3(-6.1, 25, 0), down).intersectObject(mesh).length).toBeGreaterThan(0);
+  }
+  const house = new Mesh(meshes.buildings, material);
+  expect(new Raycaster(new Vector3(-5.9, 2, -8), across).intersectObject(house)).toHaveLength(0);
+  expect(new Raycaster(new Vector3(-6.1, 2, -8), across).intersectObject(house).length).toBeGreaterThan(0);
+  for (const entry of Object.values(meshes)) {
+    if (Array.isArray(entry)) entry.forEach(({ geometry }) => geometry.dispose());
+    else entry?.dispose();
+  }
+  material.dispose();
+});
+
 it("không dựng khối nhà thô đè lên Tượng đài Cảm Tử Quân", () => {
   const monumentFootprint = HANOI_MAP.buildings.find(({ id }) => id === 383);
   expect(monumentFootprint).toBeDefined();
@@ -23,6 +53,25 @@ it("dựng được toàn bộ hình học bản đồ Hà Nội", () => {
   expect(m.medianCurbs!.boundingBox!.min.y).toBeCloseTo(HANOI_SURFACE.road);
   expect(m.medianCurbs!.boundingBox!.max.y - HANOI_SURFACE.road).toBeGreaterThanOrEqual(0.27);
   expect(m.medianCurbs!.boundingBox!.max.y - HANOI_SURFACE.sidewalk).toBeGreaterThanOrEqual(0.09);
+  const material = new MeshBasicMaterial();
+  const ground = [m.ground, m.grass, m.flowers, m.pavedCourts].flatMap((geometry) =>
+    geometry ? [new Mesh(geometry, material)] : []);
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  const covered: number[][] = [];
+  for (const { geometry } of m.roadsBy) {
+    const positions = geometry.getAttribute("position");
+    for (let i = 0; i < positions.count; i += 3) {
+      const ax = positions.getX(i), az = positions.getZ(i);
+      const bx = positions.getX(i + 1) - ax, bz = positions.getZ(i + 1) - az;
+      const cx = positions.getX(i + 2) - ax, cz = positions.getZ(i + 2) - az;
+      // Tam giác suy biến không có phần mặt đường để kiểm tra.
+      if (Math.abs(bx * cz - bz * cx) < 0.001) continue;
+      ray.ray.origin.set(ax + (bx + cx) / 3, 1, az + (bz + cz) / 3);
+      if (ray.intersectObjects(ground).length) covered.push([ray.ray.origin.x, ray.ray.origin.z]);
+    }
+  }
+  material.dispose();
+  expect(covered).toEqual([]);
   if (process.env.HANOI_MESH_STATS) {
     const triangles = (geometry: NonNullable<typeof m.buildings>) =>
       (geometry.index?.count ?? geometry.getAttribute("position").count) / 3;

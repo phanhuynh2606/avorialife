@@ -63,8 +63,14 @@ const signedArea = (ring: Point[]) =>
     return sum + p.x * q.y - q.x * p.y;
   }, 0) / 2;
 
-function halfPlane(ring: Point[], a: Point, b: Point, side: number): Point[] {
-  const result: Point[] = [];
+type Interpolate<T> = (p: T, q: T, t: number) => T;
+const lerpPoint = (p: Point, q: Point, t: number) => ({
+  x: p.x + (q.x - p.x) * t,
+  y: p.y + (q.y - p.y) * t,
+});
+
+function halfPlane<T extends Point>(ring: T[], a: Point, b: Point, side: number, interpolate: Interpolate<T>): T[] {
+  const result: T[] = [];
   for (let i = 0; i < ring.length; i++) {
     const p = ring[i]!,
       q = ring[(i + 1) % ring.length]!;
@@ -73,28 +79,30 @@ function halfPlane(ring: Point[], a: Point, b: Point, side: number): Point[] {
     if (dp >= 0) result.push(p);
     if (dp >= 0 !== dq >= 0) {
       const t = dp / (dp - dq);
-      result.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+      result.push(interpolate(p, q, t));
     }
   }
   return result;
 }
 
 // Each strip and junction is convex. Keep the outside fragments of every clip edge.
-function subtract(subject: Point[], clip: Point[]): Point[][] {
-  const result: Point[][] = [];
+function subtract<T extends Point>(
+  subject: T[], clip: Point[], interpolate: Interpolate<T>, measure: (ring: T[]) => number, minFragment: number,
+): T[][] {
+  const result: T[][] = [];
   const side = Math.sign(signedArea(clip));
   let rest = subject;
   for (let i = 0; i < clip.length && rest.length >= 3; i++) {
     const a = clip[i]!,
       b = clip[(i + 1) % clip.length]!;
     if (a.x === b.x && a.y === b.y) continue;
-    const outside = halfPlane(rest, a, b, -side);
-    if (outside.length >= 3 && Math.abs(signedArea(outside)) > 0.002)
+    const outside = halfPlane(rest, a, b, -side, interpolate);
+    if (outside.length >= 3 && measure(outside) > minFragment)
       result.push(outside);
-    rest = halfPlane(rest, a, b, side);
+    rest = halfPlane(rest, a, b, side, interpolate);
   }
   // Disjoint convex rings can share a bounding box or touch along one edge.
-  if (Math.abs(signedArea(rest)) < 1e-9) return [subject];
+  if (measure(rest) < 1e-9) return [subject];
   return result;
 }
 
@@ -137,9 +145,31 @@ function spatialIndex(areas: Area[]) {
 
 const cut = (ring: Point[], index: ReturnType<typeof spatialIndex>) =>
   index(ring).reduce(
-    (pieces, clip) => pieces.flatMap((p) => subtract(p, clip.ring)),
+    (pieces, clip) => pieces.flatMap((p) => subtract(p, clip.ring, lerpPoint, planarArea, 0.002)),
     [ring],
   );
+
+const planarArea = (ring: Point[]) => Math.abs(signedArea(ring));
+
+export function createHanoiRoadCut(roads: Point[][]) {
+  // Phép cắt giao lộ có thể sinh hai đỉnh trùng nhau trong sai số số thực.
+  const outlines = roads.map((road) => road.filter((p, i) => {
+    const q = road[(i + 1) % road.length]!;
+    return Math.hypot(q.x - p.x, q.y - p.y) > 1e-7;
+  })).filter((ring) => ring.length >= 3);
+  const index = spatialIndex(outlines.map(area));
+  return <T extends Point>(ring: T[], interpolate: Interpolate<T>, measure: (ring: T[]) => number) =>
+    index(ring).reduce((pieces, { ring: road }) => pieces.flatMap((piece) => {
+      const side = Math.sign(signedArea(road));
+      // Giữ tường đứng nằm đúng trên mép đường.
+      if (road.some((a, i) => {
+        const b = road[(i + 1) % road.length]!;
+        return piece.every((p) => cross(a, b, p) * side <= 1e-9);
+      }))
+        return [piece];
+      return subtract(piece, road, interpolate, measure, 1e-9);
+    }), [ring]);
+}
 
 function disjointFragments(rings: Point[][]) {
   const areas = rings.map(area);
@@ -250,7 +280,7 @@ function medianAxis({ a, b }: MedianEdge) {
     project: (p: Point) => (p.x - a.x) * ux + (p.y - a.y) * uy,
     clip: (ring: Point[], distance: number, side: number) => {
       const p = { x: a.x + ux * distance, y: a.y + uy * distance };
-      return halfPlane(ring, p, { x: p.x - uy, y: p.y + ux }, side);
+      return halfPlane(ring, p, { x: p.x - uy, y: p.y + ux }, side, lerpPoint);
     },
   };
 }
@@ -303,7 +333,7 @@ function paintMedianCurbs(
       for (const { ring: corridor } of corridorIndex(strip)) {
         const sign = Math.sign(signedArea(corridor));
         const inside = corridor.reduce(
-          (piece, p, i) => halfPlane(piece, p, corridor[(i + 1) % corridor.length]!, sign), strip,
+          (piece, p, i) => halfPlane(piece, p, corridor[(i + 1) % corridor.length]!, sign, lerpPoint), strip,
         );
         if (Math.abs(signedArea(inside)) <= 1e-5) continue;
         for (const piece of cut(inside, index)) {

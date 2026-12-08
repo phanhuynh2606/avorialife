@@ -774,4 +774,4 @@ export { POIS as LEGACY_CITY_POIS } from "./world";
 export { POI_SERVICE, WARD_CONTACT_NPC, npcShiftAt, type PoiService } from "./world";
 
 export * as LEGACY_CITY from "./world";
-export { indexHanoiStreets, planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";
+export { createHanoiRoadCut, indexHanoiStreets, planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";
