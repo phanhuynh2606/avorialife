@@ -16,7 +16,7 @@ import {
   type ShipperHandoffInput,
 } from "@avoria/contracts";
 import type { GameBridge, GameEvent } from "@avoria/game-client/bridge";
-import { POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
+import { formatDistance, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePanelAction } from "../../hooks/use-panel-action";
@@ -203,7 +203,7 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
     ? atRing ? (arrival.requiresVehicle && position && !position.riding
       ? "Lên xe để xác nhận điểm dừng"
       : `Dừng hẳn xe trong vòng xanh ${arrival.holdSeconds} giây`)
-      : `Chạy tới vòng xanh ở ${POIS.find((poi) => poi.code === arrival.poi)?.name ?? arrival.poi}${distance === undefined ? "" : ` · ${Math.ceil(distance)} m`}`
+      : `Chạy tới vòng xanh ở ${POIS.find((poi) => poi.code === arrival.poi)?.name ?? arrival.poi}${distance === undefined ? "" : ` · ${formatDistance(distance)}`}`
     : door && !doorReady ? "Xuống xe, mang hàng tới cửa"
       : coach ?? (atPickup ? (passenger ? "Đưa mũ cho khách" : "Nhận hàng từ quán")
         : atDropoff ? (passenger ? "Thu mũ của khách" : "Đưa hàng cho khách") : "Đang nhận đơn");

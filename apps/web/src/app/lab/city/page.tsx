@@ -17,6 +17,7 @@ import { floorArrival,
   toHanoiWorld,
   fromHanoiWorld,
   findCityNavigationRoute,
+  formatDistance,
   routeLength,
   WORLD_CONFIG,
   type PoiDef,
@@ -440,7 +441,7 @@ export default function CityLab() {
           </label>
           {target && (
             <p>
-              {Math.round(routeLength(route))} m theo lộ trình ·{" "}
+              {formatDistance(routeLength(route))} theo lộ trình ·{" "}
               {target.minLevel > 1
                 ? `Dịch vụ cấp ${target.minLevel}`
                 : "Điểm cấp 1"}

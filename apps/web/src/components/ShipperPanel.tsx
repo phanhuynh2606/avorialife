@@ -31,6 +31,7 @@ import {
   SHIPPER_TUTORIAL_STEPS,
   SHIPPER_TIRED_MESSAGE,
   SHIPPER_VEHICLE_TIER,
+  formatDistance,
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
@@ -629,7 +630,7 @@ function OrderInfo({ offer, farePct, multiplier, fareQuoteXu }: {
         </div>
         <div>
           Giao tại <b>{poiName(offer.dropoffPoi)}</b> ·{" "}
-          {Math.round(offer.distanceM)} m
+          {formatDistance(offer.distanceM)}
         </div>
         {offer.item && <div>{shipperOrderLabel(offer)}</div>}
         {offer.customer?.greeting && <div><b>{offer.customer.name} · Khách quen</b><br />{offer.customer.greeting}</div>}

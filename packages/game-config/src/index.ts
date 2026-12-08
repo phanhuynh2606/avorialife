@@ -33,6 +33,7 @@ export * from "./shipper";
 export * from "./shipper-incidents";
 export * from "./shipper-economy";
 export * from "./driving-exam";
+export * from "./distance-format";
 export * from "./shipper-content";
 export * from "./shipper-progression";
 export * from "./crops";

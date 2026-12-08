@@ -5,16 +5,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CITY_MAP_POIS, NPCS, SPAWN_POINT, WORLD_CONFIG, ZONES,
-  distance, findCityNavigationRoute, hasReachedCityNavigationTarget, routeLength,
+  distance, formatDistance, findCityNavigationRoute, hasReachedCityNavigationTarget, routeLength,
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import { playSfx } from "@avoria/game-client/audio";
+import { formatWalkBikeEta } from "../lib/city-navigation";
 import { useSetting } from "../lib/settings";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, matchesMapFilter, matchesMapSearch, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
-import { CityMinimap, Compass } from "./CityMinimap";
+import { CityMinimap } from "./CityMinimap";
+import { CityMapControls } from "./CityMapControls";
 import { showCityPinOnce, useCityDiscovery, useCityPin } from "../lib/city-pin";
 import { jobPinStatus } from "../lib/city-discovery";
 import { useJobPins } from "../hooks/use-job-pins";
@@ -31,21 +33,6 @@ const LEGEND = [
 ] as const;
 
 const SCALE_BAR_MAX_PX = 90;
-
-/** Khoảng cách theo km cho khớp đồng hồ xe (km/h). */
-export const formatKm = (meters: number) =>
-  `${(meters / 1000).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: meters < 10_000 ? 2 : 1 })} km`;
-
-export function formatWalkBikeEta(meters: number, level: number) {
-  const walkSec = Math.max(1, Math.round(meters / WORLD_CONFIG.walkSpeed));
-  const walkText =
-    walkSec < 60
-      ? `${walkSec} giây đi bộ`
-      : `${Math.floor(walkSec / 60)}p${walkSec % 60 ? ` ${walkSec % 60}s` : ""} đi bộ`;
-  if (level < WORLD_CONFIG.bicycleMinLevel) return walkText;
-  const bikeSec = Math.max(1, Math.round(meters / WORLD_CONFIG.bicycleSpeed));
-  return `${walkText} · ${bikeSec}s xe đạp`;
-}
 
 const EMPTY_ROUTE: Point[] = [];
 const REPATH_DISTANCE = 12;
@@ -319,14 +306,14 @@ export function CityPoiNav({
 
   const routeDist =
     activeRoute.length >= 2
-      ? Math.round(routeLength(activeRoute))
+      ? routeLength(activeRoute)
       : target
-        ? Math.round(distance(pos, target.at))
+        ? distance(pos, target.at)
         : 0;
   const selectedDist =
     selectedRoute.length >= 2
-      ? Math.round(routeLength(selectedRoute))
-      : Math.round(distance(pos, selected.at));
+      ? routeLength(selectedRoute)
+      : distance(pos, selected.at);
 
   const nextWaypoint = activeRoute[nextSegment] ?? target?.at ?? pos;
   const arrowDeg = target
@@ -470,7 +457,7 @@ export function CityPoiNav({
               <div className="cm-route-txt">
                 <b>{target.name}</b>
                 <small className="num">
-                  Còn {formatKm(routeDist)} · {formatWalkBikeEta(routeDist, level)}
+                  Còn {formatDistance(routeDist)} · {formatWalkBikeEta(routeDist, level)}
                 </small>
               </div>
               <button
@@ -666,9 +653,9 @@ export function CityPoiNav({
                     // Một đơn vị thế giới tương ứng một mét trên thước.
                     const bar = scaleBar(computeViewBox(pan.x, pan.y, zoom, boxAspect).vw / boxWidth, SCALE_BAR_MAX_PX);
                     return (
-                      <li className="cm-scalebar" aria-label={`Tỉ lệ ${formatKm(bar.meters)}`}>
+                      <li className="cm-scalebar" aria-label={`Tỉ lệ ${formatDistance(bar.meters)}`}>
                         <b style={{ width: bar.px }} />
-                        {formatKm(bar.meters)}
+                        {formatDistance(bar.meters)}
                       </li>
                     );
                   })()}
@@ -694,7 +681,7 @@ export function CityPoiNav({
                         </div>
                       ) : (
                         filteredPois.map((p) => {
-                          const d = Math.round(distance(pos, p.at));
+                          const d = distance(pos, p.at);
                           const active = selected.code === p.code;
                           const locked = p.minLevel > level;
                           const routingHere = target?.code === p.code;
@@ -736,7 +723,7 @@ export function CityPoiNav({
                                 className={`cm-item-dist num${routingHere ? " routing" : ""}`}
                               >
                                 {locked && <GiPadlock aria-hidden />}
-                                {routingHere ? "Đang dẫn" : formatKm(d)}
+                                {routingHere ? "Đang dẫn" : formatDistance(d)}
                               </span>
                             </button>
                           );
@@ -764,7 +751,7 @@ export function CityPoiNav({
                       </span>
                     </div>
                     <small className="num">
-                      Theo đường phố {formatKm(selectedDist)} (
+                      Theo đường phố {formatDistance(selectedDist)} (
                       {formatWalkBikeEta(selectedDist, level)})
                       {selected.npc
                         ? ` · ${npcByCode.get(selected.npc) ?? ""}`
@@ -793,46 +780,12 @@ export function CityPoiNav({
                   </div>
                 </div>}
 
-                {/* Thanh điều khiển góc dưới phải: chế độ, zoom, tỷ lệ */}
-                <div className="cm-ctrl-pill">
-                  <span className="cm-ctrl-north"><Compass /></span>
-                  <button
-                    type="button"
-                    className={fullMode === "all" ? "on" : ""}
-                    onClick={() => switchMode("all")}
-                    title="Xem toàn khu"
-                  >
-                    Toàn khu
-                  </button>
-                  <button
-                    type="button"
-                    className={fullMode === "near" ? "on" : ""}
-                    onClick={() => switchMode("near")}
-                    title="Về vị trí của tôi"
-                  >
-                    ⌖ Quanh tôi
-                  </button>
-                  <span className="cm-ctrl-sep" />
-                  <button
-                    type="button"
-                    onClick={() => changeZoom(1.35)}
-                    aria-label="Phóng to"
-                    title="Phóng to"
-                  >
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => changeZoom(1 / 1.35)}
-                    aria-label="Thu nhỏ"
-                    title="Thu nhỏ"
-                  >
-                    −
-                  </button>
-                  <span className="cm-ctrl-scale num">
-                    {(zoom / fitWidthZoom(boxAspect)).toFixed(1)}×
-                  </span>
-                </div>
+                <CityMapControls
+                  fullMode={fullMode}
+                  switchMode={switchMode}
+                  changeZoom={changeZoom}
+                  zoomRatio={zoom / fitWidthZoom(boxAspect)}
+                />
               </div>
             </div>
           </div>,
