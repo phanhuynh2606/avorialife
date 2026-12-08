@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import { SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF, SHIPPER_INCIDENT_ACTION as IA, ShipperOfferSchema } from "@avoria/contracts";
+import { SHIPPER_DRIVING_FAULT, SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF, SHIPPER_INCIDENT_ACTION as IA, ShipperDeliverySchema, ShipperOfferSchema, ShipperShiftSchema } from "@avoria/contracts";
 import type { PrismaClient } from "@avoria/database";
 import { createShipperHandoff, shipperMotionKey, shipperPathKey, ShipperIncidentStateSchema, SHIPPER_INCIDENT_PHASE as IP } from "@avoria/domain";
 import { DEFAULT_GAMEPLAY_CONFIG, findCityRoute, POIS, routeLength, SHIPPER_APPRENTICE_TITLE, SHIPPER_CLASS, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_REVIEW_LINES, TEA_SHOP_POI, VEHICLES } from "@avoria/game-config";
@@ -806,7 +806,10 @@ describe("ShipperService", () => {
     await expect(service.command("p1", "deliver", orderId, "complete", doneAt))
       .resolves.toMatchObject({ orderId, stars: 5, tipXu: expect.any(Number), review: expect.any(String) });
     expect(removeInventoryItem).toHaveBeenCalledExactlyOnceWith(tx, "p1", item.code, item.quantity);
-    expect(tx.shipperShift.update).toHaveBeenCalledOnce();
+    expect(tx.shipperShift.update).toHaveBeenCalledTimes(2);
+    expect(tx.shipperShift.update).toHaveBeenLastCalledWith({
+      where: { id: "shift-1" }, data: { report: expect.objectContaining({ drivingFaults: {} }) },
+    });
   });
 
   it("đơn giao hàng cấp stack khóa khi lấy, giao đúng stack và chỉ trả cước", async () => {
@@ -907,6 +910,7 @@ describe("ShipperService", () => {
       tipXu: 29,
       stars: 5,
       review: expect.any(String),
+      drivingFaults: {},
       xpGained: 94,
       reputationGained: 25,
       firstTrip: true,
@@ -966,6 +970,33 @@ describe("ShipperService", () => {
     expect(applyLedger).toHaveBeenCalledTimes(3);
     expect(changeEnergy).toHaveBeenCalledExactlyOnceWith(tx, "p1", -DEFAULT_GAMEPLAY_CONFIG.shipper.energyPerOrder,
       DEFAULT_GAMEPLAY_CONFIG.energy, doneAt, { allowPartialSpend: true });
+  });
+
+  it("lưu lỗi từ realtime trong biên nhận và cộng một lần vào báo cáo ca đã kết thúc", async () => {
+    const { CRASH, SIDEWALK, BRAKE, SPEEDING } = SHIPPER_DRIVING_FAULT;
+    const shiftId = "shift-1";
+    const shift = {
+      ...emptyShiftEconomy, id: shiftId, endedAt: acceptedAt, completedOrders: 2,
+      ratedOrders: 2, starsSum: 7, fareXu: 100, tipXu: 0,
+      report: { drivingFaults: { [CRASH]: 1, [SIDEWALK]: 2 } },
+    };
+    tx.shipperShift.update.mockResolvedValue(shift);
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, shiftId, pickedUpAt: acceptedAt });
+    redis.readHash.mockResolvedValue({ [CRASH]: "2", [BRAKE]: "1", [SPEEDING]: "-1", other: "99" });
+    standAt(offer.dropoffPoi);
+
+    const deliver = () => service.command("p1", "deliver", orderId, "delivery-with-faults", stoppedAt);
+    const receipt = ShipperDeliverySchema.parse(await deliver());
+    expect(receipt).toMatchObject({ stars: 3, drivingFaults: { [CRASH]: 2, [BRAKE]: 1 } });
+    expect(Object.keys(receipt.drivingFaults!)).toHaveLength(2);
+    expect(tx.shipperOrder.update).toHaveBeenCalledWith({
+      where: { id: orderId }, data: expect.objectContaining({ deliveryReceipt: receipt }),
+    });
+    await expect(deliver()).resolves.toEqual(receipt);
+    expect(tx.shipperShift.update).toHaveBeenCalledTimes(2);
+    const { report } = tx.shipperShift.update.mock.calls[1]![0].data;
+    expect(ShipperShiftSchema.shape.drivingFaults.parse(report.drivingFaults))
+      .toEqual({ [CRASH]: 3, [SIDEWALK]: 2, [BRAKE]: 1 });
   });
 
   it("giữ hệ số lúc nhận qua mốc hết cao điểm, thu phí trên cước đơn 31 và tách hoàn giá hàng", async () => {

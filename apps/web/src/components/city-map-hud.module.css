@@ -15,6 +15,41 @@
   min-width: 0;
 }
 
+.streetStack {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.streetDetail {
+  min-width: 0;
+}
+
+.streetDetail:empty {
+  display: none;
+}
+
+@media (width <= 700px), (height <= 500px) and (pointer: coarse) {
+  /* Chừa khoảng cho tên đường và thẻ chặng ở trên vùng lái. */
+  :global(.hd2-outdoors .hd2-left):has(.streetDetail:not(:empty)) {
+    top: calc(var(--safe-top) + var(--hud-utility-row, 52px) + 94px);
+    margin-top: 0;
+  }
+
+  .streetStack:has(.streetDetail:not(:empty)) {
+    position: fixed;
+    top: calc(var(--safe-top) + var(--hud-utility-row, 52px));
+    left: var(--safe-left);
+    width: min(
+      176px,
+      calc(
+        100vw - var(--safe-left) - var(--safe-right) -
+          var(--hud-map-width, 184px) - 8px
+      )
+    );
+  }
+}
+
 .streetLabel {
   display: inline-flex;
   align-items: center;

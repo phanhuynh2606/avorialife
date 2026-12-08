@@ -446,12 +446,15 @@ export function Hud({
               )}
             </div>
             {outdoorPosition && !visiting && (
-              <span className={mapHud.street} role="status" aria-label="Đường đang đi">
-                <span className={mapHud.streetLabel} key={streetName}>
-                  <Icon.place />
-                  <span>{streetName ?? "Hà Nội"}</span>
+              <div className={mapHud.streetStack}>
+                <span className={mapHud.street} role="status" aria-label="Đường đang đi">
+                  <span className={mapHud.streetLabel} key={streetName}>
+                    <Icon.place />
+                    <span>{streetName ?? "Hà Nội"}</span>
+                  </span>
                 </span>
-              </span>
+                <div id="shipper-leg" className={mapHud.streetDetail} />
+              </div>
             )}
           </div>
         </div>

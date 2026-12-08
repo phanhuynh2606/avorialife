@@ -1,3 +1,4 @@
+import { SHIPPER_DRIVING_FAULT, type ShipperDrivingFault } from "@avoria/contracts";
 import {
   hanoiSurfaceAt,
   SHIPPER_REVIEW_LINES,
@@ -6,16 +7,8 @@ import {
 } from "@avoria/game-config";
 import type { ShipperPathSample } from "./shipper";
 
-export const SHIPPER_DRIVING_FAULT = {
-  CRASH: "crash",
-  SIDEWALK: "sidewalk",
-  BRAKE: "brake",
-  ROUGH: "rough",
-  SPEEDING: "speeding",
-} as const;
 const { CRASH, SIDEWALK, BRAKE, ROUGH, SPEEDING } = SHIPPER_DRIVING_FAULT;
-export type ShipperDrivingFault =
-  (typeof SHIPPER_DRIVING_FAULT)[keyof typeof SHIPPER_DRIVING_FAULT];
+export { SHIPPER_DRIVING_FAULT, type ShipperDrivingFault } from "@avoria/contracts";
 
 export interface ShipperDrivingSample extends ShipperPathSample {
   vehicle: string | null;
