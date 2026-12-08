@@ -1,4 +1,4 @@
-import { CITY_MAP_POIS, FISHING_CONFIG, FUEL_STATIONS, HANG_HANH, LY_THAI_TO_PARK, PARK_POI_CODE, WORLD_CONFIG, ZONES, jobAt, type PoiDef, type Point } from "@avoria/game-config";
+import { CITY_MAP_POIS, FISHING_CONFIG, distance, findCityNavigationRoute, FUEL_STATIONS, HANG_HANH, LY_THAI_TO_PARK, PARK_POI_CODE, WORLD_CONFIG, ZONES, jobAt, type PoiDef, type Point } from "@avoria/game-config";
 
 const MAP_MOVE_DEAD_ZONE = 0.12;
 const MAP_ANGLE_DEAD_ZONE = 2;
@@ -169,4 +169,17 @@ export function mapIcon(code: string) {
     : base.startsWith("tram_sac") ? "tram_sac"
     : poiIconCode(base);
   return `/icons/map/${key}.webp`;
+}
+
+// Lệch dưới mức này coi như tuyến đã chạm điểm dừng.
+const STOP_JOIN_M = 1;
+
+/** Tuyến tới một điểm dừng cố định (vòng Crab). Tuyến lái xe chỉ bám lòng đường nên dừng ở mép phố;
+ * nối thêm đoạn đi được từ đó vào tận điểm dừng trong sân để số mét khớp vòng thật. */
+export function routeToStop(from: Point, stop: Point, driving: boolean): Point[] {
+  const route = findCityNavigationRoute(from, stop, driving);
+  const end = route.at(-1);
+  if (!end || distance(end, stop) <= STOP_JOIN_M) return route;
+  const tail = findCityNavigationRoute(end, stop, false);
+  return [...route, ...(tail.length ? tail.slice(1) : [stop])];
 }

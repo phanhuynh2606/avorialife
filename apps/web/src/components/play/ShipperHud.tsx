@@ -19,7 +19,7 @@ import {
 } from "@avoria/contracts";
 import type { GameBridge, GameEvent } from "@avoria/game-client/bridge";
 import { formatDistance, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePanelAction } from "../../hooks/use-panel-action";
 import { formatShipperClock, shipperClockNow, shipperSecondsLeft } from "../../hooks/use-shipper";
@@ -182,6 +182,8 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   const [delivery, setDelivery] = useState<ShipperDelivery | null>(null);
   const [progress, setProgress] = useState<Extract<GameEvent, { type: "shipperArrivalProgress" }> | null>(null);
   const [position, setPosition] = useState<Extract<GameEvent, { type: "cityMove" }> | null>(null);
+  // cityMove chỉ phát khi xe nhúc nhích; giữ bản mới nhất để nhận đơn lúc đứng yên vẫn có vị trí cho mũi tên.
+  const lastMove = useRef<Extract<GameEvent, { type: "cityMove" }> | null>(null);
   const receiving = !!board?.shift && !board.shift.endedAt;
   const active = board?.active;
   const practice = !active && !receiving && board?.gearIssued ? board.practice : undefined;
@@ -237,8 +239,13 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   }, []);
   useEffect(() => bridge.onEvent((event) => {
     if (event.type === "shipperArrivalProgress") setProgress(event);
-    if (event.type === "cityMove" && active?.id) setPosition(event);
+    if (event.type !== "cityMove") return;
+    lastMove.current = event;
+    if (active?.id) setPosition(event);
   }), [bridge, active?.id]);
+  useEffect(() => {
+    if (active?.id && lastMove.current) setPosition(lastMove.current);
+  }, [active?.id]);
 
   function submit(input: ShipperHandoffInput) {
     if (active) void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff: input });

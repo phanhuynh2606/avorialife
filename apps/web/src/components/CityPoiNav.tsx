@@ -12,7 +12,7 @@ import { playSfx } from "@avoria/game-client/audio";
 import { formatWalkBikeEta } from "../lib/city-navigation";
 import { useSetting } from "../lib/settings";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, matchesMapFilter, matchesMapSearch, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
+import { advanceMapRotation, clamp, computeViewBox, routeToStop, fitWidthZoom, foldVi, matchesMapFilter, matchesMapSearch, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 import { CityMinimap } from "./CityMinimap";
@@ -72,7 +72,7 @@ function useCityRoute(target: PoiDef | null, x: number, y: number, driving: bool
     if (previous?.target === target && previous.driving === driving && previous.parking === parking &&
         now - previous.time < REPATH_INTERVAL_MS &&
         (previous.route.length < 2 || closestRouteSegment(pos, previous.route).distanceSquared <= REPATH_DISTANCE ** 2)) return;
-    let route = parking ? findCityNavigationRoute(pos, parking, driving) : [];
+    let route = parking ? routeToStop(pos, parking, driving) : [];
     // Điểm dừng nằm ngoài lưới đi được thì vẫn dẫn tới POI, còn hơn mất chỉ đường.
     if (!route.length) route = findCityNavigationRoute(pos, target.at, driving, target.code);
     const next = { target, driving, parking, time: now, route: route.length ? route : EMPTY_ROUTE };
