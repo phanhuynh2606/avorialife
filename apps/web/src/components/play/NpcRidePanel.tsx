@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   RIDE_DESTINATION,
   RIDE_MODE,
@@ -8,11 +8,11 @@ import {
   type RideDestination,
   type RideMode,
   type RideQuote,
-  type RideState,
 } from "@avoria/contracts";
 import { CITY_MAP_POIS, formatDistance } from "@avoria/game-config";
 import type { createRealtimeClient } from "../../lib/realtime";
 import { GameSelect } from "../GameSelect";
+import type { NpcRideView } from "../../hooks/use-city";
 
 type RideClient = Pick<
   ReturnType<typeof createRealtimeClient>,
@@ -24,17 +24,29 @@ export function NpcRideStatus({
   ride,
   client,
 }: {
-  ride: RideState;
+  ride: NpcRideView;
   client: RideClient | null;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  const [now, setNow] = useState(Date.now);
+  const waiting = ride.phase === RIDE_PHASE.PICKUP && ride.pickupAt !== undefined;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [waiting]);
+  const seconds = ride.pickupAt === undefined ? undefined : Math.ceil((ride.pickupAt - now) / 1000);
   return (
     <div className="gpn-section">
       <p role="status">
-        {ride.phase === RIDE_PHASE.PICKUP
-          ? "Crab đang tới đón bạn…"
-          : "Crab đang đưa bạn tới nơi…"}
+        {ride.phase !== RIDE_PHASE.PICKUP
+          ? "Crab đang đưa bạn tới nơi…"
+          : seconds === undefined
+            ? "Crab đang tới đón bạn…"
+            : seconds > 0
+              ? `Tài xế Crab đang tới · còn khoảng ${seconds} giây`
+              : "Tài xế đã tới, mời bạn lên xe…"}
       </p>
       <button
         type="button"
@@ -68,7 +80,7 @@ export function NpcRidePanel({
   blocked,
 }: {
   client: RideClient | null;
-  ride: RideState | null;
+  ride: NpcRideView | null;
   mapDestination: RideDestination | null;
   onPickMap(): void;
   onBooked(): void;

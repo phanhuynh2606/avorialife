@@ -200,6 +200,7 @@ describe.skipIf(!run)("Crab NPC với PostgreSQL", () => {
               driverDistanceM: { min: 20, max: 60 },
               pickupWaitSeconds: { min: 0.2, max: 4 },
               driverSpeedMps: 35,
+              boardSeconds: 0.2,
             },
           }),
         },

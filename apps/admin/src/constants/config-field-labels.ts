@@ -15,6 +15,7 @@ export const FIELD_LABELS: Record<string, string> = {
   driverDistanceM: "Khoảng cách tài xế xuất phát (m)",
   pickupWaitSeconds: "Thời gian đón (giây)",
   driverSpeedMps: "Tốc độ xe (m/s)",
+  boardSeconds: "Tài xế chờ khách lên xe (giây)",
   rideCancelCooldownSeconds: "Chờ sau khi hủy chuyến (giây)",
   dailyClaimLimit: "Số lượt nhận tối đa mỗi ngày",
   trophies: "Hạng cỡ cá",

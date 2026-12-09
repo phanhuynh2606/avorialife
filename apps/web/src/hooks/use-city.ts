@@ -12,6 +12,9 @@ import { leaveReplacedSession } from "../lib/api";
 import { getJobState, setJobState } from "../lib/job-state";
 import type { Profile } from "../components/Hud";
 
+/** Chuyến Crab phía client: kèm mốc giờ máy lúc tài xế tới để đếm ngược. */
+export type NpcRideView = RideState & { pickupAt?: number };
+
 const JOB_DAY_CHECK_MS = 30_000;
 
 const JOB_NAMES = {
@@ -76,7 +79,7 @@ export function useCity(input: Input) {
   const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
   const [shipperShiftVersion, setShipperShiftVersion] = useState(0);
   const [shipperOffer, setShipperOffer] = useState<ShipperOfferEvent | null>(null);
-  const [npcRide, setNpcRide] = useState<RideState | null>(null);
+  const [npcRide, setNpcRide] = useState<NpcRideView | null>(null);
   const rideId = useRef<string | null>(null);
   const [minigameInvite, setMinigameInvite] = useState<MinigameInvite | null>(null);
   const [chatPending, setChatPending] = useState(false);
@@ -309,9 +312,11 @@ export function useCity(input: Input) {
         rideId.current = inTrip ? ride.id : null;
         setNpcRide((current) => {
           if (!inTrip) return null;
-          if (current?.id !== ride.id) return ride;
+          // Đổi thời gian còn lại thành mốc giờ máy để panel mở muộn vẫn đếm đúng.
+          if (current?.id !== ride.id)
+            return ride.pickupInMs === undefined ? ride : { ...ride, pickupAt: Date.now() + ride.pickupInMs };
           if (current.phase === ride.phase) return current;
-          return { ...ride, route: ride.route ?? current.route };
+          return { ...ride, route: ride.route ?? current.route, pickupAt: current.pickupAt };
         });
         if (ride.balanceXu !== undefined) cb.current.onRideBalance?.(ride.balanceXu);
         if (!inTrip) cb.current.onToast(ride.phase === RIDE_PHASE.DONE ? "Crab đã đưa bạn tới nơi." : "Đã hủy chuyến Crab.");

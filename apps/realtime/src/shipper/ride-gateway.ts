@@ -65,6 +65,8 @@ interface ActiveRide {
   quote: Quote;
   startedAt: number;
   pickupAt: number;
+  // Hết lúc này mới bắt đầu chở; trước đó tài xế đứng chờ người chơi lên xe.
+  departAt: number;
   meters: number;
   pose?: RidePose;
 }
@@ -226,8 +228,10 @@ export function registerRideHandlers(
         quote = undefined;
         try {
           const pickupMs = (chosen.pickup?.seconds ?? 0) * 1000;
+          const boardMs = chosen.config.boardSeconds * 1000;
           const totalMs =
             pickupMs +
+            boardMs +
             (chosen.view.meters / chosen.config.driverSpeedMps) * 1000;
           const booked = await bookNpcRide(runtime.db, {
             id: chosen.view.id,
@@ -269,6 +273,7 @@ export function registerRideHandlers(
               quote: chosen,
               startedAt: Date.now(),
               pickupAt: Date.now() + pickupMs,
+              departAt: Date.now() + pickupMs + boardMs,
               meters: 0,
             };
             if (!stillHere) await finish(true);
@@ -278,6 +283,7 @@ export function registerRideHandlers(
                 phase: RIDE_PHASE.PICKUP,
                 pose: npcRidePose(chosen.route, 0),
                 route: chosen.route,
+                pickupInMs: pickupMs,
                 ...booked,
               });
               timer = setInterval(() => void tick(), RIDE_TICK_MS);
@@ -361,9 +367,9 @@ export function registerRideHandlers(
     const now = Date.now();
     const { quote: chosen } = ride;
     const id = chosen.view.id;
-    if (now < ride.pickupAt) {
+    if (now < ride.departAt) {
       const pickup = chosen.pickup!;
-      const t = (now - ride.startedAt) / (ride.pickupAt - ride.startedAt);
+      const t = Math.min(1, (now - ride.startedAt) / Math.max(1, ride.pickupAt - ride.startedAt));
       publishDriver(
         id,
         npcRidePose(pickup.route, routeLength(pickup.route) * t),
@@ -374,7 +380,7 @@ export function registerRideHandlers(
     try {
       ride.meters = Math.min(
         chosen.view.meters,
-        ((now - ride.pickupAt) / 1000) * chosen.config.driverSpeedMps,
+        ((now - ride.departAt) / 1000) * chosen.config.driverSpeedMps,
       );
       ride.pose = npcRidePose(chosen.route, ride.meters);
       publishDriver(id, ride.pose);

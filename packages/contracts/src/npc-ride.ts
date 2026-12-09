@@ -57,6 +57,8 @@ export type RideState = {
   phase: (typeof RIDE_PHASE)[keyof typeof RIDE_PHASE];
   pose?: RidePose;
   route?: { x: number; y: number }[];
+  /** Pha đón: còn bao lâu tài xế tới, tính từ lúc server gửi. */
+  pickupInMs?: number;
   home?: boolean;
   balanceXu?: number;
 };

@@ -138,6 +138,8 @@ const npcRide = z.object({
   driverDistanceM: rideRange.default({ min: 150, max: 300 }),
   pickupWaitSeconds: rideRange.default({ min: 15, max: 40 }),
   driverSpeedMps: z.number().positive().max(35).default(11),
+  // Tài xế dừng cạnh người chơi một lúc rồi mới chạy, để thấy rõ lúc lên xe.
+  boardSeconds: z.number().min(0).max(10).default(1.5),
   rideCancelCooldownSeconds: positiveInt.max(3600).default(30),
 }).strict().default({});
 

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Gọi xe Crab hiện đếm ngược tới lúc tài xế đến; xe dừng cạnh bạn một nhịp cho bạn lên rồi mới chạy.",
       "Chuyển giữa vườn và phố bớt đơ: cảnh đã dựng một lần được giữ lại, lần vào sau không phải tính lại từ đầu.",
       "Trong khu sát hạch, khung thi nổi giữa phía trên màn hình với chữ và đồng hồ to hơn, dễ theo dõi khi đang lái.",
       "Sửa chi tiết gương lơ lửng trên xe cub điện chạy nền ngoài phố.",
