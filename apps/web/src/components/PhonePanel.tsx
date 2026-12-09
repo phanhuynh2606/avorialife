@@ -102,6 +102,7 @@ const MAP_APP: AppSpec = {
   tagline: "Tìm đường quanh phố",
 };
 const DOCK_APPS = [PHONE_APP.CRAB, PHONE_APP.FARM] as const;
+const SCROLL_INDICATOR_IDLE_MS = 700;
 
 const HUD_APPS = [
   { id: PHONE_APP.BAG, icon: Icon.bag, tone: "ph-t-gold", label: "Túi", brand: "Túi đồ" },
@@ -195,6 +196,7 @@ export function PhonePanel({
   const hasCurrentApp = currentApp && (!isHudPhoneApp(currentApp) || hudApps?.[currentApp] != null);
   const screen = pickingRide ? PHONE_APP.MAP : hasCurrentApp ? currentApp : null;
   const mapRef = useRef<HTMLDivElement>(null);
+  const scrollIndicatorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [mapAspect, setMapAspect] = useState(260 / 185);
   const [wallpaper, setWallpaper] = usePhoneWallpaper();
   const [mapMode, setMapMode] = useState<"near" | "all">("near");
@@ -211,6 +213,17 @@ export function PhonePanel({
 
   useEscape(pickingRide ? () => setPickingRide(false) : onClose, !suspended);
   const clock = getVnClock();
+
+  function showScrollIndicator(event: React.UIEvent<HTMLDivElement>) {
+    const screenElement = event.currentTarget;
+    screenElement.dataset.scrolling = "";
+    clearTimeout(scrollIndicatorTimer.current);
+    scrollIndicatorTimer.current = setTimeout(() => {
+      delete screenElement.dataset.scrolling;
+    }, SCROLL_INDICATOR_IDLE_MS);
+  }
+
+  useEffect(() => () => clearTimeout(scrollIndicatorTimer.current), []);
 
   useEffect(() => {
     return bridge.onEvent((ev) => {
@@ -330,6 +343,7 @@ export function PhonePanel({
           <div
             className={screen ? "ph-screen" : `ph-screen ${styles.wall}`}
             data-app={screen ?? undefined}
+            onScrollCapture={showScrollIndicator}
             style={screen ? undefined : { "--ph-wall": `url(${wallpaperUrl(wallpaper)})` } as React.CSSProperties}
           >
             <div className="ph-top-bar">
