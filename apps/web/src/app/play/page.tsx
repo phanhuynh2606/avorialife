@@ -739,6 +739,12 @@ export default function PlayPage() {
     document.body,
   );
 
+  const examHud = roadExam && (
+    <DrivingExamHud attempt={roadExam} exam={drivingExam} inGround={inDrivingGround}
+      onEnter={() => enterInterior(DRIVING_GROUND.code)}
+      onYard={() => { if (drivingExam.yardCode) enterInterior(drivingExam.yardCode); }}
+      onAbandon={abandonDrivingExam} onTheory={() => setDrivingExamOpen(true)} />
+  );
   return (
     <main
       style={{
@@ -924,16 +930,15 @@ export default function PlayPage() {
       )}
       {place === "city" && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
         <>
+          {/* Trong khu sát hạch, khung thi là thông tin chính nên nổi giữa trên màn hình. */}
+          {roadExam && inDrivingGround && examHud}
           {(roadExam || npcRide || inDrivingLobby) && (
             <CityStatusSlot>
               {inDrivingLobby && !visibleExam && !drivingExamOpen && (
                 <button type="button" className="gpn-btn sm" disabled={!drivingExam.stations.checkIn}
                   onClick={() => setDrivingExamOpen(true)}>Check-in tại quầy</button>
               )}
-              {roadExam && <DrivingExamHud attempt={roadExam} exam={drivingExam} inGround={inDrivingGround}
-                onEnter={() => enterInterior(DRIVING_GROUND.code)}
-                onYard={() => { if (drivingExam.yardCode) enterInterior(drivingExam.yardCode); }}
-                onAbandon={abandonDrivingExam} onTheory={() => setDrivingExamOpen(true)} />}
+              {roadExam && !inDrivingGround && examHud}
               {npcRide && <NpcRideStatus key={npcRide.id} ride={npcRide} client={realtimeRef.current} />}
             </CityStatusSlot>
           )}

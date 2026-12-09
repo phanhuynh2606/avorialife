@@ -17,6 +17,28 @@
   pointer-events: auto;
 }
 
+/* Trong khu sát hạch: nổi giữa phía trên, chữ to hơn để đọc khi đang lái. */
+.hud.center {
+  /* Chừa dải mẹo "Bạn có biết?" và bộ đếm FPS ở mép trên. */
+  inset-block-start: max(44px, calc(env(safe-area-inset-top) + 36px));
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+}
+
+.hud.center .title strong {
+  font-size: 17px;
+}
+
+.hud.center .timer {
+  font-size: 18px;
+}
+
+.hud.center .tip,
+.hud.center .warn {
+  font-size: 14px;
+}
+
 .cityStatus {
   position: fixed;
   z-index: 22;

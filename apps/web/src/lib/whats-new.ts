@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Trong khu sát hạch, khung thi nổi giữa phía trên màn hình với chữ và đồng hồ to hơn, dễ theo dõi khi đang lái.",
       "Sảnh Trung tâm sát hạch: biển cổng và biển chỉ dẫn gọn, đúng tỉ lệ, sửa chữ KHU CHỜ; quầy check-in có cán bộ trực cùng hồ sơ và bảng số.",
       "Khi lái xe trên phố hai chiều, mũi tên chỉ đường xanh nằm ở làn phải và uốn theo hướng rẽ.",
       "Danh sách thả xuống trong game dễ chạm và dùng được bằng bàn phím. Các ô chọn trong Điện thoại có giao diện đồng bộ với ứng dụng.",

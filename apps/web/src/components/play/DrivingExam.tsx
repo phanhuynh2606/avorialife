@@ -372,7 +372,7 @@ export function DrivingExamHud({
               : ((modern && stage && stageTip(stage.kind, attempt.next - stage.at)) ??
                 `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`);
   return (
-    <aside className={styles.hud} aria-label="Thực hành lái xe">
+    <aside className={`${styles.hud} ${inGround ? styles.center : ""}`} aria-label="Thực hành lái xe">
       <header className={styles.head}>
         <span className={styles.badge} aria-hidden>
           <Icon.drivingExam />
