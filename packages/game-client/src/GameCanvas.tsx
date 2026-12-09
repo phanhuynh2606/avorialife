@@ -559,6 +559,7 @@ export const GameCanvas = memo(function GameCanvas({
   return (
     <Canvas
       key={canvasKey}
+      data-walk-surface={!drivingGround && !topDown ? "" : undefined}
       frameloop="never"
       shadows="percentage"
       dpr={1}

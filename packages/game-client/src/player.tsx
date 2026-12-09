@@ -18,7 +18,7 @@ import { RIDE_PHASE, type CharacterLook, type RideState } from "@avoria/contract
 import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
 import type { GameBridge } from "./bridge";
 import { PetCompanion, PetHold, type PetReaction } from "./PetCompanion";
-import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
 import {
@@ -32,7 +32,6 @@ import {
   DRIVING_GROUND,
   isDrivingInterior,
   drivingGroundWalkable,
-  findCityRoute,
   findCityVault,
   sweepHanoiVehicle,
   vehicleYawDelta,
@@ -53,11 +52,15 @@ import {
 } from "./farm";
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
-import { BARNS, COOP, cityWalkable, findFarmVault, findPath, lineClear, solidFences, treeXZ, walkable } from "./player-walk";
+import { BARNS, COOP, cityWalkable, findFarmVault, solidFences, walkable } from "./player-walk";
 import { RiderRig } from "./rider-rig";
 import { LocalRide } from "./LocalRide";
 import { useHallSeat } from "./interior/hall-seats";
 import { CAM, DRIVER_VIEW_READY, RIDE_VIEW_COUNT, isCameraTooCloseToAvatar, updatePlayerCamera } from "./player-camera";
+import { PlayerGround } from "./PlayerGround";
+import { useMobilePlayerInput } from "./hooks/use-mobile-player-input";
+import { usePlayerWalkAction } from "./hooks/use-player-walk-action";
+import { usePlayerCameraControls } from "./hooks/use-player-camera-controls";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
 import { farmPropFeet } from "./farm-props";
 import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
@@ -274,164 +277,11 @@ export function PlayerController({
     n: number;
   } | null>(null);
   const faceTo = useRef<[number, number] | null>(null);
-  // Lệnh đi-tới-rồi-làm đang chạy: goal là điểm đứng cạnh ô/cây, face là chỗ quay mặt khi tới
-  const walk = useRef<{
-    id: number;
-    goal: THREE.Vector3;
-    face: [number, number];
-    clip: AvatarClip;
-    route: THREE.Vector3[];
-    cur: THREE.Vector3 | null;
-  } | null>(null);
-  // target hiện tại là điểm đang đi tới của lệnh đi-tới-rồi-làm (bấm phím/bấm chỗ khác sẽ thay target → không còn)
-  const onRoute = (w: { cur: THREE.Vector3 | null }) =>
-    !!target.current && target.current === w.cur;
-  const arrived = useRef(false); // chỉ true khi chạm đích thật (không phải bị phím/bấm chỗ khác thay target)
-  const stuckFor = useRef(0); // giây đi mà không nhích: kẹt rào/vật cản thì huỷ
-  const finishWalk = (ok: boolean) => {
-    const w = walk.current;
-    if (!w) return;
-    walk.current = null;
-    bridge?.emit({ type: "walkDone", id: w.id, ok });
-    if (!ok) return;
-    faceTo.current = w.face;
-    setOneShot((o) => ({ clip: w.clip, n: (o?.n ?? 0) + 1 }));
-  };
-  useEffect(
-    () =>
-      bridge?.onCommand((c) => {
-        if (c.type !== "walkTo") return;
-        const p = c.tree
-          ? treeXZ(c.tree)
-          : c.plotIndex != null
-            ? FARM.plots[c.plotIndex]
-            : undefined;
-        if (!p)
-          return void bridge.emit({ type: "walkDone", id: c.id, ok: true });
-        if (walk.current) finishWalk(false); // lệnh mới thay lệnh cũ
-        target.current = null; // dừng bước cũ trước khi tính đường mới
-        const ok = okRef.current; // va chạm theo cấp nhà hiện tại (listener chỉ đăng ký 1 lần)
-        // ô đất: bước hẳn lên ô (cách tâm 0,25 m, vẫn trong ô 1 × 1 m); cây khế đứng ngoài tán 1,4 m
-        const reach = c.tree ? 1.4 : 0.25;
-        const d = Math.hypot(pos.x - p[0], pos.z - p[1]) || 1;
-        // điểm đứng: phía người chơi trước, rồi 12 hướng quanh ô/cây gần người chơi nhất; lấy cái đầu tiên có đường tới
-        const front = new THREE.Vector3(
-          p[0] + ((pos.x - p[0]) / d) * reach,
-          0,
-          p[1] + ((pos.z - p[1]) / d) * reach,
-        );
-        const cands = [
-          front,
-          ...Array.from(
-            { length: 12 },
-            (_, k) =>
-              new THREE.Vector3(
-                p[0] + Math.cos((k * Math.PI) / 6) * reach,
-                0,
-                p[1] + Math.sin((k * Math.PI) / 6) * reach,
-              ),
-          ).sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos)),
-        ].filter((v) => ok(v.x, v.z));
-        // đứng sẵn cạnh ô mà nhìn thẳng tới được (không cách rào) thì làm luôn
-        const near =
-          d <= reach + (c.tree ? 0.5 : 0.15) &&
-          lineClear(pos, new THREE.Vector3(p[0], 0, p[1]), ok, reach * 0.6);
-        let goal = front,
-          route: THREE.Vector3[] | null = null;
-        if (!near)
-          for (const v of cands)
-            if ((route = findPath(pos, v, ok))) {
-              goal = v;
-              break;
-            }
-        walk.current = {
-          id: c.id,
-          goal,
-          face: [p[0], p[1]],
-          clip: c.clip,
-          route: route ?? [],
-          cur: null,
-        };
-        if (!near && !route) return void finishWalk(false); // không có đường tới
-        if (near) {
-          target.current = null; // đứng sẵn cạnh: dừng bước cũ rồi làm luôn
-          finishWalk(true);
-        } else {
-          arrived.current = false;
-          stuckFor.current = 0;
-          walk.current.cur = walk.current.route.shift() ?? goal;
-          target.current = walk.current.cur;
-        }
-      }),
-    [bridge],
-  );
-  useEffect(
-    () =>
-      bridge?.onCommand((c) => {
-        if (c.type !== "playClip") return;
-        const p = c.plotIndex != null ? FARM.plots[c.plotIndex] : undefined;
-        faceTo.current = c.tree
-          ? [...treeXZ(c.tree)]
-          : p
-            ? [p[0], p[1]]
-            : null;
-        setOneShot((o) => ({ clip: c.clip, n: (o?.n ?? 0) + 1 }));
-      }),
-    [bridge],
-  );
   const controls = useThree(
     (s) => s.controls,
   ) as unknown as CameraControlsImpl | null;
-  useEffect(() => {
-    if (!bridge || !walkView || riding || freeCam) return;
-    const onKey = (event: KeyboardEvent) => {
-      const focus = document.activeElement;
-      if (event.code !== "KeyV" || event.repeat ||
-        (focus instanceof HTMLElement && (focus.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(focus.tagName))) ||
-        document.querySelector('[aria-modal="true"]')) return;
-      bridge.emit({ type: "walkViewChanged", walkView: walkView === "close" ? "standard" : "close" });
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [bridge, walkView, riding, freeCam]);
-  useEffect(() => {
-    if (controls && walkView && !riding && !freeCam) {
-      void controls.dollyTo(walkView === "close" ? CAM.closeDistance : CAM.distance, true);
-    }
-  }, [controls, walkView, riding, freeCam]);
-  // Khi lái xe ngoài phố: khóa xoay camera bằng chuột/chạm để chase-cam bám cố định sau đuôi xe, xuống xe thì mở lại.
   const freeCamRef = useRef(freeCam);
   freeCamRef.current = freeCam;
-  useEffect(() => {
-    if (!controls || !city || !riding || freeCam) return;
-    const prevLeft = controls.mouseButtons.left;
-    const prevRight = controls.mouseButtons.right;
-    const prevTouch = controls.touches.one;
-    const prevMin = controls.minDistance;
-    const prevMaxPolar = controls.maxPolarAngle;
-    controls.mouseButtons.left = CameraControlsImpl.ACTION.NONE;
-    controls.mouseButtons.right = CameraControlsImpl.ACTION.NONE;
-    controls.touches.one = CameraControlsImpl.ACTION.NONE;
-    // góc lái (nhìn từ đầu người lái) cần camera sát hơn giới hạn thường
-    controls.minDistance = 0.05;
-    // góc thứ nhất nhìn gần ngang mặt đường
-    controls.maxPolarAngle = Math.PI / 2;
-    // V: đổi góc nhìn khi đang lái
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement as HTMLElement | null;
-      if (e.code !== "KeyV" || e.repeat || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
-      rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      controls.mouseButtons.left = prevLeft;
-      controls.mouseButtons.right = prevRight;
-      controls.touches.one = prevTouch;
-      controls.minDistance = prevMin;
-      controls.maxPolarAngle = prevMaxPolar;
-    };
-  }, [controls, city, riding, freeCam]);
   const body = useRef<THREE.Group>(null);
   const shadowGround = useRef(0);
   useContactShadow(body, riding ? activeVehicle : undefined, shadowGround);
@@ -450,11 +300,6 @@ export function PlayerController({
   const target = useRef<THREE.Vector3 | null>(null);
   const walkRoute = useRef<THREE.Vector3[]>([]); // các điểm rẽ còn lại khi bấm đất ngoài phố
   const held = useRef(new Set<string>());
-  // cần lái cảm ứng từ HUD (mobile); null = không chạm
-  const pad = useRef<{ throttle: number; turn: number } | null>(null);
-  useEffect(() => bridge?.onCommand((c) => {
-    if (c.type === "drivePad") pad.current = c.throttle || c.turn ? { throttle: c.throttle, turn: c.turn } : null;
-  }), [bridge]);
   const [moving, setMoving] = useState(false);
   const run = useRef(false); // đang giữ Shift
   const [running, setRunning] = useState(false);
@@ -548,43 +393,10 @@ export function PlayerController({
     : terrainOk;
   const okRef = useRef(ok);
   okRef.current = ok;
-  // Camera góc nhìn thứ ba (chế độ mặc định): đứng sau lưng, cao hơn đầu, nhìn chếch xuống. Tắt kéo dời (pan) để
-  // camera luôn lấy nhân vật làm tâm; kéo chuột trái vẫn xoay quanh, lăn chuột vẫn zoom.
-  useEffect(() => {
-    if (!controls) return;
-    controls.mouseButtons.right = CameraControlsImpl.ACTION.NONE;
-    controls.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
-    controls.touches.three = CameraControlsImpl.ACTION.NONE;
-    cameraSurfaceHeight.current = city ? citySurfaceHeight(pos.x, pos.z) : 0;
-    controls.moveTo(
-      pos.x,
-      CAM.height + cameraSurfaceHeight.current,
-      pos.z,
-      false,
-    );
-    controls.rotateTo(yaw.current + Math.PI, CAM.polar, false);
-    controls.dollyTo(CAM.distance, false);
-  }, [controls, pos]);
+  const { walk, onRoute, arrived, stuckFor, finishWalk } = usePlayerWalkAction(bridge, pos, target, okRef, faceTo, setOneShot);
+  usePlayerCameraControls({ controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
   const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
-  useEffect(() => {
-    if (!outdoor || freeCam) return;
-    const off = bridge?.onCommand((command) => {
-      if (command.type === "resetCamera") cameraReset.current = true;
-    });
-    const onKey = (event: KeyboardEvent) => {
-      if (event.code !== "KeyR" || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      const focus = document.activeElement;
-      if (focus instanceof HTMLElement && (focus.isContentEditable || focus.matches("input, textarea, select"))) return;
-      cameraReset.current = true;
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      off?.();
-      window.removeEventListener("keydown", onKey);
-      cameraReset.current = false;
-    };
-  }, [bridge, outdoor, freeCam]);
-
+  const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag);
   usePlayerMovementKeys(held, run, target, walkRoute, foot.requested);
 
   useFrame(({ camera }, dt) => {
@@ -592,6 +404,7 @@ export function PlayerController({
     if (npcRide) {
       held.current.clear();
       pad.current = null;
+      walkPad.current = null;
       if (npcRide.pose) {
         const { x, y, yaw: nextYaw } = npcRide.pose;
         pos.x = THREE.MathUtils.damp(pos.x, x, 20, dt);
@@ -618,7 +431,7 @@ export function PlayerController({
     }
     const px = pos.x,
       pz = pos.z;
-    if (benchRef.current && (held.current.size || target.current || foot.requested.current || pad.current || ridingRef.current)) {
+    if (benchRef.current && (held.current.size || target.current || foot.requested.current || pad.current || walkPad.current || ridingRef.current)) {
       benchRef.current = null;
       setBench(null);
       foot.requested.current = false;
@@ -675,7 +488,8 @@ export function PlayerController({
     }
     const inAir = !!airAction;
     const jumpingFromRun = airAction?.runDirection;
-    const wantsRun = !!jumpingFromRun || run.current;
+    const walkInput = canJump ? walkPad.current : null;
+    const wantsRun = !!jumpingFromRun || run.current || !!walkInput?.running;
     foot.requested.current = false;
     if (!ridingRef.current || !city || indoor) mountedCode.current = null;
     else if (mountedCode.current !== activeCode) {
@@ -744,11 +558,11 @@ export function PlayerController({
         dir.x += x;
         dir.z += z;
       }
-      // joystick đi bộ: cùng chiều phím (tiến = −z, trái = −x)
-      if (pad.current && !sitting) {
-        dir.x -= pad.current.turn;
-        dir.z -= pad.current.throttle;
+      if (walkInput) {
+        dir.x += walkInput.x;
+        dir.z += walkInput.z;
         target.current = null;
+        walkRoute.current = [];
       }
       if (dir.lengthSq() > 0)
         dir.normalize().applyAxisAngle(UP_AXIS, controls?.azimuthAngle ?? 0);
@@ -894,27 +708,6 @@ export function PlayerController({
     hideBody.current = firstPersonRef.current && closedCar && viewBlend.current < DRIVER_VIEW_READY;
   });
 
-  // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
-  const onGround = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6 || foot.action || drivingGround || npcRideRef.current) return;
-    if (!ok(e.point.x, e.point.z)) return;
-    const to = e.point.clone().setY(0);
-    // phố có khối nhà chắn giữa: tìm đường vòng (vườn rộng thoáng nên đi thẳng như cũ)
-    const route = city
-      ? findCityRoute({ x: pos.x, y: pos.z }, { x: to.x, y: to.z }, ridingRef.current).map(
-          (p) => new THREE.Vector3(p.x, 0, p.y),
-        )
-      : null;
-    if (city && !route?.length) return;
-    if (route && route.length > 1) {
-      walkRoute.current = route;
-      target.current = route.shift()!;
-    } else {
-      walkRoute.current = [];
-      target.current = to;
-    }
-  };
-
   const finishAvatarClip = () => {
     if (rideTransition) bicycle.finish(pos);
     else if (foot.clip) {
@@ -951,20 +744,8 @@ export function PlayerController({
   const raincoat = rain && !indoor && !rideTransition && !seat ? (riding ? activeVehicle : "walk") : undefined;
   return (
     <>
-      <mesh
-        rotation-x={-Math.PI / 2}
-        position={
-          city
-            ? [WORLD_CONFIG.origin.x + WORLD_CONFIG.width / 2, 0.001, WORLD_CONFIG.origin.y + WORLD_CONFIG.height / 2]
-            : [0, 0.001, 0]
-        }
-        onClick={onGround}
-        visible={false}
-      >
-        <planeGeometry
-          args={city ? [WORLD_CONFIG.width, WORLD_CONFIG.height] : [160, 160]}
-        />
-      </mesh>
+      <PlayerGround bridge={bridge} city={city} indoor={indoor} pos={pos} target={target} walkRoute={walkRoute} riding={ridingRef}
+        canMove={(x, z) => !foot.action && !drivingGround && !npcRideRef.current && ok(x, z)} />
       {walkingPet && mode === "city" && (
         <PetHold bridge={walkingPet.id ? bridge : undefined} petId={walkingPet.id ?? ""}>
           <PetCompanion owner={body} ownerRunning={running || riding || npcPassenger} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} reaction={petReaction} accessory={walkingPet.accessory} />

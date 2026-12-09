@@ -69,6 +69,9 @@ export type GameCommand =
   | { type: "remotePetReaction"; petId: string; fed: boolean; trick?: string }
   // Điều khiển cảm ứng (nút/vô lăng/joystick): trục analog −1…1, ga tiến +, rẽ trái +; thả tay gửi 0, 0
   | { type: "drivePad"; throttle: number; turn: number }
+  | { type: "walkPad"; x: number; z: number; running: boolean }
+  | { type: "touchCamera"; dx: number; dy: number; zoom: number }
+  | { type: "holdGround"; pointerId: number }
   // Nút còi trên cụm lái cảm ứng (giống phím H)
   | { type: "honk" }
   // Tân thủ: mũi tên + vòng sáng chỉ ô đất hoặc NPC cần tới; không truyền gì = tắt
@@ -193,6 +196,7 @@ export interface RemotePlayerView {
 export type FarmProp = "home" | "chest" | "kitchen" | "farmLog" | "pets";
 
 export type GameEvent =
+  | { type: "rideControls"; riding: boolean }
   // Thông báo ngắn cho người chơi (vd. tự hạ đồ họa sau khi game bị tắt đột ngột)
   | { type: "notice"; message: string }
   | { type: "walkViewChanged"; walkView: WalkView }
@@ -311,7 +315,7 @@ export function createGameBridge() {
     },
     emit: (ev: GameEvent) => {
       // HUD đăng ký lại khi đổi tầng, nên cần đọc được trạng thái tải đang diễn ra.
-      if (ev.type === "ready" || ev.type === "fps" || ev.type === "sceneLoading") last.set(ev.type, ev);
+      if (ev.type === "ready" || ev.type === "fps" || ev.type === "sceneLoading" || ev.type === "rideControls") last.set(ev.type, ev);
       toHud.forEach((fn) => fn(ev));
     },
     onCommand: (fn: Listener<GameCommand>) => {

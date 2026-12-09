@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 import type { GameBridge } from "@avoria/game-client/bridge";
+import { useTouchControls } from "../../hooks/use-touch-controls";
 import type { DriveMode, TouchControlMode } from "../../lib/settings";
 import { GiHorn } from "../icons";
 import styles from "./mobile-drive.module.css";
@@ -35,9 +36,7 @@ export function MobileDriveControls({
   btnHeight?: number;
   haptic?: boolean;
 }) {
-  const [coarse, setCoarse] = useState(false);
-  useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
-  const visible = touchMode === "on" || (touchMode === "auto" && coarse);
+  const visible = useTouchControls(touchMode);
   const axes = useRef({ throttle: 0, turn: 0 });
   const send = (patch: Partial<typeof axes.current>) => {
     axes.current = { ...axes.current, ...patch };

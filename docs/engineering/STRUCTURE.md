@@ -114,6 +114,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `hanoi/camera-footprints.ts` lập chỉ mục va chạm cho camera ngoài phố từ footprint và chiều cao do worker dựng phố cung cấp. `hooks/use-camera-colliders.ts` dùng chỉ mục đó, hộp nhà ống instanced và mesh landmark gần camera.
 - `world.tsx` đăng ký render target của scene pass với `hooks/use-precompiled.ts` để cảnh và mô hình tải dọc đường dùng cùng render context khi warm-up và khi vẽ.
 - `hanoi/vehicle-motion.ts` xử lý ga, lái và trượt dọc vật cản. `hooks/use-city-player-sync.ts` gửi vị trí và hướng thân xe qua bridge, `hooks/use-player-movement-keys.ts` quản lý phím di chuyển.
+- `PlayerGround.tsx` dùng chung đích đi tới cho bấm chuột và giữ chạm. `hooks/use-mobile-player-input.ts` nhận lệnh cảm ứng từ bridge, còn `hooks/use-player-camera-controls.ts` và `hooks/use-player-walk-action.ts` quản lý camera và luồng đi tới để thao tác.
 - `hanoi/vehicle-impact-audio.ts` phát tiếng va vật cản của xe người chơi khi xe mất tốc rõ rệt. Mẫu `vehicle-impact.mp3` dài 0,16 giây, đã lọc bớt âm trầm và rút ngắn đuôi vang từ `impactMetal_heavy_001.ogg` trong bộ [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) (CC0 1.0).
 - `player.tsx` phát tiếng bước của nhân vật local theo pha tiếp đất từ `useClipPlayback`, tiếng đề khi lên xe xăng và tiếng phanh gấp từ `driveInput`. `game-config/src/audio.ts` chọn bề mặt và đặt ngưỡng phát.
 - Khi tái hiện xe tụt tốc ở `/play`, ghi DevTools Performance và tìm `avoria:vehicle:server` (lý do, sequence, độ lệch, tốc độ trước/sau) và `avoria:vehicle:client` (bó vỉa hoặc vật cản, vị trí va chạm, tốc độ trước/sau). Console có thể đọc bản ghi gần nhất mỗi nguồn bằng `performance.getEntriesByType("mark").filter(e => e.name.startsWith("avoria:vehicle:"))`.
@@ -321,6 +322,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `components/notifications/`, `public/sw.js` | Feed và cài đặt thông báo trong HUD. Service worker hiển thị Web Push và mở `/play`. `StaticAssetsWorker` đăng ký worker ở production. Nâng phiên bản `STATIC_CACHE` khi phát hành asset công khai có URL giữ nguyên. |
 | `components/notifications/NotificationFeedPanel.tsx` | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở bảng bằng nút chuông. |
 | `components/Hud.tsx` → Có gì mới | Hiển thị nhật ký cập nhật từ `lib/settings.ts`. |
+| `components/play/MobileWalkControls.tsx`, `hooks/use-touch-controls.ts` | Nhận thao tác trên canvas và đổi giữa joystick đi bộ với cụm lái theo trạng thái lên xe. |
 | `usePlayProfile` (`hooks/use-play-profile.ts`) | Khôi phục phiên và đồng bộ hồ sơ, ví, xe, nhà và thú cưng cho `/play` |
 | `ItemIcon`, `icons.tsx`, `svgIcons.tsx` | Icon đồ vật/HUD |
 

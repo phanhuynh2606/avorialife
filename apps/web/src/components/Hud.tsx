@@ -20,7 +20,7 @@ import type { GameBridge } from "@avoria/game-client";
 import { Icon, type IconName } from "./icons";
 import { BellIcon, CloseIcon, FlagIcon, PlusIcon } from "./svgIcons";
 import { loadSettings, playbackSettings, saveSettings, type PlayerSettings } from "../lib/settings";
-import { MobileDriveControls } from "./play/MobileDriveControls";
+import { MobileWalkControls } from "./play/MobileWalkControls";
 import { LATEST_NEWS } from "../lib/whats-new";
 import { GameSettings } from "./settings/GameSettings";
 import mapHud from "./city-map-hud.module.css";
@@ -312,19 +312,7 @@ export function Hud({
       className={outdoorPosition ? "hd2-outdoors" : undefined}
       style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
     >
-      {outdoorPosition && !settings && (
-        <MobileDriveControls
-          bridge={bridge}
-          mode={prefs.driveMode}
-          leftHand={prefs.leftHand}
-          sens={prefs.steerSens}
-          touchMode={prefs.touchControls}
-          btnSize={prefs.btnSize}
-          btnOpacity={prefs.btnOpacity}
-          btnHeight={prefs.btnHeight}
-          haptic={prefs.haptic}
-        />
-      )}
+      {!settings && <MobileWalkControls bridge={bridge} prefs={prefs} outdoors={!!outdoorPosition} />}
       {prefs.showFps && (
         <div className="hd2-fps num" aria-live="off">
           {fps} FPS

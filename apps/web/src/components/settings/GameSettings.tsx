@@ -391,10 +391,10 @@ export function GameSettings({
 
           {settingsTab === "controls" && (
             <div className={styles.list}>
-              <div className={styles.groupTitle}>Cụm lái cảm ứng ngoài phố</div>
+              <div className={styles.groupTitle}>Điều khiển cảm ứng</div>
               <SettingRow
                 label="Hiển thị điều khiển cảm ứng"
-                desc="Tự động hiện trên máy chạm; có thể bật/tắt thủ công cho tablet gắn phím."
+                desc="Áp dụng cho cần đi bộ và cụm lái. Có thể bật hoặc tắt thủ công trên tablet gắn bàn phím."
               >
                 <Segmented
                   label="Hiển thị điều khiển cảm ứng"
