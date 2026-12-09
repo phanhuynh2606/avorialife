@@ -77,10 +77,10 @@ export const PET_LOCOMOTION = {
   white_rabbit: { walkSpeed: 1.6, runSpeed: 1.6, runFrom: 2.1, maxRate: 3 },
 } satisfies Record<PetSpecies, { walkSpeed: number; runSpeed: number; runFrom: number; maxRate: number }>;
 
-export function getPetGait(species: PetSpecies, speed: number, scale: number, previous: PetGait, gaitSpeed = speed) {
+export function getPetGait(species: PetSpecies, speed: number, scale: number, previous: PetGait, gaitSpeed = speed, ownerRunning?: boolean) {
   const { walkSpeed, runSpeed, runFrom, maxRate } = PET_LOCOMOTION[species];
   const idle = gaitSpeed < (previous === "idle" ? 0.25 : 0.12);
-  const run = gaitSpeed >= runFrom - (previous === "run" ? 0.35 : 0);
+  const run = ownerRunning ?? (gaitSpeed >= runFrom - (previous === "run" ? 0.35 : 0));
   const gait: PetGait = idle ? "idle" : run ? "run" : "walk";
   return {
     gait,

@@ -67,7 +67,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
     const concurrent = await Promise.allSettled([
       service.adopt(ownerId, { species: "shiba", guard: true }, "guard-1"),
       service.adopt(ownerId, { species: "shiba", guard: true }, "guard-2"),
-      service.adopt(ownerId, { species: "tabby_cat" }, "cat"),
+      service.adopt(ownerId, { species: "tabby_cat", name: "Mướp QA" }, "cat"),
     ]);
     expect(
       concurrent.filter(({ status }) => status === "fulfilled"),
@@ -89,6 +89,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
     ).toBe(3);
 
     const cat = owned.find(({ species }) => species === "tabby_cat")!;
+    expect(cat.name).toBe("Mướp QA");
     await expect(service.walk(ownerId, randomUUID())).rejects.toThrow(
       "Không tìm thấy thú cưng",
     );
@@ -105,6 +106,19 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
       service.buyAccessory(ownerId, cat.id, collar, "outside-collar"),
     ).rejects.toThrow("bên trong");
     values.set(`presence:${ownerId}`, JSON.stringify({ zoneId: "city", ...clinic.at, indoors: true, interiorCode: clinic.code }));
+    const ticket = DEFAULT_GAMEPLAY_CONFIG.pets.renameTicket;
+    const beforeTicket = await db.wallet.findUniqueOrThrow({
+      where: { playerId: ownerId },
+    });
+    await expect(service.buyRenameTicket(ownerId, "rename-ticket")).resolves.toEqual({
+      code: ticket.code,
+    });
+    await service.buyRenameTicket(ownerId, "rename-ticket");
+    expect((await service.list(ownerId)).renameTickets).toBe(1);
+    const afterTicket = await db.wallet.findUniqueOrThrow({
+      where: { playerId: ownerId },
+    });
+    expect(beforeTicket.gold - afterTicket.gold).toBe(BigInt(ticket.priceXu));
     await expect(
       service.buyAccessory(ownerId, cat.id, PET_ACCESSORY.BOW, "locked-bow"),
     ).rejects.toThrow("bậc thân");
@@ -309,6 +323,15 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
       await expect(service.gift(owner.id, pet.id)).rejects.toThrow(
         "đã tặng quà",
       );
+      const { bondLevels, giftBonusBond, giftBonusMultiplier } =
+        DEFAULT_GAMEPLAY_CONFIG.pets;
+      await db.pet.update({
+        where: { id: pet.id },
+        data: { affection: bondLevels[giftBonusBond - 1], lastGiftDay: null },
+      });
+      await expect(service.gift(owner.id, pet.id)).resolves.toEqual({
+        gifts: gifts.map((gift) => ({ ...gift, qty: gift.qty * giftBonusMultiplier })),
+      });
 
       // Đổi tên cần vé; có vé thì trừ đúng 1
       const ticket = DEFAULT_GAMEPLAY_CONFIG.pets.renameTicket;

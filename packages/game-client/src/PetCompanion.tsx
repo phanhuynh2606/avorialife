@@ -26,6 +26,7 @@ import { playSfx, playSound } from "./audio/sfx";
 import type { GameBridge } from "./bridge";
 import { citySurfaceHeight } from "./city-surface";
 import { useFarmHover } from "./farm/FarmLabels";
+import { FARM } from "./farm";
 import { FarmAnimal } from "./FarmAnimal";
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
@@ -49,13 +50,14 @@ const usePetNamesShown = () =>
 /** Tỉ lệ model đổi dần (~1 giây) khi thú cưng lớn lên, không nhảy cóc. */
 export function Grow({ scale = 1, children }: { scale?: number; children: ReactNode }) {
   const ref = useRef<THREE.Group>(null);
+  const initialScale = useRef(scale);
   useFrame((_, dt) => {
     const g = ref.current;
     if (!g || Math.abs(g.scale.x - scale) < 0.001) return;
     g.scale.setScalar(THREE.MathUtils.damp(g.scale.x, scale, 4, dt));
   });
   return (
-    <group ref={ref} scale={scale}>
+    <group ref={ref} scale={initialScale.current}>
       {children}
     </group>
   );
@@ -224,11 +226,7 @@ export function PetHold({ bridge, petId, children }: {
 
 export function PetLabel({ name, sub, scale = 1 }: { name: string; sub: string; scale?: number }) {
   const shown = usePetNamesShown();
-  const plate = useMemo(() => {
-    const s = namePlate(name, sub);
-    s.scale.multiplyScalar(0.55);
-    return s;
-  }, [name, sub]);
+  const plate = useMemo(() => namePlate(name, sub, { compact: true }), [name, sub]);
   useDispose(plate, () => {
     plate.material.map?.dispose();
     plate.material.dispose();
@@ -339,6 +337,8 @@ interface HomePetsProps {
   renderBowl?: (petId: string, fed: boolean) => ReactNode;
 }
 
+const HOME_PET_SPACE = 0.95;
+
 export function HomePets({ pets, ownerName, bridge, reaction, clockOffset = 0, renderBowl }: HomePetsProps) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -348,17 +348,13 @@ export function HomePets({ pets, ownerName, bridge, reaction, clockOffset = 0, r
     return () => clearTimeout(timer);
   }, [pets, clockOffset, now]);
   return (
-    <group position={[-4.3, 0, 17.4]}>
+    <group position={renderBowl ? [FARM.house[0] + 1.8, 0, FARM.house[2] + 5.5] : undefined}>
       {pets.map((pet, i) => {
         if (!isPetSpecies(pet.species)) return null;
         const fed = !!pet.fedUntil && Date.parse(pet.fedUntil) > now + clockOffset;
         return (
-            <group
-              key={pet.id}
-              name={pet.name}
-              position={[-i * 0.72, 0, (i % 2) * 0.45]}
-              rotation-y={0.7 - i * 0.5}
-            >
+          <group key={pet.id} position={[i * HOME_PET_SPACE, 0, 0]}>
+            <group name={pet.name} rotation-y={0.7 - i * 0.5}>
               <PetHold bridge={bridge} petId={pet.id}>
                 <PetResponse species={pet.species} scale={pet.scale} reaction={reaction?.petId === pet.id ? reaction : undefined}>
                   <Grow scale={pet.scale}>
@@ -366,13 +362,14 @@ export function HomePets({ pets, ownerName, bridge, reaction, clockOffset = 0, r
                   </Grow>
                 </PetResponse>
               </PetHold>
-              {renderBowl && (
-                <group position={[0, 0, 0.68]}>
-                  {renderBowl(pet.id, fed)}
-                </group>
-              )}
               <PetLabel name={pet.name} sub={bestieLine(pet.bestie, ownerName)} scale={pet.scale} />
             </group>
+            {renderBowl && (
+              <group position={[0, 0, 0.85]}>
+                {renderBowl(pet.id, fed)}
+              </group>
+            )}
+          </group>
         );
       })}
     </group>
@@ -381,6 +378,7 @@ export function HomePets({ pets, ownerName, bridge, reaction, clockOffset = 0, r
 
 interface PetCompanionProps {
   species: string;
+  ownerRunning: boolean;
   name?: string | null;
   owner: RefObject<THREE.Group | null>;
   scale?: number | null;
@@ -398,7 +396,7 @@ const MEET_RANGE_M = 1.45;
 const MEET_DURATION_S = 1.65;
 const MEET_INTERVAL_S = 18;
 
-export function PetCompanion({ species, name, owner, scale, bestie, ownerName, reaction, accessory, remote }: PetCompanionProps) {
+export function PetCompanion({ species, name, owner, ownerRunning, scale, bestie, ownerName, reaction, accessory, remote }: PetCompanionProps) {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const initialized = useRef(false);
@@ -514,7 +512,7 @@ export function PetCompanion({ species, name, owner, scale, bestie, ownerName, r
     }
     const speed = moved / dt;
     petSpeed.current = THREE.MathUtils.damp(petSpeed.current, speed, 8, step);
-    const next = getPetGait(species, speed, mesh.scale.x, motion, petSpeed.current);
+    const next = getPetGait(species, speed, mesh.scale.x, motion, petSpeed.current, ownerRunning);
     playbackRate.current = next.timeScale;
     if (next.gait !== motion) setMotion(next.gait);
   });

@@ -147,8 +147,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
     return namePlate(
       marriage ? `💍 ${r.username}` : r.username,
       [shipperBadge, guild, marriageSub].filter(Boolean).join(" · "),
-      undefined,
-      shipperBadge ? "#ffd45a" : shipperStyle?.color,
+      { border: shipperBadge ? "#ffd45a" : shipperStyle?.color },
     );
   }, [r.username, r.guildTag, r.guildBadge, r.shipperWeeklyRank, shipperStyle, marriage]);
   useDispose(plate, () => {
@@ -228,7 +227,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
     : transition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT);
   return (
     <>
-      {pet.species && <PetCompanion owner={group} species={pet.species} name={pet.name} scale={pet.scale} bestie={pet.bestie} ownerName={r.username} accessory={pet.accessory}
+      {pet.species && <PetCompanion owner={group} ownerRunning={running || riding || npcPassenger} species={pet.species} name={pet.name} scale={pet.scale} bestie={pet.bestie} ownerName={r.username} accessory={pet.accessory}
         remote={pet.id ? { bridge, petId: pet.id } : undefined} />}
     <group
       ref={group}

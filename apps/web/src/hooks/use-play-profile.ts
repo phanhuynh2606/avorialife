@@ -38,7 +38,7 @@ interface Me {
   home: { houseLevel: number } | null;
 }
 
-export function usePlayProfile() {
+export function usePlayProfile(onPetGrowth: (message: string) => void) {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [tipConfig, setTipConfig] = useState<IdleTipConfig>();
@@ -50,9 +50,24 @@ export function usePlayProfile() {
     vehicles: [],
   });
   const [pets, updatePets] = useState<PetsView | null>(null);
+  const previousPets = useRef<PetsView | null>(null);
   const setPets = useCallback((next: PetsView) => {
     updatePets((previous) => previous && previous.serverTime > next.serverTime ? previous : next);
   }, []);
+  useEffect(() => {
+    const previous = previousPets.current;
+    previousPets.current = pets;
+    if (!previous || !pets || previous === pets) return;
+    const notices = pets.pets.flatMap((pet) => {
+      const before = previous.pets.find(({ id }) => id === pet.id);
+      if (!before) return [];
+      if (pet.stage > before.stage)
+        return [`${pet.name} đã lớn lên và đạt bậc thân ${pet.bond}!`];
+      if (pet.bond > before.bond) return [`${pet.name} lên bậc thân ${pet.bond}!`];
+      return [];
+    });
+    if (notices.length) onPetGrowth(notices.join(" "));
+  }, [pets, onPetGrowth]);
   const [look, setLook] = useState<CharacterLook | null>(null);
   const [houseLevel, setHouseLevel] = useState<1 | 2 | 3>(1);
   const serverInCityRef = useRef(false);

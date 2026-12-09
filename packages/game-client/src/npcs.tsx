@@ -30,18 +30,32 @@ const HINT_POS: [number, number, number] = [0, LABEL_Y - 0.32, 0];
  * Bảng tên vẽ canvas → sprite. Không dùng Html của drei: nó tạo root React riêng, bị gỡ giữa lúc render mỗi khi một
  * nhánh trong cảnh đang Suspense (tải ảnh) → lỗi "unmount a root while rendering".
  */
-export function namePlate(title: string, sub: string, bg?: string, border?: string) {
+export function namePlate(title: string, sub: string, { bg, border, compact }: {
+  bg?: string;
+  border?: string;
+  compact?: boolean;
+} = {}) {
   const c = document.createElement("canvas");
+  const g = c.getContext("2d")!;
+  const titleFont = `600 ${compact ? 37 : bg ? 30 : 46}px 'Be Vietnam Pro', sans-serif`;
+  const subFont = `400 ${compact ? 22 : 32}px 'Be Vietnam Pro', sans-serif`;
   c.width = 512;
   c.height = sub ? 128 : 72;
-  const g = c.getContext("2d")!;
+  if (compact) {
+    g.font = titleFont;
+    const titleWidth = g.measureText(title).width;
+    g.font = subFont;
+    c.width = Math.ceil(Math.min(408, Math.max(titleWidth, g.measureText(sub).width)) + 24);
+    c.height = sub ? 80 : 52;
+  }
   g.textAlign = "center";
   g.textBaseline = "middle";
   // nền bo tròn sẫm: chữ trắng đọc được cả trên trời sáng lẫn tán lá
   g.fillStyle = bg ?? "#1f2a1c";
-  g.globalAlpha = 0.72;
+  g.globalAlpha = compact ? 0.48 : 0.72;
   g.beginPath();
-  g.roundRect(40, 4, 432, c.height - 8, 28);
+  if (compact) g.roundRect(2, 2, c.width - 4, c.height - 4, 12);
+  else g.roundRect(40, 4, 432, c.height - 8, 28);
   g.fill();
   g.globalAlpha = 1;
   if (border) {
@@ -52,19 +66,20 @@ export function namePlate(title: string, sub: string, bg?: string, border?: stri
   g.shadowColor = "rgba(0,0,0,.6)";
   g.shadowBlur = 6;
   g.fillStyle = "#fff";
-  g.font = `600 ${bg ? 30 : 46}px 'Be Vietnam Pro', sans-serif`;
-  g.fillText(title, 256, sub ? 40 : 36, 408);
+  const textWidth = compact ? c.width - 24 : 408;
+  g.font = titleFont;
+  g.fillText(title, c.width / 2, sub ? (compact ? 25 : 40) : c.height / 2, textWidth);
   if (sub) {
-    g.font = "400 32px 'Be Vietnam Pro', sans-serif";
-    g.fillText(sub, 256, 96, 408);
+    g.font = subFont;
+    g.fillText(sub, c.width / 2, compact ? 60 : 96, textWidth);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   // có thử chiều sâu: nhà/tường che thì bảng tên bị che theo, không lộ vị trí NPC sau vật chắn
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
   s.renderOrder = 10;
-  // bề rộng 1,6 m trong cảnh, giữ tỉ lệ ảnh
-  s.scale.set(1.6, (1.6 * c.height) / c.width, 1);
+  // Cùng tỉ lệ px → mét cho mọi nhãn, để camera tự thu nhỏ theo khoảng cách.
+  s.scale.set((1.6 * c.width) / 512, (1.6 * c.height) / 512, 1);
   s.visible = !bg;
   return s;
 }
@@ -197,7 +212,7 @@ function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; 
   const seatYaw = seat ? Math.atan2(-seat.x, -seat.z) : restYaw;
   const playerPos = usePlayerPos();
   const plate = useMemo(() => namePlate(def.name, role), [def, role]);
-  const hint = useMemo(() => namePlate(id === "tu" ? "Bấm E hoặc chạm để nói chuyện" : "Bấm E hoặc chạm để mua bán", "", "#2e7d32"), [id]);
+  const hint = useMemo(() => namePlate(id === "tu" ? "Bấm E hoặc chạm để nói chuyện" : "Bấm E hoặc chạm để mua bán", "", { bg: "#2e7d32" }), [id]);
   useDispose(plate, () => {
       for (const sp of [plate, hint]) {
         sp.material.map?.dispose();

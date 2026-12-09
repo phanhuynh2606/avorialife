@@ -17,7 +17,7 @@ import {
   POI_SERVICE,
 } from "@avoria/game-config";
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
 import { api } from "../lib/api";
 import { useCityDiscovery } from "../lib/city-pin";
@@ -60,17 +60,6 @@ function formatGifts(gifts: readonly { name: string; qty: number }[]) {
   return gifts.map(({ name, qty }) => `${qty} ${name}`).join(", ");
 }
 
-function growthNotice(before: PetView, after: PetView) {
-  const stage = STAGE_NAMES[after.stage];
-  if (after.stage > before.stage && stage) {
-    return `${after.name} đã lớn thành ${stage}!`;
-  }
-  if (after.bond > before.bond) {
-    return `${after.name} lên bậc thân ${after.bond}!`;
-  }
-  return "";
-}
-
 export function VetPanel({
   level,
   atClinic = true,
@@ -99,10 +88,7 @@ export function VetPanel({
   const [sideCode, setSideCode] = useState<string>();
   const side = useCityDiscovery()?.daily.side;
   const sideStory = side?.find((quest) => quest.code === sideCode);
-  const beforeCare = useRef<PetView | undefined>(undefined);
   const load = useCallback(async () => {
-    const before = beforeCare.current;
-    beforeCare.current = undefined;
     try {
       const [next, items] = await Promise.all([
         api<PetsView>(ApiRoutes.PETS),
@@ -114,10 +100,6 @@ export function VetPanel({
       setClock(Date.now());
       setLoadError(false);
       onPetsLoaded?.(next);
-      if (before) {
-        const after = next.pets.find(({ id }) => id === before.id);
-        if (after) setNotice(growthNotice(before, after));
-      }
     } catch (error) {
       setLoadError(true);
       throw error;
@@ -142,10 +124,6 @@ export function VetPanel({
       ) {
         onCare?.(result.id, result.fedUntil);
       }
-      const before = view?.pets.find(({ id }) => id === result.id);
-      // Vuốt ve và cho ăn trả điểm thân mới; bậc và giai đoạn lấy từ bản tải lại.
-      if (before && result.affection > before.affection)
-        beforeCare.current = before;
     }
     if (
       typeof result !== "object" ||
