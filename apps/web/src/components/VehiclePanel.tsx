@@ -292,6 +292,7 @@ export function VehicleGauge({
   onNearestStation?: (position: { x: number; y: number }, energy: "petrol" | "electric") => void;
 }) {
   const [callerOpen, setCallerOpen] = useState(false);
+  const [mobileDetails, setMobileDetails] = useState(false);
   const [selecting, run] = useBusy(onToast);
   const [{ kmh, riding }, setRide] = useState({ kmh: 0, riding: false });
   const position = useRef({ x: 0, y: 0 });
@@ -308,6 +309,7 @@ export function VehicleGauge({
     if (event.type !== "cityMove") return;
     position.current = { x: event.x, y: event.y };
     const riding = !!event.riding;
+    if (!riding) setMobileDetails(false);
     const kmh = riding ? Math.round((event.speed ?? 0) * 3.6) : 0;
     setRide((prev) => prev.kmh === kmh && prev.riding === riding
       ? prev
@@ -336,7 +338,12 @@ export function VehicleGauge({
   const low = ratio < FUEL_CONFIG.lowRatio;
   const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
   return (
-    <div className="vhud-wrap">
+    <div className="vhud-wrap" data-vehicle-details={mobileDetails ? "" : undefined}>
+      {riding && (
+        <button type="button" className="vhud-mobile-speed" aria-expanded={mobileDetails} aria-label={`${Math.abs(kmh)} km/h, chi tiết xe`} onClick={() => setMobileDetails(!mobileDetails)}>
+          <b className="num">{Math.abs(kmh)}</b> km/h
+        </button>
+      )}
       {callerOpen && (
         <div className="vhud-caller" role="dialog" aria-label="Gọi xe nhanh">
           <div className="vhud-caller-head">

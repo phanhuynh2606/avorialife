@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "HUD điện thoại gọn hơn khi đi bộ, lái xe và làm vườn. Chạm dấu + để mở lại các nút, hoặc chạm đồng hồ tốc độ để xem thao tác xe.",
       "Điện thoại mới giống máy thật: widget giờ game, dock gọn, mở Ví & Chợ, phóng to ứng dụng và chọn điểm đến Crab ngay trong máy.",
       "Bát ăn của thú cưng xếp cạnh nhà, nhãn tên gọn hơn và thông báo chúc mừng xuất hiện khi bé lên bậc thân hoặc lớn lên. Thú cưng đổi dáng theo nhịp đi, chạy và lên xe của bạn.",
       "Sau khi chuyển ứng dụng hoặc mất mạng, game tự nối lại phố và giữ xe đang lái cùng đơn Crab còn hạn.",

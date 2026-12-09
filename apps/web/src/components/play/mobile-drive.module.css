@@ -7,7 +7,9 @@
   position: fixed;
   left: calc(var(--safe-left, 0px) + 12px);
   right: calc(var(--safe-right, 0px) + 88px);
-  bottom: calc(var(--safe-bottom, 0px) + var(--chat-h, 76px) + 10px + var(--mdc-lift));
+  bottom: calc(
+    var(--safe-bottom, 0px) + var(--chat-h, 76px) + 10px + var(--mdc-lift)
+  );
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -17,6 +19,7 @@
   user-select: none;
   -webkit-user-select: none;
 }
+
 .left {
   flex-direction: row-reverse;
 }
@@ -44,8 +47,12 @@
   border: 3px solid #7a4a22;
   background: linear-gradient(#fff4da, #ecd3a2);
   color: #4a2e14;
-  font: 800 18px/1 system-ui, sans-serif;
-  box-shadow: 0 3px 0 #5b3416, 0 6px 14px rgb(0 0 0 / 0.25);
+  font:
+    800 18px/1 system-ui,
+    sans-serif;
+  box-shadow:
+    0 3px 0 #5b3416,
+    0 6px 14px rgb(0 0 0 / 0.25);
   touch-action: none;
 }
 .btn:active {
@@ -96,32 +103,44 @@
   font-size: 22px;
 }
 
-@media (width <= 700px) {
-  .root {
-    left: var(--safe-left);
-    right: calc(var(--safe-right) + var(--hud-dock-space));
-    gap: 6px;
+@media (width <= 700px), (pointer: coarse) {
+  :global(.hd2:not([data-hud-riding])) .root {
+    display: none;
   }
-  /* Còi nằm trên hai bàn đạp để cụm lái luôn vừa phần chừa bên cạnh cột nút. */
-  .pedals {
-    display: grid;
-    grid-template-columns: repeat(2, calc(44px * var(--mdc-scale)));
-    justify-items: end;
+  :global(.hd2) .root {
+    left: var(--safe-left);
+    right: var(--safe-right);
+    bottom: calc(var(--safe-bottom) + var(--mdc-lift));
     gap: 4px;
   }
-  .pedals:not(:has(.gas)) { grid-template-columns: calc(44px * var(--mdc-scale)); }
-  .horn { grid-column: 1 / -1; }
-  .left .pedals { justify-items: start; }
-  .turns { gap: 4px; }
-  .btn { width: calc(44px * var(--mdc-scale)); height: calc(44px * var(--mdc-scale)); font-size: 14px; }
-  .gas { height: calc(56px * var(--mdc-scale)); }
-  .brake { padding: 0; font-size: 12px; }
-  .wheel { width: clamp(78px, calc(92px * var(--mdc-scale)), 118px); height: clamp(78px, calc(92px * var(--mdc-scale)), 118px); border-width: 10px; }
+  /* Còi nằm cùng hàng bàn đạp để giữ vùng nhìn khi xoay ngang. */
+  .pedals {
+    gap: 4px;
+  }
+  .turns {
+    gap: 4px;
+  }
+  .btn {
+    width: calc(44px * var(--mdc-scale));
+    height: calc(44px * var(--mdc-scale));
+    font-size: 14px;
+  }
+  .gas {
+    height: calc(56px * var(--mdc-scale));
+  }
+  .brake {
+    padding: 0;
+    font-size: 12px;
+  }
+  .wheel {
+    width: clamp(78px, calc(92px * var(--mdc-scale)), 118px);
+    height: clamp(78px, calc(92px * var(--mdc-scale)), 118px);
+    border-width: 10px;
+  }
 }
 
-@media (width <= 700px) and (orientation: landscape) {
-  .root {
-    left: calc(var(--safe-left) + var(--hud-chat-lane) + 8px);
-    bottom: calc(var(--safe-bottom) + var(--mdc-lift));
+@media ((width <= 700px) or (pointer: coarse)) and (orientation: landscape) {
+  .gas {
+    height: calc(48px * var(--mdc-scale));
   }
 }

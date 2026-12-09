@@ -60,8 +60,9 @@ import { loadSettings, playbackSettings } from "../../lib/settings";
 import { useSingleTab } from "../../hooks/use-single-tab";
 import { AlertDialog } from "../../components/ui";
 
-import { GiEnvelope, StatusIcon } from "../../components/icons";
+import { GiEnvelope } from "../../components/icons";
 import { PlaySessionStatus } from "../../components/play/PlaySessionStatus";
+import { PlayToast } from "../../components/play/PlayToast";
 // WebGL/WebGPU chỉ chạy trên trình duyệt
 const GameCanvas = dynamic(
   () => import("@avoria/game-client").then((m) => m.GameCanvas),
@@ -127,11 +128,6 @@ export default function PlayPage() {
   const [autoRideCity, setAutoRideCity] = useState(false);
   const activeVehicle = vehicleState.vehicles.find((v) => v.kind === vehicleState.active);
   const activeCharging = useChargeLeft(activeVehicle?.chargeUntil);
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(id);
-  }, [toast]);
   const [selectedTree, setSelectedTree] = useState<string | null>(null);
   const tree = (visiting ? visiting.trees : farm?.trees)?.find((entry) => entry.code === selectedTree);
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
@@ -1086,12 +1082,7 @@ export default function PlayPage() {
           <button type="button" className="gpn-btn sm alt" onClick={() => ops.markRead([ops.unread[0]!.id])}>Đã xem</button>
         </div>
       )}
-      {toast && (
-        <div key={toast} className="gt" role="alert">
-          <span className="gt-ic">{toast.startsWith("✓") ? <StatusIcon.success /> : <StatusIcon.warning />}</span>
-          {toast.replace(/^✓ /, "")}
-        </div>
-      )}
+      <PlayToast message={toast} onDismiss={setToast} />
       <PlaySessionStatus reconnecting={reconnecting || cityReconnecting} guest={guest} onLogin={() => router.push("/login")} />
       <PlayLoading
         place={place}

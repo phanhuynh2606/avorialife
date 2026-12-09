@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatDistance, type PoiDef, type Point } from "@avoria/game-config";
 import { useSetting } from "../lib/settings";
+import { useCompactHud } from "../hooks/use-compact-hud";
 import { CityMap2D } from "./CityMap2D";
 import { fitWidthZoom, type MapMode } from "./city-map-view";
 import styles from "./city-map-hud.module.css";
@@ -45,7 +46,8 @@ export function CityMinimap({
   const [aspect, setAspect] = useState(MINI_ASPECT);
   const frame = useRef<HTMLDivElement>(null);
   const mapRotate = useSetting("mapRotate");
-  const miniCollapsed = miniPreference ?? miniCompact;
+  const compactHud = useCompactHud();
+  const miniCollapsed = !compactHud && (miniPreference ?? miniCompact);
   const miniRotation = mapRotate && miniMode === "near" ? rotation : undefined;
 
   const toggleMinimap = () => {
@@ -102,7 +104,7 @@ export function CityMinimap({
         </button>
         <button
           type="button"
-          className="cm-mini-ic"
+          className="cm-mini-ic cm-mini-collapse"
           onClick={toggleMinimap}
           aria-expanded={!miniCollapsed}
           title={miniCollapsed ? "Mở bản đồ nhỏ" : "Thu gọn bản đồ nhỏ"}
@@ -133,6 +135,7 @@ export function CityMinimap({
               onPickPoi={onPickPoi}
             />
           </div>
+          {compactHud && <button type="button" className="cm-mini-mobile-open" aria-label="Mở bản đồ lớn" onClick={onOpenMap} />}
           <div className={`cm-mini-foot ${styles.miniFooter}`}>
             <button type="button" className="gpn-btn sm alt" aria-pressed={jobsOnly} onClick={() => setJobsOnly(!jobsOnly)}>Việc làm</button>
             <button
