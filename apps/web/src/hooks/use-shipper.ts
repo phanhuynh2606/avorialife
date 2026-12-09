@@ -9,6 +9,8 @@ import {
   SHIPPER_STATUS,
   ShipperBoardSchema,
   ShipperIncidentReceiptSchema,
+  ShipperRefusalReceiptSchema,
+  SHIPPER_REFUSAL_MESSAGE,
   type ShipperBoard,
   type ShipperOfferEvent,
 } from "@avoria/contracts";
@@ -120,8 +122,9 @@ export function useShipper({
     if (!enabled || !board) return;
     const now = shipperClockNow() + clockOffset;
     const receiving = inCity && board.shift && !board.shift.endedAt;
-    const deadline =
-      board.active?.deadlineAt ?? (open || receiving ? board.refreshAt : null);
+    const deadline = board.active
+      ? (Date.parse(board.active.deadlineAt) > now ? board.active.deadlineAt : board.active.expiresAt)
+      : (open || receiving ? board.refreshAt : null);
     const midnight =
       open && board.unlocked
         ? getGameDayStart(new Date(now)).getTime() + DAY_MS
@@ -159,6 +162,7 @@ export function useShipper({
       void idempotentApi(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.ARRIVE}`, {
         method: "POST", body: JSON.stringify({ orderId: activeId, arrival: { status, waypoint } }),
       }).then(async (result) => {
+        if (ShipperRefusalReceiptSchema.safeParse(result).success) onToast(SHIPPER_REFUSAL_MESSAGE);
         const receipt = ShipperIncidentReceiptSchema.safeParse(result);
         if (receipt.success) {
           const { compensationXu, retainedMeal } = receipt.data;

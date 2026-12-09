@@ -1,4 +1,4 @@
-import { SHIPPER_CAR_KIND, SHIPPER_GOODS_SOURCE, type ShipperOffer } from "@avoria/contracts";
+import { SHIPPER_CAR_KIND, SHIPPER_GOODS_SOURCE, SHIPPER_STATUS, type ShipperOffer } from "@avoria/contracts";
 import { findCityNavigationRoute, POIS, routeLength, SHIPPER_CLASS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_MISSION_STREAK, SHIPPER_VEHICLE_TIER, shipperVehicleAllowed, type Point, type ShipperClass, type ShipperConfig, type VehicleDef } from "@avoria/game-config";
 
 export const shipperDistance = (route: readonly Point[]): number =>
@@ -27,6 +27,15 @@ export const shipperRank = (
 
 export const shipperExpired = (nowMs: number, deadlineMs: number): boolean =>
   nowMs >= deadlineMs;
+
+/** Keep accepting stop samples after the delivery deadline, up to one order duration. */
+export function shipperOrderExpiresAt(order: {
+  deadlineAt: Date; acceptedAt: Date; pickedUpAt: Date | null; status: string;
+}) {
+  const deadline = +order.deadlineAt;
+  if (!order.pickedUpAt || order.status === SHIPPER_STATUS.RETURNING) return deadline;
+  return deadline + (deadline - +order.acceptedAt);
+}
 
 export const isShipperGardenOrder = (
   draw: number,

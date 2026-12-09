@@ -8,6 +8,8 @@ import {
   SHIPPER_STATUS,
   ShipperDeliverySchema,
   ShipperIncidentReceiptSchema,
+  ShipperRefusalReceiptSchema,
+  SHIPPER_REFUSAL_MESSAGE,
   type ShipperAction,
   type ShipperBoard,
   type ShipperDelivery,
@@ -111,6 +113,7 @@ export function ShipperPanel({
     onChanged,
     (result) => {
       const compensation = ShipperIncidentReceiptSchema.safeParse(result);
+      if (ShipperRefusalReceiptSchema.safeParse(result).success) onToast(SHIPPER_REFUSAL_MESSAGE);
       if (compensation.success) {
         const { compensationXu, bonusXu, retainedMeal } = compensation.data;
         onToast(`Khách vắng · +${formatXu(compensationXu + (bonusXu ?? 0))} Xu${retainedMeal ? ` · Giữ ${retainedMeal}` : ""}`);
@@ -130,6 +133,7 @@ export function ShipperPanel({
   const active = board?.active;
   const serverNow = now + clockOffset;
   const timeLeft = remaining(active?.deadlineAt, serverNow);
+  const canAct = active?.expiresAt === null || remaining(active?.expiresAt ?? active?.deadlineAt, serverNow) > 0;
   const promisedTimeLeft = remaining(active?.promisedAt, serverNow);
   useEffect(() => { if (active) playSound("ship_new_order"); }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (timeLeft === AUDIO_CONFIG.shipperWarnSeconds) playSound("ship_timeout"); }, [timeLeft]);
@@ -219,6 +223,10 @@ export function ShipperPanel({
               Hôm nay <b>{board.completedToday} đơn</b> · Cước đang nhận:{" "}
               <b>{Math.round(board.farePct * 100)}%</b> · Làm mới lúc 00:00 giờ Việt Nam
             </span>
+            {board.dailyXu && <span>
+              Xu hôm nay: <b>{formatXu(board.dailyXu.earned)} / {formatXu(board.dailyXu.cap)}</b>
+              {board.dailyXu.earned >= board.dailyXu.cap && " · Đã đạt trần"}
+            </span>}
             {!!board.dailyXpMilestones?.length && (
               <span>
                 Mốc hôm nay: {board.dailyXpMilestones.map(({ orders }) =>
@@ -488,7 +496,7 @@ export function ShipperPanel({
                 {shipperStageLabel(active)}{" "}
                 ·{" "}
                 <b className="num">
-                  {timeLeft > 0 ? `Hạn giao còn ${clock(timeLeft)}` : "Đã hết hạn"}
+                  {timeLeft > 0 ? `${returning ? "Hạn trả hàng" : "Hạn giao"} còn ${clock(timeLeft)}` : "Đã hết hạn giao"}
                 </b>
               </p>
               {active.promisedAt && !returning && timeLeft > 0 && (
@@ -502,7 +510,7 @@ export function ShipperPanel({
                   className="gpn-btn sm alt"
                   type="button"
                   title="Sau khi hủy, cần đợi mới nhận được đơn tiếp theo"
-                  disabled={busy || timeLeft === 0}
+                  disabled={busy || !canAct}
                   onClick={() => void command(CANCEL, active.id)}
                 >
                   Hủy đơn
@@ -511,7 +519,7 @@ export function ShipperPanel({
                   <button
                     className="gpn-btn sm alt"
                     type="button"
-                    disabled={!inCity || timeLeft === 0}
+                    disabled={!inCity || !canAct}
                     onClick={() => onNavigate(to)}
                   >
                     Chỉ đường
@@ -519,7 +527,7 @@ export function ShipperPanel({
                   {arrived && !active.handoffEnabled && !needsIncident && <button
                     className="gpn-btn sm"
                     type="button"
-                    disabled={busy || !inCity || timeLeft === 0}
+                    disabled={busy || !inCity || !canAct}
                     onClick={() =>
                       void command(
                         active.pickedUp ? DELIVER : PICKUP,
@@ -531,7 +539,7 @@ export function ShipperPanel({
                   </button>}
                 </div>
               </div>
-              {active.handoff && !needsIncident && inCity && timeLeft > 0 && (
+              {active.handoff && !needsIncident && inCity && canAct && (
                 <ShipperHandoffPanel key={active.id} handoff={active.handoff} clockOffset={clockOffset}
                   busy={busy} onStep={(handoff) => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff })} />
               )}

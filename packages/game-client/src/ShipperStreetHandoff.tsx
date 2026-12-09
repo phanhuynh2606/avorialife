@@ -153,7 +153,6 @@ function ReceivingNpc({ host }: { host: NonNullable<Handoff["host"]> }) {
         <NpcModel
           code={scene.npc}
           action={arrived ? NPC_ACTION.IDLE : NPC_ACTION.WALK}
-          shipperHelmet={host.passenger}
           onReady={startWalking}
         />
       </Suspense>

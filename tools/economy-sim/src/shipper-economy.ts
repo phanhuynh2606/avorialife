@@ -1,6 +1,7 @@
 import {
   applyWork,
   calculateLazyEnergyRecovery,
+  capShipperPayout,
   dryHarvestDue,
   GAME_DAY_OFFSET_MS,
   getLevelMilestone,
@@ -17,6 +18,7 @@ import {
   SHIPPER_KIND,
   shipperDemandAt,
   shipperDailyXpMilestone,
+  shipperDailyXuCap,
   shipperFareAfterBonus,
   shipperFareAndFee,
   shipperFarePct,
@@ -149,6 +151,9 @@ function shipperDay(
   if (!routes.length) throw new Error(`Không có tuyến Crab cho cấp ${level}`);
   let at = start;
   let netXu = 0;
+  let cappedNetXu = 0;
+  let cappedEarnings = 0;
+  const dailyXuCap = shipperDailyXuCap(cfg, level);
   let milestoneXp = 0;
   let trips = 0;
   const { energy, food, shop, cooking } = CONFIG;
@@ -278,11 +283,12 @@ function shipperDay(
       vehicle.energy === "none"
         ? 0
         : Math.round(route.meters / FUEL_CONFIG.metersPerXu[vehicle.energy]);
-    const xu =
-      paid.fareXu +
-      shipperRatingTip(raw, farePct, 5, cfg) -
-      paid.platformFeeXu -
-      fuel;
+    const tipXu = shipperRatingTip(raw, farePct, 5, cfg);
+    const xu = paid.fareXu + tipXu - paid.platformFeeXu - fuel;
+    const capped = capShipperPayout({ ...paid, tipXu, bonusXu: 0 }, dailyXuCap - cappedEarnings);
+    const income = capped.fareXu + capped.tipXu + capped.bonusXu - capped.platformFeeXu;
+    cappedEarnings += income;
+    cappedNetXu += income - fuel - mealCost;
     netXu += xu - mealCost;
     mealCost = 0;
     trips++;
@@ -301,6 +307,8 @@ function shipperDay(
   return {
     trips,
     xu: netXu - mealCost,
+    cappedXu: cappedNetXu - mealCost,
+    dailyXuCap,
     milestoneXp,
     foodXu,
     firstFatigueMinutes,
@@ -348,6 +356,7 @@ export function simulateShipperEconomy(
     fullFarm,
     run,
     ratio: fullFarm.xu > 0 ? run.xu / fullFarm.xu : null,
+    cappedRatio: fullFarm.xu > 0 ? run.cappedXu / fullFarm.xu : null,
   };
 }
 
@@ -379,8 +388,8 @@ export function renderShipperEconomy() {
     return `| ${level} | ${hours} | ${weather} | ${farm.name} · ${fmt(farm.xu)} | ${fullFarm.crop} | ${fmt(livestock)} | ${fmt(dishes)} | ${fmt(costs)} | ${fmt(fullFarm.xu)} |`;
   });
   const fares = scenarios.map(
-    ({ level, hours, weather, farm, fullFarm, run, ratio }) =>
-      `| ${level} | ${hours} | ${weather} | ${fmt(farm.xu)} | ${fmt(fullFarm.xu)} | ${fmt(run.xu)} | ${asRatio(ratio)} | ${run.trips} | ${run.milestoneXp} |`,
+    ({ level, hours, weather, fullFarm, run, ratio, cappedRatio }) =>
+      `| ${level} | ${hours} | ${weather} | ${fmt(fullFarm.xu)} | ${fmt(run.dailyXuCap)} | ${fmt(run.xu)} · ${asRatio(ratio)} | ${fmt(run.cappedXu)} · ${asRatio(cappedRatio)} | ${run.trips} | ${run.milestoneXp} |`,
   );
   const ordinary = scenarios.flatMap(({ hours, ratio }) =>
     hours <= 2 && ratio !== null ? [ratio] : [],
@@ -388,10 +397,13 @@ export function renderShipperEconomy() {
   const long = scenarios.flatMap(({ hours, ratio }) =>
     hours === 8 && ratio !== null ? [ratio] : [],
   );
+  const longCapped = scenarios.flatMap(({ hours, cappedRatio }) =>
+    hours === 8 && cappedRatio !== null ? [cappedRatio] : [],
+  );
   return [
     "# SIM-003 · So sánh Crab và nông trại đầy đủ",
     "",
-    `Với cước A+B, Xu ròng Crab bằng ${asRatio(Math.min(...ordinary))} đến ${asRatio(Math.max(...ordinary))} nông trại đầy đủ trong các ca 1–2 giờ. Tỉ lệ cao nhất trong các ca 8 giờ là ${asRatio(Math.max(...long))}.`,
+    `Với cước A+B trước trần, Xu ròng Crab bằng ${asRatio(Math.min(...ordinary))} đến ${asRatio(Math.max(...ordinary))} nông trại đầy đủ trong các ca 1–2 giờ. Tỉ lệ cao nhất trong các ca 8 giờ giảm từ ${asRatio(Math.max(...long))} xuống ${asRatio(Math.max(...longCapped))} khi áp trần.`,
     "",
     "## 1. Mốc nông trại",
     "",
@@ -412,7 +424,9 @@ export function renderShipperEconomy() {
     "",
     "Giữ mô hình Crab v3: xe đạp hoặc xe máy đủ cấp, tuyến thường và 5 sao, quãng đón bằng nửa quãng giao, thời gian chờ món/lời mời và 30 giây thao tác mỗi đơn. Giữ giá gốc để tính boa và giới hạn đầu xe đạp theo luật hiện hành, sau đó áp dụng từng bậc cho đơn đó. Sau giới hạn suất mua dùng món đã nấu sẵn tính theo giá bán cơ hội. Thời gian mua/nấu đồ ăn, đường vòng, đơn VIP, thưởng một lần và hoàn giá hàng ngoài phép tính.",
     "",
-    "| Cấp | Giờ | Trời | Trồng trọt thô (Xu) | Nông trại đầy đủ (Xu) | Crab ròng (Xu) | Crab / Nông trại đầy đủ | Số đơn | XP mốc |",
+    "Trần mặc định theo cấp là mốc Xu nông trại đầy đủ thấp hơn trong hai ca 8 giờ của mỗi cấp đại diện, làm tròn xuống. Máy chủ tính cước sau phí cộng boa, thưởng và bồi hoàn, ngoài giá trị hàng từ vườn. Nhiên liệu và suất ăn là chi phí ở ngoài thu nhập Crab. Bảng cho cùng tài xế chạy đến hết ca ở cả hai kịch bản, nên các chuyến sau khi chạm trần vẫn tiêu tốn nhiên liệu và Thể lực.",
+    "",
+    "| Cấp | Giờ | Trời | Nông trại đầy đủ (Xu) | Trần Xu | Crab trước trần · tỉ lệ | Crab sau trần · tỉ lệ | Số đơn | XP mốc |",
     "| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ...fares,
     "",
@@ -431,6 +445,8 @@ export function renderShipperEconomy() {
     "Cước gốc đơn nông sản, đồ ăn và chở khách là 100 Xu + 0,5 Xu/m. Hạng Đạp có trần 60 Xu cước mỗi đơn, còn Hạng Máy và Ô tô nhận cước theo quãng đường. Mười đơn đầu trong ngày nhận 100% cước, đơn 11–30 nhận 50%, từ đơn 31 nhận 10%.",
     "",
     "Giao thành công 5, 10 và 20 đơn ngoài nhập môn trong cùng ngày để nhận thêm lần lượt 50, 100 và 200 XP. Mỗi mốc nhận một lần và dùng chung bộ đếm cước, làm mới lúc 00:00 giờ Việt Nam. XP nền là 35 với đơn thường và 70 với đơn VIP. Xem tiến độ trong Crab và nhận thông báo khi đạt mốc.",
+    "",
+    "Crab hiển thị Xu hôm nay và trần theo cấp. Khi chạm trần, các chuyến tiếp theo vẫn tính XP, sao, bậc nghề, BXH và Độ thân. Thu nhập Crab làm mới lúc 00:00 giờ Việt Nam.",
     "",
     "Với môi trường đã có cấu hình Shipper Published, phát hành các giá trị cước A+B qua Admin. Cước theo quãng đường của đơn đã nhận lấy từ báo giá đã lưu. Bậc cước trong ngày tính khi giao.",
     "",

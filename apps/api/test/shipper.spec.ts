@@ -591,7 +591,8 @@ describe("ShipperService", () => {
         boardExpiresAt: null,
         reputation: 100,
       });
-    tx.shipperOrder.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ stars: 5 }, { stars: 4 }]);
+    tx.shipperOrder.findMany.mockImplementation(async ({ take }) =>
+      take && tx.shipperProfile.findUnique.mock.calls.length === 2 ? [{ stars: 5 }, { stars: 4 }] : []);
     const normal = await service.getBoard("p1", acceptedAt);
     const vip = await service.getBoard("p1", acceptedAt);
     expect(normal.offers).toHaveLength(4);
@@ -865,8 +866,12 @@ describe("ShipperService", () => {
       standAt(offer.pickupPoi);
       await service.command("p1", "deliver", orderId, "merchant-return", stoppedAt);
     } else if (ending === "expired") {
-      await expect(service.command("p1", "cancel", orderId, "merchant-expired", active.deadlineAt))
-        .rejects.toThrow("hết hạn");
+      await expect(service.command("p1", "cancel", orderId, "merchant-expired", new Date(+active.deadlineAt + 90_000)))
+        .resolves.toEqual({ orderId, endReason: "CUSTOMER_REFUSED" });
+      expect(tx.shipperOrder.update.mock.lastCall?.[0].data).toMatchObject({ status: "FAILED", endReason: "CUSTOMER_REFUSED" });
+      expect(tx.shipperProfile.update).toHaveBeenCalledExactlyOnceWith({
+        where: { playerId: "p1" }, data: { boardExpiresAt: null },
+      });
     } else {
       await service.command("p1", "cancel", orderId, "merchant-cancel", stoppedAt);
     }
@@ -1031,15 +1036,47 @@ describe("ShipperService", () => {
       "SHIPPER_PLATFORM_FEE", { type: "shipper", id: orderId }, `shipper:fee:${orderId}`);
   });
 
-  it("chặn đơn hết hạn tại đúng deadline và hủy không mất hàng, đặt cooldown 5 phút", async () => {
+  it("chỉ từ chối giao trễ sau khi đã dừng xe tại điểm giao", async () => {
     tx.shipperOrder.findFirst.mockResolvedValue({
       ...active,
       pickedUpAt: acceptedAt,
+      status: "CARRYING",
     });
-    standAt(offer.dropoffPoi);
-    await expect(
-      service.command("p1", "deliver", orderId, "expired", active.deadlineAt),
-    ).rejects.toThrow("hết hạn");
+    const late = new Date(+active.deadlineAt + 1);
+    standAt(offer.dropoffPoi, late, true);
+    await expect(service.command("p1", "arrive", orderId, "moving", late)).rejects.toThrow("dừng xe");
+    expect(tx.shipperOrder.update).not.toHaveBeenCalled();
+    standAt(offer.dropoffPoi, late);
+    const refusal = { orderId, endReason: "CUSTOMER_REFUSED" };
+    await expect(service.command("p1", "arrive", orderId, "late", late)).resolves.toEqual(refusal);
+    expect(tx.shipperOrder.update).toHaveBeenCalledExactlyOnceWith({
+      where: { id: orderId },
+      data: expect.objectContaining({ status: "FAILED", endReason: "CUSTOMER_REFUSED", deliveryReceipt: refusal }),
+    });
+    expect(removeInventoryItem).not.toHaveBeenCalled();
+    expect(applyLedger).not.toHaveBeenCalled();
+  });
+
+  it("đơn giao trễ có giá hàng quay lại điểm lấy, giữ hàng và lý do từ chối", async () => {
+    const garden = { ...offer, goodsXu: 40 };
+    const carrying = { ...active, status: "CARRYING", pickedUpAt: acceptedAt, offer: garden };
+    tx.shipperOrder.findFirst.mockResolvedValue(carrying);
+    const late = new Date(+active.deadlineAt + 1);
+    standAt(offer.dropoffPoi, late);
+    await service.command("p1", "arrive", orderId, "return-required", late);
+    const returned = tx.shipperOrder.update.mock.lastCall?.[0].data;
+    expect(returned).toMatchObject({ status: "RETURNING", endReason: "CUSTOMER_REFUSED" });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...carrying, ...returned, incident: null });
+    const back = new Date(+late + 3_000);
+    standAt(offer.pickupPoi, back);
+    await service.command("p1", "arrive", orderId, "returned", back);
+    expect(tx.shipperOrder.update.mock.lastCall?.[0].data).toMatchObject({ status: "FAILED" });
+    expect(removeInventoryItem).not.toHaveBeenCalled();
+    expect(applyLedger).not.toHaveBeenCalled();
+  });
+
+  it("hủy không mất hàng và đặt cooldown 5 phút", async () => {
+    tx.shipperOrder.findFirst.mockResolvedValue(active);
     await service.command("p1", "cancel", orderId, "cancel", acceptedAt);
     expect(tx.shipperProfile.update).toHaveBeenCalledWith({
       where: { playerId: "p1" },

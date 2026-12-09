@@ -229,6 +229,7 @@ export const ShipperActiveSchema = ShipperOfferSchema.extend({
   fareQuoteXu: z.number().int().nonnegative().optional(),
   platformFeePct: z.number().min(0).max(1).optional(),
   deadlineAt: z.string().datetime(),
+  expiresAt: z.string().datetime().nullable().optional(),
   promisedAt: z.string().datetime().optional(),
   pickedUp: z.boolean(),
   status: activeStatus.default(SHIPPER_STATUS.ACTIVE),
@@ -265,6 +266,13 @@ export const ShipperActiveSchema = ShipperOfferSchema.extend({
       seconds: z.number().int().positive(),
     }).optional(),
   }).nullable().optional(),
+});
+
+export const SHIPPER_CUSTOMER_REFUSAL = "CUSTOMER_REFUSED";
+export const SHIPPER_REFUSAL_MESSAGE = "Khách từ chối nhận vì giao trễ.";
+export const ShipperRefusalReceiptSchema = z.object({
+  orderId: z.string().uuid(),
+  endReason: z.literal(SHIPPER_CUSTOMER_REFUSAL),
 });
 
 export const ShipperIncidentReceiptSchema = z.object({
@@ -331,6 +339,10 @@ export const ShipperBoardSchema = z.object({
   vipMinRating: z.number().min(1).max(5),
   rank: z.enum(["NORMAL", "VIP"]),
   completedToday: z.number().int(),
+  dailyXu: z.object({
+    earned: z.number().int().nonnegative(),
+    cap: z.number().int().nonnegative(),
+  }).optional(),
   /** Hệ số cước của đơn kế tiếp (cước giảm dần theo số đơn trong ngày). */
   farePct: z.number(),
   fareTiers: z.array(z.object({ fromOrder: z.number().int(), pct: z.number() })),

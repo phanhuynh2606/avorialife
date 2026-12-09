@@ -10,6 +10,7 @@ import {
   closeShipperShift,
   expireShipperOffer,
   removeShipperCargo,
+  refuseLateShipperOrder,
   readShipperWeeklyBadges,
   resetShipperMissionStreak,
   lockShipperPlayer,
@@ -25,6 +26,7 @@ import {
   shipperCarEligible,
   shipperDrivingFaults,
   shipperMotionKey,
+  shipperOrderExpiresAt,
   shipperPathKey,
   shipperPracticeId,
   shipperRank,
@@ -52,7 +54,7 @@ import type Redis from "ioredis";
 import type { ConfigSource } from "../minigame/config-source";
 import type { ExamDriver, LicenseRuntime } from "./license-runtime";
 
-const { EXPIRED, OFFERED } = ShipperOrderStatus;
+const { EXPIRED, FAILED, OFFERED, RETURNING } = ShipperOrderStatus;
 const running = { in: [...SHIPPER_RUNNING] };
 
 function offerEvent(offer: ShipperOffer, deadlineAt: Date, now: Date): ShipperOfferEvent {
@@ -171,7 +173,9 @@ export function createShipperRuntime(
             playerId: true,
             status: true,
             shiftId: true,
+            acceptedAt: true,
             deadlineAt: true,
+            endReason: true,
             offer: true,
             incident: true,
             pickedUpAt: true,
@@ -209,27 +213,35 @@ export function createShipperRuntime(
       practiceDrivers = nearPractice;
 
       for (const order of orders) {
-        if (order.deadlineAt <= now) {
+        const expires = shipperOrderExpiresAt(order);
+        if (expires <= +now) {
           await db.$transaction(async (tx) => {
             await lockShipperPlayer(tx, order.playerId);
             if (order.status === OFFERED)
               await expireShipperOffer(tx, order, cfg.skipBackoffSeconds);
-            else {
+            else if (order.pickedUpAt && order.status !== RETURNING) {
+              const current = await tx.shipperOrder.findUnique({ where: { id: order.id } });
+              if (current?.pickedUpAt && current.status !== RETURNING &&
+                  SHIPPER_RUNNING.some((status) => status === current.status) && shipperOrderExpiresAt(current) <= +now)
+                await refuseLateShipperOrder(tx, current, ShipperOfferSchema.parse(current.offer), now);
+            } else {
+              const refused = order.endReason === ShipperEndReason.CUSTOMER_REFUSED;
               const expired = await tx.shipperOrder.updateMany({
                 where: {
                   id: order.id,
-                  deadlineAt: { lte: now },
-                  status: running,
+                  deadlineAt: order.deadlineAt,
+                  pickedUpAt: order.pickedUpAt,
+                  status: order.status,
                 },
                 data: {
-                  status: EXPIRED,
-                  endReason: ShipperEndReason.DEADLINE_PASSED,
+                  status: refused ? FAILED : EXPIRED,
+                  endReason: refused ? ShipperEndReason.CUSTOMER_REFUSED : ShipperEndReason.DEADLINE_PASSED,
                 },
               });
               // Đơn bảng cũ đã dùng ID, nên lần mở tiếp theo cần báo giá mới.
               if (expired.count) {
                 await removeShipperCargo(tx, order);
-              await resetShipperMissionStreak(tx, order.playerId, order.offer);
+                await resetShipperMissionStreak(tx, order.playerId, order.offer);
                 await tx.shipperProfile.updateMany({
                   where: { playerId: order.playerId },
                   data: { boardExpiresAt: null },
@@ -254,7 +266,7 @@ export function createShipperRuntime(
         const sample = { ...current, at: now.getTime() };
         const recent = [sample, ...(sameVisit ? previous.slice(0, 2) : [])];
         const faults = shipperDrivingFaults(recent, cfg);
-        const expiresAt = order.deadlineAt.getTime() + bufferTtl;
+        const expiresAt = expires + bufferTtl;
         if (faults.length) {
           const ratingKey = shipperRatingKey(order.id);
           for (const fault of faults) pipe.hincrby(ratingKey, fault, 1);

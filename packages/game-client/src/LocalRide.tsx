@@ -50,7 +50,7 @@ export function ShipperPassenger({ vehicle }: { vehicle: ComponentProps<typeof V
   return (
     <group name="shipper-passenger" position={[seat.x, RIDER_HIP_HEIGHT + seat.y, seat.z - REAR_SEAT_OFFSET]}>
       <Suspense fallback={null}>
-        <NpcModel code={PASSENGER_NPC} action={NPC_ACTION.SIT} anchorSeatedHips shipperHelmet />
+        <NpcModel code={PASSENGER_NPC} action={NPC_ACTION.SIT} anchorSeatedHips />
       </Suspense>
     </group>
   );

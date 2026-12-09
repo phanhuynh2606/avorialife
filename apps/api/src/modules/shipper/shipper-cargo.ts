@@ -1,11 +1,33 @@
 import { BadRequestException } from "@nestjs/common";
-import { SHIPPER_GOODS_SOURCE, type ShipperOffer } from "@avoria/contracts";
-import type { Prisma } from "@avoria/database";
+import { SHIPPER_GOODS_SOURCE, ShipperOfferSchema, type ShipperOffer } from "@avoria/contracts";
+import { refuseLateShipperOrder, removeShipperCargo, resetShipperMissionStreak, ShipperEndReason, ShipperOrderStatus, type Prisma, type ShipperOrder } from "@avoria/database";
 import { SHIPPER_KIND } from "@avoria/game-config";
 import { addInventoryItem, countInventoryItem } from "../../common/inventory";
 import type { GameConfigService } from "../game-config/game-config.service";
 
 type Tx = Prisma.TransactionClient;
+type RunningOrder = Pick<ShipperOrder, "id" | "playerId" | "offer" | "pickedUpAt">;
+const { EXPIRED, CANCELLED, FAILED, RETURNING } = ShipperOrderStatus;
+
+export async function endShipperOrder(
+  tx: Tx, order: RunningOrder, status: typeof EXPIRED | typeof CANCELLED | typeof FAILED,
+  endReason?: ShipperEndReason,
+) {
+  if (order.pickedUpAt) await removeShipperCargo(tx, order);
+  await tx.shipperOrder.update({ where: { id: order.id }, data: { status, endReason } });
+  await resetShipperMissionStreak(tx, order.playerId, order.offer);
+}
+
+export async function expireShipperOrder(
+  tx: Tx, order: RunningOrder & Pick<ShipperOrder, "status" | "endReason">, now: Date, key?: string,
+) {
+  if (order.pickedUpAt && order.status !== RETURNING)
+    return refuseLateShipperOrder(tx, order, ShipperOfferSchema.parse(order.offer), now, key);
+  const refused = order.endReason === ShipperEndReason.CUSTOMER_REFUSED;
+  await endShipperOrder(tx, order, refused ? FAILED : EXPIRED,
+    refused ? ShipperEndReason.CUSTOMER_REFUSED : ShipperEndReason.DEADLINE_PASSED);
+  return undefined;
+}
 
 export async function assertGardenGoods(
   tx: Tx,

@@ -452,6 +452,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
             ? `${shipper.dailyXpMilestones.map(({ orders, xp }) => `${number.format(orders)} đơn: +${number.format(xp)} XP`).join(" · ")}. Mỗi mốc nhận một lần, làm mới lúc 00:00 giờ Việt Nam. Chỉ tính đơn giao thành công ngoài nhập môn.`
             : "Không có",
         ],
+        ["Trần Xu Crab mỗi ngày", shipper.dailyXuCaps.map(({ fromLevel, xu }) =>
+          `Từ cấp ${fromLevel}: ${number.format(xu)} Xu`).join(" · ") + ". Làm mới lúc 00:00 giờ Việt Nam. Đạt trần vẫn nhận XP và sao."],
         ["XP nền mỗi đơn", `Thường ${shipper.normal.xp} XP · VIP ${shipper.vip.xp} XP`],
         ["Cao điểm theo giờ Việt Nam", shipper.demandByHour.map(shipperWindow).join(" · ") || "Không có"],
         ["Cước đêm / mưa / trần cộng dồn", `${shipperWindow(shipper.nightBonus)} · Mưa +${percent.format(shipper.weatherBonus)} · Tối đa +${percent.format(shipper.maxBonusPct)}`],
@@ -506,6 +508,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Tự xác nhận khi dừng ở vòng xanh", `Trong ${shipper.arrivalRadiusM} m · tối đa ${number.format(shipper.arrivalMaxSpeed)} m/s trong ${shipper.arrivalHoldSeconds} giây`],
         ["Thao tác giao nhận nhập môn", shipper.fullHandoffMissions.map((mission) => `M${mission}`).join(", ") || "Giao nhận một chạm"],
         ["Giao tận cửa", `Dừng tại chỗ đỗ, xuống xe và giao trong ${number.format(shipper.handoffRadiusM)} m tính từ cửa`],
+        ["Khách từ chối giao trễ", "Nếu dừng tại điểm giao sau hạn, khách từ chối và bạn không nhận cước hay boa. Có hàng từ vườn thì quay lại điểm lấy để kết thúc đơn."],
         ["Chuẩn bị món và mã nhận hàng", `Quán chuẩn bị ${duration(shipper.prepSeconds)} · Mỗi lần sai giảm điểm lịch sự. Sai ${shipper.pinWrongAttempts} lần mất hết điểm lịch sự và khách gọi lại nhắc mã.`],
         ["Lịch sự khi xử lý tình huống", `Từ chối tình huống mà vẫn tiếp tục đơn: mất ${percent.format(shipper.refuseCourtesyLoss)} phần điểm lịch sự trước khi quy ra sao.`],
         ["Tình huống trong đơn thường", `Xác suất ${percent.format(shipper.incidentChance)} mỗi đơn · Crab báo thay đổi trước khi bạn chọn`],

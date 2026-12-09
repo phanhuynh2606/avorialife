@@ -1,6 +1,6 @@
-import type { Prisma, ShipperShift } from "@prisma/client";
-import { ShipperEndReason, ShipperOrderStatus } from "@prisma/client";
-import { SHIPPER_DRIVING_FAULT, ShipperShiftSchema, type ShipperDrivingFaults } from "@avoria/contracts";
+import type { ShipperShift } from "@prisma/client";
+import { Prisma, ShipperEndReason, ShipperOrderStatus } from "@prisma/client";
+import { SHIPPER_CUSTOMER_REFUSAL, SHIPPER_DRIVING_FAULT, ShipperShiftSchema, type ShipperDrivingFaults, type ShipperOffer } from "@avoria/contracts";
 import { SHIPPER_MISSION } from "@avoria/game-config";
 
 export async function averageShipperRating(
@@ -32,6 +32,32 @@ export function removeShipperCargo(
   return tx.inventoryItem.deleteMany({
     where: { playerId: order.playerId, shipperOrderId: order.id },
   });
+}
+
+export async function refuseLateShipperOrder(
+  tx: Prisma.TransactionClient,
+  order: { id: string; playerId: string; offer: unknown },
+  offer: ShipperOffer,
+  now: Date,
+  key?: string,
+) {
+  const receipt = { orderId: order.id, endReason: SHIPPER_CUSTOMER_REFUSAL } as const;
+  const returning = offer.goodsXu > 0;
+  if (!returning) await removeShipperCargo(tx, order);
+  await tx.shipperOrder.update({
+    where: { id: order.id },
+    data: {
+      status: returning ? ShipperOrderStatus.RETURNING : ShipperOrderStatus.FAILED,
+      endReason: receipt.endReason,
+      deliveryKey: key,
+      deliveryReceipt: receipt,
+      incident: Prisma.DbNull,
+      ...(returning ? { deadlineAt: new Date(+now + offer.durationSeconds * 1000) } : { completedAt: now }),
+    },
+  });
+  await resetShipperMissionStreak(tx, order.playerId, order.offer);
+  await tx.shipperProfile.update({ where: { playerId: order.playerId }, data: { boardExpiresAt: null } });
+  return receipt;
 }
 
 export function shipperShiftReport(shift: ShipperShift) {

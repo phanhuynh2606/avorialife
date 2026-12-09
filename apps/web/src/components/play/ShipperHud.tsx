@@ -9,6 +9,8 @@ import {
   SHIPPER_STATUS,
   ShipperDeliverySchema,
   ShipperIncidentReceiptSchema,
+  ShipperRefusalReceiptSchema,
+  SHIPPER_REFUSAL_MESSAGE,
   type ShipperAction,
   type ShipperActive,
   type ShipperBoard,
@@ -188,6 +190,7 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   const practice = !active && !receiving && board?.gearIssued ? board.practice : undefined;
   const practiceInstruction = practice && PRACTICE_INSTRUCTION[practice.step]?.replace("{seconds}", String(practice.holdSeconds));
   const { act, busy, error } = usePanelAction(card.onRefresh, onChanged, (result) => {
+    if (ShipperRefusalReceiptSchema.safeParse(result).success) onToast(SHIPPER_REFUSAL_MESSAGE);
     const receipt = ShipperDeliverySchema.safeParse(result);
     if (receipt.success) {
       const { rewardXu, stars, dailyXpMilestone } = receipt.data;

@@ -64,7 +64,6 @@ function ShipperGearModel({ url, color }: ShipperGearModelProps) {
 
 interface ShipperUniformProps {
   avatar: Object3D;
-  helmetOnly?: boolean;
   careerTier?: number;
 }
 
@@ -79,7 +78,7 @@ function followBone(group: Group | null, joint: Object3D | undefined, inverse: Q
   }
 }
 
-export function ShipperUniform({ avatar, helmetOnly = false, careerTier = 0 }: ShipperUniformProps) {
+export function ShipperUniform({ avatar, careerTier = 0 }: ShipperUniformProps) {
   const color = SHIPPER_TIER_STYLES[careerTier - 1]?.color;
   const helmet = useRef<Group>(null);
   const bib = useRef<Group>(null);
@@ -117,7 +116,7 @@ export function ShipperUniform({ avatar, helmetOnly = false, careerTier = 0 }: S
           </Suspense>
         </group>
       )}
-      {!helmetOnly && chest && (
+      {chest && (
         <group ref={bib}>
           <mesh position={[0, -0.15, 0.082]} castShadow>
             <boxGeometry args={[0.23, 0.18, 0.012]} />

@@ -41,6 +41,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     id: string;
     shiftId: string;
     playerId: string;
+    acceptedAt: Date;
     deadlineAt: Date;
     status: string;
     endReason?: string;
@@ -63,6 +64,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
         Object.assign(shift, data),
     },
     shipperProfile: {
+      update: vi.fn(),
       updateMany: vi.fn(),
       findUnique: async () => ({
         registeredAt: now,
@@ -77,6 +79,8 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
       findMany: async () =>
         order && (order.status === SHIPPER_STATUS.OFFERED || SHIPPER_RUNNING.some((status) => status === order?.status)) ? [order] : [],
       findFirst: async () => (order?.status === "OFFERED" ? order : null),
+      findUnique: async () => order,
+      update: async ({ data }: { data: Partial<TestOrder> }) => Object.assign(order!, data),
       create: vi.fn(async ({ data }: { data: TestOrder }) => (order = data)),
       updateMany: async ({ data }: { data: Partial<TestOrder> }) => {
         if (!order) return { count: 0 };
@@ -207,12 +211,17 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   next.status = SHIPPER_STATUS.CARRYING;
   vi.setSystemTime(next.deadlineAt);
   await tick();
+  expect(next.status).toBe(SHIPPER_STATUS.CARRYING);
+  expect(syncDuty.mock.lastCall?.[0].get("player")?.passengerVisit).toBe("visit");
+  next.offer = { ...next.offer, goodsXu: 0 };
+  vi.setSystemTime(new Date(+next.deadlineAt + (+next.deadlineAt - +next.acceptedAt)));
+  await tick();
   expect(syncDuty.mock.lastCall?.[0].get("player")?.passengerVisit).toBeUndefined();
   expect(next).toMatchObject({
-    status: "EXPIRED",
-    endReason: "DEADLINE_PASSED",
+    status: "FAILED",
+    endReason: "CUSTOMER_REFUSED",
   });
-  expect(db.shipperProfile.updateMany).toHaveBeenCalledWith({
+  expect(db.shipperProfile.update).toHaveBeenCalledWith({
     where: { playerId: "player" },
     data: { boardExpiresAt: null },
   });
