@@ -159,15 +159,8 @@ export function NpcShopRoom({
           const y = playground.y + playground.h * 0.55;
           return (
             <group key={species} position={[x, PLAYGROUND_HEIGHT, y]}>
-              {/* shortcut: bù vị trí cố định của HomePets, chuyển sang model dùng chung khi module thú cưng hỗ trợ điểm đặt. */}
               <group scale={1.5} rotation-y={-0.7}>
-                <group position={[4.3, 0, -17.4]}>
-                  <HomePets
-                    pets={[
-                      { id: species, species, name: PET_SPECIES[species].name },
-                    ]}
-                  />
-                </group>
+                <HomePets pets={[{ id: species, species, name: PET_SPECIES[species].name }]} />
               </group>
               <ZoneSign
                 name={PET_SPECIES[species].name.split(" (")[0]!}

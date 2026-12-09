@@ -967,7 +967,7 @@ export function PlayerController({
       </mesh>
       {walkingPet && mode === "city" && (
         <PetHold bridge={walkingPet.id ? bridge : undefined} petId={walkingPet.id ?? ""}>
-          <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} reaction={petReaction} accessory={walkingPet.accessory} />
+          <PetCompanion owner={body} ownerRunning={running || riding || npcPassenger} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} reaction={petReaction} accessory={walkingPet.accessory} />
         </PetHold>
       )}
       {bicycleMode && parkedBicycle && !rideTransition && !riding && (

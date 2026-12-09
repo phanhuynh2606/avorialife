@@ -72,8 +72,10 @@ export default function PlayPage() {
   const router = useRouter();
   const bridge = useMemo(createGameBridge, []);
   const singleTab = useSingleTab();
+  const [toast, setToast] = useState<string | null>(null);
+  const showPetGrowth = useCallback((message: string) => setToast(`✓ ${message}`), []);
   const { profile, error, setError, reconnecting, guest, vehicleState, setVehicleState, setPets, homePets, walkingPet, guardPet, guardUnlockLevel, petFoodHours, look,
-    houseLevel, setHouseLevel, serverInCityRef, load, patchBalance, tipConfig } = usePlayProfile();
+    houseLevel, setHouseLevel, serverInCityRef, load, patchBalance, tipConfig } = usePlayProfile(showPetGrowth);
   // Khách không có chuông/banner: không poll để chấm đỏ không hiện số không xoá được
   const ops = useOpsAnnouncements(!guest);
   // Bàn minigame 3D đang mở thì dừng vòng render cảnh phố (sự kiện từ lib/pause-3d)
@@ -87,7 +89,6 @@ export default function PlayPage() {
   const weather = useWorldWeather();
   const { farm, farmRef, visiting, visitingRef, setVisit, patchPlot, patchPlots, refreshFarm, refreshVisit, resendScene } = useFarm(bridge);
   const bagItems = useCallback(() => farmRef.current?.items, [farmRef]);
-  const [toast, setToast] = useState<string | null>(null);
   const { badges, daily, notifications, refreshBadges, patchMailBadge } = useBadges(bagItems, setToast);
   const [sideOpen, setSideOpen] = useState<string | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
@@ -880,7 +881,7 @@ export default function PlayPage() {
         />,
         document.body,
       )}
-      {dialogSceneReady && tutorialOpen && !roadExam && activeTutorial && profile && createPortal(
+      {dialogSceneReady && tutorialOpen && !roadExam && !vetOpen && activeTutorial && profile && createPortal(
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
         document.body,
       )}
