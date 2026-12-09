@@ -19,6 +19,7 @@ import { usePlayerPos } from "./hooks/use-player-pos";
 import { CAR_CLIP_STAND, driverDoorAngle, driverSeatBlend, VehicleMesh, vehicleDriverDoor, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
 import { RiderRig } from "./rider-rig";
 import { ShipperCargoBox } from "./ShipperGear";
+import { ShipperPassenger } from "./LocalRide";
 
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
@@ -104,6 +105,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [transition, setTransition] = useState<RemoteTransition | null>(null);
   const [npcPassenger, setNpcPassenger] = useState(r.npcRideYaw !== undefined);
   const [shipperOnDuty, setShipperOnDuty] = useState(!!r.shipperOnDuty);
+  const [shipperPassenger, setShipperPassenger] = useState(!!r.shipperPassenger);
   const [shipperCargoBoxSkin, setShipperCargoBoxSkin] = useState(r.shipperCargoBoxSkin);
   const shipperStyle = SHIPPER_TIER_STYLES[(r.shipperCareerTier ?? 0) - 1];
   const remoteCode = transition?.vehicle ?? r.vehicle ?? "bicycle";
@@ -155,6 +157,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
     });
   useFrame((_, dt) => {
     if (shipperOnDuty !== !!r.shipperOnDuty) setShipperOnDuty(!!r.shipperOnDuty);
+    if (shipperPassenger !== !!r.shipperPassenger) setShipperPassenger(!!r.shipperPassenger);
     if (shipperCargoBoxSkin !== r.shipperCargoBoxSkin) setShipperCargoBoxSkin(r.shipperCargoBoxSkin);
     const g = group.current;
     if (!g) return;
@@ -261,7 +264,8 @@ const RemoteAvatar = memo(function RemoteAvatar({
         </Suspense>
       </group>
       {showVehicle && <VehicleMesh kind={remoteCode} speedRef={speedRef} doorRef={doorAngle} rain={rain} night={night} />}
-      {showVehicle && shipperOnDuty && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} careerTier={r.shipperCareerTier} />}
+      {showVehicle && shipperOnDuty && !shipperPassenger && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} careerTier={r.shipperCareerTier} />}
+      {riding && !transition && shipperPassenger && <ShipperPassenger vehicle={remoteCode} />}
       <primitive object={plate} position={[0, 1.95, 0]} />
       {marriage && spousePosition && <MarriageHearts ringCode={marriage.ringCode} inRange={() => {
         const spouse = spousePosition();

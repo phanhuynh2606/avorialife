@@ -20,6 +20,7 @@ import {
 import {
   SHIPPER_DRIVING_FAULT,
   SHIPPER_RANK,
+  blocksShipperIncident,
   makeShipperCarOffer,
   shipperCarEligible,
   shipperDrivingFaults,
@@ -29,11 +30,13 @@ import {
   shipperRank,
   shipperRatingKey,
   shipperIncidentSpeed,
+  ShipperIncidentStateSchema,
   type ShipperDrivingSample,
   type ShipperPathSample,
 } from "@avoria/domain";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  SHIPPER_KIND,
   SHIPPER_MISSION,
   SHIPPER_ORANGE_BOX,
   SHIPPER_REGULAR_GREETING,
@@ -77,7 +80,7 @@ interface CityDriver {
   meters: number;
   vehicle: string | null;
 }
-type ShipperDuty = { cityVisit: string; cargoBoxSkin: string | null; tier: number };
+export type ShipperDuty = { cityVisit?: string; cargoBoxSkin?: string | null; tier?: number; passengerVisit?: string };
 const BADGE_REFRESH_MS = 15_000;
 
 interface TrackedOrder {
@@ -171,15 +174,17 @@ export function createShipperRuntime(
             deadlineAt: true,
             offer: true,
             incident: true,
+            pickedUpAt: true,
+            handoff: true,
           },
         }),
       ]);
-      syncDuty?.(new Map(shifts.map(({ playerId, cityVisit, player }) => [playerId, {
+      const duty = new Map<string, ShipperDuty>(shifts.map(({ playerId, cityVisit, player }) => [playerId, {
         cityVisit,
         tier: shipperCareerTier(player?.shipperProfile?.completedTotal ?? 0, cfg.tiers),
         cargoBoxSkin: (player?.shipperProfile?.missionStep ?? SHIPPER_MISSION.M1) >= SHIPPER_MISSION.M5
           ? SHIPPER_ORANGE_BOX.code : null,
-      }])));
+      }]));
       const runningByPlayer = new Map(
         orders.filter((o) => o.status !== OFFERED).map((o) => [o.playerId, o]),
       );
@@ -236,6 +241,12 @@ export function createShipperRuntime(
         }
         const current = driver(order.playerId);
         if (order.status === OFFERED || !current) continue;
+        if (order.pickedUpAt && order.status !== ShipperOrderStatus.RETURNING &&
+            order.offer && typeof order.offer === "object" && "kind" in order.offer && order.offer.kind === SHIPPER_KIND.PASSENGER &&
+            (order.status !== ShipperOrderStatus.AT_DROPOFF || order.handoff == null ||
+              blocksShipperIncident(ShipperIncidentStateSchema.safeParse(order.incident).data ?? null))) {
+          duty.set(order.playerId, { ...duty.get(order.playerId), passengerVisit: current.cityVisit });
+        }
         const key = shipperPathKey(order.id);
         const previous = sampled.get(key);
         const sameVisit = previous?.[0]?.cityVisit === current.cityVisit;
@@ -277,6 +288,7 @@ export function createShipperRuntime(
         if (error) throw error;
       }
       sampled = nextSamples;
+      syncDuty?.(duty);
 
       for (const shift of shifts) {
         const current = driver(shift.playerId);

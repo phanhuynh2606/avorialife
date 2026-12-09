@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Crab: thẻ lời mời gọn hơn và người chơi khác thấy khách ngồi sau xe.",
       "Crab: lời mời giao hàng hiển thị cước dự kiến bằng Xu.",
       "Hướng dẫn lần đầu ra phố tạm ẩn khi bạn đang giao đơn hoặc mở bảng điều khiển.",
       "Các ô chọn trong Crab, Chợ, Cài đặt và trò chơi đã đồng bộ với giao diện game và dễ chạm hơn trên điện thoại.",

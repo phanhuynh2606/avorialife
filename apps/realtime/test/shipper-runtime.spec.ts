@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@avoria/database";
-import type { ShipperOffer } from "@avoria/contracts";
+import { SHIPPER_RUNNING, SHIPPER_STATUS, type ShipperOffer } from "@avoria/contracts";
 import { SHIPPER_INCIDENT_PHASE as IP, ShipperIncidentStateSchema, shipperStoppedAt } from "@avoria/domain";
-import { DEFAULT_GAMEPLAY_CONFIG, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_ORANGE_BOX, SHIPPER_REGULAR_GREETING } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, SHIPPER_INCIDENT as I, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_ORANGE_BOX, SHIPPER_REGULAR_GREETING } from "@avoria/game-config";
 import type Redis from "ioredis";
 import { afterEach, expect, it, vi } from "vitest";
 import { createShipperRuntime } from "../src/shipper/runtime";
@@ -46,6 +46,8 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     endReason?: string;
     offer: ShipperOffer;
     incident?: unknown;
+    pickedUpAt?: Date;
+    handoff?: object | null;
   }
   let order: TestOrder | null = null;
   let activeShift = true;
@@ -73,7 +75,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     shipperRegular: { findMany: vi.fn(async () => [{ npcCode: "regular-npc" }]) },
     shipperOrder: {
       findMany: async () =>
-        order && ["ACTIVE", "CARRYING", "OFFERED"].includes(order.status) ? [order] : [],
+        order && (order.status === SHIPPER_STATUS.OFFERED || SHIPPER_RUNNING.some((status) => status === order?.status)) ? [order] : [],
       findFirst: async () => (order?.status === "OFFERED" ? order : null),
       create: vi.fn(async ({ data }: { data: TestOrder }) => (order = data)),
       updateMany: async ({ data }: { data: Partial<TestOrder> }) => {
@@ -180,8 +182,32 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   meters += shipper.ratingRules.speedLimitMps + 1;
   await tick();
   expect(pipe.hincrby).toHaveBeenCalledWith(ratingKey, "speeding", 1);
+
+  const duty = { cityVisit: "visit", cargoBoxSkin: SHIPPER_ORANGE_BOX.code, tier: 0 };
+  next.offer = { ...next.offer, kind: SHIPPER_KIND.PASSENGER };
+  await tick();
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", duty]]));
+  next.pickedUpAt = new Date();
+  await tick();
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { ...duty, passengerVisit: "visit" }]]));
+  activeShift = false;
+  await tick();
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { passengerVisit: "visit" }]]));
+  activeShift = true;
+  next.status = SHIPPER_STATUS.AT_DROPOFF;
+  next.handoff = {};
+  await tick();
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", duty]]));
+  next.handoff = null;
+  await tick();
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { ...duty, passengerVisit: "visit" }]]));
+  next.status = SHIPPER_STATUS.RETURNING;
+  await tick();
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", duty]]));
+  next.status = SHIPPER_STATUS.CARRYING;
   vi.setSystemTime(next.deadlineAt);
   await tick();
+  expect(syncDuty.mock.lastCall?.[0].get("player")?.passengerVisit).toBeUndefined();
   expect(next).toMatchObject({
     status: "EXPIRED",
     endReason: "DEADLINE_PASSED",

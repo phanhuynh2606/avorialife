@@ -108,12 +108,13 @@ it("hiện riêng tình huống tại điểm giao nhận, rồi hiện lại b�
   expect(incident).not.toContain('aria-label="Thao tác giao nhận Crab"');
   expect(render(null)).toContain('aria-label="Thao tác giao nhận Crab"');
   const now = Date.now();
-  const event = { offer: active, expiresAt: new Date(now + 60_000).toISOString(), serverNow: new Date(now).toISOString() };
+  const event = { offer: { ...active, item: { code: "food", name: "Món ăn", quantity: 1 } }, expiresAt: new Date(now + 60_000).toISOString(), serverNow: new Date(now).toISOString() };
   const renderOffer = (offer: typeof event & { fareXu?: number }) => renderToStaticMarkup(createElement(ShipperOfferCard, {
     offer,
     clockOffset: 0, bag: [], onOfferAnswered: vi.fn(), onRefresh: vi.fn(async () => {}),
   }));
-  expect(renderOffer({ ...event, fareXu: 23 })).toContain("Cước dự kiến <b>23 Xu</b>");
+  const offerHtml = renderOffer({ ...event, fareXu: 23 });
+  expect(offerHtml).toMatch(/Cước dự kiến <b>23 Xu<\/b> · 100 m.*Điểm lấy → Điểm giao.*Quán đưa hàng khi bạn tới điểm lấy.*Bỏ qua/);
   expect(ShipperOfferEventSchema.parse(event).fareXu).toBeUndefined();
 });
 

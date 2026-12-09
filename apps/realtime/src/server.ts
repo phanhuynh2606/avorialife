@@ -1,5 +1,5 @@
 import { registerRideHandlers, type RideRuntime } from "./shipper/ride-gateway";
-import { startShipperRuntime, type ShipperRuntime } from "./shipper/runtime";
+import { startShipperRuntime, type ShipperDuty, type ShipperRuntime } from "./shipper/runtime";
 import { randomInt, randomUUID } from "node:crypto";
 import type { BotRunner } from "./minigame/bot-worker";
 import type http from "node:http";
@@ -128,7 +128,7 @@ export function createRealtimeServer(
   });
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
-  let shipperDuty = new Map<string, { cityVisit: string; cargoBoxSkin: string | null; tier: number }>();
+  let shipperDuty = new Map<string, ShipperDuty>();
   let shipperBadges = new Map<string, number>();
   if (opts.shipper) {
     const shipper = opts.shipper;
@@ -150,7 +150,8 @@ export function createRealtimeServer(
         const socket = online.get(playerId);
         const before = previous.get(playerId);
         const after = nextDuty.get(playerId);
-        if (!socket || (before?.cityVisit === after?.cityVisit && before?.cargoBoxSkin === after?.cargoBoxSkin && before?.tier === after?.tier)) continue;
+        if (!socket || (before?.cityVisit === after?.cityVisit && before?.cargoBoxSkin === after?.cargoBoxSkin &&
+            before?.tier === after?.tier && before?.passengerVisit === after?.passengerVisit)) continue;
         const d = socket.data;
         if (!d.interior && d.zoneId && d.pos) {
           socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
@@ -312,6 +313,8 @@ export function createRealtimeServer(
     riding: !!d.riding,
     npcRideYaw: d.npcRideYaw,
     shipperOnDuty: !!d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit,
+    ...(d.riding && d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.passengerVisit === d.cityVisit
+      ? { shipperPassenger: true } : {}),
     shipperCareerTier: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
       ? shipperDuty.get(d.playerId)?.tier ?? 0 : 0,
     shipperWeeklyRank: shipperBadges.get(d.playerId) ?? null,

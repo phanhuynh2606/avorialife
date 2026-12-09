@@ -113,19 +113,22 @@ export function ShipperOfferCard({
     : 0;
   if (!offer || seconds <= 0) return null;
   const shortage = shipperGoodsShortage(offer.offer, bag);
+  const pickup = POIS.find((p) => p.code === offer.offer.pickupPoi)?.name ?? "Điểm lấy";
+  const dropoff = POIS.find((p) => p.code === offer.offer.dropoffPoi)?.name ?? "Điểm giao";
+  const description = shipperOrderLabel(offer.offer);
 
   return (
-    <article className="gpn-ocard" aria-label="Lời mời giao hàng">
-      <strong>Lời mời giao hàng · {seconds} giây</strong>
-      {offer.fareXu !== undefined && <div>Cước dự kiến <b>{offer.fareXu.toLocaleString("vi-VN")} Xu</b></div>}
-      {offer.offer.customer?.greeting && <p><b>{offer.offer.customer.name} · Khách quen</b><br />{offer.offer.customer.greeting}</p>}
-      <div className="gpn-oitems">
-        {POIS.find((p) => p.code === offer.offer.pickupPoi)?.name} →{" "}
-        {POIS.find((p) => p.code === offer.offer.dropoffPoi)?.name} ·{" "}
-        {formatDistance(offer.offer.distanceM)}
+    <article className={`gpn-ocard ${styles.offer}`} aria-label="Lời mời giao hàng">
+      <strong>Lời mời · {seconds} giây</strong>
+      <div className={styles.quote}>{offer.fareXu !== undefined && <>Cước dự kiến <b>{offer.fareXu.toLocaleString("vi-VN")} Xu</b> · </>}{formatDistance(offer.offer.distanceM)}</div>
+      <div className={styles.route} title={`${pickup} → ${dropoff}`}>
+        <span>{pickup}</span><span>→</span><span>{dropoff}</span>
       </div>
-      <div>{shipperOrderLabel(offer.offer)}</div>
-      <div className="gpn-factions">
+      <div className={styles.description} title={description}>{description}</div>
+      {offer.offer.customer?.greeting && <p className={styles.greeting}><b>{offer.offer.customer.name} · Khách quen</b><br />{offer.offer.customer.greeting}</p>}
+      {(tired || shortage) && <p className="gpn-obar">{tired ? SHIPPER_TIRED_MESSAGE : shortage}</p>}
+      {error && <p className="gpn-err" role="alert">{error}</p>}
+      <div className={`gpn-factions ${styles.actions}`}>
         <button
           className="gpn-btn sm alt"
           disabled={busy}
@@ -143,12 +146,6 @@ export function ShipperOfferCard({
           Nhận
         </button>
       </div>
-      {(tired || shortage) && <p className="gpn-obar">{tired ? SHIPPER_TIRED_MESSAGE : shortage}</p>}
-      {error && (
-        <p className="gpn-err" role="alert">
-          {error}
-        </p>
-      )}
     </article>
   );
 }

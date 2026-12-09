@@ -592,6 +592,7 @@ export * from "./pets";
 export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   npcRideYaw?: number;
   shipperOnDuty?: boolean;
+  shipperPassenger?: true;
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;
   shipperCargoBoxSkin?: string | null;

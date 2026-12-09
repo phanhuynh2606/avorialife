@@ -164,6 +164,7 @@ export type GameCommand =
 export interface RemotePlayerView {
   npcRideYaw?: number;
   shipperOnDuty?: boolean;
+  shipperPassenger?: true;
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;
   shipperCargoBoxSkin?: string | null;

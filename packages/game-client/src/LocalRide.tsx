@@ -33,35 +33,25 @@ export function LocalRide({
     [bridge],
   );
 
-  const kind = vehicleKindOf(vehicle.kind);
-  const seat = vehicleRiderSeat(vehicle.kind);
   return (
     <>
-      <VehicleMesh {...vehicle} bulky={load.bulky && kind === "car"} />
+      <VehicleMesh {...vehicle} bulky={load.bulky && vehicleKindOf(vehicle.kind) === "car"} />
       {shipperOnDuty && !load.carrying && <ShipperCargoBox vehicle={vehicle.kind} skin={cargoBoxSkin} careerTier={careerTier} />}
-      {load.carrying &&
-        showPassenger &&
-        PASSENGER_NPC &&
-        (kind === "motorbike" || kind === "ebike") && (
-          // shortcut: dùng dáng ngồi NPC và dịch 0,45 m về sau; chỉnh lại từng yên khi có clip ngồi sau xe.
-          <group
-            name="shipper-passenger"
-            position={[
-              seat.x,
-              RIDER_HIP_HEIGHT + seat.y,
-              seat.z - REAR_SEAT_OFFSET,
-            ]}
-          >
-            <Suspense fallback={null}>
-              <NpcModel
-                code={PASSENGER_NPC}
-                action={NPC_ACTION.SIT}
-                anchorSeatedHips
-                shipperHelmet
-              />
-            </Suspense>
-          </group>
-        )}
+      {load.carrying && showPassenger && <ShipperPassenger vehicle={vehicle.kind} />}
     </>
+  );
+}
+
+export function ShipperPassenger({ vehicle }: { vehicle: ComponentProps<typeof VehicleMesh>["kind"] }) {
+  const kind = vehicleKindOf(vehicle);
+  if (!PASSENGER_NPC || (kind !== "motorbike" && kind !== "ebike")) return null;
+  const seat = vehicleRiderSeat(vehicle);
+  // shortcut: dùng dáng ngồi NPC và dịch 0,45 m về sau; chỉnh lại từng yên khi có clip ngồi sau xe.
+  return (
+    <group name="shipper-passenger" position={[seat.x, RIDER_HIP_HEIGHT + seat.y, seat.z - REAR_SEAT_OFFSET]}>
+      <Suspense fallback={null}>
+        <NpcModel code={PASSENGER_NPC} action={NPC_ACTION.SIT} anchorSeatedHips shipperHelmet />
+      </Suspense>
+    </group>
   );
 }
