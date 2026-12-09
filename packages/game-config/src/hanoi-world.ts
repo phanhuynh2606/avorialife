@@ -189,6 +189,42 @@ function nearestPoiDoor(to: Point, poiCode: string) {
     Math.hypot(nearest.at.x - to.x, nearest.at.y - to.y) ? candidate : nearest);
 }
 
+const CURB_INSET_M = 0.9;
+
+/** Điểm đỗ phía cửa POI, trên phần đường ô tô của mạng phố. */
+export function cityCurbStop(at: Point, poiCode?: string): Point | undefined {
+  if (!isWalkable(at)) return;
+  const door = poiCode === undefined ? undefined : nearestPoiDoor(at, poiCode);
+  const entrance = fromHanoiWorld(door?.at ?? at);
+  const eastDeck = poiCode === FISHING_CONFIG.eastPoi;
+  const frontage = eastDeck ? HANOI_EAST_FISHING_ACCESS.arrival
+    : isOnHanoiLakeDeck(entrance) ? LAKE_BOARDWALK_APPROACH : entrance;
+  const anchor = door?.driveApproach ? fromHanoiWorld(door.driveApproach) : frontage;
+  const open = roadClosureClearance(HANOI_ROAD_CLOSURES);
+  let stop: Point | undefined;
+  HANOI_ROAD_GRAPH.nearest(anchor, (_, center) => {
+    if (hanoiSurfaceAt(center) !== "road") return false;
+    // Bờ Đông có hàng cây chắn đường thẳng từ chòi, lấy điểm bên đường cùng bờ.
+    if (!eastDeck && !HANOI_WALK.clear(frontage, center)) return false;
+    const meters = distance(center, frontage);
+    const towardDoor = (offset: number) => ({
+      x: center.x + (frontage.x - center.x) * offset / meters,
+      y: center.y + (frontage.y - center.y) * offset / meters,
+    });
+    // Đi từ tim đường về phía cửa và lùi vào lòng đường để chừa khoảng trống sát bó vỉa.
+    let edge = 0;
+    while (edge + NAV_SURFACE_SAMPLE_STEP <= meters &&
+      hanoiSurfaceAt(towardDoor(edge + NAV_SURFACE_SAMPLE_STEP)) === "road") {
+      edge += NAV_SURFACE_SAMPLE_STEP;
+    }
+    const candidate = edge > CURB_INSET_M ? towardDoor(edge - CURB_INSET_M) : center;
+    if (!open(center, candidate) || !isWalkable(toHanoiWorld(candidate))) return false;
+    stop = toHanoiWorld(candidate);
+    return true;
+  }, true, NAV_CONNECTOR_LIMIT, open);
+  return stop;
+}
+
 export function hasReachedCityNavigationTarget(
   pos: Point,
   target: PoiDef,

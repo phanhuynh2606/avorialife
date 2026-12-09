@@ -19,25 +19,21 @@ export function npcRideFare(meters: number, config: RideConfig) {
   );
 }
 
-export function npcRideRoute(
-  from: Point,
-  to: Point,
-  poiCode?: string,
-): Point[] {
-  const route = findCityNavigationRoute(from, to, true, poiCode);
+export function npcRideRoute(from: Point, to: Point): Point[] {
+  const route = findCityNavigationRoute(from, to, true);
   const start = route[0];
   const end = route.at(-1);
   if (
     !start ||
     !end ||
     !isPathWalkable(from, start) ||
-    (!poiCode && !isPathWalkable(end, to))
+    !isPathWalkable(end, to)
   )
     return [];
   return [
     ...(distance(from, start) > 0.001 ? [from] : []),
     ...route,
-    ...(!poiCode && distance(end, to) > 0.001 ? [to] : []),
+    ...(distance(end, to) > 0.001 ? [to] : []),
   ];
 }
 

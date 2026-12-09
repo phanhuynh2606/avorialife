@@ -7,7 +7,7 @@ import {
   ShipperHandoffStateSchema,
   type ShipperHandoffState,
 } from "@avoria/domain";
-import { isPathWalkable, POIS, SHIPPER_KIND, SHIPPER_VEHICLE_TIER, type ShipperConfig } from "@avoria/game-config";
+import { cityCurbStop, isPathWalkable, POIS, SHIPPER_KIND, SHIPPER_VEHICLE_TIER, type ShipperConfig } from "@avoria/game-config";
 import type { RedisTokenService } from "../auth/services/redis-token.service";
 import { assertStopped, getCityVisit, readShipperPath } from "./shipper-shift";
 
@@ -42,6 +42,12 @@ export function shipperDeliveryParking(offer: ShipperOffer, dropoff: boolean) {
     : undefined;
 }
 
+export function shipperPassengerDropoff(offer: ShipperOffer, dropoff: boolean) {
+  if (!dropoff || offer.kind !== SHIPPER_KIND.PASSENGER) return;
+  const poi = POIS.find(({ code }) => code === offer.dropoffPoi);
+  return poi && cityCurbStop(poi.at, poi.code);
+}
+
 export function shipperArrivalView(
   offer: ShipperOffer,
   status: ShipperActive["status"],
@@ -53,9 +59,11 @@ export function shipperArrivalView(
   if (!waypoint && (status === SHIPPER_STATUS.AT_PICKUP || status === SHIPPER_STATUS.AT_DROPOFF)) return;
   const dropoff = pickedUp && status !== SHIPPER_STATUS.RETURNING;
   const poi = waypoint ?? (dropoff ? offer.dropoffPoi : offer.pickupPoi);
-  const parking = !waypoint && handoffEnabled ? shipperDeliveryParking(offer, dropoff) : undefined;
-  const parcelStop = !waypoint && (dropoff ? offer.parcelStops?.dropoff : offer.parcelStops?.pickup);
-  const point = parking || parcelStop || POIS.find((entry) => entry.code === poi)?.at;
+  const parking = !waypoint
+    ? shipperPassengerDropoff(offer, dropoff) ?? (handoffEnabled ? shipperDeliveryParking(offer, dropoff) : undefined)
+    : undefined;
+  const stop = !waypoint && (dropoff ? offer.parcelStops?.dropoff : offer.parcelStops?.pickup);
+  const point = parking || stop || POIS.find((entry) => entry.code === poi)?.at;
   if (!point) return;
   return {
     ...point, poi,
@@ -100,7 +108,8 @@ export async function assertShipperHandoffPosition(
   carStop?: { handoff: ShipperHandoffState; since: Date },
 ) {
   const door = !!shipperDeliveryParking(offer, dropoff);
-  const point = (dropoff ? offer.parcelStops?.dropoff : offer.parcelStops?.pickup) ?? POIS.find(
+  const curb = shipperPassengerDropoff(offer, dropoff);
+  const point = curb ?? (dropoff ? offer.parcelStops?.dropoff : offer.parcelStops?.pickup) ?? POIS.find(
     (p) => p.code === (dropoff ? offer.dropoffPoi : offer.pickupPoi),
   )?.at;
   const visit = await getCityVisit(redis, playerId);
@@ -125,7 +134,7 @@ export async function assertShipperHandoffPosition(
   if (point && visit && (!door || !visit.vehicle)) {
     const [latest] = await readShipperPath(redis, orderId, visit.cityVisit);
     const now = at?.getTime() ?? Date.now();
-    const radius = door ? cfg.handoffRadiusM : cfg.arrivalRadiusM;
+    const radius = door || curb ? cfg.handoffRadiusM : cfg.arrivalRadiusM;
     if (
       latest &&
       latest.cityVisit === visit.cityVisit &&

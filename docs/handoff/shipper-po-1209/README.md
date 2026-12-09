@@ -2,6 +2,8 @@
 
 ## Luật cập nhật Cẩm Nang 27
 
+- Khi chở khách Crab, đi theo chỉ đường đến vòng xanh sát lề phía điểm đến, dừng xe rồi làm bước trả khách. Khi gọi tài xế NPC đến một địa điểm trên bản đồ, xe trả bạn ở lề phía lối vào. Nếu lối vào chỉ dành cho người đi bộ, đi bộ tiếp từ đường xe tới cửa.
+
 - Khách NPC giữ nón hoặc mũ của mẫu nhân vật khi ngồi sau xe và khi xuống xe nhận hàng.
 - Trong cửa sổ sau hạn giao, máy chủ xác nhận xe đã dừng ở điểm giao rồi ghi `CUSTOMER_REFUSED`. Đơn không có giá hàng kết thúc với trạng thái `FAILED` và nhận 0 Xu. Đơn có giá hàng chuyển sang `RETURNING`, rồi kết thúc với cùng lý do. `goodsXu` là giá nông sản đã có trong túi và chỉ được thanh toán khi giao xong. Khi khách từ chối, nông sản vẫn nằm trong túi.
 - Hạn cứng sau khi lấy hàng bằng hạn giao cộng thời lượng từ lúc nhận đơn đến hạn giao. Đến hạn cứng, API hoặc realtime tự xử lý từ chối, kể cả khi tài xế rời game. Việc tự kết thúc và trả hàng do khách từ chối đều miễn phạt chờ. Đơn chưa lấy hàng hết hạn theo đồng hồ cũ. Đơn `RETURNING` có thời gian trả bằng thời lượng báo giá ban đầu và kết thúc với `CUSTOMER_REFUSED` nếu cũng hết hạn.

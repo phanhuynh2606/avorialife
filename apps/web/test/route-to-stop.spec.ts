@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { distance, findCityNavigationRoute, routeLength } from "@avoria/game-config";
+import { CITY_MAP_POIS, cityCurbStop, distance, findCityNavigationRoute, routeLength, SPAWN_POINT } from "@avoria/game-config";
 import { routeToStop } from "../src/components/city-map-view";
 
 // Vòng giao Crab ở sân Quán Trà Đá Bà Tư; QA 08/12 thấy tuyến lái xe dừng ở mép Phố Nhà Chung cách vòng 33 m.
@@ -14,4 +14,10 @@ it("tuyến lái xe tới vòng Crab trong sân đi tận vào vòng", () => {
   expect(routeLength(route)).toBeGreaterThan(25);
   // Ghi lại nguyên nhân: tuyến chỉ bám lòng đường không vào tới sân.
   if (road.length) expect(distance(road.at(-1)!, BA_TU_STOP)).toBeGreaterThan(1);
+});
+
+it("tuyến Crab đến đúng tọa độ vòng trả khách phía Tiệm May", () => {
+  const poi = CITY_MAP_POIS.find(({ code }) => code === "tiem_may")!;
+  const stop = cityCurbStop(poi.at, poi.code)!;
+  expect(routeToStop(SPAWN_POINT, stop, true).at(-1)).toEqual(stop);
 });

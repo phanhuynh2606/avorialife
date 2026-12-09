@@ -29,6 +29,7 @@ import {
 } from "@avoria/domain";
 import {
   CITY_MAP_POIS,
+  cityCurbStop,
   distance,
   HANOI_PORTALS,
   routeLength,
@@ -160,15 +161,13 @@ export function registerRideHandlers(
           target.kind === RIDE_DESTINATION.POI
             ? CITY_MAP_POIS.find((item) => item.code === target.code)
             : undefined;
+        const stop = poi ? cityCurbStop(poi.at, poi.code)
+          : target.kind === RIDE_DESTINATION.PIN ? cityCurbStop(target) : undefined;
         const stops = home
           ? HANOI_PORTALS.map(({ at }) => at)
-          : target.kind === RIDE_DESTINATION.PIN
-            ? [target]
-            : poi
-              ? [poi.at]
-              : [];
+          : stop ? [stop] : [];
         const best = stops
-          .map((to) => npcRideRoute(from, to, poi?.code))
+          .map((to) => npcRideRoute(from, to))
           .filter((route) => route.length > 1)
           .map((route) => ({ route, meters: routeLength(route) }))
           .sort((a, b) => a.meters - b.meters)[0];
@@ -278,6 +277,7 @@ export function registerRideHandlers(
                 id: chosen.view.id,
                 phase: RIDE_PHASE.PICKUP,
                 pose: npcRidePose(chosen.route, 0),
+                route: chosen.route,
                 ...booked,
               });
               timer = setInterval(() => void tick(), RIDE_TICK_MS);

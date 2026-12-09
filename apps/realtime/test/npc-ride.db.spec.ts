@@ -26,6 +26,7 @@ import {
 import { npcRideFare, npcRideRoute } from "@avoria/domain";
 import {
   CITY_MAP_POIS,
+  cityCurbStop,
   DEFAULT_GAMEPLAY_CONFIG,
   SHIPPER_CONFIG,
   SPAWN_POINT,
@@ -262,9 +263,8 @@ describe.skipIf(!run)("Crab NPC với PostgreSQL", () => {
             JSON.parse(presence.get(presenceKey(playerId))!),
           ).toMatchObject({ riding }),
         );
-      const poi = CITY_MAP_POIS.find(
-        (item) => npcRideRoute(SPAWN_POINT, item.at, item.code).length > 3,
-      )!;
+      const poi = CITY_MAP_POIS.find((item) => item.code === "tiem_may")!;
+      const route = npcRideRoute(self, cityCurbStop(poi.at, poi.code)!);
       const target = { kind: RIDE_DESTINATION.POI, code: poi.code };
       move(true, 1);
       await checkRiding(true);
@@ -288,8 +288,10 @@ describe.skipIf(!run)("Crab NPC với PostgreSQL", () => {
       viewer.socket.on(RealtimeEvents.RIDE_DRIVER, (driver: RideDriver) => {
         if (driver.pose) seen(driver.id);
       });
+      const pickup = vi.fn<(state: RideState) => void>();
       const firstTravel = new Promise<RideState>((resolve) =>
         socket.on(RealtimeEvents.RIDE_STATE, (state: RideState) => {
+          if (state.phase === RIDE_PHASE.PICKUP) pickup(state);
           if (state.phase === RIDE_PHASE.RIDING) resolve(state);
         }),
       );
@@ -300,6 +302,7 @@ describe.skipIf(!run)("Crab NPC với PostgreSQL", () => {
         }),
       ).toMatchObject({ ok: true });
       const travel = await firstTravel;
+      expect(pickup).toHaveBeenCalledWith(expect.objectContaining({ route }));
       expect(seen).toHaveBeenCalledWith(travel.id);
       socket.disconnect();
       await vi.waitFor(async () =>
