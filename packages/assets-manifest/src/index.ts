@@ -23,6 +23,11 @@ export const RAINCOATS_MODEL = "/models/outfits/raincoats.glb";
 export const SHIPPER_CARGO_MODEL = "/models/crab-cargo.glb";
 export const SHIPPER_HELMET_MODEL = "/models/crab-helmet.glb?v=half-shell-v2";
 
+export const AMBIENT_VEHICLE_MODELS = {
+  car: [2, 3, 4, 7, 8, 9, 10].map((id) => `/models/vehicles/npc/npc_lp${id}.glb`),
+  motorbike: ["/models/vehicles/npc/bicycle.glb", "/models/vehicles/npc/ebike.glb"],
+} as const;
+
 export const DRIVING_GROUND_ASSETS = {
   facility: "/models/driving-ground/facility.glb",
   barrier: "/models/driving-ground/barrier.glb",

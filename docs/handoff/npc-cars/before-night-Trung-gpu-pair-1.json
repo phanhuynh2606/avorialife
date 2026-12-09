@@ -1,0 +1,636 @@
+{
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "pixelRatio": 1.0364452469860626,
+  "hud": "WebGPU · 111 FPS · 332 draws · 1,091,379 triangles\nTrung · P95 14.0 ms · 0 stutter · DPR 1.036 · Scale 1.00",
+  "gpu": {
+    "vendor": "nvidia",
+    "architecture": "ampere",
+    "description": "",
+    "device": ""
+  },
+  "backend": "WebGPU",
+  "camera": [
+    178.44,
+    5.5,
+    457.44
+  ],
+  "fps": 109.55959542097851,
+  "cpuMeanMs": 8.56299392096302,
+  "drawCalls": 311.5,
+  "triangles": 896788.5030395137,
+  "ambient": [
+    {
+      "name": "hanoi-ambient-car",
+      "count": 7,
+      "triangles": 340
+    },
+    {
+      "name": "hanoi-ambient-motorbike",
+      "count": 12,
+      "triangles": 340
+    },
+    {
+      "name": "hanoi-ambient-walker",
+      "count": 18,
+      "triangles": 176
+    }
+  ],
+  "renderInfo": {
+    "calls": 9455,
+    "frameCalls": 2,
+    "drawCalls": 291,
+    "triangles": 702306,
+    "points": 0,
+    "lines": 0,
+    "timestamp": 0
+  },
+  "frames": 1316,
+  "samples": [
+    {
+      "at": 36931.699999999255,
+      "cpuMs": 8.699999999254942,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006699999999998596,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 37454.300000000745,
+      "cpuMs": 10.300000000745058,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.0069000000000016826,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 37996.40000000037,
+      "cpuMs": 10.200000001117587,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.0071000000000012164,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 38506.40000000037,
+      "cpuMs": 9.800000000745058,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006999999999997897,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 39046.199999999255,
+      "cpuMs": 10.699999999254942,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006800000000005468,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 39614,
+      "cpuMs": 12.5,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006700000000002149,
+      "drawCalls": 332,
+      "triangles": 1090699,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 6,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 11,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 40163.199999999255,
+      "cpuMs": 10.5,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.0069000000000016826,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 40706.09999999963,
+      "cpuMs": 9,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006999999999997897,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 41225.90000000037,
+      "cpuMs": 9.599999999627471,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.0069000000000016826,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 41776.90000000037,
+      "cpuMs": 9.099999999627471,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006800000000005468,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 42305.59999999963,
+      "cpuMs": 8.799999998882413,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006899999999994577,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 42842.800000000745,
+      "cpuMs": 9.700000001117587,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.0071000000000012164,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 43383.90000000037,
+      "cpuMs": 14.900000000372529,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006999999999997897,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 43943,
+      "cpuMs": 8.400000000372529,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.0069000000000016826,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 44459.300000000745,
+      "cpuMs": 9.900000000372529,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.0069000000000016826,
+      "drawCalls": 332,
+      "triangles": 1091039,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 11,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 45006.699999999255,
+      "cpuMs": 9.899999998509884,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006999999999997897,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 45524.699999999255,
+      "cpuMs": 9.399999998509884,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006800000000005468,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 46104.59999999963,
+      "cpuMs": 13,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.0069000000000016826,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 46750.800000000745,
+      "cpuMs": 12.400000000372529,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.013700000000000045,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 47333.300000000745,
+      "cpuMs": 12.300000000745058,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006999999999997897,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 47896.59999999963,
+      "cpuMs": 10.400000000372529,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006999999999997897,
+      "drawCalls": 332,
+      "triangles": 1091379,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 48417.09999999963,
+      "cpuMs": 8.900000000372529,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.006999999999997897,
+      "drawCalls": 332,
+      "triangles": 1091039,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 6,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 48934.300000000745,
+      "cpuMs": 8.400000000372529,
+      "pixelRatio": 1.0364452469860626,
+      "dt": 0.01379999999999626,
+      "drawCalls": 291,
+      "triangles": 702306,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-car",
+          "count": 7,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-motorbike",
+          "count": 12,
+          "triangles": 340
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 18,
+          "triangles": 176
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127",
+    "Calling [RenderPassEncoder (unlabeled)].Draw with an index count of 0 is unusual.",
+    "THREE.AttributeNode: Vertex attribute \"position\" not found on geometry."
+  ],
+  "vehicleRequests": [],
+  "label": "before",
+  "time": "night",
+  "quality": "Trung"
+}

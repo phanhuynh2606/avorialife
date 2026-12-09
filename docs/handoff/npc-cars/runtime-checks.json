@@ -1,0 +1,100 @@
+{
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "ampere",
+    "description": "",
+    "device": ""
+  },
+  "loading": {
+    "backend": "WebGPU",
+    "ambient": [
+      {
+        "name": "hanoi-ambient-car",
+        "count": 1
+      },
+      {
+        "name": "hanoi-ambient-motorbike",
+        "count": 1
+      },
+      {
+        "name": "hanoi-ambient-walker",
+        "count": 0
+      }
+    ],
+    "gpu": "",
+    "stats": "· 49 FPS · 296 draws · 1,172,566 triangles\nTrung · P95 0.0 ms · 0 stutter · DPR 1.036 · Scale 1.00"
+  },
+  "failedAssets": {
+    "backend": "WebGPU",
+    "ambient": [
+      {
+        "name": "hanoi-ambient-car",
+        "count": 3
+      },
+      {
+        "name": "hanoi-ambient-motorbike",
+        "count": 4
+      },
+      {
+        "name": "hanoi-ambient-walker",
+        "count": 4
+      }
+    ],
+    "gpu": "",
+    "stats": "WebGPU · 107 FPS · 275 draws · 862,161 triangles\nTrung · P95 14.0 ms · 0 stutter · DPR 1.036 · Scale 1.00"
+  },
+  "mobileLow": {
+    "backend": "WebGPU",
+    "gpu": "",
+    "stats": "· 37 FPS · 138 draws · 607,703 triangles\nThấp · P95 0.0 ms · 0 stutter · DPR 1.000 · Scale 1.00",
+    "initialRequests": 0,
+    "additionalRequests": 0
+  },
+  "webgl": {
+    "backend": "WebGL2",
+    "ambient": [
+      {
+        "name": "hanoi-ambient-npc_lp3.glb",
+        "count": 0
+      },
+      {
+        "name": "hanoi-ambient-npc_lp4.glb",
+        "count": 0
+      },
+      {
+        "name": "hanoi-ambient-npc_lp7.glb",
+        "count": 0
+      },
+      {
+        "name": "hanoi-ambient-npc_lp8.glb",
+        "count": 0
+      },
+      {
+        "name": "hanoi-ambient-npc_lp9.glb",
+        "count": 0
+      },
+      {
+        "name": "hanoi-ambient-npc_lp10.glb",
+        "count": 0
+      },
+      {
+        "name": "hanoi-ambient-ebike.glb",
+        "count": 0
+      },
+      {
+        "name": "hanoi-ambient-npc_lp2.glb",
+        "count": 0
+      },
+      {
+        "name": "hanoi-ambient-bicycle.glb",
+        "count": 0
+      },
+      {
+        "name": "hanoi-ambient-walker",
+        "count": 0
+      }
+    ],
+    "stats": "· 17 FPS · 316 draws · 1,259,686 triangles\nTrung · P95 0.0 ms · 0 stutter · DPR 1.036 · Scale 1.00"
+  },
+  "passed": true
+}

@@ -1,0 +1,52 @@
+{
+  "baseline": "24cf5ea848a9e580e1541a5fb8fda13f9a5f4c70:HanoiAmbient.tsx",
+  "method": "Same worktree and renderer; swap only compiled HanoiAmbient module before each fresh context; restore in finally",
+  "pairs": [
+    {
+      "order": [
+        "before",
+        "after"
+      ],
+      "before": 109.55959542097851,
+      "after": 104.41927714858565,
+      "cpuBeforeMs": 8.56299392096302,
+      "cpuAfterMs": 8.965948963319464,
+      "deltaPercent": -4.69180107195667
+    },
+    {
+      "order": [
+        "after",
+        "before"
+      ],
+      "before": 84.36885764734103,
+      "after": 101.0580688161293,
+      "cpuBeforeMs": 9.875739645010826,
+      "cpuAfterMs": 9.102800658956182,
+      "deltaPercent": 19.781245869831032
+    },
+    {
+      "order": [
+        "before",
+        "after"
+      ],
+      "before": 97.13671617916904,
+      "after": 100.82928128954593,
+      "cpuBeforeMs": 9.61550985427211,
+      "cpuAfterMs": 9.223679868009544,
+      "deltaPercent": 3.8014102757663037
+    }
+  ],
+  "before": {
+    "mean": 97.0217230824962,
+    "sampleStdDev": 12.595762579306317
+  },
+  "after": {
+    "mean": 102.10220908475362,
+    "sampleStdDev": 2.0098978188959595
+  },
+  "pairedDeltaPercent": {
+    "mean": 6.296951691213555,
+    "sampleStdDev": 12.425912516628124
+  },
+  "meanDeltaPercent": 5.2364417378338635
+}

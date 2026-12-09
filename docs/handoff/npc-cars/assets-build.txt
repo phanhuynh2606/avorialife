@@ -1,0 +1,28 @@
+prune: Removed types... Accessor (12)
+prune: Removed types... Accessor (9)
+{"name":"npc_lp2","triangles":1924,"bounds":{"min":[-1.0336243614141924,0,-2.3095838375508624],"max":[1.0336243614141924,1.327979223332696,2.3095838375508624]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\npc_lp2.glb"}
+prune: Removed types... Accessor (8)
+prune: Removed types... Accessor (6)
+{"name":"npc_lp3","triangles":2264,"bounds":{"min":[-0.9829343078357905,0,-2.39491564140913],"max":[0.9829343078357905,1.3799675333953583,2.39491564140913]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\npc_lp3.glb"}
+prune: Removed types... Accessor (12)
+prune: Removed types... Accessor (9)
+{"name":"npc_lp4","triangles":2461,"bounds":{"min":[-1.2131537979601958,0,-2.526067495512361],"max":[1.2131537979601958,1.9279713678241723,2.526067495512361]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\npc_lp4.glb"}
+prune: Removed types... Accessor (12)
+prune: Removed types... Accessor (9)
+{"name":"npc_lp7","triangles":2188,"bounds":{"min":[-1.1118008776491306,0,-2.438697851915226],"max":[1.1118008776491306,1.300103208346456,2.438697851915226]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\npc_lp7.glb"}
+prune: Removed types... Accessor (12)
+prune: Removed types... Accessor (9)
+{"name":"npc_lp8","triangles":2254,"bounds":{"min":[-1.2509728832902418,0,-2.617791458775329],"max":[1.2509728832902418,1.345087642308777,2.617791458775329]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\npc_lp8.glb"}
+prune: Removed types... Accessor (12)
+prune: Removed types... Accessor (9)
+{"name":"npc_lp9","triangles":2304,"bounds":{"min":[-1.1754356271659465,0,-2.56864905659913],"max":[1.1754356271659465,1.7425359631464405,2.56864905659913]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\npc_lp9.glb"}
+prune: Removed types... Accessor (12)
+prune: Removed types... Accessor (9)
+{"name":"npc_lp10","triangles":2365,"bounds":{"min":[-1.108667988967295,0,-2.7874933345255295],"max":[1.108667988967295,1.6282925238083532,2.7874933345255295]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\npc_lp10.glb"}
+prune: Removed types... Accessor (27)
+prune: Removed types... Accessor (21)
+{"name":"bicycle","triangles":1230,"bounds":{"min":[-0.2327505201101303,0,-0.7190399765968323],"max":[0.2325771600008011,0.8419890701770782,0.7215600311756134]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\bicycle.glb"}
+prune: Removed types... Accessor (5)
+prune: Removed types... Accessor (16)
+prune: Removed types... Accessor (12)
+{"name":"ebike","triangles":2139,"bounds":{"min":[-0.3250483274459839,0,-0.9059141874313354],"max":[0.32391875982284546,1.0149138569831848,0.8440858423709869]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\ebike.glb"}

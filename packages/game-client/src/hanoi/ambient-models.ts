@@ -19,7 +19,11 @@ export const AMBIENT_COLORS = [
   "#e9e8ec",
 ].map((c) => new THREE.Color(c));
 
-export function createAmbientMesh(kind: AmbientKind, count: number) {
+export function createAmbientMesh(
+  kind: AmbientKind,
+  count: number,
+  rider?: "bicycle" | "ebike",
+) {
   const parts: THREE.BufferGeometry[] = [];
   function part(
     geometry: THREE.BufferGeometry,
@@ -80,13 +84,15 @@ export function createAmbientMesh(kind: AmbientKind, count: number) {
       box(0.31, 0.13, 0.05, side * 0.54, 0.63, -1.85, "#ff523f");
     }
   } else if (kind === "motorbike") {
-    wheel(0, 0.63, 0.24, 0.1);
-    wheel(0, -0.62, 0.24, 0.12);
-    box(0.37, 0.31, 1.2, 0, 0.46, -0.1, PAINT);
-    box(0.31, 0.56, 0.28, 0, 0.64, 0.53, PAINT);
-    box(0.18, 0.12, 0.05, 0, 0.83, 0.68, LIGHT);
-    box(0.34, 0.11, 0.54, 0, 0.68, -0.34, TIRE);
-    box(0.53, 0.07, 0.07, 0, 0.98, 0.5, TIRE);
+    if (!rider) {
+      wheel(0, 0.63, 0.24, 0.1);
+      wheel(0, -0.62, 0.24, 0.12);
+      box(0.37, 0.31, 1.2, 0, 0.46, -0.1, PAINT);
+      box(0.31, 0.56, 0.28, 0, 0.64, 0.53, PAINT);
+      box(0.18, 0.12, 0.05, 0, 0.83, 0.68, LIGHT);
+      box(0.34, 0.11, 0.54, 0, 0.68, -0.34, TIRE);
+      box(0.53, 0.07, 0.07, 0, 0.98, 0.5, TIRE);
+    }
     box(0.39, 0.48, 0.29, 0, 1.05, -0.23, CLOTH);
     part(
       new THREE.SphereGeometry(0.15, 8, 6).translate(0, 1.44, -0.12),
@@ -95,12 +101,33 @@ export function createAmbientMesh(kind: AmbientKind, count: number) {
     box(0.23, 0.08, 0.12, 0, 1.45, 0, GLASS);
     for (const side of [-1, 1]) {
       box(0.14, 0.35, 0.2, side * 0.18, 0.55, 0.02, CLOTH);
-      part(
-        new THREE.BoxGeometry(0.11, 0.12, 0.65)
-          .rotateX(0.35)
-          .translate(side * 0.22, 1.07, 0.15),
-        CLOTH,
-      );
+      if (rider) {
+        box(0.14, 0.12, 0.42, side * 0.14, 0.77, -0.11, CLOTH);
+        // Hands reach the GLB grips after the saddle offset is applied by ambient-vehicles.
+        const grip =
+          rider === "bicycle" ? [0.185, 0.831, 0.165] : [0.277, 0.948, 0.293];
+        const shoulder = new THREE.Vector3(side * 0.2, 1.2, -0.23);
+        const elbow = new THREE.Vector3(side * 0.24, 1.02, 0.02);
+        const hand = new THREE.Vector3(side * grip[0]!, grip[1]!, grip[2]!);
+        for (const [a, b] of [
+          [shoulder, elbow],
+          [elbow, hand],
+        ] as const) {
+          part(
+            new THREE.BoxGeometry(0.11, 0.11, a.distanceTo(b))
+              .lookAt(b.clone().sub(a))
+              .translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2),
+            CLOTH,
+          );
+        }
+      } else {
+        part(
+          new THREE.BoxGeometry(0.11, 0.12, 0.65)
+            .rotateX(0.35)
+            .translate(side * 0.22, 1.07, 0.15),
+          CLOTH,
+        );
+      }
     }
   } else {
     box(0.39, 0.58, 0.23, 0, 1.11, 0, PAINT);
@@ -152,5 +179,5 @@ export function createAmbientMesh(kind: AmbientKind, count: number) {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.setColorAt(0, AMBIENT_COLORS[0]!);
   mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
-  return { mesh, motion, geometry, material, capacity: count };
+  return { mesh, motion, geometry, material, capacity: count, textured: false };
 }

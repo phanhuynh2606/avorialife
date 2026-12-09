@@ -1,6 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
+import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import {
   HANOI_SURFACE,
   type HanoiAmbientPaths,
@@ -8,19 +9,22 @@ import {
 } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
 import { usePlayerPos } from "../hooks/use-player-pos";
-import {
-  AMBIENT_COLORS,
-  createAmbientMesh,
-  type AmbientKind,
-} from "./ambient-models";
+import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
+import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
+import { AMBIENT_COLORS, type AmbientKind } from "./ambient-models";
 
 const TIERS = {
   Trung: { radius: 245, car: 7, motorbike: 12, walker: 18 },
   Cao: { radius: 385, car: 13, motorbike: 22, walker: 32 },
 };
+const VEHICLE_URLS = [
+  ...AMBIENT_VEHICLE_MODELS.car,
+  ...AMBIENT_VEHICLE_MODELS.motorbike,
+];
+const WHITE = new THREE.Color("white");
 type Tier = keyof typeof TIERS;
 type Step = Pick<HanoiAmbientTrack, "a" | "b" | "length" | "yaw">;
-type Actor = {
+interface Actor {
   track: HanoiAmbientTrack;
   leg: Step;
   offset: number;
@@ -28,7 +32,8 @@ type Actor = {
   yaw: number;
   traveled: number;
   color: THREE.Color;
-};
+  variant: number;
+}
 const SPEED = { car: 9, motorbike: 10, walker: 1.35 };
 const KINDS = ["car", "motorbike", "walker"] as const;
 const SPAWN_DISTANCE = 32;
@@ -64,11 +69,17 @@ function advance(actor: Actor, paths: HanoiAmbientTrack[], distance: number) {
   }
 }
 
-function createBatch(kind: AmbientKind, tier: Tier, paths: HanoiAmbientPaths) {
+function createBatch(
+  kind: AmbientKind,
+  tier: Tier,
+  paths: HanoiAmbientPaths,
+  models: (THREE.Group | undefined)[],
+) {
   const walking = kind === "walker";
   const tracks = walking ? paths.walkers : paths.vehicles;
   return {
-    ...createAmbientMesh(kind, TIERS[tier][kind]),
+    variants: createAmbientFleet(kind, TIERS[tier][kind], models),
+    capacity: TIERS[tier][kind],
     tracks,
     spawns: tracks.filter(
       (path) =>
@@ -80,18 +91,30 @@ function createBatch(kind: AmbientKind, tier: Tier, paths: HanoiAmbientPaths) {
   };
 }
 
-export function HanoiAmbient({
-  paths,
-  tier,
-}: {
+interface HanoiAmbientProps {
   paths: HanoiAmbientPaths;
   tier: Tier;
-}) {
+}
+
+export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
   const group = useRef<THREE.Group>(null);
   const player = usePlayerPos();
+  const models = useAmbientVehicleModels(VEHICLE_URLS);
   const batches = useMemo(
-    () => KINDS.map((kind) => createBatch(kind, tier, paths)),
-    [tier, paths],
+    () =>
+      KINDS.map((kind) =>
+        createBatch(
+          kind,
+          tier,
+          paths,
+          kind === "car"
+            ? models.slice(0, AMBIENT_VEHICLE_MODELS.car.length)
+            : kind === "motorbike"
+              ? models.slice(AMBIENT_VEHICLE_MODELS.car.length)
+              : [],
+        ),
+      ),
+    [tier, paths, models],
   );
   const world = useMemo(
     () => ({
@@ -106,11 +129,7 @@ export function HanoiAmbient({
     [],
   );
   useDispose(batches, (items) =>
-    items.forEach(({ geometry, material, mesh }) => {
-      geometry.dispose();
-      material.dispose();
-      mesh.dispose();
-    }),
+    items.forEach(({ variants }) => disposeAmbientFleet(variants)),
   );
 
   useFrame(({ camera }, dt) => {
@@ -137,11 +156,13 @@ export function HanoiAmbient({
       tracks,
       spawns,
       height,
-      mesh,
-      motion,
+      variants,
       capacity,
       speed,
     } of batches) {
+      variants.forEach(({ mesh }) => {
+        mesh.count = 0;
+      });
       if (spawn && actors.length < capacity) {
         for (let attempt = 0; attempt < 42 && spawns.length; attempt++) {
           const track = spawns[Math.floor(Math.random() * spawns.length)]!;
@@ -185,6 +206,7 @@ export function HanoiAmbient({
             yaw: track.yaw,
             traveled: t,
             color,
+            variant: Math.floor(Math.random() * variants.length),
           });
           break;
         }
@@ -209,26 +231,30 @@ export function HanoiAmbient({
         pose.position.set(x, height, z);
         pose.rotation.y = actor.yaw;
         pose.updateMatrix();
-        mesh.setMatrixAt(count, pose.matrix);
-        mesh.setColorAt(count, actor.color);
-        motion.setX(count, actor.traveled);
+        const { mesh, motion, textured } = variants[actor.variant]!;
+        const index = mesh.count++;
+        mesh.setMatrixAt(index, pose.matrix);
+        mesh.setColorAt(index, textured ? WHITE : actor.color);
+        motion.setX(index, actor.traveled);
         actors[count++] = actor;
       }
       actors.length = count;
-      mesh.count = count;
-      if (count > 0) {
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor!.needsUpdate = true;
-        motion.needsUpdate = true;
-      }
+      for (const { mesh, motion } of variants)
+        if (mesh.count > 0) {
+          mesh.instanceMatrix.needsUpdate = true;
+          mesh.instanceColor!.needsUpdate = true;
+          motion.needsUpdate = true;
+        }
     }
   });
 
   return (
     <group name="hanoi-ambient" ref={group}>
-      {batches.map(({ mesh }) => (
-        <primitive key={mesh.name} object={mesh} dispose={null} />
-      ))}
+      {batches.flatMap(({ variants }, kind) =>
+        variants.map(({ mesh }, variant) => (
+          <primitive key={`${kind}:${variant}`} object={mesh} dispose={null} />
+        )),
+      )}
     </group>
   );
 }
