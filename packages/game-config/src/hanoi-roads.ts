@@ -24,6 +24,13 @@ export function hanoiCarriagewayWidth(road: HanoiMap["roads"][number]) {
   return hanoiOneway(road) ? 8 : roadWidth(road.kind);
 }
 
+/** Tâm làn phải nằm giữa vạch tim và mép lòng đường. */
+export function hanoiNavLaneOffset(road: HanoiMap["roads"][number]) {
+  if (road.oneway || hanoiOneway(road) || isPedestrianPath(road.kind) || road.kind === "service")
+    return 0;
+  return roadWidth(road.kind) / 4;
+}
+
 export function isHanoiAlley(kind: string) {
   return kind === "ngo" || kind === "ngach";
 }
