@@ -1,11 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
   ServiceUnavailableException,
-  UnauthorizedException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { createHash, randomBytes } from "node:crypto";
@@ -744,6 +744,16 @@ export class AdminService {
         effectiveAt: now.toISOString(),
         effectiveNote: "Phần thưởng xếp hạng bang chỉ áp dụng cho kỳ xếp hạng bắt đầu sau lúc publish; kỳ đang chạy giữ thưởng cũ.",
       };
+    if (d === "shipper")
+      return {
+        effectiveAt: now.toISOString(),
+        effectiveNote: "Realtime cập nhật trong vòng một phút. Đơn đã nhận giữ dữ liệu cước và hạn giao đã chốt. Các trường trong nhóm Dữ liệu tương thích chỉ phục vụ đọc bản cũ.",
+      };
+    if (d === "chat")
+      return {
+        effectiveAt: now.toISOString(),
+        effectiveNote: "Giới hạn tần suất có hiệu lực trong vòng một phút. Thời gian lưu nhật ký và báo cáo áp dụng ở lần dọn dữ liệu kế tiếp. Độ dài tối đa 200 ký tự cố định theo giao thức.",
+      };
     return {
       effectiveAt: now.toISOString(),
       effectiveNote: "Có hiệu lực ngay: người chơi nhận số mới ở thao tác kế tiếp (mở lại bảng để thấy số hiển thị mới).",
@@ -760,12 +770,14 @@ export class AdminService {
   ) {
     const d = this.domain(domain);
     // Kiểm payload trước: payload sai không làm mất mã TOTP vừa nhập
-    await this.config.validate(d, payload);
+    const { changes } = await this.validateConfig(d, payload);
+    if (changes.length === 0)
+      throw new BadRequestException("Không có thay đổi để publish");
     const user = await this.prisma.adminUser.findUniqueOrThrow({
       where: { id: admin.sub },
     });
     if (!(await consumeTotp(this.redis, admin.sub, user.totpSecret, totp)))
-      throw new UnauthorizedException("Mã xác thực không đúng hoặc đã dùng");
+      throw new ForbiddenException("Mã xác thực không đúng hoặc đã dùng");
     // Audit ghi trong cùng transaction với bản publish: không có bản mới nào thiếu dấu vết
     let response: ReturnType<typeof AdminPublishResponseSchema.parse> | undefined;
     await this.config.publish(
@@ -775,6 +787,8 @@ export class AdminService {
       async (tx, next, previous) => {
         const before = previous?.data ?? {};
         const changes = diffPaths(before, next.data);
+        if (changes.length === 0)
+          throw new BadRequestException("Không có thay đổi để publish");
         response = AdminPublishResponseSchema.parse({
           domain: d,
           version: next.version,

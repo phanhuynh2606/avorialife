@@ -30,9 +30,22 @@ export function LivestockConfigEditor({
     Record<string, LivestockConfigItem> | undefined;
   const owner = livestockMap[animal.barn ?? animal.type] ?? animal;
   const entry = tab === "animals" ? animal : owner;
+  const produces = animal.kind === "PRODUCE";
+  const harvest = LIVESTOCK_ENTRY_SECTIONS[1];
   const sections =
     tab === "animals"
-      ? [LIVESTOCK_ENTRY_SECTIONS[0], LIVESTOCK_ENTRY_SECTIONS[1]]
+      ? [
+          LIVESTOCK_ENTRY_SECTIONS[0],
+          {
+            ...harvest,
+            desc: produces
+              ? "Sản lượng, số lứa trước khi già và giá xuất bán con đã già."
+              : "Giá xuất chuồng tính bằng Xu và sản lượng khi sơ chế.",
+            keys: harvest.keys.filter((key) =>
+              produces ? key !== "meat" : key === "meat",
+            ),
+          },
+        ]
       : [LIVESTOCK_ENTRY_SECTIONS[tab === "barns" ? 2 : 3]];
 
   return (
@@ -71,9 +84,7 @@ export function LivestockConfigEditor({
       {tab === "animals" && (
         <p className="text-xs text-muted-foreground">
           {animal.type} ·{" "}
-          {animal.kind === "PRODUCE"
-            ? "Nuôi lấy sản phẩm"
-            : "Nuôi để xuất chuồng"}
+          {produces ? "Nuôi lấy sản phẩm" : "Nuôi để xuất chuồng"}
           {animal.barn && ` · Dùng chung chuồng với ${owner.name}`}
         </p>
       )}

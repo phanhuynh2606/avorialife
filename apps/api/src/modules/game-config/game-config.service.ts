@@ -21,8 +21,8 @@ import {
 } from "@avoria/game-config";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 
-// Bản PUBLISHED cache Redis để mọi instance API thấy cùng số; TTL chỉ là lưới an toàn, publish xóa cache ngay
-const PUBLISHED_TTL_SECONDS = 300;
+// Chừa thời gian cho cache 10 giây của realtime nếu Redis chưa nhận được bản mới.
+const PUBLISHED_TTL_SECONDS = 30;
 const publishedKey = (domain: ConfigDomain) => `config:published:${domain}`;
 
 /** Nguồn số gameplay duy nhất của server (ADR-026): đọc bản PUBLISHED trong config_versions. */
@@ -292,17 +292,15 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
     });
     const result = { version: row.version, data };
     // Ghi đè (không chỉ xóa): request đang đọc bản cũ từ DB sẽ không ghi lại được nhờ NX bên dưới
-    await this.redis?.set(
-      publishedKey(domain),
-      JSON.stringify(result),
-      PUBLISHED_TTL_SECONDS,
-    );
+    await this.redis
+      ?.set(publishedKey(domain), JSON.stringify(result), PUBLISHED_TTL_SECONDS)
+      .catch(() => undefined);
     return result;
   }
 
   private async getPublished(domain: ConfigDomain) {
     const cached = this.redis
-      ? await this.redis.get(publishedKey(domain))
+      ? await this.redis.get(publishedKey(domain)).catch(() => null)
       : null;
     if (cached) {
       // Bản Redis có thể do API cũ ghi (thiếu trường mới thêm): luôn parse lại để điền mặc định,
@@ -325,12 +323,14 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       version: row.version,
       data: parseStoredConfigPayload(domain, row.payload),
     };
-    await this.redis?.set(
-      publishedKey(domain),
-      JSON.stringify(result),
-      PUBLISHED_TTL_SECONDS,
-      true,
-    );
+    await this.redis
+      ?.set(
+        publishedKey(domain),
+        JSON.stringify(result),
+        PUBLISHED_TTL_SECONDS,
+        true,
+      )
+      .catch(() => undefined);
     return result;
   }
 

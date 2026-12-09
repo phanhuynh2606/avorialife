@@ -3,11 +3,8 @@ import type Redis from "ioredis";
 import type { PrismaClient } from "@avoria/database";
 import { OPS_CACHE_KEY, OPS_CACHE_TTL_SECONDS } from "@avoria/contracts";
 import { REDIS_REPLACE_CACHE_VALUE } from "@avoria/shared";
-import {
-  DEFAULT_GAMEPLAY_CONFIG,
-  parseConfigPayload,
-  type ChatConfig,
-} from "@avoria/game-config";
+import type { ChatConfig } from "@avoria/game-config";
+import { createConfigSource } from "./minigame/config-source";
 
 export interface ChatModerationState {
   accountStatus: "ACTIVE" | "BANNED" | "SUSPENDED";
@@ -29,16 +26,13 @@ export interface ChatStore {
 }
 
 const BANNED_WORDS_KEY = OPS_CACHE_KEY.BANNED_WORDS;
-const CONFIG_PUBLISHED_CHAT_KEY = "config:published:chat";
-const MEM_CACHE_MS = 15_000;
 const REDIS_BANNED_TTL_SECONDS = OPS_CACHE_TTL_SECONDS;
-const REDIS_CONFIG_TTL_SECONDS = 300;
 
 export function createPrismaChatStore(
   db: PrismaClient,
   redis: Redis,
 ): ChatStore {
-  let configCache: { data: ChatConfig; expiresAt: number } | null = null;
+  const config = createConfigSource("chat", db, redis);
 
   return {
     // Nguồn chuẩn là DB: không dùng cache mute để tránh lệch sau MUTE/UNMUTE/BAN (R2)
@@ -108,44 +102,7 @@ export function createPrismaChatStore(
       return words;
     },
 
-    async getChatConfig() {
-      const now = Date.now();
-      if (configCache && configCache.expiresAt > now) {
-        return configCache.data;
-      }
-      try {
-        const cached = await redis.get(CONFIG_PUBLISHED_CHAT_KEY);
-        if (cached !== null) {
-          const parsed = JSON.parse(cached) as { data: unknown };
-          const valid = parseConfigPayload("chat", parsed.data);
-          configCache = { data: valid, expiresAt: now + MEM_CACHE_MS };
-          return valid;
-        }
-      } catch {
-        // Đọc DB bên dưới nếu cache lỗi/parse lỗi
-      }
-
-      const row = await db.configVersion.findFirst({
-        where: { domain: "chat", status: "PUBLISHED" },
-        orderBy: { version: "desc" },
-        select: { version: true, payload: true },
-      });
-      const data = row
-        ? parseConfigPayload("chat", row.payload)
-        : DEFAULT_GAMEPLAY_CONFIG.chat;
-      configCache = { data, expiresAt: now + MEM_CACHE_MS };
-      if (row) {
-        redis
-          .set(
-            CONFIG_PUBLISHED_CHAT_KEY,
-            JSON.stringify({ version: row.version, data }),
-            "EX",
-            REDIS_CONFIG_TTL_SECONDS,
-          )
-          .catch(() => undefined);
-      }
-      return data;
-    },
+    getChatConfig: config.get,
 
     async saveLog(input) {
       const created = await db.chatLog.create({
