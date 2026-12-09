@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Sau khi chuyển ứng dụng hoặc mất mạng, game tự nối lại phố và giữ xe đang lái cùng đơn Crab còn hạn.",
       "Crab bỏ trần Xu mỗi ngày. Cước vẫn giảm dần theo số đơn đã giao trong ngày.",
       "Crab: khách giữ mũ riêng và sẽ từ chối nếu bạn đến giao quá hạn.",
       "Mũ bảo hiểm Crab ôm đầu hơn, tóc gọn dưới vành khi vào ca và trở về kiểu cũ khi tan ca.",

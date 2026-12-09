@@ -128,6 +128,7 @@ export function createRealtimeServer(
   });
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
+  const zoneResume = createZoneResume();
   let shipperDuty = new Map<string, ShipperDuty>();
   let shipperBadges = new Map<string, number>();
   if (opts.shipper) {
@@ -180,7 +181,7 @@ export function createRealtimeServer(
           } satisfies PlayerMovedEvent);
         }
       }
-    }));
+    }, zoneResume.hasCityVisit));
   }
   const setMinigameTimer = (fn: () => void, ms: number) => {
     const timer = setTimeout(fn, ms).unref();
@@ -221,7 +222,6 @@ export function createRealtimeServer(
   if (minigame) server.once("close", () => minigame.close());
   if (invites) server.once("close", () => invites.close());
   const checkpointWrites = new Map<string, Promise<void>>();
-  const zoneResume = createZoneResume();
   const isCurrent = (socket: GameSocket, lifecycle: number) =>
     socket.connected && socket.data.lifecycle === lifecycle;
   // Gia hạn presence định kỳ cho người đứng yên ở quầy (tránh hết TTL 60s khi không di chuyển)
@@ -596,6 +596,7 @@ export function createRealtimeServer(
         socket.data.pos = { x: position.x, y: position.y };
         socket.data.interior = restore?.interior;
         socket.data.cityVisit = restore?.cityVisit;
+        socket.data.shipperMeters = restore?.shipperMeters;
         socket.data.riding = !!restore?.riding &&
           !!socket.data.vehicle && socket.data.vehicle === restore.vehicle &&
           Date.now() >= socket.data.chargeUntil;
