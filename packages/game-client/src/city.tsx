@@ -31,7 +31,9 @@ import {
   poiDoorAreas,
   type PoiDef,
 } from "@avoria/game-config";
-import type { GameBridge, GameCommand } from "./bridge";
+import { CONTEXT_ACTION, type GameBridge, type GameCommand } from "./bridge";
+import { nearestBenchSeat } from "./hanoi/hanoi-benches";
+import { useContextInteraction } from "./hooks/use-context-interaction";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
 import { HanoiPerimeter } from "./hanoi/HanoiPerimeter";
@@ -151,16 +153,28 @@ const CityNpc = memo(function CityNpc({
       Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) *
       Math.min(1, dt * 5);
   });
+  // Server kiểm lại phạm vi khi giao dịch, ở đây chỉ đỡ mở bảng từ xa.
+  const canOpen = () =>
+    poiDoorAreas(poi.code) || poi.services?.includes(POI_SERVICE.FISHING)
+      ? isNearPoi({ x: playerPos.x, y: playerPos.z }, poi.code)
+      : Math.hypot(playerPos.x - poi.at.x, playerPos.z - poi.at.y) <= Math.max(WORLD_CONFIG.npcTalkRange, poi.radius);
+  const openPoi = () => bridge.emit({ type: "openCityPoi", code: poi.code });
   const open = (e: ThreeEvent<MouseEvent>) => {
     if (!isVisible()) return;
     e.stopPropagation();
-    // server kiểm lại phạm vi khi giao dịch; ở đây chỉ đỡ mở bảng từ xa
-    const canOpen = poiDoorAreas(poi.code) || poi.services?.includes(POI_SERVICE.FISHING)
-      ? isNearPoi({ x: playerPos.x, y: playerPos.z }, poi.code)
-      : Math.hypot(playerPos.x - poi.at.x, playerPos.z - poi.at.y) <= Math.max(WORLD_CONFIG.npcTalkRange, poi.radius);
-    if (canOpen)
-      bridge.emit({ type: "openCityPoi", code: poi.code });
+    if (canOpen()) openPoi();
   };
+  useContextInteraction(bridge, () => {
+    if (!active || !isVisible()) return null;
+    const distance = Math.hypot(playerPos.x - poi.at.x, playerPos.z - poi.at.y);
+    if (distance > WORLD_CONFIG.npcTalkRange || !canOpen()) return null;
+    return {
+      id: `city-npc:${code}:${poi.at.x}:${poi.at.y}`,
+      kind: isInteriorEntrance(poi.code) ? CONTEXT_ACTION.ENTER : CONTEXT_ACTION.TALK,
+      distance,
+      activate: openPoi,
+    };
+  });
   return (
     <group
       ref={root}
@@ -254,9 +268,40 @@ function CityNpcs({ bridge, rain }: { bridge: GameBridge; rain: boolean }) {
   );
 }
 
+function isInteriorEntrance(code: string) {
+  return Object.values(INTERIORS).some((room) => room.poi === code && room.kind !== DRIVING_GROUND.kind);
+}
+
 /** Phím E ngoài phố: mở POI có vùng tương tác đang đứng (gần tâm nhất), trừ Cổng (đi vào luồng sáng để về). */
 function PoiKey({ bridge }: { bridge: GameBridge }) {
   const playerPos = usePlayerPos();
+  useContextInteraction(bridge, () => {
+    const pos = { x: playerPos.x, y: playerPos.z };
+    const poi = nearestCityPoi(pos);
+    const action = cityPoiShortcut(poi, inParkArea(pos));
+    if (!action) return null;
+    const points = poi && poi.code === action.code
+      ? poiDoorAreas(poi.code)?.map(({ at }) => at) ?? poiLocations(poi)
+      : [];
+    return {
+      id: `city-poi:${action.code}`,
+      kind: isInteriorEntrance(action.code) ? CONTEXT_ACTION.ENTER
+        : poi?.npc ? CONTEXT_ACTION.TALK : CONTEXT_ACTION.OPEN,
+      distance: points.length
+        ? Math.min(...points.map(({ x, y }) => Math.hypot(pos.x - x, pos.y - y)))
+        : Number.MAX_VALUE,
+      activate: () => bridge.emit({ type: "openCityPoi", ...action }),
+    };
+  });
+  useContextInteraction(bridge, () => {
+    const seat = nearestBenchSeat(playerPos.x, playerPos.z);
+    return seat && {
+      id: `bench:${seat.x}:${seat.z}`,
+      kind: CONTEXT_ACTION.SIT,
+      distance: Math.hypot(playerPos.x - seat.x, playerPos.z - seat.z),
+      activate: () => bridge.emit({ type: "requestEmote", code: "sit" }),
+    };
+  });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;

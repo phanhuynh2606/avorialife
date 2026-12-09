@@ -663,7 +663,7 @@ export const GameCanvas = memo(function GameCanvas({
           <MSurroundings night={night} />
           <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
           <MPond bridge={bridge} reflect={envEffects && quality === "Cao"} night={night} />
-          <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn">
+          <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn" homeLevel={visiting ? undefined : houseLevel}>
             <MHouse position={FARM.house} level={houseLevel} />
           </FarmClick>
           {/* giàn giáo luôn bao khung nhà cấp 2-3 (7,2 × 4,5 m) vì nâng cấp chỉ đi lên */}

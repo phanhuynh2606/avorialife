@@ -368,6 +368,9 @@
   .vhud-wrap:has(+ .hd2) .vhud-btn {
     min-height: 44px;
   }
+  .vhud-wrap:has(+ .hd2 [data-context-action="mount"]) [data-ride-toggle] {
+    display: none;
+  }
   .vhud-wrap:has(+ .hd2[data-hud-riding]) .vhud-dock {
     margin-top: 12px;
   }

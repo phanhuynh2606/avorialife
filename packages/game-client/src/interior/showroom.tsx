@@ -14,7 +14,8 @@ import {
   type InteriorSlot,
   type ShowroomDef,
 } from "@avoria/game-config";
-import type { GameBridge } from "../bridge";
+import { CONTEXT_ACTION, type GameBridge } from "../bridge";
+import { useContextInteraction } from "../hooks/use-context-interaction";
 import { RemotePlayers } from "../RemotePlayers";
 import { VehicleMesh } from "../vehicles";
 import {
@@ -321,13 +322,18 @@ export function Showroom({
     });
     if (best !== nearRef.current) setNear((nearRef.current = best));
   });
+  const counterDistance = () => Math.hypot(counter.x - playerPos.x, counter.y - playerPos.z);
+  const open = () => bridge.emit({ type: "openCityPoi", code: def.poi });
   useKeyE(() => {
-    const p = { x: playerPos.x, y: playerPos.z };
-    if (
-      nearRef.current !== null ||
-      Math.hypot(counter.x - p.x, counter.y - p.y) < 3
-    )
-      bridge.emit({ type: "openCityPoi", code: def.poi });
+    if (nearRef.current !== null || counterDistance() < 3) open();
+  });
+  useContextInteraction(bridge, () => {
+    const slot = nearRef.current === null ? undefined : def.slots[nearRef.current];
+    const distance = slot
+      ? Math.hypot(slot.x - playerPos.x, Math.max(slot.y, stage.y + stage.h) - playerPos.z)
+      : counterDistance();
+    if (distance >= (slot ? NEAR : 3)) return null;
+    return { id: `showroom:${code}`, kind: CONTEXT_ACTION.SHOWROOM, distance, activate: open };
   });
 
   return (

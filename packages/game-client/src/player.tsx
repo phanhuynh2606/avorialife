@@ -43,7 +43,8 @@ import {
   type VehicleCode,
   VEHICLES,
 } from "@avoria/game-config";
-import { BicycleMesh, CAR_CLIP_STAND, VehicleMesh, vehicleWindshield, driverDoorAngle, driverSeatBlend, vehicleDriverDoor, vehicleRiderSeat } from "./vehicles";
+import { BicycleMesh, CAR_CLIP_STAND, vehicleWindshield, driverDoorAngle, driverSeatBlend, vehicleDriverDoor, vehicleRiderSeat } from "./vehicles";
+import { ParkedVehicle } from "./vehicles/ParkedVehicle";
 import { useContactShadow } from "./ContactShadows";
 export { BicycleMesh };
 import {
@@ -751,15 +752,7 @@ export function PlayerController({
           <PetCompanion owner={body} ownerRunning={running || riding || npcPassenger} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} reaction={petReaction} accessory={walkingPet.accessory} />
         </PetHold>
       )}
-      {bicycleMode && parkedBicycle && !rideTransition && !riding && (
-        <group
-          name="parked-bicycle"
-          position={[parkedBicycle.x, citySurfaceHeight(parkedBicycle.x, parkedBicycle.z) + 0.008, parkedBicycle.z]}
-          rotation-y={parkedBicycle.yaw}
-        >
-          <VehicleMesh kind={activeCode} />
-        </group>
-      )}
+      {bicycleMode && parkedBicycle && !rideTransition && !riding && <ParkedVehicle bridge={bridge} code={activeCode} pose={parkedBicycle} />}
       <group ref={body} name="local-player">
         {riding && windshieldPosition && <object3D ref={windshield} position={windshieldPosition} name="windshield-camera" />}
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}

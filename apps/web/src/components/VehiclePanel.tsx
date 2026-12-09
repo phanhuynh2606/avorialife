@@ -452,6 +452,7 @@ export function VehicleGauge({
             <button
               type="button"
               className={`vhud-btn ${riding ? "is-riding" : ""}`}
+              data-ride-toggle
               onClick={onToggleRide}
               title="Lên / xuống xe (phím B)"
             >

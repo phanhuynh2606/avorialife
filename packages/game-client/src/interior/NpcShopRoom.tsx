@@ -9,7 +9,8 @@ import {
   POI_SERVICE,
   type NpcShopDef,
 } from "@avoria/game-config";
-import type { GameBridge } from "../bridge";
+import { CONTEXT_ACTION, type GameBridge } from "../bridge";
+import { useContextInteraction } from "../hooks/use-context-interaction";
 import { HomePets } from "../PetCompanion";
 import {
   MARKET_WALL_H,
@@ -107,6 +108,11 @@ export function NpcShopRoom({
     if (isNearCounter()) bridge.emit({ type: "openCityPoi", code: def.poi });
   };
   useKeyE(openService);
+  useContextInteraction(bridge, () => isNearCounter() ? {
+    id: `counter:${code}`, kind: CONTEXT_ACTION.TALK,
+    distance: Math.hypot(player.x - def.counter.x, player.z - def.counter.y),
+    activate: openService,
+  } : null);
   useFrame(() => {
     const near = isNearCounter();
     if (near !== nearCounter) setNearCounter(near);

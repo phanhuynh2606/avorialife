@@ -7,7 +7,8 @@ import * as THREE from "three/webgpu";
 import { GAME_HALL_ASSETS } from "@avoria/assets-manifest";
 import { INTERIORS, MINIGAME_CONFIG, flightPoint, floorFlights, hallFloorHeight, hallStairDirection, type GameHallDef, type GameTable } from "@avoria/game-config";
 import type { TableSummary } from "@avoria/contracts";
-import type { GameBridge } from "../bridge";
+import { CONTEXT_ACTION, type GameBridge } from "../bridge";
+import { useContextInteraction } from "../hooks/use-context-interaction";
 import { useDispose } from "../hooks/use-dispose";
 import { NpcModel } from "../npcs";
 import { RemotePlayers } from "../RemotePlayers";
@@ -341,12 +342,19 @@ export function GameHallRoom({ bridge, code, room = 1, onReady }: {
     });
     if (best !== nearRef.current) setNear((nearRef.current = best));
   });
-  useKeyE(() => {
+  const hallInteraction = () => {
     const slot = nearRef.current;
     const t = slot !== null ? def.tables[slot] : undefined;
-    if (t) bridge.emit({ type: "openCityPoi", code: def.poi, game: t.game, slot: slot! });
-    else if (Math.hypot(counter.x - playerPos.x, counter.y - playerPos.z) < 3) bridge.emit({ type: "openCityPoi", code: def.poi });
-  });
+    const at = t ?? counter;
+    const distance = Math.hypot(at.x - playerPos.x, at.y - playerPos.z);
+    if (distance >= (t ? NEAR[t.kind] : 3)) return null;
+    return {
+      id: `hall:${code}:${slot ?? "counter"}`, kind: CONTEXT_ACTION.PLAY, distance,
+      activate: () => bridge.emit({ type: "openCityPoi", code: def.poi, game: t?.game, slot: slot ?? undefined }),
+    };
+  };
+  useKeyE(() => hallInteraction()?.activate());
+  useContextInteraction(bridge, hallInteraction);
 
   return (
     <group>
