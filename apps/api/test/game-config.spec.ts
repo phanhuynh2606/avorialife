@@ -200,6 +200,15 @@ describe("GameConfigService", () => {
     expect((await service.get("crops")).version).toBe(2);
   });
 
+  it("publishes and reads from PostgreSQL when Redis is unavailable", async () => {
+    const { service, redis } = await setup();
+    redis.get.mockRejectedValue(new Error("Redis unavailable"));
+    redis.set.mockRejectedValue(new Error("Redis unavailable"));
+    const energy = { ...DEFAULT_GAMEPLAY_CONFIG.energy, HARVEST_COST: 7 };
+    await expect(service.publish("energy", energy)).resolves.toMatchObject({ version: 2 });
+    await expect(service.get("energy")).resolves.toEqual({ version: 2, data: energy });
+  });
+
   it("daily quests keep the version that was live at the start of the game day", async () => {
     const { service, rows } = await setup();
     const dayStart = new Date("2026-11-12T17:00:00Z");
@@ -274,6 +283,11 @@ describe("Admin editorial workflow", () => {
     }));
     expect(published).toMatchObject({ version: 4, patchNotes: { previousVersion: 2 } });
     expect(published.patchNotes.body).toContain("Thể lực khi thu hoạch: 4 → 8");
+    await expect(controller.publish(me, "energy", {
+      payload: { ...current, HARVEST_COST: 8 },
+      reason: "Không có thay đổi",
+    })).rejects.toMatchObject({ status: 400 });
+    expect(rows.filter((row) => row.domain === "energy")).toHaveLength(4);
     expect(createAudit).toHaveBeenCalledWith({ data: expect.objectContaining({
       action: "config.publish", targetId: "energy@4", before: expect.objectContaining({ version: 2 }),
     }) });

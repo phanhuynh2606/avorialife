@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   childSchema,
+  emptyComposite,
   fieldKind,
   objectKeys,
   schemaOf,
@@ -15,6 +16,13 @@ it("bảng nhiệm vụ lấy cột từ schema: có rewardXp/rewardXu dù dữ 
   expect(fieldKind(childSchema(schemaOf("quest"), "dailyQuestBaseXu"))).toBe(
     "number",
   );
+});
+
+it("can start an absent object or array using the livestock schema", () => {
+  const animal = childSchema(schemaOf("livestock"), "CHICKEN");
+  expect(emptyComposite(childSchema(animal, "oldMeat"))).toEqual({});
+  expect(emptyComposite(childSchema(animal, "tiers"))).toEqual([{}]);
+  expect(emptyComposite(childSchema(animal, "lifespanCycles"))).toBeUndefined();
 });
 
 it("bảng thưởng mời bạn chỉnh được cấp, đơn vị và số lượng từng mốc", () => {
@@ -73,4 +81,7 @@ it("nhóm Chăn nuôi bao phủ trường con giống, sản phẩm, chuồng v�
       childSchema(childSchema(childSchema(schema, "tiers"), "0"), "capacity"),
     ),
   ).toBe("number");
+});
+it("marks the chat protocol length as fixed by the schema", () => {
+  expect(fieldKind(childSchema(schemaOf("chat"), "maxLength"))).toBe("literal");
 });

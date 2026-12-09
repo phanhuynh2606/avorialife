@@ -28,6 +28,7 @@ import type { ConfigDomain } from "../../lib/admin-mock-data";
 import type { FieldSection } from "../../constants/config-field-sections";
 import {
   childSchema,
+  emptyComposite,
   fieldKind,
   objectKeys,
   schemaOf,
@@ -456,11 +457,15 @@ function ObjectNode({
   parentKey?: string;
   editReferralMilestones?: boolean;
 }) {
-  // Trường lá có trong schema nhưng chưa có trong dữ liệu vẫn hiện ô nhập (trống = mặc định)
+  // Chỉ tạo object/mảng thiếu khi Admin chọn thêm, để bản nháp rỗng vẫn giữ số mặc định.
   const missing = editable
-    ? objectKeys(schema).filter(
-        (k) => !(k in data) && fieldKind(childSchema(schema, k)) !== "other",
-      )
+    ? objectKeys(schema).filter((key) => {
+        const field = childSchema(schema, key);
+        return (
+          !(key in data) &&
+          (fieldKind(field) !== "other" || emptyComposite(field) !== undefined)
+        );
+      })
     : [];
   const entries = [
     ...Object.entries(data),
@@ -504,6 +509,21 @@ function ObjectNode({
                       onChange({ ...data, [key]: nextArr })
                     }
                   />
+                ) : val === undefined &&
+                  emptyComposite(childSchema(schema, key)) !== undefined ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      onChange({
+                        ...data,
+                        [key]: emptyComposite(childSchema(schema, key)),
+                      })
+                    }
+                  >
+                    Thêm {formatFieldLabel(key).toLowerCase()}
+                  </Button>
                 ) : (
                   <PrimitiveControl
                     fieldKey={key}
@@ -520,6 +540,23 @@ function ObjectNode({
           ))}
         </div>
       )}
+
+      {editable &&
+        entries.map(([key, value]) =>
+          value !== undefined &&
+          baseAt(base, key) === undefined &&
+          emptyComposite(childSchema(schema, key)) !== undefined ? (
+            <Button
+              key={key}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onChange({ ...data, [key]: undefined })}
+            >
+              Bỏ phần vừa thêm: {formatFieldLabel(key)}
+            </Button>
+          ) : null,
+        )}
 
       {complexEntries.map(([key, val]) => {
         if (Array.isArray(val)) {
@@ -673,10 +710,10 @@ export function StructuredConfig({
 
   const domainSchema = domain ? schemaOf(domain) : undefined;
   const schema = entryKey ? childSchema(domainSchema, entryKey) : domainSchema;
-  const node = (only?: (key: string) => boolean) => (
+  const node = (only?: (key: string) => boolean, canEdit = editable) => (
     <ObjectNode
       data={data}
-      editable={editable}
+      editable={canEdit}
       schema={schema}
       base={editable ? base : NO_BASE}
       only={only}
@@ -700,7 +737,14 @@ export function StructuredConfig({
       {[
         ...sections,
         ...(rest.length
-          ? [{ label: "Trường chưa có nhóm", desc: "", keys: rest }]
+          ? [
+              {
+                label: "Trường chưa có nhóm",
+                desc: "",
+                keys: rest,
+                readOnly: false,
+              },
+            ]
           : []),
       ].map((s) => (
         <section key={s.label} className="space-y-3">
@@ -721,7 +765,10 @@ export function StructuredConfig({
               onChange={(next) => onChange?.(next)}
             />
           ) : (
-            node((key) => s.keys?.includes(key) ?? false)
+            node(
+              (key) => s.keys?.includes(key) ?? false,
+              editable && !s.readOnly,
+            )
           )}
         </section>
       ))}

@@ -3,7 +3,7 @@ import { CONFIG_SCHEMAS } from "@avoria/game-config";
 // Đọc cấu trúc Zod (v3) để form biết đủ trường kể cả trường tuỳ chọn chưa có trong bản Published
 type Z = { _def: Record<string, unknown>; shape?: Record<string, Z>; element?: Z } | undefined;
 
-export type FieldKind = "number" | "string" | "boolean" | "other";
+export type FieldKind = "number" | "string" | "boolean" | "literal" | "other";
 
 const WRAPPERS = ["innerType", "schema", "in"];
 
@@ -37,6 +37,14 @@ export function objectKeys(s: Z): string[] {
   return u?.shape ? Object.keys(u.shape) : [];
 }
 
+export function emptyComposite(s: Z) {
+  const field = unwrap(s);
+  if (field?.shape) return {};
+  if (field?._def.typeName === "ZodArray")
+    return objectKeys(childSchema(s, "0")).length ? [{}] : [];
+  return undefined;
+}
+
 export function fieldKind(s: Z): FieldKind {
   switch (unwrap(s)?._def.typeName) {
     case "ZodNumber":
@@ -46,6 +54,8 @@ export function fieldKind(s: Z): FieldKind {
       return "string";
     case "ZodBoolean":
       return "boolean";
+    case "ZodLiteral":
+      return "literal";
     default:
       return "other";
   }

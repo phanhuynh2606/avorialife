@@ -38,6 +38,13 @@ export function PrimitiveControl({
   kind,
 }: PrimitiveControlProps) {
   const label = formatFieldLabel(fieldKey);
+  if (editable && kind === "literal") {
+    return (
+      <span className="text-sm text-muted-foreground">
+        {formatHumanValue(value, fieldKey)} · Cố định theo quy tắc game
+      </span>
+    );
+  }
   // Trường tuỳ chọn chưa đặt: hiện ô trống đúng kiểu, để trống = dùng mặc định của game
   if (
     editable &&

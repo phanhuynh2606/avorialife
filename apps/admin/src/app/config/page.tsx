@@ -236,7 +236,7 @@ function ConfigManagementContent() {
       <div className="space-y-6">
         <PageHeader
           title="Sửa cấu hình game"
-          description="27 phân hệ cấu hình độc lập theo ADR-026. Chỉnh trực quan trên biểu mẫu → Kiểm tra Zod Schema → Publish."
+          description={`${CONFIG_DOMAINS_META.length} phân hệ cấu hình độc lập theo ADR-026. Chỉnh trực quan trên biểu mẫu → Kiểm tra Zod Schema → Publish.`}
         />
 
         <ConfigEditorial

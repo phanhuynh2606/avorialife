@@ -5,6 +5,7 @@ export interface FieldSection {
   desc: string;
   /** null cho danh mục lấy mã mục động theo Published. */
   keys: readonly string[] | null;
+  readOnly?: boolean;
 }
 
 // Chia trường cấp gốc thành khối theo việc Admin hay sửa; key không thuộc khối nào rơi vào "Khác"
@@ -146,8 +147,9 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
     {
       label: "Dữ liệu tương thích",
-      desc: "Các trường cũ được giữ để đọc bản cấu hình trước đây.",
+      desc: "Giới hạn đơn, tỷ lệ và thời điểm boa, tuyến cố định và phạt sao do nhập mã sai chỉ còn trong các bản cũ. Game dùng bảng cước, bảng boa theo sao, đồ thị đường và luật chấm sao đang cấu hình ở các nhóm trên.",
       keys: ["dailyLimit", "tipPct", "tipBefore", "routes", "pinStarPenalty"],
+      readOnly: true,
     },
   ],
   cooking: [

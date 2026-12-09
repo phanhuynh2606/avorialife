@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Trò chuyện khu vực cập nhật giới hạn gửi tin trong vòng một phút khi máy chủ đổi cấu hình.",
       "Crab: khách giữ mũ riêng, sẽ từ chối nếu bạn đến giao quá hạn và app hiển thị số Xu đã kiếm cùng trần mỗi ngày.",
       "Mũ bảo hiểm Crab ôm đầu hơn, tóc gọn dưới vành khi vào ca và trở về kiểu cũ khi tan ca.",
       "Crab: thẻ lời mời gọn hơn và người chơi khác thấy khách ngồi sau xe.",

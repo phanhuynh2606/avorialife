@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ADMIN_OPS,
+  OPS_BROADCAST_STATUS,
   OPS_BROADCAST_MAX_STACKS,
   AdminBannedWordSchema,
   OpsBroadcastWriteSchema,
@@ -122,6 +123,17 @@ const ITEM_SLOTS = Array.from(
 
 export function BroadcastPanel() {
   const state = useOpsList<OpsBroadcast>(ADMIN_OPS.BROADCASTS);
+  const { reload } = state;
+  const sending = state.rows.some(
+    ({ status }) =>
+      status === OPS_BROADCAST_STATUS.PENDING ||
+      status === OPS_BROADCAST_STATUS.PROCESSING,
+  );
+  useEffect(() => {
+    if (!sending) return;
+    const timer = setInterval(() => void reload(), 15_000);
+    return () => clearInterval(timer);
+  }, [reload, sending]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -169,8 +181,7 @@ export function BroadcastPanel() {
                 {BROADCAST_LABELS[row.status]} · {row.sentCount}/
                 {row.totalRecipients} người nhận
               </p>
-              {/* Worker quét thư mỗi phút: chờ quá 2 phút gần như chắc worker đang dừng */}
-              {row.status === "PENDING" &&
+              {row.status === OPS_BROADCAST_STATUS.PENDING &&
                 Date.now() - new Date(row.createdAt).getTime() > 2 * 60_000 && (
                   <p role="alert" className="text-sm text-rose-500">
                     Đã chờ quá 2 phút — worker có thể đang dừng. Xem Giám sát →
