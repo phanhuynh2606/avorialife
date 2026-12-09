@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Avoria Life · HUD trên điện thoại</title>
+<link rel="stylesheet" href="hud.css">
+<main class="game">
+  <section id="lai-xe" class="scene drive" aria-label="Lái xe ngoài phố">
+    <div class="corner top left order glass">
+      <img src="../../../../apps/web/public/icons/hud/ui_map_pin_medal.webp" alt="">
+      <div><small>Crab · Đang giao</small><strong>Trạm thu mua</strong><small>240 m · 02:18</small></div>
+    </div>
+    <div class="corner top right speed glass" aria-label="18 ki-lô-mét một giờ">
+      <img src="../../../../apps/web/public/icons/vehicle/speed.webp" alt="">
+      <div><strong>18</strong><small>km/h</small></div>
+    </div>
+    <div class="corner bottom left steering" aria-label="Đánh lái">
+      <button class="glass arrow" aria-label="Rẽ trái"><span></span></button>
+      <button class="glass arrow" aria-label="Rẽ phải"><span></span></button>
+    </div>
+    <div class="corner bottom right pedals" aria-label="Điều khiển xe">
+      <button class="wood exit">Xuống xe</button>
+      <div class="pedal-row">
+        <button class="brake">Phanh</button>
+        <button class="primary gas"><img src="../../../../apps/web/public/icons/vehicle/pedal.webp" alt="">Ga</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="vuon" class="scene farm" aria-label="Trong vườn">
+    <div class="corner top left status glass">
+      <img class="avatar" src="../../../../apps/web/public/images/characters/female_01.webp" alt="">
+      <div><strong>Cấp 16</strong><span class="energy"><img src="../../../../apps/web/public/icons/hud/ui_energy.webp" alt="Thể lực">78 / 100</span></div>
+    </div>
+    <div class="corner top right place glass"><img src="../../../../apps/web/public/icons/map/nong_trai.webp" alt="">Vườn nhà</div>
+    <div class="corner bottom left joystick" role="img" aria-label="Joystick nổi đang kéo về phía trước"><i></i></div>
+    <div class="corner bottom right actions">
+      <button class="wood phone" popovertarget="dien-thoai" aria-label="Điện thoại"><img src="../../../../apps/web/public/icons/hud/btn_menu_phone.webp" alt=""></button>
+      <button class="parchment action"><img src="../../../../apps/web/public/icons/actions/item_harvest_basket.webp" alt="">Thu hoạch</button>
+    </div>
+  </section>
+
+  <section id="dien-bo" class="scene walk" aria-label="Đi bộ ngoài phố">
+    <div class="corner top left status glass">
+      <img class="avatar" src="../../../../apps/web/public/images/characters/female_01.webp" alt="">
+      <div><strong>Cấp 16</strong><span class="energy"><img src="../../../../apps/web/public/icons/hud/ui_energy.webp" alt="Thể lực">78 / 100</span></div>
+    </div>
+    <div class="corner top right place glass"><img src="../../../../apps/web/public/icons/map/quang_truong.webp" alt="">Phố Hà Nội</div>
+    <div class="corner bottom left joystick" role="img" aria-label="Joystick nổi đang kéo về phía trước"><i></i></div>
+    <div class="corner bottom right actions">
+      <button class="wood phone" popovertarget="dien-thoai" aria-label="Điện thoại, có tin mới"><img src="../../../../apps/web/public/icons/hud/btn_menu_phone.webp" alt=""><i></i></button>
+      <button class="primary action"><img src="../../../../apps/web/public/icons/vehicle/key.webp" alt="">Lên xe</button>
+    </div>
+  </section>
+
+  <aside id="dien-thoai" class="drawer wood" popover aria-label="Điện thoại">
+    <header><img src="../../../../apps/web/public/brand/icon.webp" alt=""> <strong>Điện thoại</strong><button class="wood close" popovertarget="dien-thoai" popovertargetaction="hide" aria-label="Đóng">×</button></header>
+    <div class="balance"><img src="../../../../apps/web/public/icons/currency/currency_gold_coin.webp" alt="">12.540 Xu</div>
+    <div class="apps">
+      <button class="wood"><img src="../../../../apps/web/public/icons/hud/ui_quests.webp" alt="">Nhiệm vụ</button>
+      <button class="wood"><img src="../../../../apps/web/public/icons/hud/btn_hud_map.webp" alt="">Bản đồ</button>
+      <button class="wood"><img src="../../../../apps/web/public/icons/hud/ui_loa.webp" alt="">Trò chuyện</button>
+      <button class="wood"><img src="../../../../apps/web/public/icons/hud/btn_menu_storage.webp" alt="">Túi đồ</button>
+    </div>
+  </aside>
+</main>
+</html>
