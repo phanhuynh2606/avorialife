@@ -1,5 +1,7 @@
 # Xe NPC ngoài phố Hà Nội — 09/12/2026
 
+**Review bổ sung:** [Kết quả sửa gương và ba cặp đo FPS đêm](REVIEW.md). Ebike hiện còn **2.139 tam giác**; ba cặp AB/BA/AB ghi trung bình trước **97,02 ± 12,60 FPS**, sau **102,10 ± 2,01 FPS**, không cặp nào giảm quá 5%. Các số đo và hạn chế trong lượt đầu dưới đây được giữ làm lịch sử; kết luận mới nằm trong REVIEW.
+
 ## Phạm vi và cách xử lý
 
 - Thay xe nền trong `HanoiAmbient` bằng đủ bảy ô tô `npc_lp2/3/4/7/8/9/10`, bicycle và ebike đã chốt. `NpcRideDrivers` dùng ebike cùng người lái dựng khối; chỉ tải khi có lệnh xuất hiện tài xế.

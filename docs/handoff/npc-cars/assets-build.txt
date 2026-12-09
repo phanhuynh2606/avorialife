@@ -22,7 +22,7 @@ prune: Removed types... Accessor (9)
 prune: Removed types... Accessor (27)
 prune: Removed types... Accessor (21)
 {"name":"bicycle","triangles":1230,"bounds":{"min":[-0.2327505201101303,0,-0.7190399765968323],"max":[0.2325771600008011,0.8419890701770782,0.7215600311756134]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\bicycle.glb"}
-prune: Removed types... Accessor (4)
+prune: Removed types... Accessor (5)
 prune: Removed types... Accessor (16)
 prune: Removed types... Accessor (12)
-{"name":"ebike","triangles":2416,"bounds":{"min":[-0.32544609904289246,0,-0.9059141874313354],"max":[0.32503968477249146,1.2428614497184753,0.8440858423709869]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\ebike.glb"}
+{"name":"ebike","triangles":2139,"bounds":{"min":[-0.3250483274459839,0,-0.9059141874313354],"max":[0.32391875982284546,1.0149138569831848,0.8440858423709869]},"output":"C:\\Users\\HuynhPhan\\orca\\workspaces\\avorialife\\npc-cars-2\\apps\\web\\public\\models\\vehicles\\npc\\ebike.glb"}

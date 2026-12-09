@@ -67,6 +67,37 @@ for (const name of [
     await doc.transform(dequantize(), weld());
     for (const mesh of doc.getRoot().listMeshes())
       for (const primitive of mesh.listPrimitives()) {
+        const node = doc
+          .getRoot()
+          .listNodes()
+          .find((node) => node.getMesh() === mesh);
+        if (node.getName() === "steer") {
+          const matrix = node.getWorldMatrix();
+          const positions = primitive.getAttribute("POSITION").getArray();
+          const indices = primitive.getIndices().getArray();
+          const kept = [];
+          const worldY = (i) =>
+            matrix[1] * positions[i * 3] +
+            matrix[5] * positions[i * 3 + 1] +
+            matrix[9] * positions[i * 3 + 2] +
+            matrix[13];
+          // The non-mirror handlebar tops at 1.021 m; remove both mirrors above it before decimation.
+          for (let i = 0; i < indices.length; i += 3)
+            if (
+              [indices[i], indices[i + 1], indices[i + 2]].every(
+                (vertex) => worldY(vertex) <= 1.025,
+              )
+            )
+              kept.push(indices[i], indices[i + 1], indices[i + 2]);
+          assert(
+            kept.length < indices.length,
+            "Expected to remove ebike mirrors",
+          );
+          primitive.setIndices(
+            primitive.getIndices().clone().setArray(new Uint32Array(kept)),
+          );
+          compactPrimitive(primitive);
+        }
         const positions = primitive.getAttribute("POSITION").getArray();
         const normals = primitive.getAttribute("NORMAL").getArray();
         const uv = primitive.getAttribute("TEXCOORD_0").getArray();
@@ -127,6 +158,11 @@ for (const name of [
     `${name}: ${triangles} triangles exceeds NPC budget`,
   );
   const bounds = getBounds(scene);
+  if (name === "ebike")
+    assert(
+      bounds.max[1] < 1.03,
+      "NPC ebike still contains geometry above the mirror-free handlebar",
+    );
   assert(Math.abs(bounds.min[1]) < 0.002, `${name}: wheels must touch ground`);
   if (!car)
     for (const wheel of ["wheel_front", "wheel_rear"])

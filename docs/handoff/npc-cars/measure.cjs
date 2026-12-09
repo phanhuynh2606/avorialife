@@ -10,7 +10,9 @@ async function measure(browser, args) {
     time = "day",
     quality = "Trung",
     backend = "gpu",
+    run = "",
   ] = args;
+  const suffix = run ? `-${run}` : "";
   const out = path.resolve("docs/handoff/npc-cars");
   fs.mkdirSync(out, { recursive: true });
   let page;
@@ -47,61 +49,83 @@ async function measure(browser, args) {
     await page.waitForSelector("canvas");
     await page.locator("select").first().selectOption(quality);
     await page.waitForTimeout(25000);
-    await page.evaluate(() => {
-      const c = document.querySelector("canvas");
-      let f = c[Object.keys(c).find((k) => k.startsWith("__reactFiber"))];
-      let state;
-      while (f && !state) {
-        for (let h = f.memoizedState; h; h = h.next) {
-          if (h.memoizedState?.current?.scene && h.memoizedState.current.gl)
-            state = h.memoizedState.current;
+    await page.evaluate(
+      (fixedPixelRatio) => {
+        const c = document.querySelector("canvas");
+        let f = c[Object.keys(c).find((k) => k.startsWith("__reactFiber"))];
+        let state;
+        while (f && !state) {
+          for (let h = f.memoizedState; h; h = h.next) {
+            if (h.memoizedState?.current?.scene && h.memoizedState.current.gl)
+              state = h.memoizedState.current;
+          }
+          f = f.return;
         }
-        f = f.return;
-      }
-      if (!state) throw Error("R3F state not found");
-      state = state.get();
-      window.__npcReviewState = state;
-      state.internal.subscribers.push({
-        ref: {
-          current: () => {
-            state.camera.position.set(178.44, 5.5, 457.44);
-            state.camera.lookAt(203.52, 0.5, 511.92);
-            state.camera.updateMatrixWorld();
+        if (!state) throw Error("R3F state not found");
+        state = state.get();
+        if (fixedPixelRatio !== null) {
+          const setPixelRatio = state.gl.setPixelRatio.bind(state.gl);
+          setPixelRatio(fixedPixelRatio);
+          state.gl.setPixelRatio = () => {
+            if (state.gl.getPixelRatio() !== fixedPixelRatio)
+              setPixelRatio(fixedPixelRatio);
+          };
+        }
+        window.__npcReviewState = state;
+        state.internal.subscribers.push({
+          ref: {
+            current: () => {
+              window.__npcCpuStart = performance.now();
+            },
           },
-        },
-        priority: 0.5,
-        store: { getState: () => state },
-      });
-      state.internal.subscribers.sort((a, b) => a.priority - b.priority);
-      window.__npcSamples = [];
-      state.internal.subscribers.push({
-        ref: {
-          current: (s, dt) => {
-            const group = s.scene.getObjectByName("hanoi-ambient");
-            const ambient = [];
-            group?.traverse((o) => {
-              if (o.isInstancedMesh)
-                ambient.push({
-                  name: o.name,
-                  count: o.count,
-                  triangles:
-                    (o.geometry.index?.count ??
-                      o.geometry.attributes.position.count) / 3,
-                });
-            });
-            window.__npcSamples.push({
-              at: performance.now(),
-              dt,
-              drawCalls: s.gl.info.render.drawCalls,
-              triangles: s.gl.info.render.triangles,
-              ambient,
-            });
+          priority: -2,
+          store: { getState: () => state },
+        });
+        state.internal.subscribers.push({
+          ref: {
+            current: () => {
+              state.camera.position.set(178.44, 5.5, 457.44);
+              state.camera.lookAt(203.52, 0.5, 511.92);
+              state.camera.updateMatrixWorld();
+            },
           },
-        },
-        priority: 2,
-        store: { getState: () => state },
-      });
-    });
+          priority: 0.5,
+          store: { getState: () => state },
+        });
+        state.internal.subscribers.sort((a, b) => a.priority - b.priority);
+        window.__npcSamples = [];
+        state.internal.subscribers.push({
+          ref: {
+            current: (s, dt) => {
+              const group = s.scene.getObjectByName("hanoi-ambient");
+              const ambient = [];
+              group?.traverse((o) => {
+                if (o.isInstancedMesh)
+                  ambient.push({
+                    name: o.name,
+                    count: o.count,
+                    triangles:
+                      (o.geometry.index?.count ??
+                        o.geometry.attributes.position.count) / 3,
+                  });
+              });
+              window.__npcSamples.push({
+                at: performance.now(),
+                cpuMs: performance.now() - window.__npcCpuStart,
+                pixelRatio: s.gl.getPixelRatio(),
+                dt,
+                drawCalls: s.gl.info.render.drawCalls,
+                triangles: s.gl.info.render.triangles,
+                ambient,
+              });
+            },
+          },
+          priority: 2,
+          store: { getState: () => state },
+        });
+      },
+      run ? 1.0364452469860626 : null,
+    );
     await page.waitForTimeout(3000);
     await page.evaluate(() => {
       window.__npcSamples = [];
@@ -124,6 +148,7 @@ async function measure(browser, args) {
         backend: s.gl.backend.isWebGPUBackend ? "WebGPU" : "WebGL2",
         camera: s.camera.position.toArray(),
         fps: ((n - 1) * 1000) / (samples.at(-1).at - samples[0].at),
+        cpuMeanMs: mean("cpuMs"),
         drawCalls: mean("drawCalls"),
         triangles: mean("triangles"),
         ambient: samples.at(-1).ambient,
@@ -182,10 +207,13 @@ async function measure(browser, args) {
     });
     await page.waitForTimeout(1500);
     await page.screenshot({
-      path: path.join(out, `${label}-${time}-${quality}-${backend}.png`),
+      path: path.join(
+        out,
+        `${label}-${time}-${quality}-${backend}${suffix}.png`,
+      ),
     });
     fs.writeFileSync(
-      path.join(out, `${label}-${time}-${quality}-${backend}.json`),
+      path.join(out, `${label}-${time}-${quality}-${backend}${suffix}.json`),
       JSON.stringify(result, null, 2),
     );
     console.log(
@@ -277,6 +305,7 @@ async function measure(browser, args) {
         await page.screenshot({ path: path.join(out, `${name}-rider.png`) });
       }
     }
+    return result;
   } finally {
     await page?.context().close();
   }
@@ -288,7 +317,91 @@ async function measure(browser, args) {
     args: ["--enable-unsafe-webgpu"],
   });
   const args = process.argv.slice(2);
+  const ambientModule = path.resolve(
+    "packages/game-client/dist/hanoi/HanoiAmbient.js",
+  );
+  let currentAmbient;
   try {
+    if (args[0] === "night-review") {
+      currentAmbient = fs.readFileSync(ambientModule, "utf8");
+      const originalSource = require("node:child_process").execFileSync(
+        "git",
+        ["show", "adac9b83^:packages/game-client/src/hanoi/HanoiAmbient.tsx"],
+        { encoding: "utf8" },
+      );
+      const ts = require("typescript");
+      const originalAmbient = ts.transpileModule(originalSource, {
+        compilerOptions: {
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ES2022,
+          jsx: ts.JsxEmit.ReactJSX,
+        },
+      }).outputText;
+      const pairs = [];
+      for (let pair = 0; pair < 3; pair++) {
+        const order =
+          pair % 2 === 0 ? ["before", "after"] : ["after", "before"];
+        const results = {};
+        for (const label of order) {
+          fs.writeFileSync(
+            ambientModule,
+            label === "before" ? originalAmbient : currentAmbient,
+          );
+          results[label] = await measure(browser, [
+            label,
+            "3002",
+            "night",
+            "Trung",
+            "gpu",
+            `pair-${pair + 1}`,
+          ]);
+        }
+        if (results.before.pixelRatio !== results.after.pixelRatio)
+          throw Error("Mismatched DPR");
+        if (
+          results.before.ambient.length !== 3 ||
+          results.after.ambient.length !== 10
+        )
+          throw Error("Wrong ambient implementation in measurement");
+        pairs.push({
+          order,
+          before: results.before.fps,
+          after: results.after.fps,
+          cpuBeforeMs: results.before.cpuMeanMs,
+          cpuAfterMs: results.after.cpuMeanMs,
+          deltaPercent: (results.after.fps / results.before.fps - 1) * 100,
+        });
+      }
+      const stats = (values) => {
+        const mean =
+          values.reduce((sum, value) => sum + value, 0) / values.length;
+        return {
+          mean,
+          sampleStdDev: Math.sqrt(
+            values.reduce((sum, value) => sum + (value - mean) ** 2, 0) /
+              (values.length - 1),
+          ),
+        };
+      };
+      const before = stats(pairs.map((pair) => pair.before));
+      const after = stats(pairs.map((pair) => pair.after));
+      const summary = {
+        baseline: "24cf5ea848a9e580e1541a5fb8fda13f9a5f4c70:HanoiAmbient.tsx",
+        method:
+          "Same worktree and renderer; swap only compiled HanoiAmbient module before each fresh context; restore in finally",
+        pairs,
+        before,
+        after,
+        pairedDeltaPercent: stats(pairs.map((pair) => pair.deltaPercent)),
+        meanDeltaPercent: (after.mean / before.mean - 1) * 100,
+      };
+      fs.writeFileSync(
+        "docs/handoff/npc-cars/night-review-summary.json",
+        JSON.stringify(summary, null, 2),
+      );
+      console.log("NIGHT_REVIEW", JSON.stringify(summary));
+      return;
+    }
     const jobs =
       args[0] === "pair"
         ? [
@@ -298,6 +411,8 @@ async function measure(browser, args) {
         : [args];
     for (const job of jobs) await measure(browser, job);
   } finally {
+    if (currentAmbient !== undefined)
+      fs.writeFileSync(ambientModule, currentAmbient);
     await browser.close();
   }
 })().catch((e) => {
