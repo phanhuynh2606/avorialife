@@ -52,13 +52,16 @@ import { JobMarkers } from "./job-markers";
 import { HangHanhDistrict } from "./hanoi/hang-hanh/HangHanhDistrict";
 import { HangHanhPost } from "./hanoi/hang-hanh/HangHanhScene";
 import { WeatherRain } from "./WeatherRain";
-import { Post, QUALITY, type Quality, Sky, lightAt, vnHour } from "./world";
+import { Post, GAME_CAMERA_FAR, cityCameraFar, renderQuality, type Quality, Sky, lightAt, vnHour } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
 import { ContactShadows } from "./ContactShadows";
 import { precompile } from "./hooks/use-precompiled";
 
 const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
+const MOBILE_QUALITY_FALLBACK_KEY = "avoria.graphics-fallback.mobile";
+const TOUCH_DEVICE_QUERY = "(pointer: coarse)";
+const AUTO_START_QUALITY: Quality = "Trung";
 const LIGHTER_QUALITY = { Cao: "Trung", Trung: "Thấp", Thấp: null } as const;
 const SCENE_COMPILE_WAIT_MS = 2500;
 
@@ -80,24 +83,22 @@ function markSessionOpen(open: boolean) {
   }
 }
 
-function savedQuality(preferred: QualityPreference): Quality {
-  if (crashedLastTime && preferred !== "Thấp") {
+function savedQuality(preferred: QualityPreference, fallbackKey: string): Quality {
+  if (preferred !== "auto") return preferred;
+  if (crashedLastTime) {
     try {
-      localStorage.setItem(QUALITY_FALLBACK_KEY, `${preferred}:Thấp`);
+      localStorage.setItem(fallbackKey, "auto:Thấp");
     } catch {
       // Vẫn hạ cho phiên này.
     }
     return "Thấp";
   }
   try {
-    const saved = localStorage.getItem(QUALITY_FALLBACK_KEY);
-    if (saved === `${preferred}:Thấp`) return "Thấp";
-    if (preferred === "auto" && saved === "auto:Trung") return "Trung";
-    if (preferred === "Cao" && saved === "Cao:Trung") return "Trung";
+    if (localStorage.getItem(fallbackKey) === "auto:Thấp") return "Thấp";
   } catch {
     // Cảnh vẫn chạy nếu trình duyệt chặn lưu cài đặt.
   }
-  return preferred === "auto" ? "Trung" : preferred;
+  return AUTO_START_QUALITY;
 }
 
 extend(THREE as never);
@@ -135,6 +136,8 @@ function Report({
   onWarmed,
   warmed,
   quality,
+  mobile,
+  cameraFar,
   onDowngrade,
 }: {
   bridge: GameBridge;
@@ -145,13 +148,19 @@ function Report({
   onWarmed: (key: number) => void;
   warmed: boolean;
   quality: Quality;
+  mobile: boolean;
+  cameraFar: number;
   onDowngrade: () => void;
 }) {
   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
-  useGameFrameLoop(paused, limitFps);
-  const governor = useResolutionGovernor(QUALITY[quality], warmed && !paused, limitFps === 0 || limitFps > 30, onDowngrade);
+  const idle = useGameFrameLoop(paused, limitFps, mobile && warmed);
+  const governor = useResolutionGovernor(renderQuality(quality, mobile), warmed && !paused, limitFps !== 30, onDowngrade, mobile, idle);
+  useLayoutEffect(() => {
+    camera.far = cameraFar;
+    camera.updateProjectionMatrix();
+  }, [camera, cameraFar]);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const frames = useRef(0);
@@ -400,11 +409,13 @@ export const GameCanvas = memo(function GameCanvas({
   selfPlayerId?: string;
 }) {
   const preferredQuality = useRef(initialQuality);
+  const [mobile] = useState(() => typeof window !== "undefined" && window.matchMedia(TOUCH_DEVICE_QUERY).matches);
+  const fallbackKey = mobile ? MOBILE_QUALITY_FALLBACK_KEY : QUALITY_FALLBACK_KEY;
   const stoveCountdowns = useMemo(
     () => cooking?.map((dish) => ({ ...dish, done: "Món đã chín" })),
     [cooking],
   );
-  const [nextQuality, setQuality] = useState(() => savedQuality(initialQuality));
+  const [nextQuality, setQuality] = useState(() => savedQuality(initialQuality, fallbackKey));
   const [limitFps, setLimitFps] = useState(initialLimitFps);
   const [envEffects, setEnvEffects] = useState(initialEnvEffects);
   const [cropLabels, setCropLabels] = useState(initialCropLabels);
@@ -432,6 +443,7 @@ export const GameCanvas = memo(function GameCanvas({
   useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
+  const downgradeNotice = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (rendered.scene === nextScene) return;
     const key = ++latestWarmup.current;
@@ -468,6 +480,10 @@ export const GameCanvas = memo(function GameCanvas({
     if (key !== latestWarmup.current) return;
     setWarmedKey(key);
     bridge.emit({ type: "sceneLoading", active: false });
+    if (downgradeNotice.current) {
+      bridge.emit({ type: "notice", message: downgradeNotice.current });
+      downgradeNotice.current = null;
+    }
   }, [bridge]);
 
   // vào vườn lần đầu: giữa sân; vào lại từ phố: đứng cạnh luồng sáng ngoài ngõ
@@ -482,22 +498,23 @@ export const GameCanvas = memo(function GameCanvas({
     const lighter = LIGHTER_QUALITY[quality];
     if (preferredQuality.current !== "auto" || !lighter || quality !== nextQuality) return;
     try {
-      localStorage.setItem(QUALITY_FALLBACK_KEY, `${preferredQuality.current}:${lighter}`);
+      localStorage.setItem(fallbackKey, `auto:${lighter}`);
     } catch {
       // Vẫn hạ preset cho phiên đang chơi.
     }
+    downgradeNotice.current = `Đã tự giảm đồ họa xuống mức ${lighter} để game chạy mượt hơn.`;
     setQuality(lighter);
-    bridge.emit({ type: "notice", message: `Đã tự giảm đồ họa xuống mức ${lighter} để game chạy mượt hơn.` });
-  }, [bridge, quality, nextQuality]);
+  }, [fallbackKey, quality, nextQuality]);
   useEffect(() => bridge.onCommand((cmd) => {
     if (cmd.type === "setQuality" && cmd.quality !== preferredQuality.current) {
       preferredQuality.current = cmd.quality;
+      downgradeNotice.current = null;
       try {
-        localStorage.removeItem(QUALITY_FALLBACK_KEY);
+        localStorage.removeItem(fallbackKey);
       } catch {
         // Vẫn áp dụng lựa chọn của người chơi cho phiên hiện tại.
       }
-      setQuality(cmd.quality === "auto" ? "Trung" : cmd.quality);
+      setQuality(cmd.quality === "auto" ? AUTO_START_QUALITY : cmd.quality);
     }
     if (cmd.type === "setFpsLimit") setLimitFps(cmd.limit);
     if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY, fovDeg: cmd.fovDeg, walkView: cmd.walkView });
@@ -505,14 +522,14 @@ export const GameCanvas = memo(function GameCanvas({
     if (cmd.type === "setCropLabels") setCropLabels(cmd.show);
     if (cmd.type === "setPetNames") setPetNamesShown(cmd.show);
     if (cmd.type === "petReaction") setPetReaction(cmd);
-  }), [bridge]);
+  }), [bridge, fallbackKey]);
   useEffect(() => {
     if (!petReaction) return;
     const timer = setTimeout(() => setPetReaction(undefined), 1300);
     return () => clearTimeout(timer);
   }, [petReaction]);
   useEffect(() => {
-    if (crashedLastTime && initialQuality !== "Thấp")
+    if (crashedLastTime && initialQuality === "auto")
       bridge.emit({ type: "notice", message: "Lần trước game bị tắt đột ngột nên đã tự chuyển đồ họa Thấp. Có thể đổi lại trong Cài đặt." });
     const sync = () => markSessionOpen(!document.hidden);
     sync();
@@ -549,7 +566,8 @@ export const GameCanvas = memo(function GameCanvas({
   const L = lightAt(hour, outdoorWeather?.season, outdoorWeather?.weather.code);
   // độ tối làm tròn 0,02: ban ngày luôn 0 nên đèn/NPC/ao không vẽ lại; chạng vạng chỉ đổi theo bậc nhỏ
   const night = Math.round(L.night * 50) / 50;
-  const Q = QUALITY[quality];
+  const Q = renderQuality(quality, mobile);
+  const cameraFar = place === "city" && !topDown ? cityCameraFar(quality, mobile) : GAME_CAMERA_FAR;
   const hangHanh = place === "interior" && interior === HANG_HANH;
   const { x: spawnX, y: spawnY } = citySpawn ?? {};
   const spawn = useMemo<[number, number] | undefined>(
@@ -563,7 +581,7 @@ export const GameCanvas = memo(function GameCanvas({
       frameloop="never"
       shadows="percentage"
       dpr={1}
-      camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: 750 }}
+      camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: GAME_CAMERA_FAR }}
       style={{ background: L.fog }}
       gl={async (props) => {
         const r = new THREE.WebGPURenderer({
@@ -731,7 +749,7 @@ export const GameCanvas = memo(function GameCanvas({
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
       {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} />)}
       </ContactShadows>
-      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} warmed={warmedKey === rendered.key} quality={quality} onDowngrade={onDowngrade} />
+      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
     </Canvas>
   );
 });

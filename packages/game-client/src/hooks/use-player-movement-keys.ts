@@ -1,3 +1,4 @@
+import { useThree } from "@react-three/fiber";
 import { useEffect, type RefObject } from "react";
 import type { Vector3 } from "three/webgpu";
 
@@ -11,6 +12,11 @@ export const MOVEMENT_KEYS: Record<string, [number, number]> = {
   KeyD: [1, 0],
   ArrowRight: [1, 0],
 };
+
+export function useHeldMovementKeys() {
+  const scene = useThree((state) => state.scene);
+  return (scene.userData.heldMovementKeys ??= { current: new Set<string>() }) as RefObject<Set<string>>;
+}
 
 export function usePlayerMovementKeys(
   held: RefObject<Set<string>>,
@@ -74,6 +80,7 @@ export function usePlayerMovementKeys(
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
     return () => {
+      held.current.clear();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);

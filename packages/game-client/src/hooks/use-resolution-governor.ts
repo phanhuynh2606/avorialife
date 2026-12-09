@@ -1,7 +1,11 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 
 const WINDOW_FRAMES = 240;
+const MOBILE_DOWNGRADE_FPS = 30;
+const MOBILE_FPS_SAMPLE_MS = 1000;
+const MOBILE_SLOW_SAMPLES = 5;
+const FRAME_CLOCK_TOLERANCE_MS = 0.5;
 
 interface ResolutionPreset {
   mpx: number;
@@ -23,7 +27,7 @@ export function effectivePixelRatio(
   );
 }
 
-export function createResolutionGovernor(minScale: number) {
+export function createResolutionGovernor(minScale: number, mobile = false) {
   const recent: number[] = [];
   const sorted: number[] = [];
   let cursor = 0;
@@ -33,6 +37,9 @@ export function createResolutionGovernor(minScale: number) {
   let fastMs = 0;
   let floorMs = 0;
   let floorFrames = 0;
+  let sampleMs = 0;
+  let sampleFrames = 0;
+  let slowSamples = 0;
 
   function percentile(p: number) {
     return sorted[Math.ceil(sorted.length * p) - 1] ?? 0;
@@ -53,6 +60,7 @@ export function createResolutionGovernor(minScale: number) {
     }),
     resetSamples() {
       recent.length = sorted.length = cursor = stutterCount = 0;
+      sampleMs = sampleFrames = slowSamples = 0;
       clearStreaks();
     },
     sample(dtMs: number, adaptive: boolean) {
@@ -75,8 +83,24 @@ export function createResolutionGovernor(minScale: number) {
       sorted.splice(lo, 0, dtMs);
 
       if (!adaptive) {
+        sampleMs = sampleFrames = slowSamples = 0;
         clearStreaks();
         return false;
+      }
+
+      if (mobile) {
+        sampleMs += dtMs;
+        sampleFrames++;
+        if (sampleMs >= MOBILE_FPS_SAMPLE_MS) {
+          const fps =
+            (sampleFrames * 1000) / (sampleMs - FRAME_CLOCK_TOLERANCE_MS);
+          slowSamples = fps < MOBILE_DOWNGRADE_FPS ? slowSamples + 1 : 0;
+          sampleMs = sampleFrames = 0;
+          if (slowSamples >= MOBILE_SLOW_SAMPLES) {
+            slowSamples = 0;
+            return true;
+          }
+        }
       }
 
       const p90 = percentile(0.9);
@@ -94,7 +118,7 @@ export function createResolutionGovernor(minScale: number) {
           Math.round((scale + (slowMs >= 5000 ? -0.1 : 0.1)) * 100) / 100;
         scale = Math.min(1, Math.max(minScale, next));
         clearStreaks();
-      } else if (floorMs >= 20_000 && floorFrames >= 200) {
+      } else if (!mobile && floorMs >= 20_000 && floorFrames >= 200) {
         clearStreaks();
         return true;
       }
@@ -108,14 +132,17 @@ export function useResolutionGovernor(
   active: boolean,
   adaptive: boolean,
   onDowngrade: () => void,
+  mobile: boolean,
+  idle: RefObject<boolean>,
 ) {
   const gl = useThree((state) => state.gl);
   const { width, height } = useThree((state) => state.size);
   const governor = useMemo(
-    () => createResolutionGovernor(preset.minScale),
-    [preset],
+    () => createResolutionGovernor(preset.minScale, mobile),
+    [preset, mobile],
   );
   const skipFrame = useRef(true);
+  const wasIdle = useRef(false);
 
   function applyPixelRatio() {
     const ratio = effectivePixelRatio(width, height, preset, governor.scale);
@@ -138,8 +165,14 @@ export function useResolutionGovernor(
 
   useFrame((_, dt) => {
     if (active && !document.hidden) {
+      if (wasIdle.current !== idle.current) {
+        wasIdle.current = idle.current;
+        skipFrame.current = true;
+        governor.resetSamples();
+      }
       if (skipFrame.current) skipFrame.current = false;
-      else if (governor.sample(dt * 1000, adaptive)) onDowngrade();
+      else if (governor.sample(dt * 1000, adaptive && !idle.current))
+        onDowngrade();
     }
     // R3F có thể đặt lại DPR khi resize, nên áp cap trước khi render.
     applyPixelRatio();

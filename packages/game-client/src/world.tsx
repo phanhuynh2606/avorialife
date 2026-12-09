@@ -112,6 +112,27 @@ export const QUALITY: Record<
   Cao: { mpx: 1.6, dpr: 1.5, minScale: 0.75, shadow: 1024, shadowRefresh: 1, ao: true, grade: true, groundSegs: 140, grassTufts: 2800, farmSpotLights: 4, farmPortLights: true, landmarkRange: 260, landmarkShadow: 80, cityFog: [110, 380] },
 };
 
+const MOBILE_CITY_FAR = { Thấp: 175, Trung: 195 } as const;
+const MOBILE_MEDIUM_QUALITY = {
+  ...QUALITY.Trung,
+  dpr: 1.1,
+  shadow: 512,
+  grade: false,
+  landmarkRange: 135,
+  landmarkShadow: 35,
+  cityFog: [65, 175],
+} satisfies (typeof QUALITY)["Trung"];
+
+export function renderQuality(quality: Quality, mobile: boolean) {
+  return mobile && quality === "Trung" ? MOBILE_MEDIUM_QUALITY : QUALITY[quality];
+}
+
+export function cityCameraFar(quality: Quality, mobile: boolean) {
+  return mobile && quality !== "Cao" ? MOBILE_CITY_FAR[quality] : GAME_CAMERA_FAR;
+}
+
+export const GAME_CAMERA_FAR = 750;
+
 export function StarfruitTree({ position, scale = 1 }: { position?: [number, number, number]; scale?: number }) {
   const leaves: [number, number, number, number][] = [
     [0, 2.4, 0, 1.3],

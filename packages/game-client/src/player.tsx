@@ -65,7 +65,7 @@ import { usePlayerCameraControls } from "./hooks/use-player-camera-controls";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
 import { farmPropFeet } from "./farm-props";
 import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
-import { MOVEMENT_KEYS, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
+import { MOVEMENT_KEYS, useHeldMovementKeys, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
 import { driveInput, moveCityVehicle, moveDrivingGroundVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
 import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
@@ -300,7 +300,7 @@ export function PlayerController({
   }, [playerPos, pos]);
   const target = useRef<THREE.Vector3 | null>(null);
   const walkRoute = useRef<THREE.Vector3[]>([]); // các điểm rẽ còn lại khi bấm đất ngoài phố
-  const held = useRef(new Set<string>());
+  const held = useHeldMovementKeys();
   const [moving, setMoving] = useState(false);
   const run = useRef(false); // đang giữ Shift
   const [running, setRunning] = useState(false);

@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "09/12/2026",
     items: [
       "Trên mobile, mở Túi, Chat và các ứng dụng khác từ Điện thoại. Chấm đỏ báo việc mới, còn chạm tên nhiệm vụ ở góc trên trái để xem ngay.",
+      "Trên điện thoại, chế độ đồ họa Tự động hạ một mức khi game giật kéo dài. Khi bạn đứng yên, game giảm nhịp vẽ để tiết kiệm pin.",
       "Trên điện thoại, kéo cần nổi bên trái để đi hoặc chạy, vuốt bên phải để xoay góc nhìn và chụm hai ngón để thu phóng. Lên xe, game hiện nút lái.",
       "HUD điện thoại gọn hơn khi đi bộ, lái xe và làm vườn. Chạm dấu + để mở lại các nút, hoặc chạm đồng hồ tốc độ để xem thao tác xe.",
       "Trên điện thoại, nút góc dưới phải hiện khi bạn đến gần xe đỗ, người có thể trò chuyện, ô đất hoặc cửa.",

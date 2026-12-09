@@ -116,4 +116,28 @@ describe("resolution governor", () => {
     expect(governor.metrics().p95Ms).toBe(60);
     expect(governor.scale).toBe(1);
   });
+
+  it("requires five consecutive mobile samples below 30 FPS and starts a fresh streak", () => {
+    const governor = createResolutionGovernor(0.65, true);
+    expect(feed(governor, 40, 100)).toBe(false);
+    expect(feed(governor, 25, 40)).toBe(false);
+    expect(feed(governor, 40, 124)).toBe(false);
+    expect(feed(governor, 40, 1)).toBe(true);
+    expect(feed(governor, 40, 100)).toBe(false);
+  });
+
+  it("excludes idle FPS and isolated long frames from the mobile downgrade streak", () => {
+    const governor = createResolutionGovernor(0.65, true);
+    expect(feed(governor, 6000, 1)).toBe(false);
+    for (let i = 0; i < 100; i++)
+      expect(governor.sample(1000 / 15, false)).toBe(false);
+    expect(feed(governor, 40, 100)).toBe(false);
+    expect(feed(governor, 40, 25)).toBe(true);
+  });
+
+  it("keeps the tier at exactly 30 FPS", () => {
+    expect(feed(createResolutionGovernor(0.65, true), 1000 / 30, 240)).toBe(
+      false,
+    );
+  });
 });

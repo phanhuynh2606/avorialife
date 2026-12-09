@@ -1,0 +1,66 @@
+[
+  {
+    "active": [
+      {"ms":24029,"fps":69,"draws":188,"gpuBytes":414821958,"jsHeapBytes":497634383,"dpr":1.25,"rafActive":1335,"rafIdle":0,"rendered":1334,"pos":[175,0,480.595],"keys":["KeyW"]},
+      {"ms":25508,"fps":5,"draws":230,"gpuBytes":414822846,"jsHeapBytes":494185886,"dpr":1.25,"rafActive":1342,"rafIdle":0,"rendered":1341,"pos":[175,0,480.998245],"keys":["KeyS"]},
+      {"ms":27030,"fps":5,"draws":188,"gpuBytes":416126577,"jsHeapBytes":485850453,"dpr":1.25,"rafActive":1349,"rafIdle":0,"rendered":1348,"pos":[175,0,480.593245],"keys":["KeyW"]},
+      {"ms":28462,"fps":5,"draws":230,"gpuBytes":417894823,"jsHeapBytes":507062251,"dpr":1.25,"rafActive":1357,"rafIdle":0,"rendered":1356,"pos":[175,0,481.06399],"keys":["KeyS"]},
+      {"ms":30068,"fps":7,"draws":188,"gpuBytes":417894823,"jsHeapBytes":505583778,"dpr":1.25,"rafActive":1367,"rafIdle":0,"rendered":1366,"pos":[175,0,480.49577500000004],"keys":["KeyW"]},
+      {"ms":31371,"fps":7,"draws":188,"gpuBytes":417894823,"jsHeapBytes":496608846,"dpr":1.25,"rafActive":1375,"rafIdle":0,"rendered":1374,"pos":[175,0,480.956935],"keys":["KeyS"]},
+      {"ms":32815,"fps":6,"draws":188,"gpuBytes":416807059,"jsHeapBytes":490916746,"dpr":1.25,"rafActive":1383,"rafIdle":0,"rendered":1382,"pos":[175,0,480.48646],"keys":["KeyW"]},
+      {"ms":34288,"fps":5,"draws":230,"gpuBytes":416807059,"jsHeapBytes":484955242,"dpr":1.125,"rafActive":1391,"rafIdle":0,"rendered":1390,"pos":[175,0,480.928855],"keys":["KeyS"]},
+      {"ms":35615,"fps":5,"draws":188,"gpuBytes":416807059,"jsHeapBytes":509147482,"dpr":1.125,"rafActive":1402,"rafIdle":0,"rendered":1401,"pos":[175,0,480.306235],"keys":["KeyW"]},
+      {"ms":36950,"fps":13,"draws":194,"gpuBytes":416807059,"jsHeapBytes":503499343,"dpr":1.125,"rafActive":1411,"rafIdle":0,"rendered":1410,"pos":[175,0,480.804925],"keys":["KeyS"]},
+      {"ms":38505,"fps":5,"draws":231,"gpuBytes":415848583,"jsHeapBytes":498065201,"dpr":1,"rafActive":1420,"rafIdle":0,"rendered":1419,"pos":[175,0,480.32513500000005],"keys":["KeyW"]},
+      {"ms":40003,"fps":6,"draws":194,"gpuBytes":415848583,"jsHeapBytes":491967781,"dpr":1,"rafActive":1428,"rafIdle":0,"rendered":1427,"pos":[175,0,480.797635],"keys":["KeyS"]},
+      {"ms":41416,"fps":4,"draws":189,"gpuBytes":415848583,"jsHeapBytes":485685836,"dpr":1,"rafActive":1436,"rafIdle":0,"rendered":1435,"pos":[175,0,480.32513500000005],"keys":["KeyW"]}
+    ],
+    "idle": [
+      {"ms":46169,"fps":18,"draws":236,"gpuBytes":414989143,"jsHeapBytes":507394767,"dpr":0.875,"rafActive":1526,"rafIdle":0,"rendered":1525,"pos":[175,0,480.32513500000005],"keys":[]},
+      {"ms":47246,"fps":15,"draws":194,"gpuBytes":414989143,"jsHeapBytes":484761896,"dpr":0.875,"rafActive":1542,"rafIdle":0,"rendered":1541,"pos":[175,0,480.32513500000005],"keys":[]},
+      {"ms":48270,"fps":13,"draws":194,"gpuBytes":414598615,"jsHeapBytes":493386825,"dpr":0.813,"rafActive":1556,"rafIdle":0,"rendered":1555,"pos":[175,0,480.32513500000005],"keys":[]},
+      {"ms":49305,"fps":18,"draws":236,"gpuBytes":414598615,"jsHeapBytes":504402171,"dpr":0.813,"rafActive":1577,"rafIdle":0,"rendered":1576,"pos":[175,0,480.32513500000005],"keys":[]},
+      {"ms":50319,"fps":19,"draws":194,"gpuBytes":414598615,"jsHeapBytes":482892932,"dpr":0.813,"rafActive":1597,"rafIdle":0,"rendered":1596,"pos":[175,0,480.32513500000005],"keys":[]},
+      {"ms":51338,"fps":18,"draws":194,"gpuBytes":414598615,"jsHeapBytes":492959113,"dpr":0.813,"rafActive":1615,"rafIdle":0,"rendered":1614,"pos":[175,0,480.32513500000005],"keys":[]},
+      {"ms":52385,"fps":19,"draws":194,"gpuBytes":414598615,"jsHeapBytes":503636642,"dpr":0.813,"rafActive":1634,"rafIdle":0,"rendered":1633,"pos":[175,0,480.32513500000005],"keys":[]}
+    ],
+    "touch": [
+      {"ms":54196,"fps":13,"draws":236,"gpuBytes":414598615,"jsHeapBytes":492678385,"dpr":0.813,"rafActive":1659,"rafIdle":0,"rendered":1658,"pos":[175,0,480.32513500000005],"keys":[]},
+      {"ms":55018,"fps":13,"draws":236,"gpuBytes":414765462,"jsHeapBytes":501671266,"dpr":0.813,"rafActive":1667,"rafIdle":0,"rendered":1666,"pos":[175,0,480.32513500000005],"keys":[]},
+      {"ms":55679,"fps":10,"draws":194,"gpuBytes":415052590,"jsHeapBytes":508814703,"dpr":0.813,"rafActive":1674,"rafIdle":0,"rendered":1673,"pos":[175,0,480.32513500000005],"keys":[]},
+      {"ms":56785,"fps":12,"draws":194,"gpuBytes":415101292,"jsHeapBytes":495503226,"dpr":0.813,"rafActive":1679,"rafIdle":0,"rendered":1678,"pos":[175,0,480.32513500000005],"keys":[]}
+    ]
+  },
+  {
+    "active": [
+      {"ms":23132,"fps":19,"draws":236,"gpuBytes":417894823,"jsHeapBytes":421206254,"dpr":1.25,"rafActive":1369,"rafIdle":0,"rendered":1368,"pos":[175,0,480.09253000000007],"keys":["KeyW"]},
+      {"ms":24323,"fps":20,"draws":233,"gpuBytes":417894823,"jsHeapBytes":421055201,"dpr":1.25,"rafActive":1391,"rafIdle":0,"rendered":1390,"pos":[175,0,481.00391500000006],"keys":["KeyS"]},
+      {"ms":25540,"fps":21,"draws":236,"gpuBytes":417894823,"jsHeapBytes":427047363,"dpr":1.25,"rafActive":1421,"rafIdle":0,"rendered":1420,"pos":[175,0,479.9127100000002],"keys":["KeyW"]},
+      {"ms":26821,"fps":17,"draws":236,"gpuBytes":417894823,"jsHeapBytes":427897398,"dpr":1.25,"rafActive":1447,"rafIdle":0,"rendered":1446,"pos":[175,0,480.78629500000005],"keys":["KeyS"]},
+      {"ms":28071,"fps":22,"draws":188,"gpuBytes":417894823,"jsHeapBytes":423259374,"dpr":1.25,"rafActive":1458,"rafIdle":0,"rendered":1457,"pos":[175,0,480.18473500000005],"keys":["KeyW"]},
+      {"ms":29232,"fps":27,"draws":229,"gpuBytes":417894823,"jsHeapBytes":425379168,"dpr":1.25,"rafActive":1488,"rafIdle":0,"rendered":1487,"pos":[175,0,481.2926800000001],"keys":["KeyS"]},
+      {"ms":30481,"fps":19,"draws":188,"gpuBytes":416807059,"jsHeapBytes":428782753,"dpr":1.125,"rafActive":1512,"rafIdle":0,"rendered":1511,"pos":[175,0,480.34187500000013],"keys":["KeyW"]},
+      {"ms":31647,"fps":24,"draws":194,"gpuBytes":416807059,"jsHeapBytes":436030550,"dpr":1.125,"rafActive":1546,"rafIdle":0,"rendered":1545,"pos":[175,0,481.4218749999999],"keys":["KeyS"]},
+      {"ms":32795,"fps":42,"draws":188,"gpuBytes":416807059,"jsHeapBytes":440330307,"dpr":1.125,"rafActive":1590,"rafIdle":0,"rendered":1589,"pos":[175,0,480.12789999999984],"keys":["KeyW"]},
+      {"ms":33984,"fps":26,"draws":194,"gpuBytes":416807059,"jsHeapBytes":442639163,"dpr":1.125,"rafActive":1613,"rafIdle":0,"rendered":1612,"pos":[175,0,480.97745499999985],"keys":["KeyS"]},
+      {"ms":35219,"fps":9,"draws":231,"gpuBytes":415848583,"jsHeapBytes":438816128,"dpr":1,"rafActive":1626,"rafIdle":0,"rendered":1625,"pos":[175,0,480.3775149999999],"keys":["KeyW"]},
+      {"ms":36395,"fps":12,"draws":235,"gpuBytes":415848583,"jsHeapBytes":434205534,"dpr":1,"rafActive":1639,"rafIdle":0,"rendered":1638,"pos":[175,0,481.0468449999999],"keys":["KeyS"]},
+      {"ms":37738,"fps":12,"draws":230,"gpuBytes":415848583,"jsHeapBytes":430750253,"dpr":1,"rafActive":1654,"rafIdle":0,"rendered":1653,"pos":[175,0,480.36995499999995],"keys":["KeyW"]}
+    ],
+    "idle": [
+      {"ms":42306,"fps":25,"draws":194,"gpuBytes":414989143,"jsHeapBytes":431232282,"dpr":0.875,"rafActive":1776,"rafIdle":0,"rendered":1775,"pos":[175,0,480.36995499999995],"keys":[]},
+      {"ms":43323,"fps":28,"draws":194,"gpuBytes":414989143,"jsHeapBytes":446521400,"dpr":0.875,"rafActive":1808,"rafIdle":0,"rendered":1807,"pos":[175,0,480.36995499999995],"keys":[]},
+      {"ms":44328,"fps":48,"draws":236,"gpuBytes":414989143,"jsHeapBytes":435914287,"dpr":0.875,"rafActive":1859,"rafIdle":0,"rendered":1858,"pos":[175,0,480.36995499999995],"keys":[]},
+      {"ms":45345,"fps":46,"draws":194,"gpuBytes":414598615,"jsHeapBytes":457532394,"dpr":0.813,"rafActive":1908,"rafIdle":0,"rendered":1907,"pos":[175,0,480.36995499999995],"keys":[]},
+      {"ms":46389,"fps":41,"draws":194,"gpuBytes":414598615,"jsHeapBytes":440977173,"dpr":0.813,"rafActive":1942,"rafIdle":0,"rendered":1941,"pos":[175,0,480.36995499999995],"keys":[]},
+      {"ms":47411,"fps":23,"draws":194,"gpuBytes":414598615,"jsHeapBytes":452678804,"dpr":0.813,"rafActive":1965,"rafIdle":0,"rendered":1964,"pos":[175,0,480.36995499999995],"keys":[]},
+      {"ms":48450,"fps":20,"draws":194,"gpuBytes":414598615,"jsHeapBytes":431778927,"dpr":0.813,"rafActive":1986,"rafIdle":0,"rendered":1985,"pos":[175,0,480.36995499999995],"keys":[]}
+    ],
+    "touch": [
+      {"ms":49886,"fps":20,"draws":236,"gpuBytes":415052465,"jsHeapBytes":459486052,"dpr":0.813,"rafActive":2020,"rafIdle":0,"rendered":2019,"pos":[175,0,480.36995499999995],"keys":[]},
+      {"ms":50653,"fps":17,"draws":194,"gpuBytes":415049773,"jsHeapBytes":445701362,"dpr":0.813,"rafActive":2027,"rafIdle":0,"rendered":2026,"pos":[175,0,480.36995499999995],"keys":[]},
+      {"ms":51325,"fps":35,"draws":236,"gpuBytes":415049773,"jsHeapBytes":458552423,"dpr":0.813,"rafActive":2052,"rafIdle":0,"rendered":2051,"pos":[175,0,480.36995499999995],"keys":[]},
+      {"ms":51994,"fps":35,"draws":236,"gpuBytes":415049773,"jsHeapBytes":444999895,"dpr":0.813,"rafActive":2090,"rafIdle":0,"rendered":2089,"pos":[175,0,480.36995499999995],"keys":[]}
+    ]
+  }
+]
