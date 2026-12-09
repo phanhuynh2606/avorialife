@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Mũ bảo hiểm Crab ôm đầu hơn, tóc gọn dưới vành khi vào ca và trở về kiểu cũ khi tan ca.",
       "Crab: thẻ lời mời gọn hơn và người chơi khác thấy khách ngồi sau xe.",
       "Crab: lời mời giao hàng hiển thị cước dự kiến bằng Xu.",
       "Hướng dẫn lần đầu ra phố tạm ẩn khi bạn đang giao đơn hoặc mở bảng điều khiển.",

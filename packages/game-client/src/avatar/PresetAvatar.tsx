@@ -70,7 +70,7 @@ const ANIMATIONS_URL = "/models/characters/anims.glb";
 const IDLE_FEET_URL = "/models/characters/idle-feet.glb";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
 const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb";
-const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb$/, "_mask.png");
+const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb(?:\?.*)?$/, "_mask.png");
 interface Play {
   clip?: string;
   nonce?: number;
@@ -268,6 +268,15 @@ function Preset({
   }, [animations, idleFeet, bicycleAnimations, carAnimations, model, scene, sitClip]);
   const { actions, mixer } = useAnimations(clips, model);
   useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale, progress, onFootstep);
+  useLayoutEffect(() => {
+    model.traverse((object) => {
+      const mesh = object as THREE.SkinnedMesh;
+      const hair = mesh.morphTargetDictionary?.HelmetHair;
+      if (hair !== undefined && mesh.morphTargetInfluences) {
+        mesh.morphTargetInfluences[hair] = shipperOnDuty ? 1 : 0;
+      }
+    });
+  }, [model, shipperOnDuty]);
   useLayoutEffect(() => onReady?.(), [model, onReady]);
 
   const ready = usePrecompiled(model);

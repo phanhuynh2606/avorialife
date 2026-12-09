@@ -57,8 +57,8 @@ export function basePresetOf(cfg: CharactersConfig, code: string): string {
 
 /** Đường dẫn file .glb runtime: nhân vật gốc nằm ở /models/characters/, trang phục nằm riêng ở /models/outfits/. */
 export function presetModelUrl(code: string, cfg: CharactersConfig = CHARACTERS_CONFIG): string {
-  const dir = cfg.presets[code]?.basePreset ? "/models/outfits" : "/models/characters";
-  return `${dir}/${code}.glb`;
+  const dir = cfg.presets[code]?.basePreset ? "outfits" : "characters";
+  return `/models/${dir}/${code}.glb?v=helmet-hair-v2`;
 }
 
 export const CHARACTERS_CONFIG: CharactersConfig = {

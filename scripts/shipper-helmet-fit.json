@@ -1,0 +1,9 @@
+{
+  "height": 1.6,
+  "center": [0, 0.135, 0.003],
+  "radii": [0.138, 0.146, 0.176],
+  "rim": { "front": 0.178, "side": 0.123, "back": 0.065 },
+  "hairBand": 0.09,
+  "clearance": 0.012,
+  "thickness": 0.007
+}
