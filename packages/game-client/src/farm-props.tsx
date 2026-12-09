@@ -2,9 +2,11 @@ import { useMemo, type ReactNode } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { HOME_CONFIG } from "@avoria/game-config";
-import type { FarmProp, GameBridge } from "./bridge";
+import { CONTEXT_ACTION, type FarmProp, type GameBridge } from "./bridge";
+import { useContextInteraction } from "./hooks/use-context-interaction";
+import { usePlayerPos } from "./hooks/use-player-pos";
 import { useDispose } from "./hooks/use-dispose";
-import { FARM } from "./farm";
+import { FARM, houseFootprint } from "./farm";
 import { useFarmHover } from "./farm/FarmLabels";
 
 /** Bọc vật thể vườn để bấm vào mở panel tương ứng (cùng kiểu giếng/chuồng: con trỏ tay khi rê). */
@@ -13,16 +15,27 @@ interface FarmClickProps {
   prop: FarmProp;
   label: string;
   children: ReactNode;
+  homeLevel?: number;
 }
 
-export function FarmClick({ bridge, prop, label, children }: FarmClickProps) {
+export function FarmClick({ bridge, prop, label, children, homeLevel }: FarmClickProps) {
   const hover = useFarmHover(label);
+  const player = usePlayerPos();
+  const porch = homeLevel === undefined ? undefined : houseFootprint(homeLevel)[0]?.[3];
+  const open = () => {
+    hover.clear();
+    bridge.emit({ type: "openFarmProp", prop });
+  };
+  useContextInteraction(bridge, () => {
+    if (porch === undefined || player.z < porch) return null;
+    const distance = Math.hypot(player.x - FARM.house[0], player.z - porch);
+    return distance <= 2 ? { id: "farm-home", kind: CONTEXT_ACTION.HOME, distance, activate: open } : null;
+  });
   return (
     <group
       onClick={(e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation();
-        hover.clear();
-        bridge.emit({ type: "openFarmProp", prop });
+        open();
       }}
       onPointerMove={hover.show}
       onPointerOut={hover.clear}

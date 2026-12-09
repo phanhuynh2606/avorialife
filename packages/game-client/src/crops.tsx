@@ -10,11 +10,12 @@ import { useGLTF, useTexture } from "@react-three/drei";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { color, saturation, texture, vec4 } from "three/tsl";
-import type { FarmPlotView, GameBridge } from "./bridge";
+import { CONTEXT_ACTION, type FarmPlotView, type GameBridge } from "./bridge";
 import { FARM } from "./farm";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { E, makeKit, v } from "./kit";
 import { usePlayerPos } from "./hooks/use-player-pos";
+import { useContextInteraction } from "./hooks/use-context-interaction";
 import { cropVisualStage } from "./crop-visual-stage";
 import { FarmCountdown } from "./farm/FarmLabels";
 
@@ -637,24 +638,42 @@ export function FarmCrops({ bridge, plots, unlocked, clock, showLabels = false }
   const openPlot = (i: number) => bridge.emit({ type: "openPlot", plotIndex: i, at: screenOf(i) });
   const openPlotRef = useRef(openPlot);
   openPlotRef.current = openPlot;
-  const unlockedRef = useRef(unlocked);
-  unlockedRef.current = unlocked;
+  const nearest = useRef<() => number>(() => -1);
+  nearest.current = () => {
+    let best = -1;
+    let bestDistance = 1.3;
+    for (let i = 0; i < Math.min(unlocked, FARM.plots.length); i++) {
+      const [x, z] = FARM.plots[i]!;
+      const distance = Math.max(Math.abs(playerPos.x - x), Math.abs(playerPos.z - z)) - 0.8;
+      if (distance < bestDistance) [best, bestDistance] = [i, distance];
+    }
+    return best;
+  };
+  useContextInteraction(bridge, () => {
+    const index = nearest.current();
+    if (index < 0) return null;
+    const [x, z] = FARM.plots[index]!;
+    const status = plots.find((plot) => plot.plotIndex === index)?.status;
+    return {
+      id: `plot:${index}`,
+      kind: status === "READY" ? CONTEXT_ACTION.HARVEST
+        : status === "EMPTY" ? CONTEXT_ACTION.SOW : CONTEXT_ACTION.TEND,
+      distance: Math.hypot(playerPos.x - x, playerPos.z - z),
+      activate: () => openPlot(index),
+    };
+  });
+
   // E: mở ô đất gần nhất trong 1,3 m (NPC ở ngoài ngõ nên không tranh phím với bảng NPC)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
       if (e.code !== "KeyE" || e.repeat || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
-      let best = -1,
-        bd = 1.3;
-      FARM.plots.slice(0, unlockedRef.current).forEach(([x, z], i) => {
-        const d = Math.max(Math.abs(playerPos.x - x), Math.abs(playerPos.z - z)) - 0.8;
-        if (d < bd) [best, bd] = [i, d];
-      });
+      const best = nearest.current();
       if (best >= 0) openPlotRef.current(best);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [bridge, playerPos]);
+  }, []);
 
   const hit = (_i: number) => (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation(); // không để mặt đất nhận cú bấm (đi tới chỗ bấm)

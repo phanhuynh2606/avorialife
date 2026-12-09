@@ -11,8 +11,9 @@ import { npcModelPath } from "@avoria/assets-manifest";
 import * as THREE from "three/webgpu";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 import { FARM_NPCS } from "@avoria/game-config";
-import type { GameBridge } from "./bridge";
+import { CONTEXT_ACTION, type GameBridge } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
+import { useContextInteraction } from "./hooks/use-context-interaction";
 import { Shop, SHOP_BACK, TIN_SHOP_STOOL } from "./shops";
 import { bindNpcActions, createNpcPoseClips, findNpcWalkClip, NPC_ACTION, type NpcAction } from "./npc-animation";
 import { advanceNpcSeat, NPC_SEAT_TRANSITION_SECONDS, SEATED_NPC } from "./npc-seat-routine";
@@ -286,11 +287,18 @@ const resetCursor = () => (document.body.style.cursor = "");
 export function FarmNpcs({ bridge, night = 0 }: { bridge: GameBridge; night?: number }) {
   // Khoảng cách tới từng NPC (cập nhật mỗi frame): phím E chỉ mở NPC gần nhất trong tầm, kể cả khi đứng giữa 2 người
   const distances = useMemo(() => ({}) as Record<NpcId, number>, []);
+  useContextInteraction(bridge, () => {
+    const npc = nearestFarmNpc(distances);
+    return npc ? {
+      id: `farm-npc:${npc}`, kind: CONTEXT_ACTION.TALK, distance: distances[npc],
+      activate: () => bridge.emit({ type: "openNpc", npc }),
+    } : null;
+  });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
       if (e.code !== "KeyE" || e.repeat || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
-      const [best] = (Object.keys(distances) as NpcId[]).filter((k) => distances[k] < TALK_RANGE).sort((a, b) => distances[a] - distances[b]);
+      const best = nearestFarmNpc(distances);
       if (best) bridge.emit({ type: "openNpc", npc: best });
     };
     window.addEventListener("keydown", key);
@@ -306,4 +314,16 @@ export function FarmNpcs({ bridge, night = 0 }: { bridge: GameBridge; night?: nu
       ))}
     </>
   );
+}
+
+function nearestFarmNpc(distances: Record<NpcId, number>) {
+  let best: NpcId | undefined;
+  let bestDistance = TALK_RANGE;
+  for (const npc of Object.keys(distances) as NpcId[]) {
+    if (distances[npc] < bestDistance) {
+      best = npc;
+      bestDistance = distances[npc];
+    }
+  }
+  return best;
 }

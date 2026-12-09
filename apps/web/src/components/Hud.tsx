@@ -18,6 +18,7 @@ import { BellIcon, CloseIcon, PlusIcon } from "./svgIcons";
 import { loadSettings, playbackSettings, saveSettings, type PlayerSettings } from "../lib/settings";
 import { HudChat, type HudChatProps } from "./play/HudChat";
 import { MobileWalkControls } from "./play/MobileWalkControls";
+import { MobileContextAction } from "./play/MobileContextAction";
 import { LATEST_NEWS } from "../lib/whats-new";
 import { useCompactHud } from "../hooks/use-compact-hud";
 import { GameSettings } from "./settings/GameSettings";
@@ -284,6 +285,7 @@ export function Hud({
       style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
     >
       {!settings && <MobileWalkControls bridge={bridge} prefs={prefs} outdoors={!!outdoorPosition} />}
+      {!settings && <MobileContextAction bridge={bridge} touchMode={prefs.touchControls} onEmote={chat?.onEmote} />}
       {prefs.showFps && (
         <div className="hd2-fps num" aria-live="off">
           {fps} FPS

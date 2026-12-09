@@ -195,8 +195,36 @@ export interface RemotePlayerView {
 /** Vật thể vườn bấm được ngoài ô đất/chuồng: nhà chính, rương Nhà kho, bếp lò, bảng Nhật ký vườn. */
 export type FarmProp = "home" | "chest" | "kitchen" | "farmLog" | "pets";
 
+export const CONTEXT_ACTION = {
+  MOUNT: "mount",
+  TALK: "talk",
+  HARVEST: "harvest",
+  TEND: "tend",
+  SOW: "sow",
+  HOME: "home",
+  ENTER: "enter",
+  LEAVE: "leave",
+  SIT: "sit",
+  SHOWROOM: "showroom",
+  PLAY: "play",
+  OPEN: "open",
+} as const;
+
+type ContextActionKind = (typeof CONTEXT_ACTION)[keyof typeof CONTEXT_ACTION];
+
+export interface ContextAction {
+  id: string;
+  kind: ContextActionKind;
+}
+
+export interface NearbyInteraction extends ContextAction {
+  distance: number;
+  activate: () => void;
+}
+
 export type GameEvent =
   | { type: "rideControls"; riding: boolean }
+  | { type: "requestEmote"; code: EmoteCode }
   // Thông báo ngắn cho người chơi (vd. tự hạ đồ họa sau khi game bị tắt đột ngột)
   | { type: "notice"; message: string }
   | { type: "walkViewChanged"; walkView: WalkView }
@@ -282,7 +310,36 @@ export function createGameBridge() {
   const last = new Map<GameEvent["type"], GameEvent>();
   // Lệnh trạng thái (vườn, mũi tên tân thủ) nhớ bản mới nhất: cảnh vườn dựng lại sau khi về từ phố vẫn có ngay dữ liệu
   const state = new Map<GameCommand["type"], GameCommand>();
+  const interactions = new Set<() => NearbyInteraction | null>();
+
+  function nearestInteraction() {
+    const loading = last.get("sceneLoading");
+    const ride = last.get("rideControls");
+    if ((loading?.type === "sceneLoading" && loading.active) ||
+      (ride?.type === "rideControls" && ride.riding)) return null;
+    let nearest: NearbyInteraction | null = null;
+    for (const read of interactions) {
+      const candidate = read();
+      if (candidate && Number.isFinite(candidate.distance) &&
+        (!nearest || candidate.distance < nearest.distance)) nearest = candidate;
+    }
+    return nearest;
+  }
+
   return {
+    registerInteraction: (read: () => NearbyInteraction | null) => {
+      interactions.add(read);
+      return () => void interactions.delete(read);
+    },
+    readContextAction: (): ContextAction | null => {
+      const nearest = nearestInteraction();
+      return nearest && { id: nearest.id, kind: nearest.kind };
+    },
+    activateContextAction: ({ id, kind }: ContextAction) => {
+      // Kiểm tra lại cùng mục tiêu vì nhân vật có thể di chuyển giữa hai lần cập nhật HUD.
+      const nearest = nearestInteraction();
+      if (nearest?.id === id && nearest.kind === kind) nearest.activate();
+    },
     send: (cmd: GameCommand) => {
       if (
         cmd.type === "setFarm" ||

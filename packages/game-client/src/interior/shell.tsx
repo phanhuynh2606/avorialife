@@ -5,7 +5,8 @@ import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
 import { INTERIORS, POI_SERVICE, nearInteriorDoor } from "@avoria/game-config";
-import type { GameBridge } from "../bridge";
+import { CONTEXT_ACTION, type GameBridge } from "../bridge";
+import { useContextInteraction } from "../hooks/use-context-interaction";
 import { setIndoorFloor } from "../city-surface";
 import { useDispose } from "../hooks/use-dispose";
 import { usePlayerPos } from "../hooks/use-player-pos";
@@ -33,6 +34,15 @@ export function useRoomDoor(bridge: GameBridge, code: string, floor: boolean | (
     const door = nearInteriorDoor(code, { x: playerPos.x, y: playerPos.z });
     if (door && !atDoor.current) bridge.emit({ type: "leaveInterior" });
     atDoor.current = door;
+  });
+  useContextInteraction(bridge, () => {
+    const door = INTERIORS[code]?.door;
+    if (!door || !nearInteriorDoor(code, { x: playerPos.x, y: playerPos.z })) return null;
+    return {
+      id: `exit:${code}`, kind: CONTEXT_ACTION.LEAVE,
+      distance: Math.hypot(playerPos.x - door.x, playerPos.z - door.y),
+      activate: () => bridge.emit({ type: "leaveInterior" }),
+    };
   });
   return playerPos;
 }
