@@ -72,9 +72,9 @@ function useCityRoute(target: PoiDef | null, x: number, y: number, driving: bool
     if (previous?.target === target && previous.driving === driving && previous.parking === parking &&
         now - previous.time < REPATH_INTERVAL_MS &&
         (previous.route.length < 2 || closestRouteSegment(pos, previous.route).distanceSquared <= REPATH_DISTANCE ** 2)) return;
-    let route = parking ? routeToStop(pos, parking, driving) : [];
-    // Điểm dừng nằm ngoài lưới đi được thì vẫn dẫn tới POI, còn hơn mất chỉ đường.
-    if (!route.length) route = findCityNavigationRoute(pos, target.at, driving, target.code);
+    const route = parking
+      ? routeToStop(pos, parking, driving)
+      : findCityNavigationRoute(pos, target.at, driving, target.code);
     const next = { target, driving, parking, time: now, route: route.length ? route : EMPTY_ROUTE };
     last.current = next;
     setResult(next);
@@ -102,6 +102,7 @@ export function CityPoiNav({
   shipperDoorDropoff,
   shipperStop,
   shipperParcelPoint,
+  npcRideRoute,
 }: {
   bridge: GameBridge;
   inCity: boolean;
@@ -120,6 +121,7 @@ export function CityPoiNav({
   /** Vòng xanh Crab phải dừng; dẫn đường tới đây thay vì cửa POI. */
   shipperStop?: Point | null;
   shipperParcelPoint?: Point | null;
+  npcRideRoute?: Point[];
 }) {
   const [fullMode, setFullMode] = useState<MapMode>("all");
   const pinned = useCityPin();
@@ -277,13 +279,15 @@ export function CityPoiNav({
   const parking = target?.code === shipperTarget
     ? stop ?? (pos.riding && shipperDoorDropoff ? target?.shipperDoor?.parking : undefined)
     : undefined;
-  const activeRoute = useCityRoute(inCity ? target : null, pos.x, pos.y, pos.riding, parking);
+  const cityRoute = useCityRoute(inCity && !npcRideRoute ? target : null, pos.x, pos.y, pos.riding, parking);
+  const activeRoute = npcRideRoute ?? cityRoute;
+  const routeTarget = npcRideRoute ? null : parking && target ? { ...target, at: parking } : target;
   const previewTarget = mapOpen && !selectedIsTarget && !pinnedSelection ? selected : null;
   const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
   const selectedRoute = selectedIsTarget ? activeRoute : previewRoute;
 
   useEffect(() => {
-    if (!inCity || !target || parking || target === parcelPoi) return;
+    if (!inCity || !target || parking || npcRideRoute || target === parcelPoi) return;
     if (hasReachedCityNavigationTarget(pos, target, pos.riding, activeRoute)) {
       setTargetCode(null);
       const cue = `delivery:${target.code}`;
@@ -291,7 +295,7 @@ export function CityPoiNav({
       if (target.code === shipperTarget) lastGuidanceCue.current = cue;
       onNotice?.(`Đã tới ${target.name}`);
     }
-  }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, setTargetCode, parking, parcelPoi]);
+  }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, setTargetCode, parking, parcelPoi, npcRideRoute]);
 
   const nextSegment = closestRouteSegment(pos, activeRoute).next;
   useEffect(() => {
@@ -328,16 +332,16 @@ export function CityPoiNav({
   const routeDist =
     activeRoute.length >= 2
       ? routeLength(activeRoute)
-      : target
-        ? distance(pos, target.at)
+      : routeTarget
+        ? distance(pos, routeTarget.at)
         : 0;
   const selectedDist =
     selectedRoute.length >= 2
       ? routeLength(selectedRoute)
       : distance(pos, selected.at);
 
-  const nextWaypoint = activeRoute[nextSegment] ?? target?.at ?? pos;
-  const arrowDeg = target
+  const nextWaypoint = activeRoute[nextSegment] ?? routeTarget?.at ?? pos;
+  const arrowDeg = routeTarget
     ? ((Math.atan2(nextWaypoint.x - pos.x, -(nextWaypoint.y - pos.y)) +
         pos.heading) *
         180) /
@@ -431,7 +435,7 @@ export function CityPoiNav({
             subtitle={nearbyPoi?.name ?? ZONES[zoneId].name}
             pos={pos}
             rotation={pos.rotation.degrees}
-            target={target}
+            target={routeTarget}
             route={activeRoute}
             routeDist={routeDist}
             level={level}
@@ -460,7 +464,7 @@ export function CityPoiNav({
             </button>
           </div>
 
-          {target && (
+          {routeTarget && (
             <div className="cm-route-card" role="status">
               <span
                 aria-hidden
@@ -477,7 +481,7 @@ export function CityPoiNav({
                 </svg>
               </span>
               <div className="cm-route-txt">
-                <b>{target.name}</b>
+                <b>{routeTarget.name}</b>
                 <small className="num">
                   Còn {formatDistance(routeDist)} · {formatWalkBikeEta(routeDist, level)}
                 </small>
@@ -648,7 +652,7 @@ export function CityPoiNav({
                     zoom={zoom}
                     aspect={boxAspect}
                     pos={pos}
-                    target={target}
+                    target={routeTarget}
                     selected={selected}
                     route={activeRoute}
                     previewRoute={previewRoute}

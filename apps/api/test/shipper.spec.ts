@@ -1,13 +1,14 @@
 import { BadRequestException } from "@nestjs/common";
-import { SHIPPER_DRIVING_FAULT, SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF, SHIPPER_INCIDENT_ACTION as IA, ShipperDeliverySchema, ShipperOfferSchema, ShipperShiftSchema } from "@avoria/contracts";
+import { SHIPPER_DRIVING_FAULT, SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF, SHIPPER_INCIDENT_ACTION as IA, SHIPPER_STATUS, ShipperDeliverySchema, ShipperOfferSchema, ShipperShiftSchema } from "@avoria/contracts";
 import type { PrismaClient } from "@avoria/database";
 import { createShipperHandoff, shipperMotionKey, shipperPathKey, ShipperIncidentStateSchema, SHIPPER_INCIDENT_PHASE as IP } from "@avoria/domain";
-import { DEFAULT_GAMEPLAY_CONFIG, findCityRoute, POIS, routeLength, SHIPPER_APPRENTICE_TITLE, SHIPPER_CLASS, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_REVIEW_LINES, TEA_SHOP_POI, VEHICLES } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, findCityRoute, POIS, routeLength, SHIPPER_APPRENTICE_TITLE, SHIPPER_CLASS, SHIPPER_INCIDENT as I, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_REVIEW_LINES, TEA_SHOP_POI, VEHICLES } from "@avoria/game-config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import type { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { ShipperService } from "../src/modules/shipper/shipper.service";
 import { syncShipperIncident } from "../src/modules/shipper/shipper-incident";
+import { assertShipperHandoffPosition, shipperArrivalView } from "../src/modules/shipper/shipper-handoff";
 
 const {
   applyLedger,
@@ -401,6 +402,31 @@ describe("ShipperService", () => {
     expect(tx.shipperOrder.update).toHaveBeenLastCalledWith({
       where: { id: orderId }, data: { status: "CARRYING", pickedUpAt: stoppedAt },
     });
+  });
+
+  it("vòng trả khách và xác nhận tới nơi dùng cùng tọa độ và bán kính đỗ", async () => {
+    const passenger = ShipperOfferSchema.parse({ ...offer, dropoffPoi: "tiem_may",
+      kind: SHIPPER_KIND.PASSENGER, minVehicleTier: "motorbike", item: null });
+    const cfg = DEFAULT_GAMEPLAY_CONFIG.shipper;
+    const arrival = shipperArrivalView(passenger, SHIPPER_STATUS.CARRYING, true, true, null, cfg)!;
+    expect(arrival).toMatchObject({ radius: cfg.handoffRadiusM, requiresVehicle: true });
+    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "motorbike", drivingLicenses: ["A1"] });
+    tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, vehicleClass: "MOTO" });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, offer: passenger,
+      status: SHIPPER_STATUS.CARRYING, pickedUpAt: acceptedAt, handoff: createHandoff() });
+    standAt(passenger.dropoffPoi);
+    const present = JSON.parse(cache.get("presence:p1")!);
+    cache.set("presence:p1", JSON.stringify({ ...present, vehicle: "motorbike" }));
+    await expect(service.command("p1", "arrive", orderId, "old-poi", stoppedAt)).rejects.toThrow(/dừng xe/);
+    const confirmHandoff = () => assertShipperHandoffPosition(redis as unknown as RedisTokenService,
+      "p1", orderId, passenger, true, stoppedAt, cfg, "motorbike");
+    await expect(confirmHandoff()).rejects.toThrow();
+    const path = paths.get(shipperPathKey(orderId))!;
+    paths.set(shipperPathKey(orderId), path.map((sample) =>
+      JSON.stringify({ ...JSON.parse(sample), x: arrival.x, y: arrival.y })));
+    await expect(service.command("p1", "arrive", orderId, "at-curb", stoppedAt)).resolves.toEqual({ orderId });
+    await expect(confirmHandoff()).resolves.toBeUndefined();
   });
 
   it("sai mã lần ba làm khách gọi lại, chấm lịch sự và giữ nguyên cước lẫn boa nếu sao không đổi", async () => {

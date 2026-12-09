@@ -5,6 +5,7 @@ import { useContactShadow } from "./ContactShadows";
 import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
+import { RIDE_PHASE } from "@avoria/contracts";
 import {
   DRIVING_GROUND,
   FUEL_STATIONS,
@@ -19,6 +20,7 @@ import {
   POI_SERVICE,
   WORLD_CONFIG,
   SHIPPER_GEAR_POI,
+  SHIPPER_CONFIG,
   SHIPPER_PRACTICE_PARK,
   findCityRoute,
   isNearPoi,
@@ -448,12 +450,16 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
   const [shipperCode, setShipperCode] = useState<string | null>(null);
   const [arrival, setArrival] = useState<Extract<GameCommand, { type: "shipperArrival" }>["target"]>(null);
   const [handoff, setHandoff] = useState(false);
+  const [rideStop, setRideStop] = useState<{ x: number; y: number } | null>(null);
   useEffect(
     () =>
       bridge.onCommand((c) => {
         if (c.type === "setNavRoute") setShipperCode(c.shipperCode ?? null);
         if (c.type === "shipperArrival") setArrival(c.target);
         if (c.type === "shipperHandoff") setHandoff(c.active);
+        if (c.type === "npcRide" && c.ride?.phase !== RIDE_PHASE.RIDING) {
+          setRideStop(c.ride?.route?.at(-1) ?? null);
+        }
       }),
     [bridge],
   );
@@ -488,6 +494,8 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
           color={FUEL_STATIONS[poi.code] === "petrol" ? "#f59e0b" : "#34d399"}
         />
       ))}
+      {rideStop && <ShipperStopRing point={{ ...rideStop, radius: SHIPPER_CONFIG.handoffRadiusM }}
+        holdSeconds={SHIPPER_CONFIG.arrivalHoldSeconds} maxSpeed={SHIPPER_CONFIG.arrivalMaxSpeed} />}
       {arrival ? <ShipperStopRing key={arrival.key} point={arrival} holdSeconds={arrival.holdSeconds}
         maxSpeed={arrival.maxSpeed} onProgress={(distance, progress) => bridge.emit({
           type: "shipperArrivalProgress", key: arrival.key, distance, progress,

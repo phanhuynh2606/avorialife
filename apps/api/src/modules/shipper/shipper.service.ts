@@ -92,7 +92,7 @@ import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { buildShipperMissionOffer, buildShipperOffers, shipperBoardView } from "./shipper-offers";
 import { shipperDeliveryRating } from "./shipper-rating";
-import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperArrivalView, shipperDeliveryParking, shipperNeedsCurb } from "./shipper-handoff";
+import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperArrivalView, shipperDeliveryParking, shipperNeedsCurb, shipperPassengerDropoff } from "./shipper-handoff";
 import {
   assertShipperVehicle, ownedShipperVehicles, requiredShipperClass, requireShipperClassLevel,
   shipperClassMessage, shipperOfferAllowed, shipperProfileBlocked, updateShipperProfile,
@@ -623,7 +623,8 @@ export class ShipperService {
           } else {
             if (handoff && !returning && (action === PICKUP || action === DELIVER))
               throw new ConflictException("Hoàn thành các thao tác giao nhận trong Crab.");
-            const parking = handoff ? shipperDeliveryParking(offer, atDropoff) : undefined;
+            const parking = shipperPassengerDropoff(offer, atDropoff) ??
+              (handoff ? shipperDeliveryParking(offer, atDropoff) : undefined);
             if (handoff && (parking || shipperNeedsCurb(offer))) {
               const vehicle = (await getCityVisit(this.redis, playerId))?.vehicle;
               if (!vehicle || vehicle !== player.activeVehicle)

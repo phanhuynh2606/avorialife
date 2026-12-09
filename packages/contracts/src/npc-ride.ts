@@ -56,6 +56,7 @@ export type RideState = {
   id: string;
   phase: (typeof RIDE_PHASE)[keyof typeof RIDE_PHASE];
   pose?: RidePose;
+  route?: { x: number; y: number }[];
   home?: boolean;
   balanceXu?: number;
 };

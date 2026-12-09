@@ -307,9 +307,12 @@ export function useCity(input: Input) {
         }
         bridge.send({ type: "npcRide", ride });
         rideId.current = inTrip ? ride.id : null;
-        setNpcRide((current) => inTrip
-          ? current?.id === ride.id && current.phase === ride.phase ? current : ride
-          : null);
+        setNpcRide((current) => {
+          if (!inTrip) return null;
+          if (current?.id !== ride.id) return ride;
+          if (current.phase === ride.phase) return current;
+          return { ...ride, route: ride.route ?? current.route };
+        });
         if (ride.balanceXu !== undefined) cb.current.onRideBalance?.(ride.balanceXu);
         if (!inTrip) cb.current.onToast(ride.phase === RIDE_PHASE.DONE ? "Crab đã đưa bạn tới nơi." : "Đã hủy chuyến Crab.");
         if (ride.home) leaveCityNow();

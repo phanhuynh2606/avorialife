@@ -759,6 +759,7 @@ export {
   isCityPoiInteractive,
   poiLocations,
   poiDoorAreas,
+  cityCurbStop,
   isOnRoad,
   findCityRoute,
   findCityNavigationRoute,
