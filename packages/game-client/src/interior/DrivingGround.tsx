@@ -31,6 +31,7 @@ import {
   type DrivingGroundSign,
 } from "./DrivingGroundSigns";
 import { useRoomDoor } from "./shell";
+import { NpcModel } from "../npcs";
 
 interface DrivingGroundProps {
   bridge: GameBridge;
@@ -40,17 +41,20 @@ interface DrivingGroundProps {
 }
 
 const { door } = DRIVING_GROUND;
+// Ô chữ tỉ lệ ~3,6:1, giữ biển gần tỉ lệ đó để chữ không bị kéo bè.
 const GATE_SIGNS: DrivingGroundSign[] = [
   {
     at: [door.x, 4.32, 138.33],
-    width: 10.45,
+    width: 5.2,
+    height: 1.2,
     yaw: 0,
     title: "TRUNG TÂM SÁT HẠCH LÁI XE",
     label: "",
   },
   {
     at: [door.x, 4.32, 137.71],
-    width: 10.45,
+    width: 5.2,
+    height: 1.2,
     yaw: Math.PI,
     title: "TRUNG TÂM SÁT HẠCH LÁI XE",
     label: "",
@@ -148,6 +152,10 @@ export function DrivingGround({
           />
           <Suspense fallback={null}>
             <LobbyRoof cutaway={cutaway} />
+            {/* Cán bộ đứng sau quầy, quay mặt ra sảnh. */}
+            <group position={[156.5, 0, 126.95]}>
+              <NpcModel code="npc_chi_lan" />
+            </group>
           </Suspense>
         </>
       ) : (
@@ -339,14 +347,20 @@ function buildPerimeter(yard?: "A1" | "B", formerB = false) {
 
     for (const x of [157, 167]) part(x, 2.2, 138, 0.48, 4.4, 0.5, "#667f72");
     part(162, 4.14, 138, 10.5, 0.6, 0.46, "#667f72");
-    sign(162, 132.08, "NHÀ ĐIỀU HÀNH", 5.6, 3.55);
-    sign(162, 117.38, "LỐI RA SÂN", 3.62, 2.62);
-    sign(162, 115.83, "KHU CH?", 3.2, 2.57);
-    sign(162, 114.18, "LỐI VÀO SÂN SÁT HẠCH", 3.6, 2.59);
-    sign(DRIVING_CHECK_IN.x - 2.5, 127.65, "QUẦY CHECK-IN", 4.1);
+    // Biển cao 0,66 m: rộng ~2,35 m giữ đúng tỉ lệ ô chữ, không kéo giãn chữ.
+    sign(162, 132.08, "NHÀ ĐIỀU HÀNH", 2.8, 3.55);
+    sign(162, 117.38, "LỐI RA SÂN", 2.35, 3.35);
+    sign(157.7, 115.4, "KHU CHỜ", 2, 2.45);
+    sign(DRIVING_CHECK_IN.x - 2.5, 127.65, "QUẦY CHECK-IN", 2.35, 2.2);
     part(156.5, 0.56, 127.6, 4.4, 1.12, 0.83, "#a18551");
     part(156.5, 1.155, 127.6, 4.59, 0.09, 1.06, "#59665c");
     part(155.4, 1.4, 127.53, 0.63, 0.4, 0.08, "#344a4b");
+    // Đồ trên quầy: chồng hồ sơ, khay giấy, bảng số thứ tự.
+    part(157.3, 1.23, 127.75, 0.32, 0.06, 0.24, "#f1ead8");
+    part(157.3, 1.27, 127.75, 0.3, 0.03, 0.22, "#d9c9a3");
+    part(158.1, 1.22, 127.8, 0.42, 0.04, 0.3, "#3c5a63");
+    part(154.7, 1.33, 127.62, 0.5, 0.28, 0.06, "#1f2b2c");
+    part(154.7, 1.34, 127.66, 0.4, 0.14, 0.02, "#e0553c");
   }
   for (const tier of ["A1", "B"] as const) {
     const { gate } = DRIVING_PRECINCTS[tier];
