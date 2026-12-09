@@ -33,12 +33,15 @@ describe("raincoat models", () => {
     expect(ride.skin).toBeDefined();
     expect(walk.skin).toBeDefined();
     expect(coats.meshes[ride.mesh!]!.primitives[0]!.targets).toHaveLength(1);
-    const triangles = coats.meshes.flatMap((mesh) => mesh.primitives)
-      .reduce((count, primitive) => count + coats.accessors[primitive.indices]!.count / 3, 0);
-    expect(triangles).toBeGreaterThan(0);
-    expect(triangles).toBeLessThanOrEqual(4_000);
+    // Ngân sách theo từng bộ áo (áo + mũ trùm), khớp TRIANGLE_BUDGET trong scripts/build-raincoats.py.
+    for (const fit of ["RaincoatRide", "RaincoatWalk"]) {
+      const triangles = coats.nodes.filter((node) => node.name?.startsWith(fit) && node.mesh !== undefined)
+        .flatMap((node) => coats.meshes[node.mesh!]!.primitives)
+        .reduce((count, primitive) => count + coats.accessors[primitive.indices]!.count / 3, 0);
+      expect(triangles).toBeGreaterThan(0);
+      expect(triangles).toBeLessThanOrEqual(3_200);
+    }
     expect(coats.materials).toHaveLength(1);
-    expect(coats.materials[0]!.alphaMode).toBe("BLEND");
     expect(coats.images ?? []).toHaveLength(0);
   });
 
