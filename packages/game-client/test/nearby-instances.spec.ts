@@ -4,6 +4,39 @@ import { createNearbyInstanceCuller } from "../src/hooks/use-nearby-instances";
 import { createTreeBatchUpdate } from "../src/hooks/use-street-tree-instances";
 import { createPropBatchUpdate } from "../src/hanoi/HanoiPropsLayer";
 
+it("hides a canopy around the camera or on the sightline and restores it when the sightline clears", () => {
+  const geometry = new THREE.BoxGeometry();
+  const material = new THREE.MeshBasicMaterial();
+  const crown = new THREE.InstancedMesh(geometry, material, 3);
+  const trunks = new THREE.InstancedMesh(geometry, material, 3);
+  const trees = [0, 5, 10].map((x) => ({
+    position: [x, 0, 0] as [number, number, number],
+    rotationY: 0,
+    scale: 1,
+  }));
+  const bounds = new THREE.Box3(new THREE.Vector3(-1, 2, -1), new THREE.Vector3(1, 4, 1));
+  const updateCrown = createTreeBatchUpdate(crown, trees, true, undefined, bounds);
+  const updateTrunks = createTreeBatchUpdate(trunks, trees, false);
+  const target = new THREE.Vector3(8, 2.5, 0);
+  updateCrown(0, 0, 3, target);
+  updateTrunks(0, 0, 3, target);
+  expect(crown.count).toBe(1);
+  expect(trunks.count).toBe(3);
+  const matrix = new THREE.Matrix4();
+  crown.getMatrixAt(0, matrix);
+  expect(matrix.elements[12]).toBe(10);
+
+  updateCrown(0, 0, 0.5, target.set(8, 0.5, 0));
+  expect(crown.count).toBe(3);
+  updateCrown(0, 0, 3, target.set(8, 2.5, 0));
+  updateCrown(0, 0, 3);
+  expect(crown.count).toBe(3);
+  crown.dispose();
+  trunks.dispose();
+  geometry.dispose();
+  material.dispose();
+});
+
 it("retains leaf buffers inside the LOD band and restores trees after leaving it", () => {
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
   const update = createTreeBatchUpdate(mesh, [0, 240].map((x) => ({
