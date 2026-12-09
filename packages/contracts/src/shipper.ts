@@ -186,6 +186,7 @@ export type ShipperCommand = z.infer<typeof ShipperCommandSchema>;
 
 export const ShipperOfferEventSchema = z.object({
   offer: ShipperOfferSchema,
+  fareXu: z.number().int().nonnegative().optional(),
   expiresAt: z.string().datetime(),
   serverNow: z.string().datetime(),
 });

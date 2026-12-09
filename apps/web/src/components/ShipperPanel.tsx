@@ -308,7 +308,7 @@ export function ShipperPanel({
         <div className="gpn-section" aria-label="Hồ sơ nghề Shipper">
           {profileStep === "gear" && (
             <>
-              {[...SHIPPER_REGISTER_DIALOGUE.slice(4), ...SHIPPER_GEAR_DIALOGUE].map(({ speaker, text }) => (
+              {[...SHIPPER_REGISTER_DIALOGUE.slice(2), ...SHIPPER_GEAR_DIALOGUE].map(({ speaker, text }) => (
                 <p key={text}><b>{speaker}</b> · {text}</p>
               ))}
             </>
@@ -531,7 +531,7 @@ export function ShipperPanel({
                   </button>}
                 </div>
               </div>
-              {active.handoff && inCity && timeLeft > 0 && (
+              {active.handoff && !needsIncident && inCity && timeLeft > 0 && (
                 <ShipperHandoffPanel key={active.id} handoff={active.handoff} clockOffset={clockOffset}
                   busy={busy} onStep={(handoff) => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff })} />
               )}

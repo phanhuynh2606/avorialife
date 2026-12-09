@@ -25,22 +25,13 @@ export const SHIPPER_MISSION_CONTENT = [
 export const SHIPPER_REGISTER_DIALOGUE: ShipperDialogueLine[] = [
   {
     speaker: "Anh Quân",
-    text: "Chào em! Em ghé đăng ký giao hàng cho Crab phải không?",
-  },
-  { speaker: "Anh Quân", text: "Em cần đạt cấp {level} và có xe để chạy đơn nhé." },
-  {
-    speaker: "Anh Quân",
-    text: "Nếu chưa có xe, em ghé Cửa Hàng Xe gặp chú Bảy nhé.",
+    text: "Chào em! Chạy Crab cần cấp {level} và có xe. Chưa có xe thì ghé chú Bảy nhé.",
   },
   {
     speaker: "Anh Quân",
-    text: "Em đọc rồi ký ba cam kết này nhé. Phí làm thẻ là {fee} Xu.",
+    text: "Em ký ba cam kết dưới đây, phí làm thẻ {fee} Xu.",
   },
-  {
-    speaker: "Anh Quân",
-    text: "Anh đóng dấu xong là em có Thẻ Shipper Tập sự.",
-  },
-  { speaker: "Anh Quân", text: "Có thẻ rồi, em ghé chú Bảy nhận đồ nghề nhé!" },
+  { speaker: "Anh Quân", text: "Xong rồi! Em là Shipper Tập sự, qua chú Bảy nhận đồ nghề nhé." },
 ];
 
 export const SHIPPER_PLEDGES: string[] = [
@@ -52,23 +43,7 @@ export const SHIPPER_PLEDGES: string[] = [
 export const SHIPPER_GEAR_DIALOGUE: ShipperDialogueLine[] = [
   {
     speaker: "Chú Bảy",
-    text: "Đây, chú gửi cháu áo Crab, mũ bảo hiểm với thùng hàng sau xe.",
-  },
-  {
-    speaker: "Chú Bảy",
-    text: "Bộ đầu tiên chú tặng cháu. Bật ca là cháu tự mặc đồ nghề nhé.",
-  },
-  {
-    speaker: "Chú Bảy",
-    text: "Tới chỗ giao, cháu dừng hẳn xe rồi mới đưa hàng.",
-  },
-  {
-    speaker: "Chú Bảy",
-    text: "Gặp mưa thì tấp vào chỗ an toàn, phủ bạt kín thùng nhé.",
-  },
-  {
-    speaker: "Chú Bảy",
-    text: "Giao đúng giờ, chạy êm và an toàn thì khách chấm sao cao, dễ có tiền boa hơn, cháu ạ.",
+    text: "Áo, mũ, thùng hàng chú tặng cháu. Tới nơi dừng hẳn xe rồi mới giao nhé!",
   },
 ];
 
@@ -80,7 +55,7 @@ export const SHIPPER_TUTORIAL_STEPS: {
   {
     code: "mount",
     title: "Lên xe",
-    hint: "Đứng cạnh xe rồi nhấn E hoặc chạm nút Lên xe.",
+    hint: "Nhấn B hoặc chạm nút Lên xe ở gần tiệm Chú Bảy.",
   },
   {
     code: "drive",

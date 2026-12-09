@@ -29,7 +29,7 @@ export function ShipperRegistration({
     <>
       <h3>Hồ sơ đăng ký nghề</h3>
       <p>Bảng đơn đang khóa. Bạn cần nộp hồ sơ ở Văn phòng Phường.</p>
-      {SHIPPER_REGISTER_DIALOGUE.slice(0, 4).map(({ speaker, text }) => (
+      {SHIPPER_REGISTER_DIALOGUE.slice(0, 2).map(({ speaker, text }) => (
         <p key={text}>
           <b>{speaker}</b> ·{" "}
           {text.replace("{level}", String(unlockLevel)).replace("{fee}", fee)}

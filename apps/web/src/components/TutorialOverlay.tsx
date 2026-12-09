@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CITY_INTRO_DIALOG, TUTORIAL_DIALOG, TUTORIAL_HINTS, tutorialSpeaker } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { GiPlantSeed, GiPresent, Icon } from "./icons";
@@ -138,7 +139,7 @@ export function TutorialPin({
 export function CityIntroOverlay({ onClose, onOpenMap }: { onClose: () => void; onOpenMap: () => void }) {
   const [line, setLine] = useState(0);
   const last = line + 1 >= CITY_INTRO_DIALOG.length;
-  return (
+  return createPortal(
     <div className="tut-wrap">
       <section
         className="tut-box"
@@ -175,6 +176,7 @@ export function CityIntroOverlay({ onClose, onOpenMap }: { onClose: () => void; 
         <button type="button" className="tut-skip" aria-label="Đóng" title="Đóng"
           onClick={(e) => { e.stopPropagation(); onClose(); }}><CloseIcon /></button>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

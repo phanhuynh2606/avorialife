@@ -366,8 +366,8 @@ export default function GuidePage() {
               </li>
               <li>
                 <strong>M2 · Món của Dì Út.</strong> Chờ quán làm món, chọn
-                túi khớp phiếu, đóng gói nước và món ăn rồi gọi khách, nhập mã
-                khi giao.
+                túi khớp phiếu, đóng gói nước và món ăn rồi gọi khách, chọn mã
+                khách đọc khi giao.
               </li>
               <li>
                 <strong>M3 · Chuỗi sao.</strong> Giao liên tiếp các đơn đạt
@@ -412,8 +412,8 @@ export default function GuidePage() {
             </p>
             <p>
               Cách lái, giờ đến, độ êm và điểm lịch sự cùng quyết định số sao
-              và tiền boa. Nhập sai mã hoặc từ chối tình huống rồi tiếp tục
-              đơn làm giảm điểm lịch sự. Khi khách gọi lại nhắc mã, hãy nhập
+              và tiền boa. Chọn sai mã hoặc từ chối tình huống rồi tiếp tục
+              đơn làm giảm điểm lịch sự. Khi khách gọi lại nhắc mã, hãy chọn
               đúng mã để giao xong.
             </p>
             <p>

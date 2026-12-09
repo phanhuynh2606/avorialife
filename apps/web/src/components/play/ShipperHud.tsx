@@ -117,12 +117,14 @@ export function ShipperOfferCard({
   return (
     <article className="gpn-ocard" aria-label="Lời mời giao hàng">
       <strong>Lời mời giao hàng · {seconds} giây</strong>
+      {offer.fareXu !== undefined && <div>Cước dự kiến <b>{offer.fareXu.toLocaleString("vi-VN")} Xu</b></div>}
       {offer.offer.customer?.greeting && <p><b>{offer.offer.customer.name} · Khách quen</b><br />{offer.offer.customer.greeting}</p>}
-      <div>{shipperOrderLabel(offer.offer)}</div>
       <div className="gpn-oitems">
         {POIS.find((p) => p.code === offer.offer.pickupPoi)?.name} →{" "}
-        {POIS.find((p) => p.code === offer.offer.dropoffPoi)?.name}
+        {POIS.find((p) => p.code === offer.offer.dropoffPoi)?.name} ·{" "}
+        {formatDistance(offer.offer.distanceM)}
       </div>
+      <div>{shipperOrderLabel(offer.offer)}</div>
       <div className="gpn-factions">
         <button
           className="gpn-btn sm alt"
@@ -251,7 +253,7 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
     if (active) void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff: input });
   }
   const confirmCarHandoff = useEffectEvent((orderId: string) => {
-    if (active?.id === orderId && step === SHIPPER_HANDOFF.CAR_READY && !busy && position?.riding)
+    if (active?.id === orderId && step === SHIPPER_HANDOFF.CAR_READY && !needsIncident && !busy && position?.riding)
       submit({ step: SHIPPER_HANDOFF.CAR_READY });
   });
   useEffect(() => {
@@ -286,12 +288,14 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
           {atDropoff ? "Hoàn thành giao" : "Nhận hàng"}
         </button>
       )}
-      {active?.handoff ? <ShipperHandoffPanel key={active.id} handoff={active.handoff} clockOffset={card.clockOffset}
-        busy={busy || (!!door && !doorReady)} bridge={bridge} error={error} onStep={submit} />
-        : error && <p className="gpn-err" role="alert">{error}</p>}
-      {active?.incident && needsIncident && <ShipperIncidentBubble incident={active.incident} clockOffset={card.clockOffset}
-        busy={busy} bridge={bridge}
-        onAction={(incident) => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.INCIDENT}`, { orderId: active.id, incident })} />}
+      {active?.incident && needsIncident ? (
+        <ShipperIncidentBubble incident={active.incident} clockOffset={card.clockOffset}
+          busy={busy} error={error} bridge={bridge}
+          onAction={(incident) => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.INCIDENT}`, { orderId: active.id, incident })} />
+      ) : active?.handoff ? (
+        <ShipperHandoffPanel key={active.id} handoff={active.handoff} clockOffset={card.clockOffset}
+          busy={busy || (!!door && !doorReady)} bridge={bridge} error={error} onStep={submit} />
+      ) : error && <p className="gpn-err" role="alert">{error}</p>}
       {active?.incident && !needsIncident && <p className={styles.status}>{active.incident.line}</p>}
     </aside>
   );

@@ -33,7 +33,7 @@ export default function PhoneQa() {
    bridge={bridge} inCity level={12} targetCode={null} onTargetCodeChange={noop}
    onNotice={noop} onClose={noop} onExpandMap={noop} daily={null} badges={{events:0,farm:0}}
    profile={{id:"fixture",level:12,gold:"1200560",gems:125,tickets:48}} pets={[]}
-   crab={{board,clockOffset:0,offer:board.active ? null : {offer,expiresAt:deadline,serverNow:now},bag:[],onOfferAnswered:noop,loadError:"",inCity:true,level:12,onRefresh:asyncNoop,onChanged:noop,onNavigate:noop,onToast:noop}}
+   crab={{board,clockOffset:0,offer:board.active ? null : {offer,fareXu:220,expiresAt:deadline,serverNow:now},bag:[],onOfferAnswered:noop,loadError:"",inCity:true,level:12,onRefresh:asyncNoop,onChanged:noop,onNavigate:noop,onToast:noop}}
    garage={{state:{active:null,vehicles:[]},inCity:true,selectionBlock:null,onChanged:noop,onDriveToCity:noop,onToast:noop}}
    onGuildChanged={noop}
  />;

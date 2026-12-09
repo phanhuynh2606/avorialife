@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import {
   SHIPPER_RUNNING,
   ShipperOfferSchema,
+  type ShipperOffer,
   type ShipperOfferEvent,
 } from "@avoria/contracts";
 import {
@@ -50,6 +51,15 @@ import type { ExamDriver, LicenseRuntime } from "./license-runtime";
 
 const { EXPIRED, OFFERED } = ShipperOrderStatus;
 const running = { in: [...SHIPPER_RUNNING] };
+
+function offerEvent(offer: ShipperOffer, deadlineAt: Date, now: Date): ShipperOfferEvent {
+  return {
+    offer,
+    fareXu: Math.max(0, offer.rewardXu - offer.goodsXu),
+    expiresAt: deadlineAt.toISOString(),
+    serverNow: now.toISOString(),
+  };
+}
 
 function hasCityVisit(raw: string | null, visit: string) {
   if (!raw) return false;
@@ -296,11 +306,7 @@ export function createShipperRuntime(
             if (!profile || profile.missionStep < SHIPPER_MISSION.M5) continue;
             if (payload.data.minVehicleTier === SHIPPER_VEHICLE_TIER.CAR &&
                 !shipperCarEligible(profile.vehicleClass, fleet[current.vehicle])) continue;
-            emit(shift.playerId, {
-              offer: payload.data,
-              expiresAt: offered.deadlineAt.toISOString(),
-              serverNow: now.toISOString(),
-            });
+            emit(shift.playerId, offerEvent(payload.data, offered.deadlineAt, now));
           }
           nextPushed.set(shift.id, key);
           continue;
@@ -383,11 +389,7 @@ export function createShipperRuntime(
               firstTripReward: cfg.firstTrip,
             },
           });
-          return {
-            offer,
-            expiresAt: deadlineAt.toISOString(),
-            serverNow: issued.toISOString(),
-          };
+          return offerEvent(offer, deadlineAt, issued);
         });
         const present = driver(shift.playerId);
         if (lease && present?.cityVisit === shift.cityVisit &&

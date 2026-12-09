@@ -549,12 +549,14 @@ export default function PlayPage() {
 
   const latestCityMove = cityPosition.current?.spawn === citySpawn ? cityPosition.current?.event : undefined;
   const phonePosition = place === "city" ? latestCityMove ?? citySpawn : undefined;
-  const cityIntroVisible = place === "city" && cityIntroOpen;
-  const guidancePaused = singleTab.inactive || visiting || roadExam || paused3d || cityPoi || cityIntroVisible ||
+  const playPanelOpen = singleTab.inactive || visiting || roadExam || paused3d || cityPoi ||
     inventory || npc || giftOpen || questOpen || friendsOpen || kitchenOpen || marketOpen ||
     ordersOpen || shipperOpen || mailOpen || notificationsOpen || barnOpen || selectedPlot !== null ||
     phoneOpen || mapOpen || vetOpen || drivingExamOpen || mgVenue || garageOpen || selectedTree || buyPlot !== null ||
     sideOpen || homeOpen || reportMsg || playerCard;
+  const cityIntroVisible = place === "city" && cityIntroOpen && !playPanelOpen &&
+    !shipper.board?.active && !phoneBadge && !npcRide;
+  const guidancePaused = playPanelOpen || cityIntroVisible;
   const onPhoneChanged = () => void refreshAll().catch(() => undefined);
   const vehicleSelectionBlock = place === "city" && riding
     ? "Xuống xe trước khi đổi xe"
@@ -882,9 +884,8 @@ export default function PlayPage() {
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
         document.body,
       )}
-      {dialogSceneReady && place === "city" && cityIntroOpen && !tutorialOpen && createPortal(
-        <CityIntroOverlay onClose={closeCityIntro} onOpenMap={() => { closeCityIntro(); setMapOpen(true); }} />,
-        document.body,
+      {dialogSceneReady && cityIntroVisible && !tutorialOpen && (
+        <CityIntroOverlay onClose={closeCityIntro} onOpenMap={() => { closeCityIntro(); setMapOpen(true); }} />
       )}
       {dialogSceneReady && unlock && !activeTutorial && !guidancePaused && createPortal(
         <UnlockCard level={unlock.level} items={unlock.items} showMinigameIntro={unlock.showMinigameIntro} onClose={closeUnlock} />,

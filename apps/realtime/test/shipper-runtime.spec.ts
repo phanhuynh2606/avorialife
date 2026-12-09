@@ -33,7 +33,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     durationSeconds: 90,
     item: null,
     rewardXu: 30,
-    goodsXu: 0,
+    goodsXu: 7,
     xp: 10,
     reputation: 5,
   };
@@ -121,6 +121,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   await tick();
   expect(emit).toHaveBeenCalledTimes(1);
   expect(emit.mock.calls[0]?.[1].offer.id).not.toBe(boardOffer.id);
+  expect(emit.mock.calls[0]?.[1].fareXu).toBe(23);
   expect(emit.mock.calls[0]?.[1].offer.customer).toMatchObject({ code: "regular-npc", greeting: SHIPPER_REGULAR_GREETING });
   vi.setSystemTime(now.getTime() + shipper.offerLeaseSeconds * 1000);
   await tick();

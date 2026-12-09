@@ -10,12 +10,14 @@ export function ShipperIncidentBubble({
   incident,
   clockOffset,
   busy,
+  error,
   bridge,
   onAction,
 }: {
   incident: NonNullable<ShipperActive["incident"]>;
   clockOffset: number;
   busy: boolean;
+  error?: string;
   bridge?: GameBridge;
   onAction: (action: ShipperIncidentAction) => void;
 }) {
@@ -26,6 +28,7 @@ export function ShipperIncidentBubble({
     Math.ceil(((incident.readyAt ?? 0) - (now + clockOffset)) / 1000),
   );
   useEffect(() => {
+    setNow(shipperClockNow());
     if (
       incident.readyAt == null ||
       incident.readyAt <= shipperClockNow() + clockOffset
@@ -69,6 +72,7 @@ export function ShipperIncidentBubble({
           {effect && <p>{effect}</p>}
         </div>
       ))}
+      {error && <p role="alert">{error}</p>}
     </section>
   );
 }

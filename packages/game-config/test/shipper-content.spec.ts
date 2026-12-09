@@ -18,10 +18,8 @@ it("cung cấp đủ lời thoại và câu hỏi hợp lệ cho Crab", () => {
     "park",
     "app",
   ]);
-  for (const lines of [SHIPPER_REGISTER_DIALOGUE, SHIPPER_GEAR_DIALOGUE]) {
-    expect(lines.length).toBeGreaterThanOrEqual(4);
-    expect(lines.length).toBeLessThanOrEqual(6);
-  }
+  expect(SHIPPER_REGISTER_DIALOGUE).toHaveLength(3);
+  expect(SHIPPER_GEAR_DIALOGUE).toHaveLength(1);
   for (const lines of Object.values(SHIPPER_RANK_UP_DIALOGUE)) {
     expect(lines.length).toBeGreaterThanOrEqual(2);
     expect(lines.length).toBeLessThanOrEqual(3);
