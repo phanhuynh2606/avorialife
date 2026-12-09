@@ -12,6 +12,7 @@ type ResumeState = Pick<
   | "riding"
   | "vehicleYaw"
   | "cityVisit"
+  | "shipperMeters"
 > &
   Required<Pick<SocketData, "pos" | "zoneId">> & { expiresAt: number };
 
@@ -32,6 +33,7 @@ export function createZoneResume() {
         riding,
         vehicleYaw,
         cityVisit,
+        shipperMeters,
       } = data;
       states.set(playerId, {
         sid,
@@ -42,7 +44,8 @@ export function createZoneResume() {
         vehicle,
         riding,
         vehicleYaw,
-        cityVisit: interior?.exam ? cityVisit : undefined,
+        cityVisit: !interior || interior.exam ? cityVisit : undefined,
+        shipperMeters,
         expiresAt: Date.now() + RESUME_WINDOW_MS,
       });
     },
@@ -56,6 +59,11 @@ export function createZoneResume() {
       )
         return state;
       return undefined;
+    },
+    hasCityVisit(playerId: string, cityVisit: string) {
+      const state = states.get(playerId);
+      return !!state && !state.interior && state.cityVisit === cityVisit &&
+        state.expiresAt > Date.now();
     },
     clear(playerId: string) {
       states.delete(playerId);

@@ -108,14 +108,20 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   );
   const emit = vi.fn();
   const syncDuty = vi.fn();
+  const shiftEnded = vi.fn();
+  let connected = true;
+  let canResume = false;
   let meters = 1;
   const tick = () =>
     runtime.tick(
-      () => ({ cityVisit: "visit", x: 1, y: 2, meters, vehicle: "bicycle" }),
+      () => connected ? { cityVisit: "visit", x: 1, y: 2, meters, vehicle: "bicycle" } : null,
       emit,
-      vi.fn(),
+      shiftEnded,
       undefined,
       syncDuty,
+      undefined,
+      undefined,
+      (playerId, visit) => canResume && playerId === "player" && visit === "visit",
     );
   await tick();
   expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { cityVisit: "visit", cargoBoxSkin: null, tier: 0 }]]));
@@ -164,6 +170,15 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   });
   await tick();
   expect(runtime.speedLimit("player")).toBe(4);
+  connected = false;
+  canResume = true;
+  await tick();
+  expect(shift.endedAt).toBeNull();
+  expect(next.status).toBe(SHIPPER_STATUS.CARRYING);
+  expect(shiftEnded).not.toHaveBeenCalled();
+  connected = true;
+  canResume = false;
+  await tick();
   expect(pipe.ltrim).toHaveBeenCalledWith(
     "shipper:path:" + next.id,
     0,
@@ -239,7 +254,6 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     { get: async () => shipper },
     { get: async () => vehicles },
   );
-  const shiftEnded = vi.fn();
   redis.get.mockResolvedValue(JSON.stringify({ cityVisit: "visit" }));
   await restarted.tick(() => null, emit, shiftEnded);
   expect(shiftEnded).not.toHaveBeenCalled();

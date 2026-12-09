@@ -144,6 +144,7 @@ export function createShipperRuntime(
       syncDuty?: (visits: Map<string, ShipperDuty>) => void,
       practicing?: () => Iterable<readonly [string, CityDriver]>,
       syncBadges?: (badges: Map<string, number>) => void,
+      canResumeVisit?: (playerId: string, cityVisit: string) => boolean,
     ) {
       const now = new Date();
       if (syncBadges && +now >= nextBadgeRefreshAt) {
@@ -305,6 +306,7 @@ export function createShipperRuntime(
       for (const shift of shifts) {
         const current = driver(shift.playerId);
         if (current?.cityVisit !== shift.cityVisit) {
+          if (canResumeVisit?.(shift.playerId, shift.cityVisit)) continue;
           const closed = await db.$transaction(async (tx) => {
             await lockShipperPlayer(tx, shift.playerId);
             const open = await tx.shipperShift.findFirst({
@@ -313,7 +315,9 @@ export function createShipperRuntime(
             if (!open) return null;
             // Presence giúp giữ ca nếu socket đang ở process khác trong lúc chuyển phiên.
             const presence = await redis.get("presence:" + shift.playerId);
-            if (hasCityVisit(presence, shift.cityVisit)) return null;
+            if (hasCityVisit(presence, shift.cityVisit) ||
+                canResumeVisit?.(shift.playerId, shift.cityVisit) ||
+                driver(shift.playerId)?.cityVisit === shift.cityVisit) return null;
             return closeShipperShift(tx, open, now, true);
           });
           if (closed) shiftEnded(shift.playerId);

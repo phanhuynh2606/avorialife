@@ -124,7 +124,7 @@ beforeAll(async () => {
           await delayedBikeLookup.gate;
         }
         if (id === "jeep-by-lake") return { kind: "jeep", fuelM: 8 };
-        if (id === "ride-actor") return { kind: "bicycle", fuelM: 0 };
+        if (id === "ride-actor" || id === "resume-rider") return { kind: "bicycle", fuelM: 0 };
         return id === "car-at-post" || id === "si1" ? { kind: "car", fuelM: 100 } : null;
       },
       burn: async () => undefined,
@@ -914,6 +914,37 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     expect(fromCheckpoint.zoneId).toBe(poi.zoneId);
     expect(fromCheckpoint.self).toEqual(poi.at);
     fresh.disconnect();
+    observer.disconnect();
+  });
+
+  it("nối lại đúng lượt ra phố và giữ xe đang lái", async () => {
+    const playerId = "resume-rider";
+    const key = "c".repeat(32);
+    saved.set(playerId, SPAWN_POINT);
+    const observer = client({ token: token("resume-rider-observer") });
+    saved.set("resume-rider-observer", SPAWN_POINT);
+    await join(observer);
+    const rider = client({ token: token(playerId) });
+    const start: ZoneSnapshotEvent = await join(rider, key);
+    const moved = once<PlayerMovedEvent>(observer, RealtimeEvents.PLAYER_MOVED);
+    await sleep(150);
+    move(rider, start.self.x, start.self.y, true, 0);
+    expect(await moved).toMatchObject({ playerId, riding: true });
+    const { cityVisit } = JSON.parse(store.get(presenceKey(playerId))!);
+    expect(cityVisit).toBeTruthy();
+    const gone = once(observer, RealtimeEvents.PLAYER_DESPAWN);
+    rider.disconnect();
+    await gone;
+
+    const resumed = client({ token: token(playerId) });
+    expect(await join(resumed, key)).toMatchObject({
+      zoneId: start.zoneId,
+      self: { ...start.self, riding: true, vehicleYaw: 0 },
+    });
+    expect(JSON.parse(store.get(presenceKey(playerId))!)).toMatchObject({
+      cityVisit, riding: true, vehicle: "bicycle",
+    });
+    resumed.disconnect();
     observer.disconnect();
   });
 
