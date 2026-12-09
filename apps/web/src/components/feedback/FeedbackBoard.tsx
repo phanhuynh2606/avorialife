@@ -111,6 +111,7 @@ export function FeedbackBoard() {
           <label>
             Loại
             <select
+              className="game-select"
               value={category}
               onChange={(event) => setCategory(event.target.value)}
             >
@@ -125,6 +126,7 @@ export function FeedbackBoard() {
           <label>
             Sắp xếp
             <select
+              className="game-select"
               value={sort}
               onChange={(event) =>
                 setSort(event.target.value === "new" ? "new" : "top")

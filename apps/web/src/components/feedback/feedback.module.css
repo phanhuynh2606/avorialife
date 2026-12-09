@@ -23,7 +23,6 @@
 }
 
 .board button,
-.board select,
 .board input,
 .board textarea {
   padding: 8px 12px;
@@ -34,6 +33,13 @@
   color: #412b17;
   font: inherit;
   max-inline-size: 100%;
+}
+
+.board select {
+  --select-surface: #fff6e0;
+  --select-ink: #412b17;
+  --select-border: #9a6434;
+  --select-radius: 8px;
 }
 
 .board button {
