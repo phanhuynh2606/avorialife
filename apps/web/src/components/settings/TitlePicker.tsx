@@ -3,6 +3,7 @@
 import { ApiRoutes } from "@avoria/contracts";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
+import { GameSelect } from "../GameSelect";
 
 interface TitlesView { active: string | null; titles: { code: string; name: string; owned: boolean }[] }
 
@@ -35,10 +36,16 @@ export function TitlePicker({ onChanged }: { onChanged?: () => void }) {
       {owned.length > 0 && (
         <label>
           Hiện trên đầu{" "}
-          <select value={view?.active ?? ""} disabled={busy} onChange={(e) => void choose(e.target.value || null)}>
-            <option value="">Không hiện</option>
-            {owned.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
-          </select>
+          <GameSelect
+            label="Hiện trên đầu"
+            value={view?.active ?? ""}
+            disabled={busy}
+            onValueChange={(value) => void choose(value || null)}
+            options={[
+              { value: "", label: "Không hiện" },
+              ...owned.map((t) => ({ value: t.code, label: t.name })),
+            ]}
+          />
         </label>
       )}
     </div>

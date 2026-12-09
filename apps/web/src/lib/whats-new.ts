@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Danh sách thả xuống trong game dễ chạm và dùng được bằng bàn phím. Các ô chọn trong Điện thoại có giao diện đồng bộ với ứng dụng.",
       "Lối xe vào vòm Trung tâm sát hạch lát nền sáng cùng tông vỉa hè, bỏ vạch kẻ đường giữa lối.",
       "Crab trong Điện thoại hiển thị rõ chữ cả khi bật Tương phản cao. Thanh cuộn mảnh hiện lúc cuộn rồi tự ẩn.",
       "Tán cây ven đường và quanh hồ tự ẩn khi che góc nhìn sau lưng, giúp bạn thấy nhân vật lúc đi bộ hoặc lái xe.",

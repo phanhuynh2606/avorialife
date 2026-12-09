@@ -19,6 +19,7 @@ import { useProgressiveList } from "../hooks/use-progressive-list";
 import { AlertDialog, GamePanel } from "./ui";
 import { Icon } from "./icons";
 import styles from "./GuildPanel.module.css";
+import { GameSelect } from "./GameSelect";
 
 interface GuildPanelProps {
   playerId?: string;
@@ -538,17 +539,12 @@ export function GuildPanel({
                 <div className="gpn-finfo">
                   <label>
                     Giống gieo{" "}
-                    <select
-                      aria-label="Chọn giống thần thoại"
+                    <GameSelect
+                      label="Chọn giống thần thoại"
                       value={currentSeed.code}
-                      onChange={(e) => setSeed(e.target.value)}
-                    >
-                      {guild.crops.map((crop) => (
-                        <option key={crop.code} value={crop.code}>
-                          {crop.name}
-                        </option>
-                      ))}
-                    </select>
+                      onValueChange={setSeed}
+                      options={guild.crops.map((crop) => ({ value: crop.code, label: crop.name }))}
+                    />
                   </label>
                   <small>
                     {fmt(currentSeed.costXu)} Xu quỹ ·{" "}

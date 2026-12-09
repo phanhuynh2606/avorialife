@@ -12,6 +12,7 @@ import {
 } from "@avoria/contracts";
 import { CITY_MAP_POIS, formatDistance } from "@avoria/game-config";
 import type { createRealtimeClient } from "../../lib/realtime";
+import { GameSelect } from "../GameSelect";
 
 type RideClient = Pick<
   ReturnType<typeof createRealtimeClient>,
@@ -104,30 +105,26 @@ export function NpcRidePanel({
     <div className="gpn-section">
       <label className="gpn-row-wrap">
         Điểm đến
-        <select
+        <GameSelect
+          label="Điểm đến"
           value={choice}
           disabled={pending}
-          onChange={(event) => {
-            setChoice(event.target.value);
+          onValueChange={(value) => {
+            setChoice(value);
             setQuote(undefined);
             setError(undefined);
           }}
-        >
-          <option value={RIDE_DESTINATION.HOME}>Nhà Vườn</option>
-          {mapDestination && (
-            <option value={RIDE_DESTINATION.PIN}>
-              {mapDestination.kind === RIDE_DESTINATION.POI
-                ? (CITY_MAP_POIS.find((poi) => poi.code === mapDestination.code)
-                    ?.name ?? "Ghim bản đồ")
-                : "Ghim bản đồ"}
-            </option>
-          )}
-          {CITY_MAP_POIS.map((poi) => (
-            <option key={poi.code} value={poi.code}>
-              {poi.name}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: RIDE_DESTINATION.HOME, label: "Nhà Vườn" },
+            ...(mapDestination ? [{
+              value: RIDE_DESTINATION.PIN,
+              label: mapDestination.kind === RIDE_DESTINATION.POI
+                ? (CITY_MAP_POIS.find((poi) => poi.code === mapDestination.code)?.name ?? "Ghim bản đồ")
+                : "Ghim bản đồ",
+            }] : []),
+            ...CITY_MAP_POIS.map((poi) => ({ value: poi.code, label: poi.name })),
+          ]}
+        />
       </label>
       <div className="gpn-row-wrap">
         <button

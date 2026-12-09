@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { GameSelect } from "../../GameSelect";
 
 interface Side { cash: number; tiles: number[]; jailCards: number }
 type Props = {
@@ -47,11 +48,12 @@ export function TyPhuTradeForm({ mySeat, players, tiles, label, onSend, onClose 
       {players[seat]!.jailCards.length > 0 && (
         <label>
           Thẻ ra tù{" "}
-          <select value={side.jailCards} onChange={(e) => set({ ...side, jailCards: Number(e.target.value) })}>
-            {Array.from({ length: players[seat]!.jailCards.length + 1 }, (_, k) => (
-              <option key={k} value={k}>{k}</option>
-            ))}
-          </select>
+          <GameSelect
+            label="Thẻ ra tù"
+            value={side.jailCards}
+            onValueChange={(jailCards) => set({ ...side, jailCards })}
+            options={Array.from({ length: players[seat]!.jailCards.length + 1 }, (_, k) => ({ value: k, label: String(k) }))}
+          />
         </label>
       )}
     </fieldset>
@@ -61,17 +63,15 @@ export function TyPhuTradeForm({ mySeat, players, tiles, label, onSend, onClose 
     <div className="mg-card tp-trade">
       <label>
         Đề nghị với{" "}
-        <select
+        <GameSelect
+          label="Đề nghị với"
           value={to}
-          onChange={(e) => {
-            setTo(Number(e.target.value));
+          onValueChange={(value) => {
+            setTo(value);
             setGet(EMPTY);
           }}
-        >
-          {others.map((k) => (
-            <option key={k} value={k}>Ghế {k + 1}</option>
-          ))}
-        </select>
+          options={others.map((k) => ({ value: k, label: `Ghế ${k + 1}` }))}
+        />
       </label>
       <div className="tp-trade-cols">
         {column("Bạn đưa", mySeat, give, setGive)}

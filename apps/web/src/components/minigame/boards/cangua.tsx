@@ -7,6 +7,7 @@ import { Dice3D } from "../Dice3D";
 import { fx, usePrev } from "../fx";
 import CaNgua2D from "./cangua2d";
 import type { BoardProps } from "./types";
+import { GameSelect } from "../../GameSelect";
 
 interface Move { horse: number; to: number; portal?: boolean; kick?: { seat: number; horse: number } }
 interface CaNguaBoardView {
@@ -254,20 +255,20 @@ export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardP
               </button>
             ))}
           {mode === "3d" && (
-            <select
+            <GameSelect
+              label="Chất lượng 3D"
               className="cn-tool"
               value={quality}
-              aria-label="Chất lượng 3D"
-              onChange={(e) => {
-                const q = e.target.value as Quality;
+              onValueChange={(q) => {
                 setQuality(q);
                 store.set("avoria.cn.q", q);
               }}
-            >
-              <option value="low">Nhẹ</option>
-              <option value="med">Vừa</option>
-              <option value="high">Đẹp</option>
-            </select>
+              options={[
+                { value: "low", label: "Nhẹ" },
+                { value: "med", label: "Vừa" },
+                { value: "high", label: "Đẹp" },
+              ]}
+            />
           )}
           <button type="button" className="cn-tool" aria-label={muted ? "Bật âm" : "Tắt âm"} onClick={() => setSfxMuted(!muted)}>
             {muted ? "Bật tiếng" : "Tắt tiếng"}

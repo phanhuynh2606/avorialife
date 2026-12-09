@@ -5,6 +5,7 @@ import {
   FEEDBACK_MAX_IMAGES,
 } from "@avoria/contracts";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { GameSelect } from "./GameSelect";
 
 const MAX_IMAGE_EDGE = 1280;
 
@@ -44,6 +45,7 @@ export function TicketForm<T extends string>({
   onSubmit,
 }: TicketFormProps<T>) {
   const submittingRef = useRef(false);
+  const [category, setCategory] = useState<T | "">(categories[0] ?? "");
   const [images, setImages] = useState<string[]>([]);
   const [processing, setProcessing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -89,6 +91,7 @@ export function TicketForm<T extends string>({
         images,
       });
       form.reset();
+      setCategory(categories[0] ?? "");
       setImages([]);
     } catch (err) {
       setError(
@@ -105,13 +108,14 @@ export function TicketForm<T extends string>({
       {heading && <h2>{heading}</h2>}
       <label>
         {categoryLabel}
-        <select className="game-select" name="category" disabled={submitting}>
-          {categories.map((code) => (
-            <option key={code} value={code}>
-              {categoryLabels[code]}
-            </option>
-          ))}
-        </select>
+        <GameSelect
+          label={categoryLabel}
+          name="category"
+          value={category}
+          onValueChange={setCategory}
+          disabled={submitting}
+          options={categories.map((code) => ({ value: code, label: categoryLabels[code] }))}
+        />
       </label>
       <label>
         Tiêu đề

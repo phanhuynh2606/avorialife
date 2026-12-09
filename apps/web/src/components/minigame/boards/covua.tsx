@@ -8,11 +8,17 @@ import { fx, usePrev, useSlide } from "../fx";
 import { useConfirmMove } from "../../../hooks/use-confirm-move";
 import { ConfirmMoveToggle } from "../ConfirmMoveToggle";
 import type { BoardProps } from "./types";
+import { GameSelect } from "../../GameSelect";
 
 // Ký hiệu Unicode; Trắng viết hoa, Đen viết thường (khớp domain covua)
 const GLYPH: Record<string, string> = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘", P: "♙", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 const sqName = (i: number) => `${"abcdefgh"[i % 8]}${8 - Math.floor(i / 8)}`;
-const PROMO = { Q: "Hậu", R: "Xe", B: "Tượng", N: "Mã" } as const;
+const PROMOTION_OPTIONS = [
+  { value: "Q", label: "Hậu" },
+  { value: "R", label: "Xe" },
+  { value: "B", label: "Tượng" },
+  { value: "N", label: "Mã" },
+] as const;
 
 interface CoVuaView {
   board: (string | null)[];
@@ -120,7 +126,7 @@ export default function CoVuaBoard({ view: v, mySeat, seats, canAct, act, hints 
       /* chế độ riêng tư */
     }
   };
-  const [promo, setPromo] = useState<keyof typeof PROMO>("Q");
+  const [promo, setPromo] = useState<(typeof PROMOTION_OPTIONS)[number]["value"]>("Q");
   // Ghế Đen nhìn bàn xoay ngược để quân mình ở dưới
   const cells = Array.from({ length: 64 }, (_, k) => (flip ? 63 - k : k));
   const mine = (p: string | null) => !!p && (p === p.toUpperCase() ? 0 : 1) === mySeat;
@@ -219,11 +225,12 @@ export default function CoVuaBoard({ view: v, mySeat, seats, canAct, act, hints 
       {v.over && <p className="mg-alert">{v.reason}</p>}
       <label className="mg-promo">
         Tốt phong thành{" "}
-        <select value={promo} onChange={(e) => setPromo(e.target.value as keyof typeof PROMO)}>
-          {Object.entries(PROMO).map(([k, n]) => (
-            <option key={k} value={k}>{n}</option>
-          ))}
-        </select>
+        <GameSelect
+          label="Tốt phong thành"
+          value={promo}
+          onValueChange={setPromo}
+          options={PROMOTION_OPTIONS}
+        />
       </label>
       <small>{v.over ? "" : v.turn === mySeat ? "Tới lượt bạn" : "Đối thủ đang nghĩ…"}</small>
       <ConfirmMoveToggle on={confirm.on} onToggle={confirm.toggle} />

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { VisitFarmData } from "./FriendsPanel";
 import { AlertDialog } from "./ui";
+import { GameSelect } from "./GameSelect";
 
 interface MarriagePanelProps {
   onVisit: (visit: VisitFarmData) => void;
@@ -291,20 +292,18 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
             >
               <label>
                 Vật phẩm{" "}
-                <select
+                <GameSelect
+                  label="Vật phẩm"
                   value={itemCode}
-                  onChange={(e) => {
-                    setItemCode(e.target.value);
+                  onValueChange={(value) => {
+                    setItemCode(value);
                     setQuantity(1);
                   }}
-                >
-                  <option value="">Chọn từ túi</option>
-                  {items.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.name} ×{item.quantity}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "", label: "Chọn từ túi" },
+                    ...items.map((item) => ({ value: item.code, label: `${item.name} ×${item.quantity}` })),
+                  ]}
+                />
               </label>
               <label>
                 Số lượng gửi{" "}
@@ -442,18 +441,16 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
               <div className="gpn-row-wrap">
                 <label>
                   Cầu hôn{" "}
-                  <select
+                  <GameSelect
+                    label="Cầu hôn"
                     value={partnerId}
-                    onChange={(e) => setPartnerId(e.target.value)}
+                    onValueChange={setPartnerId}
                     required
-                  >
-                    <option value="">Chọn người cầu hôn</option>
-                    {eligible.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.displayName}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "", label: "Chọn người cầu hôn" },
+                      ...eligible.map((p) => ({ value: p.id, label: p.displayName })),
+                    ]}
+                  />
                 </label>
               </div>
               <fieldset>

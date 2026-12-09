@@ -17,6 +17,6 @@
   min-width: 0;
 }
 
-.content select {
+.content :global(.game-select) {
   margin-inline-start: 0.5rem;
 }

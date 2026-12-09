@@ -22,7 +22,7 @@
   margin: 0;
 }
 
-.board button,
+.board button:not(:global(.game-select-trigger)),
 .board input,
 .board textarea {
   padding: 8px 12px;
@@ -35,23 +35,23 @@
   max-inline-size: 100%;
 }
 
-.board select {
+.board :global(.game-select) {
   --select-surface: #fff6e0;
   --select-ink: #412b17;
   --select-border: #9a6434;
   --select-radius: 8px;
 }
 
-.board button {
+.board button:not(:global(.game-select-trigger)) {
   cursor: pointer;
 }
-.board button:disabled {
+.board button:not(:global(.game-select-trigger)):disabled {
   cursor: default;
   opacity: 0.62;
 }
-.board button[aria-pressed="true"],
+.board button:not(:global(.game-select-trigger))[aria-pressed="true"],
 .toolbar > button,
-.board button[type="submit"] {
+.board button:not(:global(.game-select-trigger))[type="submit"] {
   color: #fff6e0;
   background: #5a4528;
 }

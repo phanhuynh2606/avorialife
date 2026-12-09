@@ -21,6 +21,7 @@ import { AlertDialog, GamePanel, Segmented, Slider, Switch } from "../ui";
 import { AudioSettings } from "./AudioSettings";
 import styles from "./game-settings.module.css";
 import { TitlePicker } from "./TitlePicker";
+import { GameSelect } from "../GameSelect";
 
 // Phím tắt thật đang có trong game (đổi phím ở đâu thì sửa danh sách này)
 const KEYBINDS: [string, string][] = [
@@ -198,21 +199,13 @@ export function GameSettings({
                 label="Giới hạn khung hình (FPS)"
                 desc="Theo màn hình hoặc khóa 30 FPS cho máy yếu, mát máy hơn."
               >
-                <select
-                  aria-label="Giới hạn FPS"
+                <GameSelect
+                  label="Giới hạn FPS"
                   value={prefs.batterySaver ? 30 : prefs.limitFps}
                   disabled={prefs.batterySaver}
-                  onChange={(e) => {
-                    const limitFps = FPS_LIMITS.find((f) => String(f) === e.target.value);
-                    if (limitFps !== undefined) setPref({ limitFps });
-                  }}
-                >
-                  {FPS_LIMITS.map((f) => (
-                    <option key={f} value={f}>
-                      {f === 0 ? "Theo màn hình" : `${f} FPS`}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(limitFps) => setPref({ limitFps })}
+                  options={FPS_LIMITS.map((f) => ({ value: f, label: f === 0 ? "Theo màn hình" : `${f} FPS` }))}
+                />
               </SettingRow>
               <SettingRow
                 label="Tiết kiệm pin"
