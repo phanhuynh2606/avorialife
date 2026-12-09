@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Lối xe vào vòm Trung tâm sát hạch lát nền sáng cùng tông vỉa hè, bỏ vạch kẻ đường giữa lối.",
       "Crab trong Điện thoại hiển thị rõ chữ cả khi bật Tương phản cao. Thanh cuộn mảnh hiện lúc cuộn rồi tự ẩn.",
+      "Tán cây ven đường và quanh hồ tự ẩn khi che góc nhìn sau lưng, giúp bạn thấy nhân vật lúc đi bộ hoặc lái xe.",
       "Trên mobile, mở Túi, Chat và các ứng dụng khác từ Điện thoại. Chấm đỏ báo việc mới, còn chạm tên nhiệm vụ ở góc trên trái để xem ngay.",
       "Trên điện thoại, chế độ đồ họa Tự động hạ một mức khi game giật kéo dài. Khi bạn đứng yên, game giảm nhịp vẽ để tiết kiệm pin.",
       "Trên điện thoại, kéo cần nổi bên trái để đi hoặc chạy, vuốt bên phải để xoay góc nhìn và chụm hai ngón để thu phóng. Lên xe, game hiện nút lái.",

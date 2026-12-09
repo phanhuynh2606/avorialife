@@ -400,7 +400,8 @@ export function PlayerController({
   const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag);
   usePlayerMovementKeys(held, run, target, walkRoute, foot.requested);
 
-  useFrame(({ camera }, dt) => {
+  useFrame(({ camera, scene }, dt) => {
+    scene.userData.streetCanopyTarget = undefined;
     const npcRide = outdoor ? npcRideRef.current : null;
     if (npcRide) {
       held.current.clear();
@@ -428,6 +429,10 @@ export function PlayerController({
         moved: !!npcRide.pose, held: held.current, rideView, viewBlend, firstPersonRef,
         syncCam, sinceDrag, forwardFor, fovDeg, walkView, dt,
       });
+      if (controls && !freeCamRef.current && !firstPersonRef.current) {
+        cameraOrigin.set(pos.x, surfaceHeight + CAM.height, pos.z);
+        scene.userData.streetCanopyTarget = cameraOrigin;
+      }
       return;
     }
     const px = pos.x,
@@ -700,6 +705,7 @@ export function PlayerController({
         cameraOrigin.set(renderPosition.x, surfaceHeight + vaultLift + CAM.height, renderPosition.z);
         controls.getTarget(cameraTarget, false);
         cameraCollision.clip(camera, cameraOrigin, cameraTarget, dt);
+        if (!firstPersonRef.current) scene.userData.streetCanopyTarget = cameraOrigin;
         // Khi mái quá sát, giấu avatar để giữ camera ở dưới mái mà tóc không che góc nhìn.
         if (!ridingRef.current && !transition && body.current && avatarGroup.current &&
             isCameraTooCloseToAvatar(camera, body.current.position)) avatarGroup.current.visible = false;

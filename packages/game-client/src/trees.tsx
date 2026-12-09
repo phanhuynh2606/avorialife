@@ -542,8 +542,9 @@ interface StreetTreePartProps {
   instances: readonly StreetTreeInstance[];
   capacity: number;
   maxDistance?: number;
+  canopyBounds?: THREE.Box3;
 }
-function StreetTreePart({ part, geometry, instances, capacity, maxDistance }: StreetTreePartProps) {
+function StreetTreePart({ part, geometry, instances, capacity, maxDistance, canopyBounds }: StreetTreePartProps) {
   const cards = part.endsWith("Cards");
   const leafUrl =
     part === "pointedCards"
@@ -564,7 +565,7 @@ function StreetTreePart({ part, geometry, instances, capacity, maxDistance }: St
     });
   }, [bark, leaf, cards, part]);
   useDispose(material, (material) => material.dispose());
-  const mesh = useStreetTreeInstances(instances, cards, source, material, capacity, maxDistance);
+  const mesh = useStreetTreeInstances(instances, cards, source, material, capacity, maxDistance, canopyBounds);
   // Cached tree geometry and leaf/bark maps are also used by farm trees.
   return (
     <instancedMesh
@@ -581,16 +582,31 @@ interface StreetTreesProps {
   capacity?: number;
   kind?: TreeKind;
   maxDistance?: number;
+  occludeCanopy?: boolean;
 }
-export function StreetTrees({ instances, capacity = instances.length, kind = "sau", maxDistance }: StreetTreesProps) {
+export function StreetTrees({ instances, capacity = instances.length, kind = "sau", maxDistance, occludeCanopy = false }: StreetTreesProps) {
   const parts = useMemo(() => (cache[kind] ??= BUILDERS[kind]()), [kind]);
+  const canopyBounds = useMemo(() => {
+    if (!occludeCanopy) return undefined;
+    const bounds = new THREE.Box3();
+    for (const [part, geometry] of parts) {
+      if (!isCanopyPart(part)) continue;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      if (geometry.boundingBox) bounds.union(geometry.boundingBox);
+    }
+    return bounds;
+  }, [occludeCanopy, parts]);
   return (
     <group name={`hanoi:street-trees:${kind}`}>
       {parts.map(([part, geometry]) => (
-        <StreetTreePart key={part} part={part} geometry={geometry} instances={instances} capacity={Math.max(capacity, instances.length)} maxDistance={maxDistance} />
+        <StreetTreePart key={part} part={part} geometry={geometry} instances={instances} capacity={Math.max(capacity, instances.length)} maxDistance={maxDistance} canopyBounds={isCanopyPart(part) ? canopyBounds : undefined} />
       ))}
     </group>
   );
+}
+
+function isCanopyPart(part: string) {
+  return part.endsWith("Cards") || part === "core" || part === "leafCore";
 }
 
 // hoa khế thật nhỏ li ti mọc chùm: hạt tròn nhỏ, nhiều hạt/chùm (khối 20 mặt to cũ trông như cục đá tím)

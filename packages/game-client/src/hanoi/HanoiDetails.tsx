@@ -609,7 +609,7 @@ function NearbyStreetTrees() {
   return (
     <group name="trees" userData={{ hanoiLayer: "trees" }}>
       {getTreeGroups().map(({ kind, instances }, i) =>
-        instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} maxDistance={250} />,
+        instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} maxDistance={250} occludeCanopy />,
       )}
     </group>
   );

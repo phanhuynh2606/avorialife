@@ -79,7 +79,7 @@ function PerimeterSide({ wall }: PerimeterSideProps) {
         ))}
       </Instances>
       <Suspense fallback={null}>
-        <StreetTrees instances={trees} />
+        <StreetTrees instances={trees} occludeCanopy />
       </Suspense>
     </group>
   );
