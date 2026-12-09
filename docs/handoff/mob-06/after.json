@@ -1,0 +1,200 @@
+{
+  "active": [
+    {
+      "stats": "WebGPU · 11 FPS · 162 draws · 680,776 trianglesTrung · P95 263.8 ms · 1 stutter · DPR 1.100 · Scale 1.00",
+      "detail": "WebGPU · 11 FPS · 162 draws · 680,776 trianglesTrung · P95 263.8 ms · 1 stutter · DPR 1.100 · Scale 1.00",
+      "backend": "WebGPU",
+      "gpu": 404802488,
+      "js": 427522636,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 15 FPS · 203 draws · 1,069,849 trianglesTrung · P95 263.8 ms · 10 stutter · DPR 1.100 · Scale 1.00",
+      "detail": "WebGPU · 15 FPS · 203 draws · 1,069,849 trianglesTrung · P95 263.8 ms · 10 stutter · DPR 1.100 · Scale 1.00",
+      "backend": "WebGPU",
+      "gpu": 404992208,
+      "js": 433146932,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 27 FPS · 162 draws · 680,776 trianglesTrung · P95 194.5 ms · 12 stutter · DPR 1.100 · Scale 1.00",
+      "detail": "WebGPU · 27 FPS · 162 draws · 680,776 trianglesTrung · P95 194.5 ms · 12 stutter · DPR 1.100 · Scale 1.00",
+      "backend": "WebGPU",
+      "gpu": 405191704,
+      "js": 436809691,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 194.5 ms · 18 stutter · DPR 1.100 · Scale 1.00",
+      "detail": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 194.5 ms · 18 stutter · DPR 1.100 · Scale 1.00",
+      "backend": "WebGPU",
+      "gpu": 405191704,
+      "js": 431903369,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 9 FPS · 204 draws · 1,097,197 trianglesTrung · P95 194.4 ms · 23 stutter · DPR 0.990 · Scale 0.90",
+      "detail": "WebGPU · 9 FPS · 204 draws · 1,097,197 trianglesTrung · P95 194.4 ms · 23 stutter · DPR 0.990 · Scale 0.90",
+      "backend": "WebGPU",
+      "gpu": 404351668,
+      "js": 428888158,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 13 FPS · 168 draws · 684,414 trianglesTrung · P95 194.3 ms · 29 stutter · DPR 0.990 · Scale 0.90",
+      "detail": "WebGPU · 13 FPS · 168 draws · 684,414 trianglesTrung · P95 194.3 ms · 29 stutter · DPR 0.990 · Scale 0.90",
+      "backend": "WebGPU",
+      "gpu": 404351668,
+      "js": 425006358,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 10 FPS · 210 draws · 1,100,835 trianglesTrung · P95 180.5 ms · 41 stutter · DPR 0.990 · Scale 0.90",
+      "detail": "WebGPU · 10 FPS · 210 draws · 1,100,835 trianglesTrung · P95 180.5 ms · 41 stutter · DPR 0.990 · Scale 0.90",
+      "backend": "WebGPU",
+      "gpu": 404351668,
+      "js": 423758345,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 9 FPS · 168 draws · 684,414 trianglesTrung · P95 194.3 ms · 48 stutter · DPR 0.990 · Scale 0.90",
+      "detail": "WebGPU · 9 FPS · 168 draws · 684,414 trianglesTrung · P95 194.3 ms · 48 stutter · DPR 0.990 · Scale 0.90",
+      "backend": "WebGPU",
+      "gpu": 404351668,
+      "js": 419756469,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 11 FPS · 162 draws · 680,776 trianglesTrung · P95 180.5 ms · 53 stutter · DPR 0.880 · Scale 0.80",
+      "detail": "WebGPU · 11 FPS · 162 draws · 680,776 trianglesTrung · P95 180.5 ms · 53 stutter · DPR 0.880 · Scale 0.80",
+      "backend": "WebGPU",
+      "gpu": 403604152,
+      "js": 415989970,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 180.5 ms · 59 stutter · DPR 0.880 · Scale 0.80",
+      "detail": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 180.5 ms · 59 stutter · DPR 0.880 · Scale 0.80",
+      "backend": "WebGPU",
+      "gpu": 403604152,
+      "js": 443156585,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 10 FPS · 210 draws · 1,100,835 trianglesTrung · P95 173.6 ms · 71 stutter · DPR 0.880 · Scale 0.80",
+      "detail": "WebGPU · 10 FPS · 210 draws · 1,100,835 trianglesTrung · P95 173.6 ms · 71 stutter · DPR 0.880 · Scale 0.80",
+      "backend": "WebGPU",
+      "gpu": 403604152,
+      "js": 442364480,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 173.6 ms · 77 stutter · DPR 0.880 · Scale 0.80",
+      "detail": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 173.6 ms · 77 stutter · DPR 0.880 · Scale 0.80",
+      "backend": "WebGPU",
+      "gpu": 403604152,
+      "js": 442078563,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 12 FPS · 204 draws · 1,097,197 trianglesTrung · P95 173.6 ms · 83 stutter · DPR 0.880 · Scale 0.80",
+      "detail": "WebGPU · 12 FPS · 204 draws · 1,097,197 trianglesTrung · P95 173.6 ms · 83 stutter · DPR 0.880 · Scale 0.80",
+      "backend": "WebGPU",
+      "gpu": 402936712,
+      "js": 437517326,
+      "coarse": true
+    }
+  ],
+  "idle": [
+    {
+      "stats": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 2 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 2 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 402936712,
+      "js": 437160134,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 90.3 ms · 2 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 90.3 ms · 2 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 402936712,
+      "js": 415443717,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 90.3 ms · 3 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 90.3 ms · 3 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 402936712,
+      "js": 424028180,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 4 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 4 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 402936712,
+      "js": 432611584,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 5 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 5 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 402936712,
+      "js": 415045760,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 6 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 6 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 402936712,
+      "js": 424131484,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 6 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 6 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 402936712,
+      "js": 432708652,
+      "coarse": true
+    }
+  ],
+  "touch": [
+    {
+      "stats": "WebGPU · 15 FPS · 168 draws · 684,414 trianglesTrung · P95 173.6 ms · 1 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 15 FPS · 168 draws · 684,414 trianglesTrung · P95 173.6 ms · 1 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 402936712,
+      "js": 417267744,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 17 FPS · 210 draws · 1,100,835 trianglesTrung · P95 159.8 ms · 3 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 17 FPS · 210 draws · 1,100,835 trianglesTrung · P95 159.8 ms · 3 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 403390562,
+      "js": 429862362,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 17 FPS · 210 draws · 1,100,835 trianglesTrung · P95 159.8 ms · 3 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 17 FPS · 210 draws · 1,100,835 trianglesTrung · P95 159.8 ms · 3 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 403386558,
+      "js": 421311345,
+      "coarse": true
+    },
+    {
+      "stats": "WebGPU · 11 FPS · 0 draws · 0 trianglesTrung · P95 69.4 ms · 0 stutter · DPR 0.770 · Scale 0.70",
+      "detail": "WebGPU · 11 FPS · 0 draws · 0 trianglesTrung · P95 69.4 ms · 0 stutter · DPR 0.770 · Scale 0.70",
+      "backend": "WebGPU",
+      "gpu": 403386558,
+      "js": 428104988,
+      "coarse": true
+    }
+  ]
+}

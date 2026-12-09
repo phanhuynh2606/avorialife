@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Trên điện thoại, chế độ đồ họa Tự động hạ một mức khi game giật kéo dài. Khi bạn đứng yên, game giảm nhịp vẽ để tiết kiệm pin.",
       "Trên điện thoại, kéo cần nổi bên trái để đi hoặc chạy, vuốt bên phải để xoay góc nhìn và chụm hai ngón để thu phóng. Lên xe, game hiện nút lái.",
       "HUD điện thoại gọn hơn khi đi bộ, lái xe và làm vườn. Chạm dấu + để mở lại các nút, hoặc chạm đồng hồ tốc độ để xem thao tác xe.",
       "Điện thoại mới giống máy thật: widget giờ game, dock gọn, mở Ví & Chợ, phóng to ứng dụng và chọn điểm đến Crab ngay trong máy.",

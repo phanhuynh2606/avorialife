@@ -66,3 +66,18 @@ it("skips missed renders after a stall and resumes without counting paused time"
   expect(advance.mock.lastCall?.[0]).toBeCloseTo(0.517);
   resume();
 });
+
+it("renders at 15 FPS while idle and resumes the selected limit on the next refresh", () => {
+  const tick = display();
+  const advance = vi.fn();
+  let idle = true;
+  const stop = startGameFrameLoop(0, advance, 30, () => idle);
+  for (let frame = 1; frame <= 59; frame++) tick((frame * 1000) / 60);
+  expect(advance).toHaveBeenCalledTimes(14);
+
+  idle = false;
+  for (let frame = 60; frame < 120; frame++) tick((frame * 1000) / 60);
+  expect(advance).toHaveBeenCalledTimes(44);
+  expect(advance.mock.calls[14]?.[0]).toBeCloseTo(1);
+  stop();
+});
