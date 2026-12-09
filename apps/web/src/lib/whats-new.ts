@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Các ô chọn trong Crab, Chợ, Cài đặt và trò chơi đã đồng bộ với giao diện game và dễ chạm hơn trên điện thoại.",
       "Crab: lao xe vào tường hoặc mặt tiền nhà giờ được ghi là Va chạm trên biên nhận thay vì Phanh gấp.",
       "Crab: biên nhận giao đơn có hàng sao, lời khách, lỗi lái và bảng cước rõ ràng; bảng giao nhận ở điểm lấy/giao gọn lại, không còn thanh cuộn.",
       "Crab: khi khách đọc mã nhận hàng, chỉ cần bấm chọn đúng mã trong 3 mã (phím 1–3), không phải gõ.",

@@ -105,7 +105,7 @@ export function TicketForm<T extends string>({
       {heading && <h2>{heading}</h2>}
       <label>
         {categoryLabel}
-        <select name="category" disabled={submitting}>
+        <select className="game-select" name="category" disabled={submitting}>
           {categories.map((code) => (
             <option key={code} value={code}>
               {categoryLabels[code]}

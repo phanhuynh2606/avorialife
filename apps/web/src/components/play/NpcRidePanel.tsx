@@ -102,7 +102,7 @@ export function NpcRidePanel({
   };
   return (
     <div className="gpn-section">
-      <label>
+      <label className="gpn-row-wrap">
         Điểm đến
         <select
           value={choice}
