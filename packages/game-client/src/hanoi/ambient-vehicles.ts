@@ -1,0 +1,190 @@
+import * as THREE from "three/webgpu";
+import {
+  attribute,
+  cos,
+  mix,
+  positionLocal,
+  sin,
+  texture,
+  vec3,
+  vertexColor,
+} from "three/tsl";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { createAmbientMesh, type AmbientKind } from "./ambient-models";
+
+// The bicycle is unlit, while the other GLBs use PBR materials.
+export function isAmbientModelMesh(
+  object: THREE.Object3D,
+): object is THREE.Mesh<
+  THREE.BufferGeometry,
+  THREE.MeshStandardMaterial | THREE.MeshBasicMaterial
+> {
+  return (
+    "isMesh" in object &&
+    object.isMesh === true &&
+    "material" in object &&
+    !!object.material &&
+    !Array.isArray(object.material) &&
+    typeof object.material === "object" &&
+    "map" in object.material
+  );
+}
+
+/** Bake transforms and material regions once: one draw per model, including its rider. */
+export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
+  scene.updateMatrixWorld(true);
+  const bicycle = !!scene.getObjectByName("crank");
+  const parts: THREE.BufferGeometry[] = [];
+  let map: THREE.Texture | null = null;
+  scene.traverse((object) => {
+    if (!isAmbientModelMesh(object)) return;
+    const source = object.material;
+    if (map && source.map !== map)
+      throw new Error("NPC vehicle must use one shared texture");
+    map = source.map;
+    const geometry = object.geometry.clone();
+    // Quantized GLBs and the procedural rider need matching Float32 attributes to merge.
+    for (const name of Object.keys(geometry.attributes)) {
+      if (!["position", "normal", "uv"].includes(name))
+        geometry.deleteAttribute(name);
+    }
+    for (const name of ["position", "normal", "uv"]) {
+      const sourceAttribute = geometry.getAttribute(name);
+      const size = name === "uv" ? 2 : 3;
+      const values = new Float32Array(sourceAttribute.count * size);
+      for (let i = 0; i < sourceAttribute.count; i++)
+        for (let c = 0; c < size; c++)
+          values[i * size + c] = sourceAttribute.getComponent(i, c);
+      geometry.setAttribute(name, new THREE.BufferAttribute(values, size));
+    }
+    geometry.applyMatrix4(object.matrixWorld);
+    if (!geometry.index)
+      geometry.setIndex(
+        Array.from(
+          { length: geometry.getAttribute("position").count },
+          (_, i) => i,
+        ),
+      );
+    const vertices = geometry.getAttribute("position").count;
+    const joint = new THREE.Vector3();
+    const wheel = object.name.startsWith("wheel_");
+    if (wheel) object.getWorldPosition(joint);
+    const joints = new Float32Array(vertices * 3);
+    const surface = new Float32Array(vertices * 3);
+    const bright = source.name === "Bright" ? 1.8 : 0;
+    for (let i = 0; i < vertices; i++) {
+      joints.set(
+        [joint.y, joint.z, wheel ? 1 / (bicycle ? 0.2856 : 0.271) : 0],
+        i * 3,
+      );
+      surface.set(
+        [0, bright, "roughness" in source ? source.roughness : 0.9],
+        i * 3,
+      );
+    }
+    geometry.setAttribute("ambientJoint", new THREE.BufferAttribute(joints, 3));
+    geometry.setAttribute(
+      "ambientSurface",
+      new THREE.BufferAttribute(surface, 3),
+    );
+    geometry.setAttribute(
+      "color",
+      new THREE.BufferAttribute(new Float32Array(vertices * 3).fill(1), 3),
+    );
+    parts.push(geometry);
+  });
+  const twoWheeler = !!scene.getObjectByName("wheel_rear");
+  if (twoWheeler) {
+    const rider = createAmbientMesh(
+      "motorbike",
+      1,
+      bicycle ? "bicycle" : "ebike",
+    );
+    const geometry = rider.geometry;
+    geometry.deleteAttribute("ambientMotion");
+    // Saddle tops measured at 0.816 m / 0.845 m; the block rider's hips start at 0.81 m.
+    geometry.translate(0, bicycle ? 0 : 0.03, bicycle ? -0.05 : 0);
+    const vertices = geometry.getAttribute("position").count;
+    geometry.setAttribute(
+      "uv",
+      new THREE.BufferAttribute(new Float32Array(vertices * 2), 2),
+    );
+    const surface = new Float32Array(vertices * 3);
+    for (let i = 0; i < vertices; i++) surface.set([1, 0, 0.85], i * 3);
+    geometry.setAttribute(
+      "ambientSurface",
+      new THREE.BufferAttribute(surface, 3),
+    );
+    parts.push(geometry);
+    rider.material.dispose();
+    rider.mesh.dispose();
+  }
+  const geometry = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
+  if (!geometry || !map)
+    throw new Error(
+      `NPC vehicle has no textured geometry: ${scene.name}, parts=${parts.length}, map=${!!map}`,
+    );
+  const motion = new THREE.InstancedBufferAttribute(
+    new Float32Array(count),
+    1,
+  ).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute("ambientMotion", motion);
+  const material = new THREE.MeshStandardNodeMaterial({
+    map,
+    side: THREE.DoubleSide,
+  });
+  const surface = attribute<"vec3">("ambientSurface", "vec3");
+  const color = texture(map).rgb;
+  material.colorNode = mix(color, vertexColor().rgb, surface.x);
+  material.roughnessNode = surface.z;
+  material.emissiveNode = color.mul(surface.y);
+  const joint = attribute<"vec3">("ambientJoint", "vec3");
+  const angle = attribute<"float">("ambientMotion", "float").mul(joint.z);
+  const y = positionLocal.y.sub(joint.x);
+  const z = positionLocal.z.sub(joint.y);
+  material.positionNode = vec3(
+    positionLocal.x,
+    y
+      .mul(cos(angle))
+      .sub(z.mul(sin(angle)))
+      .add(joint.x),
+    y
+      .mul(sin(angle))
+      .add(z.mul(cos(angle)))
+      .add(joint.y),
+  );
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.name = `hanoi-ambient-${scene.name}`;
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  // White instance colors preserve the original paint, tires and glass of all seven car variants.
+  mesh.setColorAt(0, new THREE.Color("white"));
+  mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+  return { mesh, geometry, material, motion, capacity: count, textured: true };
+}
+
+export function createAmbientFleet(
+  kind: AmbientKind,
+  count: number,
+  models: (THREE.Group | undefined)[] = [],
+) {
+  return models.some((scene) => scene !== undefined)
+    ? models.map((scene) =>
+        scene
+          ? createAmbientVehicleMesh(scene, count)
+          : createAmbientMesh(kind, count),
+      )
+    : [createAmbientMesh(kind, count)];
+}
+
+export function disposeAmbientFleet(
+  fleet: ReturnType<typeof createAmbientFleet>,
+) {
+  for (const { mesh, geometry, material } of fleet) {
+    mesh.dispose();
+    geometry.dispose();
+    material.dispose();
+  }
+}

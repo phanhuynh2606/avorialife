@@ -1,0 +1,1265 @@
+{
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "pixelRatio": 1.25,
+  "hud": "WebGPU · 93 FPS · 342 draws · 1,141,588 triangles\nCao · P95 14.0 ms · 0 stutter · DPR 1.250 · Scale 1.00",
+  "gpu": {
+    "vendor": "nvidia",
+    "architecture": "ampere",
+    "description": "",
+    "device": ""
+  },
+  "backend": "WebGPU",
+  "camera": [
+    178.44,
+    5.5,
+    457.44
+  ],
+  "fps": 93.051540723589,
+  "drawCalls": 342,
+  "triangles": 1141585.441860465,
+  "ambient": [
+    {
+      "name": "hanoi-ambient-npc_lp3.glb",
+      "count": 2,
+      "triangles": 2264
+    },
+    {
+      "name": "hanoi-ambient-npc_lp4.glb",
+      "count": 3,
+      "triangles": 2461
+    },
+    {
+      "name": "hanoi-ambient-npc_lp7.glb",
+      "count": 2,
+      "triangles": 2188
+    },
+    {
+      "name": "hanoi-ambient-npc_lp8.glb",
+      "count": 3,
+      "triangles": 2254
+    },
+    {
+      "name": "hanoi-ambient-npc_lp9.glb",
+      "count": 2,
+      "triangles": 2304
+    },
+    {
+      "name": "hanoi-ambient-npc_lp10.glb",
+      "count": 1,
+      "triangles": 2365
+    },
+    {
+      "name": "hanoi-ambient-ebike.glb",
+      "count": 10,
+      "triangles": 2616
+    },
+    {
+      "name": "hanoi-ambient-npc_lp2.glb",
+      "count": 0,
+      "triangles": 1924
+    },
+    {
+      "name": "hanoi-ambient-bicycle.glb",
+      "count": 12,
+      "triangles": 1430
+    },
+    {
+      "name": "hanoi-ambient-walker",
+      "count": 32,
+      "triangles": 176
+    }
+  ],
+  "renderInfo": {
+    "calls": 11273,
+    "frameCalls": 5,
+    "drawCalls": 342,
+    "triangles": 1141588,
+    "points": 0,
+    "lines": 0,
+    "timestamp": 0
+  },
+  "frames": 1118,
+  "samples": [
+    {
+      "at": 35080.5,
+      "dt": 0.013999999999999346,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 35711.29999999888,
+      "dt": 0.0069000000000016826,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 36306.90000000037,
+      "dt": 0.013900000000003132,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 36950.29999999888,
+      "dt": 0.0070000000000014495,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 37612.699999999255,
+      "dt": 0.013999999999999346,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 38262.59999999963,
+      "dt": 0.013800000000003365,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 38901.90000000037,
+      "dt": 0.006899999999994577,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 39543.59999999963,
+      "dt": 0.014000000000002899,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 40181.199999999255,
+      "dt": 0.0069000000000016826,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 40835.5,
+      "dt": 0.006799999999998363,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 41550.09999999963,
+      "dt": 0.014000000000002899,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 42159.09999999963,
+      "dt": 0.01389999999999958,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 42796,
+      "dt": 0.0069000000000016826,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 43428.79999999888,
+      "dt": 0.02769999999999584,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 44070.40000000037,
+      "dt": 0.014000000000002899,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 44696.199999999255,
+      "dt": 0.006999999999997897,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 45325.79999999888,
+      "dt": 0.006999999999997897,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 45957.199999999255,
+      "dt": 0.006999999999997897,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 46627.79999999888,
+      "dt": 0.014000000000002899,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    },
+    {
+      "at": 47084.59999999963,
+      "dt": 0.01389999999999958,
+      "drawCalls": 342,
+      "triangles": 1141588,
+      "ambient": [
+        {
+          "name": "hanoi-ambient-npc_lp3.glb",
+          "count": 2,
+          "triangles": 2264
+        },
+        {
+          "name": "hanoi-ambient-npc_lp4.glb",
+          "count": 3,
+          "triangles": 2461
+        },
+        {
+          "name": "hanoi-ambient-npc_lp7.glb",
+          "count": 2,
+          "triangles": 2188
+        },
+        {
+          "name": "hanoi-ambient-npc_lp8.glb",
+          "count": 3,
+          "triangles": 2254
+        },
+        {
+          "name": "hanoi-ambient-npc_lp9.glb",
+          "count": 2,
+          "triangles": 2304
+        },
+        {
+          "name": "hanoi-ambient-npc_lp10.glb",
+          "count": 1,
+          "triangles": 2365
+        },
+        {
+          "name": "hanoi-ambient-ebike.glb",
+          "count": 10,
+          "triangles": 2616
+        },
+        {
+          "name": "hanoi-ambient-npc_lp2.glb",
+          "count": 0,
+          "triangles": 1924
+        },
+        {
+          "name": "hanoi-ambient-bicycle.glb",
+          "count": 12,
+          "triangles": 1430
+        },
+        {
+          "name": "hanoi-ambient-walker",
+          "count": 32,
+          "triangles": 176
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127",
+    "Calling [RenderPassEncoder (unlabeled)].Draw with an index count of 0 is unusual.",
+    "THREE.AttributeNode: Vertex attribute \"position\" not found on geometry."
+  ],
+  "vehicleRequests": [
+    "http://localhost:3002/models/vehicles/npc/npc_lp2.glb",
+    "http://localhost:3002/models/vehicles/npc/npc_lp3.glb",
+    "http://localhost:3002/models/vehicles/npc/npc_lp4.glb",
+    "http://localhost:3002/models/vehicles/npc/npc_lp7.glb",
+    "http://localhost:3002/models/vehicles/npc/npc_lp8.glb",
+    "http://localhost:3002/models/vehicles/npc/npc_lp9.glb",
+    "http://localhost:3002/models/vehicles/npc/npc_lp10.glb",
+    "http://localhost:3002/models/vehicles/npc/bicycle.glb",
+    "http://localhost:3002/models/vehicles/npc/ebike.glb"
+  ],
+  "label": "after",
+  "time": "day",
+  "quality": "Cao"
+}

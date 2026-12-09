@@ -1,18 +1,33 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import type { RidePose } from "@avoria/contracts";
+import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import type { GameBridge } from "../bridge";
 import { citySurfaceHeight } from "../city-surface";
 import { useDispose } from "../hooks/use-dispose";
-import { AMBIENT_COLORS, createAmbientMesh } from "./ambient-models";
+import { AMBIENT_COLORS } from "./ambient-models";
+import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
+import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 
 const MAX_DRIVERS = 32;
 const UPDATE_EXPIRY_MS = 1500;
 export const NPC_RIDE_SEAT = { y: 0.33, z: -0.69 };
+const WHITE = new THREE.Color("white");
+const DRIVER_MODELS = AMBIENT_VEHICLE_MODELS.motorbike.slice(1);
+const NO_MODELS: readonly string[] = [];
 
-export function NpcRideDrivers({ bridge }: { bridge: GameBridge }) {
-  const batch = useMemo(() => createAmbientMesh("motorbike", MAX_DRIVERS), []);
+interface NpcRideDriversProps {
+  bridge: GameBridge;
+}
+
+export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
+  const [requested, setRequested] = useState(false);
+  const models = useAmbientVehicleModels(requested ? DRIVER_MODELS : NO_MODELS);
+  const batch = useMemo(
+    () => createAmbientFleet("motorbike", MAX_DRIVERS, models)[0]!,
+    [models],
+  );
   const data = useMemo(
     () => ({
       drivers: new Map<
@@ -23,11 +38,7 @@ export function NpcRideDrivers({ bridge }: { bridge: GameBridge }) {
     }),
     [],
   );
-  useDispose(batch, ({ mesh, material, geometry }) => {
-    mesh.dispose();
-    material.dispose();
-    geometry.dispose();
-  });
+  useDispose(batch, (batch) => disposeAmbientFleet([batch]));
   useEffect(
     () =>
       bridge.onCommand((command) => {
@@ -37,6 +48,7 @@ export function NpcRideDrivers({ bridge }: { bridge: GameBridge }) {
           data.drivers.delete(id);
           return;
         }
+        setRequested(true);
         const driver = data.drivers.get(id);
         const at = performance.now();
         if (driver) Object.assign(driver, { target: pose, at });
@@ -59,7 +71,7 @@ export function NpcRideDrivers({ bridge }: { bridge: GameBridge }) {
         data.drivers.delete(id);
         continue;
       }
-      if (count >= batch.capacity) continue;
+      if (count >= MAX_DRIVERS) continue;
       const { pose, target } = driver;
       const x = THREE.MathUtils.damp(pose.x, target.x, 20, dt);
       const y = THREE.MathUtils.damp(pose.y, target.y, 20, dt);
@@ -74,7 +86,7 @@ export function NpcRideDrivers({ bridge }: { bridge: GameBridge }) {
       model.rotation.y = pose.yaw;
       model.updateMatrix();
       batch.mesh.setMatrixAt(count, model.matrix);
-      batch.mesh.setColorAt(count, AMBIENT_COLORS[3]!);
+      batch.mesh.setColorAt(count, batch.textured ? WHITE : AMBIENT_COLORS[3]!);
       batch.motion.setX(count, driver.meters);
       count++;
     }
@@ -85,5 +97,5 @@ export function NpcRideDrivers({ bridge }: { bridge: GameBridge }) {
       batch.motion.needsUpdate = true;
     }
   });
-  return <primitive object={batch.mesh} />;
+  return <primitive object={batch.mesh} dispose={null} />;
 }
