@@ -1,6 +1,13 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.10",
+    date: "10/12/2026",
+    items: [
+      "Tên phố trên bản đồ dễ đọc hơn: các đoạn đường liền nhau dùng chung nhãn và đường lớn được ưu tiên hiển thị.",
+    ],
+  },
+  {
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
