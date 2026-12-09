@@ -22,11 +22,13 @@ import { BellIcon, CloseIcon, FlagIcon, PlusIcon } from "./svgIcons";
 import { loadSettings, playbackSettings, saveSettings, type PlayerSettings } from "../lib/settings";
 import { MobileWalkControls } from "./play/MobileWalkControls";
 import { LATEST_NEWS } from "../lib/whats-new";
+import { useCompactHud } from "../hooks/use-compact-hud";
 import { GameSettings } from "./settings/GameSettings";
 import mapHud from "./city-map-hud.module.css";
 
 // Câu chào gửi 1 chạm vào chat khu vực (người chơi mobile ngại gõ)
 const QUICK_PHRASES = ["Xin chào", "Cảm ơn", "Xin lỗi", "Haha"];
+const LOW_ENERGY = 20;
 
 export type Profile = {
   id?: string;
@@ -112,6 +114,7 @@ function RoundBtn({
     <button
       type="button"
       className={`hb${big ? " big" : ""}${guide === icon ? " guide" : ""}`}
+      data-hud-phone={icon === "phone" ? "" : undefined}
       onClick={() => { if (guide === icon) onGuided?.(); onClick(); }}
       aria-label={badgeDot ? `${label}, có thông báo mới` : label}
     >
@@ -234,7 +237,12 @@ export function Hud({
   }, [bridge, outdoorX, outdoorY]);
   const [tip, setTip] = useState(0);
   const [tipOn, setTipOn] = useState(true);
-  const [chatOpen, setChatOpen] = useState(true);
+  const compact = useCompactHud();
+  const [hudExpanded, setHudExpanded] = useState(false);
+  const [riding, setRiding] = useState(false);
+  const [chatExpanded, setChatExpanded] = useState<boolean>();
+  const outdoorRiding = !!outdoorPosition && riding;
+  const chatOpen = (chatExpanded ?? !compact) && !(compact && outdoorRiding);
   const [seenChatId, setSeenChatId] = useState<string>();
   const incomingChatId = chat?.active ? chat.incomingId : undefined;
   const showChatDot = prefs.chatDot && !chatOpen && !!incomingChatId && incomingChatId !== seenChatId;
@@ -245,7 +253,7 @@ export function Hud({
   const [emoteOpen, setEmoteOpen] = useState(false);
   const chatRef = useRef<HTMLElement | null>(null);
   const chatListRef = useRef<HTMLDivElement | null>(null);
-  const lowEnergy = profile.energy < 20;
+  const lowEnergy = profile.energy < LOW_ENERGY;
   const xpPct = Math.min(
     100,
     (Number(profile.currentXp) / Math.max(1, profile.xpToNextLevel)) * 100,
@@ -274,6 +282,7 @@ export function Hud({
         if (ev.type === "ready")
           setRenderer(ev.gpu ? `${ev.backend} · ${ev.gpu}` : ev.backend);
         if (ev.type === "fps") setFps(ev.fps);
+        if (ev.type === "cityMove") setRiding(!!ev.riding);
         if (ev.type === "walkViewChanged") setPref({ walkView: ev.walkView });
       }),
     [bridge, setPref],
@@ -309,7 +318,9 @@ export function Hud({
 
   return (
     <div
-      className={outdoorPosition ? "hd2-outdoors" : undefined}
+      className={outdoorPosition ? "hd2 hd2-outdoors" : "hd2"}
+      data-hud-expanded={hudExpanded && !outdoorRiding ? "" : undefined}
+      data-hud-riding={outdoorRiding ? "" : undefined}
       style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
     >
       {!settings && <MobileWalkControls bridge={bridge} prefs={prefs} outdoors={!!outdoorPosition} />}
@@ -320,6 +331,13 @@ export function Hud({
       )}
       {/* Trái trên: hàng tài nguyên, dưới là avatar + cấp + XP + địa điểm */}
       <section className="hd2-left">
+        <div className="hd2-mobile-profile">
+          <b className="num">Cấp {profile.level}</b>
+          <label>
+            <span>Thể lực <b className="num">{profile.energy}/{profile.maxEnergy}</b></span>
+            <meter min={0} max={profile.maxEnergy} value={profile.energy} low={LOW_ENERGY} />
+          </label>
+        </div>
         <div className="hd2-res">
           <span className="pill" data-tip="Xu: tiền mua hạt, đồ. Bấm + để bán nông sản lấy Xu">
             <i className="ic coin">
@@ -450,6 +468,27 @@ export function Hud({
         {/* Thẻ thi bằng, gọi xe portal vào đây để xếp theo cột trái, không đè avatar hay nhiệm vụ. */}
         <div id="city-status" />
       </section>
+
+      <div className="hd2-mobile-tools">
+        <span className="hd2-mobile-xu"><Icon.coin /> <b className="num">{fmt(Number(profile.gold))}</b> Xu</span>
+        <div className="hd2-mobile-buttons">
+          {chat?.active && (
+            <button type="button" aria-expanded={chatOpen} aria-label={chatOpen ? "Thu gọn chat khu vực" : "Mở chat khu vực"} onClick={() => setChatExpanded(!chatOpen)}>
+              <Icon.chat />
+              {showChatDot && <span className={mapHud.chatDot} role="status" aria-label="Có tin nhắn mới" />}
+            </button>
+          )}
+          <button type="button" className={!hudExpanded && guide && guide !== "phone" ? "hb guide" : undefined} aria-expanded={hudExpanded} aria-label={hudExpanded ? "Thu gọn HUD" : "Mở thêm HUD"} onClick={() => setHudExpanded(!hudExpanded)}>
+            {hudExpanded ? <CloseIcon /> : <PlusIcon />}
+          </button>
+          {onPhone && (
+            <button type="button" className={guide === "phone" ? "hb guide" : undefined} aria-label={phoneBadge ? "Điện thoại, có thông báo mới" : "Điện thoại"} onClick={() => { if (guide === "phone") onGuided?.(); onPhone(); }}>
+              <Icon.phone />
+              {phoneBadge && <b className="hb-badge hb-badge-dot" aria-hidden />}
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* Trên giữa: dải mẹo */}
       {tipOn && (
@@ -631,7 +670,7 @@ export function Hud({
               className="hd2-chat-tgl"
               aria-expanded={chatOpen}
               aria-label={chatOpen ? "Thu gọn chat" : "Mở chat"}
-              onClick={() => setChatOpen((v) => !v)}
+              onClick={() => setChatExpanded(!chatOpen)}
             >
               {chatOpen ? "▾" : "▴"}
             </button>

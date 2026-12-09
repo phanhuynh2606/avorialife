@@ -15,186 +15,389 @@
 }
 
 @media (width > 700px) and (height > 600px) {
-  /* Cụm camera nằm ngay bên trái cột nút phải trên desktop. */
   .hd2-outdoors ~ .cm-hud {
     --cm-right: calc(var(--safe-right) + 108px);
   }
 }
 
-@media (width <= 700px) {
-  :root {
-    --hud-map-width: 172px;
-    --hud-utility-row: 52px;
-    --hud-dock-space: 136px;
+.hd2-mobile-profile,
+.hd2-mobile-tools,
+.vhud-mobile-speed,
+.cm-mini-mobile-open {
+  display: none;
+}
+
+@media (width <= 700px), (pointer: coarse) {
+  main:has(> .hd2) {
+    --mobile-map-size: 80px;
+    --mobile-map-top: 40px;
+    --mobile-rail-width: 148px;
   }
-  /* Chừa hàng trên cùng cho thời tiết và cụm hệ thống, giữ bản đồ sát mép phải. */
-  .hd2-outdoors .hd2-left {
-    margin-top: var(--hud-utility-row);
-    right: calc(var(--safe-right) + var(--hud-map-width) + 8px);
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+
+  .hd2 .hd2-left {
+    inset: var(--safe-top) auto auto var(--safe-left);
+    width: min(
+      230px,
+      calc(100vw - var(--safe-left) - var(--safe-right) - 116px)
+    );
+    gap: 4px;
     pointer-events: none;
   }
-  .hd2-outdoors .hd2-res {
-    gap: 4px;
-    align-items: center;
-  }
-  .hd2-outdoors .hd2-res .pill {
-    height: 28px;
-  }
-  .hd2-outdoors .hd2-res .pill:has(.plus) {
-    height: 46px;
-    padding-right: 1px;
-  }
-  .hd2-outdoors .hd2-res .plus {
-    width: 44px;
-    height: 44px;
-  }
-  .hd2-outdoors .hd2-ava {
-    flex: none;
-    width: 48px;
-    height: 48px;
-  }
-  .hd2-outdoors .hd2-meta {
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .hd2-outdoors .hd2-xp {
-    max-width: 100%;
-  }
-  .hd2-outdoors .hd2-loc {
-    min-width: 0;
-  }
-  .hd2-outdoors .hd2-loc .hud-img,
-  .hd2-outdoors .hd2-meta [role="status"] .hud-img {
-    display: none;
-  }
-  .hd2-outdoors .hd2-meta [role="status"] > span {
-    max-width: 100%;
+
+  .hd2-mobile-profile,
+  .hd2-mobile-xu,
+  .hd2-mobile-buttons > button,
+  .vhud-mobile-speed {
+    border: 1px solid rgba(255, 230, 180, 0.24);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.82);
+    color: #fff6e5;
   }
 
-  .hd2-outdoors .hd2-rcol {
+  .hd2-mobile-profile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .hd2-mobile-profile > b {
+    color: #ffdc82;
+  }
+  .hd2-mobile-profile label {
     display: grid;
-    align-content: end;
-    grid-template-columns: repeat(2, 60px);
-    gap: 6px;
+    gap: 1px;
+    min-width: 0;
   }
-  .hd2-outdoors .hd2-right,
-  .hd2-outdoors .hd2-col {
-    display: contents;
+  .hd2-mobile-profile meter {
+    width: 100%;
+    height: 8px;
   }
-  .hd2-outdoors .hd2-sys .sq {
-    width: 44px;
-    height: 44px;
-  }
-  .hd2-outdoors .hd2-right > .hd2-sys {
+
+  .hd2-mobile-tools {
     position: fixed;
+    z-index: 29;
     top: var(--safe-top);
     right: var(--safe-right);
+    display: grid;
+    justify-items: end;
+    gap: 6px;
   }
-  .hd2-outdoors .hd-weather {
-    position: fixed;
-    top: var(--safe-top);
-    left: var(--safe-left);
-    max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 156px);
+
+  .hd2-mobile-xu {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 12px;
   }
-  .hd2-outdoors .hd-weather > summary {
+
+  .hd2-mobile-xu img {
+    width: 19px;
+    height: 19px;
+  }
+  .hd2-mobile-buttons {
+    display: flex;
+    gap: 4px;
+  }
+  .hd2-mobile-buttons > button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .hd2-mobile-buttons :is(img, svg) {
+    width: 24px;
+    height: 24px;
+  }
+  .hd2-mobile-buttons [role="status"] {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+
+  .hd2:not([data-hud-expanded]):has(~ .cm-hud) .hd2-mobile-buttons {
+    margin-top: var(--mobile-map-size);
+  }
+
+  .hd2:not([data-hud-expanded]) :is(.hd2-res, .hd2-rcol, .hd2-tip, .hd2-fps),
+  .hd2[data-hud-expanded]
+    :is(.hd2-mobile-profile, .hd2-mobile-xu, [data-hud-phone]),
+  .hd2 .hd2-chat.collapsed,
+  .hd2[data-hud-riding]
+    :is(.hd2-mobile-profile, .hd2-mobile-tools, .story-pin, .hd2-chat),
+  .hd2:not([data-hud-expanded]) .hd2-me:not(:has([data-shipper-leg])),
+  .hd2:not([data-hud-expanded])
+    .hd2-me:has([data-shipper-leg])
+    :is(.hd2-ava, .hd2-xp, .hd2-loc-row, [aria-label="Đường đang đi"]),
+  .hd2:not([data-hud-expanded]) ~ .bb {
+    display: none;
+  }
+
+  .hd2:not([data-hud-expanded])
+    .hd2-me:has([data-shipper-leg])
+    :is(.hd2-meta, .hd2-meta > div:has(#shipper-leg)),
+  .hd2:not([data-hud-expanded]) .hd2-me:has([data-shipper-leg]) {
+    display: contents;
+  }
+
+  .hd2:not([data-hud-expanded]) .story-pin {
     min-height: 44px;
-    height: auto;
-    line-height: 1.15;
+    width: fit-content;
+    margin: 0;
   }
-  .hd2-outdoors .hd-weather-popup {
-    left: 0;
-    right: auto;
+
+  .hd2:not([data-hud-expanded]) .story-pin-txt > small {
+    display: none;
   }
-  .hd2-outdoors .hd2-camera-action {
-    position: static;
+
+  /* Kê thẻ chặng cạnh tốc độ để dành đáy màn hình cho nút lái. */
+  .hd2[data-hud-riding] #shipper-leg {
+    margin-left: 86px;
+  }
+  .hd2[data-hud-riding] .hd2-left {
+    width: min(
+      320px,
+      calc(
+        100vw - var(--safe-left) - var(--safe-right) - var(--mobile-map-size) -
+          12px
+      )
+    );
+  }
+
+  .hd2[data-hud-riding] #city-status:not(:empty) {
+    margin-top: 48px;
+  }
+
+  .hd2[data-hud-expanded] .hd2-rcol {
+    z-index: 28;
+    justify-content: flex-start;
+    width: var(--mobile-rail-width);
+    margin-top: 50px;
+    padding: 5px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+    border: 2px solid #5a4528;
+    border-radius: 12px;
+    background: #2c2416;
+  }
+
+  .hd2[data-hud-expanded] .hd2-right,
+  .hd2[data-hud-expanded] .hd2-col {
+    width: 100%;
+  }
+
+  .hd2[data-hud-expanded] .hd2-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
+    gap: 6px;
+  }
+
+  .hd2[data-hud-expanded] .hd2-sys {
+    flex-wrap: wrap;
     justify-content: center;
   }
-  .hd2-outdoors .hb-ic,
-  .hd2-outdoors .hb.big .hb-ic {
+  .hd2[data-hud-expanded] .hd2-sys .sq {
     width: 44px;
     height: 44px;
   }
-  .hd2-outdoors .hb small {
-    font-size: 11px;
+  .hd2[data-hud-expanded] .hd2-camera-action {
+    position: static;
+    grid-column: 1 / -1;
   }
-  .hd2-outdoors .hd2-chat {
+  .hd2[data-hud-expanded] .hd2-tip {
+    display: flex;
+  }
+
+  .hd2 .hd2-chat {
+    z-index: 31;
+    width: min(300px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    max-height: min(
+      240px,
+      calc(100dvh - var(--safe-top) - var(--safe-bottom) - 56px)
+    );
     display: flex;
     flex-direction: column;
-    max-width: calc(
-      100vw - var(--safe-left) - var(--safe-right) - var(--hud-dock-space)
-    );
-    max-height: 148px;
-    overflow: auto;
+    overflow-y: auto;
   }
-  .hd2-outdoors .hd2-chat-head .line {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .hd2-outdoors .hd2-chat-list {
+  .hd2 .hd2-chat-list {
     min-height: 0;
   }
-  .hd2-outdoors :is(.hd2-chat-head, .hd2-chat-form, .hd2-chat-err) {
+  .hd2 :is(.hd2-chat-head, .hd2-chat-form, .hd2-chat-err) {
     flex: none;
   }
-  .hd2-outdoors :is(.hd2-chat-tgl, .hd2-chat-send, .story-pin) {
+  .hd2 :is(.hd2-chat-tgl, .hd2-chat-send) {
     min-width: 44px;
     min-height: 44px;
   }
 
-  .hd2-outdoors ~ .cm-hud {
-    --cm-top: calc(var(--safe-top) + var(--hud-utility-row));
+  .hd2 ~ .cm-hud {
+    --cm-top: calc(var(--safe-top) + var(--mobile-map-top));
     --cm-right: var(--safe-right);
-    width: var(--hud-map-width);
+    width: var(--mobile-map-size);
+    pointer-events: none;
   }
-  .hd2-outdoors ~ .cm-hud :is(.cm-mini-head, .cm-mini-foot) {
-    gap: 4px;
-    padding: 4px;
+  .hd2 ~ .cm-hud > * {
+    pointer-events: auto;
   }
-  .hd2-outdoors ~ .cm-hud .cm-mini-dot {
+
+  .hd2:not([data-hud-expanded])
+    ~ .cm-hud
+    :is(.cm-mini-head, .cm-mini-foot, .cm-hud-acts, .cm-route-card),
+  .hd2[data-hud-riding]
+    ~ .cm-hud
+    :is(.cm-mini-head, .cm-mini-foot, .cm-hud-acts, .cm-route-card),
+  .hd2 ~ .cm-hud .cm-mini-collapse,
+  main:has(> .hd2[data-hud-riding]):not(
+      :has(> .vhud-wrap[data-vehicle-details])
+    )
+    .cm-hud
+    > [data-shipper-hud] {
     display: none;
   }
-  .hd2-outdoors ~ .cm-hud .cm-mini-ic {
-    flex: none;
+
+  .hd2 ~ .cm-hud .cm-mini-card {
+    position: relative;
+    border-radius: 50%;
   }
-  .hd2-outdoors ~ .cm-hud .cm-mini {
-    height: 92px;
+  .hd2 ~ .cm-hud .cm-mini {
+    height: auto;
+    aspect-ratio: 1;
   }
-  .hd2-outdoors ~ .cm-hud .cm-hud-acts {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .hd2 ~ .cm-hud .cm-mini-mobile-open {
+    position: absolute;
+    inset: 0;
+    display: block;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
   }
-  .hd2-outdoors ~ .cm-hud .city-nav-btn {
-    justify-content: center;
-    padding-inline: 4px;
+  .hd2 ~ .cm-hud .cm-mini-mobile-open:focus-visible {
+    outline-offset: -4px;
   }
-  .hd2-outdoors ~ .cm-hud .city-nav-btn :is(.hud-img, svg) {
-    flex: none;
+
+  .hd2[data-hud-riding] ~ .cm-hud {
+    --cm-top: var(--safe-top);
   }
-  .hd2-outdoors
+  .hd2[data-hud-expanded] ~ .cm-hud {
+    --cm-top: calc(var(--safe-top) + 50px);
+    --cm-right: calc(var(--safe-right) + var(--mobile-rail-width) + 6px);
+    width: min(168px, calc(100vw - var(--safe-left) - var(--cm-right) - 8px));
+    max-height: calc(100dvh - var(--cm-top) - var(--safe-bottom));
+    overflow-y: auto;
+  }
+  .hd2[data-hud-expanded] ~ .cm-hud .cm-mini-card {
+    border-radius: 12px;
+  }
+  .hd2[data-hud-expanded] ~ .cm-hud .cm-mini {
+    height: 72px;
+    aspect-ratio: auto;
+  }
+  .hd2[data-hud-expanded] ~ .cm-hud .cm-mini-mobile-open {
+    display: none;
+  }
+
+  .hd2
     ~ .cm-hud
-    :is(
-      .cm-mini-ic,
-      .cm-mini-mode,
-      .cm-mini-foot button,
-      .city-nav-btn,
-      .cm-route-x
-    ) {
+    :is(.cm-mini-ic, .cm-mini-foot button, .city-nav-btn, .cm-route-x) {
     min-width: 44px;
     min-height: 44px;
+  }
+  .hd2 ~ .cm-hud > [data-shipper-hud] {
+    position: fixed;
+    inset: calc(var(--safe-top) + 180px) var(--safe-right) auto auto;
+    width: min(250px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 180px);
+    overflow-y: auto;
+  }
+  .hd2[data-hud-riding] ~ .cm-hud > [data-shipper-hud] {
+    top: calc(var(--safe-top) + var(--mobile-map-size) + 8px);
+    max-height: min(
+      235px,
+      calc(
+        100dvh - var(--safe-top) - var(--safe-bottom) - var(--mobile-map-size) -
+          8px
+      )
+    );
+  }
+
+  .vhud-wrap:has(+ .hd2) {
+    inset: var(--safe-top) auto auto var(--safe-left);
+    z-index: 28;
+    width: min(256px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    transform: none;
+    align-items: flex-start;
+  }
+  .vhud-wrap:has(+ .hd2[data-hud-riding]) .vhud-mobile-speed {
+    display: block;
+    min-width: 78px;
+    min-height: 44px;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .vhud-mobile-speed b {
+    font-size: 18px;
+  }
+  .vhud-wrap:has(+ .hd2[data-hud-expanded]) {
+    top: auto;
+    bottom: var(--safe-bottom);
+  }
+  .vhud-wrap:has(+ .hd2):not([data-vehicle-details]):not(
+      :has(+ .hd2[data-hud-expanded])
+    )
+    > :not(.vhud-mobile-speed) {
+    display: none;
+  }
+  .vhud-wrap:has(+ .hd2) .vhud-dock {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .vhud-wrap:has(+ .hd2) .vhud-btn {
+    min-height: 44px;
+  }
+  .vhud-wrap:has(+ .hd2[data-hud-riding]) .vhud-dock {
+    margin-top: 12px;
+  }
+  .vhud-wrap:has(+ .hd2) .vhud-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .hd2 ~ .bb {
+    bottom: calc(var(--safe-bottom) + 8px);
+  }
+  .hd2 ~ .bb .bb-list {
+    max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 72px);
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 86px);
+    overflow-y: auto;
+  }
+
+  .play-toast {
+    max-width: min(420px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    animation-delay: 0s, 2.7s;
   }
 }
 
 @media (width <= 700px) and (orientation: portrait) {
-  /* Khung thoại tân thủ chừa cột nút bên phải (2 × 60px), để nút Điện thoại vẫn bấm được. */
+  /* Chừa lối mở Điện thoại khi hướng dẫn tân thủ đang hiện. */
   .tut-wrap {
-    left: max(8px, env(safe-area-inset-left));
+    left: var(--safe-left);
     right: calc(var(--safe-right) + 136px);
     width: auto;
     transform: none;
-    /* tut-in dịch -50% theo kiểu căn giữa, sẽ làm khung giật sang trái khi đã neo hai mép. */
     animation: none;
   }
   .tut-npc {
@@ -202,172 +405,39 @@
     height: 76px;
     margin: -18px 0 -4px -4px;
   }
-  /* Chừa vùng nút tính năng bên dưới bản đồ khi Crab hiện thẻ dài. */
-  .hd2-outdoors ~ .cm-hud:has(> [data-shipper-hud]) {
-    max-height: max(144px, calc(100dvh - var(--cm-top) - var(--safe-bottom) - 332px));
-    overflow-y: auto;
-    overscroll-behavior: contain;
+}
+
+@media ((width <= 700px) or (pointer: coarse)) and (orientation: portrait) {
+  .hd2[data-hud-expanded] ~ .cm-hud {
+    --cm-top: calc(var(--safe-top) + 205px);
   }
-  .hd2-outdoors ~ .cm-hud:has(> [data-shipper-hud]) > .cm-route-card {
-    order: 1;
+  .hd2[data-hud-riding] ~ .cm-hud > [data-shipper-hud] {
+    top: calc(var(--safe-top) + 190px);
   }
 }
 
-@media (width <= 700px) and (orientation: landscape) {
-  :root {
-    --hud-dock-space: 296px;
+@media ((width <= 700px) or (pointer: coarse)) and (orientation: landscape) {
+  main:has(> .hd2) {
+    --mobile-map-size: 64px;
+    --mobile-map-top: 0px;
   }
-  .hd2-outdoors .hd2-rcol {
-    grid-template-columns: repeat(5, 54px);
-    column-gap: 4px;
-  }
-  .hd2-outdoors .hb small {
-    font-size: 10px;
-  }
-  .hd2-outdoors .hd2-right > .hd2-sys {
-    right: calc(var(--safe-right) + var(--hud-map-width) + 8px);
-  }
-  .hd2-outdoors .hd-weather {
-    max-width: calc(
-      100vw - var(--safe-left) - var(--safe-right) - var(--hud-map-width) -
-        164px
-    );
-  }
-  .hd2-outdoors .hd2-left {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    right: calc(var(--safe-right) + var(--hud-dock-space) + 50px);
-  }
-  .hd2-outdoors .hd2-res {
-    grid-column: 1 / -1;
-  }
-  .hd2-outdoors .hd2-res .pill b {
-    font-size: 12px;
-  }
-  .hd2-outdoors .story-pin {
-    margin: 0;
-  }
-  .hd2-outdoors ~ .cm-hud {
-    --cm-top: var(--safe-top);
-    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 142px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
-  }
-  .hd2-outdoors ~ .cm-hud .cm-mini-title b {
-    font-size: 10px;
-  }
-  .hd2-outdoors ~ .cm-hud .cm-mini {
-    height: 44px;
-  }
-  .hd2-outdoors ~ .cm-hud .cm-mini-mode {
-    bottom: 0;
-  }
-  .hd2-outdoors ~ .cm-hud .cm-route-card {
-    padding: 3px 5px;
-    gap: 4px;
-  }
-}
-
-/* Màn ngang: chat và cụm lái chia hàng dưới để chừa vùng nhìn ở trên. */
-@media (width <= 700px) and (orientation: landscape) and (pointer: coarse) {
-  .hd2-outdoors {
-    --hud-chat-lane: clamp(
-      112px,
-      calc(
-        100vw - var(--safe-left) - var(--safe-right) - var(--hud-dock-space) -
-          198px
-      ),
-      154px
-    );
-  }
-  .hd2-outdoors .hd2-chat {
-    width: var(--hud-chat-lane);
-    max-height: 130px;
-  }
-  .hd2-outdoors .hd2-chat-head {
-    gap: 4px;
-  }
-  .hd2-outdoors .hd2-chat-head .line {
-    font-size: 11px;
-    line-height: 1.1;
-    padding: 0;
-  }
-  .hd2-outdoors .hd2-chat-head .line .hud-img {
-    display: none;
-  }
-  .hd2-outdoors .hd2-chat.collapsed {
-    width: auto;
-    max-width: var(--hud-chat-lane);
-  }
-}
-
-/* Đồng hồ xe nằm ngoài vùng chạm của bàn đạp và cột tính năng. */
-@media (width <= 700px) and (pointer: coarse) {
-  .vhud-wrap:has(+ .hd2-outdoors) {
-    bottom: calc(var(--safe-bottom) + var(--chat-h, 78px) + 138px);
-    width: calc(
-      100vw - var(--safe-left) - var(--safe-right) - var(--hud-map-width) - 8px
-    );
-  }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-dock {
-    width: 100%;
-  }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-thumb {
-    display: none;
-  }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-info {
-    width: 100%;
-    min-width: 0;
-  }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-name {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-energy:has(.vhud-station) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .hd2-mobile-tools {
+    grid-auto-flow: column;
     align-items: center;
   }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-station {
-    grid-area: 1 / 2 / 3;
-    padding-inline: 4px;
+  .hd2:not([data-hud-expanded]):has(~ .cm-hud) .hd2-mobile-tools {
+    right: calc(var(--safe-right) + var(--mobile-map-size) + 6px);
   }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-acts {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
-    gap: 4px;
+  .hd2:not([data-hud-expanded]):has(~ .cm-hud) .hd2-mobile-buttons {
+    margin-top: 0;
   }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-btn {
-    padding-inline: 4px;
-    white-space: normal;
-    justify-content: center;
-    font-size: 11px;
+
+  /* Khung ô đất phải cuộn được để nút Thu hoạch luôn nằm trong vùng chạm. */
+  .gp {
+    max-height: calc(100dvh - max(24px, var(--safe-top)) - var(--safe-bottom));
+    overflow-y: auto;
   }
-  .vhud-wrap:has(+ .hd2-outdoors)
-    :is(.vhud-btn, .vhud-station, .vhud-energy .btn) {
-    min-height: 44px;
-    min-width: 44px;
-  }
-}
-@media (width <= 700px) and (orientation: landscape) and (pointer: coarse) {
-  .vhud-wrap:has(+ .hd2-outdoors) {
-    inset: calc(var(--safe-top) + var(--hud-utility-row))
-      calc(var(--safe-right) + var(--hud-map-width) + 8px) auto auto;
-    width: 164px;
-  }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-caller {
-    position: absolute;
-    top: 0;
-    right: 0;
-  }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-dock {
-    gap: 4px;
-    padding: 4px;
-  }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-top {
-    gap: 2px 4px;
-  }
-  .vhud-wrap:has(+ .hd2-outdoors) .vhud-speed b {
-    font-size: 16px;
+  .gp .gp-ribbon {
+    top: 2px;
   }
 }
