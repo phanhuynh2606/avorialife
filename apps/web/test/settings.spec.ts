@@ -8,6 +8,14 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("keeps a configured radio channel and repairs removed or invalid saved channels", () => {
+  const storage = { getItem: vi.fn(() => '{"radioChannel":"pho-dem"}') };
+  vi.stubGlobal("localStorage", storage);
+  expect(loadSettings().radioChannel).toBe("pho-dem");
+  storage.getItem.mockReturnValue('{"radioChannel":"removed"}');
+  expect(loadSettings().radioChannel).toBeNull();
+});
+
 it("migrates old FPS settings and repairs stored quality and FOV", () => {
   const storage = { getItem: vi.fn(() => '{"limitFps":true,"quality":"Cao"}') };
   vi.stubGlobal("localStorage", storage);

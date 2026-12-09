@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { GAME_DAY_OFFSET_MS } from "./game-day";
 import { hanoiSurfaceAt, isOnHanoiLakeDeck } from "./hanoi-layout";
 import { HANOI_MAP } from "./hanoi-map";
@@ -5,6 +6,7 @@ import type { Point } from "./hanoi-walk";
 import { fromHanoiWorld } from "./hanoi-world";
 
 export const AUDIO_CONFIG = {
+  radioFadeSeconds: 1,
   morningHour: 5,
   afternoonHour: 11,
   nightHour: 18,
@@ -18,6 +20,43 @@ export const AUDIO_CONFIG = {
   /** Còn bấy nhiêu giây trước hạn đơn Shipper thì kêu báo gấp. */
   shipperWarnSeconds: 10,
 } as const;
+
+export const RadioChannelSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  tracks: z
+    .array(z.string().regex(/^\/mp3\/radio\/[a-z0-9-]+\.mp3$/))
+    .min(2)
+    .max(3),
+});
+
+export const RADIO_CHANNELS = z
+  .array(RadioChannelSchema)
+  .min(2)
+  .max(3)
+  .parse([
+    {
+      id: "sang-ha-noi",
+      name: "Sáng Hà Nội",
+      tracks: [
+        "/mp3/radio/vietnam-bamboo-flute.mp3",
+        "/mp3/radio/acoustic-guitar.mp3",
+      ],
+    },
+    {
+      id: "pho-dem",
+      name: "Phố Đêm",
+      tracks: ["/mp3/radio/calm-piano.mp3", "/mp3/radio/rainy-day-lofi.mp3"],
+    },
+  ]);
+
+export function nextRadioChannel(current: string | null) {
+  return (
+    RADIO_CHANNELS[
+      RADIO_CHANNELS.findIndex((channel) => channel.id === current) + 1
+    ]?.id ?? null
+  );
+}
 
 // Pha tiếp đất của hai chân đo trên clip walk/run trong anims.glb.
 const FOOTSTEP_PHASES = {

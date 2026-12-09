@@ -348,7 +348,7 @@
   .vhud-wrap:has(+ .hd2):not([data-vehicle-details]):not(
       :has(+ .hd2[data-hud-expanded])
     )
-    > :not(.vhud-mobile-speed) {
+    > :not(.vhud-mobile-speed):not([data-vehicle-radio]) {
     display: none;
   }
   .vhud-wrap:has(+ .hd2) .vhud-dock {

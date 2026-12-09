@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { setAmbience, setMusic } from "@avoria/game-client/audio";
+import { setAmbience, setMusic, setRadioAvailable } from "@avoria/game-client/audio";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import {
   getAudioGameHour,
@@ -25,6 +25,7 @@ export function useBackgroundAudio(
 
   useEffect(() => {
     const update = () => {
+      setRadioAvailable(place === "city");
       const audio = selectBackgroundAudio(
         getAudioGameHour(Date.now()),
         raining,
@@ -69,6 +70,7 @@ export function useBackgroundAudio(
   useEffect(
     () => () => {
       setMusic(null);
+      setRadioAvailable(false);
       setAmbience([]);
     },
     [],

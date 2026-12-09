@@ -20,6 +20,7 @@ import { api, idempotentApi, ApiError } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { GiWalk, VehIcon } from "./icons";
+import { VehicleRadio } from "./play/VehicleRadio";
 
 export interface VehicleState {
   active: VehicleCode | null;
@@ -339,6 +340,7 @@ export function VehicleGauge({
   const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
   return (
     <div className="vhud-wrap" data-vehicle-details={mobileDetails ? "" : undefined}>
+      <VehicleRadio riding={riding} onToast={onToast} />
       {riding && (
         <button type="button" className="vhud-mobile-speed" aria-expanded={mobileDetails} aria-label={`${Math.abs(kmh)} km/h, chi tiết xe`} onClick={() => setMobileDetails(!mobileDetails)}>
           <b className="num">{Math.abs(kmh)}</b> km/h

@@ -335,7 +335,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 **Game client**: `useDispose` (bắt buộc cho geometry/material tự tạo), `usePlayerPos`, `useClipPlayback`, `buildToolGroup` (`tools.tsx`), `createGameBridge`.
 
 - `game-client/src/audio/sfx.ts` cấp WebAudio dùng chung cho cảnh 3D và web qua `@avoria/game-client/audio`. `apps/web/src/components/settings/AudioSettings.tsx` chỉnh âm lượng ba bus.
-- `game-client/src/audio/output.ts` quản lý AudioContext và các bus. `samples.ts` phát hiệu ứng MP3, `background.ts` chuyển nhạc và tiếng nền bằng fade. `apps/web/src/hooks/use-background-audio.ts` chọn âm thanh cho `/play` theo `game-config/src/audio.ts`.
+- `game-client/src/audio/output.ts` quản lý AudioContext và các bus. `samples.ts` phát hiệu ứng MP3, `background.ts` chuyển nhạc và tiếng nền bằng fade, phát nối tiếp radio trên bus music. `apps/web/src/hooks/use-background-audio.ts` chọn âm thanh cho `/play` theo `game-config/src/audio.ts`; `components/play/VehicleRadio.tsx` điều khiển radio bằng phím O/nút HUD, nhớ kênh trong settings. Nhạc và ghi công nằm ở `public/mp3/radio/`.
 
 **Domain/minigame**: `MinigameDefinition`, `seededRng`, `playToEnd` (test), `resolveEconomy`, `wagerPayout`, `rewardFor`.
 

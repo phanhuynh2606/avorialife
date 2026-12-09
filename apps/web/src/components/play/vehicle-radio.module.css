@@ -1,0 +1,43 @@
+.radio {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  width: max-content;
+  max-width: 160px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 230, 180, 0.24);
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(8px);
+  color: #fff6e5;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.radio span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.radio img {
+  flex: none;
+  object-fit: contain;
+}
+.radio[aria-pressed="true"] {
+  border-color: #ffd45a;
+  color: #ffd45a;
+}
+.radio:focus-visible {
+  outline: 2px solid #ffd45a;
+  outline-offset: 3px;
+}
+@media (width <= 700px), (pointer: coarse) {
+  .radio {
+    left: 86px;
+  }
+}

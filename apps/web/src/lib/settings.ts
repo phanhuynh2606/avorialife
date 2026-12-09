@@ -2,9 +2,11 @@
 
 import { CAMERA_FOV, FPS_LIMITS, clampCameraFov, type FpsLimit, type QualityPreference, type WalkView } from "@avoria/game-client/bridge";
 import { useSyncExternalStore } from "react";
+import { RADIO_CHANNELS } from "@avoria/game-config";
 
 // Cài đặt riêng từng máy (localStorage); đọc/ghi bọc try vì trình duyệt ẩn danh có thể chặn
 export interface PlayerSettings {
+  radioChannel: string | null;
   quality: QualityPreference;
   limitFps: FpsLimit;
   camSpeed: number;
@@ -87,6 +89,7 @@ export const DRIVE_MODES: { id: DriveMode; label: string }[] = [
 const KEY = "avoria.settings";
 let sessionSettings: PlayerSettings | undefined;
 export const DEFAULT_SETTINGS: PlayerSettings = {
+  radioChannel: null,
   quality: "auto",
   limitFps: 0,
   camSpeed: 1,
@@ -126,6 +129,7 @@ export function loadSettings(): PlayerSettings {
     const quality = (["Thấp", "Trung", "Cao", "auto"] as const).find((preset) => preset === stored?.quality) ?? DEFAULT_SETTINGS.quality;
     return {
       ...DEFAULT_SETTINGS, ...stored, quality, limitFps,
+      radioChannel: RADIO_CHANNELS.find((channel) => channel.id === stored?.radioChannel)?.id ?? null,
       fovDeg: clampCameraFov(stored?.fovDeg),
       walkView: stored?.walkView === "close" ? "close" : "standard",
     };

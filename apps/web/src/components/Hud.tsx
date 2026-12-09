@@ -15,7 +15,7 @@ import {
 import type { GameBridge } from "@avoria/game-client";
 import { Icon, type IconName } from "./icons";
 import { BellIcon, CloseIcon, PlusIcon } from "./svgIcons";
-import { loadSettings, playbackSettings, saveSettings, type PlayerSettings } from "../lib/settings";
+import { loadSettings, playbackSettings, saveSettings, useSetting, type PlayerSettings } from "../lib/settings";
 import { HudChat, type HudChatProps } from "./play/HudChat";
 import { MobileWalkControls } from "./play/MobileWalkControls";
 import { MobileContextAction } from "./play/MobileContextAction";
@@ -199,9 +199,10 @@ export function Hud({
 }) {
   const [settings, setSettings] = useState(false);
   const [prefs, setPrefs] = useState<PlayerSettings>(loadSettings);
+  const radioChannel = useSetting("radioChannel");
   const setPref = useCallback((patch: Partial<PlayerSettings>) =>
     setPrefs((p) => ({ ...p, ...patch })), []);
-  useEffect(() => saveSettings(prefs), [prefs]);
+  useEffect(() => saveSettings({ ...prefs, radioChannel }), [prefs, radioChannel]);
   const { limitFps, envEffects, reduceMotion } = playbackSettings(prefs);
   const [clock, setClock] = useState(vnHour);
   const [renderer, setRenderer] = useState("…");

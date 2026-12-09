@@ -31,6 +31,7 @@ const KEYBINDS: [string, string][] = [
   ["Bấm mặt đất", "Đi tới chỗ bấm"],
   ["E", "Mở ô đất gần nhất trong vườn / nói chuyện"],
   ["B", "Lên / xuống xe ngoài phố"],
+  ["O", "Chuyển kênh radio khi ngồi trên xe (gồm Tắt)"],
   ["G", "Mở bảng gọi / đổi xe nhanh ngoài phố"],
   ["V", "Đổi góc nhìn khi đi bộ hoặc lái xe"],
   ["M", "Mở / đóng bản đồ"],

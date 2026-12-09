@@ -1,5 +1,6 @@
 import {
   AUDIO_CONFIG,
+  RADIO_CHANNELS,
   type AmbienceKey,
   type MusicMood,
 } from "@avoria/game-config";
@@ -21,8 +22,52 @@ type Loop = {
 };
 
 let musicMood: MusicMood = null;
-let musicPlaying: { mood: NonNullable<MusicMood>; loop: Loop } | undefined;
-let musicLoading: { mood: NonNullable<MusicMood> } | undefined;
+let musicPlaying: { url: string; loop: Loop } | undefined;
+let musicLoading: { url: string } | undefined;
+interface RadioState {
+  available: boolean;
+  channel: string | null;
+  error: string | null;
+}
+let radioState: RadioState = { available: false, channel: null, error: null };
+let radioTrack = 0;
+let radioTransition = false;
+const radioListeners = new Set<() => void>();
+export const getRadioState = () => radioState;
+export function subscribeRadio(listener: () => void) {
+  radioListeners.add(listener);
+  return () => {
+    radioListeners.delete(listener);
+  };
+}
+function updateRadio(patch: Partial<typeof radioState>) {
+  radioState = { ...radioState, ...patch };
+  radioListeners.forEach((listener) => listener());
+}
+export function setRadioAvailable(available: boolean) {
+  if (radioState.available === available) return;
+  updateRadio({ available });
+  if (!available) setRadioChannel(null);
+}
+export function setRadioChannel(channel: string | null) {
+  if (
+    channel &&
+    (!radioState.available ||
+      !RADIO_CHANNELS.some((item) => item.id === channel))
+  )
+    return;
+  if (radioState.channel === channel) return;
+  radioTrack = 0;
+  radioTransition = true;
+  musicLoading = undefined;
+  // Xuống xe phải im ngay cả khi nhạc nền chưa tải xong.
+  if (!channel && musicPlaying?.url.startsWith("/mp3/radio/")) {
+    fadeOut(musicPlaying.loop, undefined, AUDIO_CONFIG.radioFadeSeconds);
+    musicPlaying = undefined;
+  }
+  updateRadio({ channel, error: null });
+  syncMusic();
+}
 let ambienceKeys = new Set<AmbienceKey>();
 const ambienceLayers = new Map<
   AmbienceKey,
@@ -90,10 +135,10 @@ function startLoop(
   return loop;
 }
 
-function fadeOut(loop: Loop, onEnded?: () => void) {
-  const { source, envelope, startedAt, volume, fade } = loop;
+function fadeOut(loop: Loop, onEnded?: () => void, fade = loop.fade) {
+  const { source, envelope, startedAt, volume } = loop;
   const now = source.context.currentTime;
-  const currentVolume = volume * Math.min(1, (now - startedAt) / fade);
+  const currentVolume = volume * Math.min(1, (now - startedAt) / loop.fade);
   envelope.gain.cancelScheduledValues(now);
   envelope.gain.setValueAtTime(currentVolume, now);
   envelope.gain.linearRampToValueAtTime(0, now + fade);
@@ -106,32 +151,57 @@ function fadeOut(loop: Loop, onEnded?: () => void) {
 }
 
 function syncMusic() {
-  if (!musicMood) {
+  const channel = RADIO_CHANNELS.find((item) => item.id === radioState.channel);
+  const url =
+    channel?.tracks[radioTrack] ??
+    (musicMood ? `/mp3/bgm/bgm_${musicMood}.mp3` : null);
+  if (!url) {
+    musicLoading = undefined;
     if (musicPlaying) fadeOut(musicPlaying.loop);
     musicPlaying = undefined;
     return;
   }
-  if (musicPlaying?.mood === musicMood || musicLoading?.mood === musicMood)
-    return;
+  if (musicPlaying?.url === url || musicLoading?.url === url) return;
   const output = getAudioOutput("music");
   if (!output || output.context.state !== "running") return;
 
-  const request = { mood: musicMood };
+  const request = { url };
   musicLoading = request;
-  void fetchAudioBuffer(output.context, `/mp3/bgm/bgm_${request.mood}.mp3`)
+  // Nhạc dài không giữ buffer đã giải mã trong cache để tránh tăng RAM trên mobile.
+  void fetchAudioBuffer(output.context, url)
     .then((buffer) => {
       if (musicLoading !== request) return;
+      const fade =
+        channel || radioTransition
+          ? AUDIO_CONFIG.radioFadeSeconds
+          : MUSIC_FADE_SECONDS;
       const loop = startLoop(
         output,
         buffer,
         AUDIO_CONFIG.musicGain,
-        MUSIC_FADE_SECONDS,
+        fade,
         false,
       );
-      if (musicPlaying) fadeOut(musicPlaying.loop);
-      musicPlaying = { mood: request.mood, loop };
+      if (musicPlaying) fadeOut(musicPlaying.loop, undefined, fade);
+      musicPlaying = { url: request.url, loop };
+      radioTransition = false;
+      if (channel) {
+        loop.source.loop = false;
+        loop.source.onended = () => {
+          loop.source.disconnect();
+          loop.envelope.disconnect();
+          if (musicPlaying?.loop !== loop) return;
+          musicPlaying = undefined;
+          radioTrack = (radioTrack + 1) % channel.tracks.length;
+          syncMusic();
+        };
+      }
     })
-    .catch(() => undefined)
+    .catch(() => {
+      if (musicLoading !== request || !channel) return;
+      setRadioChannel(null);
+      updateRadio({ error: "Không tải được radio. Bạn thử bật lại nhé." });
+    })
     .finally(() => {
       if (musicLoading === request) musicLoading = undefined;
     });

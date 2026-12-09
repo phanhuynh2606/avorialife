@@ -10,7 +10,7 @@ export {
   type AudioBus,
 } from "./output";
 export { playSound, preloadSounds, type SoundName } from "./samples";
-export { setMusic, setAmbience, type MusicMood, type AmbienceKey } from "./background";
+export { setMusic, setAmbience, setRadioAvailable, setRadioChannel, getRadioState, subscribeRadio, type MusicMood, type AmbienceKey } from "./background";
 
 export type SfxName = "plant" | "water" | "harvest" | "coin" | "horn" | "bell" | "rabbit";
 let activeEngine: GainNode | undefined;

@@ -137,6 +137,11 @@ export default function GuidePage() {
                 <p>Bấm phím B ngoài phố để lên hoặc xuống xe đạp.</p>
               </div>
               <div className={styles.keyCard}>
+                <div className={styles.keyRow}><kbd>O</kbd></div>
+                <h3>Radio trên xe</h3>
+                <p>Khi ngồi trên xe ngoài phố, bấm O hoặc nút Radio cạnh đồng hồ xe để chuyển Tắt → Sáng Hà Nội → Phố Đêm → Tắt. Âm lượng theo thanh Nhạc. Xuống xe hoặc vào nhà sẽ tắt; lần lên xe sau cần tự bật lại.</p>
+              </div>
+              <div className={styles.keyCard}>
                 <div className={styles.keyRow}>
                   <kbd>Thấp</kbd>
                   <kbd>Trung</kbd>
