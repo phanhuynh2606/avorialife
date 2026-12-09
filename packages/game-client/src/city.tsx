@@ -35,6 +35,7 @@ import {
 } from "@avoria/game-config";
 import { CONTEXT_ACTION, type GameBridge, type GameCommand } from "./bridge";
 import { nearestBenchSeat } from "./hanoi/hanoi-benches";
+import { offsetNavTrail } from "./hanoi/nav-trail-lanes";
 import { useContextInteraction } from "./hooks/use-context-interaction";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
@@ -511,6 +512,7 @@ const NAV_ARROW_END_GAP = 6;
 /** Dải mũi tên 3D trên mặt phố bám theo lộ trình dẫn đường từ CityPoiNav. */
 function NavTrail({ bridge }: { bridge: GameBridge }) {
   const [normalRoute, setRoute] = useState<{ x: number; y: number }[]>([]);
+  const [driving, setDriving] = useState(false);
   const [practice, setPractice] = useState<Extract<GameCommand, { type: "shipperPractice" }> | null>(null);
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const matRef = useRef<THREE.MeshBasicMaterial>(null);
@@ -523,6 +525,9 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
       }),
     [bridge],
   );
+  useEffect(() => bridge.onEvent((event) => {
+    if (event.type === "rideControls") setDriving(event.riding);
+  }), [bridge]);
   const practiceRoute = useMemo(() => {
     const shop = POIS.find((p) => p.code === SHIPPER_GEAR_POI);
     return practice && shop ? findCityRoute(shop.at, SHIPPER_PRACTICE_PARK, true) : null;
@@ -543,16 +548,17 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
   useDispose(chevronGeo, (g) => g.dispose());
 
   const markers = useMemo(() => {
+    const trail = offsetNavTrail(route, driving);
     const out: { x: number; y: number; z: number; yaw: number }[] = [];
     // Lộ trình đi theo lưới 2 m nên gấp khúc: lấy hướng theo dây cung ±1,5 m cho mũi tên khỏi quay ngang dọc
     const cum = [0];
-    for (let i = 1; i < route.length; i++)
-      cum.push(cum[i - 1]! + Math.hypot(route[i]!.x - route[i - 1]!.x, route[i]!.y - route[i - 1]!.y));
+    for (let i = 1; i < trail.length; i++)
+      cum.push(cum[i - 1]! + Math.hypot(trail[i]!.x - trail[i - 1]!.x, trail[i]!.y - trail[i - 1]!.y));
     const total = cum.at(-1) ?? 0;
     const at = (d: number) => {
       let i = 1;
-      while (i < route.length - 1 && cum[i]! < d) i++;
-      const a = route[i - 1]!, b = route[i]!;
+      while (i < trail.length - 1 && cum[i]! < d) i++;
+      const a = trail[i - 1]!, b = trail[i]!;
       const t = Math.min(1, Math.max(0, (d - cum[i - 1]!) / (cum[i]! - cum[i - 1]! || 1)));
       return { x: a.x + (b.x - a.x) * t, z: a.y + (b.y - a.y) * t };
     };
@@ -562,7 +568,7 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
       out.push({ x: p.x, y: citySurfaceHeight(p.x, p.z) + 0.08, z: p.z, yaw: Math.atan2(ahead.x - back.x, ahead.z - back.z) });
     }
     return out;
-  }, [route]);
+  }, [route, driving]);
 
   useEffect(() => {
     const mesh = meshRef.current;
