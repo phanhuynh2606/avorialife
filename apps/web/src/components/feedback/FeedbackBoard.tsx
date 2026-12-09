@@ -17,6 +17,7 @@ import {
   feedbackImage,
 } from "./constants";
 import styles from "./feedback.module.css";
+import { GameSelect } from "../GameSelect";
 
 export function FeedbackBoard() {
   const router = useRouter();
@@ -110,31 +111,27 @@ export function FeedbackBoard() {
         <div className={styles.filters}>
           <label>
             Loại
-            <select
-              className="game-select"
+            <GameSelect
+              label="Loại"
               value={category}
-              onChange={(event) => setCategory(event.target.value)}
-            >
-              <option value="">Tất cả</option>
-              {FEEDBACK_CATEGORIES.map((code) => (
-                <option key={code} value={code}>
-                  {FEEDBACK_CATEGORY_LABELS[code]}
-                </option>
-              ))}
-            </select>
+              onValueChange={setCategory}
+              options={[
+                { value: "", label: "Tất cả" },
+                ...FEEDBACK_CATEGORIES.map((code) => ({ value: code, label: FEEDBACK_CATEGORY_LABELS[code] })),
+              ]}
+            />
           </label>
           <label>
             Sắp xếp
-            <select
-              className="game-select"
+            <GameSelect
+              label="Sắp xếp"
               value={sort}
-              onChange={(event) =>
-                setSort(event.target.value === "new" ? "new" : "top")
-              }
-            >
-              <option value="top">Nổi bật</option>
-              <option value="new">Mới</option>
-            </select>
+              onValueChange={setSort}
+              options={[
+                { value: "top", label: "Nổi bật" },
+                { value: "new", label: "Mới" },
+              ]}
+            />
           </label>
         </div>
       </div>

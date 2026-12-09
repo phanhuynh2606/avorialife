@@ -2341,50 +2341,6 @@ a {
   font-weight: 600;
   max-width: 100%;
 }
-:is(.gpn, .lg-sheet, .ph-inline-body, .mg-form, .mg-promo, .tp-trade) select,
-select:is(.game-select, .cn-tool, .tp-chip) {
-  appearance: none;
-  min-height: 40px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 6px 30px 6px 10px;
-  border: 1.5px solid var(--select-border, #5a4528);
-  border-radius: var(--select-radius, 10px);
-  background-color: var(--select-surface, #1c160c);
-  background-image:
-    linear-gradient(45deg, transparent 40%, currentColor 42% 60%, transparent 62%),
-    linear-gradient(-45deg, transparent 40%, currentColor 42% 60%, transparent 62%);
-  background-position: right 17px center, right 11px center;
-  background-size: 6px 6px;
-  background-repeat: no-repeat;
-  color: var(--select-ink, #f3e6cc);
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-:is(.gpn, .lg-sheet, .ph-inline-body, .mg-form, .mg-promo, .tp-trade) select option,
-select:is(.game-select, .cn-tool, .tp-chip) option {
-  background-color: var(--select-surface, #1c160c);
-  color: var(--select-ink, #f3e6cc);
-}
-:is(.gpn, .lg-sheet, .ph-inline-body, .mg-form, .mg-promo, .tp-trade) select:focus-visible,
-select:is(.game-select, .cn-tool, .tp-chip):focus-visible {
-  outline: 2px solid var(--select-focus, currentColor);
-  outline-offset: 2px;
-}
-:is(.gpn, .lg-sheet, .ph-inline-body, .mg-form, .mg-promo, .tp-trade) select:disabled,
-select:is(.game-select, .cn-tool, .tp-chip):disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-@media (forced-colors: active) {
-  :is(.gpn, .lg-sheet, .ph-inline-body, .mg-form, .mg-promo, .tp-trade) select,
-  select:is(.game-select, .cn-tool, .tp-chip) {
-    appearance: auto;
-    background-image: none;
-    padding-right: 10px;
-  }
-}
 .gpn input[type="checkbox"],
 .gpn input[type="radio"] {
   accent-color: #6bc23a;
@@ -3553,7 +3509,7 @@ html[data-hc="true"] .gpn-detail-txt div {
   align-items: center;
   gap: 8px;
 }
-.gpn-gc-form select {
+.gpn-gc-form .game-select {
   flex: 1 1 auto;
 }
 .gpn-gc-form input {
@@ -5119,12 +5075,6 @@ html[data-hc="true"] .gpn-detail-txt div {
   background: #ddf4e5;
   color: #1b6540;
 }
-.ph-inline-body select {
-  --select-surface: var(--phone-bg);
-  --select-ink: var(--phone-ink);
-  --select-border: var(--phone-line);
-  --select-focus: var(--phone-action);
-}
 .ph-inline-body :is(.gpn input[type="text"], .gpn input[type="number"], .gpn input:not([type])) {
   min-width: 0;
   background: var(--phone-paper);
@@ -6624,7 +6574,6 @@ html[data-hc="true"] .gpn-detail-txt div {
 
 .mg-form { display: grid; gap: 12px; max-width: 520px; }
 .mg-form label, .mg-presets { display: grid; gap: 6px; font-weight: 800; }
-.mg-form select { --select-surface: #1a130a; }
 .gpn-body:has(.mg-room) { min-width: 0; }
 .mg-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .mg-room-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -6702,7 +6651,7 @@ html[data-hc="true"] .gpn-detail-txt div {
 .mg-chesspc { width: 92%; height: 92%; object-fit: contain; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); pointer-events: none; }
 .mg-glyph { font-size: clamp(22px, 6vw, 40px); line-height: 1; color: #1f1a12; }
 .mg-promo { display: block; margin-top: 8px; text-align: center; }
-.mg-promo select { margin-left: 6px; }
+.mg-promo .game-select { margin-left: 6px; }
 
 /* Tiến Lên / Tá Lả / Sâm Lốc — bàn bài chung ngồi quanh 4 phía */
 .mg-tienlen, .mg-tala, .mg-sam { color: #fff6e0; }
@@ -6928,7 +6877,6 @@ html[data-hc="true"] .gpn-detail-txt div {
 .tp-trade-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tp-trade-side { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 8px; padding: 6px 8px; font-size: 12px; }
 .tp-trade-side input[type="number"] { width: 72px; }
-.tp-trade select { --select-surface: #fffaf0; --select-ink: #1f2a37; --select-border: #b9a582; }
 
 /* Cờ Cá Ngựa: viền 56 ô trên lưới 15×15, giữa là chuồng từng người */
 .cn-rules { font-size: 13px; opacity: 0.8; }
@@ -7203,8 +7151,7 @@ button.pc-card:disabled { cursor: default; }
 .cn-dots i.home { background: var(--c); }
 .cn-tools { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cn-tools p { margin: 0; font-weight: 700; }
-.cn-tool { margin-left: 4px; padding: 4px 10px; border-radius: 8px; border: 2px solid #b07a3a; background: #fff3d6; font-weight: 800; cursor: pointer; }
-select.cn-tool { --select-surface: #fff3d6; --select-ink: #4a2e14; --select-border: #b07a3a; --select-radius: 8px; }
+button.cn-tool { margin-left: 4px; padding: 4px 10px; border-radius: 8px; border: 2px solid #b07a3a; background: #fff3d6; font-weight: 800; cursor: pointer; }
 .cn3d-canvas { width: 100%; height: 100%; border-radius: 14px; overflow: hidden; touch-action: none; background: #cfe6b8; box-shadow: inset 0 0 0 4px #7a5424; }
 .cn3d-loading { display: grid; place-items: center; font-weight: 700; color: #5a3a12; }
 .cn-diceov { position: fixed; left: 50%; top: 42%; translate: -50% -50%; z-index: 40; pointer-events: none; padding: 10px 16px; border-radius: 16px; background: rgba(40, 24, 8, 0.55); }
@@ -7465,8 +7412,7 @@ select.cn-tool { --select-surface: #fff3d6; --select-ink: #4a2e14; --select-bord
 .tp-turn-pill { background: var(--tp-ink); color: #fff; border-radius: 999px; padding: 4px 12px; box-shadow: var(--tp-shadow); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48vw; }
 .tp-turn-pill.mine { background: linear-gradient(135deg, #ff9a3d, #e5482a); }
 .tp-tools { margin-left: auto; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
-.tp-chip { border: 0; background: #fff; color: var(--tp-ink); border-radius: 999px; padding: 5px 10px; min-height: 34px; box-shadow: var(--tp-shadow); font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; }
-select.tp-chip { --select-surface: #fff; --select-ink: var(--tp-ink); --select-border: #d4dfed; --select-radius: 999px; }
+button.tp-chip { border: 0; background: #fff; color: var(--tp-ink); border-radius: 999px; padding: 5px 10px; min-height: 34px; box-shadow: var(--tp-shadow); font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .tp-chip.ic { width: 34px; padding: 0; display: grid; place-items: center; font-size: 15px; }
 .tp-chip.on { background: var(--tp-ink); color: #fff; }
 .tp-chip:disabled { opacity: 0.45; cursor: not-allowed; }

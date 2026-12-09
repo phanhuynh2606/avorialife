@@ -11,6 +11,7 @@ import { api, idempotentApi, ApiError } from "../lib/api";
 import { loadPlayBag } from "../lib/play-inventory";
 import type { FarmItem } from "./PlotPanel";
 import { Icon } from "./icons";
+import { GameSelect } from "./GameSelect";
 
 type Schedule = ActiveEventsResponse["schedules"][number];
 const base = (id: string) => `${ApiRoutes.EVENTS.BASE}/${id}`;
@@ -252,17 +253,13 @@ export function EventContributionForm({
     >
       <label>
         Nông sản{" "}
-        <select
+        <GameSelect
+          label="Nông sản"
           value={item.code}
           disabled={disabled}
-          onChange={(event) => setSelected(event.target.value)}
-        >
-          {[...crops.values()].map((crop) => (
-            <option key={crop.code} value={crop.code}>
-              {crop.name}
-            </option>
-          ))}
-        </select>
+          onValueChange={setSelected}
+          options={[...crops.values()].map((crop) => ({ value: crop.code, label: crop.name }))}
+        />
       </label>
       <label>
         Số lượng{" "}

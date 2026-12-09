@@ -11,6 +11,7 @@ import { formatDistance } from "@avoria/game-config";
 import { usePanelAction } from "../../hooks/use-panel-action";
 import { api } from "../../lib/api";
 import { AlertDialog } from "../ui";
+import { GameSelect } from "../GameSelect";
 
 const { BASE, PARCELS, PARCEL_QUOTE, PARCEL_CANCEL } = ApiRoutes.SHIPPER;
 const money = (xu: number) => xu.toLocaleString("vi-VN");
@@ -82,33 +83,29 @@ export function ShipperParcelPanel({
           {!inCity && <p>Hãy ra ngoài phố để đặt đơn gửi quà.</p>}
           <label className="gpn-row-wrap">
             Món trong túi
-            <select
+            <GameSelect
+              label="Món trong túi"
               value={itemCode}
               disabled={locked}
-              onChange={(event) => setItem(event.target.value)}
-            >
-              <option value="">Chọn nông sản hoặc món ăn</option>
-              {board.items.map(({ code, name }) => (
-                <option key={code} value={code}>
-                  {name}
-                </option>
-              ))}
-            </select>
+              onValueChange={setItem}
+              options={[
+                { value: "", label: "Chọn nông sản hoặc món ăn" },
+                ...board.items.map(({ code, name }) => ({ value: code, label: name })),
+              ]}
+            />
           </label>
           <label className="gpn-row-wrap">
             Người nhận
-            <select
+            <GameSelect
+              label="Người nhận"
               value={recipientId}
               disabled={locked}
-              onChange={(event) => setRecipient(event.target.value)}
-            >
-              <option value="">Chọn bạn bè</option>
-              {board.friends.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
+              onValueChange={setRecipient}
+              options={[
+                { value: "", label: "Chọn bạn bè" },
+                ...board.friends.map(({ id, name }) => ({ value: id, label: name })),
+              ]}
+            />
           </label>
           <button
             className="gpn-btn"

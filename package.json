@@ -17,6 +17,7 @@
     "docker:logs": "docker compose -f infra/compose/docker-compose.yml logs -f"
   },
   "devDependencies": {
+    "happy-dom": "21.0.4",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2",
     "vitest": "^5.1.0"

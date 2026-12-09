@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import type { EconomyMode, LobbyAck, MinigameCode, TableSummary } from "@avoria/contracts";
 import { GiPerson } from "../icons";
 import styles from "./LobbyBoard.module.css";
+import { GameSelect } from "../GameSelect";
 
 // icon trò vẽ bằng GPT (design/minigame-icons/sheet.png), cắt nền: public/minigames/icons/<mã>.webp; "all" = tất cả
 const Icon = ({ code, size = 44 }: { code: MinigameCode | "all"; size?: number }) => (
@@ -156,14 +157,15 @@ export function LobbyBoard({
             </button>
           ))}
           {eco === "xu_wager" && (
-            <select value={stakeF} onChange={(e) => setStakeF(Number(e.target.value))} aria-label="Mức cược">
-              <option value={0}>Mọi mức</option>
-              {lobby.stakes.map((st) => (
-                <option key={st} value={st}>
-                  {st} Xu
-                </option>
-              ))}
-            </select>
+            <GameSelect
+              label="Mức cược"
+              value={stakeF}
+              onValueChange={setStakeF}
+              options={[
+                { value: 0, label: "Mọi mức" },
+                ...lobby.stakes.map((st) => ({ value: st, label: `${st} Xu` })),
+              ]}
+            />
           )}
         </div>
         <button type="button" className="gpn-btn sm alt" onClick={() => onCreate(quickGame)}>

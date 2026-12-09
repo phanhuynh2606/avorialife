@@ -13,6 +13,7 @@ import { QuickRules } from "./QuickRules";
 import { LobbyBoard, economyName } from "./LobbyBoard";
 import { MoleGame } from "./MoleGame";
 import { INTERIORS, MINIGAME_CONFIG } from "@avoria/game-config";
+import { GameSelect } from "../GameSelect";
 
 type Rt = ReturnType<typeof createRealtimeClient>;
 type Call = (event: MinigameEvent, payload?: unknown) => Promise<boolean>;
@@ -194,34 +195,34 @@ function CreateForm({
     <div className="mg-form">
       <label>
         Trò chơi
-        <select value={gameCode} onChange={(e) => pickGame(e.target.value as MinigameCode)}>
-          {lobby.games.map((x) => (
-            <option key={x.code} value={x.code}>
-              {x.name} ({x.players[0] === x.players[1] ? x.players[0] : `${x.players[0]}–${x.players[1]}`} người)
-            </option>
-          ))}
-        </select>
+        <GameSelect
+          label="Trò chơi"
+          value={gameCode}
+          onValueChange={pickGame}
+          options={lobby.games.map((x) => ({
+            value: x.code,
+            label: `${x.name} (${x.players[0] === x.players[1] ? x.players[0] : `${x.players[0]}–${x.players[1]}`} người)`,
+          }))}
+        />
       </label>
       <label>
         Loại bàn
-        <select value={economy} onChange={(e) => setEconomy(e.target.value as EconomyMode)}>
-          {g.economy.map((e) => (
-            <option key={e} value={e}>
-              {economyName(e)}
-            </option>
-          ))}
-        </select>
+        <GameSelect
+          label="Loại bàn"
+          value={economy}
+          onValueChange={setEconomy}
+          options={g.economy.map((e) => ({ value: e, label: economyName(e) }))}
+        />
       </label>
       {economy === "xu_wager" && (
         <label>
           Mức cược
-          <select value={stake} onChange={(e) => setStake(Number(e.target.value))}>
-            {lobby.stakes.map((s) => (
-              <option key={s} value={s}>
-                {s} Xu
-              </option>
-            ))}
-          </select>
+          <GameSelect
+            label="Mức cược"
+            value={stake}
+            onValueChange={setStake}
+            options={lobby.stakes.map((s) => ({ value: s, label: `${s} Xu` }))}
+          />
         </label>
       )}
       {presets.length > 0 && (
@@ -240,20 +241,21 @@ function CreateForm({
         Object.entries(g.tweaks).map(([k, values]) => (
           <label key={k}>
             {TWEAK_NAME[k] ?? k}
-            <select
+            <GameSelect
+              label={TWEAK_NAME[k] ?? k}
               value={k in tweaks ? JSON.stringify(tweaks[k]) : NONE}
-              onChange={(e) => {
+              onValueChange={(value) => {
                 const { [k]: _drop, ...rest } = tweaks;
-                setTweaks(e.target.value === NONE ? rest : { ...rest, [k]: JSON.parse(e.target.value) as unknown });
+                setTweaks(value === NONE ? rest : { ...rest, [k]: JSON.parse(value) as unknown });
               }}
-            >
-              <option value={NONE}>Theo luật</option>
-              {values.map((v) => (
-                <option key={JSON.stringify(v)} value={JSON.stringify(v)}>
-                  {TWEAK_VALUE_BY_KEY[`${k}:${String(v)}`] ?? TWEAK_VALUE[String(v)] ?? String(v)}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: NONE, label: "Theo luật" },
+                ...values.map((v) => ({
+                  value: JSON.stringify(v),
+                  label: TWEAK_VALUE_BY_KEY[`${k}:${String(v)}`] ?? TWEAK_VALUE[String(v)] ?? String(v),
+                })),
+              ]}
+            />
           </label>
         ))}
       {xu && <p className="mg-empty">Bàn Xu chơi luật chuẩn đã duyệt. Thêm Bot thì bàn thành Chơi vui (không có Xu).</p>}

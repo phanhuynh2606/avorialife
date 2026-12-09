@@ -8,6 +8,7 @@ import type { BoardProps } from "./types";
 import { TyPhuTradeForm } from "./TyPhuTradeForm";
 import { hasWebGL, store } from "./cangua";
 import type { CamMode, Quality, Theme } from "./typhu3d";
+import { GameSelect } from "../../GameSelect";
 
 import { StatusIcon } from "../../icons";
 // Khớp TyPhuView của domain (chỉ phần bàn 2D cần)
@@ -513,11 +514,17 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
           )}
           {mode === "3d" && (
             <>
-              <select className="tp-chip" value={quality} aria-label="Chất lượng 3D" onChange={(e) => pref<Quality>("avoria.tp.q", setQuality)(e.target.value as Quality)}>
-                <option value="low">Thấp</option>
-                <option value="med">Vừa</option>
-                <option value="high">Cao</option>
-              </select>
+              <GameSelect
+                label="Chất lượng 3D"
+                className="tp-chip"
+                value={quality}
+                onValueChange={pref<Quality>("avoria.tp.q", setQuality)}
+                options={[
+                  { value: "low", label: "Thấp" },
+                  { value: "med", label: "Vừa" },
+                  { value: "high", label: "Cao" },
+                ]}
+              />
               {CAMS.map((c) => (
                 <button key={c.v} type="button" className={`tp-chip ic${cam === c.v ? " on" : ""}`} title={c.title} aria-label={`Camera ${c.title}`} aria-pressed={cam === c.v} onClick={() => pref<CamMode>("avoria.tp.cam", setCam)(c.v)}>
                   {c.label}

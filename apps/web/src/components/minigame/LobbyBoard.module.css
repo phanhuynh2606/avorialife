@@ -48,9 +48,9 @@
 .cardGame { display: inline-flex; align-items: center; gap: 4px; text-align: left; }
 .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.tabs button { padding: 6px 14px; border-radius: 999px; border: 2px solid #5a3a22; background: transparent; color: var(--lb-shell); font-weight: 700; cursor: pointer; }
-.tabs button.on { background: var(--lb-gold); border-color: var(--lb-gold); color: var(--lb-ink); }
-.tabs select { flex: none; --select-surface: #2e1a12; --select-ink: var(--lb-shell); --select-border: #5a3a22; --select-radius: 999px; }
+.tabs button:not(:global(.game-select-trigger)) { padding: 6px 14px; border-radius: 999px; border: 2px solid #5a3a22; background: transparent; color: var(--lb-shell); font-weight: 700; cursor: pointer; }
+.tabs button:not(:global(.game-select-trigger)).on { background: var(--lb-gold); border-color: var(--lb-gold); color: var(--lb-ink); }
+.tabs :global(.game-select) { flex: none; --select-surface: #2e1a12; --select-ink: var(--lb-shell); --select-border: #5a3a22; --select-radius: 999px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding: 4px 4px 4px 2px; }
 .card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 16px; border: 2px solid #5a3a22;
   background: linear-gradient(180deg, #3a1d14, #2a1210); color: var(--lb-shell); cursor: pointer; }
@@ -90,8 +90,8 @@
   .games { display: flex; overflow-x: auto; overflow-y: hidden; padding: 8px 2px 2px; }
   .games button { flex: none; width: 76px; }
   .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .tabs button { flex: none; }
-  .tabs select:focus-visible { outline-offset: -3px; }
+  .tabs button:not(:global(.game-select-trigger)) { flex: none; }
+  .tabs :global(.game-select-trigger):focus-visible { outline-offset: -3px; }
   .quickbtn { flex: 1 1 auto; }
   .code input { flex: 1; width: auto; }
   .empty { flex-direction: column; text-align: center; }

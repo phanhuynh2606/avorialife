@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Sảnh Trung tâm sát hạch: biển cổng và biển chỉ dẫn gọn, đúng tỉ lệ, sửa chữ KHU CHỜ; quầy check-in có cán bộ trực cùng hồ sơ và bảng số.",
       "Khi lái xe trên phố hai chiều, mũi tên chỉ đường xanh nằm ở làn phải và uốn theo hướng rẽ.",
+      "Danh sách thả xuống trong game dễ chạm và dùng được bằng bàn phím. Các ô chọn trong Điện thoại có giao diện đồng bộ với ứng dụng.",
       "Lối xe vào vòm Trung tâm sát hạch lát nền sáng cùng tông vỉa hè, bỏ vạch kẻ đường giữa lối.",
       "Crab trong Điện thoại hiển thị rõ chữ cả khi bật Tương phản cao. Thanh cuộn mảnh hiện lúc cuộn rồi tự ẩn.",
       "Tán cây ven đường và quanh hồ tự ẩn khi che góc nhìn sau lưng, giúp bạn thấy nhân vật lúc đi bộ hoặc lái xe.",

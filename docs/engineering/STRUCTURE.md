@@ -315,6 +315,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `createRealtimeClient` (`lib/realtime.ts`) | Socket.IO: phố, chat, minigame |
 | `CardTable` (`components/minigame/CardTable.tsx`) | Bố cục ghế và hiệu ứng chia, đánh bài dùng chung cho Tiến Lên, Tá Lả và Sâm Lốc |
 | `Sheet`, `GamePanel`, `AlertDialog`, `TabBar`, `ItemCard`… (`components/ui.tsx`) | Khung bảng/UI chuẩn. CSS của Sheet và vùng né HUD nằm trong `app/game-dialogs.css`. |
+| `GameSelect` (`components/GameSelect.tsx`) | Ô chọn dùng chung. `app/game-select.css` định kiểu nút và danh sách theo panel hoặc Điện thoại. |
 | `LoadingScreen` (`components/LoadingScreen.tsx`) | Màn chờ chuyển cảnh dùng chung (hỗ trợ `label`, `description`, `image`, `progress`, `tips`, `action`, `error`) |
 | `usePurchaseConfirmation` | Hiện xác nhận trước giao dịch mua lớn từ bảng cửa hàng. |
 | `usePanelAction` | Nút gọi API có busy/lỗi và callback kết quả tùy chọn để hiện thông báo từ biên nhận |
