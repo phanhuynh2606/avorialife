@@ -733,14 +733,18 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       admin.validateConfig("mail", { expireDays: -1 }),
     ).rejects.toThrow();
     await expect(
-      admin.publishConfig(me, "mail", mailCfg, "000000", "thử publish"),
+      admin.publishConfig(me, "mail", mailCfg, totp(secret), "không đổi gì"),
+    ).rejects.toThrow(/Không có thay đổi/);
+    const changedMail = { ...mailCfg, expireDays: mailCfg.expireDays + 1 };
+    await expect(
+      admin.publishConfig(me, "mail", changedMail, "000000", "thử publish"),
     ).rejects.toThrow(/xác thực/);
     await admin.publishConfig(
       me,
       "mail",
-      mailCfg,
+      changedMail,
       totp(secret),
-      "Publish lại bản hiện hành để kiểm thử",
+      "Publish bản đổi hạn thư để kiểm thử",
     );
 
     await admin.moderate(me, playerId, {
