@@ -94,6 +94,7 @@ function formatDate(iso: string): string {
 }
 
 interface MailPanelProps {
+  embedded?: boolean;
   onClose: () => void;
   onChanged: (unclaimedCount: number) => void;
   onBalancePatch?: (deltaGold: number) => void;
@@ -102,7 +103,7 @@ interface MailPanelProps {
 }
 
 /** Bảng Hộp thư theo khung GamePanel: thư mới nhất trước, icon quà cho thư đính kèm, xem chi tiết, Nhận & Nhận tất cả, hiển thị hạn. */
-export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockData }: MailPanelProps) {
+export function MailPanel({ embedded = false, onClose, onChanged, onBalancePatch, onToast, mockData }: MailPanelProps) {
   const [mails, setMails] = useState<MailView[]>(() =>
     mockData ? [...mockData].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)) : [],
   );
@@ -204,7 +205,7 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
   const selected = shown.find((m) => m.id === selectedId) ?? shown[0] ?? null;
 
   return (
-    <GamePanel
+    <GamePanel embedded={embedded}
       title={unclaimedCount ? `Hộp thư (${unclaimedCount})` : "Hộp thư"}
       icon={<Icon.mail />}
       onClose={onClose}

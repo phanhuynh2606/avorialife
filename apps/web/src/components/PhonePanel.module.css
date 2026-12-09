@@ -52,3 +52,75 @@
 .gray {
   background: linear-gradient(160deg, #959ca6, #505963);
 }
+
+.hudLauncher {
+  scrollbar-width: thin;
+  scrollbar-color: #fff8 transparent;
+}
+
+.guided {
+  outline: 3px solid #ffc23a;
+}
+
+.hudFrame :global(.ph-area-chat) {
+  display: grid;
+  gap: 8px;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.hudFrame
+  :global(
+    .ph-area-chat :is(.line, .hd2-chat-row, .hd2-chat-empty, .hd2-chat-rep)
+  ) {
+  color: var(--phone-ink);
+}
+
+.hudFrame :global(.ph-area-chat input),
+.hudFrame :global(.ph-area-chat .hd2-chat-tgl) {
+  min-height: 44px;
+  color: var(--phone-ink);
+  background: var(--phone-paper);
+  border: 1px solid var(--phone-line);
+}
+
+.hudFrame :global(.ph-area-chat .hd2-chat-tgl) {
+  width: 44px;
+}
+
+.hudFrame :global(.ph-area-chat .hd2-chat-send) {
+  min-height: 44px;
+  background: var(--phone-action);
+}
+
+@media (orientation: landscape) and (height <= 500px) {
+  :global(.ph-frame).hudFrame:not(:global(.ph-expanded)) {
+    width: min(576px, calc(100vw - 48px));
+    border-radius: 36px;
+  }
+  .hudFrame :global(.ph-screen) {
+    height: calc(100dvh - 54px);
+    aspect-ratio: auto;
+    border-radius: 24px;
+  }
+  .hudLauncher {
+    grid-template-rows: auto;
+  }
+  .hudLauncher :global(.ph-grid) {
+    grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+    gap: 4px;
+  }
+  .hudLauncher :global(.ph-app) {
+    gap: 3px;
+    padding-block: 2px;
+  }
+  .hudFrame :global(.ph-dock) {
+    padding-block: 5px;
+  }
+  .hudLauncher .widget {
+    display: none;
+  }
+}

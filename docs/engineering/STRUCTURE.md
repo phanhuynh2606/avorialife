@@ -323,7 +323,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `components/notifications/NotificationFeedPanel.tsx` | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở bảng bằng nút chuông. |
 | `components/Hud.tsx` → Có gì mới | Hiển thị nhật ký cập nhật từ `lib/settings.ts`. |
 | `components/play/MobileWalkControls.tsx`, `hooks/use-touch-controls.ts` | Nhận thao tác trên canvas và đổi giữa joystick đi bộ với cụm lái theo trạng thái lên xe. |
-| `hooks/use-compact-hud.ts`, `app/hud-responsive.css` | Media query chung cho HUD mobile, mặc định chat và minimap, cùng thời lượng thông báo trong `components/play/PlayToast.tsx`. |
+| `hooks/use-compact-hud.ts`, `app/hud-responsive.css` | Media query chung cho bố cục HUD mobile, minimap và thời lượng thông báo trong `components/play/PlayToast.tsx`. |
+| `components/PhonePanel.tsx`, `components/play/PlayPhone.tsx`, `components/play/HudChat.tsx` | Màn hình Điện thoại dùng lại các panel HUD trên mobile. Chat khu vực dùng chung giữa HUD desktop và app Chat. |
 | `usePlayProfile` (`hooks/use-play-profile.ts`) | Khôi phục phiên và đồng bộ hồ sơ, ví, xe, nhà và thú cưng cho `/play` |
 | `ItemIcon`, `icons.tsx`, `svgIcons.tsx` | Icon đồ vật/HUD |
 

@@ -22,6 +22,7 @@ type Storage = { capacity: number; items: InvItem[] };
 export type InventoryData = { bag: Storage & { deliveryItems?: InvItem[] }; chest?: Storage };
 
 interface InventoryPanelProps {
+  embedded?: boolean;
   onClose: () => void;
   onSell?: (item: InvItem, quantity: number) => void;
   onPlantSeed?: (item: InvItem) => void;
@@ -55,6 +56,7 @@ function groupOf(item: InvItem): GroupKey {
 
 /** Túi đồ dùng khung GamePanel: nhóm theo loại, ô vuông ItemCard, thanh chi tiết ở đáy với nút theo loại. */
 export function InventoryPanel({
+  embedded = false,
   onClose,
   onSell,
   onPlantSeed,
@@ -269,8 +271,10 @@ export function InventoryPanel({
   const letter = reading ? LETTERS[reading] : undefined;
   if (letter)
     return (
-      <GamePanel title={letter.title} icon={<Icon.bag />} onClose={() => setReading(null)}>
+      <GamePanel embedded={embedded} title={letter.title} icon={<Icon.bag />} onClose={() => setReading(null)}>
         <div className="gpn-qlist">
+          {embedded && <button type="button" className="gpn-btn alt" onClick={() => setReading(null)}>Về túi đồ</button>}
+          {embedded && <h3>{letter.title}</h3>}
           {letter.lines.map((l, i) => <p key={i}>{l}</p>)}
         </div>
       </GamePanel>
@@ -283,7 +287,7 @@ export function InventoryPanel({
   const capPct = capSlots > 0 ? Math.min(100, (usedSlots / capSlots) * 100) : 0;
 
   return (
-    <GamePanel
+    <GamePanel embedded={embedded}
       title="Túi đồ"
       icon={<Icon.bag />}
       onClose={onClose}

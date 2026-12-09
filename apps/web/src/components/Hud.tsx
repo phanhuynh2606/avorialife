@@ -2,32 +2,27 @@
 
 // HUD trang chơi kiểu web game: trái trên tài nguyên + hồ sơ, phải trên đồng hồ/hộp thư/cài đặt + nhiệm vụ/quà,
 // cột phải giữa các tính năng chính, trên giữa dải mẹo, trái dưới chat. HUD chỉ đọc số từ API và gửi lệnh qua bridge.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { GiCycle, GiHouse } from "./icons";
 import { WeatherWidget } from "./play/WeatherWidget";
-import type { ChatMessageEvent, WorldWeather } from "@avoria/contracts";
+import type { WorldWeather } from "@avoria/contracts";
 import {
-  CHAT_PROTOCOL_MAX_LENGTH,
-  EMOTES,
-  UNLOCKABLE_EMOTES,
   fromHanoiWorld,
   hanoiRoadNameAt,
-  type EmoteCode,
   type Point,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client";
 import { Icon, type IconName } from "./icons";
-import { BellIcon, CloseIcon, FlagIcon, PlusIcon } from "./svgIcons";
+import { BellIcon, CloseIcon, PlusIcon } from "./svgIcons";
 import { loadSettings, playbackSettings, saveSettings, type PlayerSettings } from "../lib/settings";
+import { HudChat, type HudChatProps } from "./play/HudChat";
 import { MobileWalkControls } from "./play/MobileWalkControls";
 import { LATEST_NEWS } from "../lib/whats-new";
 import { useCompactHud } from "../hooks/use-compact-hud";
 import { GameSettings } from "./settings/GameSettings";
 import mapHud from "./city-map-hud.module.css";
 
-// Câu chào gửi 1 chạm vào chat khu vực (người chơi mobile ngại gõ)
-const QUICK_PHRASES = ["Xin chào", "Cảm ơn", "Xin lỗi", "Haha"];
 const LOW_ENERGY = 20;
 
 export type Profile = {
@@ -56,16 +51,6 @@ export type Profile = {
   unlockedEmotes?: string[];
 };
 
-export interface HudChatProps {
-  active: boolean;
-  messages: ChatMessageEvent[];
-  incomingId?: string;
-  pending?: boolean;
-  error?: string | null;
-  onSend: (text: string) => void;
-  onEmote: (code: EmoteCode) => void;
-  onReport: (msg: ChatMessageEvent) => void;
-}
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 // Giờ Việt Nam (UTC+7) dạng số thực, khớp đồng hồ ánh sáng của cảnh (ngày/đêm theo giờ thật, không có nút bật tắt)
@@ -114,7 +99,6 @@ function RoundBtn({
     <button
       type="button"
       className={`hb${big ? " big" : ""}${guide === icon ? " guide" : ""}`}
-      data-hud-phone={icon === "phone" ? "" : undefined}
       onClick={() => { if (guide === icon) onGuided?.(); onClick(); }}
       aria-label={badgeDot ? `${label}, có thông báo mới` : label}
     >
@@ -146,6 +130,11 @@ export function Hud({
   onMarket,
   onPhone,
   phoneBadge,
+  mobilePhoneBadge,
+  guidedPhoneApp,
+  renderPhone,
+  trackedQuest,
+  onMobileQuests,
   questBadge,
   giftBadge,
   friendBadge,
@@ -181,6 +170,11 @@ export function Hud({
   onNotifications?: () => void;
   onKitchen?: () => void;
   phoneBadge?: boolean;
+  mobilePhoneBadge?: boolean;
+  guidedPhoneApp?: boolean;
+  renderPhone?: (chatApp: React.ReactNode, chatBadge: boolean) => React.ReactNode;
+  trackedQuest?: string;
+  onMobileQuests?: () => void;
   /** Dòng nhiệm vụ ghim dưới avatar (cốt truyện đang theo) */
   pinned?: React.ReactNode;
   /** Nút HUD cần bấm cho nhiệm vụ đang theo */
@@ -242,39 +236,18 @@ export function Hud({
   const [riding, setRiding] = useState(false);
   const [chatExpanded, setChatExpanded] = useState<boolean>();
   const outdoorRiding = !!outdoorPosition && riding;
-  const chatOpen = (chatExpanded ?? !compact) && !(compact && outdoorRiding);
+  const chatOpen = !compact && (chatExpanded ?? true);
   const [seenChatId, setSeenChatId] = useState<string>();
   const incomingChatId = chat?.active ? chat.incomingId : undefined;
   const showChatDot = prefs.chatDot && !chatOpen && !!incomingChatId && incomingChatId !== seenChatId;
   useEffect(() => {
     if (chatOpen || !incomingChatId) setSeenChatId(incomingChatId);
   }, [chatOpen, incomingChatId]);
-  const [chatInput, setChatInput] = useState("");
-  const [emoteOpen, setEmoteOpen] = useState(false);
-  const chatRef = useRef<HTMLElement | null>(null);
-  const chatListRef = useRef<HTMLDivElement | null>(null);
   const lowEnergy = profile.energy < LOW_ENERGY;
   const xpPct = Math.min(
     100,
     (Number(profile.currentXp) / Math.max(1, profile.xpToNextLevel)) * 100,
   );
-
-  useEffect(() => {
-    const el = chatRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const sync = () =>
-      document.documentElement.style.setProperty(
-        "--chat-h",
-        `${Math.ceil(el.getBoundingClientRect().height)}px`,
-      );
-    sync();
-    const ro = new ResizeObserver(sync);
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      document.documentElement.style.removeProperty("--chat-h");
-    };
-  }, [chatOpen]);
 
   useEffect(
     () =>
@@ -303,19 +276,6 @@ export function Hud({
     return () => clearInterval(id);
   }, [tipOn]);
 
-  useEffect(() => {
-    if (!chatOpen || !chatListRef.current) return;
-    chatListRef.current.scrollTop = chatListRef.current.scrollHeight;
-  }, [chatOpen, chat?.messages.length]);
-
-  const submitChat = () => {
-    if (!chat?.active || chat.pending) return;
-    const text = chatInput.trim();
-    if (!text) return;
-    setChatInput("");
-    chat.onSend(text);
-  };
-
   return (
     <div
       className={outdoorPosition ? "hd2 hd2-outdoors" : "hd2"}
@@ -338,6 +298,12 @@ export function Hud({
             <meter min={0} max={profile.maxEnergy} value={profile.energy} low={LOW_ENERGY} />
           </label>
         </div>
+        {trackedQuest && onMobileQuests && (
+          <button type="button" className="hd2-mobile-quest" title={trackedQuest} onClick={onMobileQuests}>
+            <Icon.quests />
+            <span>{trackedQuest}</span>
+          </button>
+        )}
         <div className="hd2-res">
           <span className="pill" data-tip="Xu: tiền mua hạt, đồ. Bấm + để bán nông sản lấy Xu">
             <i className="ic coin">
@@ -464,7 +430,7 @@ export function Hud({
             )}
           </div>
         </div>
-        {pinned}
+        {!compact && pinned}
         {/* Thẻ thi bằng, gọi xe portal vào đây để xếp theo cột trái, không đè avatar hay nhiệm vụ. */}
         <div id="city-status" />
       </section>
@@ -472,19 +438,13 @@ export function Hud({
       <div className="hd2-mobile-tools">
         <span className="hd2-mobile-xu"><Icon.coin /> <b className="num">{fmt(Number(profile.gold))}</b> Xu</span>
         <div className="hd2-mobile-buttons">
-          {chat?.active && (
-            <button type="button" aria-expanded={chatOpen} aria-label={chatOpen ? "Thu gọn chat khu vực" : "Mở chat khu vực"} onClick={() => setChatExpanded(!chatOpen)}>
-              <Icon.chat />
-              {showChatDot && <span className={mapHud.chatDot} role="status" aria-label="Có tin nhắn mới" />}
-            </button>
-          )}
-          <button type="button" className={!hudExpanded && guide && guide !== "phone" ? "hb guide" : undefined} aria-expanded={hudExpanded} aria-label={hudExpanded ? "Thu gọn HUD" : "Mở thêm HUD"} onClick={() => setHudExpanded(!hudExpanded)}>
+          <button type="button" className={!hudExpanded && guide && !guidedPhoneApp ? "hb guide" : undefined} aria-expanded={hudExpanded} aria-label={hudExpanded ? "Thu gọn HUD" : "Mở thêm HUD"} onClick={() => setHudExpanded(!hudExpanded)}>
             {hudExpanded ? <CloseIcon /> : <PlusIcon />}
           </button>
           {onPhone && (
-            <button type="button" className={guide === "phone" ? "hb guide" : undefined} aria-label={phoneBadge ? "Điện thoại, có thông báo mới" : "Điện thoại"} onClick={() => { if (guide === "phone") onGuided?.(); onPhone(); }}>
+            <button type="button" className={guidedPhoneApp ? "hb guide" : undefined} aria-label={mobilePhoneBadge || showChatDot || phoneBadge ? "Điện thoại, có thông báo mới" : "Điện thoại"} onClick={() => { if (guide === "phone") onGuided?.(); onPhone(); }}>
               <Icon.phone />
-              {phoneBadge && <b className="hb-badge hb-badge-dot" aria-hidden />}
+              {(mobilePhoneBadge || showChatDot || phoneBadge) && <b className="hb-badge hb-badge-dot" aria-hidden />}
             </button>
           )}
         </div>
@@ -548,7 +508,7 @@ export function Hud({
             )}
             <button
               type="button"
-              className="sq"
+              className="sq hd2-app-shortcut"
               aria-label="Hộp thư"
               onClick={() => onMail?.()}
             >
@@ -558,7 +518,7 @@ export function Hud({
             {onNotifications && (
               <button
                 type="button"
-                className="sq"
+                className="sq hd2-app-shortcut"
                 aria-label={notificationBadge ? `Thông báo, ${notificationBadge} chưa đọc` : "Thông báo"}
                 onClick={onNotifications}
               >
@@ -633,161 +593,14 @@ export function Hud({
         </section>
       </div>
 
-      {/* Trái dưới: chat có nút thu gọn, tự báo chiều cao --chat-h để BatchBar không bị đè */}
-      <section
-        ref={chatRef}
-        className={`hd2-chat${chatOpen ? "" : " collapsed"}`}
-        style={{
-          ...corner,
-          ["--chat-fs" as string]: `${prefs.chatSize}px`,
-          left: "var(--safe-left)",
-        }}
-      >
-        <div className="hd2-chat-head">
-          <span className="line dim">
-            <Icon.chat />{" "}
-            {showChatDot && <span className={mapHud.chatDot} role="status" aria-label="Có tin nhắn mới" />}
-            {chat?.active
-              ? "Chat khu vực"
-              : chatOpen
-                ? "Chat khu vực sẽ mở khi ra phố"
-                : "Chat khu vực"}
-          </span>
-          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            {chat?.active && (
-              <button
-                type="button"
-                className="hd2-chat-tgl"
-                aria-label="Chọn biểu cảm"
-                title="Biểu cảm"
-                onClick={() => setEmoteOpen((v) => !v)}
-              >
-                <Image src="/icons/status/mood_happy.webp" alt="" width={16} height={16} unoptimized />
-              </button>
-            )}
-            <button
-              type="button"
-              className="hd2-chat-tgl"
-              aria-expanded={chatOpen}
-              aria-label={chatOpen ? "Thu gọn chat" : "Mở chat"}
-              onClick={() => setChatExpanded(!chatOpen)}
-            >
-              {chatOpen ? "▾" : "▴"}
-            </button>
-          </div>
-        </div>
-        {chat?.active && emoteOpen && (
-          <div className="hd2-emote-bar" role="menu" aria-label="Bảng biểu cảm">
-            {QUICK_PHRASES.map((text) => (
-              <button
-                key={text}
-                type="button"
-                className="hd2-emote-btn hd2-quick"
-                disabled={chat.pending}
-                onClick={() => {
-                  chat.onSend(text);
-                  setEmoteOpen(false);
-                }}
-              >
-                {text}
-              </button>
-            ))}
-            {EMOTES.filter(
-              (e) =>
-                !(UNLOCKABLE_EMOTES as readonly string[]).includes(e.code) ||
-                profile.unlockedEmotes?.includes(e.code),
-            ).map((e) => (
-              <button
-                key={e.code}
-                type="button"
-                className="hd2-emote-btn"
-                title={e.label}
-                aria-label={e.label}
-                onClick={() => {
-                  chat.onEmote(e.code);
-                  setEmoteOpen(false);
-                }}
-              >
-                <span>{e.icon}</span>
-                <small>{e.label}</small>
-              </button>
-            ))}
-          </div>
-        )}
-        {chatOpen && chat?.active && (
-          <>
-            <div ref={chatListRef} className="hd2-chat-list" aria-live="polite">
-              {chat.messages.length === 0 ? (
-                <div className="hd2-chat-empty">
-                  Chưa có tin nhắn nào trong khu này.
-                </div>
-              ) : (
-                chat.messages.map((m) => (
-                  <div key={m.id} className="hd2-chat-row">
-                    <span className="hd2-chat-msg">
-                      <b>{m.senderName}:</b> {m.message}
-                    </span>
-                    {m.senderId !== profile.id &&
-                      m.senderName !== profile.username && (
-                        <button
-                          type="button"
-                          className="hd2-chat-rep"
-                          title="Báo cáo tin nhắn"
-                          aria-label={`Báo cáo ${m.senderName}`}
-                          onClick={() => chat.onReport(m)}
-                        >
-                          <FlagIcon />
-                        </button>
-                      )}
-                  </div>
-                ))
-              )}
-            </div>
-            {chat.error && (
-              <div className="hd2-chat-err" role="alert">
-                {chat.error}
-              </div>
-            )}
-            <form
-              className="hd2-chat-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                submitChat();
-              }}
-            >
-              <input
-                value={chatInput}
-                maxLength={CHAT_PROTOCOL_MAX_LENGTH}
-                placeholder={
-                  chat.pending
-                    ? "Đang gửi…"
-                    : "Nhập tin nhắn (tối đa 200 ký tự)…"
-                }
-                aria-label="Tin nhắn chat"
-                onChange={(e) => setChatInput(e.target.value)}
-                onKeyDown={(e) => {
-                  // Tránh Enter gửi sớm khi bộ gõ tiếng Việt/IME đang composing
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                }}
-              />
-              <button
-                type="submit"
-                className="hd2-chat-send"
-                disabled={chat.pending || !chatInput.trim()}
-              >
-                Gửi
-              </button>
-            </form>
-          </>
-        )}
-        {chatOpen && !chat?.active && (
-          <input
-            disabled
-            placeholder="Nhập tin nhắn…"
-            aria-label="Tin nhắn chat"
-          />
-        )}
-      </section>
+      {!compact && (
+        <HudChat chat={chat} profile={profile} chatSize={prefs.chatSize}
+          chatOpen={chatOpen} showChatDot={showChatDot} onToggle={() => setChatExpanded(!chatOpen)} />
+      )}
+      {renderPhone?.(
+        <HudChat chat={chat} profile={profile} chatSize={prefs.chatSize} embedded onRead={setSeenChatId} />,
+        showChatDot,
+      )}
 
       <GameSettings
         open={settings}

@@ -21,6 +21,7 @@
 }
 
 .hd2-mobile-profile,
+.hd2-mobile-quest,
 .hd2-mobile-tools,
 .vhud-mobile-speed,
 .cm-mini-mobile-open {
@@ -40,11 +41,13 @@
       230px,
       calc(100vw - var(--safe-left) - var(--safe-right) - 116px)
     );
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     pointer-events: none;
   }
 
   .hd2-mobile-profile,
+  .hd2-mobile-quest,
   .hd2-mobile-xu,
   .hd2-mobile-buttons > button,
   .vhud-mobile-speed {
@@ -76,6 +79,31 @@
   .hd2-mobile-profile meter {
     width: 100%;
     height: 8px;
+  }
+
+  .hd2-mobile-quest {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 4px 8px;
+    pointer-events: auto;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .hd2-mobile-quest img {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+  /* HUD mobile dành đúng một dòng, app Nhiệm vụ có tiêu đề đầy đủ. */
+  .hd2-mobile-quest span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .hd2-mobile-tools {
@@ -120,22 +148,16 @@
     width: 24px;
     height: 24px;
   }
-  .hd2-mobile-buttons [role="status"] {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-  }
-
   .hd2:not([data-hud-expanded]):has(~ .cm-hud) .hd2-mobile-buttons {
     margin-top: var(--mobile-map-size);
   }
 
   .hd2:not([data-hud-expanded]) :is(.hd2-res, .hd2-rcol, .hd2-tip, .hd2-fps),
-  .hd2[data-hud-expanded]
-    :is(.hd2-mobile-profile, .hd2-mobile-xu, [data-hud-phone]),
-  .hd2 .hd2-chat.collapsed,
+  .hd2[data-hud-expanded] :is(.hd2-mobile-profile, .hd2-mobile-xu),
+  .hd2 :is(.hd2-main, .hd2-shortcuts > .hb, .hd2-app-shortcut),
+  .hd2 .hd2-chat,
   .hd2[data-hud-riding]
-    :is(.hd2-mobile-profile, .hd2-mobile-tools, .story-pin, .hd2-chat),
+    :is(.hd2-mobile-profile, .hd2-mobile-quest, .hd2-mobile-tools),
   .hd2:not([data-hud-expanded]) .hd2-me:not(:has([data-shipper-leg])),
   .hd2:not([data-hud-expanded])
     .hd2-me:has([data-shipper-leg])
@@ -149,16 +171,6 @@
     :is(.hd2-meta, .hd2-meta > div:has(#shipper-leg)),
   .hd2:not([data-hud-expanded]) .hd2-me:has([data-shipper-leg]) {
     display: contents;
-  }
-
-  .hd2:not([data-hud-expanded]) .story-pin {
-    min-height: 44px;
-    width: fit-content;
-    margin: 0;
-  }
-
-  .hd2:not([data-hud-expanded]) .story-pin-txt > small {
-    display: none;
   }
 
   /* Kê thẻ chặng cạnh tốc độ để dành đáy màn hình cho nút lái. */
@@ -194,11 +206,11 @@
   }
 
   .hd2[data-hud-expanded] .hd2-right,
-  .hd2[data-hud-expanded] .hd2-col {
+  .hd2[data-hud-expanded] .hd2-shortcuts {
     width: 100%;
   }
 
-  .hd2[data-hud-expanded] .hd2-col {
+  .hd2[data-hud-expanded] .hd2-shortcuts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     justify-items: center;
@@ -219,28 +231,6 @@
   }
   .hd2[data-hud-expanded] .hd2-tip {
     display: flex;
-  }
-
-  .hd2 .hd2-chat {
-    z-index: 31;
-    width: min(300px, calc(100vw - var(--safe-left) - var(--safe-right)));
-    max-height: min(
-      240px,
-      calc(100dvh - var(--safe-top) - var(--safe-bottom) - 56px)
-    );
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-  }
-  .hd2 .hd2-chat-list {
-    min-height: 0;
-  }
-  .hd2 :is(.hd2-chat-head, .hd2-chat-form, .hd2-chat-err) {
-    flex: none;
-  }
-  .hd2 :is(.hd2-chat-tgl, .hd2-chat-send) {
-    min-width: 44px;
-    min-height: 44px;
   }
 
   .hd2 ~ .cm-hud {

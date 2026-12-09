@@ -22,6 +22,7 @@ export type RetentionData = {
 };
 
 interface GiftPanelProps {
+  embedded?: boolean;
   onClose: () => void;
   onChanged: () => void;
   onBalancePatch?: (deltaGold: number) => void;
@@ -35,7 +36,7 @@ type RedeemedInfo = {
 };
 
 /** Bảng Quà theo khung GamePanel: Điểm danh 7 ngày (retention) & Đổi Giftcode (giftcode). */
-export function GiftPanel({ onClose, onChanged, onBalancePatch, onToast, mockData }: GiftPanelProps) {
+export function GiftPanel({ embedded = false, onClose, onChanged, onBalancePatch, onToast, mockData }: GiftPanelProps) {
   const [tab, setTab] = useState<"checkin" | "giftcode">("checkin");
   const [data, setData] = useState<RetentionData | null>(mockData ?? null);
   const [code, setCode] = useState("");
@@ -134,7 +135,7 @@ export function GiftPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
     : 0;
 
   return (
-    <GamePanel
+    <GamePanel embedded={embedded}
       title="Quà tặng"
       icon={<Icon.gifts />}
       onClose={onClose}

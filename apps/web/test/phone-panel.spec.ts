@@ -80,6 +80,26 @@ describe("Điện thoại", () => {
     expect(html).not.toContain("ph-expanded");
   });
 
+  it("mở app HUD trong điện thoại và hiện badge riêng của app", () => {
+    const hudApps = {
+      [PHONE_APP.QUESTS]: "Danh sách nhiệm vụ",
+      [PHONE_APP.CHAT]: "Tin nhắn khu vực",
+    };
+    const launcher = renderToStaticMarkup(createElement(PhonePanel, {
+      ...props, hudApps, badges: { [PHONE_APP.QUESTS]: 2, [PHONE_APP.CHAT]: 0 },
+    }));
+    expect(launcher).toContain('aria-label="Nhiệm vụ, có thông báo mới"');
+    expect(launcher).toContain('aria-label="Chat"');
+    expect(launcher.match(/class="ph-badge"/g)).toHaveLength(1);
+    expect(launcher).not.toContain('aria-label="Túi"');
+
+    const quest = renderToStaticMarkup(createElement(PhonePanel, {
+      ...props, hudApps, initialApp: PHONE_APP.QUESTS,
+    }));
+    expect(quest).toContain('data-phone-app="quests">Danh sách nhiệm vụ');
+    expect(quest).toContain('aria-label="Về màn hình chính"');
+  });
+
   it("Bản Đồ phóng to trong máy và vẫn có bộ lọc Việc làm", () => {
     const html = renderPhone(PHONE_APP.MAP);
     expect(html).toContain("Phóng to");

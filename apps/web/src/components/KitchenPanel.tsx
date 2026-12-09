@@ -27,7 +27,7 @@ export interface KitchenData {
   stoves: { stove: number; cooking: { jobId: string; recipeCode: string; finishAt: string; ready: boolean } | null }[];
   recipes: Recipe[];
 }
-interface KitchenPanelProps { onClose: () => void; onChanged: () => void }
+interface KitchenPanelProps { embedded?: boolean; onClose: () => void; onChanged: () => void }
 
 const STOVE_IMG = "/icons/food/stove_wood.webp";
 const fmtDur = (sec: number) => {
@@ -37,7 +37,7 @@ const fmtDur = (sec: number) => {
 };
 
 /** Bảng Bếp: hàng lò (đếm ngược, thanh tiến độ, nhận món) + lưới món (nguyên liệu có/cần). Server quyết mọi thứ. */
-export function KitchenPanel({ onClose, onChanged }: KitchenPanelProps) {
+export function KitchenPanel({ embedded = false, onClose, onChanged }: KitchenPanelProps) {
   const [data, setData] = useState<KitchenData | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -49,7 +49,7 @@ export function KitchenPanel({ onClose, onChanged }: KitchenPanelProps) {
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const { busy, error, act } = usePanelAction(load, onChanged);
 
-  return <GamePanel title="Bếp nấu" icon={<Icon.kitchen />} onClose={onClose}>
+  return <GamePanel embedded={embedded} title="Bếp nấu" icon={<Icon.kitchen />} onClose={onClose}>
     {loadError && <div className="gpn-err">Không tải được bếp. <button className="gpn-btn sm" onClick={() => void load().catch(() => undefined)}>Thử lại</button></div>}
     {error && <div className="gpn-err">{error}</div>}
     {!data && !loadError && <div className="gpn-empty">Đang tải…</div>}

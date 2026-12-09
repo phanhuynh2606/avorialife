@@ -18,6 +18,7 @@ import {
   fitWidthZoom,
 } from "./CityPoiNav";
 import { Icon, VehIcon } from "./icons";
+import { BellIcon } from "./svgIcons";
 import { useEscape } from "../hooks/use-escape";
 import { useJobPins } from "../hooks/use-job-pins";
 import { formatWalkBikeEta } from "../lib/city-navigation";
@@ -38,6 +39,18 @@ export const PHONE_APP = {
   WALLET: "wallet",
   MAP: "map",
   SETTINGS: "settings",
+  BAG: "bag",
+  QUESTS: "quests",
+  FRIENDS: "friends",
+  CHAT: "chat",
+  KITCHEN: "kitchen",
+  MARKET: "market",
+  ORDERS: "orders",
+  GIFTS: "gifts",
+  SHOP: "shop",
+  SELL: "sell",
+  MAIL: "mail",
+  NOTIFICATIONS: "notifications",
 } as const;
 export type PhoneApp = (typeof PHONE_APP)[keyof typeof PHONE_APP];
 
@@ -47,7 +60,7 @@ interface AppSpec {
   tone: string;
   label: string;
   brand: string;
-  tagline: string;
+  tagline?: string;
 }
 
 const HOME_APPS: AppSpec[] = [
@@ -90,6 +103,27 @@ const MAP_APP: AppSpec = {
 };
 const DOCK_APPS = [PHONE_APP.CRAB, PHONE_APP.FARM] as const;
 
+const HUD_APPS = [
+  { id: PHONE_APP.BAG, icon: Icon.bag, tone: "ph-t-gold", label: "Túi", brand: "Túi đồ" },
+  { id: PHONE_APP.QUESTS, icon: Icon.quests, tone: "ph-t-purple", label: "Nhiệm vụ", brand: "Nhiệm vụ" },
+  { id: PHONE_APP.FRIENDS, icon: Icon.friends, tone: "ph-t-teal", label: "Bạn bè", brand: "Bạn bè" },
+  { id: PHONE_APP.CHAT, icon: Icon.chat, tone: "ph-t-green", label: "Chat", brand: "Chat khu vực" },
+  { id: PHONE_APP.KITCHEN, icon: Icon.kitchen, tone: "ph-t-rose", label: "Bếp", brand: "Bếp nấu" },
+  { id: PHONE_APP.MARKET, icon: Icon.market, tone: "ph-t-teal", label: "Chợ trời", brand: "Chợ trời" },
+  { id: PHONE_APP.ORDERS, icon: Icon.orders, tone: "ph-t-blue", label: "Đơn hàng", brand: "Đơn hàng" },
+  { id: PHONE_APP.GIFTS, icon: Icon.gifts, tone: "ph-t-rose", label: "Quà", brand: "Quà" },
+  { id: PHONE_APP.SHOP, icon: Icon.shop, tone: "ph-t-gold", label: "Cửa hàng", brand: "Cửa hàng Chú Sáu" },
+  { id: PHONE_APP.SELL, icon: Icon.coin, tone: "ph-t-green", label: "Thu mua", brand: "Sạp Anh Tín" },
+  { id: PHONE_APP.MAIL, icon: Icon.mail, tone: "ph-t-blue", label: "Hộp thư", brand: "Hộp thư" },
+  { id: PHONE_APP.NOTIFICATIONS, icon: BellIcon, tone: "ph-t-purple", label: "Thông báo", brand: "Thông báo" },
+] satisfies AppSpec[];
+
+export type HudPhoneApp = (typeof HUD_APPS)[number]["id"];
+
+export function isHudPhoneApp(id?: string): id is HudPhoneApp {
+  return HUD_APPS.some((app) => app.id === id);
+}
+
 function getVnClock() {
   const h = (Date.now() / 3_600_000 + 7) % 24;
   return {
@@ -111,6 +145,10 @@ interface PhonePanelProps {
   crabBadge?: boolean;
   crabLocked?: boolean;
   badges?: Partial<Record<PhoneApp, number>>;
+  suspended?: boolean;
+  hudApps?: Partial<Record<HudPhoneApp, React.ReactNode>>;
+  onAppOpen?: (id: PhoneApp) => void;
+  guidedApp?: PhoneApp;
   bridge: GameBridge;
   inCity: boolean;
   level: number;
@@ -122,7 +160,7 @@ interface PhonePanelProps {
   onEventsChanged?: () => void;
   daily: DailyQuestResponse | null;
   apps: Record<
-    Exclude<PhoneApp, typeof PHONE_APP.CRAB | typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.SETTINGS>,
+    Exclude<PhoneApp, HudPhoneApp | typeof PHONE_APP.CRAB | typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.SETTINGS>,
     React.ReactNode
   > & {
     [PHONE_APP.CRAB]: (onPickMap: () => void) => React.ReactNode;
@@ -135,6 +173,10 @@ export function PhonePanel({
   crabBadge,
   crabLocked,
   badges,
+  suspended = false,
+  hudApps,
+  onAppOpen,
+  guidedApp,
   bridge,
   inCity,
   level,
@@ -150,7 +192,8 @@ export function PhonePanel({
   const [currentApp, setCurrentApp] = useState<PhoneApp | null>(initialApp ?? null);
   const [expanded, setExpanded] = useState(false);
   const [pickingRide, setPickingRide] = useState(false);
-  const screen = pickingRide ? PHONE_APP.MAP : currentApp;
+  const hasCurrentApp = currentApp && (!isHudPhoneApp(currentApp) || hudApps?.[currentApp] != null);
+  const screen = pickingRide ? PHONE_APP.MAP : hasCurrentApp ? currentApp : null;
   const mapRef = useRef<HTMLDivElement>(null);
   const [mapAspect, setMapAspect] = useState(260 / 185);
   const [wallpaper, setWallpaper] = usePhoneWallpaper();
@@ -166,7 +209,7 @@ export function PhonePanel({
     riding: initialPos.riding ?? false,
   });
 
-  useEscape(pickingRide ? () => setPickingRide(false) : onClose);
+  useEscape(pickingRide ? () => setPickingRide(false) : onClose, !suspended);
   const clock = getVnClock();
 
   useEffect(() => {
@@ -262,12 +305,19 @@ export function PhonePanel({
     onRideDestination?.(destination);
     setPickingRide(false);
   };
-  const app = screen === PHONE_APP.MAP ? MAP_APP : HOME_APPS.find((spec) => spec.id === screen);
+  const hudAppsToShow = HUD_APPS.filter(({ id }) => hudApps?.[id] != null);
+  const appContent = { ...apps, ...hudApps };
+  const app: AppSpec | undefined = screen === PHONE_APP.MAP ? MAP_APP : HOME_APPS.find(({ id }) => id === screen)
+    ?? hudAppsToShow.find(({ id }) => id === screen);
+  const openApp = (id: PhoneApp) => {
+    onAppOpen?.(id);
+    setCurrentApp(id);
+  };
 
   return (
-    <div className="gpn-overlay ph-overlay">
+    <div className="gpn-overlay ph-overlay" inert={suspended}>
       <section
-        className={expanded ? "ph-frame ph-expanded" : "ph-frame"}
+        className={`ph-frame${expanded ? " ph-expanded" : ""}${hudAppsToShow.length ? ` ${styles.hudFrame}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label="Điện thoại"
@@ -461,14 +511,14 @@ export function PhonePanel({
                         setPickingRide(true);
                       })
                     ) : (
-                      apps[screen]
+                      appContent[screen]
                     )}
                   </div>
                 )}
               </div>
             ) : (
               <>
-                <div className="ph-page">
+                <div className={hudAppsToShow.length ? `ph-page ${styles.hudLauncher}` : "ph-page"}>
                   <div className={styles.widget}>
                     <small>Xóm Vườn</small>
                     <strong className="num">{clock.text}</strong>
@@ -476,12 +526,13 @@ export function PhonePanel({
                     <span className="ph-wic">{clock.night ? <Icon.moon /> : <Icon.sun />}</span>
                   </div>
                   <div className="ph-grid">
-                    {HOME_APPS.filter((app) => app.id !== PHONE_APP.CRAB && app.id !== PHONE_APP.FARM).map((app) => (
+                    {[...hudAppsToShow, ...HOME_APPS.filter((app) => app.id !== PHONE_APP.CRAB && app.id !== PHONE_APP.FARM)].map((app) => (
                       <PhoneAppButton
                         key={app.id}
                         app={app}
-                        onOpen={setCurrentApp}
+                        onOpen={openApp}
                         badge={badgeLabel(badges?.[app.id])}
+                        guided={guidedApp === app.id}
                       />
                     ))}
                   </div>
@@ -489,12 +540,12 @@ export function PhonePanel({
                 <div className="ph-launcher-footer">
                 <span className="ph-page-dot" aria-hidden />
                 <div className="ph-dock">
-                  <PhoneAppButton app={MAP_APP} onOpen={setCurrentApp} badge={badgeLabel(badges?.[MAP_APP.id])} dock />
+                  <PhoneAppButton app={MAP_APP} onOpen={openApp} badge={badgeLabel(badges?.[MAP_APP.id])} dock />
                   {DOCK_APPS.map((id) => (
                     <PhoneAppButton
                       key={id}
                       app={HOME_APPS.find((app) => app.id === id)!}
-                      onOpen={setCurrentApp}
+                      onOpen={openApp}
                       locked={id === PHONE_APP.CRAB && crabLocked}
                       badge={id === PHONE_APP.CRAB && crabBadge ? "có đơn mới" : badgeLabel(badges?.[id])}
                       dock
@@ -532,13 +583,14 @@ interface PhoneAppButtonProps {
   badge?: string;
   locked?: boolean;
   dock?: boolean;
+  guided?: boolean;
 }
 
 function badgeLabel(count = 0) {
   return count > 0 ? "có thông báo mới" : undefined;
 }
 
-function PhoneAppButton({ app, onOpen, badge, locked, dock }: PhoneAppButtonProps) {
+function PhoneAppButton({ app, onOpen, badge, locked, dock, guided }: PhoneAppButtonProps) {
   return (
     <button
       type="button"
@@ -546,7 +598,7 @@ function PhoneAppButton({ app, onOpen, badge, locked, dock }: PhoneAppButtonProp
       aria-label={locked ? `${app.label}, chưa đăng ký nghề` : badge ? `${app.label}, ${badge}` : app.label}
       onClick={() => onOpen(app.id)}
     >
-      <span className={`ph-tile ${app.tone}`}>
+      <span className={`ph-tile ${app.tone}${guided ? ` ${styles.guided}` : ""}`}>
         <app.icon />
         {locked ? <span className="ph-lock" aria-hidden><VehIcon.lock /></span> : badge && <b className="ph-badge" aria-hidden />}
       </span>

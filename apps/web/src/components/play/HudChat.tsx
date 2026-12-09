@@ -1,0 +1,265 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import type { ChatMessageEvent } from "@avoria/contracts";
+import {
+  CHAT_PROTOCOL_MAX_LENGTH,
+  EMOTES,
+  UNLOCKABLE_EMOTES,
+  type EmoteCode,
+} from "@avoria/game-config";
+import type { Profile } from "../Hud";
+import { Icon } from "../icons";
+import { FlagIcon } from "../svgIcons";
+import mapHud from "../city-map-hud.module.css";
+
+const QUICK_PHRASES = ["Xin chào", "Cảm ơn", "Xin lỗi", "Haha"];
+
+export interface HudChatProps {
+  active: boolean;
+  messages: ChatMessageEvent[];
+  incomingId?: string;
+  pending?: boolean;
+  error?: string | null;
+  onSend: (text: string) => void;
+  onEmote: (code: EmoteCode) => void;
+  onReport: (msg: ChatMessageEvent) => void;
+}
+
+interface HudChatViewProps {
+  chat?: HudChatProps;
+  profile: Pick<Profile, "id" | "username" | "unlockedEmotes">;
+  chatSize: number;
+  chatOpen?: boolean;
+  showChatDot?: boolean;
+  embedded?: boolean;
+  onToggle?: () => void;
+  onRead?: (id?: string) => void;
+}
+
+export function HudChat({
+  chat,
+  profile,
+  chatSize,
+  chatOpen = true,
+  showChatDot,
+  embedded = false,
+  onToggle,
+  onRead,
+}: HudChatViewProps) {
+  const [chatInput, setChatInput] = useState("");
+  const [emoteOpen, setEmoteOpen] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const chatListRef = useRef<HTMLDivElement | null>(null);
+  const incomingId = chat?.active ? chat.incomingId : undefined;
+
+  useEffect(() => {
+    onRead?.(incomingId);
+  }, [incomingId, onRead]);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (embedded) return;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const sync = () =>
+      document.documentElement.style.setProperty(
+        "--chat-h",
+        `${Math.ceil(el.getBoundingClientRect().height)}px`,
+      );
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty("--chat-h");
+    };
+  }, [chatOpen, embedded]);
+
+  useEffect(() => {
+    if (!chatOpen || !chatListRef.current) return;
+    chatListRef.current.scrollTop = chatListRef.current.scrollHeight;
+  }, [chatOpen, chat?.messages.length]);
+
+  const submitChat = () => {
+    if (!chat?.active || chat.pending) return;
+    const text = chatInput.trim();
+    if (!text) return;
+    setChatInput("");
+    chat.onSend(text);
+  };
+
+  return (
+    <section
+      ref={sectionRef}
+      className={`hd2-chat${embedded ? " ph-area-chat" : ""}${chatOpen ? "" : " collapsed"}`}
+      style={{
+        ...(embedded
+          ? {}
+          : {
+              position: "absolute",
+              pointerEvents: "auto",
+              left: "var(--safe-left)",
+            }),
+        ["--chat-fs" as string]: `${chatSize}px`,
+      }}
+    >
+      <div className="hd2-chat-head">
+        <span className="line dim">
+          <Icon.chat />{" "}
+          {showChatDot && (
+            <span
+              className={mapHud.chatDot}
+              role="status"
+              aria-label="Có tin nhắn mới"
+            />
+          )}
+          {chat?.active
+            ? "Chat khu vực"
+            : chatOpen
+              ? "Chat khu vực sẽ mở khi ra phố"
+              : "Chat khu vực"}
+        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          {chat?.active && (
+            <button
+              type="button"
+              className="hd2-chat-tgl"
+              aria-label="Chọn biểu cảm"
+              title="Biểu cảm"
+              onClick={() => setEmoteOpen((v) => !v)}
+            >
+              <Image
+                src="/icons/status/mood_happy.webp"
+                alt=""
+                width={16}
+                height={16}
+                unoptimized
+              />
+            </button>
+          )}
+          {onToggle && (
+            <button
+              type="button"
+              className="hd2-chat-tgl"
+              aria-expanded={chatOpen}
+              aria-label={chatOpen ? "Thu gọn chat" : "Mở chat"}
+              onClick={onToggle}
+            >
+              {chatOpen ? "▾" : "▴"}
+            </button>
+          )}
+        </div>
+      </div>
+      {chat?.active && emoteOpen && (
+        <div className="hd2-emote-bar" role="menu" aria-label="Bảng biểu cảm">
+          {QUICK_PHRASES.map((text) => (
+            <button
+              key={text}
+              type="button"
+              className="hd2-emote-btn hd2-quick"
+              disabled={chat.pending}
+              onClick={() => {
+                chat.onSend(text);
+                setEmoteOpen(false);
+              }}
+            >
+              {text}
+            </button>
+          ))}
+          {EMOTES.filter(
+            (e) =>
+              !(UNLOCKABLE_EMOTES as readonly string[]).includes(e.code) ||
+              profile.unlockedEmotes?.includes(e.code),
+          ).map((e) => (
+            <button
+              key={e.code}
+              type="button"
+              className="hd2-emote-btn"
+              title={e.label}
+              aria-label={e.label}
+              onClick={() => {
+                chat.onEmote(e.code);
+                setEmoteOpen(false);
+              }}
+            >
+              <span>{e.icon}</span>
+              <small>{e.label}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {chatOpen && chat?.active && (
+        <>
+          <div ref={chatListRef} className="hd2-chat-list" aria-live="polite">
+            {chat.messages.length === 0 ? (
+              <div className="hd2-chat-empty">
+                Chưa có tin nhắn nào trong khu này.
+              </div>
+            ) : (
+              chat.messages.map((m) => (
+                <div key={m.id} className="hd2-chat-row">
+                  <span className="hd2-chat-msg">
+                    <b>{m.senderName}:</b> {m.message}
+                  </span>
+                  {m.senderId !== profile.id &&
+                    m.senderName !== profile.username && (
+                      <button
+                        type="button"
+                        className="hd2-chat-rep"
+                        title="Báo cáo tin nhắn"
+                        aria-label={`Báo cáo ${m.senderName}`}
+                        onClick={() => chat.onReport(m)}
+                      >
+                        <FlagIcon />
+                      </button>
+                    )}
+                </div>
+              ))
+            )}
+          </div>
+          {chat.error && (
+            <div className="hd2-chat-err" role="alert">
+              {chat.error}
+            </div>
+          )}
+          <form
+            className="hd2-chat-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitChat();
+            }}
+          >
+            <input
+              value={chatInput}
+              maxLength={CHAT_PROTOCOL_MAX_LENGTH}
+              placeholder={
+                chat.pending ? "Đang gửi…" : "Nhập tin nhắn (tối đa 200 ký tự)…"
+              }
+              aria-label="Tin nhắn chat"
+              onChange={(e) => setChatInput(e.target.value)}
+              onKeyDown={(e) => {
+                // Tránh Enter gửi sớm khi bộ gõ tiếng Việt/IME đang composing
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              }}
+            />
+            <button
+              type="submit"
+              className="hd2-chat-send"
+              disabled={chat.pending || !chatInput.trim()}
+            >
+              Gửi
+            </button>
+          </form>
+        </>
+      )}
+      {chatOpen && !chat?.active && (
+        <input
+          disabled
+          placeholder="Nhập tin nhắn…"
+          aria-label="Tin nhắn chat"
+        />
+      )}
+    </section>
+  );
+}

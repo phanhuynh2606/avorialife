@@ -50,6 +50,7 @@ export function countFriendInvites(d: FriendsData | null): number {
 }
 
 interface FriendsPanelProps {
+  embedded?: boolean;
   level: number;
   onClose: () => void;
   onVisit: (data: VisitFarmData) => void;
@@ -64,7 +65,7 @@ interface FriendsPanelProps {
 const SOCIAL = DEFAULT_GAMEPLAY_CONFIG.social;
 
 /** Bảng Bạn bè theo khung GamePanel: danh sách bạn (Thăm vườn / Thả tim / Tặng quà), Lời mời & Tìm theo ID. */
-export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChanged, onToast, mockData, initialTab = "friends" }: FriendsPanelProps) {
+export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarriageVisit, onChanged, onToast, mockData, initialTab = "friends" }: FriendsPanelProps) {
   const [tab, setTab] = useState(initialTab);
   const [data, setData] = useState<FriendsData | null>(mockData?.friends ?? null);
   const [crops, setCrops] = useState<RawCropItem[]>(mockData?.rawCrops ?? []);
@@ -264,7 +265,7 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
   const showFriendsStatus = tab !== "marriage" && tab !== "referral";
 
   return (
-    <GamePanel
+    <GamePanel embedded={embedded}
       title="Bạn bè"
       icon={<Icon.friends />}
       onClose={onClose}

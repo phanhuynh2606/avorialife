@@ -12,6 +12,7 @@ import { BellIcon } from "../svgIcons";
 import { GamePanel } from "../ui";
 
 interface NotificationFeedPanelProps {
+  embedded?: boolean;
   feed: (NotificationFeed & { stale?: true }) | null | undefined;
   /** Thông báo vận hành do play page poll sẵn (undefined = đang tải, null = lỗi). */
   announcements: OpsStatus["announcements"] | null | undefined;
@@ -20,6 +21,7 @@ interface NotificationFeedPanelProps {
 }
 
 export function NotificationFeedPanel({
+  embedded = false,
   feed,
   announcements,
   onClose,
@@ -61,7 +63,7 @@ export function NotificationFeedPanel({
 
   const latest = feed?.items[0];
   return (
-    <GamePanel title="Thông báo" icon={<BellIcon />} onClose={onClose} size="sm">
+    <GamePanel embedded={embedded} title="Thông báo" icon={<BellIcon />} onClose={onClose} size="sm">
       <div className="gpn-qlist">
         {(feed === undefined || announcements === undefined) && (
           <div className="gpn-empty">Đang tải thông báo…</div>

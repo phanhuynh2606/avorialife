@@ -11,7 +11,8 @@ import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
 import { DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
-import { PHONE_APP } from "../../components/PhonePanel";
+import { isHudPhoneApp, PHONE_APP, type PhoneApp } from "../../components/PhonePanel";
+import { useCompactHud } from "../../hooks/use-compact-hud";
 import { NpcRideStatus } from "../../components/play/NpcRidePanel";
 import type { RideDestination } from "@avoria/contracts";
 import { CityPoiNav } from "../../components/CityPoiNav";
@@ -108,8 +109,9 @@ export default function PlayPage() {
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneLoading, setSceneLoading] = useState<{ label?: string; description?: string; progress?: number } | null>(null);
   const initialSettings = useMemo(loadSettings, []);
-  const [phoneOpen, setPhoneOpen] = useState(false);
-  const [openCrab, setOpenCrab] = useState(false);
+  const compactHud = useCompactHud();
+  const [phoneScreen, setPhoneScreen] = useState<PhoneApp | true | null>(null);
+  const phoneOpen = phoneScreen !== null;
   const [rideDestination, setRideDestination] = useState<RideDestination | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<string | null>(null);
@@ -201,9 +203,14 @@ export default function PlayPage() {
     setInventory(false); setInitialSale(undefined); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
-    setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
+    setPhoneScreen(null); setMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
+  const closePhone = () => { setPhoneScreen(null); setInitialSale(undefined); };
+  const openPhone = (app?: PhoneApp) => {
+    closeModals();
+    setPhoneScreen(app ?? true);
+  };
   const {
     minigameInvite,
     place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, npcRide, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
@@ -585,6 +592,153 @@ export default function PlayPage() {
     onToast: setToast,
   };
 
+  const hudGuide = unlockGuide ?? tutorialHudGuide ?? guide.hud;
+  const trackedQuest = !roadExam && !visiting
+    ? activeTutorial?.name ?? (story?.status !== "LOCKED" ? story?.name : undefined)
+    : undefined;
+  const openTrackedQuest = () => {
+    closeModals();
+    if (activeTutorial) reopenTutorial();
+    else setStoryOpen(true);
+  };
+  const hudAppBadges = {
+    [PHONE_APP.QUESTS]: badges.quest,
+    [PHONE_APP.GIFTS]: badges.gift,
+    [PHONE_APP.FRIENDS]: badges.friend,
+    [PHONE_APP.ORDERS]: badges.order,
+    [PHONE_APP.MAIL]: badges.mail,
+    [PHONE_APP.NOTIFICATIONS]: (notifications?.unreadCount ?? 0) + (guest ? 0 : ops.unread.length),
+    [PHONE_APP.EVENTS]: guest ? 0 : badges.events,
+    [PHONE_APP.FARM]: guest ? 0 : badges.farm,
+  };
+  const renderShop = (seller: "sau" | "tin", embedded = false) => (
+    <NpcShopPanel
+      key={seller} npc={seller} season={weather?.season}
+      initialSale={seller === "tin" ? initialSale : undefined}
+      level={profile?.level ?? 1} gold={profile?.gold ?? null} gems={profile?.gems ?? 0}
+      onClose={embedded ? closePhone : closeNpc} onChanged={onPhoneChanged}
+      onBalancePatch={patchBalance} onToast={setToast} embedded={embedded}
+    />
+  );
+  const hudPanels = {
+    [PHONE_APP.BAG]: (embedded = false) => (
+      <InventoryPanel
+        onClose={embedded ? closePhone : closeInventory}
+        onSell={(item, quantity) => {
+          if (embedded) openPhone(PHONE_APP.SELL);
+          else { setInventory(false); setNpc("tin"); }
+          setInitialSale({ id: item.id, quantity });
+        }}
+        onPlantSeed={(item) => {
+          if (embedded) closePhone(); else setInventory(false);
+          setToast(`Bấm vào ô đất trống để gieo ${item.name}`);
+        }}
+        onUseFertilizer={(item) => {
+          if (embedded) closePhone(); else setInventory(false);
+          setToast(`Bấm vào ô đất đang lớn để bón ${item.name}`);
+        }}
+        onChanged={onPhoneChanged} onToast={setToast}
+        initialTab={!embedded && propTab === "chest" ? "chest" : "bag"} embedded={embedded}
+      />
+    ),
+    [PHONE_APP.SHOP]: (embedded = false) => renderShop("sau", embedded),
+    [PHONE_APP.SELL]: (embedded = false) => renderShop("tin", embedded),
+    [PHONE_APP.GIFTS]: (embedded = false) => (
+      <GiftPanel onClose={embedded ? closePhone : closeGift} onChanged={onPhoneChanged}
+        onBalancePatch={patchBalance} onToast={setToast} embedded={embedded} />
+    ),
+    [PHONE_APP.QUESTS]: (embedded = false) => (
+      <QuestPanel onClose={embedded ? closePhone : closeQuest} onPinned={() => setMapOpen(true)}
+        onOpenTracked={embedded && trackedQuest ? openTrackedQuest : undefined}
+        onChanged={onPhoneChanged} onToast={setToast} embedded={embedded} />
+    ),
+    [PHONE_APP.FRIENDS]: (embedded = false) => profile && (
+      <FriendsPanel initialTab={embedded ? undefined : propTab} level={profile.level}
+        onClose={embedded ? closePhone : closeFriends} onVisit={visitFarm}
+        onChanged={onPhoneChanged} onToast={setToast} embedded={embedded} />
+    ),
+    [PHONE_APP.ORDERS]: (embedded = false) => profile && (
+      <OrdersPanel level={profile.level} onClose={embedded ? closePhone : closeOrders}
+        onChanged={onPhoneChanged} onBalancePatch={patchBalance} onToast={setToast} embedded={embedded} />
+    ),
+    [PHONE_APP.KITCHEN]: (embedded = false) => (
+      <KitchenPanel onClose={embedded ? closePhone : () => setKitchenOpen(false)}
+        onChanged={onPhoneChanged} embedded={embedded} />
+    ),
+    [PHONE_APP.MARKET]: (embedded = false) => (
+      <MarketPanel onClose={embedded ? closePhone : () => setMarketOpen(false)}
+        onChanged={onPhoneChanged} embedded={embedded} />
+    ),
+    [PHONE_APP.NOTIFICATIONS]: (embedded = false) => (
+      <NotificationFeedPanel feed={notifications} announcements={ops.announcements}
+        onClose={embedded ? closePhone : closeNotifications} onRead={refreshBadges} embedded={embedded} />
+    ),
+    [PHONE_APP.MAIL]: (embedded = false) => (
+      <MailPanel onClose={embedded ? closePhone : closeMail} onChanged={(count) => {
+        patchMailBadge(count);
+        onPhoneChanged();
+      }} onBalancePatch={patchBalance} onToast={setToast} embedded={embedded} />
+    ),
+  };
+
+  const renderPhone = (chatApp: React.ReactNode, chatBadge: boolean) => phoneOpen && createPortal(
+    <PlayPhone
+      key={String(phoneScreen)}
+      initialApp={typeof phoneScreen === "string" ? phoneScreen : undefined}
+      suspended={!!reportMsg}
+      guidedApp={compactHud && isHudPhoneApp(hudGuide) ? hudGuide : undefined}
+      onAppOpen={compactHud ? (app) => {
+        if (app === hudGuide) setUnlockGuide(undefined);
+        if (app === PHONE_APP.SELL) setInitialSale(undefined);
+        if (app === PHONE_APP.NOTIFICATIONS) ops.markRead(ops.unread.map((a) => a.id));
+      } : undefined}
+      hudBadges={compactHud ? { ...hudAppBadges, [PHONE_APP.CHAT]: Number(chatBadge) } : undefined}
+      hudApps={compactHud ? {
+        [PHONE_APP.BAG]: hudPanels[PHONE_APP.BAG](true),
+        [PHONE_APP.QUESTS]: hudPanels[PHONE_APP.QUESTS](true),
+        [PHONE_APP.FRIENDS]: hudPanels[PHONE_APP.FRIENDS](true),
+        [PHONE_APP.CHAT]: chatApp,
+        [PHONE_APP.KITCHEN]: hudPanels[PHONE_APP.KITCHEN](true),
+        [PHONE_APP.MARKET]: hudPanels[PHONE_APP.MARKET](true),
+        [PHONE_APP.ORDERS]: hudPanels[PHONE_APP.ORDERS](true),
+        [PHONE_APP.GIFTS]: hudPanels[PHONE_APP.GIFTS](true),
+        [PHONE_APP.SHOP]: hudPanels[PHONE_APP.SHOP](true),
+        [PHONE_APP.SELL]: hudPanels[PHONE_APP.SELL](true),
+        [PHONE_APP.MAIL]: hudPanels[PHONE_APP.MAIL](true),
+        [PHONE_APP.NOTIFICATIONS]: hudPanels[PHONE_APP.NOTIFICATIONS](true),
+      } : undefined}
+      onClose={closePhone}
+      ride={{
+        client: cityReconnecting ? null : realtimeRef.current,
+        ride: npcRide,
+        mapDestination: rideDestination,
+        blocked: !outdoors ? "Chỉ gọi xe khi đang ngoài phố."
+          : riding ? "Hãy xuống xe trước khi gọi Crab."
+          : shipper.board?.active || drivingExam.active ? "Hãy kết thúc đơn Crab hoặc bài thi trước khi gọi xe."
+          : undefined,
+        onBooked: closePhone,
+      }}
+      onRideDestination={setRideDestination}
+      onEventsChanged={onPhoneChanged}
+      onChanged={onPhoneChanged}
+      crabBadge={phoneBadge}
+      badges={badges}
+      bridge={bridge}
+      inCity={outdoors}
+      level={level ?? 1}
+      initialPos={phonePosition}
+      targetCode={navTarget}
+      onTargetCodeChange={setNavTarget}
+      onNotice={setToast}
+      daily={daily}
+      profile={guest ? null : profile}
+      pets={guardPet ? [guardPet, ...(homePets ?? [])] : homePets ?? []}
+      garage={garage}
+      crab={{ ...crab, inCity: outdoors }}
+    />,
+    document.body,
+  );
+
   return (
     <main
       style={{
@@ -670,7 +824,7 @@ export default function PlayPage() {
           profile={profile}
           onProfileChanged={() => void refreshAll().catch(() => undefined)}
           bridge={bridge}
-          guide={unlockGuide ?? tutorialHudGuide ?? guide.hud}
+          guide={hudGuide}
           onGuided={() => setUnlockGuide(undefined)}
           pinned={
             roadExam ? null : !visiting && activeTutorial ? (
@@ -699,7 +853,7 @@ export default function PlayPage() {
           friendBadge={badges.friend}
           orderBadge={badges.order}
           mailBadge={badges.mail}
-          notificationBadge={(notifications?.unreadCount ?? 0) + (guest ? 0 : ops.unread.length)}
+          notificationBadge={hudAppBadges[PHONE_APP.NOTIFICATIONS]}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
           locationName={inDrivingGround && interior ? INTERIORS[interior]?.name : interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
           outdoorPosition={place === "city" && !interior ? citySpawn : undefined}
@@ -707,7 +861,7 @@ export default function PlayPage() {
           onGoHome={goHome}
           onInventory={() => { closeModals(); setInventory(true); }}
           onShop={() => { closeModals(); setNpc("sau"); }}
-          onSell={() => { closeModals(); setNpc("tin"); }}
+          onSell={() => { if (compactHud) openPhone(PHONE_APP.SELL); else { closeModals(); setNpc("tin"); } }}
           onGifts={() => { closeModals(); setGiftOpen(true); }}
           onQuests={() => { closeModals(); setQuestOpen(true); }}
           onFriends={() => { closeModals(); setFriendsOpen(true); }}
@@ -720,7 +874,12 @@ export default function PlayPage() {
           }}
           onKitchen={() => { closeModals(); setKitchenOpen(true); }}
           onMarket={() => { closeModals(); setMarketOpen(true); }}
-          onPhone={() => { closeModals(); setOpenCrab(false); setPhoneOpen(true); }}
+          onPhone={() => openPhone()}
+          trackedQuest={trackedQuest}
+          onMobileQuests={() => openPhone(PHONE_APP.QUESTS)}
+          renderPhone={renderPhone}
+          guidedPhoneApp={hudGuide === "phone" || isHudPhoneApp(hudGuide)}
+          mobilePhoneBadge={Object.values(hudAppBadges).some((count) => count > 0)}
           phoneBadge={phoneBadge}
           onLogout={async () => {
             await logout();
@@ -818,52 +977,10 @@ export default function PlayPage() {
         />
       )}
       {/* Đưa bảng ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}
-      {inventory && createPortal(
-        <InventoryPanel
-          onClose={closeInventory}
-          onSell={(item, quantity) => { setInventory(false); setInitialSale({ id: item.id, quantity }); setNpc("tin"); }}
-          onPlantSeed={(item) => { setInventory(false); setToast(`Bấm vào ô đất trống để gieo ${item.name}`); }}
-          onUseFertilizer={(item) => { setInventory(false); setToast(`Bấm vào ô đất đang lớn để bón ${item.name}`); }}
-          onChanged={() => void refreshAll().catch(() => undefined)}
-          onToast={setToast}
-          initialTab={propTab === "chest" ? "chest" : "bag"}
-        />,
-        document.body,
-      )}
-      {npc && createPortal(
-        <NpcShopPanel
-          season={weather?.season}
-          key={npc}
-          npc={npc}
-          initialSale={npc === "tin" ? initialSale : undefined}
-          level={profile?.level ?? 1}
-          gold={profile?.gold ?? null}
-          gems={profile?.gems ?? 0}
-          onClose={closeNpc}
-          onChanged={() => void refreshAll().catch(() => undefined)}
-          onBalancePatch={patchBalance}
-          onToast={setToast}
-        />,
-        document.body,
-      )}
-      {giftOpen && createPortal(
-        <GiftPanel
-          onClose={closeGift}
-          onChanged={() => void refreshAll().catch(() => undefined)}
-          onBalancePatch={(d) => patchBalance(d)}
-          onToast={setToast}
-        />,
-        document.body,
-      )}
-      {questOpen && createPortal(
-        <QuestPanel
-          onClose={closeQuest}
-          onPinned={() => setMapOpen(true)}
-          onChanged={() => void refreshAll().catch(() => undefined)}
-          onToast={setToast}
-        />,
-        document.body,
-      )}
+      {inventory && createPortal(hudPanels[PHONE_APP.BAG](), document.body)}
+      {npc && createPortal(hudPanels[npc === "tin" ? PHONE_APP.SELL : PHONE_APP.SHOP](), document.body)}
+      {giftOpen && createPortal(hudPanels[PHONE_APP.GIFTS](), document.body)}
+      {questOpen && createPortal(hudPanels[PHONE_APP.QUESTS](), document.body)}
       {dialogSceneReady && tutorialOpen && !roadExam && !vetOpen && activeTutorial && profile && createPortal(
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
         document.body,
@@ -883,27 +1000,8 @@ export default function PlayPage() {
         const q = sideOpen && sideQuests.find((x) => x.code === sideOpen);
         return q && createPortal(<StoryDialog key={`${q.code}:${q.status}`} story={q} onClose={() => setSideOpen(null)} onChanged={refreshAll} />, document.body);
       })()}
-      {friendsOpen && profile && createPortal(
-        <FriendsPanel
-          initialTab={propTab}
-          level={profile.level}
-          onClose={closeFriends}
-          onVisit={visitFarm}
-          onChanged={() => void refreshAll().catch(() => undefined)}
-          onToast={setToast}
-        />,
-        document.body,
-      )}
-      {ordersOpen && profile && createPortal(
-        <OrdersPanel
-          level={profile.level}
-          onClose={closeOrders}
-          onChanged={() => void refreshAll().catch(() => undefined)}
-          onBalancePatch={(d) => patchBalance(d)}
-          onToast={setToast}
-        />,
-        document.body,
-      )}
+      {friendsOpen && profile && createPortal(hudPanels[PHONE_APP.FRIENDS](), document.body)}
+      {ordersOpen && profile && createPortal(hudPanels[PHONE_APP.ORDERS](), document.body)}
       {barnOpen && createPortal(
         <BarnPanel key={barnOpen} type={barnOpen} level={profile?.level ?? 1} offset={farm?.offset ?? 0} onClose={() => setBarnOpen(null)}
           onChanged={() => { setBarnVersion((v) => v + 1); void refreshAll().catch(() => undefined); }} onToast={setToast} />,
@@ -913,8 +1011,8 @@ export default function PlayPage() {
         <GaragePanel {...garage} onClose={() => setGarageOpen(false)} />,
         document.body,
       )}
-      {kitchenOpen && createPortal(<KitchenPanel onClose={() => setKitchenOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
-      {marketOpen && createPortal(<MarketPanel onClose={() => setMarketOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
+      {kitchenOpen && createPortal(hudPanels[PHONE_APP.KITCHEN](), document.body)}
+      {marketOpen && createPortal(hudPanels[PHONE_APP.MARKET](), document.body)}
       {vetOpen && createPortal(
         <VetPanel key={feedPetId ?? vetOpen} atClinic={vetOpen === "clinic"} feedPetId={feedPetId} spousePet={spousePet && {
           id: feedPetId!, name: spousePet.name, species: spousePet.species, fedUntil: spousePet.fedUntil ?? null,
@@ -922,40 +1020,6 @@ export default function PlayPage() {
           onTrick={(event) => bridge.send({ ...event, type: "petReaction" })}
           onClose={() => { setVetOpen(null); setFeedPetId(undefined); }}
           level={level ?? 1} outside={place === "city" && !interior} onPetsLoaded={setPets} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
-      {phoneOpen && createPortal(
-        <PlayPhone
-          initialApp={openCrab ? PHONE_APP.CRAB : undefined}
-          onClose={() => setPhoneOpen(false)}
-          ride={{
-            client: cityReconnecting ? null : realtimeRef.current,
-            ride: npcRide,
-            mapDestination: rideDestination,
-            blocked: !outdoors ? "Chỉ gọi xe khi đang ngoài phố."
-              : riding ? "Hãy xuống xe trước khi gọi Crab."
-              : shipper.board?.active || drivingExam.active ? "Hãy kết thúc đơn Crab hoặc bài thi trước khi gọi xe."
-              : undefined,
-            onBooked: () => setPhoneOpen(false),
-          }}
-          onRideDestination={setRideDestination}
-          onEventsChanged={onPhoneChanged}
-          onChanged={onPhoneChanged}
-          crabBadge={phoneBadge}
-          badges={badges}
-          bridge={bridge}
-          inCity={outdoors}
-          level={level ?? 1}
-          initialPos={phonePosition}
-          targetCode={navTarget}
-          onTargetCodeChange={setNavTarget}
-          onNotice={setToast}
-          daily={daily}
-          profile={guest ? null : profile}
-          pets={guardPet ? [guardPet, ...(homePets ?? [])] : homePets ?? []}
-          garage={garage}
-          crab={{ ...crab, inCity: outdoors }}
-        />,
-        document.body,
-      )}
       {shipperOpen && profile && createPortal(
         <ShipperPanel {...crab} onClose={() => setShipperOpen(false)}
           onNavigate={(code) => { setNavTarget(code); setShipperOpen(false); }} />, document.body)}
@@ -1003,22 +1067,8 @@ export default function PlayPage() {
       )}
       {place === "city" && <JobTracker rt={realtimeRef.current} />}
       {pendingCityExit && <JobLeaveDialog onCancel={cancelCityExit} onAction={pendingCityExit} />}
-      {notificationsOpen && createPortal(
-        <NotificationFeedPanel feed={notifications} announcements={ops.announcements} onClose={closeNotifications} onRead={refreshBadges} />,
-        document.body,
-      )}
-      {mailOpen && createPortal(
-        <MailPanel
-          onClose={closeMail}
-          onChanged={(unclaimedCount) => {
-            patchMailBadge(unclaimedCount);
-            void refreshAll().catch(() => undefined);
-          }}
-          onBalancePatch={(d) => patchBalance(d)}
-          onToast={setToast}
-        />,
-        document.body,
-      )}
+      {notificationsOpen && createPortal(hudPanels[PHONE_APP.NOTIFICATIONS](), document.body)}
+      {mailOpen && createPortal(hudPanels[PHONE_APP.MAIL](), document.body)}
       {selectedPlot !== null && (visiting?.plots ?? farm?.plots)?.find((p) => p.plotIndex === selectedPlot) && createPortal(
         <PlayPlotOverlay
           season={weather?.season}

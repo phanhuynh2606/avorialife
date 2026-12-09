@@ -77,10 +77,12 @@ export function countWeeklyClaimable(w: WeeklyQuestResponse | null): number {
 }
 
 interface QuestPanelProps {
+  embedded?: boolean;
   onClose: () => void;
   onChanged: () => void;
   onToast?: (text: string) => void;
   onPinned?: () => void;
+  onOpenTracked?: () => void;
   mockData?: { daily: DailyQuestResponse; weekly: WeeklyQuestResponse };
 }
 
@@ -95,7 +97,7 @@ function sideQuestStatus(quest: DailyQuestResponse["side"][number], who: string)
 }
 
 /** Bảng Nhiệm vụ theo khung GamePanel: Hằng ngày (gồm Cốt truyện/Tân thủ/Mốc đất) & Hằng tuần (Chuyên cần + Rương tuần). */
-export function QuestPanel({ onClose, onChanged, onToast, onPinned, mockData }: QuestPanelProps) {
+export function QuestPanel({ embedded = false, onClose, onChanged, onToast, onPinned, onOpenTracked, mockData }: QuestPanelProps) {
   const [tab, setTab] = useState<QuestTab>("daily");
   const [daily, setDaily] = useState<DailyQuestResponse | null>(mockData?.daily ?? null);
   const [weekly, setWeekly] = useState<WeeklyQuestResponse | null>(mockData?.weekly ?? null);
@@ -161,7 +163,7 @@ export function QuestPanel({ onClose, onChanged, onToast, onPinned, mockData }: 
   };
 
   return (
-    <GamePanel
+    <GamePanel embedded={embedded}
       title="Nhiệm vụ"
       icon={<Icon.quests />}
       onClose={onClose}
@@ -176,6 +178,9 @@ export function QuestPanel({ onClose, onChanged, onToast, onPinned, mockData }: 
         setError(null);
       }}
     >
+      {onOpenTracked && tab === "daily" && (
+        <button type="button" className="gpn-btn alt sm" onClick={onOpenTracked}>Xem hướng dẫn đang theo</button>
+      )}
       {error && (
         <div className="gpn-alert" role="alert">
           {error}

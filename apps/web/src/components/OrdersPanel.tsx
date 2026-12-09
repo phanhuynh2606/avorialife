@@ -44,6 +44,7 @@ function formatCountdown(nowMs: number): string {
 }
 
 interface OrdersPanelProps {
+  embedded?: boolean;
   level: number;
   onClose: () => void;
   onChanged: () => void;
@@ -53,7 +54,7 @@ interface OrdersPanelProps {
 }
 
 /** Bảng Đơn hàng theo khung GamePanel: lưới đơn thường/VIP, có/cần, thưởng Xu/XP, đếm ngược reset & Giao/Đổi đơn. */
-export function OrdersPanel({ level, onClose, onChanged, onBalancePatch, onToast, mockData }: OrdersPanelProps) {
+export function OrdersPanel({ embedded = false, level, onClose, onChanged, onBalancePatch, onToast, mockData }: OrdersPanelProps) {
   const [board, setBoard] = useState<OrdersBoardData | null>(mockData?.board ?? null);
   const [bagCounts, setBagCounts] = useState<Record<string, number>>(mockData?.bagCounts ?? {});
   const [now, setNow] = useState(() => Date.now());
@@ -154,7 +155,7 @@ export function OrdersPanel({ level, onClose, onChanged, onBalancePatch, onToast
   const doneCount = board?.orders.filter((o) => o.delivered).length ?? 0;
 
   return (
-    <GamePanel
+    <GamePanel embedded={embedded}
       title="Đơn hàng"
       icon={<Icon.orders />}
       onClose={onClose}

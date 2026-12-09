@@ -23,6 +23,7 @@ interface PlayPhoneProps extends Omit<
   "apps" | "badges" | "crabLocked"
 > {
   badges: Pick<ReturnType<typeof useBadges>["badges"], "events" | "farm">;
+  hudBadges?: ComponentProps<typeof PhonePanel>["badges"];
   profile: Pick<Profile, "id" | "level" | "gold" | "gems" | "tickets"> | null;
   pets: ComponentProps<typeof PhoneFarmSummary>["pets"];
   crab: Omit<ComponentProps<typeof ShipperPanel>, "onClose" | "embedded" | "onNavigate">;
@@ -33,6 +34,7 @@ interface PlayPhoneProps extends Omit<
 
 export function PlayPhone({
   badges,
+  hudBadges,
   profile,
   pets,
   crab,
@@ -58,7 +60,10 @@ export function PlayPhone({
   return (
     <PhonePanel
       {...phone}
-      badges={profile ? { [PHONE_APP.EVENTS]: badges.events, [PHONE_APP.FARM]: badges.farm } : undefined}
+      badges={{
+        ...(profile && { [PHONE_APP.EVENTS]: badges.events, [PHONE_APP.FARM]: badges.farm }),
+        ...hudBadges,
+      }}
       apps={{
         [PHONE_APP.CRAB]: (onPickMap) => profile ? (
           <>

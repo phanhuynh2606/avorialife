@@ -55,6 +55,7 @@ export interface NpcShopMockData {
 }
 
 interface NpcShopPanelProps {
+  embedded?: boolean;
   npc: "sau" | "tin";
   season?: SeasonCode;
   level?: number;
@@ -82,6 +83,7 @@ const isSeedOffer = (o: ShopOffer) => o.type === "SEED" || offerCode(o).startsWi
 
 /** Cửa hàng Chú Sáu & Sạp Anh Tín dùng khung GamePanel: giá, cấp mở và số lượng lấy từ API. */
 export function NpcShopPanel({
+  embedded = false,
   npc,
   level = 1,
   gold,
@@ -323,9 +325,12 @@ export function NpcShopPanel({
     </div>
   );
 
+  const confirmation = purchase.dialog && <AlertDialog {...purchase.dialog} embedded={embedded} />;
+  if (embedded && confirmation) return confirmation;
+
   return (
     <>
-    <GamePanel
+    <GamePanel embedded={embedded}
       suspended={!!purchase.dialog}
       title={title}
       icon={npcCode ? (
@@ -458,7 +463,7 @@ export function NpcShopPanel({
         </div>
       </div>
     </GamePanel>
-    {purchase.dialog && <AlertDialog {...purchase.dialog} />}
+    {!embedded && confirmation}
     </>
   );
 }
