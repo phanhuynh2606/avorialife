@@ -732,9 +732,17 @@ function floatMat(p: string) {
   return m;
 }
 
+// Giữ lần dựng gần nhất: vào lại vườn không tính lại; geometry đã dispose được three tự nạp lại lên GPU.
+let lastBuild: { key: string; geos: ReturnType<typeof build> } | undefined;
+function cachedBuild(unlocked: number, houseLevel: number) {
+  const key = `${unlocked}:${houseLevel}`;
+  if (lastBuild?.key !== key) lastBuild = { key, geos: build(unlocked, houseLevel) };
+  return lastBuild.geos;
+}
+
 export function Yard({ unlocked = 6, houseLevel = 1, quality = "Trung" }: { unlocked?: number; houseLevel?: number; quality?: Quality }) {
   const q = QUALITY[quality];
-  const geos = useMemo(() => build(unlocked, houseLevel), [unlocked, houseLevel]);
+  const geos = useMemo(() => cachedBuild(unlocked, houseLevel), [unlocked, houseLevel]);
   // tự huỷ hình cũ; mesh để dispose={null} vì vật liệu mặt nước (floatMat) dùng chung giữa các lần dựng
   useDispose(geos, (gs) => gs.forEach(([, g]) => g.dispose()));
   const lawn = useMemo(() => {

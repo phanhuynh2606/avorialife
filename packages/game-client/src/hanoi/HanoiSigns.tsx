@@ -307,6 +307,9 @@ function cellUV(i: number, rows: number, u: number, v: number) {
   return [(col + u) / COLS, 1 - (row + 1 - v) / rows] as const;
 }
 
+// Vị trí biển chỉ phụ thuộc bản đồ: giữ qua các lần vào lại phố, chỉ dựng lại geometry.
+const signPlans = new WeakMap<object, Map<boolean, Sign[]>>();
+
 export const HanoiSigns = memo(function HanoiSigns({
   night = 0,
   hideNamHuongPlaque = false,
@@ -314,7 +317,8 @@ export const HanoiSigns = memo(function HanoiSigns({
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
   const map = useContext(HanoiFlagMapContext);
   const built = useMemo(() => {
-    const signs = planHanoiSigns(map, map.alleySignPositions, hideNamHuongPlaque);
+    const byMap = signPlans.get(map) ?? signPlans.set(map, new Map()).get(map)!;
+    const signs = byMap.get(hideNamHuongPlaque) ?? byMap.set(hideNamHuongPlaque, planHanoiSigns(map, map.alleySignPositions, hideNamHuongPlaque)).get(hideNamHuongPlaque)!;
     const label = (s: Sign) =>
       (s.bg ? `£${s.bg}|${s.fg ?? "#ffffff"}|` : s.tone !== undefined ? `¢${s.tone}` : s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
     const flags = signs.filter((s) => !s.text);

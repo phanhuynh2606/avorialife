@@ -620,8 +620,11 @@ function laneTexture(len: number) {
   return t;
 }
 
+// Ngõ quanh vườn không đổi: dựng một lần cho cả phiên, vào lại vườn không tính lại (~0,4 s).
+let built: ReturnType<typeof build> | undefined;
+
 export function Surroundings({ night = 0 }: { night?: number }) {
-  const { geos, plants } = useMemo(build, []);
+  const { geos, plants } = (built ??= build());
   const laneTex = useMemo(() => laneTexture(140), []);
   const skyTex = useMemo(skylineTexture, []);
   return (

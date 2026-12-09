@@ -615,6 +615,14 @@ function NearbyStreetTrees() {
   );
 }
 
+// Kế hoạch vỉa hè chỉ phụ thuộc bản đồ (~0,7 s): giữ qua các lần vào lại phố.
+const sidewalkPlans = new WeakMap<object, ReturnType<typeof planSidewalkLife>>();
+const sidewalkPlan = (map: NonNullable<Parameters<typeof planSidewalkLife>[0]>) => {
+  let plan = sidewalkPlans.get(map);
+  if (!plan) sidewalkPlans.set(map, (plan = planSidewalkLife(map)));
+  return plan;
+};
+
 export const HanoiDetails = memo(function HanoiDetails({
   bridge,
   nearbyGate,
@@ -635,7 +643,7 @@ export const HanoiDetails = memo(function HanoiDetails({
 }) {
   const geometry = useMemo(buildDetails, []);
   const map = useContext(HanoiFlagMapContext);
-  const sidewalk = useMemo(() => planSidewalkLife(map), [map]);
+  const sidewalk = useMemo(() => sidewalkPlan(map), [map]);
   const benchObstacles = useMemo(() => [...hanoiBenchTreeObstacles(), ...serviceApproachBenchObstacles], []);
   useDispose(geometry, (g) => g?.dispose());
   return (

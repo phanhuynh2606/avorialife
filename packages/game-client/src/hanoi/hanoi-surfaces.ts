@@ -23,8 +23,35 @@ const vnoise = (x: number, y: number, periodX: number, periodY = periodX) => {
   return top + (bot - top) * sy;
 };
 
+// Pixel tính ~150 ms mỗi loại; giữ lại để mỗi lần vào phố/sân thi không phải tính lại.
+const surfacePixels = new Map<HanoiSurfaceKind, ReturnType<typeof buildSurfacePixels>>();
+
 /** Color and relief share the same tile and feature boundaries. */
 export function surfaceTextures(kind: HanoiSurfaceKind) {
+  let pixels = surfacePixels.get(kind);
+  if (!pixels) surfacePixels.set(kind, (pixels = buildSurfacePixels(kind)));
+  const tileMetres = kind === "grass" ? METRES / 2 : METRES;
+  const texture = (data: Uint8Array, colorMap = false) => {
+    // Bản sao: nơi gọi được sửa pixel (vạch sân thi) mà không làm bẩn cache.
+    const t = new THREE.DataTexture(data.slice(), SIZE, SIZE, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.setScalar(METRES / tileMetres);
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.anisotropy = 8;
+    t.colorSpace = colorMap ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+  return {
+    map: texture(pixels.color, true),
+    normalMap: texture(pixels.normal),
+    roughnessMap: texture(pixels.rough),
+  };
+}
+
+function buildSurfacePixels(kind: HanoiSurfaceKind) {
   const color = new Uint8Array(SIZE * SIZE * 4),
     rough = new Uint8Array(SIZE * SIZE * 4),
     normal = new Uint8Array(SIZE * SIZE * 4);
@@ -118,23 +145,7 @@ export function surfaceTextures(kind: HanoiSurfaceKind) {
       normal[k + 2] = ((1 / length) * 0.5 + 0.5) * 255;
       normal[k + 3] = 255;
     }
-  const texture = (data: Uint8Array, colorMap = false) => {
-    const t = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.setScalar(METRES / tileMetres);
-    t.generateMipmaps = true;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.magFilter = THREE.LinearFilter;
-    t.anisotropy = 8;
-    t.colorSpace = colorMap ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.needsUpdate = true;
-    return t;
-  };
-  return {
-    map: texture(color, true),
-    normalMap: texture(normal),
-    roughnessMap: texture(rough),
-  };
+  return { color, normal, rough };
 }
 
 export function surfaceUV(geometry: THREE.BufferGeometry) {
