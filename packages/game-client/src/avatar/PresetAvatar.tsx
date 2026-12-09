@@ -5,7 +5,7 @@ import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { dot, mix, texture, uniform, vec3 } from "three/tsl";
-import { CHARACTERS_CONFIG, PLAYER_HEIGHT, presetModelUrl } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, FOOTSTEP_PHASES, PLAYER_HEIGHT, presetModelUrl } from "@avoria/game-config";
 import { useClipPlayback } from "../hooks/use-clip-playback";
 import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
@@ -250,9 +250,9 @@ function Preset({
           v[i + 2] = bicycle ? v[i + 2]! * stepScale : v[2]!;
         }
       }
-      if (running) {
-        adjustRunningShoes(c, model);
-        plantRunningShoes(c, model);
+      if (running || a.name === "walk") {
+        if (running) adjustRunningShoes(c, model);
+        plantMovingShoes(c, model);
       } else if (grounded) {
         groundClipShoes(c, model);
       } else if (airborne) {
@@ -428,7 +428,7 @@ function groundTakeoff(clip: THREE.AnimationClip, model: THREE.Object3D) {
   mixer.stopAllAction();
 }
 
-function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
+export function plantMovingShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
   const setup: GroundSetup = prepareGroundSetup(clip, model, 120, true);
   if (!setup) return;
   const { pose, hipsTrack, hips, hipsParent, soles, times, mixer, setPose, height, point, up } = setup;
@@ -450,6 +450,11 @@ function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
   const parentInverse = new THREE.Quaternion();
   const correction = new THREE.Quaternion();
   const identity = new THREE.Quaternion();
+  const shoeBasis = new THREE.Matrix4();
+  const targetBasis = new THREE.Matrix4();
+  const flatAcross = new THREE.Vector3(1, 0, 0);
+  const targetForward = new THREE.Vector3();
+  const targetNormal = new THREE.Vector3();
   const ankleValues = soles.map(() => new Float32Array(times.length * 4));
   const originalAnkles = soles.map(() => new THREE.Quaternion());
   const hipValues = new Float32Array(times.length * 3);
@@ -460,16 +465,30 @@ function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
   };
   times.forEach((_, frame) => {
     setPose(frame);
-    const contact = lows.map((low, side) =>
-      1 - THREE.MathUtils.smoothstep(heights[frame]![side]! - low, RUN_PLANT_START, RUN_PLANT_END),
-    );
+    const contact = lows.map((low, side) => {
+      if (clip.name !== "walk")
+        return 1 - THREE.MathUtils.smoothstep(heights[frame]![side]! - low, RUN_PLANT_START, RUN_PLANT_END);
+      // Keep heel strike and toe-off; flatten only the planted middle of each step.
+      const phase = (times[frame]! / clip.duration - FOOTSTEP_PHASES.walk[side]! + 1) % 1;
+      return THREE.MathUtils.smoothstep(phase, 0, 0.05) *
+        (1 - THREE.MathUtils.smoothstep(phase, 0.34, 0.45));
+    });
     soles.forEach((sole, side) => {
       originalAnkles[side]!.copy(sole.ankle.quaternion);
       direction.subVectors(center(sole.tip, tip), center(sole.heel, heel)).normalize();
       lateral.subVectors(center(sole.right, tip), center(sole.left, heel)).normalize();
       normal.crossVectors(direction, lateral).normalize();
       if (normal.y > 0) {
-        correction.setFromUnitVectors(normal, up).slerp(identity, 1 - contact[side]!);
+        if (clip.name === "walk") {
+          // Keep swing pitch, but remove sideways banking/yaw on each preset's own sole.
+          lateral.crossVectors(normal, direction).normalize();
+          shoeBasis.makeBasis(lateral, normal, direction).invert();
+          const pitch = direction.y * (1 - contact[side]!);
+          targetForward.set(0, pitch, Math.sqrt(Math.max(0, 1 - pitch * pitch)));
+          targetNormal.crossVectors(targetForward, flatAcross);
+          targetBasis.makeBasis(flatAcross, targetNormal, targetForward);
+          correction.setFromRotationMatrix(targetBasis.multiply(shoeBasis));
+        } else correction.setFromUnitVectors(normal, up).slerp(identity, 1 - contact[side]!);
         sole.parent.getWorldQuaternion(parentRotation);
         parentInverse.copy(parentRotation).invert();
         correction.premultiply(parentInverse).multiply(parentRotation);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { VaultPlan } from "@avoria/game-config";
-import { MathUtils, type Vector3 } from "three/webgpu";
+import { MathUtils, Vector3 } from "three/webgpu";
 import { FOOT_CLIP } from "../avatar/constants";
 
 // Spread the crossing across the airborne motion and ease out the landing.
@@ -35,7 +35,7 @@ export function sampleVaultMotion(phase: number, crossing: number, height: numbe
   return { travel, lift };
 }
 
-type AirAction = { vault: VaultPlan | null; runDirection: Vector3 | null; x: number; z: number };
+type AirAction = { vault: VaultPlan | null; direction: Vector3 | null; running: boolean; x: number; z: number };
 
 export function useFootAnimation(scene: string) {
   const requested = useRef(false);
@@ -43,23 +43,28 @@ export function useFootAnimation(scene: string) {
   const [action, setAction] = useState<AirAction | null>(null);
   const [slowing, setSlowing] = useState(false);
   const wasRunning = useRef(false);
+  const lastDirection = useRef(new Vector3());
 
   useEffect(() => {
     requested.current = false;
     wasRunning.current = false;
+    lastDirection.current.set(0, 0, 0);
     setAction(null);
     setSlowing(false);
   }, [scene]);
 
-  function start(pos: Vector3, vault: VaultPlan | null, runDirection: Vector3) {
-    const next = { vault, runDirection: !vault && runDirection.lengthSq() > 0 ? runDirection.clone().normalize() : null, x: pos.x, z: pos.z };
+  function start(pos: Vector3, vault: VaultPlan | null, running: boolean) {
+    const direction = lastDirection.current;
+    const next = { vault, direction: !vault && direction.lengthSq() > 0 ? direction.clone().normalize() : null, running, x: pos.x, z: pos.z };
     progress.current = 0;
     setSlowing(false);
     setAction(next);
     return next;
   }
 
-  function updatePace(moving: boolean, running: boolean) {
+  function updatePace(moving: boolean, running: boolean, pos: Vector3 | null, previousX: number, previousZ: number) {
+    // Remember walking as well as running; an airborne action keeps its takeoff direction.
+    if (pos) lastDirection.current.set(moving ? pos.x - previousX : 0, 0, moving ? pos.z - previousZ : 0);
     if (moving && !running && wasRunning.current) setSlowing(true);
     else if (slowing && (!moving || running)) setSlowing(false);
     wasRunning.current = moving && running;
@@ -88,7 +93,7 @@ export function useFootAnimation(scene: string) {
   }
 
   const clip = action
-    ? action.vault ? FOOT_CLIP.VAULT : action.runDirection ? FOOT_CLIP.RUN_JUMP : FOOT_CLIP.JUMP
+    ? action.vault ? FOOT_CLIP.VAULT : action.direction ? FOOT_CLIP.RUN_JUMP : FOOT_CLIP.JUMP
     : slowing ? FOOT_CLIP.SLOW : null;
   return { requested, progress, action, clip, start, updatePace, pose, finish };
 }

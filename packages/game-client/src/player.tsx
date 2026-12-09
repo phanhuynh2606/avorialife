@@ -316,7 +316,6 @@ export function PlayerController({
   const [moving, setMoving] = useState(false);
   const run = useRef(false); // đang giữ Shift
   const [running, setRunning] = useState(false);
-  const lastRunDirection = useMemo(() => new THREE.Vector3(), []);
   // Lái xe: vận tốc có dấu (m/s, âm = lùi) và độ nghiêng thân xe (rad)
   const rideV = useRef(0);
   const rideView = useRef(0);
@@ -501,13 +500,13 @@ export function PlayerController({
       const vault = indoor ? null : city
         ? findCityVault(from, forward)
         : findFarmVault(from, forward, rects, fences);
-      airAction = foot.start(pos, vault, lastRunDirection);
+      airAction = foot.start(pos, vault, running);
       if (vault) sendPosition(controls?.azimuthAngle ?? 0, false, "start");
     }
     const inAir = !!airAction;
-    const jumpingFromRun = airAction?.runDirection;
+    const jumpingForward = airAction?.direction;
     const walkInput = canJump ? walkPad.current : null;
-    const wantsRun = !!jumpingFromRun || run.current || !!walkInput?.running;
+    const wantsRun = airAction?.running ?? (run.current || !!walkInput?.running);
     foot.requested.current = false;
     if (!ridingRef.current || !city || indoor) mountedCode.current = null;
     else if (mountedCode.current !== activeCode) {
@@ -547,7 +546,7 @@ export function PlayerController({
       steer.current = 0;
       wantLean.current = 0;
       target.current = null;
-      if (jumpingFromRun) dir.copy(jumpingFromRun);
+      if (jumpingForward) dir.copy(jumpingForward);
     } else if (driving) {
       const keys = brakeKeys ?? held.current;
       const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : (pad.current ?? undefined));
@@ -677,15 +676,11 @@ export function PlayerController({
         Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) *
         Math.min(1, dt * 10);
     }
-    if (!inAir) {
-      if (canJump && wantsRun) lastRunDirection.set(pos.x - px, 0, pos.z - pz);
-      else lastRunDirection.set(0, 0, 0);
-    }
     if (go && wantsRun !== running) setRunning(wantsRun);
     footstepMoving.current = go && canJump && !inAir && (pos.x !== px || pos.z !== pz);
-    foot.updatePace(go && canJump, wantsRun);
-    // Vượt rào gửi điểm đáp riêng; nhảy khi chạy vẫn đi qua kiểm tra đường đi thông thường.
-    if (!sitting && (!inAir || jumpingFromRun)) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current);
+    foot.updatePace(go && canJump, wantsRun, inAir ? null : pos, px, pz);
+    // Vượt rào gửi điểm đáp riêng; nhảy khi đi/chạy vẫn đi qua kiểm tra đường đi thông thường.
+    if (!sitting && (!inAir || jumpingForward)) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current);
     renderPosition.copy(pos);
     const vaultLift = inAir ? foot.pose(renderPosition) : 0;
     if (!ridingRef.current) correctionOffset.set(0, 0, 0);

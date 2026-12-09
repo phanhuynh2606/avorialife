@@ -8,6 +8,7 @@ export const PLOT_FENCE_SIGN = { offset: 1.8, width: 2.7, height: 0.7, centerY: 
 const STEP = 0.1;
 const REACH = 0.8;
 const MAX_TRAVEL = 2.1;
+const LANDING_CLEARANCE = 0.5;
 const SUPPORT_HAND_OFFSET = 0.3;
 const PALM_INSET = 0.045;
 
@@ -70,11 +71,15 @@ export function findVault(
         entry = distance;
       }
     } else if (obstacle) {
-      // The first clear sample already has room for the player's full footprint.
-      const support = findSupport(from, direction, distance, obstacle);
+      // Leave room for the landing pose's heels, not just the collision capsule.
+      for (let step = 1; step <= Math.round(LANDING_CLEARANCE / STEP); step++) {
+        if (blockingAt(at(distance + step * STEP)) !== undefined) return null;
+      }
+      const landingDistance = distance + LANDING_CLEARANCE;
+      const support = findSupport(from, direction, landingDistance, obstacle);
       return {
-        landing: at(distance),
-        crossing: (entry + distance) / (2 * distance),
+        landing: at(landingDistance),
+        crossing: (entry + distance) / (2 * landingDistance),
         height: obstacle.height,
         ...(support ? { support } : {}),
       };

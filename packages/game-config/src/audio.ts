@@ -59,7 +59,7 @@ export function nextRadioChannel(current: string | null) {
 }
 
 // Pha tiếp đất của hai chân đo trên clip walk/run trong anims.glb.
-const FOOTSTEP_PHASES = {
+export const FOOTSTEP_PHASES = {
   walk: [0.27, 0.78],
   run: [0.3, 0.79],
 } as const;

@@ -3,7 +3,7 @@
 # Chạy: blender -b --factory-startup --python scripts/build-anim-library.py -- <nhân vật.glb> <thư mục ra> <tên> [body]
 #   body: chỉ xuất thân nhân vật (nhân vật thêm sau), không đụng anims.glb chung
 import bpy, glob, os, sys
-from mathutils import Matrix
+from mathutils import Matrix, Quaternion
 import math
 
 ARM_SPREAD = 8.0  # độ
@@ -145,6 +145,49 @@ if IDLE_GLB:
     idle = next(a for a in bpy.data.actions if a not in acts)
     idle.name, idle.use_fake_user = "idle", True
     print("MESHY idle", idle.frame_range)
+
+
+def frames_of(action):
+    return sorted({p.co.x for layer in action.layers for strip in layer.strips
+                   for bag in strip.channelbags for fc in bag.fcurves for p in fc.keyframe_points})
+
+
+def tidy_steps(action):
+    """Keep the original knee/stride; only nudge a thigh when its ankle cuts inside its hip lane."""
+    arm.animation_data.action = action
+    arm.animation_data.action_slot = action.slots[0]
+    bone = lambda name: next(b for b in arm.pose.bones if key(b.name) == "mixamorig" + name)
+    hips = bone("Hips")
+    chains = [(bone(side + "UpLeg"), bone(side + "Foot"), bone(side + "ToeBase")) for side in ("Left", "Right")]
+    lane = 0.115 if action.name == "walk" else 0.076
+    samples = []
+    for frame in frames_of(action):
+        bpy.context.scene.frame_set(int(frame), subframe=frame % 1)
+        samples.append((frame, hips.matrix.translation.copy(), [[b.matrix.copy() for b in chain] for chain in chains]))
+    for frame, hip, poses in samples:
+        bpy.context.scene.frame_set(int(frame), subframe=frame % 1)
+        for sign, (thigh, foot, toe), (upper, ankle, tip) in zip((1, -1), chains, poses):
+            target = ankle.translation.copy()
+            if sign * (target.x - hip.x) < lane:
+                target.x = hip.x + sign * lane
+                swing = (ankle.translation - upper.translation).rotation_difference(target - upper.translation)
+                assert swing.angle < math.radians(9), (action.name, frame, "excessive thigh correction")
+                thigh.matrix = Matrix.LocRotScale(upper.translation, swing @ upper.to_quaternion(), upper.to_scale())
+                thigh.keyframe_insert("rotation_quaternion", frame=frame)
+                bpy.context.view_layer.update()
+            # Preserve the natural heel lift and roll; trim only excessive horizontal shoe yaw.
+            forward = tip.translation - ankle.translation
+            yaw = math.atan2(forward.x, -forward.y)
+            # Parallel toes remain readable from the player's elevated front/rear views.
+            turn = -yaw if abs(yaw) < math.radians(60) else 0
+            turn *= max(0, min(1, (math.radians(60) - abs(yaw)) / math.radians(20)))
+            foot.matrix = Matrix.LocRotScale(foot.matrix.translation, Quaternion((0, 0, 1), turn) @ ankle.to_quaternion(), ankle.to_scale())
+            foot.keyframe_insert("rotation_quaternion", frame=frame)
+    print("TIDY_STEPS", action.name, "minimum hip lane", lane)
+
+
+for clip in ("walk", "run", "run_to_walk"):
+    tidy_steps(bpy.data.actions[clip])
 arm.animation_data.action = None
 for tr in list(arm.animation_data.nla_tracks):
     arm.animation_data.nla_tracks.remove(tr)
