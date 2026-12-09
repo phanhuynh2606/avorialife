@@ -72,7 +72,7 @@ export const HANOI_MODELS = {
   npc_tra_da_ba_tu: "/models/city/npc_tra_da_ba_tu.glb",
   npc_tiem_xe_dap: "/models/city/npc_tiem_xe_dap.glb",
   // Đổi cache key để service worker và CDN tải mẫu có biển cổng mới.
-  npc_trung_tam_sat_hach: "/models/city/npc_trung_tam_sat_hach.glb?v=sat-hach-signs",
+  npc_trung_tam_sat_hach: "/models/city/npc_trung_tam_sat_hach.glb?v=sat-hach-paving",
   npc_tiem_may: "/models/city/npc_tiem_may.glb",
   npc_cho_troi: "/models/city/npc_cho_troi.glb",
   npc_nha_van_hoa: "/models/city/npc_nha_van_hoa.glb",

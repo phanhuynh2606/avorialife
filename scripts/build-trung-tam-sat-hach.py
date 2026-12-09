@@ -28,7 +28,7 @@ FONT = Path(os.environ.get("SAT_HACH_FONT", "C:/Windows/Fonts/arialbd.ttf"))
 PALETTE = {
     "Ochre": "dca568", "Cream": "f0d7a5", "Teal": "244c48", "Tile": "a66147",
     "Terracotta": "894735", "Stone": "a38a6e", "Iron": "343d3a", "Brass": "d7a961",
-    "Glass": "729394", "GlassLight": "a5b9aa", "Yard": "535955", "Red": "b44332",
+    "Glass": "729394", "GlassLight": "a5b9aa", "Yard": "9a9286", "Red": "b44332",
     "White": "f4e6cb", "Paper": "e8cd9c", "Sign": "f0d7a5",
 }
 
@@ -179,8 +179,6 @@ def ground_floor(model):
         x = ARCH_X + side * 2.39
         for i in range(8):
             box(("Red", "White")[i % 2], (x, -2.64 + i * .9, .086), (.24, .9, .12))
-    for cy in (-2.25, -.58, 1.09, 2.76):
-        box("White", (ARCH_X, cy, .036), (.07, .76, .003))
     # Tầm mắt ở vạch xanh nhìn vào trong vòm, thấp hơn biển chính ngoài phố.
     box("Teal", (ARCH_X, 4.15, 2.6), (4.25, .05, .84))
     model.lettering("TRUNG TÂM SÁT HẠCH", (ARCH_X, 4.118, 2.74), 3.95, .32, "Sign")
