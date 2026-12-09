@@ -3,11 +3,20 @@ import { useEffect, useRef } from "react";
 import { Quaternion, Vector3 } from "three/webgpu";
 
 import type { FpsLimit } from "../bridge";
+import { useHeldMovementKeys } from "./use-player-movement-keys";
 import { usePlayerPos } from "./use-player-pos";
 
 const MOBILE_IDLE_FPS = 15;
 const MOBILE_IDLE_AFTER_MS = 2000;
 const MOTION_EPSILON = 0.001;
+
+export function isGameFrameIdle(
+  now: number,
+  lastActivity: number,
+  held: ReadonlySet<string>,
+) {
+  return held.size === 0 && now - lastActivity >= MOBILE_IDLE_AFTER_MS;
+}
 
 /** R3F advance() ở chế độ manual nhận thời gian tích lũy bằng giây. */
 export function startGameFrameLoop(
@@ -48,6 +57,7 @@ export function useGameFrameLoop(
 ) {
   const get = useThree((state) => state.get);
   const player = usePlayerPos();
+  const held = useHeldMovementKeys();
   const lastActivity = useRef(0);
   const idle = useRef(false);
   const pose = useRef({
@@ -78,7 +88,7 @@ export function useGameFrameLoop(
       lastActivity.current = performance.now();
     }
     function isIdle(now: number) {
-      idle.current = now - lastActivity.current >= MOBILE_IDLE_AFTER_MS;
+      idle.current = isGameFrameIdle(now, lastActivity.current, held.current);
       return idle.current;
     }
     function sync() {
@@ -100,6 +110,7 @@ export function useGameFrameLoop(
       "pointermove",
       "pointerup",
       "keydown",
+      "keyup",
       "wheel",
     ] as const;
     if (allowIdle) {
@@ -116,6 +127,6 @@ export function useGameFrameLoop(
       }
       stop?.();
     };
-  }, [get, paused, limitFps, allowIdle]);
+  }, [get, paused, limitFps, allowIdle, held]);
   return idle;
 }

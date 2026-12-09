@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { startGameFrameLoop } from "../src/hooks/use-game-frame-loop";
+import { isGameFrameIdle, startGameFrameLoop } from "../src/hooks/use-game-frame-loop";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -79,5 +79,26 @@ it("renders at 15 FPS while idle and resumes the selected limit on the next refr
   for (let frame = 60; frame < 120; frame++) tick((frame * 1000) / 60);
   expect(advance).toHaveBeenCalledTimes(44);
   expect(advance.mock.calls[14]?.[0]).toBeCloseTo(1);
+  stop();
+});
+
+it("keeps the active frame limit while a movement key is held without repeats or movement", () => {
+  const tick = display();
+  const advance = vi.fn();
+  const held = new Set(["KeyW"]);
+  let lastActivity = 1000;
+  const stop = startGameFrameLoop(0, advance, 60, (now) =>
+    isGameFrameIdle(now, lastActivity, held),
+  );
+
+  for (let frame = 1; frame <= 240; frame++) tick((frame * 1000) / 60);
+  expect(advance).toHaveBeenCalledTimes(240);
+
+  held.clear();
+  lastActivity = 5000;
+  for (let frame = 241; frame < 360; frame++) tick((frame * 1000) / 60);
+  expect(advance).toHaveBeenCalledTimes(359);
+  for (let frame = 360; frame < 420; frame++) tick((frame * 1000) / 60);
+  expect(advance).toHaveBeenCalledTimes(374);
   stop();
 });

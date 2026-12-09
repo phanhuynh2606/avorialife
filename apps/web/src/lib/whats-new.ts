@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "09/12/2026",
     items: [
       "Trên điện thoại, chế độ đồ họa Tự động hạ một mức khi game giật kéo dài. Khi bạn đứng yên, game giảm nhịp vẽ để tiết kiệm pin.",
+      "Giữ phím di chuyển trên thiết bị cảm ứng sẽ duy trì nhịp vẽ, kể cả khi nhân vật đang bị vật cản chặn lại.",
       "Trên điện thoại, kéo cần nổi bên trái để đi hoặc chạy, vuốt bên phải để xoay góc nhìn và chụm hai ngón để thu phóng. Lên xe, game hiện nút lái.",
       "HUD điện thoại gọn hơn khi đi bộ, lái xe và làm vườn. Chạm dấu + để mở lại các nút, hoặc chạm đồng hồ tốc độ để xem thao tác xe.",
       "Điện thoại mới giống máy thật: widget giờ game, dock gọn, mở Ví & Chợ, phóng to ứng dụng và chọn điểm đến Crab ngay trong máy.",

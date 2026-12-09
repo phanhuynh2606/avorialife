@@ -117,6 +117,7 @@ const MOBILE_MEDIUM_QUALITY = {
   ...QUALITY.Trung,
   dpr: 1.1,
   shadow: 512,
+  grade: false,
   landmarkRange: 135,
   landmarkShadow: 35,
   cityFog: [65, 175],

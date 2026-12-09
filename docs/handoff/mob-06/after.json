@@ -1,200 +1,70 @@
-{
-  "active": [
-    {
-      "stats": "WebGPU · 11 FPS · 162 draws · 680,776 trianglesTrung · P95 263.8 ms · 1 stutter · DPR 1.100 · Scale 1.00",
-      "detail": "WebGPU · 11 FPS · 162 draws · 680,776 trianglesTrung · P95 263.8 ms · 1 stutter · DPR 1.100 · Scale 1.00",
-      "backend": "WebGPU",
-      "gpu": 404802488,
-      "js": 427522636,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 15 FPS · 203 draws · 1,069,849 trianglesTrung · P95 263.8 ms · 10 stutter · DPR 1.100 · Scale 1.00",
-      "detail": "WebGPU · 15 FPS · 203 draws · 1,069,849 trianglesTrung · P95 263.8 ms · 10 stutter · DPR 1.100 · Scale 1.00",
-      "backend": "WebGPU",
-      "gpu": 404992208,
-      "js": 433146932,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 27 FPS · 162 draws · 680,776 trianglesTrung · P95 194.5 ms · 12 stutter · DPR 1.100 · Scale 1.00",
-      "detail": "WebGPU · 27 FPS · 162 draws · 680,776 trianglesTrung · P95 194.5 ms · 12 stutter · DPR 1.100 · Scale 1.00",
-      "backend": "WebGPU",
-      "gpu": 405191704,
-      "js": 436809691,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 194.5 ms · 18 stutter · DPR 1.100 · Scale 1.00",
-      "detail": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 194.5 ms · 18 stutter · DPR 1.100 · Scale 1.00",
-      "backend": "WebGPU",
-      "gpu": 405191704,
-      "js": 431903369,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 9 FPS · 204 draws · 1,097,197 trianglesTrung · P95 194.4 ms · 23 stutter · DPR 0.990 · Scale 0.90",
-      "detail": "WebGPU · 9 FPS · 204 draws · 1,097,197 trianglesTrung · P95 194.4 ms · 23 stutter · DPR 0.990 · Scale 0.90",
-      "backend": "WebGPU",
-      "gpu": 404351668,
-      "js": 428888158,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 13 FPS · 168 draws · 684,414 trianglesTrung · P95 194.3 ms · 29 stutter · DPR 0.990 · Scale 0.90",
-      "detail": "WebGPU · 13 FPS · 168 draws · 684,414 trianglesTrung · P95 194.3 ms · 29 stutter · DPR 0.990 · Scale 0.90",
-      "backend": "WebGPU",
-      "gpu": 404351668,
-      "js": 425006358,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 10 FPS · 210 draws · 1,100,835 trianglesTrung · P95 180.5 ms · 41 stutter · DPR 0.990 · Scale 0.90",
-      "detail": "WebGPU · 10 FPS · 210 draws · 1,100,835 trianglesTrung · P95 180.5 ms · 41 stutter · DPR 0.990 · Scale 0.90",
-      "backend": "WebGPU",
-      "gpu": 404351668,
-      "js": 423758345,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 9 FPS · 168 draws · 684,414 trianglesTrung · P95 194.3 ms · 48 stutter · DPR 0.990 · Scale 0.90",
-      "detail": "WebGPU · 9 FPS · 168 draws · 684,414 trianglesTrung · P95 194.3 ms · 48 stutter · DPR 0.990 · Scale 0.90",
-      "backend": "WebGPU",
-      "gpu": 404351668,
-      "js": 419756469,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 11 FPS · 162 draws · 680,776 trianglesTrung · P95 180.5 ms · 53 stutter · DPR 0.880 · Scale 0.80",
-      "detail": "WebGPU · 11 FPS · 162 draws · 680,776 trianglesTrung · P95 180.5 ms · 53 stutter · DPR 0.880 · Scale 0.80",
-      "backend": "WebGPU",
-      "gpu": 403604152,
-      "js": 415989970,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 180.5 ms · 59 stutter · DPR 0.880 · Scale 0.80",
-      "detail": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 180.5 ms · 59 stutter · DPR 0.880 · Scale 0.80",
-      "backend": "WebGPU",
-      "gpu": 403604152,
-      "js": 443156585,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 10 FPS · 210 draws · 1,100,835 trianglesTrung · P95 173.6 ms · 71 stutter · DPR 0.880 · Scale 0.80",
-      "detail": "WebGPU · 10 FPS · 210 draws · 1,100,835 trianglesTrung · P95 173.6 ms · 71 stutter · DPR 0.880 · Scale 0.80",
-      "backend": "WebGPU",
-      "gpu": 403604152,
-      "js": 442364480,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 173.6 ms · 77 stutter · DPR 0.880 · Scale 0.80",
-      "detail": "WebGPU · 11 FPS · 210 draws · 1,100,835 trianglesTrung · P95 173.6 ms · 77 stutter · DPR 0.880 · Scale 0.80",
-      "backend": "WebGPU",
-      "gpu": 403604152,
-      "js": 442078563,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 12 FPS · 204 draws · 1,097,197 trianglesTrung · P95 173.6 ms · 83 stutter · DPR 0.880 · Scale 0.80",
-      "detail": "WebGPU · 12 FPS · 204 draws · 1,097,197 trianglesTrung · P95 173.6 ms · 83 stutter · DPR 0.880 · Scale 0.80",
-      "backend": "WebGPU",
-      "gpu": 402936712,
-      "js": 437517326,
-      "coarse": true
-    }
-  ],
-  "idle": [
-    {
-      "stats": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 2 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 2 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 402936712,
-      "js": 437160134,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 90.3 ms · 2 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 90.3 ms · 2 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 402936712,
-      "js": 415443717,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 90.3 ms · 3 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 90.3 ms · 3 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 402936712,
-      "js": 424028180,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 4 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 4 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 402936712,
-      "js": 432611584,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 5 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 5 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 402936712,
-      "js": 415045760,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 6 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 14 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 6 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 402936712,
-      "js": 424131484,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 6 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 15 FPS · 0 draws · 0 trianglesTrung · P95 111.1 ms · 6 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 402936712,
-      "js": 432708652,
-      "coarse": true
-    }
-  ],
-  "touch": [
-    {
-      "stats": "WebGPU · 15 FPS · 168 draws · 684,414 trianglesTrung · P95 173.6 ms · 1 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 15 FPS · 168 draws · 684,414 trianglesTrung · P95 173.6 ms · 1 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 402936712,
-      "js": 417267744,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 17 FPS · 210 draws · 1,100,835 trianglesTrung · P95 159.8 ms · 3 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 17 FPS · 210 draws · 1,100,835 trianglesTrung · P95 159.8 ms · 3 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 403390562,
-      "js": 429862362,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 17 FPS · 210 draws · 1,100,835 trianglesTrung · P95 159.8 ms · 3 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 17 FPS · 210 draws · 1,100,835 trianglesTrung · P95 159.8 ms · 3 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 403386558,
-      "js": 421311345,
-      "coarse": true
-    },
-    {
-      "stats": "WebGPU · 11 FPS · 0 draws · 0 trianglesTrung · P95 69.4 ms · 0 stutter · DPR 0.770 · Scale 0.70",
-      "detail": "WebGPU · 11 FPS · 0 draws · 0 trianglesTrung · P95 69.4 ms · 0 stutter · DPR 0.770 · Scale 0.70",
-      "backend": "WebGPU",
-      "gpu": 403386558,
-      "js": 428104988,
-      "coarse": true
-    }
-  ]
-}
+[
+  {
+    "active": [
+      {"ms":23297,"fps":15,"draws":162,"gpuBytes":399858530,"jsHeapBytes":484067535,"dpr":1.1,"rafActive":1097,"rafIdle":320,"rendered":1128,"pos":[175,0,479.88071500000007],"keys":["KeyW"]},
+      {"ms":24662,"fps":25,"draws":168,"gpuBytes":400057834,"jsHeapBytes":486201356,"dpr":1.1,"rafActive":1123,"rafIdle":320,"rendered":1154,"pos":[175,0,480.65683000000007],"keys":["KeyS"]},
+      {"ms":25871,"fps":7,"draws":168,"gpuBytes":400057834,"jsHeapBytes":478032167,"dpr":1.1,"rafActive":1134,"rafIdle":320,"rendered":1165,"pos":[175,0,480.0419050000001],"keys":["KeyW"]},
+      {"ms":27195,"fps":15,"draws":209,"gpuBytes":400057834,"jsHeapBytes":505312345,"dpr":1.1,"rafActive":1147,"rafIdle":320,"rendered":1178,"pos":[175,0,480.60823000000005],"keys":["KeyS"]},
+      {"ms":28390,"fps":7,"draws":168,"gpuBytes":399217798,"jsHeapBytes":496004675,"dpr":0.99,"rafActive":1155,"rafIdle":320,"rendered":1186,"pos":[175,0,480.15827500000006],"keys":["KeyW"]},
+      {"ms":29661,"fps":91,"draws":162,"gpuBytes":399217798,"jsHeapBytes":503452215,"dpr":0.99,"rafActive":1239,"rafIdle":320,"rendered":1270,"pos":[175,0,481.495180000001],"keys":["KeyS"]},
+      {"ms":31126,"fps":9,"draws":162,"gpuBytes":399217798,"jsHeapBytes":482100247,"dpr":0.99,"rafActive":1276,"rafIdle":320,"rendered":1307,"pos":[175,0,480.46216000000084],"keys":["KeyW"]},
+      {"ms":32456,"fps":27,"draws":209,"gpuBytes":399217798,"jsHeapBytes":508537130,"dpr":0.99,"rafActive":1287,"rafIdle":320,"rendered":1318,"pos":[175,0,481.0731700000008],"keys":["KeyS"]},
+      {"ms":33607,"fps":16,"draws":203,"gpuBytes":398470282,"jsHeapBytes":490588432,"dpr":0.88,"rafActive":1324,"rafIdle":320,"rendered":1355,"pos":[175,0,480.1149400000005],"keys":["KeyW"]},
+      {"ms":34753,"fps":31,"draws":168,"gpuBytes":398470282,"jsHeapBytes":384218823,"dpr":0.88,"rafActive":1343,"rafIdle":320,"rendered":1374,"pos":[175,0,480.8497450000006],"keys":["KeyS"]},
+      {"ms":36011,"fps":15,"draws":162,"gpuBytes":398470282,"jsHeapBytes":380612372,"dpr":0.88,"rafActive":1363,"rafIdle":320,"rendered":1394,"pos":[175,0,479.9721100000006],"keys":["KeyW"]},
+      {"ms":37176,"fps":28,"draws":209,"gpuBytes":398470282,"jsHeapBytes":385421720,"dpr":0.88,"rafActive":1393,"rafIdle":320,"rendered":1424,"pos":[175,0,480.8940250000007],"keys":["KeyS"]},
+      {"ms":38301,"fps":23,"draws":203,"gpuBytes":397802842,"jsHeapBytes":398017418,"dpr":0.88,"rafActive":1438,"rafIdle":320,"rendered":1469,"pos":[175,0,479.6414950000005],"keys":["KeyW"]}
+    ],
+    "idle": [
+      {"ms":42850,"fps":14,"draws":211,"gpuBytes":397802842,"jsHeapBytes":390855447,"dpr":0.77,"rafActive":1506,"rafIdle":520,"rendered":1573,"pos":[175,0,479.5853350000005],"keys":[]},
+      {"ms":43867,"fps":15,"draws":170,"gpuBytes":397802842,"jsHeapBytes":373017882,"dpr":0.77,"rafActive":1506,"rafIdle":649,"rendered":1588,"pos":[175,0,479.5853350000005],"keys":[]},
+      {"ms":44871,"fps":15,"draws":211,"gpuBytes":397802842,"jsHeapBytes":382005986,"dpr":0.77,"rafActive":1506,"rafIdle":777,"rendered":1603,"pos":[175,0,479.5853350000005],"keys":[]},
+      {"ms":45886,"fps":15,"draws":170,"gpuBytes":397802842,"jsHeapBytes":390316369,"dpr":0.77,"rafActive":1506,"rafIdle":866,"rendered":1617,"pos":[175,0,479.5853350000005],"keys":[]},
+      {"ms":46929,"fps":14,"draws":170,"gpuBytes":397802842,"jsHeapBytes":373741736,"dpr":0.77,"rafActive":1506,"rafIdle":977,"rendered":1633,"pos":[175,0,479.5853350000005],"keys":[]},
+      {"ms":47938,"fps":15,"draws":211,"gpuBytes":397802842,"jsHeapBytes":382158617,"dpr":0.77,"rafActive":1506,"rafIdle":1043,"rendered":1647,"pos":[175,0,479.5853350000005],"keys":[]},
+      {"ms":48944,"fps":14,"draws":211,"gpuBytes":397802842,"jsHeapBytes":390557698,"dpr":0.77,"rafActive":1506,"rafIdle":1119,"rendered":1661,"pos":[175,0,479.5853350000005],"keys":[]}
+    ],
+    "touch": [
+      {"ms":50281,"fps":13,"draws":170,"gpuBytes":397802842,"jsHeapBytes":374066174,"dpr":0.77,"rafActive":1521,"rafIdle":1141,"rendered":1681,"pos":[175,0,479.5853350000005],"keys":[]},
+      {"ms":51030,"fps":18,"draws":170,"gpuBytes":398256692,"jsHeapBytes":387075470,"dpr":0.77,"rafActive":1529,"rafIdle":1141,"rendered":1689,"pos":[175,0,479.5853350000005],"keys":[]},
+      {"ms":51708,"fps":11,"draws":170,"gpuBytes":398251634,"jsHeapBytes":394993483,"dpr":0.77,"rafActive":1534,"rafIdle":1150,"rendered":1697,"pos":[175,0,479.5853350000005],"keys":[]},
+      {"ms":52413,"fps":13,"draws":0,"gpuBytes":398251634,"jsHeapBytes":401291418,"dpr":0.77,"rafActive":1534,"rafIdle":1203,"rendered":1706,"pos":[175,0,479.5853350000005],"keys":[]}
+    ],
+    "held": [
+      {"ms":54999,"fps":66,"draws":170,"gpuBytes":398251634,"jsHeapBytes":396220691,"dpr":0.77,"rafActive":1643,"rafIdle":1203,"rendered":1815,"pos":[175,0,479.5178350000005],"keys":["KeyW","KeyS"]},
+      {"ms":56525,"fps":69,"draws":170,"gpuBytes":398251634,"jsHeapBytes":404376458,"dpr":0.77,"rafActive":1728,"rafIdle":1203,"rendered":1900,"pos":[175,0,479.5178350000005],"keys":["KeyW","KeyS"]}
+    ]
+  },
+  {
+    "active": [
+      {"ms":22611,"fps":15,"draws":162,"gpuBytes":399858530,"jsHeapBytes":478671673,"dpr":1.1,"rafActive":1178,"rafIdle":360,"rendered":1212,"pos":[175,0,479.91608500000007],"keys":["KeyW"]},
+      {"ms":23815,"fps":18,"draws":163,"gpuBytes":400057834,"jsHeapBytes":479135477,"dpr":1.1,"rafActive":1200,"rafIdle":360,"rendered":1234,"pos":[175,0,480.9511299999999],"keys":["KeyS"]},
+      {"ms":25251,"fps":23,"draws":209,"gpuBytes":400057834,"jsHeapBytes":486204514,"dpr":1.1,"rafActive":1226,"rafIdle":360,"rendered":1260,"pos":[175,0,479.9819649999999],"keys":["KeyW"]},
+      {"ms":26515,"fps":9,"draws":168,"gpuBytes":400057834,"jsHeapBytes":492201858,"dpr":1.1,"rafActive":1250,"rafIdle":360,"rendered":1284,"pos":[175,0,481.0020249999998],"keys":["KeyS"]},
+      {"ms":27737,"fps":19,"draws":168,"gpuBytes":399217798,"jsHeapBytes":494937338,"dpr":0.99,"rafActive":1273,"rafIdle":360,"rendered":1307,"pos":[175,0,480.0814599999999],"keys":["KeyW"]},
+      {"ms":28998,"fps":13,"draws":168,"gpuBytes":399217798,"jsHeapBytes":491992407,"dpr":0.99,"rafActive":1289,"rafIdle":360,"rendered":1323,"pos":[175,0,480.7115049999999],"keys":["KeyS"]},
+      {"ms":30287,"fps":20,"draws":168,"gpuBytes":399217798,"jsHeapBytes":497544372,"dpr":0.99,"rafActive":1320,"rafIdle":360,"rendered":1354,"pos":[175,0,479.62083999999993],"keys":["KeyW"]},
+      {"ms":31548,"fps":26,"draws":168,"gpuBytes":399217798,"jsHeapBytes":504587925,"dpr":0.99,"rafActive":1347,"rafIdle":360,"rendered":1381,"pos":[175,0,480.65912499999985],"keys":["KeyS"]},
+      {"ms":32776,"fps":31,"draws":211,"gpuBytes":398470282,"jsHeapBytes":482743031,"dpr":0.88,"rafActive":1383,"rafIdle":360,"rendered":1417,"pos":[175,0,479.45330499999983],"keys":["KeyW"]},
+      {"ms":34102,"fps":17,"draws":168,"gpuBytes":398470282,"jsHeapBytes":486953636,"dpr":0.88,"rafActive":1403,"rafIdle":360,"rendered":1437,"pos":[175,0,480.31203999999974],"keys":["KeyS"]},
+      {"ms":35299,"fps":15,"draws":209,"gpuBytes":398470282,"jsHeapBytes":489083287,"dpr":0.88,"rafActive":1418,"rafIdle":360,"rendered":1452,"pos":[175,0,479.6424399999998],"keys":["KeyW"]},
+      {"ms":36533,"fps":12,"draws":168,"gpuBytes":398470282,"jsHeapBytes":400332823,"dpr":0.88,"rafActive":1441,"rafIdle":360,"rendered":1475,"pos":[175,0,480.59837499999986],"keys":["KeyS"]},
+      {"ms":37736,"fps":23,"draws":209,"gpuBytes":397802842,"jsHeapBytes":397234746,"dpr":0.77,"rafActive":1471,"rafIdle":360,"rendered":1505,"pos":[175,0,479.61219999999986],"keys":["KeyW"]}
+    ],
+    "idle": [
+      {"ms":42300,"fps":14,"draws":0,"gpuBytes":397802842,"jsHeapBytes":373249049,"dpr":0.77,"rafActive":1574,"rafIdle":605,"rendered":1645,"pos":[175,0,479.61219999999986],"keys":[]},
+      {"ms":43340,"fps":15,"draws":0,"gpuBytes":397802842,"jsHeapBytes":382457176,"dpr":0.77,"rafActive":1574,"rafIdle":692,"rendered":1661,"pos":[175,0,479.61219999999986],"keys":[]},
+      {"ms":44355,"fps":15,"draws":0,"gpuBytes":397802842,"jsHeapBytes":390945991,"dpr":0.77,"rafActive":1574,"rafIdle":797,"rendered":1676,"pos":[175,0,479.61219999999986],"keys":[]},
+      {"ms":45359,"fps":15,"draws":0,"gpuBytes":397802842,"jsHeapBytes":374203174,"dpr":0.77,"rafActive":1574,"rafIdle":901,"rendered":1691,"pos":[175,0,479.61219999999986],"keys":[]},
+      {"ms":46391,"fps":15,"draws":0,"gpuBytes":397802842,"jsHeapBytes":383465482,"dpr":0.77,"rafActive":1574,"rafIdle":1020,"rendered":1707,"pos":[175,0,479.61219999999986],"keys":[]},
+      {"ms":47397,"fps":15,"draws":0,"gpuBytes":397802842,"jsHeapBytes":391862997,"dpr":0.77,"rafActive":1574,"rafIdle":1134,"rendered":1721,"pos":[175,0,479.61219999999986],"keys":[]},
+      {"ms":48401,"fps":14,"draws":0,"gpuBytes":397802842,"jsHeapBytes":374469248,"dpr":0.77,"rafActive":1574,"rafIdle":1220,"rendered":1735,"pos":[175,0,479.61219999999986],"keys":[]}
+    ],
+    "touch": [
+      {"ms":49642,"fps":14,"draws":0,"gpuBytes":397969564,"jsHeapBytes":398058153,"dpr":0.77,"rafActive":1598,"rafIdle":1241,"rendered":1762,"pos":[175,0,479.61219999999986],"keys":[]},
+      {"ms":50320,"fps":23,"draws":170,"gpuBytes":398251634,"jsHeapBytes":381495797,"dpr":0.77,"rafActive":1620,"rafIdle":1241,"rendered":1784,"pos":[175,0,479.61219999999986],"keys":[]},
+      {"ms":50976,"fps":34,"draws":170,"gpuBytes":398251634,"jsHeapBytes":391204357,"dpr":0.77,"rafActive":1636,"rafIdle":1245,"rendered":1802,"pos":[175,0,479.61219999999986],"keys":[]},
+      {"ms":51709,"fps":14,"draws":0,"gpuBytes":398251634,"jsHeapBytes":398062644,"dpr":0.77,"rafActive":1636,"rafIdle":1313,"rendered":1812,"pos":[175,0,479.61219999999986],"keys":[]}
+    ]
+  }
+]
