@@ -1,4 +1,3 @@
-/* App Cài đặt: danh sách nhóm kiểu iOS. */
 .label {
   margin: 6px 14px;
   color: var(--phone-muted);
@@ -41,7 +40,7 @@
 .opt[aria-checked="true"] img { outline-color: var(--phone-action); }
 .opt[aria-checked="true"] span { color: var(--phone-action); font-weight: 800; }
 .opt:focus-visible { outline: none; }
-.opt:focus-visible img { outline-color: #8ab8f0; }
+.opt:focus-visible img { outline-color: var(--phone-blue); }
 .foot {
   margin: 8px 14px 0;
   color: var(--phone-muted);

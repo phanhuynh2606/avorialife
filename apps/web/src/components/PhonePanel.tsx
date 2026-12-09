@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { RIDE_DESTINATION, type RideDestination } from "@avoria/contracts";
 import {
   CITY_MAP_POIS,
   SPAWN_POINT,
@@ -45,7 +46,6 @@ interface AppSpec {
   icon: React.ComponentType<{ className?: string }>;
   tone: string;
   label: string;
-  /** Tên hiển thị trên thanh tiêu đề và màn chào, như tên app thật. */
   brand: string;
   tagline: string;
 }
@@ -58,7 +58,7 @@ const HOME_APPS: AppSpec[] = [
     tone: "ph-t-purple",
     label: "Sự Kiện",
     brand: "Sự Kiện Xóm",
-    tagline: "Lễ hội và quà theo mùa",
+    tagline: "Lễ hội và nhiệm vụ hôm nay",
   },
   {
     id: PHONE_APP.FARM,
@@ -77,7 +77,7 @@ const HOME_APPS: AppSpec[] = [
     brand: "Hợp tác xã",
     tagline: "Cùng xóm làm giàu",
   },
-  { id: PHONE_APP.WALLET, icon: Icon.coin, tone: "ph-t-gold", label: "Ví", brand: "Ví Xóm Vườn", tagline: "Số dư và sao kê" },
+  { id: PHONE_APP.WALLET, icon: Icon.coin, tone: "ph-t-gold", label: "Ví & Chợ", brand: "Ví & Chợ", tagline: "Sao kê và Chợ trời" },
   { id: PHONE_APP.SETTINGS, icon: Icon.settings, tone: styles.gray ?? "", label: "Cài đặt", brand: "Cài đặt", tagline: "Hình nền điện thoại" },
 ];
 const MAP_APP: AppSpec = {
@@ -88,6 +88,7 @@ const MAP_APP: AppSpec = {
   brand: "Avoria Maps",
   tagline: "Tìm đường quanh phố",
 };
+const DOCK_APPS = [PHONE_APP.CRAB, PHONE_APP.FARM] as const;
 
 function getVnClock() {
   const h = (Date.now() / 3_600_000 + 7) % 24;
@@ -107,7 +108,6 @@ interface PhonePosition {
 interface PhonePanelProps {
   initialApp?: PhoneApp;
   onClose: () => void;
-  onExpandMap: () => void;
   crabBadge?: boolean;
   crabLocked?: boolean;
   badges?: Partial<Record<PhoneApp, number>>;
@@ -118,18 +118,20 @@ interface PhonePanelProps {
   targetCode: string | null;
   onTargetCodeChange: (code: string | null) => void;
   onNotice: (msg: string) => void;
+  onRideDestination?: (destination: RideDestination) => void;
   onEventsChanged?: () => void;
   daily: DailyQuestResponse | null;
   apps: Record<
-    Exclude<PhoneApp, typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.SETTINGS>,
+    Exclude<PhoneApp, typeof PHONE_APP.CRAB | typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.SETTINGS>,
     React.ReactNode
-  >;
+  > & {
+    [PHONE_APP.CRAB]: (onPickMap: () => void) => React.ReactNode;
+  };
 }
 
 export function PhonePanel({
   initialApp,
   onClose,
-  onExpandMap,
   crabBadge,
   crabLocked,
   badges,
@@ -140,11 +142,17 @@ export function PhonePanel({
   targetCode,
   onTargetCodeChange,
   onNotice,
+  onRideDestination,
   onEventsChanged,
   daily,
   apps,
 }: PhonePanelProps) {
-  const [screen, setScreen] = useState<PhoneApp | null>(initialApp ?? null);
+  const [currentApp, setCurrentApp] = useState<PhoneApp | null>(initialApp ?? null);
+  const [expanded, setExpanded] = useState(false);
+  const [pickingRide, setPickingRide] = useState(false);
+  const screen = pickingRide ? PHONE_APP.MAP : currentApp;
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [mapAspect, setMapAspect] = useState(260 / 185);
   const [wallpaper, setWallpaper] = usePhoneWallpaper();
   const [mapMode, setMapMode] = useState<"near" | "all">("near");
   const [jobsOnly, setJobsOnly] = useState(false);
@@ -158,7 +166,7 @@ export function PhonePanel({
     riding: initialPos.riding ?? false,
   });
 
-  useEscape(onClose);
+  useEscape(pickingRide ? () => setPickingRide(false) : onClose);
   const clock = getVnClock();
 
   useEffect(() => {
@@ -168,6 +176,18 @@ export function PhonePanel({
       }
     });
   }, [bridge]);
+
+  useEffect(() => {
+    const view = mapRef.current;
+    if (!view) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.height > 0) {
+        setMapAspect(entry.contentRect.width / entry.contentRect.height);
+      }
+    });
+    observer.observe(view);
+    return () => observer.disconnect();
+  }, [screen]);
 
   const nearbyList = useMemo(
     () =>
@@ -230,49 +250,45 @@ export function PhonePanel({
     if (!inCity) return onNotice("Ra ngoài phố để bật chỉ đường.");
     onTargetCodeChange(code);
   };
+  const back = () => {
+    if (pickingRide) {
+      setPickingRide(false);
+      return;
+    }
+    setExpanded(false);
+    setCurrentApp(null);
+  };
+  const chooseRideDestination = (destination: RideDestination) => {
+    onRideDestination?.(destination);
+    setPickingRide(false);
+  };
   const app = screen === PHONE_APP.MAP ? MAP_APP : HOME_APPS.find((spec) => spec.id === screen);
 
   return (
-    <div className="gpn-overlay">
+    <div className="gpn-overlay ph-overlay">
       <section
-        className="ph-frame"
+        className={expanded ? "ph-frame ph-expanded" : "ph-frame"}
         role="dialog"
         aria-modal="true"
         aria-label="Điện thoại"
       >
-        <span className="ph-side-btn ph-vol-up" aria-hidden />
-        <span className="ph-side-btn ph-vol-dn" aria-hidden />
-        <span className="ph-side-btn ph-pwr" aria-hidden />
-
-        <button
-          type="button"
-          className="ph-close"
-          onClick={onClose}
-          aria-label="Đóng"
-        >
-          ✕
+        <span className="ph-side-btn ph-volume" aria-hidden />
+        <span className="ph-side-btn ph-power" aria-hidden />
+        <button type="button" className="ph-close" onClick={onClose} aria-label="Đóng điện thoại">
+          ×
         </button>
-
-        <div className="ph-bezel">
           <div
-            className={screen ? `ph-screen ph-screen-app${screen === PHONE_APP.SETTINGS ? ` ${styles.settings}` : ""}` : `ph-screen ${styles.wall}`}
+            className={screen ? "ph-screen" : `ph-screen ${styles.wall}`}
             data-app={screen ?? undefined}
             style={screen ? undefined : { "--ph-wall": `url(${wallpaperUrl(wallpaper)})` } as React.CSSProperties}
           >
-            {app && (
-              // Màn chào ngắn như app thật; lớp phủ CSS tự mờ đi, không chặn thao tác.
-              <div className="ph-splash" key={app.id} aria-hidden>
-                <span className={`ph-tile ${app.tone}`}><app.icon /></span>
-                <strong>{app.brand}</strong>
-              </div>
-            )}
-            <div className="ph-top-bar num">
-              <span className="ph-time">{clock.text}</span>
-              <span className="ph-island" aria-hidden>
-                <i className="ph-cam" />
-              </span>
-              <span className="ph-sig">
-                5G <i className="ph-bat" />
+            <div className="ph-top-bar">
+              <time className="num">{clock.text}</time>
+              <span className="ph-island" aria-hidden />
+              <span className="ph-sig" aria-hidden>
+                <i className="ph-bars"><b /><b /><b /><b /></i>
+                <i className="ph-wifi"><b /></i>
+                <i className="ph-bat" />
               </span>
             </div>
 
@@ -286,27 +302,22 @@ export function PhonePanel({
                   <button
                     type="button"
                     className="ph-map-back"
-                    onClick={() => setScreen(null)}
-                    aria-label="Về màn hình chính"
+                    onClick={back}
+                    aria-label={pickingRide ? "Về Crab" : "Về màn hình chính"}
                   >
-                    ‹
+                    <span aria-hidden>‹</span> Về
                   </button>
-                  <h2>
-                    {app && <span className={`ph-head-ic ${app.tone}`} aria-hidden><app.icon /></span>}
-                    <span>
-                      {app?.brand}
-                      <small>{app?.tagline}</small>
-                    </span>
+                  <h2 title={pickingRide ? "Chạm điểm bất kỳ trên bản đồ" : app?.tagline}>
+                    {pickingRide ? "Chọn điểm đến" : app?.brand}
                   </h2>
-                  {screen === PHONE_APP.MAP && (
-                    <button
-                      type="button"
-                      className="ph-map-exp"
-                      onClick={onExpandMap}
-                    >
-                      Phóng to
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="ph-map-exp"
+                    onClick={() => setExpanded(!expanded)}
+                    aria-label={expanded ? "Thu nhỏ" : "Phóng to"}
+                  >
+                    <span aria-hidden>{expanded ? "⤡" : "⤢"}</span>
+                  </button>
                 </header>
                 {screen === PHONE_APP.MAP ? (
                   <>
@@ -328,7 +339,7 @@ export function PhonePanel({
                         Việc làm
                       </button>
                     </div>
-                    <div className="ph-map-view">
+                    <div className="ph-map-view" ref={mapRef}>
                       <CityMap2D
                         center={
                           mapMode === "near" &&
@@ -338,8 +349,8 @@ export function PhonePanel({
                             ? pos
                             : selected.at
                         }
-                        zoom={mapMode === "near" ? 6 : fitWidthZoom(260 / 185)}
-                        aspect={260 / 185}
+                        zoom={mapMode === "near" ? 6 : fitWidthZoom(mapAspect)}
+                        aspect={mapAspect}
                         pos={pos}
                         target={target}
                         selected={selected}
@@ -352,6 +363,7 @@ export function PhonePanel({
                         pinScale={2.6}
                         streetScale={mapMode === "near" ? 3.2 : 0}
                         onPickPoi={(p) => setSelectedCode(p.code)}
+                        onPickPoint={pickingRide ? (point) => chooseRideDestination({ kind: RIDE_DESTINATION.PIN, ...point }) : undefined}
                       />
                       <button
                         type="button"
@@ -384,16 +396,13 @@ export function PhonePanel({
                       </div>
                       <button
                         type="button"
-                        className={`ph-map-go${target?.code === selected.code ? " stop" : ""}`}
-                        onClick={() =>
-                          navigate(
-                            target?.code === selected.code
-                              ? null
-                              : selected.code,
-                          )
-                        }
+                        className={`ph-map-go${!pickingRide && target?.code === selected.code ? " stop" : ""}`}
+                        onClick={() => {
+                          if (pickingRide) chooseRideDestination({ kind: RIDE_DESTINATION.POI, code: selected.code });
+                          else navigate(target?.code === selected.code ? null : selected.code);
+                        }}
                       >
-                        {target?.code === selected.code ? "Dừng" : "Chỉ đường"}
+                        {pickingRide ? "Chọn điểm này" : target?.code === selected.code ? "Dừng" : "Chỉ đường"}
                       </button>
                     </div>
                     <div className="ph-map-list">
@@ -432,9 +441,25 @@ export function PhonePanel({
                 ) : (
                   <div className="ph-inline-body" data-phone-app={screen} key={screen}>
                     {screen === PHONE_APP.EVENTS ? (
-                      <PhoneEventsCard onChanged={onEventsChanged} />
+                      <>
+                        {daily && (
+                          <article>
+                            <strong>Nhiệm vụ hôm nay</strong>
+                            {daily.daily.quests.map((quest) => (
+                              <p key={quest.code}>{quest.name} · {quest.progress}/{quest.target}</p>
+                            ))}
+                          </article>
+                        )}
+                        <PhoneEventsCard onChanged={onEventsChanged} />
+                      </>
                     ) : screen === PHONE_APP.SETTINGS ? (
                       <PhoneSettings wallpaper={wallpaper} onWallpaper={setWallpaper} />
+                    ) : screen === PHONE_APP.CRAB ? (
+                      apps[screen](() => {
+                        setMapMode("all");
+                        setJobsOnly(false);
+                        setPickingRide(true);
+                      })
                     ) : (
                       apps[screen]
                     )}
@@ -444,57 +469,58 @@ export function PhonePanel({
             ) : (
               <>
                 <div className="ph-page">
-                  <div className="ph-widgets">
-                    <div className="ph-wcard">
-                      <span className={`ph-wic${clock.night ? " night" : ""}`}>
-                        {clock.night ? <Icon.moon /> : <Icon.sun />}
-                      </span>
-                      <strong>Xóm Vườn</strong>
-                      <small>{clock.night ? "Trời tối" : "Ban ngày"}</small>
-                    </div>
-                    <div className="ph-wcard">
-                      <span className="ph-wic sky">
-                        <Icon.tip />
-                      </span>
-                      <strong>Phím nhanh</strong>
-                      <small>E tương tác · Shift chạy</small>
-                    </div>
+                  <div className={styles.widget}>
+                    <small>Xóm Vườn</small>
+                    <strong className="num">{clock.text}</strong>
+                    <small>{clock.night ? "Trời tối" : "Ban ngày"}</small>
+                    <span className="ph-wic">{clock.night ? <Icon.moon /> : <Icon.sun />}</span>
                   </div>
                   <div className="ph-grid">
-                    {HOME_APPS.map((app) => (
+                    {HOME_APPS.filter((app) => app.id !== PHONE_APP.CRAB && app.id !== PHONE_APP.FARM).map((app) => (
                       <PhoneAppButton
                         key={app.id}
                         app={app}
-                        onOpen={setScreen}
-                        locked={app.id === PHONE_APP.CRAB && crabLocked}
-                        badge={app.id === PHONE_APP.CRAB && crabBadge ? "có đơn mới" : badgeLabel(badges?.[app.id])}
+                        onOpen={setCurrentApp}
+                        badge={badgeLabel(badges?.[app.id])}
                       />
                     ))}
                   </div>
                 </div>
+                <div className="ph-launcher-footer">
+                <span className="ph-page-dot" aria-hidden />
                 <div className="ph-dock">
-                  <PhoneAppButton app={MAP_APP} onOpen={setScreen} badge={badgeLabel(badges?.[MAP_APP.id])} dock />
+                  <PhoneAppButton app={MAP_APP} onOpen={setCurrentApp} badge={badgeLabel(badges?.[MAP_APP.id])} dock />
+                  {DOCK_APPS.map((id) => (
+                    <PhoneAppButton
+                      key={id}
+                      app={HOME_APPS.find((app) => app.id === id)!}
+                      onOpen={setCurrentApp}
+                      locked={id === PHONE_APP.CRAB && crabLocked}
+                      badge={id === PHONE_APP.CRAB && crabBadge ? "có đơn mới" : badgeLabel(badges?.[id])}
+                      dock
+                    />
+                  ))}
                   <a
-                    className="ph-pill-nav"
+                    className="ph-app dock"
                     href="/gop-y"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Góp ý <span aria-hidden>↗</span>
+                    <span className="ph-tile ph-t-gold"><Icon.tip /></span>
+                    <strong>Góp ý <span aria-hidden>↗</span></strong>
                   </a>
+                </div>
                 </div>
               </>
             )}
-
-            <button
-              type="button"
-              className="ph-home-bar"
-              onClick={screen ? () => setScreen(null) : onClose}
-              aria-label={screen ? "Quay về màn hình chính" : "Đóng điện thoại"}
-              title={screen ? "Màn hình chính" : "Đóng điện thoại"}
-            />
+            <div className="ph-gesture">
+              <button
+                type="button"
+                onClick={screen ? back : onClose}
+                aria-label={screen ? (pickingRide ? "Quay về Crab" : "Quay về màn hình chính") : "Đóng từ thanh dưới"}
+              />
+            </div>
           </div>
-        </div>
       </section>
     </div>
   );

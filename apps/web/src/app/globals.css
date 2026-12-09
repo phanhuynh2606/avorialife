@@ -4574,181 +4574,231 @@ html[data-hc="true"] .gpn-detail-txt div {
   display: inline-block;
 }
 
-/* ── Điện thoại iPhone 18 Pro Max trong game (PhonePanel) ── */
+/* ── Điện thoại trong game ── */
+.gpn-overlay.ph-overlay {
+  place-items: center;
+  padding: 12px;
+}
 .ph-frame {
   position: relative;
-  width: min(336px, calc(100vw - 24px));
-  padding: 5px;
-  border-radius: 46px;
-  background: linear-gradient(145deg, #bd955e 0%, #73502d 48%, #392518 100%);
+  container-type: inline-size;
+  width: min(330px, calc(100vw - 24px), calc((100dvh - 48px) * 9 / 19.5));
+  /* Viền đen màn hình + khung titan: lớp nền đen ở padding-box, gradient kim loại ở border-box. */
+  padding: 9px;
+  border: 3px solid transparent;
+  border-radius: 52px;
+  background:
+    linear-gradient(#050608, #050608) padding-box,
+    linear-gradient(150deg, #f3f4f6, #9a9fa7 16%, #4b5058 42%, #7d828a 64%, #d9dbdf 84%, #8a8f97) border-box;
   box-shadow:
-    0 0 0 1px rgba(42, 30, 18, 0.9),
-    0 28px 64px rgba(0, 0, 0, 0.75),
-    inset 0 1px 2px rgba(255, 250, 240, 0.65);
+    0 0 0 1px #0009,
+    inset 0 0 0 1px #ffffff1a,
+    0 34px 70px #000b,
+    0 10px 22px #0007;
   animation: gp-pop 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.ph-frame.ph-expanded {
+  width: min(692px, calc(100vw - 24px));
+  border-radius: 40px;
 }
 .ph-side-btn {
   position: absolute;
-  width: 3px;
+  top: 22%;
+  width: 4px;
+  height: 30px;
   border-radius: 2px;
-  background: linear-gradient(180deg, #e2cfb6, #7a6856);
+  background: linear-gradient(90deg, #5d626a, #c5c8cd 55%, #6d727a);
 }
-.ph-vol-up {
-  left: -3px;
-  top: 122px;
-  height: 38px;
+.ph-volume {
+  left: -7px;
+  box-shadow: 0 42px #8d9299;
 }
-.ph-vol-dn {
-  left: -3px;
-  top: 170px;
-  height: 38px;
-}
-.ph-pwr {
-  right: -3px;
-  top: 142px;
+.ph-power {
+  right: -7px;
+  top: 27%;
   height: 58px;
-}
-.ph-bezel {
-  padding: 6px;
-  border-radius: 41px;
-  background: #0a0a0d;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 .ph-close {
   position: absolute;
   right: -10px;
-  top: -10px;
-  z-index: 3;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 2px solid #5a9a3a;
-  background: #2c2416;
+  top: -16px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #fff;
-  font-size: 15px;
-  font-weight: 900;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  font-weight: 700;
+  font-size: 20px;
   cursor: pointer;
 }
+.ph-close::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 7px;
+  border: 1px solid #858b95;
+  border-radius: 50%;
+  background: #272b33;
+}
 .ph-screen {
-  --phone-bg: #f2f2f7;
+  --phone-bg: #eff1f5;
   --phone-paper: #fff;
-  --phone-ink: #18181d;
-  --phone-muted: #595963;
-  --phone-line: #dedee5;
-  --phone-blue: #0064d2;
-  --phone-action: var(--phone-blue);
+  --phone-ink: #18202b;
+  --phone-muted: #515a68;
+  --phone-line: #d8dee7;
+  --phone-blue: #254c80;
+  --phone-action: #26574f;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  gap: 14px;
-  height: min(588px, calc(100dvh - 62px));
-  padding: 10px 12px 9px;
-  border-radius: 35px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 5px;
+  aspect-ratio: 9 / 19.5;
+  min-height: 0;
+  padding: 0 12px;
+  border-radius: 40px;
   background: var(--phone-bg);
   color: var(--phone-ink);
-  font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  font-family: system-ui, sans-serif;
   overflow: hidden;
+}
+/* Ánh kính rất nhẹ ở góc trên trái, không làm bẩn nội dung. */
+.ph-screen::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 40px;
+  background: linear-gradient(125deg, #ffffff14, transparent 24%);
+  pointer-events: none;
+}
+.ph-expanded .ph-screen {
+  aspect-ratio: auto;
+  height: min(696px, calc(100dvh - 54px));
+  border-radius: 28px;
+}
+.ph-expanded .ph-screen::after {
+  border-radius: 28px;
+}
+@media (max-width: 420px) {
+  .ph-frame:not(.ph-expanded) {
+    width: min(calc(100vw - 24px), calc((100dvh - 48px) * 9 / 19.5));
+  }
 }
 .ph-top-bar {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 6px;
-  padding: 0 4px;
-  font-size: 11px;
-  font-weight: 800;
-  color: inherit;
+  gap: 8px;
+  min-height: 39px;
+  padding: 0 9px;
+  font-weight: 750;
+}
+.ph-top-bar time {
+  font-size: 13px;
 }
 .ph-island {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  width: 82px;
-  height: 21px;
-  padding: 0 7px;
+  width: 66px;
+  height: 18px;
   border-radius: 999px;
-  background: #050507;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-.ph-cam {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #4b74d9, #10162b 70%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  background: radial-gradient(circle at 52px center, #33414d 0 2px, #111217 4px);
 }
 .ph-sig {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
   justify-content: flex-end;
-  gap: 4px;
+  align-items: center;
+  gap: 7px;
+}
+.ph-bars {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+}
+.ph-bars b {
+  width: 2px;
+  height: 4px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.ph-bars b:nth-child(2) { height: 6px; }
+.ph-bars b:nth-child(3) { height: 8px; }
+.ph-bars b:nth-child(4) { height: 10px; }
+.ph-wifi {
+  width: 13px;
+  height: 10px;
+  border-top: 1.5px solid currentColor;
+  border-radius: 50%;
+  display: grid;
+  justify-items: center;
+  padding-top: 2px;
+}
+.ph-wifi b {
+  width: 8px;
+  height: 6px;
+  border-top: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: radial-gradient(circle at center 4px, currentColor 0 1px, transparent 1.5px);
 }
 .ph-bat {
-  display: inline-block;
-  width: 18px;
+  width: 16px;
   height: 9px;
-  border-radius: 3px;
-  border: 1.5px solid var(--phone-muted);
   padding: 1px;
-  background: linear-gradient(90deg, #63d86b 85%, transparent 85%) content-box;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: linear-gradient(90deg, currentColor 78%, transparent 78%) content-box;
+}
+.ph-gesture {
+  display: grid;
+  place-items: center;
+  height: 22px;
+}
+.ph-gesture button {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.ph-gesture button::before {
+  content: "";
+  width: 74px;
+  height: 3px;
+  border-radius: 10px;
+  background: currentColor;
+  opacity: 0.72;
 }
 .ph-page {
   display: grid;
-  grid-template-rows: auto minmax(min-content, 1fr);
-  min-width: 0;
-  gap: 20px;
-  overflow-y: auto;
-}
-.ph-widgets {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.ph-wcard {
-  display: grid;
-  gap: 4px;
+  grid-template-rows: auto auto;
   align-content: start;
-  padding: 11px 11px 12px;
-  border-radius: 12px;
-  background: var(--phone-paper);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  min-width: 0;
+  gap: 18px;
+  padding: 12px 4px 5px;
+  overflow-y: auto;
 }
 .ph-wic {
   display: grid;
   place-items: center;
   width: 30px;
   height: 30px;
-  margin-bottom: 2px;
-  border-radius: 9px;
-  background: linear-gradient(145deg, #f8c848, #d48216);
-  color: #fff;
-}
-.ph-wic.night {
-  background: linear-gradient(145deg, #6c7ee6, #3b479e);
-}
-.ph-wic.sky {
-  background: linear-gradient(145deg, #4db5e8, #2478ad);
+  border-radius: 50%;
+  background: #ffffff1f;
+  color: #fff2c5;
 }
 .ph-wic svg {
   width: 18px;
   height: 18px;
 }
-.ph-wcard strong {
-  font-size: 13px;
-  font-weight: 900;
-  color: var(--phone-ink);
-}
-.ph-wcard small {
-  font-size: 11px;
-  color: var(--phone-muted);
-  line-height: 1.25;
-}
 .ph-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: center;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
   gap: 14px 6px;
 }
 .ph-app {
@@ -4757,10 +4807,10 @@ html[data-hc="true"] .gpn-detail-txt div {
   justify-items: center;
   align-content: start;
   gap: 5px;
-  padding: 2px 0;
+  padding: 4px 2px;
   border: 0;
   background: transparent;
-  color: var(--phone-ink);
+  color: inherit;
   cursor: pointer;
   text-align: center;
   transition: transform 0.12s;
@@ -4772,53 +4822,63 @@ html[data-hc="true"] .gpn-detail-txt div {
   transform: scale(0.95);
 }
 .ph-app strong {
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1.2;
   max-width: 100%;
   white-space: normal;
   overflow-wrap: break-word;
+  text-shadow: 0 1px 2px #000b, 0 0 6px #0006;
 }
-.ph-pill-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 10px 14px;
-  border-radius: 16px;
-  border: 1px solid var(--phone-line);
-  background: var(--phone-paper);
-  color: var(--phone-blue);
-  font-size: 12px;
-  font-weight: 800;
-  text-decoration: none;
-  cursor: pointer;
+/* Dock như máy thật: chỉ icon, nhãn vẫn còn cho trình đọc màn hình. */
+.ph-app.dock strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.ph-pill-nav:hover {
-  background: #e6effb;
+.ph-launcher-footer {
+  display: grid;
+  gap: 7px;
+}
+.ph-page-dot {
+  justify-self: center;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
 }
 .ph-dock {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
-  gap: 8px;
-  padding: 10px 8px 8px;
-  border-radius: 22px;
-  background: #e6e6ee;
+  gap: 3px;
+  padding: 10px 6px;
+  border: 1px solid #ffffff2e;
+  border-radius: 30px;
+  background: #ffffff2b;
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .ph-dock {
+    background: #262a36e6;
+  }
 }
 .ph-tile {
   position: relative;
   display: grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
-  border-radius: 15px;
-  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  width: clamp(38px, 15cqw, 47px);
+  aspect-ratio: 1;
+  border-radius: 23%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    0 5px 12px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    0 3px 8px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.ph-tile .hud-img {
+.ph-tile :is(.hud-img, svg) {
   width: 31px;
   height: 31px;
 }
@@ -4833,14 +4893,8 @@ html[data-hc="true"] .gpn-detail-txt div {
   background: var(--phone-ink);
 }
 .ph-lock img { width: 15px; height: 15px; }
-.ph-app.dock .ph-tile {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-}
-.ph-app.dock .ph-tile .hud-img {
-  width: 30px;
-  height: 30px;
+.ph-app.dock {
+  text-decoration: none;
 }
 .ph-t-green {
   background: linear-gradient(160deg, #64c44a, #2f7d22);
@@ -4885,25 +4939,6 @@ html[data-hc="true"] .gpn-detail-txt div {
   color: inherit;
   line-height: 1.5;
 }
-.ph-home-bar {
-  display: block;
-  width: 104px;
-  height: 4px;
-  margin: 2px auto 0;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: #777780;
-  cursor: pointer;
-}
-.ph-home-bar:hover {
-  background: var(--phone-ink);
-}
-
-/* ── Ứng dụng trong điện thoại ── */
-.ph-screen-app {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-}
 .ph-inline-app {
   display: grid;
   min-width: 0;
@@ -4939,7 +4974,7 @@ html[data-hc="true"] .gpn-detail-txt div {
 }
 .ph-inline-body .gpn-btn {
   min-width: 0;
-  min-height: 36px;
+  min-height: 44px;
   white-space: normal;
   color: #fff;
   background: var(--phone-action);
@@ -4957,7 +4992,7 @@ html[data-hc="true"] .gpn-detail-txt div {
 }
 .ph-inline-body .gpn-btn:disabled {
   color: var(--phone-muted);
-  background: #e2e2ea;
+  background:  #ebd5ac;
 }
 .ph-inline-body article .gpn-btn {
   margin-top: 6px;
@@ -5127,7 +5162,7 @@ html[data-hc="true"] .gpn-detail-txt div {
 }
 .ph-inline-body .vh-btn-go:disabled {
   color: var(--phone-muted);
-  background: #e2e2ea;
+  background:  #ebd5ac;
   filter: none;
 }
 .ph-inline-body .vh-card :is(.vh-pic, .vh-stats span) {
@@ -5155,7 +5190,7 @@ html[data-hc="true"] .gpn-detail-txt div {
   padding: 3px;
   gap: 3px;
   border-radius: 9px;
-  background: #e2e2ea;
+  background: #e3e3e9;
 }
 .ph-inline-body .lg-seg button,
 .ph-map-app .ph-map-filters button {
@@ -5226,82 +5261,23 @@ html[data-hc="true"] .gpn-detail-txt div {
 }
 
 /* ── Nhận diện riêng từng app: hệ thống iOS dùng chung, phần app mang màu thương hiệu ── */
-.ph-screen { position: relative; }
-.ph-screen[data-app="crab"] { --app-1: #ff6a3d; --app-2: #e0391d; --phone-bg: #fff4ef; --phone-action: #e0441f; }
-.ph-screen[data-app="events"] { --app-1: #8b5cf6; --app-2: #d6458f; --phone-bg: #f7f1ff; --phone-action: #7c3aed; }
-.ph-screen[data-app="home"] { --app-1: #4cb357; --app-2: #1f7a3a; --phone-bg: #eef7ec; --phone-action: #2b8a3e; }
-.ph-screen[data-app="garage"] { --app-1: #3a3f48; --app-2: #14161a; --phone-bg: #eceef2; --phone-action: #d93b2b; }
-.ph-screen[data-app="guild"] { --app-1: #14a39a; --app-2: #0e5f74; --phone-bg: #eaf6f5; --phone-action: #0f7b74; }
-.ph-screen[data-app="wallet"] { --app-1: #2747b8; --app-2: #5b2bc9; --phone-bg: #f2f3fa; --phone-action: #3b3fc4; }
-.ph-screen[data-app]:not([data-app="map"]) {
-  /* Dải màu thương hiệu sau thanh trạng thái và thanh tiêu đề, như app thật. */
-  background:
-    linear-gradient(135deg, var(--app-1), var(--app-2)) top / 100% 96px no-repeat,
-    var(--phone-bg);
-}
-.ph-screen[data-app]:not([data-app="map"]) :is(.ph-top-bar, .ph-map-head, .ph-map-back) {
-  color: #fff;
-}
-.ph-screen[data-app]:not([data-app="map"]) .ph-bat {
-  border-color: rgba(255, 255, 255, 0.85);
-}
-.ph-screen[data-app]:not([data-app="map"]) .ph-map-head {
-  min-height: 46px;
-}
 .ph-map-head h2 {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  text-align: start;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.ph-map-head h2 > span:last-child {
-  display: grid;
-  min-width: 0;
-}
-.ph-map-head h2 small {
-  font-size: 10px;
-  font-weight: 500;
-  opacity: 0.8;
-  line-height: 1.2;
-}
-.ph-screen[data-app="map"] :is(.ph-map-head h2 small, .ph-head-ic) { display: none; }
-/* Chừa lề để bóng thẻ không bị cắt bởi vùng cuộn. */
-.ph-screen[data-app]:not([data-app="map"]) .ph-inline-body {
-  margin: 0 -6px;
-  padding: 2px 6px 16px;
-}
-.ph-head-ic {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-}
-.ph-head-ic :is(.hud-img, svg) { width: 17px; height: 17px; }
-.ph-screen[data-app]:not([data-app="map"]) .ph-map-head {
-  grid-template-columns: 30px minmax(0, 1fr) 30px;
-}
-.ph-map-head .ph-map-back {
-  font-size: 30px;
-  font-weight: 300;
-  line-height: 1;
-}
-.ph-screen[data-app="map"] .ph-map-head .ph-map-back { font-size: 26px; }
-
-/* Tab trong app là segmented control như iOS, không phải nút gỗ xếp chồng. */
 .ph-inline-body .gpn-tabs {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 74px), 1fr));
   gap: 3px;
   margin-bottom: 8px;
   padding: 3px;
   border-radius: 9px;
-  background: #e2e2ea;
+  background: #e3e3e9;
 }
 .ph-inline-body .gpn-tabs button {
   min-width: 0;
@@ -5333,41 +5309,6 @@ html[data-hc="true"] .gpn-detail-txt div {
 .ph-screen[data-app="garage"] .ph-inline-body .gpn-qlist > p:first-child {
   color: var(--phone-muted);
   font-size: 12px;
-}
-.ph-screen[data-app]:not([data-app="map"]) .ph-map-back:hover { text-decoration: none; opacity: 0.8; }
-
-.ph-splash {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  background: linear-gradient(160deg, var(--app-1, #2a7de1), var(--app-2, #1b4f99));
-  color: #fff;
-  pointer-events: none;
-  animation: ph-splash 0.6s ease forwards;
-}
-.ph-splash .ph-tile {
-  width: 72px;
-  height: 72px;
-  border-radius: 20px;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-}
-.ph-splash .ph-tile :is(.hud-img, svg) { width: 44px; height: 44px; }
-.ph-splash strong { font-size: 17px; font-weight: 800; letter-spacing: 0.2px; }
-@keyframes ph-splash {
-  0%, 55% { opacity: 1; }
-  100% { opacity: 0; visibility: hidden; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ph-splash { display: none; }
-}
-
-/* Thẻ trắng nổi trên nền màu nhạt của từng app. */
-.ph-screen[data-app]:not([data-app="map"]) .ph-inline-body :is(> article, .gpn-section, .gpn-ocard, .gpn-fcard, .gpn-notif-card, .vh-card, .ph-wallet-day ul) {
-  box-shadow: 0 1px 2px rgba(20, 20, 40, 0.06), 0 4px 14px rgba(20, 20, 40, 0.06);
 }
 .ph-screen[data-app]:not([data-app="map"]) .ph-inline-body .lg-switch[aria-checked="true"] {
   background: var(--phone-action);
@@ -5594,13 +5535,34 @@ html[data-hc="true"] .gpn-detail-txt div {
 }
 .ph-map-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  margin-inline: -12px;
+  padding-inline: 6px;
+  background: var(--phone-nav, var(--phone-paper));
+  color: var(--phone-nav-ink, var(--phone-ink));
+  border-bottom: 1px solid #0000000f;
+}
+/* Trong app, thanh trạng thái cùng màu thanh điều hướng như app thật. */
+.ph-screen[data-app] .ph-top-bar {
+  margin: 0 -12px -5px;
+  padding-inline: 21px;
+  background: var(--phone-nav, var(--phone-paper));
+  color: var(--phone-nav-ink, var(--phone-ink));
+}
+.ph-screen[data-app="crab"] {
+  --phone-nav: #a72720;
+  --phone-nav-ink: #fff;
+  --phone-action: #a72720;
+}
+.ph-map-head h2 small {
+  color: inherit;
 }
 .ph-map-head h2 {
   margin: 0;
   min-width: 0;
+  justify-content: center;
   text-align: center;
   line-height: 1.25;
   overflow-wrap: break-word;
@@ -5614,7 +5576,7 @@ html[data-hc="true"] .gpn-detail-txt div {
   padding: 0 4px;
   border: 0;
   background: transparent;
-  color: var(--phone-blue);
+  color: inherit;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -5622,9 +5584,19 @@ html[data-hc="true"] .gpn-detail-txt div {
 }
 .ph-map-back { justify-self: start; }
 .ph-map-exp { justify-self: end; }
+.ph-map-back span,
+.ph-map-exp span {
+  font-size: 17px;
+}
 .ph-map-back:hover,
 .ph-map-exp:hover {
   text-decoration: underline;
+}
+@container (min-width: 480px) {
+  .ph-inline-body .gpn-embedded .vh-grid,
+  .ph-inline-body [role="radiogroup"] {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
 }
 .ph-map-view {
   position: relative;
@@ -5689,6 +5661,7 @@ html[data-hc="true"] .gpn-detail-txt div {
 }
 .ph-map-go {
   flex: none;
+  min-height: 44px;
   padding: 5px 9px;
   border-radius: 10px;
   border: 0;
@@ -5723,7 +5696,7 @@ html[data-hc="true"] .gpn-detail-txt div {
 }
 .ph-map-row + .ph-map-row { border-top: 1px solid var(--phone-line); }
 .ph-map-row.active {
-  background: #e7f1ff;
+  background: #f2d8a6;
 }
 .ph-map-row img {
   width: 22px;

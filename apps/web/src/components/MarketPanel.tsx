@@ -12,11 +12,11 @@ import { usePanelAction } from "../hooks/use-panel-action";
 
 interface Listing { id: string; itemCode: string; itemName: string; quantity: number; unitPrice: number; seller?: { displayName: string } }
 interface NpcItem { code: string; name: string; price: number; perPlayer: number; bought: number }
-interface MarketPanelProps { onClose: () => void; onChanged: () => void }
+interface MarketPanelProps { onClose: () => void; onChanged: () => void; embedded?: boolean }
 
 const MARKET_NPC = POIS.find((poi) => poi.services?.includes(POI_SERVICE.MARKET))?.npc;
 
-export function MarketPanel({ onClose, onChanged }: MarketPanelProps) {
+export function MarketPanel({ onClose, onChanged, embedded = false }: MarketPanelProps) {
   const [listings, setListings] = useState<Listing[] | null>(null);
   const [mine, setMine] = useState<{ stalls: number; listings: Listing[] } | null>(null);
   const [npc, setNpc] = useState<NpcItem[]>([]);
@@ -38,8 +38,10 @@ export function MarketPanel({ onClose, onChanged }: MarketPanelProps) {
   useEffect(() => { void load().catch(() => undefined); }, [load]);
   const { busy, error, act } = usePanelAction(load, onChanged);
   const purchase = usePurchaseConfirmation();
+  const confirmation = purchase.dialog && <AlertDialog {...purchase.dialog} embedded={embedded} />;
+  if (embedded && confirmation) return confirmation;
   return <>
-  <GamePanel suspended={!!purchase.dialog} title="Chợ trời" icon={<Icon.market />} onClose={onClose} tabs={[{ id: "browse", label: "Chợ" }, { id: "mine", label: "Quầy của tôi" }, { id: "npc", label: "Bác Ba" }]} tab={tab} onTab={setTab}>
+  <GamePanel embedded={embedded} suspended={!!purchase.dialog} title="Chợ trời" icon={<Icon.market />} onClose={onClose} tabs={[{ id: "browse", label: "Chợ" }, { id: "mine", label: "Quầy của tôi" }, { id: "npc", label: "Bác Ba" }]} tab={tab} onTab={setTab}>
     {tab === "npc" && MARKET_NPC && (
       <div className="gpn-fcard gpn-market-npc">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -57,6 +59,6 @@ export function MarketPanel({ onClose, onChanged }: MarketPanelProps) {
       {tab === "npc" && npc.map((item) => <div className="gpn-fcard" key={item.code}><ItemIcon code={item.code} size={32} /><div className="gpn-finfo"><strong>{item.name}</strong><small>{item.price} Xu · Đã mua {item.bought}/{item.perPlayer}</small></div><button className="gpn-btn sm" disabled={busy || item.bought >= item.perPlayer} onClick={() => purchase.request(item.name, item.price, false, () => void act(`${base}/npc/buy`, { itemCode: item.code, quantity: 1 }))}>Mua 1</button></div>)}
     </div>}
   </GamePanel>
-  {purchase.dialog && <AlertDialog {...purchase.dialog} />}
+  {confirmation}
   </>;
 }

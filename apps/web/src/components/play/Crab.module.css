@@ -1,4 +1,4 @@
-/* App Crab: thẻ ca, nhiệm vụ, chạy thử, lịch cước. Màu mặc định hợp bảng gỗ; trong điện thoại đổi sang tông iOS ở cuối tệp. */
+/* App Crab: thẻ ca, nhiệm vụ, chạy thử, lịch cước. */
 .statusTop {
   display: flex;
   align-items: center;
@@ -129,17 +129,16 @@
 .demand summary b.up { background: #ffb020; color: #3a2400; }
 .pause { justify-self: center; }
 
-/* Trong điện thoại: nền thẻ trắng nên ô số liệu, chip dùng xám nhạt iOS. */
 :global(.ph-inline-body) :is(.stats > div, .steps li:not(.done, .now), .demand summary b:not(.up)) {
-  background: #f2f2f7;
+  background: var(--phone-bg);
 }
 :global(.ph-inline-body) .status.on {
-  background: linear-gradient(160deg, #ffffff 55%, #e9f8ee);
+  background: linear-gradient(160deg, var(--phone-paper) 55%, #edf0cc);
 }
-:global(.ph-inline-body) .stats b { color: #1c1c1e; }
+:global(.ph-inline-body) .stats b { color: var(--phone-ink); }
 :global(.ph-inline-body) .reward b { color: #e0441f; }
-:global(.ph-inline-body) .practice li { color: #1c1c1e; }
-:global(.ph-inline-body) .practice li:not(.done, .now) .num { color: #8e8e93; }
+:global(.ph-inline-body) .practice li { color: var(--phone-ink); }
+:global(.ph-inline-body) .practice li:not(.done, .now) .num { color: var(--phone-muted); }
 :global(.ph-inline-body) .pause {
   background: transparent;
   border: 0;
