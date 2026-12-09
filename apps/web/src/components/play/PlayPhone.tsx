@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
+import { CITY_MAP_POIS, distance, FUEL_STATIONS, SPAWN_POINT, VEHICLES } from "@avoria/game-config";
 import type { useBadges } from "../../hooks/use-badges";
 import { GaragePanel } from "../GaragePanel";
 import { GuildPanel } from "../GuildPanel";
 import type { Profile } from "../Hud";
+import { MarketPanel } from "../MarketPanel";
 import { PHONE_APP, PhonePanel } from "../PhonePanel";
 import { ShipperPanel } from "../ShipperPanel";
 import { PhoneFarmSummary } from "./PhoneFarmSummary";
@@ -14,6 +16,7 @@ import { ShipperParcelPanel } from "./ShipperParcelPanel";
 import { Segmented } from "../ui";
 
 const CRAB_SCREEN = { RIDE: "Gọi xe", PARCEL: "Gửi quà", DRIVER: "Tài xế" } as const;
+const WALLET_SCREEN = { LEDGER: "Ví", MARKET: "Chợ trời" } as const;
 
 interface PlayPhoneProps extends Omit<
   ComponentProps<typeof PhonePanel>,
@@ -22,10 +25,10 @@ interface PlayPhoneProps extends Omit<
   badges: Pick<ReturnType<typeof useBadges>["badges"], "events" | "farm">;
   profile: Pick<Profile, "id" | "level" | "gold" | "gems" | "tickets"> | null;
   pets: ComponentProps<typeof PhoneFarmSummary>["pets"];
-  crab: Omit<ComponentProps<typeof ShipperPanel>, "onClose" | "embedded">;
-  ride?: ComponentProps<typeof NpcRidePanel>;
+  crab: Omit<ComponentProps<typeof ShipperPanel>, "onClose" | "embedded" | "onNavigate">;
+  ride?: Omit<ComponentProps<typeof NpcRidePanel>, "onPickMap">;
   garage: Omit<ComponentProps<typeof GaragePanel>, "onClose" | "embedded">;
-  onGuildChanged: () => void;
+  onChanged: () => void;
 }
 
 export function PlayPhone({
@@ -35,30 +38,55 @@ export function PlayPhone({
   crab,
   ride,
   garage,
-  onGuildChanged,
+  onChanged,
   ...phone
 }: PlayPhoneProps) {
   const signIn = <p>Đăng nhập để sử dụng ứng dụng này.</p>;
   const [crabScreen, setCrabScreen] = useState<typeof CRAB_SCREEN[keyof typeof CRAB_SCREEN]>(ride ? CRAB_SCREEN.RIDE : CRAB_SCREEN.PARCEL);
+  const [walletScreen, setWalletScreen] = useState<typeof WALLET_SCREEN[keyof typeof WALLET_SCREEN]>(WALLET_SCREEN.LEDGER);
+  const energy = garage.state.active ? VEHICLES[garage.state.active]?.energy : undefined;
+  const pos = phone.initialPos ?? SPAWN_POINT;
+  const servicePoi = garage.state.vehicles.length === 0
+    ? CITY_MAP_POIS.find((poi) => poi.code === VEHICLES.bicycle?.soldAt)
+    : CITY_MAP_POIS.filter((poi) => energy && FUEL_STATIONS[poi.code] === energy)
+        .sort((a, b) => distance(pos, a.at) - distance(pos, b.at))[0];
+  const navigateToPoi = (code: string) => {
+    if (!phone.inCity) return phone.onNotice("Ra ngoài phố để bật chỉ đường.");
+    phone.onTargetCodeChange(code);
+    phone.onClose();
+  };
   return (
     <PhonePanel
       {...phone}
       badges={profile ? { [PHONE_APP.EVENTS]: badges.events, [PHONE_APP.FARM]: badges.farm } : undefined}
       apps={{
-        [PHONE_APP.CRAB]: profile ? (
+        [PHONE_APP.CRAB]: (onPickMap) => profile ? (
           <>
             <Segmented value={crabScreen} options={ride ? Object.values(CRAB_SCREEN) : [CRAB_SCREEN.PARCEL, CRAB_SCREEN.DRIVER]}
               onChange={setCrabScreen} label="Dịch vụ Crab" />
-            {ride && crabScreen === CRAB_SCREEN.RIDE ? <NpcRidePanel {...ride} />
+            {ride && crabScreen === CRAB_SCREEN.RIDE ? (
+              <NpcRidePanel {...ride} onPickMap={onPickMap} />
+            )
               : crabScreen === CRAB_SCREEN.PARCEL ? <ShipperParcelPanel inCity={crab.inCity} onChanged={crab.onChanged} />
-              : <ShipperPanel {...crab} onClose={phone.onClose} embedded />}
+              : <ShipperPanel {...crab} onClose={phone.onClose} onNavigate={navigateToPoi} embedded />}
           </>
         ) : (
           signIn
         ),
         [PHONE_APP.FARM]: profile ? <PhoneFarmSummary pets={pets} /> : signIn,
         [PHONE_APP.GARAGE]: profile ? (
-          <GaragePanel {...garage} onClose={phone.onClose} embedded />
+          <>
+            <GaragePanel {...garage} onClose={phone.onClose} embedded />
+            {servicePoi && (
+              <article>
+                <strong>{servicePoi.name}</strong>
+                <p>{garage.state.vehicles.length === 0 ? "Nhận xe tại cửa hàng." : "Nạp nhiên liệu tại trạm."}</p>
+                <button className="gpn-btn sm" type="button" onClick={() => navigateToPoi(servicePoi.code)}>
+                  Chỉ đường
+                </button>
+              </article>
+            )}
+          </>
         ) : (
           signIn
         ),
@@ -67,14 +95,19 @@ export function PlayPhone({
             playerId={profile.id}
             level={profile.level}
             onClose={phone.onClose}
-            onChanged={onGuildChanged}
+            onChanged={onChanged}
             embedded
           />
         ) : (
           signIn
         ),
         [PHONE_APP.WALLET]: profile ? (
-          <PhoneWallet profile={profile} />
+          <>
+            <Segmented label="Ví và Chợ trời" value={walletScreen} options={Object.values(WALLET_SCREEN)} onChange={setWalletScreen} />
+            {walletScreen === WALLET_SCREEN.LEDGER
+              ? <PhoneWallet profile={profile} />
+              : <MarketPanel onClose={phone.onClose} onChanged={onChanged} embedded />}
+          </>
         ) : (
           signIn
         ),

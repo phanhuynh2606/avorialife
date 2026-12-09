@@ -1,39 +1,54 @@
-/* Màn hình chính có ảnh nền như iPhone: widget và dock là kính mờ, nhãn app chữ trắng có bóng để đọc được trên mọi ảnh. */
-/* Ghép thêm .ph-screen để thắng nền phẳng của .ph-screen bất kể thứ tự nạp CSS. */
+/* Màn hình chính như điện thoại thật: ảnh nền phủ kín, chỉ tối nhẹ ở mép trên (thanh trạng thái) và mép dưới (dock) để chữ trắng đọc được. */
 :global(.ph-screen).wall {
-  background: #2a3442 var(--ph-wall) center / cover no-repeat;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  background:
+    linear-gradient(180deg, #0007, transparent 13%, transparent 58%, #000a),
+    linear-gradient(#0003, #0003),
+    #343a44 var(--ph-wall) center / cover no-repeat;
   color: #fff;
 }
-.wall :global(.ph-bat) { border-color: rgba(255, 255, 255, 0.85); }
-.wall :global(.ph-wcard) {
-  background: rgba(255, 255, 255, 0.24);
-  border-color: rgba(255, 255, 255, 0.3);
-  backdrop-filter: blur(14px) saturate(1.4);
+/* Widget 4×2 kiểu kính mờ: tên vườn, giờ game, buổi. */
+.widget {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid #ffffff33;
+  border-radius: 22px;
+  background: #1c1f2852;
+  backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: 0 6px 18px #0003;
+  text-shadow: 0 1px 2px #0006;
 }
-.wall :global(.ph-wcard) :is(strong, small) {
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+.widget > :not(span) {
+  grid-column: 1;
 }
-.wall :global(.ph-app) { color: #fff; }
-.wall :global(.ph-app) strong {
-  font-weight: 700;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+.widget > span {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  width: 44px;
+  height: 44px;
 }
-.wall :global(.ph-dock) {
-  background: rgba(255, 255, 255, 0.26);
-  backdrop-filter: blur(16px) saturate(1.4);
+.widget > span svg {
+  width: 26px;
+  height: 26px;
 }
-.wall :global(.ph-pill-nav) {
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.85);
+.widget strong {
+  font-size: clamp(28px, 11cqw, 36px);
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.5px;
+}
+.widget small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.92;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .widget {
+    background: #2a2f38e6;
+  }
 }
 .gray {
-  background: linear-gradient(160deg, #a2a2aa, #5c5c64);
-}
-/* Màu thanh tiêu đề app Cài đặt, cùng cơ chế biến --app-* như các app khác. */
-.settings {
-  --app-1: #8e8e96;
-  --app-2: #55555d;
-  --phone-bg: #f2f2f7;
-  --phone-action: #0064d2;
+  background: linear-gradient(160deg, #959ca6, #505963);
 }

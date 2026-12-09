@@ -108,7 +108,6 @@ export default function PlayPage() {
   const [sceneLoading, setSceneLoading] = useState<{ label?: string; description?: string; progress?: number } | null>(null);
   const initialSettings = useMemo(loadSettings, []);
   const [phoneOpen, setPhoneOpen] = useState(false);
-  const [rideMapOpen, setRideMapOpen] = useState(false);
   const [openCrab, setOpenCrab] = useState(false);
   const [rideDestination, setRideDestination] = useState<RideDestination | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
@@ -206,7 +205,7 @@ export default function PlayPage() {
     setInventory(false); setInitialSale(undefined); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
-    setPhoneOpen(false); setMapOpen(false); setRideMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
+    setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const {
@@ -755,19 +754,7 @@ export default function PlayPage() {
           level={profile?.level}
           initialPos={citySpawn}
           mapOpen={mapOpen}
-          onMapOpenChange={(open) => {
-            setMapOpen(open);
-            if (rideMapOpen && !open) {
-              setRideMapOpen(false);
-              setPhoneOpen(true);
-            }
-          }}
-          onRideDestination={rideMapOpen ? (destination) => {
-            setRideDestination(destination);
-            setRideMapOpen(false);
-            setMapOpen(false);
-            setPhoneOpen(true);
-          } : undefined}
+          onMapOpenChange={setMapOpen}
           targetCode={navTarget}
           onTargetCodeChange={setNavTarget}
           onReturnFarm={leaveCity}
@@ -951,17 +938,11 @@ export default function PlayPage() {
               : riding ? "Hãy xuống xe trước khi gọi Crab."
               : shipper.board?.active || drivingExam.active ? "Hãy kết thúc đơn Crab hoặc bài thi trước khi gọi xe."
               : undefined,
-            onPickMap: () => {
-              setOpenCrab(true);
-              setPhoneOpen(false);
-              setRideMapOpen(true);
-              setMapOpen(true);
-              setToast("Chọn điểm đến trên bản đồ.");
-            },
             onBooked: () => setPhoneOpen(false),
           }}
+          onRideDestination={setRideDestination}
           onEventsChanged={onPhoneChanged}
-          onGuildChanged={onPhoneChanged}
+          onChanged={onPhoneChanged}
           crabBadge={phoneBadge}
           badges={badges}
           bridge={bridge}
@@ -975,21 +956,7 @@ export default function PlayPage() {
           profile={guest ? null : profile}
           pets={guardPet ? [guardPet, ...(homePets ?? [])] : homePets ?? []}
           garage={garage}
-          crab={{
-            ...crab,
-            inCity: outdoors,
-            onNavigate: (code) => {
-              if (!outdoors) return setToast("Ra ngoài phố để bật chỉ đường.");
-              setNavTarget(code);
-              setPhoneOpen(false);
-            },
-          }}
-          onExpandMap={() => {
-            setPhoneOpen(false);
-            if (interior === HANG_HANH) setToast("Qua vòng Quay lại phố Hà Nội để mở bản đồ thành phố");
-            else if (place === "city") setMapOpen(true);
-            else setToast("Hãy đi vào luồng sáng ngoài cổng để ra phố");
-          }}
+          crab={{ ...crab, inCity: outdoors }}
         />,
         document.body,
       )}

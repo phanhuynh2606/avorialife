@@ -1,8 +1,8 @@
 ﻿"use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { PlayPhone } from "../../../components/play/PlayPhone";
-import { ShipperBoardSchema, ShipperOfferSchema } from "@avoria/contracts";
+import { ShipperBoardSchema, ShipperOfferSchema, type RideDestination } from "@avoria/contracts";
 
 const now = new Date().toISOString();
 const deadline = new Date(Date.now() + 3600000).toISOString();
@@ -25,16 +25,32 @@ const createBoard = () => ShipperBoardSchema.parse({
 });
 export default function PhoneQa() {
  const [bridge] = useState(createGameBridge);
- const [board] = useState(() => typeof location === "undefined" ? null : createBoard());
+ const [board, setBoard] = useState<ReturnType<typeof createBoard> | null>(null);
+ const [target, setTarget] = useState<string | null>(null);
+ const [destination, setDestination] = useState<RideDestination | null>(null);
+ useEffect(() => setBoard(createBoard()), []);
  const noop = () => {};
  const asyncNoop = async () => {};
  if (!board) return null;
+ const rideEnabled = new URLSearchParams(location.search).has("ride");
+ const unavailable = async () => ({ ok: false as const, error: "Dữ liệu kiểm thử." });
  return <PlayPhone
-   bridge={bridge} inCity level={12} targetCode={null} onTargetCodeChange={noop}
-   onNotice={noop} onClose={noop} onExpandMap={noop} daily={null} badges={{events:0,farm:0}}
+   bridge={bridge} inCity level={12} targetCode={target} onTargetCodeChange={setTarget}
+   onNotice={noop} onClose={noop} badges={{events:2,farm:1}} crabBadge
+   daily={{
+     day: now.slice(0, 10), tutorial: [], side: [], story: null, plotMilestones: [], plotCount: 1,
+     daily: { code: "fixture", quests: [
+       { code: "fixture", name: "Thu hoạch cây ở vườn nhà", progress: 2, target: 5, done: false, rewardXu: 0, claimable: false, claimed: false },
+     ], rerollsLeft: 0, rewardXu: 0, claimable: false, claimed: false },
+   }}
+   ride={rideEnabled ? {
+     client: { rideQuote: unavailable, rideBook: unavailable, rideCancel: unavailable },
+     ride: null, mapDestination: destination, onBooked: noop,
+   } : undefined}
+   onRideDestination={setDestination}
    profile={{id:"fixture",level:12,gold:"1200560",gems:125,tickets:48}} pets={[]}
-   crab={{board,clockOffset:0,offer:board.active ? null : {offer,fareXu:220,expiresAt:deadline,serverNow:now},bag:[],onOfferAnswered:noop,loadError:"",inCity:true,level:12,onRefresh:asyncNoop,onChanged:noop,onNavigate:noop,onToast:noop}}
+   crab={{board,clockOffset:0,offer:board.active ? null : {offer,fareXu:220,expiresAt:deadline,serverNow:now},bag:[],onOfferAnswered:noop,loadError:"",inCity:true,level:12,onRefresh:asyncNoop,onChanged:noop,onToast:noop}}
    garage={{state:{active:null,vehicles:[]},inCity:true,selectionBlock:null,onChanged:noop,onDriveToCity:noop,onToast:noop}}
-   onGuildChanged={noop}
+   onChanged={noop}
  />;
 }

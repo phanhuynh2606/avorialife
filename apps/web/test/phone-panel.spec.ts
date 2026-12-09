@@ -1,4 +1,4 @@
-import { createElement, useState, type ComponentProps } from "react";
+import { createElement, type ComponentProps, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { DAILY_QUEST_POOL } from "@avoria/game-config";
@@ -23,10 +23,9 @@ const props: ComponentProps<typeof PhonePanel> = {
   onTargetCodeChange: vi.fn(),
   onNotice: vi.fn(),
   onClose: vi.fn(),
-  onExpandMap: vi.fn(),
   daily: null,
   apps: {
-    [PHONE_APP.CRAB]: "Bảng giao hàng",
+    [PHONE_APP.CRAB]: () => "Bảng giao hàng",
     [PHONE_APP.FARM]: "Các cây đã chín",
     [PHONE_APP.GARAGE]: "Xe của bạn",
     [PHONE_APP.GUILD]: "Danh bạ hợp tác xã",
@@ -35,9 +34,8 @@ const props: ComponentProps<typeof PhonePanel> = {
 };
 
 function renderPhone(screen: PhoneApp | null = null, crabBadge = false, badges?: typeof props.badges) {
-  if (screen) vi.mocked(useState).mockReturnValueOnce([screen, vi.fn()]);
   return renderToStaticMarkup(
-    createElement(PhonePanel, { ...props, crabBadge, badges }),
+    createElement(PhonePanel, { ...props, initialApp: screen ?? undefined, crabBadge, badges }),
   );
 }
 
@@ -47,20 +45,21 @@ describe("Điện thoại", () => {
     const labels = [
       ...html.matchAll(/class="ph-app(?: dock)?" aria-label="([^"]+)"/g),
     ].map((match) => match[1]?.replaceAll("&amp;", "&"));
+    // Lưới màn hình chính trước, rồi dock: Bản Đồ, Crab, Vườn & Thú.
     expect(labels).toEqual([
-      "Crab, có đơn mới",
       "Sự Kiện, có thông báo mới",
-      "Vườn & Thú, có thông báo mới",
       "Lán Xe",
       "Hợp tác xã",
-      "Ví",
+      "Ví & Chợ",
       "Cài đặt",
       "Bản Đồ",
+      "Crab, có đơn mới",
+      "Vườn & Thú, có thông báo mới",
     ]);
     expect(html.match(/class="ph-badge"/g)).toHaveLength(3);
     expect(renderPhone()).not.toContain("ph-badge");
     expect(html).not.toMatch(
-      /ph-pager|ph-dots|Hạt Giống|Thu Mua|Đơn Hàng|Nhiệm vụ|Bạn Bè|Hộp Thư|Chợ/,
+      /ph-pager|ph-dots|Hạt Giống|Thu Mua|Đơn Hàng|Nhiệm vụ|Bạn Bè|Hộp Thư|Chợ trời/,
     );
   });
 
@@ -71,16 +70,17 @@ describe("Điện thoại", () => {
     [PHONE_APP.GARAGE, "Xe của bạn"],
     [PHONE_APP.GUILD, "Danh bạ hợp tác xã"],
     [PHONE_APP.WALLET, "Lịch sử giao dịch"],
+    [PHONE_APP.SETTINGS, "Hình nền điện thoại"],
   ] as const)("render %s trong khung điện thoại", (app, content) => {
     const html = renderPhone(app);
     expect(html).toContain('class="ph-inline-body"');
     expect(html).toContain(content);
     expect(html).toContain('aria-label="Về màn hình chính"');
-    expect(html).not.toContain("Phóng to");
-    expect(props.onExpandMap).not.toHaveBeenCalled();
+    expect(html).toContain("Phóng to");
+    expect(html).not.toContain("ph-expanded");
   });
 
-  it("chỉ Bản Đồ có nút Phóng to và vẫn có bộ lọc Việc làm", () => {
+  it("Bản Đồ phóng to trong máy và vẫn có bộ lọc Việc làm", () => {
     const html = renderPhone(PHONE_APP.MAP);
     expect(html).toContain("Phóng to");
     expect(html).toContain('aria-label="Về màn hình chính"');
