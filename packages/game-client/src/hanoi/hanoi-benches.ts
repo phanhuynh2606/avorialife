@@ -170,10 +170,10 @@ export function setBenchSeats(seats: BenchSeat[]) {
   benchSeats = seats;
 }
 /** Ghế đá gần nhất trong bán kính; mặt ghế quay theo +Z cục bộ nên hướng ngồi = rotationY của ghế. */
-export function nearestBenchSeat(x: number, z: number, max = 1.8): BenchSeat | null {
+export function nearestBenchSeat(x: number, z: number, max = 1.8, seats: readonly BenchSeat[] = benchSeats): BenchSeat | null {
   let best: BenchSeat | null = null;
   let bestD = max;
-  for (const s of benchSeats) {
+  for (const s of seats) {
     const d = Math.hypot(s.x - x, s.z - z);
     if (d < bestD) [best, bestD] = [s, d];
   }

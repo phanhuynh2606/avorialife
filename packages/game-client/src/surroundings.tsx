@@ -17,6 +17,8 @@ const HW = 22,
 // Ngõ bê tông 5,5 m sát rào trước (đủ 2 người đứng nói chuyện + 1 xe máy đi qua); trước cổng nới thành khoảng sân
 export const LANE = { z0: HD + 0.8, z1: HD + 6.3 };
 // Cổng sắt hai cột trắng mũ ngói đỏ đối diện ngõ (lô bên phải, x ≈ 18,26): dùng chung cho cổng "Ra Phố" và vùng đi qua cổng
+// Ghế đá trước cổng vườn: mặt ghế quay về phía vườn (-Z) để bấm "Ngồi" như ghế ngoài phố.
+export const GARDEN_BENCH_SEATS = [-7.3, -2.8].map((x) => ({ x, z: LANE.z1 - 0.7, yaw: Math.PI }));
 export const CITY_GATE = { x: 18.26, z: LANE.z1 + 0.9, halfW: 1.05 } as const;
 // Cây đa đầu xóm: bên kia ngõ, chếch góc trái vườn; quanh gốc là sân đất trống (bán kính ~7 m), không lô nhà nào lấn
 const BANYAN = { x: -27, z: HD + 6.3 + 5 };
@@ -359,7 +361,7 @@ function build() {
     lot += w;
   }
   // Trước cổng vườn mình: 2 ghế đá cạnh ngõ — chỗ khách/NPC đứng chờ. Cây cổ thụ che bóng sẽ đặt khi có mô hình (prompt cổ thụ).
-  for (const bx of [-7.3, -2.8]) {
+  for (const { x: bx } of GARDEN_BENCH_SEATS) {
     add(
       "stoneBench",
       box(1.5, 0.12, 0.45),

@@ -8,6 +8,42 @@ import { usePlayerPos } from "./hooks/use-player-pos";
 import { useDispose } from "./hooks/use-dispose";
 import { FARM, houseFootprint } from "./farm";
 import { useFarmHover } from "./farm/FarmLabels";
+import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
+import { GARDEN_BENCH_SEATS } from "./surroundings";
+
+/** Ghế đá trước cổng vườn: bấm vào ghế hoặc nút "Ngồi ghế" để nhân vật tới ngồi (vườn không có chat/biểu cảm). */
+export function GardenBenches({ bridge }: { bridge: GameBridge }) {
+  const hover = useFarmHover("Ghế đá");
+  const player = usePlayerPos();
+  const sit = (seat: BenchSeat) => {
+    hover.clear();
+    bridge.send({ type: "sitBench", seat });
+  };
+  useContextInteraction(bridge, () => {
+    const seat = nearestBenchSeat(player.x, player.z, undefined, GARDEN_BENCH_SEATS);
+    return seat && {
+      id: `garden-bench:${seat.x}`,
+      kind: CONTEXT_ACTION.SIT,
+      distance: Math.hypot(player.x - seat.x, player.z - seat.z),
+      activate: () => sit(seat),
+    };
+  });
+  return GARDEN_BENCH_SEATS.map((seat) => (
+    <mesh
+      key={seat.x}
+      position={[seat.x, 0.3, seat.z]}
+      onClick={(e: ThreeEvent<MouseEvent>) => {
+        e.stopPropagation();
+        sit(seat);
+      }}
+      onPointerMove={hover.show}
+      onPointerOut={hover.clear}
+    >
+      <boxGeometry args={[1.5, 0.6, 0.45]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+    </mesh>
+  ));
+}
 
 /** Bọc vật thể vườn để bấm vào mở panel tương ứng (cùng kiểu giếng/chuồng: con trỏ tay khi rê). */
 interface FarmClickProps {

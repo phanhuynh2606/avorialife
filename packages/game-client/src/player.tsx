@@ -8,6 +8,7 @@ import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BICYCLE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
 import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
+import { GARDEN_BENCH_SEATS } from "./surroundings";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { VaultHand } from "./avatar/VaultHand";
 import { usePlayerPos } from "./hooks/use-player-pos";
@@ -181,8 +182,9 @@ export function PlayerController({
             setChatBubble(null);
           }, c.durationMs ?? 5000);
         } else if (c.type === "playEmote" && isSelf(c.playerId)) {
-          if (c.code === "sit" && cityRef.current && !ridingRef.current) {
-            const near = nearestBenchSeat(body.current?.position.x ?? NaN, body.current?.position.z ?? NaN);
+          if (c.code === "sit" && !interior && !ridingRef.current) {
+            const at = body.current?.position;
+            const near = nearestBenchSeat(at?.x ?? NaN, at?.z ?? NaN, undefined, cityRef.current ? undefined : GARDEN_BENCH_SEATS);
             if (near) setBench(near);
           }
           if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
@@ -199,6 +201,15 @@ export function PlayerController({
             emoteTimerRef.current = null;
             setEmote(null);
           }, c.durationMs ?? 3000);
+        } else if (c.type === "sitBench" && !cityRef.current && !interior && !ridingRef.current) {
+          const at = body.current?.position;
+          // Đứng gần thì ngồi luôn; xa thì đi tới trước mặt ghế rồi mới ngồi.
+          if (at && Math.hypot(at.x - c.seat.x, at.z - c.seat.z) <= 1.8) setBench(c.seat);
+          else {
+            const front = new THREE.Vector3(c.seat.x + Math.sin(c.seat.yaw) * 0.6, 0, c.seat.z + Math.cos(c.seat.yaw) * 0.6);
+            benchWalk.current = { seat: c.seat, front };
+            target.current = front;
+          }
         } else if (c.type === "drivingTheorySeat" && interior === DRIVING_GROUND.code) {
           setBench(c.seat ?? null);
         } else if (c.type === "cycleRideView") {
@@ -209,10 +220,11 @@ export function PlayerController({
   );
   // Ngồi bàn Cung Giải Trí: nhân vật vào ghế, khoá đi lại, rời bàn thì đứng lại chỗ cũ
   const seat = useHallSeat(indoor ? selfPlayerId : undefined);
-  // Ghế đá ngoài phố (biểu cảm "Ngồi" khi đứng gần ghế); bấm đi/nhảy/bấm chỗ khác là đứng dậy
+  // Ghế đá ngoài phố hoặc trước cổng vườn (biểu cảm "Ngồi" khi đứng gần ghế); bấm đi/nhảy/bấm chỗ khác là đứng dậy
   const [bench, setBench] = useState<BenchSeat | null>(null);
   const benchRef = useRef(bench);
   benchRef.current = bench;
+  const benchWalk = useRef<{ seat: BenchSeat; front: THREE.Vector3 } | null>(null);
   useEffect(() => {
     if (!city) setBench(null);
   }, [city]);
@@ -648,6 +660,11 @@ export function PlayerController({
     }
     // target bị bỏ: chạm đích thật thì làm, còn bấm phím/bấm chỗ khác/kẹt thì huỷ
     if (walk.current && !onRoute(walk.current)) finishWalk(arrived.current);
+    const toBench = benchWalk.current;
+    if (toBench && target.current !== toBench.front) {
+      benchWalk.current = null;
+      if (Math.hypot(pos.x - toBench.front.x, pos.z - toBench.front.z) < 0.6) setBench(toBench.seat);
+    }
     if (go !== moving) setMoving(go);
     if (go && oneShot) setOneShot(null);
     if (!go && oneShot && faceTo.current) {

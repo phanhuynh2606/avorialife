@@ -6,7 +6,7 @@ import { DrivingGround } from "./interior/DrivingGround";
 import { NpcShopRoom } from "./interior/NpcShopRoom";
 import { LivestockLayer } from "./livestockLayer";
 import { FarmKennel, PetBowls } from "./kennel";
-import { FarmChest, FarmClick, FarmLogBoard, FarmStove, HOUSE_UNLOCK, HouseScaffold } from "./farm-props";
+import { FarmChest, FarmClick, FarmLogBoard, GardenBenches, FarmStove, HOUSE_UNLOCK, HouseScaffold } from "./farm-props";
 import { Highlight } from "./highlight";
 import { House } from "./house";
 import { FARM } from "./farm";
@@ -679,6 +679,7 @@ export const GameCanvas = memo(function GameCanvas({
         <FarmHoverLabels>
           <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} cropLabels={cropLabels} />
           <MSurroundings night={night} />
+          <GardenBenches bridge={bridge} />
           <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
           <MPond bridge={bridge} reflect={envEffects && quality === "Cao"} night={night} />
           <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn" homeLevel={visiting ? undefined : houseLevel}>

@@ -11,6 +11,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Ghế đá trước cổng vườn ngồi được: bấm vào ghế (hoặc nút Ngồi ghế trên điện thoại), nhân vật đi tới và ngồi xuống.",
       "Radio trên xe: bấm O hoặc nút Radio để nghe Sáng Hà Nội và Phố Đêm; xuống xe hoặc vào nhà sẽ tự tắt.",
       "Gọi xe Crab hiện đếm ngược tới lúc tài xế đến; xe dừng cạnh bạn một nhịp cho bạn lên rồi mới chạy.",
       "Chuyển giữa vườn và phố bớt đơ: cảnh đã dựng một lần được giữ lại, lần vào sau không phải tính lại từ đầu.",
