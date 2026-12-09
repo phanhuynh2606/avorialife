@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
+      "Crab trong Điện thoại hiển thị rõ chữ cả khi bật Tương phản cao. Thanh cuộn mảnh hiện lúc cuộn rồi tự ẩn.",
       "Trên mobile, mở Túi, Chat và các ứng dụng khác từ Điện thoại. Chấm đỏ báo việc mới, còn chạm tên nhiệm vụ ở góc trên trái để xem ngay.",
       "Trên điện thoại, chế độ đồ họa Tự động hạ một mức khi game giật kéo dài. Khi bạn đứng yên, game giảm nhịp vẽ để tiết kiệm pin.",
       "Trên điện thoại, kéo cần nổi bên trái để đi hoặc chạy, vuốt bên phải để xoay góc nhìn và chụm hai ngón để thu phóng. Lên xe, game hiện nút lái.",

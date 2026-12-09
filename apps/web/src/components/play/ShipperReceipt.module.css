@@ -15,12 +15,12 @@
   text-shadow: 0 2px 0 #1a1208;
 }
 .stars .on {
-  color: #ffd45a;
+  color: var(--phone-action, #ffd45a);
 }
 .verdict {
   margin: -4px 0 0;
   text-align: center;
-  color: #cbb894;
+  color: var(--crab-muted, #cbb894);
   font-size: 13px;
 }
 
@@ -75,8 +75,8 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1.5px solid #523e24;
-  background: rgba(20, 15, 9, 0.6);
+  border: 1.5px solid var(--phone-line, #523e24);
+  background: var(--phone-paper, rgba(20, 15, 9, 0.6));
 }
 .bill div {
   display: flex;
@@ -84,28 +84,28 @@
   gap: 12px;
 }
 .bill dt {
-  color: #cbb894;
+  color: var(--crab-muted, #cbb894);
 }
 .bill dd {
   margin: 0;
-  color: #f3e6cc;
+  color: var(--phone-ink, #f3e6cc);
   font-weight: 700;
   white-space: nowrap;
 }
 .bill .minus dd {
-  color: #ff9c86;
+  color: var(--phone-action, #ff9c86);
 }
 .bill .total {
   margin-top: 4px;
   padding-top: 8px;
-  border-top: 1px dashed #6a5332;
+  border-top: 1px dashed var(--phone-line, #6a5332);
 }
 .bill .total dt {
-  color: #fff4dc;
+  color: var(--phone-ink, #fff4dc);
   font-weight: 700;
 }
 .bill .total dd {
-  color: #ffd45a;
+  color: var(--phone-action, #ffd45a);
   font-size: 20px;
 }
 .xp {

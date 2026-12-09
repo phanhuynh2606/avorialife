@@ -53,11 +53,6 @@
   background: linear-gradient(160deg, #959ca6, #505963);
 }
 
-.hudLauncher {
-  scrollbar-width: thin;
-  scrollbar-color: #fff8 transparent;
-}
-
 .guided {
   outline: 3px solid #ffc23a;
 }
