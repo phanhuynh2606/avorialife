@@ -4,7 +4,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
-      "Crab: khách giữ mũ riêng, sẽ từ chối nếu bạn đến giao quá hạn và app hiển thị số Xu đã kiếm cùng trần mỗi ngày.",
+      "Crab bỏ trần Xu mỗi ngày. Cước vẫn giảm dần theo số đơn đã giao trong ngày.",
+      "Crab: khách giữ mũ riêng và sẽ từ chối nếu bạn đến giao quá hạn.",
       "Mũ bảo hiểm Crab ôm đầu hơn, tóc gọn dưới vành khi vào ca và trở về kiểu cũ khi tan ca.",
       "Crab: thẻ lời mời gọn hơn và người chơi khác thấy khách ngồi sau xe.",
       "Crab: lời mời giao hàng hiển thị cước dự kiến bằng Xu.",

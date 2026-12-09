@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { SHIPPER_ACTION, SHIPPER_CUSTOMER_REFUSAL, SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF, SHIPPER_STATUS, ShipperDeliverySchema } from "@avoria/contracts";
 import { getDatabaseClient, LedgerReason, Prisma } from "@avoria/database";
 import { shipperPathKey } from "@avoria/domain";
-import { DAY_MS, getGameDayStart, HOUR_MS, moodXp, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE, SHIPPER_VEHICLE_TIER, shipperDailyXuCap } from "@avoria/game-config";
+import { DAY_MS, getGameDayStart, HOUR_MS, moodXp, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE, SHIPPER_VEHICLE_TIER } from "@avoria/game-config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import { countInventoryItem } from "../src/common/inventory";
@@ -41,7 +41,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
     beforeAll(() => config.seedDefaults());
     afterAll(() => db.$disconnect());
 
-    it("giữ trần Xu và mốc XP khi giao song song, làm mới qua ngày Việt Nam", async () => {
+    it("cộng XP một lần tại mốc 5, 10, 20 dù giao song song và đếm lại từ ngày mới", async () => {
       const key = randomUUID();
       const account = await db.account.create({ data: { email: `${key}@t.dev`, passwordHash: "x" } });
       const day = +getGameDayStart() + DAY_MS;
@@ -61,23 +61,9 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       const { at: point, code: dropoffPoi, zoneId } = POIS.find((poi) => poi.code === "quan_an_vat")!;
       const cityVisit = "test-visit";
       data.set(`presence:${playerId}`, JSON.stringify({ ...point, zoneId, cityVisit }));
-      const cap = shipperDailyXuCap(shipper, 18);
-      const seeded = randomUUID();
-      await db.shipperOrder.create({ data: {
-        id: seeded, playerId, status: SHIPPER_STATUS.COMPLETED, onboardingMission: SHIPPER_MISSION.M1,
-        acceptedAt: new Date(day - 90_000), deadlineAt: new Date(day + 1_000), completedAt: new Date(day),
-        offer: {}, firstTripReward: shipper.firstTrip,
-        deliveryReceipt: {
-          orderId: seeded, rewardXu: cap - 1, fareXu: cap - 1, xpGained: 0, reputationGained: 0,
-          firstTrip: false, remainingGold: cap - 1, level: 18,
-        },
-      } });
-
       const milestones = new Map([[5, 50], [10, 100], [20, 200]]);
       for (const [start, daysOrders] of [[day, 21], [day + DAY_MS, 6]] as const) {
-        expect(await service.getBoard(playerId, new Date(start))).toMatchObject({
-          completedToday: 0, dailyXu: { earned: start === day ? cap - 1 : 0, cap },
-        });
+        expect((await service.getBoard(playerId, new Date(start))).completedToday).toBe(0);
         for (let nth = 1; nth <= daysOrders; nth++) {
           const id = randomUUID();
           const at = new Date(start + nth * 90_000);
@@ -99,16 +85,12 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
           const before = await db.player.findUniqueOrThrow({ where: { id: playerId } });
           const bonus = milestones.get(nth);
           const cmd = (deliveryKey: string) => service.command(playerId, SHIPPER_ACTION.DELIVER, id, deliveryKey, at);
-          const deliveryKeys = Array.from({ length: bonus || nth === 1 ? 4 : 1 }, () => randomUUID());
+          const deliveryKeys = Array.from({ length: bonus ? 4 : 1 }, () => randomUUID());
           const results = await Promise.allSettled(deliveryKeys.map(cmd));
           const fulfilled = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
           expect(fulfilled).toHaveLength(1);
           const receipt = ShipperDeliverySchema.parse(fulfilled[0]);
-          if (start === day) {
-            expect(receipt).toMatchObject({ rewardXu: nth === 1 ? 1 : 0, tipXu: 0, bonusXu: 0 });
-          } else {
-            expect(receipt.fareXu).toBe(60);
-          }
+          expect(receipt.fareXu).toBe(nth <= 10 ? 60 : 30);
           expect(receipt.dailyXpMilestone).toEqual(bonus ? { orders: nth, xp: bonus } : undefined);
           expect(receipt.xpGained).toBe(moodXp(shipper.normal.xp, before.mood, before.level, energy.needs) + (bonus ?? 0));
           const after = await db.player.findUniqueOrThrow({ where: { id: playerId } });

@@ -223,10 +223,6 @@ export function ShipperPanel({
               Hôm nay <b>{board.completedToday} đơn</b> · Cước đang nhận:{" "}
               <b>{Math.round(board.farePct * 100)}%</b> · Làm mới lúc 00:00 giờ Việt Nam
             </span>
-            {board.dailyXu && <span>
-              Xu hôm nay: <b>{formatXu(board.dailyXu.earned)} / {formatXu(board.dailyXu.cap)}</b>
-              {board.dailyXu.earned >= board.dailyXu.cap && " · Đã đạt trần"}
-            </span>}
             {!!board.dailyXpMilestones?.length && (
               <span>
                 Mốc hôm nay: {board.dailyXpMilestones.map(({ orders }) =>

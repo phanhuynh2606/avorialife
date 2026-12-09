@@ -1,5 +1,4 @@
 import { applyLedger, ShipperOrderStatus, type Prisma } from "@avoria/database";
-import { ShipperDeliverySchema, ShipperIncidentReceiptSchema, ShipperOfferSchema } from "@avoria/contracts";
 import { firstWeatherBetween, resolveWeatherAt } from "@avoria/domain";
 import {
   DAY_MS,
@@ -130,29 +129,6 @@ export function completedShipperOrdersToday(
       completedAt: { gte: day, lt: new Date(+day + DAY_MS) },
     },
   });
-}
-
-export async function earnedShipperXuToday(tx: Prisma.TransactionClient, playerId: string, now: Date) {
-  const day = getGameDayStart(now);
-  const orders = await tx.shipperOrder.findMany({
-    where: {
-      playerId,
-      status: { in: [ShipperOrderStatus.COMPLETED, ShipperOrderStatus.FAILED] },
-      completedAt: { gte: day, lt: new Date(+day + DAY_MS) },
-    },
-    select: { offer: true, deliveryReceipt: true },
-  });
-  return orders.reduce((sum, { offer, deliveryReceipt }) => {
-    const delivery = ShipperDeliverySchema.safeParse(deliveryReceipt);
-    if (delivery.success) {
-      const { rewardXu, fareXu, tipXu = 0, bonusXu = 0, platformFeeXu = 0 } = delivery.data;
-      if (fareXu !== undefined) return sum + fareXu + tipXu + bonusXu - platformFeeXu;
-      const original = ShipperOfferSchema.safeParse(offer);
-      return sum + Math.max(0, rewardXu - (original.data?.goodsXu ?? 0));
-    }
-    const noShow = ShipperIncidentReceiptSchema.safeParse(deliveryReceipt);
-    return sum + (noShow.success ? noShow.data.compensationXu + (noShow.data.bonusXu ?? 0) : 0);
-  }, 0);
 }
 
 export async function nextShipperFarePct(

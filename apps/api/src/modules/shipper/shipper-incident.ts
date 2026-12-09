@@ -36,7 +36,6 @@ import {
   SHIPPER_INCIDENT as I,
   SHIPPER_KIND,
   SHIPPER_NO_SHOW_CALLS,
-  shipperDailyXuCap,
   WEATHER,
   type ShipperClass,
   type ShipperConfig,
@@ -47,7 +46,7 @@ import type { RedisTokenService } from "../auth/services/redis-token.service";
 import type { GameConfigService } from "../game-config/game-config.service";
 import { assertShipperHandoffPosition } from "./shipper-handoff";
 import { getCityVisit, readShipperPath } from "./shipper-shift";
-import { earnedShipperXuToday, nextShipperFarePct, nextShipperOfferAt, shipperTripCost } from "./shipper-economy";
+import { nextShipperFarePct, nextShipperOfferAt, shipperTripCost } from "./shipper-economy";
 
 type Tx = Prisma.TransactionClient;
 type IncidentOrder = Pick<
@@ -227,7 +226,6 @@ export async function settleShipperNoShow(
   key: string,
   now: Date,
   cfg: ShipperConfig,
-  level: number,
 ) {
   let retainedMeal: string | null = null;
   const parcel = offer.goodsSource === SHIPPER_GOODS_SOURCE.PARCEL;
@@ -254,11 +252,9 @@ export async function settleShipperNoShow(
   } else {
     await removeShipperCargo(tx, order);
   }
-  const remaining = parcel ? 0 : Math.max(0,
-    shipperDailyXuCap(cfg, level) - await earnedShipperXuToday(tx, order.playerId, now));
-  const compensationXu = Math.min(remaining, shipperIncidentQuote(state, offer));
+  const compensationXu = parcel ? 0 : shipperIncidentQuote(state, offer);
   const farePct = !offer.mission && state.bonusXu ? await nextShipperFarePct(tx, order.playerId, now, cfg) : 1;
-  const bonusXu = Math.min(remaining - compensationXu, Math.round(state.bonusXu * farePct));
+  const bonusXu = parcel ? 0 : Math.round(state.bonusXu * farePct);
   if (compensationXu)
     await applyLedger(
       tx,
@@ -308,7 +304,6 @@ export async function respondToShipperIncident(
   now: Date,
   cfg: ShipperConfig,
   vehicle: string | null,
-  level: number,
 ) {
   if (
     !state ||
@@ -392,7 +387,7 @@ export async function respondToShipperIncident(
           readyAt: +now + ms(state.noShowWaitSeconds / SHIPPER_NO_SHOW_CALLS),
         });
       } else if (offer.kind === SHIPPER_KIND.FOOD) {
-        return settleShipperNoShow(tx, config, order, offer, state, key, now, cfg, level);
+        return settleShipperNoShow(tx, config, order, offer, state, key, now, cfg);
       } else {
         await save(
           { ...state, calls, phase: P.RETURN, readyAt: null },

@@ -339,10 +339,6 @@ export const ShipperBoardSchema = z.object({
   vipMinRating: z.number().min(1).max(5),
   rank: z.enum(["NORMAL", "VIP"]),
   completedToday: z.number().int(),
-  dailyXu: z.object({
-    earned: z.number().int().nonnegative(),
-    cap: z.number().int().nonnegative(),
-  }).optional(),
   /** Hệ số cước của đơn kế tiếp (cước giảm dần theo số đơn trong ngày). */
   farePct: z.number(),
   fareTiers: z.array(z.object({ fromOrder: z.number().int(), pct: z.number() })),

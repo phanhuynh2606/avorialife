@@ -452,8 +452,6 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
             ? `${shipper.dailyXpMilestones.map(({ orders, xp }) => `${number.format(orders)} đơn: +${number.format(xp)} XP`).join(" · ")}. Mỗi mốc nhận một lần, làm mới lúc 00:00 giờ Việt Nam. Chỉ tính đơn giao thành công ngoài nhập môn.`
             : "Không có",
         ],
-        ["Trần Xu Crab mỗi ngày", shipper.dailyXuCaps.map(({ fromLevel, xu }) =>
-          `Từ cấp ${fromLevel}: ${number.format(xu)} Xu`).join(" · ") + ". Làm mới lúc 00:00 giờ Việt Nam. Đạt trần vẫn nhận XP và sao."],
         ["XP nền mỗi đơn", `Thường ${shipper.normal.xp} XP · VIP ${shipper.vip.xp} XP`],
         ["Cao điểm theo giờ Việt Nam", shipper.demandByHour.map(shipperWindow).join(" · ") || "Không có"],
         ["Cước đêm / mưa / trần cộng dồn", `${shipperWindow(shipper.nightBonus)} · Mưa +${percent.format(shipper.weatherBonus)} · Tối đa +${percent.format(shipper.maxBonusPct)}`],

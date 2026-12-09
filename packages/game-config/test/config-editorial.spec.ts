@@ -11,6 +11,13 @@ import {
 import { GUIDE_DOMAIN_STATUS } from "../src/guide-tables";
 
 describe("Published config presentation", () => {
+  it("đọc cấu hình Crab đã lưu mà bỏ trường trần Xu đã nghỉ", () => {
+    const shipper = { ...DEFAULT_GAMEPLAY_CONFIG.shipper, fareTiers: [{ fromOrder: 1, pct: 0.8 }] };
+    const legacy = { ...shipper, dailyXuCaps: [{ fromLevel: 1, xu: 3600 }] };
+    expect(parseStoredConfigPayload("shipper", legacy)).toEqual(shipper);
+    expect(() => parseConfigPayload("shipper", legacy)).toThrow();
+  });
+
   it("đọc bản Mời bạn một mốc đã lưu, còn bản publish mới cần danh sách mốc", () => {
     const legacy = {
       enabled: false,

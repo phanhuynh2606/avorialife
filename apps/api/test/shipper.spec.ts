@@ -591,8 +591,7 @@ describe("ShipperService", () => {
         boardExpiresAt: null,
         reputation: 100,
       });
-    tx.shipperOrder.findMany.mockImplementation(async ({ take }) =>
-      take && tx.shipperProfile.findUnique.mock.calls.length === 2 ? [{ stars: 5 }, { stars: 4 }] : []);
+    tx.shipperOrder.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ stars: 5 }, { stars: 4 }]);
     const normal = await service.getBoard("p1", acceptedAt);
     const vip = await service.getBoard("p1", acceptedAt);
     expect(normal.offers).toHaveLength(4);

@@ -22,7 +22,7 @@ import {
 
 type ShipperBoardState = Pick<ShipperBoard,
   "reputation" | "averageRating" | "rank" | "hasVehicle" | "canCarryPassenger" |
-  "unlocked" | "offers" | "active" | "refreshAt" | "shift" | "shiftHistory" | "demand" | "requiredClass" | "licenses" | "tired" | "career" | "dailyXu"
+  "unlocked" | "offers" | "active" | "refreshAt" | "shift" | "shiftHistory" | "demand" | "requiredClass" | "licenses" | "tired" | "career"
 > & {
   canDrivePassengerMission: boolean;
   profile: Pick<ShipperProfile, "firstTripCompleted" | "cooldownUntil" |
@@ -44,7 +44,7 @@ export function shipperBoardView(
     vipReputation: cfg.vipReputation,
     vipMinRating: cfg.vipMinRating,
     completedToday,
-    farePct: view.dailyXu && view.dailyXu.earned >= view.dailyXu.cap ? 0 : shipperFarePct(cfg, completedToday + 1),
+    farePct: shipperFarePct(cfg, completedToday + 1),
     fareTiers: cfg.fareTiers,
     dailyXpMilestones: cfg.dailyXpMilestones,
     registered: !!profile?.registeredAt,

@@ -734,6 +734,10 @@ export type MinigameConfig = GameplayConfig["minigame"];
 
 /** Đọc được cả snapshot cũ. Admin gửi đủ các trường hiện hành khi publish. */
 export function parseStoredConfigPayload<D extends ConfigDomain>(domain: D, payload: unknown) {
+  if (domain === "shipper" && payload && typeof payload === "object" && "dailyXuCaps" in payload) {
+    const { dailyXuCaps: _retired, ...shipper } = payload;
+    return parseConfigPayload(domain, shipper);
+  }
   if (domain === "referral") {
     const legacy = LegacyReferralConfigSchema.safeParse(payload);
     if (legacy.success) return parseConfigPayload(domain, legacy.data);

@@ -215,7 +215,6 @@ export const FIELD_LABELS: Record<string, string> = {
   speeding: "Chạy quá tốc độ",
   dailyLimit: "Giới hạn đơn/ngày (cũ)",
   fareTiers: "Bảng hệ số cước theo số đơn trong ngày",
-  dailyXuCaps: "Trần Xu mỗi ngày theo cấp",
   dailyXpMilestones: "Thưởng XP theo mốc đơn giao trong ngày",
   orders: "Số đơn đã giao",
   demandByHour: "Khung giờ cao điểm",

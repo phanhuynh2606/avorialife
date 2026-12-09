@@ -73,8 +73,6 @@ import {
   shipperWeekWindow,
   SHIPPER_QUALIFYING_STARS,
   shipperDailyXpMilestone,
-  capShipperPayout,
-  shipperDailyXuCap,
   shipperFarePct,
   shipperFareAndFee,
   shipperDemandAt,
@@ -104,7 +102,7 @@ import { assertGardenGoods, endShipperOrder, expireShipperOrder, pickUpMerchantG
 import { randomInt } from "node:crypto";
 import { incidentOrderView, respondToShipperIncident, settleShipperNoShow, syncShipperIncident } from "./shipper-incident";
 import {
-  completedShipperOrdersToday, earnedShipperXuToday, nextShipperOfferAt, settleShipperDeliveryLedger,
+  completedShipperOrdersToday, nextShipperOfferAt, settleShipperDeliveryLedger,
   shipperCalendar, shipperLockedFare, shipperTripCost,
 } from "./shipper-economy";
 import { grantShipperCareerTitles, personalizeShipperOffer, recordShipperRegularDelivery, shipperCareerView } from "./shipper-regular";
@@ -296,9 +294,6 @@ export class ShipperService {
         }
       }
       const completedToday = unlocked ? await completedShipperOrdersToday(tx, playerId, now) : 0;
-      const dailyXu = unlocked ? {
-        earned: await earnedShipperXuToday(tx, playerId, now), cap: shipperDailyXuCap(cfg, player.level),
-      } : undefined;
       const activeOffer = active ? ShipperOfferSchema.parse(active.offer) : null;
       const incident = active && activeOffer && (active.status === RETURNING || +now < +active.deadlineAt)
         ? await syncShipperIncident(tx, this.config, active, activeOffer, now, cfg, player.level, requiredClass, vehicles[player.activeVehicle ?? ""])
@@ -315,7 +310,6 @@ export class ShipperService {
       }
       return shipperBoardView(now, cfg, completedToday, {
         profile,
-        dailyXu,
         career,
         tired: unlocked && (await getEffectiveEnergy(tx, player, energy, now)).newEnergy < cfg.energyPerOrder,
         shift: shiftView(shifts[0] ?? null),
@@ -336,10 +330,10 @@ export class ShipperService {
             ? {
                 ...activeOffer,
                 fareMultiplier: active.fareMultiplier ?? undefined,
-                fareQuoteXu: (dailyXu && dailyXu.earned >= dailyXu.cap ? 0 : shipperFareAndFee(
+                fareQuoteXu: shipperFareAndFee(
                   shipperLockedFare(activeOffer.rewardXu - activeOffer.goodsXu, active.fareMultiplier, active.fareCapXu ?? Infinity),
                   activeOffer.mission || activeOffer.parcelStops ? 1 : shipperFarePct(cfg, completedToday + 1), 0,
-                ).fareXu) + activeOffer.goodsXu,
+                ).fareXu + activeOffer.goodsXu,
                 platformFeePct: active.platformFeePct ?? undefined,
                 pickedUp: active.pickedUpAt !== null,
                 status: ShipperActiveSchema.shape.status.parse(active.status),
@@ -594,7 +588,7 @@ export class ShipperService {
             ? await syncShipperIncident(tx, this.config, order, offer, now, cfg, player.level, required, vehicles[player.activeVehicle ?? ""])
             : null;
           if (action === INCIDENT && incidentAction)
-            return respondToShipperIncident(tx, this.config, this.redis, order, offer, incident, incidentAction, key, now, cfg, player.activeVehicle, player.level);
+            return respondToShipperIncident(tx, this.config, this.redis, order, offer, incident, incidentAction, key, now, cfg, player.activeVehicle);
           if (blocksShipperIncident(incident))
             throw new ConflictException("Hãy xử lý tình huống trong Crab trước.");
           const waypoint = incident?.phase === IP.DETOUR ? incident.route?.poi ?? null : null;
@@ -664,7 +658,7 @@ export class ShipperService {
           }
           if (returning) {
             if (incident?.phase === IP.RETURN && order.endReason === CUSTOMER_NO_SHOW)
-              return settleShipperNoShow(tx, this.config, order, offer, incident, key, arrivedAt, cfg, player.level);
+              return settleShipperNoShow(tx, this.config, order, offer, incident, key, arrivedAt, cfg);
             await endShipperOrder(tx, order, FAILED);
             return { orderId };
           }
@@ -698,7 +692,7 @@ export class ShipperService {
           const farePct = parcelDelivery ? 1 : shipperFarePct(cfg, orderNumber);
           const dailyXpMilestone = shipperDailyXpMilestone(cfg, orderNumber);
           const fare = offer.rewardXu - offer.goodsXu;
-          const quoted = shipperFareAndFee(
+          const { fareXu, platformFeeXu } = shipperFareAndFee(
             shipperLockedFare(fare, order.fareMultiplier, order.fareCapXu ?? Infinity),
             farePct, order.platformFeePct ?? 0,
           );
@@ -709,9 +703,7 @@ export class ShipperService {
           const goodsXu = offer.goodsSource === SHIPPER_GOODS_SOURCE.GARDEN ? offer.goodsXu : 0;
           const bonusXu = parcelDelivery ? 0 : bonus.xu + missionBonus.xu + Math.round((incident?.bonusXu ?? 0) * farePct);
           const reputationGained = offer.reputation + bonus.reputation;
-          const remainingXu = shipperDailyXuCap(cfg, player.level) - await earnedShipperXuToday(tx, playerId, arrivedAt);
-          const paid = capShipperPayout({ ...quoted, tipXu: rating.tipXu, bonusXu }, remainingXu);
-          const payout = { ...paid, goodsXu };
+          const payout = { fareXu, goodsXu, tipXu: rating.tipXu, bonusXu, platformFeeXu };
           const wallet = await settleShipperDeliveryLedger(tx, playerId, orderId, payout);
           const { data: energyCfg } = await this.config.get("energy");
           const { player: leveled, xp: xpGained } = await grantXp(
@@ -745,8 +737,8 @@ export class ShipperService {
           const receipt: ShipperDelivery = {
             orderId,
             ...rating,
-            ...paid,
-            rewardXu: goodsXu + paid.fareXu + paid.bonusXu + paid.tipXu - paid.platformFeeXu,
+            fareXu, bonusXu, platformFeeXu,
+            rewardXu: goodsXu + fareXu + bonusXu + rating.tipXu - platformFeeXu,
             xpGained,
             ...(dailyXpMilestone && { dailyXpMilestone }),
             reputationGained,
