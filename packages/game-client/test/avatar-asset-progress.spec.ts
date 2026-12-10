@@ -1,9 +1,24 @@
 import { expect, it, vi } from "vitest";
-import { avatarLoadProgress, subscribeAvatarLoadProgress, trackAvatarFiles, trackAvatarLoader } from "../src/avatar/asset-progress";
+import {
+  avatarLoadProgress,
+  subscribeAvatarLoadProgress,
+  trackAvatarFiles,
+  trackAvatarLoader,
+} from "../src/avatar/asset-progress";
 
 it("reports real bytes, preserves loader callbacks, and does not wrap twice", () => {
   let report: ((event: ProgressEvent) => void) | undefined;
-  const loader = { load: vi.fn((_url: string, _loaded: unknown, progress: (event: ProgressEvent) => void) => { report = progress; }) };
+  const loader = {
+    load: vi.fn(
+      (
+        _url: string,
+        _loaded: unknown,
+        progress: (event: ProgressEvent) => void,
+      ) => {
+        report = progress;
+      },
+    ),
+  };
   trackAvatarFiles(["one.glb", "two.glb"]);
   trackAvatarLoader(loader as never);
   const wrapped = loader.load;

@@ -1,15 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { type FpsLimit, type GameBridge } from "./bridge";
 import { renderQuality, type Quality } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
-import { precompile } from "./hooks/use-precompiled";
+import { hasPendingSceneCompiles, precompile } from "./hooks/use-precompiled";
 import { waitForCompileProgress } from "./scene-progress";
 import { budgetWarmRenders } from "./warm-render-budget";
 import { useProgress } from "@react-three/drei";
-import { avatarLoadProgress, subscribeAvatarLoadProgress } from "./avatar/asset-progress";
+import {
+  avatarLoadProgress,
+  subscribeAvatarLoadProgress,
+} from "./avatar/asset-progress";
 
 const SCENE_COMPILE_IDLE_MS = 2500;
 const SCENE_COMPILE_MAX_MS = 8000;
@@ -47,6 +55,7 @@ export function SceneWarmup({
   onWarmed,
   onWarmFrames,
   onProgress,
+  onAssetProgress,
   warmed,
   quality,
   mobile,
@@ -61,6 +70,7 @@ export function SceneWarmup({
   onWarmed: (key: number, painted: boolean) => void;
   onWarmFrames: (key: number) => void;
   onProgress: (key: number, percent: number, description: string) => void;
+  onAssetProgress: (key: number, ratio: number, description: string) => void;
   warmed: boolean;
   quality: Quality;
   mobile: boolean;
@@ -199,7 +209,8 @@ export function SceneWarmup({
   useFrame(() => {
     frames.current++;
     if (waitFrames.current > 0) {
-      if (completeFrame.current) waitFrames.current--;
+      if (completeFrame.current && !hasPendingSceneCompiles(gl))
+        waitFrames.current--;
       else waitFrames.current = 4;
       onProgress(
         warmupKey,
@@ -222,7 +233,7 @@ export function SceneWarmup({
     <AssetProgress
       sceneKey={warmupKey}
       enabled={!assetsReady}
-      onProgress={onProgress}
+      onProgress={onAssetProgress}
     />
   );
 }
@@ -239,22 +250,32 @@ function AssetProgress({
   const loaded = useProgress((state) => state.loaded);
   const total = useProgress((state) => state.total);
   const active = useProgress((state) => state.active);
-  const bytes = useSyncExternalStore(subscribeAvatarLoadProgress, avatarLoadProgress, avatarLoadProgress);
+  const bytes = useSyncExternalStore(
+    subscribeAvatarLoadProgress,
+    avatarLoadProgress,
+    avatarLoadProgress,
+  );
   const baseline = useRef({ sceneKey, loaded: 0 });
   if (baseline.current.sceneKey !== sceneKey)
     baseline.current = { sceneKey, loaded };
   useEffect(() => {
     const count = total - baseline.current.loaded;
-    if (!enabled || !active || count <= 0) return;
+    if (!enabled || count <= 0) return;
     if (bytes.known && bytes.total > 0 && bytes.loaded < bytes.total) {
-      onProgress(sceneKey, 12 + 12 * bytes.loaded / bytes.total, `Đang tải nhân vật (${(bytes.loaded / 1048576).toFixed(1)}/${(bytes.total / 1048576).toFixed(1)} MB)…`);
+      onProgress(
+        sceneKey,
+        bytes.loaded / bytes.total,
+        `Đang tải nhân vật (${(bytes.loaded / 1048576).toFixed(1)}/${(bytes.total / 1048576).toFixed(1)} MB)…`,
+      );
       return;
     }
     const done = Math.max(0, loaded - baseline.current.loaded);
     onProgress(
       sceneKey,
-      12 + (12 * done) / count,
-      `Đang tải tài nguyên (${done}/${count} tệp)…`,
+      done / count,
+      active
+        ? `Đang tải tài nguyên (${done}/${count} tệp)…`
+        : "Đang chuẩn bị nhân vật…",
     );
   }, [loaded, total, active, enabled, sceneKey, onProgress, bytes]);
   return null;

@@ -42,3 +42,41 @@ it("splits first draws across frames, includes shadow passes, and restores rende
   expect(renderer.renderObject).toBe(renderObject);
   clock.mockRestore();
 });
+
+it("budgets an actual shader cache miss even for a previously drawn family", () => {
+  const debug: Pick<THREE.WebGPURenderer["debug"], "onNodeBuilderCreated"> = {
+    onNodeBuilderCreated: vi.fn(),
+  };
+  const previous = debug.onNodeBuilderCreated;
+  let rebuild = false;
+  const renderObject: THREE.WebGPURenderer["renderObject"] = () => {
+    if (rebuild) debug.onNodeBuilderCreated?.(null as never, null as never);
+  };
+  const renderer = { renderObject, debug, getRenderTarget: () => null };
+  const budget = budgetWarmRenders(renderer);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  const mesh = new THREE.Mesh();
+  const draw = (pass?: string) =>
+    renderer.renderObject(
+      mesh,
+      scene,
+      camera,
+      mesh.geometry,
+      mesh.material,
+      null,
+      null as never,
+      null as never,
+      pass,
+    );
+  budget.begin();
+  draw();
+  expect(budget.end()).toBe(true);
+  rebuild = true;
+  budget.begin();
+  draw();
+  draw("shadow");
+  expect(budget.end()).toBe(false);
+  budget.dispose();
+  expect(debug.onNodeBuilderCreated).toBe(previous);
+});

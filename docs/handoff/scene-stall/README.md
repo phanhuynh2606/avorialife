@@ -2,6 +2,10 @@
 
 **Trạng thái WIP** · Chưa đạt tiêu chí 300 ms. Hai commit `a22e355d` (worker) và `dc98e96c` (màn chờ) đã sẵn để review. Cần xử lý các shader còn thiếu trong khung vẽ ấm và kiểm lại thời gian vào vườn trước khi gộp. Các mẫu dùng bản production export tại máy đo, qua `GameCanvas` và `GatePortal` trong lab.
 
+**Vòng tiếp theo 10/12 — chưa được gộp:** [17 mẫu A/B đã hoàn tất trước khi Orca khởi động lại](measurements-followup-v1.json) thuộc candidate `4d0b2d25`, so với main `65d6f495`. Phần lớn mẫu có CPU nền vượt 20%; chỉ dùng so sánh dưới tải theo chỉ dẫn bổ sung của điều phối. Vườn candidate có một mẫu 269 ms nhưng tổng 13.087 ms, vẫn quá mức tăng cho phép. Phố lần hai đã tái dùng worker data (11,1 ms nhận dữ liệu cache, so với 10.552 ms CPU dựng lần đầu), nhưng GPU geometry ở hai lần vào phố tăng từ 899 lên 1.699; chưa đạt kiểm tra bộ nhớ.
+
+Candidate kế tiếp giảm queue compile bằng cách chọn một mesh đại diện cho cấu trúc material/attribute/bone giống nhau (giữ riêng instanced/batched và các biến thể shader), giữ Fog cùng identity khi đổi màu/khoảng nhìn, và không mở khu khi renderer còn promise compile. Ngân sách warm-up cũng nhận biết cache miss thực qua callback NodeBuilder, thay vì tin rằng family đã vẽ một lần sẽ luôn trúng cache. Tiến độ byte và geometry được cộng chung, nên geometry về trước không làm mất tiến độ tải nhân vật. Chưa có số chứng nhận cho candidate này.
+
 ## Bằng chứng và nguyên nhân
 
 ### Điều tra tiếp 10/12: khóa cache lượt vẽ ấm

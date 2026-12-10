@@ -2,7 +2,9 @@ import type * as THREE from "three/webgpu";
 
 /** Chặn riêng lượt vẽ đầu theo object/material/pass; bóng và phản chiếu đi qua cùng hàm. */
 export function budgetWarmRenders(
-  renderer: Pick<THREE.WebGPURenderer, "renderObject" | "getRenderTarget">,
+  renderer: Pick<THREE.WebGPURenderer, "renderObject" | "getRenderTarget"> & {
+    debug?: Pick<THREE.WebGPURenderer["debug"], "onNodeBuilderCreated">;
+  },
   budgetMs = 8,
 ) {
   const original = renderer.renderObject;
@@ -12,6 +14,20 @@ export function budgetWarmRenders(
   let active = false;
   let added = 0;
   let skipped = 0;
+  let current: { key: string; known: boolean } | undefined;
+  const previousBuilder = renderer.debug?.onNodeBuilderCreated;
+  if (renderer.debug)
+    renderer.debug.onNodeBuilderCreated = (builder, object) => {
+      previousBuilder?.(builder, object);
+      // Cache đèn có thể đổi sau lượt đã vẽ: chặn các nhóm kế ngay khi phát hiện cache miss thật.
+      if (active && current?.known) {
+        seen.clear();
+        seen.add(current.key);
+        current.known = false;
+        spentMs = budgetMs;
+        added++;
+      }
+    };
   renderer.renderObject = function (...args) {
     if (!active) return original.apply(this, args);
     const [object, , camera, geometry, material, , lights, , pass] = args;
@@ -28,20 +44,30 @@ export function budgetWarmRenders(
       layouts.set(geometry, layout);
     }
     const mesh = object as THREE.SkinnedMesh & THREE.InstancedMesh;
-    const key = `${layout}:${material.uuid}:${material.version}:${camera.id}:${pass}:${target?.texture.id}:${target?.samples}:${lights?.getCacheKey(true)}:${object.receiveShadow}:${mesh.isInstancedMesh ? object.uuid : ""}:${mesh.skeleton?.bones.length}:${mesh.morphTargetInfluences?.length}`;
-    if (!seen.has(key)) {
+    const count: unknown = Reflect.get(object, "count");
+    const perObject =
+      mesh.isInstancedMesh ||
+      (object as THREE.BatchedMesh).isBatchedMesh ||
+      (typeof count === "number" && count > 1);
+    const key = `${layout}:${material.uuid}:${material.version}:${camera.id}:${pass}:${target?.texture.id}:${target?.samples}:${lights?.getCacheKey(true)}:${object.receiveShadow}:${perObject ? object.uuid : ""}:${mesh.skeleton?.bones.length}:${mesh.morphTargetInfluences?.length}`;
+    const known = seen.has(key);
+    if (!known) {
       if (added && spentMs >= budgetMs) {
         skipped++;
         return;
       }
       added++;
       seen.add(key);
-      const start = performance.now();
-      original.apply(this, args);
-      spentMs += performance.now() - start;
-      return;
     }
-    original.apply(this, args);
+    const previous = current;
+    current = { key, known };
+    const start = performance.now();
+    try {
+      original.apply(this, args);
+    } finally {
+      if (!current.known) spentMs += performance.now() - start;
+      current = previous;
+    }
   };
   return {
     begin() {
@@ -57,6 +83,8 @@ export function budgetWarmRenders(
     dispose() {
       active = false;
       renderer.renderObject = original;
+      if (renderer.debug)
+        renderer.debug.onNodeBuilderCreated = previousBuilder ?? null;
     },
   };
 }

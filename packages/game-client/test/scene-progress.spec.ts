@@ -1,10 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createSceneProgress,
+  createPreparationProgress,
   waitForCompileProgress,
 } from "../src/scene-progress";
 
 afterEach(() => vi.useRealTimers());
+
+it("keeps real byte progress moving after geometry completes first", () => {
+  const report = createPreparationProgress();
+  expect(report(0, { geometry: 1 })).toBe(64);
+  expect(report(0, { assets: 0.5 })).toBe(70);
+  expect(report(0, { assets: 1 })).toBe(76);
+  expect(report(0, { avatar: true })).toBe(78);
+  expect(report(1, { assets: 0.5 })).toBe(18);
+  expect(report(0, { geometry: 1 })).toBeUndefined();
+});
 
 describe("tiến độ chuyển cảnh", () => {
   it("chỉ gửi số nguyên tăng dần và giữ 100% cho cảnh đã sẵn sàng", () => {

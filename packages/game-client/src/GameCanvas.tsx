@@ -59,7 +59,7 @@ export { rendererInfo } from "./SceneWarmup";
 import { useCityPreload } from "./hooks/use-city-preload";
 import { ContactShadows } from "./ContactShadows";
 
-import { createSceneProgress } from "./scene-progress";
+import { createPreparationProgress, createSceneProgress } from "./scene-progress";
 
 const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
 const MOBILE_QUALITY_FALLBACK_KEY = "avoria.graphics-fallback.mobile";
@@ -317,22 +317,36 @@ export const GameCanvas = memo(function GameCanvas({
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
   const [sceneProgress] = useState(createSceneProgress);
+  const [preparationProgress] = useState(createPreparationProgress);
   const loadingLabel = useRef<string | undefined>(undefined);
+  const lastReport = useRef<{ key: number; progress: number; description: string } | undefined>(undefined);
   const reportProgress = useCallback((key: number, percent: number, description: string, ready = false) => {
     if (key !== latestWarmup.current) return;
     const progress = sceneProgress(key, percent, ready);
-    if (progress !== undefined) bridge.emit({ type: "sceneLoading", active: true, label: loadingLabel.current, description, progress });
+    const previous = lastReport.current;
+    const same = progress === undefined && previous?.key === key && previous.progress === Math.round(percent) && previous.description !== description;
+    if (progress !== undefined || same) {
+      const next = progress ?? previous!.progress;
+      lastReport.current = { key, progress: next, description };
+      bridge.emit({ type: "sceneLoading", active: true, label: loadingLabel.current, description, progress: next });
+    }
   }, [bridge, sceneProgress]);
   const onCityGeometryProgress = useCallback((ratio: number) => {
-    reportProgress(rendered.key, 24 + 52 * ratio, "Đang dựng phố…");
-  }, [rendered.key, reportProgress]);
+    const percent = preparationProgress(rendered.key, { geometry: ratio });
+    if (percent !== undefined) reportProgress(rendered.key, percent, "Đang dựng phố…");
+  }, [rendered.key, reportProgress, preparationProgress]);
+  const onAssetProgress = useCallback((key: number, ratio: number, description: string) => {
+    const percent = preparationProgress(key, { assets: ratio });
+    if (percent !== undefined) reportProgress(key, percent, description);
+  }, [preparationProgress, reportProgress]);
   useEffect(() => {
     if (assetsReady) return;
     const avatarReady = avatarKey === readyAvatarKey;
     const farmParts = Number(readyYardKey === rendered.key) + Number(readyLaneKey === rendered.key);
     const building = place === "farm" ? "Đang dựng vườn…" : place === "city" ? "Đang dựng phố…" : "Đang dựng khu vực…";
-    reportProgress(rendered.key, 12 + (avatarReady ? 7 : 0) + (place === "farm" ? farmParts * 25 : 0), avatarReady || farmParts ? building : "Đang tải nhân vật…");
-  }, [assetsReady, avatarKey, place, readyAvatarKey, readyLaneKey, readyYardKey, rendered.key, reportProgress]);
+    const percent = preparationProgress(rendered.key, { avatar: avatarReady, ...(place === "farm" ? { geometry: farmParts / 2 } : place !== "city" ? { geometry: 1 } : {}) });
+    if (percent !== undefined) reportProgress(rendered.key, percent, avatarReady || farmParts ? building : "Đang tải nhân vật…");
+  }, [assetsReady, avatarKey, place, readyAvatarKey, readyLaneKey, readyYardKey, rendered.key, reportProgress, preparationProgress]);
   const downgradeNotice = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (rendered.scene === nextScene) return;
@@ -510,7 +524,7 @@ export const GameCanvas = memo(function GameCanvas({
       {place !== "interior" && (
         <>
           <color attach="background" args={[L.fog]} />
-          <fog attach="fog" args={[L.fog, place === "city" ? (topDown ? 110 : Q.cityFog[0]) : 65, place === "city" ? (topDown ? 380 : Q.cityFog[1]) : 280]} />
+          <fog attach="fog" args={["#ffffff"]} color={L.fog} near={place === "city" ? (topDown ? 110 : Q.cityFog[0]) : 65} far={place === "city" ? (topDown ? 380 : Q.cityFog[1]) : 280} />
           <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
           {envEffects && outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} />}
           <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
@@ -670,7 +684,7 @@ export const GameCanvas = memo(function GameCanvas({
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
       {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
-      <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
+      <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
     </Canvas>
   );
 });

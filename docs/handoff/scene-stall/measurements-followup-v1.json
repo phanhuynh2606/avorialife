@@ -1,0 +1,2362 @@
+[
+  {
+    "build": "avoria-scene-ab-main",
+    "file": "pho-1-1.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 36.005637539379876,
+    "cpuLoad": 73.31705373364576,
+    "total": 39360.39999997616,
+    "maxDuring": 4467,
+    "maxAfter": 0,
+    "longestFrame": 266.59999999999854,
+    "idleAtStart": false,
+    "shaderVariants": 191,
+    "materialsBuilt": 122,
+    "tasks": [
+      {
+        "startTime": 15169.300000011921,
+        "duration": 4467,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 19636.700000047684,
+        "duration": 142,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 19804.30000001192,
+        "duration": 763,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 21200.900000035763,
+        "duration": 251,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 23104.900000035763,
+        "duration": 1039,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 28867.100000023842,
+        "duration": 277,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 38658.60000002384,
+        "duration": 124,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 51457.90000003576,
+        "duration": 150,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 52858.90000003576,
+        "duration": 126,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 52985.60000002384,
+        "duration": 297,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 54377,
+        "heap": {
+          "usedSize": 132659404,
+          "totalSize": 184029184,
+          "embedderHeapUsedSize": 11751552,
+          "backingStorageSize": 321183572
+        },
+        "gpu": {
+          "attributes": 2892,
+          "attributesSize": 176744468,
+          "geometries": 866,
+          "indexAttributes": 93,
+          "indexAttributesSize": 2775924,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 229,
+          "programsSize": 2375435,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 112,
+          "texturesSize": 206930889,
+          "uniformBuffers": 1322,
+          "uniformBuffersSize": 685968,
+          "total": 389512684
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 19619.30000001192,
+        "duration": 14634.699999988079,
+        "detail": {
+          "buildMs": 13025.5,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 51399.200000047684,
+        "duration": 0,
+        "detail": {
+          "slices": 262,
+          "maxSliceMs": 0.800000011920929
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-main",
+    "file": "pho-1-2.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 17.79262558772581,
+    "cpuLoad": 79.82824089741958,
+    "total": 43188.09999996424,
+    "maxDuring": 5781,
+    "maxAfter": 4018,
+    "longestFrame": 566.5999999999985,
+    "idleAtStart": true,
+    "shaderVariants": 191,
+    "materialsBuilt": 121,
+    "tasks": [
+      {
+        "startTime": 16465,
+        "duration": 5781,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 22246.899999976158,
+        "duration": 253,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 22556.600000023842,
+        "duration": 1440,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 24023.5,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 24944.80000001192,
+        "duration": 135,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 26227.100000023842,
+        "duration": 1693,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 32832.60000002384,
+        "duration": 207,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 38415.60000002384,
+        "duration": 632,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 40828.39999997616,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 47413.5,
+        "duration": 195,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56645,
+        "duration": 200,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 62302.89999997616,
+        "duration": 4018,
+        "phase": "sau",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 59339.39999997616,
+        "heap": {
+          "usedSize": 107104364,
+          "totalSize": 214175744,
+          "embedderHeapUsedSize": 7424416,
+          "backingStorageSize": 315485144
+        },
+        "gpu": {
+          "attributes": 2897,
+          "attributesSize": 176878148,
+          "geometries": 864,
+          "indexAttributes": 92,
+          "indexAttributesSize": 2644116,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 259,
+          "programsSize": 2984813,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 110,
+          "texturesSize": 205822134,
+          "uniformBuffers": 1333,
+          "uniformBuffersSize": 705152,
+          "total": 389034363
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 22212.600000023842,
+        "duration": 25175.599999964237,
+        "detail": {
+          "buildMs": 22191.600000023842,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 56202.89999997616,
+        "duration": 0,
+        "detail": {
+          "slices": 238,
+          "maxSliceMs": 0.8999999761581421
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-main",
+    "file": "pho-1-3.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 52.520486714675926,
+    "cpuLoad": 57.21747914494265,
+    "total": 26955.5,
+    "maxDuring": 4869,
+    "maxAfter": 0,
+    "longestFrame": 249.8000000000029,
+    "idleAtStart": false,
+    "shaderVariants": 196,
+    "materialsBuilt": 124,
+    "tasks": [
+      {
+        "startTime": 67328.89999997616,
+        "duration": 4869,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 72198.29999995232,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 72347.29999995232,
+        "duration": 595,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 75159.69999998808,
+        "duration": 813,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 78452,
+        "duration": 136,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 81384.69999998808,
+        "duration": 178,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 92376.89999997616,
+        "duration": 309,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 94168.09999996424,
+        "heap": {
+          "usedSize": 146506820,
+          "totalSize": 188485632,
+          "embedderHeapUsedSize": 12337272,
+          "backingStorageSize": 321346460
+        },
+        "gpu": {
+          "attributes": 2893,
+          "attributesSize": 177127668,
+          "geometries": 866,
+          "indexAttributes": 92,
+          "indexAttributesSize": 2773812,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 239,
+          "programsSize": 2508852,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 112,
+          "texturesSize": 200714312,
+          "uniformBuffers": 1340,
+          "uniformBuffersSize": 712448,
+          "total": 383837092
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 72186.29999995232,
+        "duration": 9395.100000023842,
+        "detail": {
+          "buildMs": 7559.199999988079,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 91410.79999995232,
+        "duration": 0,
+        "detail": {
+          "slices": 233,
+          "maxSliceMs": 0.6000000238418579
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-main",
+    "file": "pho-2-1.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 35.8383871496476,
+    "cpuLoad": 46.24918073332097,
+    "total": 27867.19999998808,
+    "maxDuring": 1498,
+    "maxAfter": 0,
+    "longestFrame": 241.5,
+    "idleAtStart": false,
+    "shaderVariants": 372,
+    "materialsBuilt": 196,
+    "tasks": [
+      {
+        "startTime": 55031.80000001192,
+        "duration": 1051,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56261.5,
+        "duration": 1401,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 57667.5,
+        "duration": 101,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 57815.30000001192,
+        "duration": 451,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 61376.10000002384,
+        "duration": 153,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 61805.60000002384,
+        "duration": 1498,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 80506.5,
+        "duration": 188,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 42835.69999998808,
+        "heap": {
+          "usedSize": 126678352,
+          "totalSize": 188747776,
+          "embedderHeapUsedSize": 12087080,
+          "backingStorageSize": 315837181
+        },
+        "gpu": {
+          "attributes": 2870,
+          "attributesSize": 173747588,
+          "geometries": 862,
+          "indexAttributes": 89,
+          "indexAttributesSize": 2519148,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 225,
+          "programsSize": 2297557,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 107,
+          "texturesSize": 208328631,
+          "uniformBuffers": 1321,
+          "uniformBuffersSize": 695904,
+          "total": 387588828
+        }
+      },
+      {
+        "place": "farm",
+        "at": 50737.19999998808,
+        "heap": {
+          "usedSize": 94548424,
+          "totalSize": 219418624,
+          "embedderHeapUsedSize": 7666576,
+          "backingStorageSize": 325341479
+        },
+        "gpu": {
+          "attributes": 802,
+          "attributesSize": 49863568,
+          "geometries": 256,
+          "indexAttributes": 68,
+          "indexAttributesSize": 2649564,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 124,
+          "programsSize": 1553719,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 71,
+          "texturesSize": 120122841,
+          "uniformBuffers": 618,
+          "uniformBuffersSize": 162816,
+          "total": 174352508
+        }
+      },
+      {
+        "place": "city",
+        "at": 82715.30000001192,
+        "heap": {
+          "usedSize": 208774284,
+          "totalSize": 266878976,
+          "embedderHeapUsedSize": 17440296,
+          "backingStorageSize": 519768588
+        },
+        "gpu": {
+          "attributes": 4596,
+          "attributesSize": 198423580,
+          "geometries": 1542,
+          "indexAttributes": 260,
+          "indexAttributesSize": 2937876,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 406,
+          "programsSize": 4160576,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 136,
+          "texturesSize": 256540155,
+          "uniformBuffers": 2403,
+          "uniformBuffersSize": 1262000,
+          "total": 463324187
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 22097.900000035763,
+        "duration": 7685.299999952316,
+        "detail": {
+          "buildMs": 6050.600000023842,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 56071.90000003576,
+        "duration": 9145.199999988079,
+        "detail": {
+          "buildMs": 6897.800000011921,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 40152.5,
+        "duration": 0,
+        "detail": {
+          "slices": 243,
+          "maxSliceMs": 0.6000000238418579
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 79917.60000002384,
+        "duration": 0,
+        "detail": {
+          "slices": 247,
+          "maxSliceMs": 0.40000003576278687
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-main",
+    "file": "pho-2-2.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 24.468705725477125,
+    "cpuLoad": 37.59578814176522,
+    "total": 28406.599999964237,
+    "maxDuring": 1467,
+    "maxAfter": 0,
+    "longestFrame": 249.8000000000029,
+    "idleAtStart": false,
+    "shaderVariants": 391,
+    "materialsBuilt": 198,
+    "tasks": [
+      {
+        "startTime": 49772.799999952316,
+        "duration": 633,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 50479.5,
+        "duration": 769,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 51904.5,
+        "duration": 317,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 55268.39999997616,
+        "duration": 109,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 57354.39999997616,
+        "duration": 118,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 61520.299999952316,
+        "duration": 1467,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 76103.59999996424,
+        "duration": 222,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 37600.89999997616,
+        "heap": {
+          "usedSize": 124812112,
+          "totalSize": 170135552,
+          "embedderHeapUsedSize": 10208880,
+          "backingStorageSize": 315802315
+        },
+        "gpu": {
+          "attributes": 2890,
+          "attributesSize": 174775172,
+          "geometries": 865,
+          "indexAttributes": 91,
+          "indexAttributesSize": 2525340,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 220,
+          "programsSize": 2247187,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 107,
+          "texturesSize": 208328631,
+          "uniformBuffers": 1307,
+          "uniformBuffersSize": 671584,
+          "total": 388547914
+        }
+      },
+      {
+        "place": "farm",
+        "at": 45773.19999998808,
+        "heap": {
+          "usedSize": 87931080,
+          "totalSize": 217321472,
+          "embedderHeapUsedSize": 7281240,
+          "backingStorageSize": 324589373
+        },
+        "gpu": {
+          "attributes": 837,
+          "attributesSize": 53624328,
+          "geometries": 257,
+          "indexAttributes": 77,
+          "indexAttributesSize": 3241500,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 135,
+          "programsSize": 1744076,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 82,
+          "texturesSize": 120122852,
+          "uniformBuffers": 647,
+          "uniformBuffersSize": 335888,
+          "total": 179068644
+        }
+      },
+      {
+        "place": "city",
+        "at": 78061.59999996424,
+        "heap": {
+          "usedSize": 197992648,
+          "totalSize": 245907456,
+          "embedderHeapUsedSize": 15365576,
+          "backingStorageSize": 519183942
+        },
+        "gpu": {
+          "attributes": 4650,
+          "attributesSize": 203804288,
+          "geometries": 1541,
+          "indexAttributes": 274,
+          "indexAttributesSize": 3713532,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 424,
+          "programsSize": 4435091,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 151,
+          "texturesSize": 258986235,
+          "uniformBuffers": 2404,
+          "uniformBuffersSize": 1426896,
+          "total": 472366042
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 15249.799999952316,
+        "duration": 7738.800000011921,
+        "detail": {
+          "buildMs": 6710,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 50397.5,
+        "duration": 6946.399999976158,
+        "detail": {
+          "buildMs": 5841,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 34926.299999952316,
+        "duration": 0,
+        "detail": {
+          "slices": 236,
+          "maxSliceMs": 0.5
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 75257.89999997616,
+        "duration": 0,
+        "detail": {
+          "slices": 247,
+          "maxSliceMs": 0.6000000238418579
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-main",
+    "file": "pho-2-3.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 96.72616727726245,
+    "cpuLoad": 80.78523914298152,
+    "total": 36253.700000047684,
+    "maxDuring": 2009,
+    "maxAfter": 0,
+    "longestFrame": 383.3000000000029,
+    "idleAtStart": false,
+    "shaderVariants": 344,
+    "materialsBuilt": 166,
+    "tasks": [
+      {
+        "startTime": 59146.80000001192,
+        "duration": 761,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 60018.10000002384,
+        "duration": 966,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 61083.39999997616,
+        "duration": 359,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 63474.69999998808,
+        "duration": 2009,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 65687,
+        "duration": 232,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 74464.19999998808,
+        "duration": 200,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 75637.39999997616,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 91767.69999998808,
+        "duration": 157,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 92817.69999998808,
+        "duration": 297,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 45690.5,
+        "heap": {
+          "usedSize": 89567104,
+          "totalSize": 179834880,
+          "embedderHeapUsedSize": 8241056,
+          "backingStorageSize": 314991691
+        },
+        "gpu": {
+          "attributes": 2884,
+          "attributesSize": 174749300,
+          "geometries": 863,
+          "indexAttributes": 90,
+          "indexAttributesSize": 2521260,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 219,
+          "programsSize": 2242559,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 107,
+          "texturesSize": 208328631,
+          "uniformBuffers": 1305,
+          "uniformBuffersSize": 670656,
+          "total": 388512406
+        }
+      },
+      {
+        "place": "farm",
+        "at": 55015.19999998808,
+        "heap": {
+          "usedSize": 157254512,
+          "totalSize": 214437888,
+          "embedderHeapUsedSize": 11441712,
+          "backingStorageSize": 345651925
+        },
+        "gpu": {
+          "attributes": 815,
+          "attributesSize": 51533400,
+          "geometries": 254,
+          "indexAttributes": 74,
+          "indexAttributesSize": 3237084,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 122,
+          "programsSize": 1572449,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 82,
+          "texturesSize": 117616352,
+          "uniformBuffers": 599,
+          "uniformBuffersSize": 257264,
+          "total": 174216549
+        }
+      },
+      {
+        "place": "city",
+        "at": 95309.10000002384,
+        "heap": {
+          "usedSize": 191612728,
+          "totalSize": 252461056,
+          "embedderHeapUsedSize": 18186608,
+          "backingStorageSize": 519734335
+        },
+        "gpu": {
+          "attributes": 4582,
+          "attributesSize": 201690580,
+          "geometries": 1546,
+          "indexAttributes": 268,
+          "indexAttributesSize": 3558588,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 380,
+          "programsSize": 4102481,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 147,
+          "texturesSize": 250888724,
+          "uniformBuffers": 2348,
+          "uniformBuffersSize": 1187648,
+          "total": 461428021
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 18942.30000001192,
+        "duration": 9189.800000011921,
+        "detail": {
+          "buildMs": 7949.100000023842,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 59899.30000001192,
+        "duration": 10569.399999976158,
+        "detail": {
+          "buildMs": 8989.100000023842,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 42750,
+        "duration": 0,
+        "detail": {
+          "slices": 267,
+          "maxSliceMs": 1.899999976158142
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 91727.10000002384,
+        "duration": 0,
+        "detail": {
+          "slices": 277,
+          "maxSliceMs": 1.4000000357627869
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-main",
+    "file": "vuon-1-1.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 78.9550543566445,
+    "cpuLoad": 91.40891228375459,
+    "total": 23417.5,
+    "maxDuring": 2448,
+    "maxAfter": 0,
+    "longestFrame": 149.89999999999418,
+    "idleAtStart": false,
+    "shaderVariants": 65,
+    "materialsBuilt": 39,
+    "tasks": [
+      {
+        "startTime": 81811.60000002384,
+        "duration": 2448,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 84382.30000001192,
+        "duration": 515,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 85554,
+        "duration": 248,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 87948.30000001192,
+        "duration": 171,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 88869.19999998808,
+        "duration": 277,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 89990.39999997616,
+        "heap": {
+          "usedSize": 92809244,
+          "totalSize": 159911936,
+          "embedderHeapUsedSize": 6534040,
+          "backingStorageSize": 317619016
+        },
+        "gpu": {
+          "attributes": 613,
+          "attributesSize": 44649232,
+          "geometries": 222,
+          "indexAttributes": 66,
+          "indexAttributesSize": 2611884,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 102,
+          "programsSize": 1190271,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 65,
+          "texturesSize": 116753667,
+          "uniformBuffers": 450,
+          "uniformBuffersSize": 129280,
+          "total": 165334334
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 8903.699999988079,
+        "duration": 31128,
+        "detail": {
+          "buildMs": 21006.69999998808,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 54628.89999997616,
+        "duration": 0,
+        "detail": {
+          "slices": 265,
+          "maxSliceMs": 0.800000011920929
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-main",
+    "file": "vuon-1-2.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 18.07507855134778,
+    "cpuLoad": 66.24355296600723,
+    "total": 4741.100000023842,
+    "maxDuring": 1181,
+    "maxAfter": 0,
+    "longestFrame": 116.59999999999854,
+    "idleAtStart": true,
+    "shaderVariants": 77,
+    "materialsBuilt": 49,
+    "tasks": [
+      {
+        "startTime": 51940.19999998808,
+        "duration": 1181,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53218.69999998808,
+        "duration": 485,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54169.09999996424,
+        "duration": 175,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56032.19999998808,
+        "duration": 145,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 56536.89999997616,
+        "heap": {
+          "usedSize": 117950752,
+          "totalSize": 234098688,
+          "embedderHeapUsedSize": 7644680,
+          "backingStorageSize": 319043873
+        },
+        "gpu": {
+          "attributes": 850,
+          "attributesSize": 46356056,
+          "geometries": 286,
+          "indexAttributes": 119,
+          "indexAttributesSize": 2641764,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 121,
+          "programsSize": 1457371,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 67,
+          "texturesSize": 123292349,
+          "uniformBuffers": 591,
+          "uniformBuffersSize": 308976,
+          "total": 174056516
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 6795.199999988079,
+        "duration": 24620.099999964237,
+        "detail": {
+          "buildMs": 15410.5,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 44096.39999997616,
+        "duration": 0,
+        "detail": {
+          "slices": 250,
+          "maxSliceMs": 0.8999999761581421
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-main",
+    "file": "vuon-1-3.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 36.79814768874555,
+    "cpuLoad": 44.16399572649573,
+    "total": 4522.5,
+    "maxDuring": 1109,
+    "maxAfter": 0,
+    "longestFrame": 108.20000000000437,
+    "idleAtStart": false,
+    "shaderVariants": 80,
+    "materialsBuilt": 45,
+    "tasks": [
+      {
+        "startTime": 37952.30000001192,
+        "duration": 1109,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 39112.60000002384,
+        "duration": 263,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 41065.80000001192,
+        "duration": 291,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 42029.40000003576,
+        "duration": 161,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 42331.30000001192,
+        "heap": {
+          "usedSize": 187669656,
+          "totalSize": 238637056,
+          "embedderHeapUsedSize": 8660960,
+          "backingStorageSize": 346876348
+        },
+        "gpu": {
+          "attributes": 886,
+          "attributesSize": 52506624,
+          "geometries": 311,
+          "indexAttributes": 129,
+          "indexAttributesSize": 3298260,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 121,
+          "programsSize": 1452807,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 78,
+          "texturesSize": 119959054,
+          "uniformBuffers": 624,
+          "uniformBuffersSize": 198560,
+          "total": 177415305
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 7411.100000023842,
+        "duration": 10649.300000011921,
+        "detail": {
+          "buildMs": 9155.599999964237,
+          "parts": 730
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 30267,
+        "duration": 0,
+        "detail": {
+          "slices": 235,
+          "maxSliceMs": 1
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-after",
+    "file": "pho-1-1.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 37.93188346327452,
+    "cpuLoad": 50.94371515502254,
+    "total": 38654.799999952316,
+    "maxDuring": 1014,
+    "maxAfter": 0,
+    "longestFrame": 100.09999999999127,
+    "idleAtStart": false,
+    "shaderVariants": 230,
+    "materialsBuilt": 140,
+    "tasks": [
+      {
+        "startTime": 80414.09999996424,
+        "duration": 848,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 82898.39999997616,
+        "duration": 1014,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 91994.80000001192,
+        "duration": 185,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 92180.59999996424,
+        "duration": 572,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 98171.5,
+        "duration": 240,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 116079,
+        "duration": 135,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 116656.59999996424,
+        "heap": {
+          "usedSize": 99291128,
+          "totalSize": 227295232,
+          "embedderHeapUsedSize": 9764136,
+          "backingStorageSize": 323044264
+        },
+        "gpu": {
+          "attributes": 5003,
+          "attributesSize": 194344372,
+          "geometries": 1624,
+          "indexAttributes": 493,
+          "indexAttributesSize": 3513516,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 291,
+          "programsSize": 2824291,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 149,
+          "texturesSize": 269327005,
+          "uniformBuffers": 2118,
+          "uniformBuffersSize": 919136,
+          "total": 470928320
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 81258.19999998808,
+        "duration": 5843.600000023842,
+        "detail": {
+          "buildMs": 5381.099999964237,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 89880.80000001192,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 1.0999999642372131
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 98042.59999996424,
+        "duration": 0,
+        "detail": null
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-after",
+    "file": "pho-1-2.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 93.03434343434344,
+    "cpuLoad": 33.49613480104022,
+    "total": 45168.39999997616,
+    "maxDuring": 1710,
+    "maxAfter": 0,
+    "longestFrame": 1008.1000000000058,
+    "idleAtStart": false,
+    "shaderVariants": 335,
+    "materialsBuilt": 149,
+    "tasks": [
+      {
+        "startTime": 82924.29999995232,
+        "duration": 862,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 85262.5,
+        "duration": 844,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 100651.29999995232,
+        "duration": 139,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 123827.89999997616,
+        "duration": 1710,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 125659.39999997616,
+        "heap": {
+          "usedSize": 93079108,
+          "totalSize": 176439296,
+          "embedderHeapUsedSize": 8571432,
+          "backingStorageSize": 319256025
+        },
+        "gpu": {
+          "attributes": 5002,
+          "attributesSize": 194452180,
+          "geometries": 1622,
+          "indexAttributes": 491,
+          "indexAttributesSize": 3377628,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 321,
+          "programsSize": 3459600,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 147,
+          "texturesSize": 269327003,
+          "uniformBuffers": 2119,
+          "uniformBuffersSize": 920560,
+          "total": 471536971
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 83780.39999997616,
+        "duration": 5516,
+        "detail": {
+          "buildMs": 5052.900000035763,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 16613,
+        "duration": 0,
+        "detail": null
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 91917.09999996424,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.699999988079071
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 99991.39999997616,
+        "duration": 0,
+        "detail": null
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-after",
+    "file": "pho-1-3.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 47.91176709107129,
+    "cpuLoad": 61.49384873687803,
+    "total": 30604.599999964237,
+    "maxDuring": 1331,
+    "maxAfter": 0,
+    "longestFrame": 316.5,
+    "idleAtStart": false,
+    "shaderVariants": 181,
+    "materialsBuilt": 115,
+    "tasks": [
+      {
+        "startTime": 18801.5,
+        "duration": 925,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 22234.400000035763,
+        "duration": 1331,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 23566.100000023842,
+        "duration": 110,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 24258.5,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 31705.80000001192,
+        "duration": 120,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 39427.200000047684,
+        "duration": 277,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 47903.40000003576,
+        "duration": 119,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 49262.80000001192,
+        "heap": {
+          "usedSize": 104340612,
+          "totalSize": 209981440,
+          "embedderHeapUsedSize": 8600920,
+          "backingStorageSize": 321679103
+        },
+        "gpu": {
+          "attributes": 2979,
+          "attributesSize": 180899980,
+          "geometries": 895,
+          "indexAttributes": 99,
+          "indexAttributesSize": 2820348,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 240,
+          "programsSize": 2388573,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 113,
+          "texturesSize": 212011380,
+          "uniformBuffers": 1193,
+          "uniformBuffersSize": 690976,
+          "total": 398811257
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 19721.5,
+        "duration": 9826.100000023842,
+        "detail": {
+          "buildMs": 8994,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 31385.30000001192,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 1.100000023841858
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 39418.5,
+        "duration": 0,
+        "detail": null
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-after",
+    "file": "pho-2-1.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 22.106897678980065,
+    "cpuLoad": 30.34640957446808,
+    "total": 39446.299999952316,
+    "maxDuring": 798,
+    "maxAfter": 0,
+    "longestFrame": 1008.1000000000058,
+    "idleAtStart": false,
+    "shaderVariants": 224,
+    "materialsBuilt": 138,
+    "tasks": [
+      {
+        "startTime": 193615,
+        "duration": 798,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 195231.89999997616,
+        "duration": 117,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 205299.80000001192,
+        "duration": 123,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 54260.30000001192,
+        "heap": {
+          "usedSize": 82210024,
+          "totalSize": 207495168,
+          "embedderHeapUsedSize": 8656112,
+          "backingStorageSize": 316556268
+        },
+        "gpu": {
+          "attributes": 3733,
+          "attributesSize": 180739656,
+          "geometries": 1230,
+          "indexAttributes": 428,
+          "indexAttributesSize": 2622804,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 244,
+          "programsSize": 2402384,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 112,
+          "texturesSize": 215505755,
+          "uniformBuffers": 1535,
+          "uniformBuffersSize": 754432,
+          "total": 402025031
+        }
+      },
+      {
+        "place": "farm",
+        "at": 144976.09999996424,
+        "heap": {
+          "usedSize": 70915992,
+          "totalSize": 140386304,
+          "embedderHeapUsedSize": 4298960,
+          "backingStorageSize": 317211607
+        },
+        "gpu": {
+          "attributes": 1266,
+          "attributesSize": 63733356,
+          "geometries": 396,
+          "indexAttributes": 176,
+          "indexAttributesSize": 4314396,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 192,
+          "programsSize": 2441408,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 116,
+          "texturesSize": 119270716,
+          "uniformBuffers": 836,
+          "uniformBuffersSize": 214768,
+          "total": 189974644
+        }
+      },
+      {
+        "place": "city",
+        "at": 230634.09999996424,
+        "heap": {
+          "usedSize": 87303308,
+          "totalSize": 149831680,
+          "embedderHeapUsedSize": 8477312,
+          "backingStorageSize": 357219662
+        },
+        "gpu": {
+          "attributes": 5360,
+          "attributesSize": 207301164,
+          "geometries": 1694,
+          "indexAttributes": 508,
+          "indexAttributesSize": 4351452,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 396,
+          "programsSize": 4093340,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 182,
+          "texturesSize": 269993147,
+          "uniformBuffers": 2413,
+          "uniformBuffersSize": 1022592,
+          "total": 486761695
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 21825.30000001192,
+        "duration": 8967.599999964237,
+        "detail": {
+          "buildMs": 7904.5,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 194401.5,
+        "duration": 11.099999964237213,
+        "detail": {
+          "buildMs": 7904.5,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 32454.099999964237,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.699999988079071
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 40466.39999997616,
+        "duration": 0,
+        "detail": null
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 197149.69999998808,
+        "duration": 0,
+        "detail": {
+          "slices": 181,
+          "maxSliceMs": 4.300000011920929
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 205178.69999998808,
+        "duration": 0,
+        "detail": null
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-after",
+    "file": "pho-2-2.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 13.272385927679375,
+    "cpuLoad": 31.37221668197352,
+    "total": 15577.600000023842,
+    "maxDuring": 639,
+    "maxAfter": 0,
+    "longestFrame": 408.1999999999971,
+    "idleAtStart": true,
+    "shaderVariants": 208,
+    "materialsBuilt": 129,
+    "tasks": [
+      {
+        "startTime": 60471.5,
+        "duration": 639,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 71064.89999997616,
+        "duration": 121,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 45474.09999996424,
+        "heap": {
+          "usedSize": 122773564,
+          "totalSize": 193990656,
+          "embedderHeapUsedSize": 8339016,
+          "backingStorageSize": 316512776
+        },
+        "gpu": {
+          "attributes": 2992,
+          "attributesSize": 180478364,
+          "geometries": 899,
+          "indexAttributes": 99,
+          "indexAttributesSize": 2572020,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 243,
+          "programsSize": 2363967,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 109,
+          "texturesSize": 213409127,
+          "uniformBuffers": 1205,
+          "uniformBuffersSize": 695312,
+          "total": 399518790
+        }
+      },
+      {
+        "place": "farm",
+        "at": 56487.80000001192,
+        "heap": {
+          "usedSize": 117617436,
+          "totalSize": 225193984,
+          "embedderHeapUsedSize": 10772536,
+          "backingStorageSize": 331072860
+        },
+        "gpu": {
+          "attributes": 1499,
+          "attributesSize": 66552060,
+          "geometries": 525,
+          "indexAttributes": 172,
+          "indexAttributesSize": 4112412,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 218,
+          "programsSize": 2438781,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 117,
+          "texturesSize": 182795105,
+          "uniformBuffers": 1174,
+          "uniformBuffersSize": 351184,
+          "total": 256249542
+        }
+      },
+      {
+        "place": "city",
+        "at": 75902.19999998808,
+        "heap": {
+          "usedSize": 114239812,
+          "totalSize": 249053184,
+          "embedderHeapUsedSize": 10922520,
+          "backingStorageSize": 345523972
+        },
+        "gpu": {
+          "attributes": 5286,
+          "attributesSize": 206295756,
+          "geometries": 1699,
+          "indexAttributes": 473,
+          "indexAttributesSize": 4141260,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 420,
+          "programsSize": 4230610,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 182,
+          "texturesSize": 293719826,
+          "uniformBuffers": 2485,
+          "uniformBuffersSize": 1106144,
+          "total": 509493596
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 16664.69999998808,
+        "duration": 11137.5,
+        "detail": {
+          "buildMs": 10552,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 61099.30000001192,
+        "duration": 11.099999964237213,
+        "detail": {
+          "buildMs": 10552,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 29480.599999964237,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.800000011920929
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 37501.59999996424,
+        "duration": 0,
+        "detail": null
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 63049.69999998808,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.6000000238418579
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 71059.30000001192,
+        "duration": 0,
+        "detail": null
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-after",
+    "file": "vuon-1-1.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 81.44564598747866,
+    "cpuLoad": 93.40872631395035,
+    "total": 18942.19999998808,
+    "maxDuring": 336,
+    "maxAfter": 0,
+    "longestFrame": 141.70000000001164,
+    "idleAtStart": false,
+    "shaderVariants": 158,
+    "materialsBuilt": 109,
+    "tasks": [
+      {
+        "startTime": 53159.90000003576,
+        "duration": 292,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53563.10000002384,
+        "duration": 180,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53819.69999998808,
+        "duration": 336,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56463.69999998808,
+        "duration": 277,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 57117.30000001192,
+        "duration": 202,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 57334.80000001192,
+        "duration": 182,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 65345.19999998808,
+        "duration": 282,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 71741.69999998808,
+        "heap": {
+          "usedSize": 99738360,
+          "totalSize": 212078592,
+          "embedderHeapUsedSize": 7123368,
+          "backingStorageSize": 332378120
+        },
+        "gpu": {
+          "attributes": 1332,
+          "attributesSize": 61002692,
+          "geometries": 499,
+          "indexAttributes": 170,
+          "indexAttributesSize": 3499308,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 224,
+          "programsSize": 2404210,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 101,
+          "texturesSize": 179655239,
+          "uniformBuffers": 1104,
+          "uniformBuffersSize": 375392,
+          "total": 246936841
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 8338.100000023842,
+        "duration": 20264.80000001192,
+        "detail": {
+          "buildMs": 9323,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 31406.400000035763,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 1
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 39435.10000002384,
+        "duration": 0,
+        "detail": null
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 65338.19999998808,
+        "duration": 0,
+        "detail": null
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-after",
+    "file": "vuon-1-2.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 63.88386247738115,
+    "cpuLoad": 76.86159791978343,
+    "total": 11808.699999988079,
+    "maxDuring": 324,
+    "maxAfter": 0,
+    "longestFrame": 141.90000000000146,
+    "idleAtStart": false,
+    "shaderVariants": 146,
+    "materialsBuilt": 104,
+    "tasks": [
+      {
+        "startTime": 44371.799999952316,
+        "duration": 103,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 44545.5,
+        "duration": 116,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 44694.59999996424,
+        "duration": 161,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 46049.799999952316,
+        "duration": 324,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 46703.89999997616,
+        "duration": 154,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 46865.09999996424,
+        "duration": 192,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54575.5,
+        "duration": 140,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 55909.799999952316,
+        "heap": {
+          "usedSize": 91575768,
+          "totalSize": 216010752,
+          "embedderHeapUsedSize": 6271872,
+          "backingStorageSize": 332138660
+        },
+        "gpu": {
+          "attributes": 1346,
+          "attributesSize": 64595428,
+          "geometries": 502,
+          "indexAttributes": 175,
+          "indexAttributesSize": 4129668,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 216,
+          "programsSize": 2233467,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 112,
+          "texturesSize": 179655250,
+          "uniformBuffers": 1110,
+          "uniformBuffersSize": 386720,
+          "total": 251000533
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 3769.899999976158,
+        "duration": 14266.100000023842,
+        "detail": {
+          "buildMs": 10335.5,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 19718.099999964237,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.800000011920929
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 27750.69999998808,
+        "duration": 0,
+        "detail": null
+      }
+    ]
+  },
+  {
+    "build": "avoria-scene-ab-after",
+    "file": "vuon-1-3.json",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 11.804805054451739,
+    "cpuLoad": 96.05773434022194,
+    "total": 13087.200000047684,
+    "maxDuring": 269,
+    "maxAfter": 0,
+    "longestFrame": 124.79999999999563,
+    "idleAtStart": true,
+    "shaderVariants": 116,
+    "materialsBuilt": 80,
+    "tasks": [
+      {
+        "startTime": 38598.5,
+        "duration": 187,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 38921.299999952316,
+        "duration": 185,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 39170.19999998808,
+        "duration": 252,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 39908.39999997616,
+        "duration": 269,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 40627.59999996424,
+        "duration": 175,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 40816.69999998808,
+        "duration": 196,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 48852.19999998808,
+        "duration": 240,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 51482,
+        "heap": {
+          "usedSize": 93771616,
+          "totalSize": 203427840,
+          "embedderHeapUsedSize": 8353648,
+          "backingStorageSize": 318594316
+        },
+        "gpu": {
+          "attributes": 1316,
+          "attributesSize": 60576484,
+          "geometries": 496,
+          "indexAttributes": 167,
+          "indexAttributesSize": 3494316,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 187,
+          "programsSize": 2071386,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 101,
+          "texturesSize": 179655239,
+          "uniformBuffers": 1034,
+          "uniformBuffersSize": 245744,
+          "total": 246043169
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 3491.099999964237,
+        "duration": 11605,
+        "detail": {
+          "buildMs": 8220.199999988079,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 16730.299999952316,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.7000000476837158
+        }
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 24741.69999998808,
+        "duration": 0,
+        "detail": null
+      },
+      {
+        "name": "avoria-scene-compile-timeout",
+        "startTime": 48851.69999998808,
+        "duration": 0,
+        "detail": null
+      }
+    ]
+  }
+]

@@ -1,6 +1,10 @@
 import * as THREE from "three/webgpu";
 import { expect, it, vi } from "vitest";
-import { precompile, registerScenePass } from "../src/hooks/use-precompiled";
+import {
+  hasPendingSceneCompiles,
+  precompile,
+  registerScenePass,
+} from "../src/hooks/use-precompiled";
 
 it("warms the scene pass and restores renderer state before the next frame", async () => {
   const scene = new THREE.Scene();
@@ -62,4 +66,63 @@ it("keeps hidden lights excluded while compiling hidden meshes", async () => {
   await precompile(compiler, scene, new THREE.PerspectiveCamera(), scene);
   expect(hidden.visible).toBe(false);
   expect(light.visible).toBe(true);
+});
+
+it("compiles one representative for color and numeric uniforms while retaining instance variants", async () => {
+  const scene = new THREE.Scene();
+  const geometry = new THREE.BoxGeometry();
+  const first = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ color: "red", roughness: 0.5 }),
+  );
+  const second = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ color: "blue", roughness: 0.9 }),
+  );
+  const transparent = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ transparent: true }),
+  );
+  const one = new THREE.InstancedMesh(geometry, first.material, 2);
+  const two = new THREE.InstancedMesh(geometry, first.material, 2);
+  scene.add(first, second, transparent, one, two);
+  await precompile(
+    {
+      compileAsync: async () => {
+        expect(first.visible).toBe(true);
+        expect(second.visible).toBe(false);
+        expect(transparent.visible).toBe(true);
+        expect(one.visible && two.visible).toBe(true);
+      },
+    },
+    scene,
+    new THREE.PerspectiveCamera(),
+    scene,
+  );
+  expect(second.visible).toBe(true);
+});
+
+it("keeps the renderer pending until concurrent compilation succeeds or fails", async () => {
+  let finish: () => void = () => {};
+  let fail: (error: Error) => void = () => {};
+  const one = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const two = new Promise<void>((_, reject) => {
+    fail = reject;
+  });
+  const renderer = {
+    compileAsync: vi.fn().mockReturnValueOnce(one).mockReturnValueOnce(two),
+  };
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  const first = precompile(renderer, scene, camera);
+  const second = precompile(renderer, scene, camera);
+  expect(hasPendingSceneCompiles(renderer)).toBe(true);
+  finish();
+  expect(await first).toBe(true);
+  expect(hasPendingSceneCompiles(renderer)).toBe(true);
+  fail(new Error("pipeline failed"));
+  expect(await second).toBe(false);
+  expect(hasPendingSceneCompiles(renderer)).toBe(false);
 });
