@@ -20,6 +20,8 @@ Harness mới ghi số rAF, từng thay đổi `document.visibilityState`, `navi
 
 Pilot tiếp theo sau khi chỉ chuyển vỉa hè: 18.122 ms, task đầu 660 ms; các lớp sau 253/293/117 ms, warm-up 177 ms. Profile riêng tiếp theo (CPU nền 18,2%, bật profiler) xác định task đầu còn 854 ms inclusive trong bố trí cây, trong đó 526 ms là khởi tạo walkability lần đầu cho phép kiểm tra khoảng trống của cây. Chuyển cả bố trí cây và vật cản ghế sang cùng tác vụ detail worker. Giữ nguyên thuật toán và vị trí; chưa chứng nhận hiệu năng cho bước này.
 
+Pilot sau khi chuyển cây: task mount đầu còn 201 ms, nhưng khởi tạo collision cache bị dời sang dựng ghế/đạo cụ (707 ms) và còn task biển chữ 511 ms, dưới CPU nền 30,5%. `use-city-walk-ready.ts` chuẩn bị riêng ba cache hiện có (cột đèn, mặt phố, collider) qua các lượt chờ trước khi gắn detail, tránh gộp khởi tạo vào factory đạo cụ. Không đổi quy tắc va chạm hoặc số liệu cấu hình. Đây là candidate cuối cho vòng A/B kế tiếp, không phải tuyên bố đã đạt.
+
 ### Điều tra tiếp 10/12: khóa cache lượt vẽ ấm
 
 Mẫu chẩn đoán mới qua GatePortal, WebGPU Trung, tắt CPU profiler: vườn **8.034,5 ms**, task lớn nhất khi chờ **341 ms**. CPU toàn máy **54,77%**, chỉ dùng xác định nguyên nhân, không phải số chứng nhận. Sau khi compile hoàn tất vẫn có **45** lần build đồng bộ, tổng **207,8 ms** trong lượt vẽ ấm: 35 không có cùng cặp object/material trong compile trước (gồm shadow override); 10 có context và lighting khác. [Từng build, object/material, pass, khóa và lần compile trước](garden-key-audit.json). Script `audit-builds.mjs INPUT OUTPUT` tái tạo đối chiếu; cần đọc nhóm dùng chung shader trước khi coi “không có cùng object/material” là chưa compile cấu trúc tương ứng.

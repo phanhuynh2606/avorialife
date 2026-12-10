@@ -53,6 +53,7 @@ import { CityWorkMarkers, useCityDiscoveryMarkers } from "./CityWorkMarkers";
 import { citySurfaceHeight } from "./city-surface";
 import { ShipperPracticeMarker, ShipperStopRing } from "./ShipperPracticeMarker";
 import { ShipperStreetHandoff } from "./ShipperStreetHandoff";
+import { useCityWalkReady } from "./hooks/use-city-walk-ready";
 
 const gatePoi = POIS.find((p) => p.code === "cong_xom_vuon")!;
 const gate = gatePoi.at;
@@ -655,6 +656,7 @@ export function City({
   maxNear?: number;
 }) {
   const ambientEnabled = ambientTier !== undefined;
+  const walkReady = useCityWalkReady();
   const readiness = useMemo(() => ({ geometry: false, details: false }), [ambientEnabled]);
   const geometryReady = useCallback(() => {
     readiness.geometry = true;
@@ -669,7 +671,7 @@ export function City({
       <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
         <HanoiGeometry map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
         <HanoiPerimeter bounds={HANOI_MAP.bounds} />
-        <HanoiDetails
+        {walkReady && <HanoiDetails
           bridge={bridge}
           night={night}
           lampLights={lampLights}
@@ -677,7 +679,7 @@ export function City({
           landmarkShadow={landmarkShadow}
           streamLandmarks={streamLandmarks}
           onReady={detailsReady}
-        />
+        />}
       </group>
       <CityNpcs bridge={bridge} rain={rain} />
       <CityWorkMarkers />
