@@ -4,6 +4,12 @@
 
 ## Bằng chứng và nguyên nhân
 
+### Điều tra tiếp 10/12: khóa cache lượt vẽ ấm
+
+Mẫu chẩn đoán mới qua GatePortal, WebGPU Trung, tắt CPU profiler: vườn **8.034,5 ms**, task lớn nhất khi chờ **341 ms**. CPU toàn máy **54,77%**, chỉ dùng xác định nguyên nhân, không phải số chứng nhận. Sau khi compile hoàn tất vẫn có **45** lần build đồng bộ, tổng **207,8 ms** trong lượt vẽ ấm: 35 không có cùng cặp object/material trong compile trước (gồm shadow override); 10 có context và lighting khác. [Từng build, object/material, pass, khóa và lần compile trước](garden-key-audit.json). Script `audit-builds.mjs INPUT OUTPUT` tái tạo đối chiếu; cần đọc nhóm dùng chung shader trước khi coi “không có cùng object/material” là chưa compile cấu trúc tương ứng.
+
+Đã xác nhận trong Three r186: `RenderContexts.get` đưa call depth vào khóa, `Renderer.compileAsync` dùng depth 0, còn scene pass chạy bên trong fullscreen quad nên render ở depth 1 (context ID quan sát được 0 và 2). Ngoài ra `precompile` ép mọi object visible, kể cả đèn ẩn; lighting key lúc compile không trùng lúc render. ShadowNode bỏ qua updateBefore khi `_isPreCompiling`, nên compile cảnh chính chưa dựng các shadow override. ContactShadows của dự án là mesh instanced, không phải một render pass riêng. Chưa sửa deadline trong lượt điều tra này.
+
 - Bản gốc `65d6f495` đã có cache từ `1aee14d9`. Ba lượt đầu ra phố có một long task dựng cảnh dài **3.414–5.319 ms**. CDP quy nhiều thời gian trong task này về hàm nhiễu và vòng lặp tạo pixel trong `hanoi-surfaces.ts`, tạo vân tường trong `nha-ong.ts` và đo chữ biển hiệu qua `measureText`. Lượt đầu về vườn đo được một task dựng cảnh **919 ms**, có nhiều thời gian ở thao tác hình học và thu gom rác.
 - Lượt đầu ra phố #1 có hai task **718 ms** và **1.142 ms**, trong đó các lời gọi đồng bộ `NodeBuilder.build` chiếm khoảng **616 ms** và **1.045 ms**. Chúng bắt đầu trước lần gọi `precompile` toàn cảnh, lần gọi đó xuất hiện ở khoảng 38.007 ms tính từ khi mở tài liệu. `Post` đã bắt đầu vẽ trong thời gian chờ hình học. Một số lời gọi `compileAsync` sớm đến từ các mô hình riêng.
 - Three.js r186 thực sự có `buildAsync` và nhường luồng giữa các đối tượng trong `compileAsync`. Giả thuyết mọi bước dựng node của `compileAsync` đều đồng bộ không khớp với mã phiên bản này. Lần vẽ trực tiếp vẫn gọi `NodeBuilder.build` khi thiếu trạng thái node. Lượt bỏ qua chờ sau timeout cũng có thể đi vào đường vẽ đó.
