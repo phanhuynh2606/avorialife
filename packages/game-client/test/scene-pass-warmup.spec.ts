@@ -28,3 +28,22 @@ it("warms the scene pass and restores renderer state before the next frame", asy
   expect(await precompile(renderer, scene, new THREE.PerspectiveCamera(), scene)).toBe(true);
   target.dispose();
 });
+
+it("keeps hidden lights excluded while compiling hidden meshes", async () => {
+  const scene = new THREE.Scene();
+  const hidden = new THREE.Group();
+  hidden.visible = false;
+  const light = new THREE.PointLight();
+  const mesh = new THREE.Mesh();
+  hidden.add(light, mesh);
+  scene.add(hidden);
+  const compiler = { info: { calls: 4 }, compileAsync: vi.fn(async () => {
+    expect(compiler.info.calls).toBe(5);
+    expect(hidden.visible).toBe(true);
+    expect(mesh.visible).toBe(true);
+    expect(light.visible).toBe(false);
+  }) };
+  await precompile(compiler, scene, new THREE.PerspectiveCamera(), scene);
+  expect(hidden.visible).toBe(false);
+  expect(light.visible).toBe(true);
+});

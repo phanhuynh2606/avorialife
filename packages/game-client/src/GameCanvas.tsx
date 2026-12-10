@@ -53,19 +53,20 @@ import { HangHanhDistrict } from "./hanoi/hang-hanh/HangHanhDistrict";
 import { HangHanhPost } from "./hanoi/hang-hanh/HangHanhScene";
 import { WeatherRain } from "./WeatherRain";
 import { Post, GAME_CAMERA_FAR, cityCameraFar, renderQuality, type Quality, Sky, lightAt, vnHour } from "./world";
-import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
-import { useResolutionGovernor } from "./hooks/use-resolution-governor";
+import { SceneWarmup } from "./SceneWarmup";
+export { rendererInfo } from "./SceneWarmup";
+import { useCityPreload } from "./hooks/use-city-preload";
 import { ContactShadows } from "./ContactShadows";
-import { precompile } from "./hooks/use-precompiled";
-import { createSceneProgress, waitForCompileProgress } from "./scene-progress";
+
+import { createSceneProgress } from "./scene-progress";
 
 const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
 const MOBILE_QUALITY_FALLBACK_KEY = "avoria.graphics-fallback.mobile";
 const TOUCH_DEVICE_QUERY = "(pointer: coarse)";
 const AUTO_START_QUALITY: Quality = "Trung";
 const LIGHTER_QUALITY = { Cao: "Trung", Trung: "Thấp", Thấp: null } as const;
-const SCENE_COMPILE_IDLE_MS = 2500;
-const SCENE_COMPILE_MAX_MS = 8000;
+
+
 
 // Cờ bật khi đang chơi, xoá khi ẩn tab/đóng trang; còn cờ lúc mở lại = lần trước bị tắt đột ngột (thường là hết RAM/GPU)
 const SESSION_OPEN_KEY = "avoria.session-open";
@@ -104,181 +105,6 @@ function savedQuality(preferred: QualityPreference, fallbackKey: string): Qualit
 }
 
 extend(THREE as never);
-
-/** Nền đang chạy + tên GPU; WebGPU trên Chrome giấu tên card nên có thể rỗng. */
-export function rendererInfo(gl: THREE.WebGPURenderer) {
-  const b = gl.backend as {
-    isWebGPUBackend?: boolean;
-    adapter?: {
-      info?: { vendor?: string; architecture?: string; description?: string };
-    };
-    gl?: WebGLRenderingContext;
-  };
-  let gpu = "";
-  if (b.isWebGPUBackend) {
-    const i = b.adapter?.info;
-    gpu =
-      i?.description || [i?.vendor, i?.architecture].filter(Boolean).join(" ");
-  } else if (b.gl) {
-    const ext = b.gl.getExtension("WEBGL_debug_renderer_info");
-    gpu = ext ? String(b.gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
-  }
-  return {
-    backend: b.isWebGPUBackend ? ("WebGPU" as const) : ("WebGL2" as const),
-    gpu,
-  };
-}
-
-function Report({
-  bridge,
-  paused,
-  limitFps,
-  warmupKey,
-  assetsReady,
-  onWarmed,
-  onWarmFrames,
-  onProgress,
-  warmed,
-  quality,
-  mobile,
-  cameraFar,
-  onDowngrade,
-}: {
-  bridge: GameBridge;
-  paused: boolean;
-  limitFps: FpsLimit;
-  warmupKey: number;
-  assetsReady: boolean;
-  onWarmed: (key: number, painted: boolean) => void;
-  onWarmFrames: (key: number) => void;
-  onProgress: (key: number, percent: number, description: string) => void;
-  warmed: boolean;
-  quality: Quality;
-  mobile: boolean;
-  cameraFar: number;
-  onDowngrade: () => void;
-}) {
-  const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
-  const scene = useThree((s) => s.scene);
-  const camera = useThree((s) => s.camera);
-  const idle = useGameFrameLoop(paused, limitFps, mobile && warmed);
-  const governor = useResolutionGovernor(renderQuality(quality, mobile), warmed && !paused, limitFps !== 30, onDowngrade, mobile, idle);
-  useLayoutEffect(() => {
-    camera.far = cameraFar;
-    camera.updateProjectionMatrix();
-  }, [camera, cameraFar]);
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
-  const frames = useRef(0);
-  const readySent = useRef(false);
-  const waitFrames = useRef(0);
-  const finishWarmup = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    let reportedAt = performance.now();
-    const id = setInterval(() => {
-      const now = performance.now();
-      const { p95Ms, stutterCount } = governor.metrics();
-      bridge.emit({
-        type: "fps",
-        fps: Math.round(frames.current * 1000 / (now - reportedAt)),
-        drawCalls: gl.info.render.drawCalls,
-        triangles: gl.info.render.triangles,
-        frameP95Ms: p95Ms,
-        stutterCount,
-        effectiveDpr: gl.getPixelRatio(),
-        dynamicScale: governor.scale,
-        quality,
-      });
-      frames.current = 0;
-      reportedAt = now;
-    }, 1000);
-    return () => clearInterval(id);
-  }, [gl, bridge, governor, quality]);
-
-  // Biên dịch shader WebGPU/TSL + chạy ấm 4 frame phía sau LoadingScreen.
-  useEffect(() => {
-    if (!assetsReady) return;
-    let cancelled = false;
-    let warming = false;
-    let finished = false;
-    let finishFrame = 0;
-    const finish = (painted: boolean) => {
-      if (cancelled || finished) return;
-      finished = true;
-      cancelAnimationFrame(finishFrame);
-      warming = true;
-      waitFrames.current = 0;
-      finishWarmup.current = null;
-      safety.stop();
-      if (!readySent.current) {
-        readySent.current = true;
-        bridge.emit({ type: "ready", ...rendererInfo(gl) });
-      }
-      onWarmed(warmupKey, painted);
-    };
-    const warmFrames = () => {
-      if (cancelled || warming) return;
-      warming = true;
-      onWarmFrames(warmupKey);
-      if (pausedRef.current || document.hidden) {
-        finish(false);
-        return;
-      }
-      onProgress(warmupKey, 93, "Đang kiểm tra khung hình…");
-      waitFrames.current = 4;
-      finishWarmup.current = () => {
-        finishFrame = requestAnimationFrame(() => finish(true));
-      };
-    };
-    const onVisibilityChange = () => {
-      if (document.hidden && warming) finish(false);
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    const safety = waitForCompileProgress(() => {
-      if (!warming) performance.mark("avoria-scene-compile-timeout");
-      if (pausedRef.current || document.hidden) {
-        onWarmFrames(warmupKey);
-        finish(false);
-      }
-      else warmFrames();
-    }, SCENE_COMPILE_IDLE_MS, SCENE_COMPILE_MAX_MS);
-    const run = async () => {
-      onProgress(warmupKey, 78, "Đang chuẩn bị ánh sáng…");
-      try {
-        // Biên dịch cả vật ngoài khung nhìn: đi tới chỗ mới không phải dựng shader giữa khung hình
-        await precompile(gl, scene, camera, scene, ({ loaded, total }) => {
-          if (!cancelled && !warming && total > 0) {
-            safety.progress(loaded);
-            onProgress(warmupKey, 78 + 14 * loaded / total, "Đang chuẩn bị ánh sáng…");
-          }
-        });
-      } catch {
-        // WebGL2 fallback hoặc shader chưa sẵn sàng: vẫn cho qua sau vài frame warm-up
-      }
-      warmFrames();
-    };
-    void run();
-    return () => {
-      cancelled = true;
-      safety.stop();
-      cancelAnimationFrame(finishFrame);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      waitFrames.current = 0;
-      finishWarmup.current = null;
-    };
-  }, [gl, scene, camera, bridge, warmupKey, assetsReady, onWarmed, onWarmFrames, onProgress]);
-
-  useFrame(() => {
-    frames.current++;
-    if (waitFrames.current > 0) {
-      waitFrames.current--;
-      onProgress(warmupKey, 97 - waitFrames.current, "Đang kiểm tra khung hình…");
-      if (waitFrames.current === 0) finishWarmup.current?.();
-    }
-  });
-  return null;
-}
 
 // Phần không đổi theo giờ/chất lượng: giữ nguyên khi kéo thanh giờ hoặc qua mỗi phút (trước đây cả cảnh vẽ lại → giật)
 const MSurroundings = memo(Surroundings);
@@ -650,6 +476,7 @@ export const GameCanvas = memo(function GameCanvas({
   const Q = renderQuality(quality, mobile);
   const cameraFar = place === "city" && !topDown ? cityCameraFar(quality, mobile) : GAME_CAMERA_FAR;
   const hangHanh = place === "interior" && interior === HANG_HANH;
+  useCityPreload(bridge, place === "farm" && warmedKey === rendered.key && quality !== "Thấp" && !mobile && !switchingArea && !paused);
   const { x: spawnX, y: spawnY } = citySpawn ?? {};
   const spawn = useMemo<[number, number] | undefined>(
     () => spawnX === undefined || spawnY === undefined ? undefined : [spawnX, spawnY],
@@ -832,7 +659,7 @@ export const GameCanvas = memo(function GameCanvas({
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
       {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
-      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
+      <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
     </Canvas>
   );
 });

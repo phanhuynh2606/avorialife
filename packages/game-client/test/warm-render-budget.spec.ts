@@ -1,0 +1,30 @@
+import { expect, it, vi } from "vitest";
+import * as THREE from "three/webgpu";
+import { budgetWarmRenders } from "../src/warm-render-budget";
+
+it("splits first draws across frames, includes shadow passes, and restores rendering", () => {
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  const drawn: THREE.Object3D[] = [];
+  const renderObject: THREE.WebGPURenderer["renderObject"] = object => { drawn.push(object); now += 10; };
+  const renderer = { renderObject, getRenderTarget: () => null };
+  const budget = budgetWarmRenders(renderer);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  const mesh = new THREE.Mesh();
+  const second = new THREE.Mesh();
+  const draw = (object: THREE.Object3D, pass?: string) => renderer.renderObject(object, scene, camera, mesh.geometry, mesh.material, null, null as never, null as never, pass);
+  budget.begin();
+  draw(mesh);
+  draw(second, "shadow");
+  expect(budget.end()).toBe(false);
+  expect(drawn).toEqual([mesh]);
+  budget.begin();
+  draw(mesh);
+  draw(second, "shadow");
+  expect(budget.end()).toBe(true);
+  expect(drawn).toEqual([mesh, mesh, second]);
+  budget.dispose();
+  expect(renderer.renderObject).toBe(renderObject);
+  clock.mockRestore();
+});

@@ -1,0 +1,70 @@
+import { HANOI_MAP, type HanoiAmbientPaths, type HanoiMap } from "@avoria/game-config";
+import { geometryArrays } from "../geometry-transfer";
+import type { HanoiDetail, HanoiGeometryResponse } from "./hanoi-geometry-data";
+
+type Parts = Extract<HanoiGeometryResponse, { parts: unknown }>;
+type Result = Parts & { ambient?: HanoiAmbientPaths; bytes: number };
+type Entry = {
+  map: HanoiMap;
+  detail: HanoiDetail;
+  ambient: boolean;
+  demanded: boolean;
+  promise: Promise<Result>;
+  cancel: () => void;
+};
+let cached: Entry | undefined;
+
+/** Một biến thể phố trong phiên; không giữ thêm bản sao các buffer đã chuyển từ worker. */
+export function loadHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: boolean, lowMemory: boolean, speculative = false) {
+  if (cached?.map === map && cached.detail === detail && cached.ambient === ambient) {
+    if (!speculative) cached.demanded = true;
+    return cached;
+  }
+  const worker = new Worker(new URL("../scene-geometry.worker.js", import.meta.url), { type: "module" });
+  let rejectPending: (reason: Error) => void;
+  const entry: Entry = {
+    map, detail, ambient, demanded: !speculative,
+    promise: new Promise<Result>((resolve, reject) => {
+      rejectPending = reject;
+      let parts: Parts | undefined;
+      const finish = (paths?: HanoiAmbientPaths) => {
+        if (!parts) return;
+        const buffers = new Set(parts.parts.flatMap(part => geometryArrays(part).map(a => a.array.buffer)));
+        const bytes = [...buffers].reduce((sum, buffer) => sum + buffer.byteLength, 0);
+        if (bytes > (lowMemory ? 24 : 96) * 1024 ** 2 && cached === entry) cached = undefined;
+        performance.mark("hanoi-geometry-cache", { detail: { bytes, retained: cached === entry, speculative } });
+        worker.terminate();
+        resolve({ ...parts, ambient: paths, bytes });
+      };
+      worker.onmessage = ({ data }: MessageEvent<HanoiGeometryResponse>) => {
+        if ("parts" in data) {
+          parts = data;
+          if (!ambient) finish();
+        } else if ("ambient" in data) finish(data.ambient);
+      };
+      const fail = () => {
+        if (cached === entry) cached = undefined;
+        worker.terminate();
+        reject(new Error("Không dựng được dữ liệu phố trong worker"));
+      };
+      worker.onerror = event => { event.preventDefault(); fail(); };
+      worker.onmessageerror = fail;
+    }),
+    cancel() {
+      if (entry.demanded) return;
+      if (cached === entry) cached = undefined;
+      worker.terminate();
+      rejectPending(new Error("Dừng chuẩn bị phố khi máy bận"));
+    },
+  };
+  // Map tùy chỉnh trong lab không được thay dữ liệu phố chính đang giữ.
+  if (map === HANOI_MAP) cached = entry;
+  try {
+    worker.postMessage({ kind: "city", map: map === HANOI_MAP ? undefined : map, detail, ambient });
+  } catch (error) {
+    if (cached === entry) cached = undefined;
+    worker.terminate();
+    rejectPending!(error instanceof Error ? error : new Error(String(error)));
+  }
+  return entry;
+}

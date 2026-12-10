@@ -197,6 +197,8 @@ export function Post({ aoOn, grade, canRender }: { aoOn: boolean; grade: boolean
     const p = new THREE.RenderPipeline(gl as unknown as THREE.WebGPURenderer);
     // Tắt MSAA trên scenePass khi bật AO để đọc depth 1 lượt vẽ rồi khử răng cưa bằng FXAA, tránh vẽ đôi toàn cảnh và khựng biên dịch shader MRT
     const scenePass = pass(scene, camera, aoOn ? { samples: 0 } : undefined);
+    // Vẽ pass trước fullscreen quad để cùng call depth với compileAsync (Three r186).
+    scenePass.updateBeforeType = THREE.NodeUpdateType.NONE;
     // PassNode.setup chỉ chạy trong lần vẽ đầu, sau bước biên dịch trước.
     scenePass.renderTarget.samples = aoOn ? 0 : p.renderer.samples;
     scenePass.renderTarget.texture.type = p.renderer.getOutputBufferType();
@@ -221,8 +223,25 @@ export function Post({ aoOn, grade, canRender }: { aoOn: boolean; grade: boolean
   }, [gl, scene, camera, aoOn, grade]);
   useLayoutEffect(() => registerScenePass(pipeline.renderer, scenePass.renderTarget), [pipeline, scenePass]);
   useDispose(pipeline, (p) => p.dispose());
+  const frame = useMemo(() => {
+    const frame = new THREE.NodeFrame();
+    frame.renderer = pipeline.renderer;
+    return frame;
+  }, [pipeline]);
   useFrame(() => {
-    if (!canRender || canRender()) pipeline.render();
+    if (canRender && !canRender()) return;
+    const renderer = pipeline.renderer;
+    const toneMapping = renderer.toneMapping;
+    const outputColorSpace = renderer.outputColorSpace;
+    try {
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+      scenePass.updateBefore(frame);
+    } finally {
+      renderer.toneMapping = toneMapping;
+      renderer.outputColorSpace = outputColorSpace;
+    }
+    pipeline.render();
   }, 1); // ưu tiên 1: tự vẽ thay Canvas
   return null;
 }

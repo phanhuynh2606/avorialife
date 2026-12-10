@@ -1,4 +1,4 @@
-import { HANOI_MAP, planHanoiAmbientPaths, type HanoiAmbientPaths, type HanoiMap } from "@avoria/game-config";
+import { planHanoiAmbientPaths, type HanoiAmbientPaths, type HanoiMap } from "@avoria/game-config";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type * as THREE from "three/webgpu";
 import type { CameraFootprint } from "../hanoi/camera-footprints";
@@ -7,11 +7,11 @@ import {
   buildHanoiGeometryData,
   type HanoiDetail,
   type HanoiGeometryPart,
-  type HanoiGeometryResponse,
   type HanoiMeshLayer,
 } from "../hanoi/hanoi-geometry-data";
 import { geometryArrays, restoreGeometry } from "../geometry-transfer";
 import { useDispose } from "./use-dispose";
+import { loadHanoiGeometry } from "../hanoi/geometry-resource";
 
 type Snapshot = {
   geometry: Partial<Record<HanoiMeshLayer, THREE.BufferGeometry>>;
@@ -62,7 +62,6 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
   });
 
   useEffect(() => {
-    let worker: Worker | undefined;
     let active = true;
     let idle: ReturnType<typeof setTimeout> | undefined;
     let attaching: ReturnType<typeof setTimeout> | undefined;
@@ -70,7 +69,6 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
       if (ambient) idle = setTimeout(() => setPaths({ owner: request, data: planHanoiAmbientPaths(map) }), 0);
     };
     const fallback = () => {
-      worker?.terminate();
       if (!active) return;
       if (!request.snapshot.ready && !request.queue.length) {
         request.snapshot = synchronousSnapshot(map, detail);
@@ -82,28 +80,17 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
     const start = performance.now();
     if (request.snapshot.ready) planAmbient();
     else try {
-      worker = new Worker(new URL("../scene-geometry.worker.js", import.meta.url), { type: "module" });
-      worker.onmessage = (event: MessageEvent<HanoiGeometryResponse>) => {
-        if (!active || !event.data) return;
-        if ("ambient" in event.data) {
-          setPaths({ owner: request, data: event.data.ambient });
-          worker?.terminate();
-          return;
-        }
-        if (!("parts" in event.data) || !Array.isArray(event.data.parts)) return;
-        request.queue = event.data.parts;
-        request.cameraFootprints = event.data.cameraFootprints;
-        if (!ambient) worker?.terminate();
-        performance.measure("hanoi-geometry-worker", { start, end: performance.now(), detail: { buildMs: event.data.buildMs, parts: request.queue.length } });
+      const lowMemory = !ambient || window.matchMedia("(pointer: coarse)").matches;
+      const resource = loadHanoiGeometry(map, detail, ambient, lowMemory);
+      void resource.promise.then(data => {
+        if (!active) return;
+        request.queue = data.parts;
+        request.cameraFootprints = data.cameraFootprints;
+        if (data.ambient) setPaths({ owner: request, data: data.ambient });
+        performance.measure("hanoi-geometry-worker", { start, end: performance.now(), detail: { buildMs: data.buildMs, parts: request.queue.length, bytes: data.bytes } });
         // Khi chờ biên dịch, canvas có thể chưa vẽ. Tiếp tục gắn lưới theo lô ngoài vòng render.
         attaching = setTimeout(attach, 0);
-      };
-      worker.onerror = (event) => {
-        event.preventDefault();
-        fallback();
-      };
-      worker.onmessageerror = fallback;
-      worker.postMessage({ kind: "city", map: map === HANOI_MAP ? undefined : map, detail, ambient });
+      }).catch(fallback);
     } catch {
       fallback();
     }
@@ -111,7 +98,6 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
       active = false;
       clearTimeout(idle);
       clearTimeout(attaching);
-      worker?.terminate();
     };
 
     function attach() {

@@ -3,7 +3,7 @@ import { useLayoutEffect, useState, type RefObject } from "react";
 import * as THREE from "three/webgpu";
 
 type CompileProgress = (event: ProgressEvent) => void;
-type Compiler = { compileAsync?: (object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene, onProgress?: CompileProgress) => Promise<unknown> };
+type Compiler = { info?: object; compileAsync?: (object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene, onProgress?: CompileProgress) => Promise<unknown> };
 
 const scenePassCompilers = new WeakMap<Compiler, NonNullable<Compiler["compileAsync"]>>();
 
@@ -38,12 +38,24 @@ export function registerScenePass(renderer: PassCompiler, target: THREE.RenderTa
  */
 export async function precompile(gl: Compiler, object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene, onProgress?: CompileProgress) {
   if (typeof gl.compileAsync !== "function") return false;
+  // r186 giữ khóa đèn theo info.calls nhưng compileAsync không tăng bộ đếm này.
+  if (gl.info && "calls" in gl.info && typeof gl.info.calls === "number") gl.info.calls++;
   const saved: [THREE.Object3D, boolean, boolean][] = [];
+  const lights: [THREE.Object3D, boolean][] = [];
   object.traverse((o) => {
     saved.push([o, o.visible, o.frustumCulled]);
+    if ((o as THREE.Light).isLight) {
+      let visible = true;
+      for (let parent: THREE.Object3D | null = o; parent; parent = parent.parent) visible &&= parent.visible;
+      lights.push([o, visible]);
+    }
+  });
+  object.traverse((o) => {
     o.visible = true;
     o.frustumCulled = false;
   });
+  // Đèn ẩn không được thêm vào lighting key khi mở các mesh ngoài khung nhìn.
+  for (const [light, visible] of lights) light.visible = visible;
   let pending: Promise<unknown>;
   try {
     // compileAsync duyệt cảnh đồng bộ trước lần await đầu, nên trả lại trạng thái ngay để khung hình kế không vẽ vật ẩn
