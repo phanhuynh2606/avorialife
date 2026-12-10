@@ -57,14 +57,15 @@ import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
 import { ContactShadows } from "./ContactShadows";
 import { precompile } from "./hooks/use-precompiled";
-import { createSceneProgress } from "./scene-progress";
+import { createSceneProgress, waitForCompileProgress } from "./scene-progress";
 
 const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
 const MOBILE_QUALITY_FALLBACK_KEY = "avoria.graphics-fallback.mobile";
 const TOUCH_DEVICE_QUERY = "(pointer: coarse)";
 const AUTO_START_QUALITY: Quality = "Trung";
 const LIGHTER_QUALITY = { Cao: "Trung", Trung: "Thấp", Thấp: null } as const;
-const SCENE_COMPILE_WAIT_MS = 2500;
+const SCENE_COMPILE_IDLE_MS = 2500;
+const SCENE_COMPILE_MAX_MS = 8000;
 
 // Cờ bật khi đang chơi, xoá khi ẩn tab/đóng trang; còn cờ lúc mở lại = lần trước bị tắt đột ngột (thường là hết RAM/GPU)
 const SESSION_OPEN_KEY = "avoria.session-open";
@@ -209,7 +210,7 @@ function Report({
       warming = true;
       waitFrames.current = 0;
       finishWarmup.current = null;
-      clearTimeout(safety);
+      safety.stop();
       if (!readySent.current) {
         readySent.current = true;
         bridge.emit({ type: "ready", ...rendererInfo(gl) });
@@ -220,6 +221,10 @@ function Report({
       if (cancelled || warming) return;
       warming = true;
       onWarmFrames(warmupKey);
+      if (pausedRef.current || document.hidden) {
+        finish(false);
+        return;
+      }
       onProgress(warmupKey, 93, "Đang kiểm tra khung hình…");
       waitFrames.current = 4;
       finishWarmup.current = () => {
@@ -230,20 +235,21 @@ function Report({
       if (document.hidden && warming) finish(false);
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
-    // Driver shader compilation is best effort. Keep the frame gate even if it takes longer.
-    const safety = setTimeout(() => {
+    const safety = waitForCompileProgress(() => {
+      if (!warming) performance.mark("avoria-scene-compile-timeout");
       if (pausedRef.current || document.hidden) {
         onWarmFrames(warmupKey);
         finish(false);
       }
       else warmFrames();
-    }, SCENE_COMPILE_WAIT_MS);
+    }, SCENE_COMPILE_IDLE_MS, SCENE_COMPILE_MAX_MS);
     const run = async () => {
       onProgress(warmupKey, 78, "Đang chuẩn bị ánh sáng…");
       try {
         // Biên dịch cả vật ngoài khung nhìn: đi tới chỗ mới không phải dựng shader giữa khung hình
         await precompile(gl, scene, camera, scene, ({ loaded, total }) => {
           if (!cancelled && !warming && total > 0) {
+            safety.progress(loaded);
             onProgress(warmupKey, 78 + 14 * loaded / total, "Đang chuẩn bị ánh sáng…");
           }
         });
@@ -255,7 +261,7 @@ function Report({
     void run();
     return () => {
       cancelled = true;
-      clearTimeout(safety);
+      safety.stop();
       cancelAnimationFrame(finishFrame);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       waitFrames.current = 0;

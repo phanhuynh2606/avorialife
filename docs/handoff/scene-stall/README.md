@@ -78,6 +78,21 @@ Thời gian hiển thị phần trăm trong hai lượt đi bộ qua vòng, tín
 
 Ảnh nền phố ở probe gốc xuất hiện khoảng **2,37 giây** sau khi chạm vòng. Probe này chưa gọi hàm chuẩn bị ảnh của `/play`. Kết quả giúp tái hiện hiện tượng nền bị trễ khi scene bắt đầu dựng ngay sau hai khung hình, chưa chứng nhận điều kiện 500 ms của luồng mới.
 
+## Thử nghiệm WIP về hạn biên dịch
+
+Thay hạn cố định bằng **2,5 giây không có tiến triển**, với **trần 8 giây**. Chỉ callback báo thêm đối tượng đã biên dịch mới gia hạn. Sáu test tập trung về tiến độ, hạn chờ và ảnh nền đã qua.
+
+| Đi bộ qua vòng, WebGPU Trung | Màn chờ được vẽ (ms) | Tổng (ms) | Task lớn nhất lúc chờ (ms) | Task lớn nhất sau (ms) | Tải CPU toàn máy trung bình | Material / biến thể node đã dựng |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phố lần đầu | 166 | 37.248 | 4.145 | — | 77,8% | 125 / 207 |
+| Vườn lần đầu | 145 | 10.261 | 841 | 1.250 | 84,2% | 76 / 132 |
+
+Ở phố, shader vẫn có tiến triển sau mốc 2,5 giây. Trần cứng kích hoạt ở **8.021 ms**, rồi `NodeBuilder.build` vẫn gây task **2.698 ms** trong lúc vẽ ấm. Ở vườn, compile kết thúc trước timeout nhưng lượt vẽ ấm vẫn có task 841 ms. Số biến thể là khóa cache node duy nhất quan sát được trong khoảng đo, chưa phải số pipeline GPU duy nhất. Hai mẫu chạy khi CPU tải cao, chưa đủ làm số chứng nhận. Dữ liệu không cho thấy kéo dài deadline giải quyết khựng.
+
+Ở mẫu phố thử nghiệm, ảnh đã giải mã và được gắn lớp hiển thị sau khoảng **205 ms** kể từ lúc chạm vòng. Mốc khung của probe đến muộn hơn trong lúc main thread bận, nên chưa xác nhận ảnh thực sự được vẽ trong 500 ms.
+
+Việc tiếp theo là tách các lần dựng shader đồng bộ còn lại khi vẽ ấm, đo riêng các nhóm vật thể khi màn chờ đang che cảnh và xác nhận ảnh đầy đủ trước khi mở điều khiển. Cần kiểm lại phần texture Canvas 2D nạp muộn khi vào vườn. Chỉ thử dựng trước khu khác sau khi có số liệu FPS và bộ nhớ trên máy đại diện. Claude tiếp tục kiểm tra WebGL2, đổi preset, tab ẩn/hiện, ảnh hai kích thước và số đo qua `/play` trên môi trường thử nghiệm cô lập.
+
 ## Kiểm tra và phần còn thiếu
 
 - `pnpm install --frozen-lockfile`, `pnpm --filter @avoria/database prisma:generate` và build các package đã chạy thành công.
@@ -85,3 +100,4 @@ Thời gian hiển thị phần trăm trong hai lượt đi bộ qua vòng, tín
 - `pnpm exec vitest run apps/web packages --testTimeout 30000 --maxWorkers 4` có 1.119 test qua và một test Cờ Caro vượt mốc 30 giây. Chạy lại riêng Cờ Caro cùng test chuyển lưới, phần trăm và chuyện Hà Nội với `--maxWorkers 1` đã qua 31/31 test.
 - Bản sau chưa đủ mẫu cho bốn trường hợp. Phần còn lại bàn giao cho Claude gồm ảnh Trung/Cao cùng góc, WebGL2, đổi preset, ẩn rồi mở lại tab và `gl.info.memory` qua 5 lượt đổi qua lại.
 - Chưa đo được mốc 500 ms vẽ ảnh nền từ cache lạnh và mức chờ trên mạng Fast 4G. Chưa có đủ ảnh tại các mốc 10%, 50%, 90% ở hai viewport. Không có thay đổi cơ chế gameplay hay dữ liệu bền vững.
+- Theo lượt bàn giao rút gọn, không chạy lại bộ test toàn bộ, build production sau khi bỏ probe hoặc các phép kiểm trình duyệt mở rộng sau thử nghiệm deadline. Bản build đo từ lab thành công, và các test tập trung mới đã chạy.

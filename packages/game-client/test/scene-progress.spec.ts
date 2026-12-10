@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { createSceneProgress } from "../src/scene-progress";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  createSceneProgress,
+  waitForCompileProgress,
+} from "../src/scene-progress";
+
+afterEach(() => vi.useRealTimers());
 
 describe("tiến độ chuyển cảnh", () => {
   it("chỉ gửi số nguyên tăng dần và giữ 100% cho cảnh đã sẵn sàng", () => {
@@ -18,5 +23,36 @@ describe("tiến độ chuyển cảnh", () => {
     expect(advance(1, 12)).toBe(12);
     expect(advance(0, 100, true)).toBeUndefined();
     expect(advance(1, 35)).toBe(35);
+  });
+});
+
+describe("hạn chờ biên dịch", () => {
+  it("chờ thêm khi có tiến triển nhưng vẫn dừng ở trần cứng", () => {
+    vi.useFakeTimers();
+    const timeout = vi.fn();
+    const deadline = waitForCompileProgress(timeout, 2500, 8000);
+    for (const loaded of [1, 2, 3, 4]) {
+      vi.advanceTimersByTime(1900);
+      deadline.progress(loaded);
+    }
+    expect(timeout).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(400);
+    expect(timeout).toHaveBeenCalledOnce();
+  });
+
+  it("không gia hạn với báo cáo trùng và hủy bộ hẹn giờ khi đổi cảnh", () => {
+    vi.useFakeTimers();
+    const timeout = vi.fn();
+    const deadline = waitForCompileProgress(timeout, 2500, 8000);
+    deadline.progress(1);
+    vi.advanceTimersByTime(2000);
+    deadline.progress(1);
+    vi.advanceTimersByTime(500);
+    expect(timeout).toHaveBeenCalledOnce();
+
+    const next = waitForCompileProgress(timeout, 2500, 8000);
+    next.stop();
+    vi.advanceTimersByTime(8000);
+    expect(timeout).toHaveBeenCalledOnce();
   });
 });
