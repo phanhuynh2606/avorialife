@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.10",
     date: "10/12/2026",
     items: [
+      "Dáng đi và chạy mềm hơn, bàn tay khép hờ; đầu nhìn trước cả khi đứng, đi và chạy, hai giày không chéo nhau.",
       "Bước đi tách hai chân rõ hơn, đế giày phẳng khi chân trụ; vượt rào đáp xa hơn và nhảy khi đi vẫn giữ đà.",
       "Tên phố trên bản đồ dễ đọc hơn: các đoạn đường liền nhau dùng chung nhãn và đường lớn được ưu tiên hiển thị.",
     ],

@@ -1,0 +1,23 @@
+{
+  "beforeCommit": "65d6f495",
+  "sourceCommit": "92227e11",
+  "runSource": "apps/web/src/assests/models/anim/run.fbx",
+  "preservedWalkAnd12ClipsFrom92227e11": true,
+  "preservedClips": [
+    "digging",
+    "driving",
+    "hai_khe",
+    "idle",
+    "jumping",
+    "nho_co",
+    "pick_fruit",
+    "planting",
+    "sit",
+    "vault",
+    "watering",
+    "waving"
+  ],
+  "preservedNodes": 67,
+  "beforeMd5": "a423e34056dfed0790df60123fd260d4",
+  "afterSha256": "a9cd4796345899f07ae24b28329602f861b46d2894dfb948475a78a276ad198a"
+}
