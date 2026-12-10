@@ -1,7 +1,8 @@
 // Biển tên phố kiểu Hà Nội (xanh, chữ trắng) ở góc giao lộ + bia tên công trình biểu tượng.
 // Toàn bộ chữ vẽ vào 1 atlas canvas, mọi biển gộp 1 geometry → 1 draw call cho chữ, 1 cho cột/khung.
 import { useDispose } from "../hooks/use-dispose";
-import { memo, useContext, useMemo, useRef } from "react";
+import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { schedulePreparation } from "../preparation-frame";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -263,7 +264,7 @@ const COLS = 4,
   CW = 340,
   RH = 78;
 
-function atlas(texts: string[]) {
+export function* createSignAtlas(texts: string[]) {
   const rows = Math.max(1, Math.ceil(texts.length / COLS));
   const c = document.createElement("canvas");
   const scale = Math.min(Math.max(2, window.devicePixelRatio), 4, 4096 / (COLS * CW), 4096 / (rows * RH));
@@ -271,7 +272,8 @@ function atlas(texts: string[]) {
   c.height = Math.floor(rows * RH * scale);
   const g = c.getContext("2d")!;
   g.scale(c.width / (COLS * CW), c.height / (rows * RH));
-  texts.forEach((t, i) => {
+  for (const [i, t] of texts.entries()) {
+    yield;
     const x = (i % COLS) * CW,
       y = Math.floor(i / COLS) * RH;
     const plaque = t.startsWith("§");
@@ -292,7 +294,7 @@ function atlas(texts: string[]) {
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(text, x + CW / 2, y + RH / 2 + 2);
-  });
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -313,17 +315,48 @@ const signPlans = new WeakMap<object, Map<boolean, Sign[]>>();
 export const HanoiSigns = memo(function HanoiSigns({
   night = 0,
   hideNamHuongPlaque = false,
-}: { night?: number; hideNamHuongPlaque?: boolean }) {
-  const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
+  onReady,
+}: { night?: number; hideNamHuongPlaque?: boolean; onReady?: () => void }) {
   const map = useContext(HanoiFlagMapContext);
-  const built = useMemo(() => {
+  const [prepared, setPrepared] = useState<{
+    map: HanoiMap; hidden: boolean; signs: Sign[]; texts: string[];
+    atlas: { tex: THREE.CanvasTexture; rows: number };
+  }>();
+  useEffect(() => {
     const byMap = signPlans.get(map) ?? signPlans.set(map, new Map()).get(map)!;
     const signs = byMap.get(hideNamHuongPlaque) ?? byMap.set(hideNamHuongPlaque, planHanoiSigns(map, map.alleySignPositions, hideNamHuongPlaque)).get(hideNamHuongPlaque)!;
-    const label = (s: Sign) =>
-      (s.bg ? `£${s.bg}|${s.fg ?? "#ffffff"}|` : s.tone !== undefined ? `¢${s.tone}` : s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
-    const flags = signs.filter((s) => !s.text);
     const texts = [...new Set(signs.filter((s) => s.text).map(label))];
-    const { tex, rows } = atlas(texts);
+    const drawing = createSignAtlas(texts);
+    let cancel = schedulePreparation(advance);
+    function advance() {
+      const start = performance.now();
+      do {
+        const next = drawing.next();
+        if (next.done) {
+          setPrepared({ map, hidden: hideNamHuongPlaque, signs, texts, atlas: next.value });
+          return;
+        }
+      } while (performance.now() - start < 4);
+      cancel = schedulePreparation(advance);
+    }
+    return () => cancel();
+  }, [map, hideNamHuongPlaque]);
+  useEffect(() => {
+    if (prepared?.map === map && prepared.hidden === hideNamHuongPlaque) onReady?.();
+  }, [prepared, map, hideNamHuongPlaque, onReady]);
+  if (!prepared?.atlas || prepared.map !== map || prepared.hidden !== hideNamHuongPlaque) return null;
+  return <PreparedSigns night={night} signs={prepared.signs} texts={prepared.texts} atlas={prepared.atlas} />;
+});
+
+const label = (s: Sign) =>
+  (s.bg ? `£${s.bg}|${s.fg ?? "#ffffff"}|` : s.tone !== undefined ? `¢${s.tone}` : s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
+
+function PreparedSigns({ night, signs, texts, atlas: { tex, rows } }: {
+  night: number; signs: Sign[]; texts: string[]; atlas: { tex: THREE.CanvasTexture; rows: number };
+}) {
+  const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
+  const built = useMemo(() => {
+    const flags = signs.filter((s) => !s.text);
     const faces: THREE.BufferGeometry[] = [];
     const frame: THREE.BufferGeometry[] = [];
     const alleys: { x: number; y: number; z: number; faces: THREE.BufferGeometry; post: THREE.BufferGeometry }[] = [];
@@ -412,7 +445,7 @@ export const HanoiSigns = memo(function HanoiSigns({
       postsMaterial: new THREE.MeshStandardMaterial({ color: "#5d6168", roughness: 0.7 }),
       tex,
     };
-  }, [map, hideNamHuongPlaque]);
+  }, [signs, texts, tex, rows]);
   built.signsMaterial.emissiveIntensity = 0.12 + glow * 0.7;
   const alleyGroup = useRef<THREE.Group>(null);
   const localCamera = useMemo(() => new THREE.Vector3(), []);
@@ -456,4 +489,4 @@ export const HanoiSigns = memo(function HanoiSigns({
       )}
     </group>
   );
-});
+}

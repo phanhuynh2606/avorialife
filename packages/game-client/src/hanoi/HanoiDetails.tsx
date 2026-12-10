@@ -329,11 +329,13 @@ export const HanoiDetails = memo(function HanoiDetails({
   const surfacesReady = useCitySurfacePixels();
   const [mounted, setMounted] = useState(false);
   const [treesReady, setTreesReady] = useState(false);
+  const [signsReady, setSignsReady] = useState(false);
   useEffect(() => {
-    if (mounted && treesReady) onReady?.();
-  }, [mounted, treesReady, onReady]);
+    if (mounted && treesReady && signsReady) onReady?.();
+  }, [mounted, treesReady, signsReady, onReady]);
   const onMounted = useMemo(() => () => setMounted(true), []);
   const onTreesReady = useMemo(() => () => setTreesReady(true), []);
+  const onSignsReady = useMemo(() => () => setSignsReady(true), []);
   if (!surfacesReady || !details) return null;
   return (
     <DetailsMount onReady={onMounted}>
@@ -370,7 +372,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       />
       <ServiceBuildings />
       <GameHall />
-      <HanoiSigns night={night} hideNamHuongPlaque />
+      <HanoiSigns night={night} hideNamHuongPlaque onReady={onSignsReady} />
       <HanoiFlags night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />
       <SidewalkLife placements={details.sidewalk} showVignettes={lampLights !== 0} />
       <Suspense fallback={null}>
