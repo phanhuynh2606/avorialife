@@ -290,6 +290,14 @@ function annotate(profile, navigationStart, task) {
 }
 
 async function measure(name, places, run) {
+  const beforeIdle = cpus();
+  await delay(1000);
+  const afterIdle = cpus();
+  const cpuTime = cpu => Object.values(cpu.times).reduce((sum, time) => sum + time, 0);
+  const idleTotal = afterIdle.reduce((sum, cpu, i) => sum + cpuTime(cpu) - cpuTime(beforeIdle[i]), 0);
+  const idleTime = afterIdle.reduce((sum, cpu, i) => sum + cpu.times.idle - beforeIdle[i].times.idle, 0);
+  const backgroundCpuLoad = 100 * (1 - idleTime / idleTotal);
+  if (process.env.SCENE_BENCH_REQUIRE_IDLE === "1") assert(backgroundCpuLoad < 20, `CPU nền ${backgroundCpuLoad.toFixed(1)}% vượt 20%`);
   const folder = await mkdtemp(join(tmpdir(), "avoria-scene-"));
   const child = spawn(
     chrome,
@@ -526,6 +534,7 @@ async function measure(name, places, run) {
           .map(({ name, startTime, responseEnd, transferSize }) => ({ path: new URL(name).pathname, startTime, responseEnd, transferSize }));
         return { adapter, events, builds, tasks, compiles, memory, errors, workers, painted, frames, geometry, resources, visible: !document.hidden, refresh: performance.timeOrigin };
       })()`);
+      if (portalMode && place !== "interior") assert(!result.events.some(event => ["enterCity", "returnFarm"].includes(event.type) && event.at > ended && event.at < ended + 3000), "Đường phục hồi đã đi vào cổng lần nữa");
       assert(result.visible);
       const shown = result.events.find(
         (event) =>
@@ -580,6 +589,7 @@ async function measure(name, places, run) {
               overlay?.frame === undefined ? null : overlay.frame - started,
             longestFrame,
             cpuLoad: total > 0 ? 100 * (1 - idle / total) : null,
+            backgroundCpuLoad,
             shaderVariants: identities("key"),
             materialsBuilt: identities("materialId"),
             ...result,

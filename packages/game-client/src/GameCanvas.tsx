@@ -12,6 +12,7 @@ import { House } from "./house";
 import { FARM } from "./farm";
 import { FarmCountdown, FarmHoverLabels } from "./farm/FarmLabels";
 import { FarmLayer } from "./farm/FarmLayer";
+import { FarmMount } from "./farm/FarmMount";
 import { CITY_GATE, Surroundings } from "./surroundings";
 import { Lamps } from "./lamps";
 import { PondWater } from "./pond";
@@ -586,63 +587,73 @@ export const GameCanvas = memo(function GameCanvas({
         </>
       ) : (
         <FarmHoverLabels>
-          <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} cropLabels={cropLabels} onGeometryReady={onYardReady} />
-          <MSurroundings night={night} onReady={onLaneReady} />
-          <GardenBenches bridge={bridge} />
-          <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
-          <MPond bridge={bridge} reflect={envEffects && quality === "Cao"} night={night} />
-          <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn" homeLevel={visiting ? undefined : houseLevel}>
-            <MHouse position={FARM.house} level={houseLevel} />
-          </FarmClick>
-          {/* giàn giáo luôn bao khung nhà cấp 2-3 (7,2 × 4,5 m) vì nâng cấp chỉ đi lên */}
-          {!visiting && houseBuildAt !== null && (
-            <>
-              <HouseScaffold position={FARM.house} width={7.2} depth={4.5} />
-              <FarmCountdown position={[FARM.house[0], FARM.house[1] + 4.65, FARM.house[2]]} entries={[{ label: "Đang xây", finishAt: houseBuildAt }]} />
-            </>
-          )}
-          {houseLevel >= HOUSE_UNLOCK.chest && (
-            <FarmClick bridge={bridge} prop="chest" label="Nhà kho">
-              <FarmChest position={FARM.chest} />
-            </FarmClick>
-          )}
-          {houseLevel >= HOUSE_UNLOCK.kitchen && (
-            <FarmClick bridge={bridge} prop="kitchen" label="Bếp nấu">
-              <FarmStove position={FARM.stove} />
-              {!visiting && !!stoveCountdowns?.length && (
-                <FarmCountdown position={[FARM.stove[0], FARM.stove[1] + 1.55, FARM.stove[2]]} entries={stoveCountdowns} />
+          <FarmMount key={rendered.key}>
+            <group>
+              <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} cropLabels={cropLabels} onGeometryReady={onYardReady} />
+              <MSurroundings night={night} onReady={onLaneReady} />
+              <GardenBenches bridge={bridge} />
+              <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
+              <MPond bridge={bridge} reflect={envEffects && quality === "Cao"} night={night} />
+            </group>
+            <group>
+              <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn" homeLevel={visiting ? undefined : houseLevel}>
+                <MHouse position={FARM.house} level={houseLevel} />
+              </FarmClick>
+              {/* giàn giáo luôn bao khung nhà cấp 2-3 (7,2 × 4,5 m) vì nâng cấp chỉ đi lên */}
+              {!visiting && houseBuildAt !== null && (
+                <>
+                  <HouseScaffold position={FARM.house} width={7.2} depth={4.5} />
+                  <FarmCountdown position={[FARM.house[0], FARM.house[1] + 4.65, FARM.house[2]]} entries={[{ label: "Đang xây", finishAt: houseBuildAt }]} />
+                </>
               )}
-            </FarmClick>
-          )}
-          <FarmClick bridge={bridge} prop="farmLog" label="Nhật ký vườn">
-            <FarmLogBoard position={FARM.logBoard} />
-          </FarmClick>
-          <LivestockLayer bridge={bridge} sleeping={night > 0.6} />
-          <MNpcs bridge={bridge} night={night} />
-          {guardDog && <FarmKennel bridge={!visiting || canCareVisitPets ? bridge : undefined} {...guardDog} reaction={petReaction} />}
-          {homePets?.length ? (
-            <HomePets pets={homePets} ownerName={homePetsOwner} bridge={!visiting || canCareVisitPets ? bridge : undefined}
-              reaction={petReaction} clockOffset={guardDog?.clockOffset}
-              renderBowl={(petId, fed) => <PetBowls petId={petId} fed={fed} bridge={!visiting || canCareVisitPets ? bridge : undefined} />} />
-          ) : null}
-          <Well bridge={bridge} position={FARM.well} />
-          <Bathhouse bridge={bridge} position={FARM.bath} />
-          <GarageShed bridge={bridge} vehicle={vehicle} hasCar={hasCar} night={night} castShadow={Q.shadow > 0} />
-          <Highlight bridge={bridge} />
-          <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
-          <MPlayer
-            fovDeg={cam.fovDeg}
-            walkView={cam.walkView}
-            key="farm"
-            kennel={!!guardDog}
-            hasCar={hasCar}
-            spawn={wasCity ? FARM_RETURN : undefined}
-            spawnYaw={Math.PI}
-            character={character}
-            onAvatarReady={onAvatarReady}
-            houseLevel={houseLevel}
-            bridge={bridge}
-          />
+              {houseLevel >= HOUSE_UNLOCK.chest && (
+                <FarmClick bridge={bridge} prop="chest" label="Nhà kho">
+                  <FarmChest position={FARM.chest} />
+                </FarmClick>
+              )}
+              {houseLevel >= HOUSE_UNLOCK.kitchen && (
+                <FarmClick bridge={bridge} prop="kitchen" label="Bếp nấu">
+                  <FarmStove position={FARM.stove} />
+                  {!visiting && !!stoveCountdowns?.length && (
+                    <FarmCountdown position={[FARM.stove[0], FARM.stove[1] + 1.55, FARM.stove[2]]} entries={stoveCountdowns} />
+                  )}
+                </FarmClick>
+              )}
+              <FarmClick bridge={bridge} prop="farmLog" label="Nhật ký vườn">
+                <FarmLogBoard position={FARM.logBoard} />
+              </FarmClick>
+            </group>
+            <group>
+              <LivestockLayer bridge={bridge} sleeping={night > 0.6} />
+              <MNpcs bridge={bridge} night={night} />
+              {guardDog && <FarmKennel bridge={!visiting || canCareVisitPets ? bridge : undefined} {...guardDog} reaction={petReaction} />}
+              {homePets?.length ? (
+                <HomePets pets={homePets} ownerName={homePetsOwner} bridge={!visiting || canCareVisitPets ? bridge : undefined}
+                  reaction={petReaction} clockOffset={guardDog?.clockOffset}
+                  renderBowl={(petId, fed) => <PetBowls petId={petId} fed={fed} bridge={!visiting || canCareVisitPets ? bridge : undefined} />} />
+              ) : null}
+            </group>
+            <group>
+              <Well bridge={bridge} position={FARM.well} />
+              <Bathhouse bridge={bridge} position={FARM.bath} />
+              <GarageShed bridge={bridge} vehicle={vehicle} hasCar={hasCar} night={night} castShadow={Q.shadow > 0} />
+              <Highlight bridge={bridge} />
+              <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
+              <MPlayer
+                fovDeg={cam.fovDeg}
+                walkView={cam.walkView}
+                key="farm"
+                kennel={!!guardDog}
+                hasCar={hasCar}
+                spawn={wasCity ? FARM_RETURN : undefined}
+                spawnYaw={Math.PI}
+                character={character}
+                onAvatarReady={onAvatarReady}
+                houseLevel={houseLevel}
+                bridge={bridge}
+              />
+            </group>
+          </FarmMount>
         </FarmHoverLabels>
       )}
       {envEffects && dirty && <Flies />}

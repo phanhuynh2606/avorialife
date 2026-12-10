@@ -94,11 +94,11 @@ index f376be23..76fe2528 100644
        <div className={styles.controls}>
          <h1>{place === "interior" && room === HANG_HANH ? INTERIORS[room]!.name : "Hà Nội · Bản đồ thử"}</h1>
          <p>Dùng WASD hoặc bấm mặt đường để đi.</p>
-diff --git a/packages/game-client/src/GameCanvas.tsx b/packages/game-client/src/GameCanvas.tsx
-index d5fdec55..fe0dfe62 100644
---- a/packages/game-client/src/GameCanvas.tsx
-+++ b/packages/game-client/src/GameCanvas.tsx
-@@ -159,6 +159,11 @@ function Report({
+diff --git a/packages/game-client/src/SceneWarmup.tsx b/packages/game-client/src/SceneWarmup.tsx
+index 910e950a..bad8576c 100644
+--- a/packages/game-client/src/SceneWarmup.tsx
++++ b/packages/game-client/src/SceneWarmup.tsx
+@@ -67,6 +67,11 @@ export function SceneWarmup({
    onDowngrade: () => void;
  }) {
    const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
@@ -129,10 +129,10 @@ index 87f830e5..5cc638a3 100644
      if (ring.current) {
        const s = 1 + 0.06 * Math.sin(t * 3);
 diff --git a/packages/game-client/src/player.tsx b/packages/game-client/src/player.tsx
-index 6f592a64..76b505e6 100644
+index 6f592a64..4590c413 100644
 --- a/packages/game-client/src/player.tsx
 +++ b/packages/game-client/src/player.tsx
-@@ -405,6 +405,34 @@ export function PlayerController({
+@@ -405,6 +405,36 @@ export function PlayerController({
      : terrainOk;
    const okRef = useRef(ok);
    okRef.current = ok;
@@ -156,8 +156,10 @@ index 6f592a64..76b505e6 100644
 +        return false;
 +      },
 +      sceneBenchWalkAfter: () => {
-+        for (const [dx, dz] of [[0, 4], [4, 0], [0, -4], [-4, 0]]) {
++        const gates = (window as unknown as { sceneBench?: { gates: Record<string, [number, number][]> } }).sceneBench?.gates[city ? "farm" : "city"] ?? [];
++        for (const [dx, dz] of [[0, -4], [4, 0], [0, 4], [-4, 0]]) {
 +          if (!okRef.current(pos.x + dx!, pos.z + dz!)) continue;
++          if (gates.some(([x, z]) => Math.hypot(pos.x + dx! - x, pos.z + dz! - z) < 5)) continue;
 +          target.current = new THREE.Vector3(pos.x + dx!, 0, pos.z + dz!);
 +          return;
 +        }

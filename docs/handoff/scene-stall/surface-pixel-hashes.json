@@ -1,0 +1,16 @@
+{
+  "baseline": "65d6f495",
+  "hashes": {
+    "oldBrick": "76ac9f777d8cf1df9f0c2513bed351d59a725efe5d6e45c5984884004f05abcd",
+    "granite": "197e334be82d29a3e8acba641dd912205c82eb395c7903e29d983598a6bc784a",
+    "stonePavers": "33cb8fd74497a47890d34b92931e0533cef7b542e9dd3d9818f4f54906c633bb",
+    "terrazzo": "08da05dab09bcfc64142aa4b43b51fe283dd6a0e91413155a26de16b6f3d91d8",
+    "stoneCurb": "06ba3f701ce9c6cc69ceab3b43f6c02f916bfb523aafb0b4d7e78540a944903f",
+    "concreteCurb": "47569bb7f5660e8594e2ae5060765ef7fd55cf185b7335758c6e68c8c183be4c",
+    "asphalt": "6118b32c58f4119a0a07606de401eff98e5b2fee307eb789fdb0c31c503a6c79",
+    "patchedAsphalt": "ea5e2d4d8236d9ee4505a2ff76e0912442e8c124e7b9642632a336240104062a",
+    "wornPaint": "94ee57dfffa8404cadb3c0aa369348d0a9a43b73fee74a4d1c10746920a22ec8",
+    "manhole": "cdda54463d7f07dbd37dda7f350a7f1ecc605ffede2135eeacc477953f908c6b",
+    "weather": "981226d4275df7bf502a81ec02530552b1bdf5151b19ba1fe4287712815841d0"
+  }
+}

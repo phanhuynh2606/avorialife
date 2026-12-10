@@ -1,12 +1,12 @@
 import { useDispose } from "../hooks/use-dispose";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec3, vertexColor } from "three/tsl";
 import type { HanoiMap } from "@avoria/game-config";
 import { createDistrictSurfaceTextures } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS } from "./hanoi-houses";
-import { cacheSurfacePixels, missingSurfacePixels, surfaceTextures } from "./hanoi-surfaces";
-import type { HanoiSurfaceResponse } from "../scene-geometry.worker";
+import { surfaceTextures } from "./hanoi-surfaces";
+import { useCitySurfacePixels } from "../hooks/use-city-surface-pixels";
 import { CHUNK, ChunkedMesh } from "./ChunkedMesh";
 import { WaitingPlots } from "./WaitingPlots";
 import { hanoiLakeGlintsMaterial, hanoiWaterMaterial } from "./lake";
@@ -124,10 +124,10 @@ function StreetSignboards({ chunks }: { chunks: readonly Chunk[] }) {
     return t;
   }, []);
   useDispose(atlas, (t) => t.dispose());
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ map: atlas, name: "city-signs" }), [atlas]);
+  useDispose(material, m => m.dispose());
   return (
-    <ChunkedMesh name="signs" chunks={chunks} maxDistance={CHUNK.detailDistance}>
-      <meshBasicMaterial map={atlas} />
-    </ChunkedMesh>
+    <ChunkedMesh name="signs" chunks={chunks} maxDistance={CHUNK.detailDistance} material={material} />
   );
 }
 
@@ -150,49 +150,11 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   night?: number;
 }) {
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
-  const surfacesReady = useSurfacePixels();
+  const surfacesReady = useCitySurfacePixels();
   const meshes = useHanoiGeometry(map, labDetail, ambientTier !== undefined, surfacesReady ? onReady : undefined, onPartProgress);
   if (!surfacesReady) return null;
   return <HanoiGround meshes={meshes} glow={glow} night={night} lighting={lighting} map={map} ambientTier={ambientTier} />;
 });
-
-function useSurfacePixels() {
-  const [ready, setReady] = useState(() => !missingSurfacePixels().length);
-  useEffect(() => {
-    if (ready) return;
-    const textures = missingSurfacePixels();
-    if (!textures.length) {
-      setReady(true);
-      return;
-    }
-    let worker: Worker | undefined;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const finish = () => {
-      worker?.terminate();
-      clearTimeout(timeout);
-      setReady(true);
-    };
-    try {
-      worker = new Worker(new URL("../scene-geometry.worker.js", import.meta.url), { type: "module" });
-      worker.onmessage = ({ data }: MessageEvent<HanoiSurfaceResponse>) => {
-        if (!data?.pixels) return;
-        cacheSurfacePixels(data.texture, data.pixels);
-        if (!missingSurfacePixels().length) finish();
-      };
-      worker.onerror = finish;
-      worker.onmessageerror = finish;
-      worker.postMessage({ kind: "surfaces", textures });
-      timeout = setTimeout(finish, 10_000);
-    } catch {
-      finish();
-    }
-    return () => {
-      worker?.terminate();
-      clearTimeout(timeout);
-    };
-  }, [ready]);
-  return ready;
-}
 
 function HanoiGround({ meshes, glow, night, lighting, map, ambientTier }: {
   meshes: ReturnType<typeof useHanoiGeometry>;
@@ -226,6 +188,17 @@ function HanoiGround({ meshes, glow, night, lighting, map, ambientTier }: {
   useDispose(waterMat, (w) => w.material.dispose());
   useDispose(glintsMat, (w) => w.material.dispose());
   useDispose(roadMaterial, (roadMaterial) => roadMaterial.dispose());
+  const details = useMemo(() => ({
+    contact: new THREE.MeshBasicMaterial({ name: "city-contact", vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }),
+    windows: new THREE.MeshStandardMaterial({ name: "city-windows", vertexColors: true, roughness: 0.38, metalness: 0.08 }),
+    litWindows: new THREE.MeshStandardMaterial({ name: "city-lit-windows", vertexColors: true, roughness: 0.4, emissive: "#ffd59a" }),
+    frontages: new THREE.MeshStandardMaterial({ name: "city-frontages", vertexColors: true, roughness: 0.85 }),
+    curbs: new THREE.MeshStandardMaterial({ name: "city-curbs", color: "#a7a69b", roughness: 0.95 }),
+    medianCurbs: new THREE.MeshStandardMaterial({ name: "city-median-curbs", vertexColors: true, roughness: 0.95 }),
+    hedges: new THREE.MeshStandardMaterial({ name: "city-hedges", vertexColors: true, roughness: 0.94 }),
+  }), []);
+  details.litWindows.emissiveIntensity = glow * 1.5;
+  useDispose(details, materials => Object.values(materials).forEach(material => material.dispose()));
   useDispose(surfaces, () =>
       Object.values(surfaces).forEach((maps) =>
         Object.values(maps).forEach((texture) => texture.dispose()),
@@ -275,27 +248,21 @@ function HanoiGround({ meshes, glow, night, lighting, map, ambientTier }: {
         </mesh>
       )}
       {meshes.cells.curbs ? (
-        <ChunkedMesh name="curbs" chunks={meshes.cells.curbs} receiveShadow>
-          <meshStandardMaterial color="#a7a69b" roughness={0.95} />
-        </ChunkedMesh>
+        <ChunkedMesh name="curbs" chunks={meshes.cells.curbs} receiveShadow material={details.curbs} />
       ) : meshes.geometry.curbs && (
         <mesh name="curbs" geometry={meshes.geometry.curbs} receiveShadow>
           <meshStandardMaterial color="#a7a69b" roughness={0.95} />
         </mesh>
       )}
       {meshes.cells.medianCurbs ? (
-        <ChunkedMesh name="median curbs" chunks={meshes.cells.medianCurbs} receiveShadow>
-          <meshStandardMaterial vertexColors roughness={0.95} />
-        </ChunkedMesh>
+        <ChunkedMesh name="median curbs" chunks={meshes.cells.medianCurbs} receiveShadow material={details.medianCurbs} />
       ) : meshes.geometry.medianCurbs && (
         <mesh name="median curbs" geometry={meshes.geometry.medianCurbs} receiveShadow>
           <meshStandardMaterial vertexColors roughness={0.95} />
         </mesh>
       )}
       {meshes.cells.medianHedges ? (
-        <ChunkedMesh name="median hedges" chunks={meshes.cells.medianHedges} receiveShadow>
-          <meshStandardMaterial vertexColors roughness={0.94} />
-        </ChunkedMesh>
+        <ChunkedMesh name="median hedges" chunks={meshes.cells.medianHedges} receiveShadow material={details.hedges} />
       ) : meshes.geometry.medianHedges && (
         <mesh name="median hedges" geometry={meshes.geometry.medianHedges} receiveShadow>
           <meshStandardMaterial vertexColors roughness={0.94} />
@@ -379,23 +346,10 @@ function HanoiGround({ meshes, glow, night, lighting, map, ambientTier }: {
       {ambientTier && meshes.ambient && <HanoiAmbient paths={meshes.ambient} tier={ambientTier} />}
       <group userData={{ cameraFootprints: meshes.cameraFootprints }} />
       <ChunkedMesh name="buildings" chunks={meshes.cells.buildings} castShadow receiveShadow material={wallMaterial.material} />
-      <ChunkedMesh name="contact" chunks={meshes.cells.contact} maxDistance={CHUNK.detailDistance}>
-        <meshBasicMaterial vertexColors transparent depthWrite={false} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-3} />
-      </ChunkedMesh>
-      <ChunkedMesh name="windows" chunks={meshes.cells.windows} maxDistance={CHUNK.detailDistance}>
-        <meshStandardMaterial vertexColors roughness={0.38} metalness={0.08} />
-      </ChunkedMesh>
-      <ChunkedMesh name="windows" chunks={meshes.cells.litWindows} maxDistance={CHUNK.detailDistance}>
-        <meshStandardMaterial
-          vertexColors
-          roughness={0.4}
-          emissive="#ffd59a"
-          emissiveIntensity={glow * 1.5}
-        />
-      </ChunkedMesh>
-      <ChunkedMesh name="frontages" chunks={meshes.cells.frontages} receiveShadow maxDistance={CHUNK.detailDistance}>
-        <meshStandardMaterial vertexColors roughness={0.85} />
-      </ChunkedMesh>
+      <ChunkedMesh name="contact" chunks={meshes.cells.contact} maxDistance={CHUNK.detailDistance} material={details.contact} />
+      <ChunkedMesh name="windows" chunks={meshes.cells.windows} maxDistance={CHUNK.detailDistance} material={details.windows} />
+      <ChunkedMesh name="windows" chunks={meshes.cells.litWindows} maxDistance={CHUNK.detailDistance} material={details.litWindows} />
+      <ChunkedMesh name="frontages" chunks={meshes.cells.frontages} receiveShadow maxDistance={CHUNK.detailDistance} material={details.frontages} />
       {meshes.cells.signs?.length ? <StreetSignboards chunks={meshes.cells.signs} /> : null}
     </>
   );

@@ -195,6 +195,19 @@ function noise(u: number, v: number, period: number) {
 }
 
 // Ghi màu theo pixel để mạch, độ loang và hạt đá đều lặp được ở ranh giới UV.
+type DistrictPixels = Record<string, Uint8ClampedArray>;
+const districtPixels: DistrictPixels = {};
+
+export function cacheDistrictSurfacePixels(pixels: DistrictPixels) {
+  Object.assign(districtPixels, pixels);
+}
+
+export function buildDistrictSurfacePixels(): DistrictPixels {
+  const textures = createDistrictSurfaceTextures();
+  Object.values(textures).forEach((texture) => texture.dispose());
+  return districtPixels;
+}
+
 function canvasTexture(
   name: string,
   size: number,
@@ -205,20 +218,28 @@ function canvasTexture(
   ) => readonly [number, number, number, number],
   repeat = true,
 ) {
+  let data = districtPixels[name];
+  if (!data) {
+    data = new Uint8ClampedArray(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        data.set(
+          pixel((x + 0.5) / size, (y + 0.5) / size, hash(x, y)),
+          (y * size + x) * 4,
+        );
+      }
+    }
+    districtPixels[name] = data;
+  }
+  if (typeof document === "undefined")
+    return new THREE.DataTexture(data, size, size);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx)
     throw new Error("Cannot create Hanoi surface texture without Canvas 2D");
   const image = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      image.data.set(
-        pixel((x + 0.5) / size, (y + 0.5) / size, hash(x, y)),
-        (y * size + x) * 4,
-      );
-    }
-  }
+  image.data.set(data);
   ctx.putImageData(image, 0, 0);
   const map = new THREE.CanvasTexture(canvas);
   map.name = `Hanoi surface / ${name}`;

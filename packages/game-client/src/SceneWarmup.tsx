@@ -70,13 +70,18 @@ export function SceneWarmup({
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const idle = useGameFrameLoop(paused, limitFps, mobile && warmed);
-  const governor = useResolutionGovernor(renderQuality(quality, mobile), warmed && !paused, limitFps !== 30, onDowngrade, mobile, idle);
+  const governor = useResolutionGovernor(
+    renderQuality(quality, mobile),
+    warmed && !paused,
+    limitFps !== 30,
+    onDowngrade,
+    mobile,
+    idle,
+  );
   useLayoutEffect(() => {
     camera.far = cameraFar;
     camera.updateProjectionMatrix();
   }, [camera, cameraFar]);
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
   const frames = useRef(0);
   const readySent = useRef(false);
   const waitFrames = useRef(0);
@@ -91,7 +96,7 @@ export function SceneWarmup({
       const { p95Ms, stutterCount } = governor.metrics();
       bridge.emit({
         type: "fps",
-        fps: Math.round(frames.current * 1000 / (now - reportedAt)),
+        fps: Math.round((frames.current * 1000) / (now - reportedAt)),
         drawCalls: gl.info.render.drawCalls,
         triangles: gl.info.render.triangles,
         frameP95Ms: p95Ms,
@@ -133,10 +138,6 @@ export function SceneWarmup({
       if (cancelled || warming) return;
       warming = true;
       onWarmFrames(warmupKey);
-      if (pausedRef.current || document.hidden) {
-        finish(false);
-        return;
-      }
       onProgress(warmupKey, 93, "Đang kiểm tra khung hình…");
       budget.current = budgetWarmRenders(gl);
       completeFrame.current = false;
@@ -145,18 +146,14 @@ export function SceneWarmup({
         finishFrame = requestAnimationFrame(() => finish(true));
       };
     };
-    const onVisibilityChange = () => {
-      if (document.hidden && warming) finish(false);
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    const safety = waitForCompileProgress(() => {
-      if (!warming) performance.mark("avoria-scene-compile-timeout");
-      if (pausedRef.current || document.hidden) {
-        onWarmFrames(warmupKey);
-        finish(false);
-      }
-      else warmFrames();
-    }, SCENE_COMPILE_IDLE_MS, SCENE_COMPILE_MAX_MS);
+    const safety = waitForCompileProgress(
+      () => {
+        if (!warming) performance.mark("avoria-scene-compile-timeout");
+        warmFrames();
+      },
+      SCENE_COMPILE_IDLE_MS,
+      SCENE_COMPILE_MAX_MS,
+    );
     const run = async () => {
       onProgress(warmupKey, 78, "Đang chuẩn bị ánh sáng…");
       try {
@@ -164,7 +161,11 @@ export function SceneWarmup({
         await precompile(gl, scene, camera, scene, ({ loaded, total }) => {
           if (!cancelled && !warming && total > 0) {
             safety.progress(loaded);
-            onProgress(warmupKey, 78 + 14 * loaded / total, "Đang chuẩn bị ánh sáng…");
+            onProgress(
+              warmupKey,
+              78 + (14 * loaded) / total,
+              "Đang chuẩn bị ánh sáng…",
+            );
           }
         });
       } catch {
@@ -177,50 +178,78 @@ export function SceneWarmup({
       cancelled = true;
       safety.stop();
       cancelAnimationFrame(finishFrame);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
       waitFrames.current = 0;
       finishWarmup.current = null;
       budget.current?.dispose();
       budget.current = null;
     };
-  }, [gl, scene, camera, bridge, warmupKey, assetsReady, onWarmed, onWarmFrames, onProgress]);
+  }, [
+    gl,
+    scene,
+    camera,
+    bridge,
+    warmupKey,
+    assetsReady,
+    onWarmed,
+    onWarmFrames,
+    onProgress,
+  ]);
 
   useFrame(() => {
     frames.current++;
     if (waitFrames.current > 0) {
       if (completeFrame.current) waitFrames.current--;
       else waitFrames.current = 4;
-      onProgress(warmupKey, 97 - waitFrames.current, "Đang kiểm tra khung hình…");
+      onProgress(
+        warmupKey,
+        97 - waitFrames.current,
+        "Đang kiểm tra khung hình…",
+      );
       if (waitFrames.current === 0) finishWarmup.current?.();
       budget.current?.begin();
       queueMicrotask(() => {
         if (budget.current) completeFrame.current = budget.current.end();
       });
-      scene.traverseVisible(object => {
+      scene.traverseVisible((object) => {
         const light = object as THREE.Light & { shadow?: THREE.LightShadow };
-        if (light.isLight && light.castShadow && light.shadow) light.shadow.needsUpdate = true;
+        if (light.isLight && light.castShadow && light.shadow)
+          light.shadow.needsUpdate = true;
       });
     }
   });
-  return <AssetProgress sceneKey={warmupKey} enabled={!assetsReady} onProgress={onProgress} />;
+  return (
+    <AssetProgress
+      sceneKey={warmupKey}
+      enabled={!assetsReady}
+      onProgress={onProgress}
+    />
+  );
 }
 
-function AssetProgress({ sceneKey, enabled, onProgress }: {
+function AssetProgress({
+  sceneKey,
+  enabled,
+  onProgress,
+}: {
   sceneKey: number;
   enabled: boolean;
   onProgress: (key: number, percent: number, description: string) => void;
 }) {
-  const loaded = useProgress(state => state.loaded);
-  const total = useProgress(state => state.total);
-  const active = useProgress(state => state.active);
+  const loaded = useProgress((state) => state.loaded);
+  const total = useProgress((state) => state.total);
+  const active = useProgress((state) => state.active);
   const baseline = useRef({ sceneKey, loaded: 0 });
-  if (baseline.current.sceneKey !== sceneKey) baseline.current = { sceneKey, loaded };
+  if (baseline.current.sceneKey !== sceneKey)
+    baseline.current = { sceneKey, loaded };
   useEffect(() => {
     const count = total - baseline.current.loaded;
     if (!enabled || !active || count <= 0) return;
     const done = Math.max(0, loaded - baseline.current.loaded);
-    onProgress(sceneKey, 12 + 12 * done / count, `Đang tải tài nguyên (${done}/${count} tệp)…`);
+    onProgress(
+      sceneKey,
+      12 + (12 * done) / count,
+      `Đang tải tài nguyên (${done}/${count} tệp)…`,
+    );
   }, [loaded, total, active, enabled, sceneKey, onProgress]);
   return null;
 }
-

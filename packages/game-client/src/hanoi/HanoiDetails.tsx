@@ -1,4 +1,5 @@
 import { useDispose } from "../hooks/use-dispose";
+import { useCitySurfacePixels } from "../hooks/use-city-surface-pixels";
 import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
@@ -646,6 +647,8 @@ export const HanoiDetails = memo(function HanoiDetails({
   const sidewalk = useMemo(() => sidewalkPlan(map), [map]);
   const benchObstacles = useMemo(() => [...hanoiBenchTreeObstacles(), ...serviceApproachBenchObstacles], []);
   useDispose(geometry, (g) => g?.dispose());
+  const surfacesReady = useCitySurfacePixels();
+  if (!surfacesReady) return null;
   return (
     <>
       <ChunkedMesh name="details" geometry={geometry}>

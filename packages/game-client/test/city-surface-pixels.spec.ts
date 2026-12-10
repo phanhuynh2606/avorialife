@@ -1,0 +1,22 @@
+import { expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { buildDistrictSurfacePixels } from "../src/hanoi/district-surfaces";
+import { buildNhaOngWeatherPixels } from "../src/hanoi/nha-ong-weather";
+
+it("generates exactly the same paving and weather pixels as main without Canvas 2D", () => {
+  const reference = JSON.parse(
+    readFileSync("docs/handoff/scene-stall/surface-pixel-hashes.json", "utf8"),
+  ) as { hashes: Record<string, string> };
+  const pixels = {
+    ...buildDistrictSurfacePixels(),
+    weather: buildNhaOngWeatherPixels(),
+  };
+  const hashes = Object.fromEntries(
+    Object.entries(pixels).map(([name, data]) => [
+      name,
+      createHash("sha256").update(data).digest("hex"),
+    ]),
+  );
+  expect(hashes).toEqual(reference.hashes);
+});

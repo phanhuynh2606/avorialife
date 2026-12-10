@@ -9,10 +9,17 @@ class FakeWorker {
   onmessageerror?: () => void;
   terminate = vi.fn();
   postMessage = vi.fn();
-  constructor() { FakeWorker.instances.push(this); }
-  send(data: HanoiGeometryResponse) { this.onmessage?.({ data } as MessageEvent<HanoiGeometryResponse>); }
+  constructor() {
+    FakeWorker.instances.push(this);
+  }
+  send(data: HanoiGeometryResponse) {
+    this.onmessage?.({ data } as MessageEvent<HanoiGeometryResponse>);
+  }
 }
-afterEach(() => { vi.unstubAllGlobals(); FakeWorker.instances = []; });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  FakeWorker.instances = [];
+});
 
 it("reuses transferred city arrays on a second visit and a demanded preload survives cancellation", async () => {
   vi.stubGlobal("Worker", FakeWorker);
@@ -23,7 +30,13 @@ it("reuses transferred city arrays on a second visit and a demanded preload surv
   first.cancel();
   expect(worker.terminate).not.toHaveBeenCalled();
   worker.send({ parts: [], cameraFootprints: [], buildMs: 12 });
-  expect(await demanded.promise).toEqual({ parts: [], cameraFootprints: [], buildMs: 12, ambient: undefined, bytes: 0 });
+  expect(await demanded.promise).toEqual({
+    parts: [],
+    cameraFootprints: [],
+    buildMs: 12,
+    ambient: undefined,
+    bytes: 0,
+  });
   expect(loadHanoiGeometry(HANOI_MAP, undefined, false, false)).toBe(first);
   expect(FakeWorker.instances).toHaveLength(1);
 });
@@ -34,7 +47,24 @@ it("drops oversized low-memory data after delivering it to the current scene", a
   const { loadHanoiGeometry } = await import("../src/hanoi/geometry-resource");
   const { HANOI_MAP: map } = await import("@avoria/game-config");
   const first = loadHanoiGeometry(map, undefined, false, true);
-  FakeWorker.instances[0]!.send({ parts: [{ layer: "ground", attributes: { position: { array: new Float32Array(7 * 1024 ** 2), itemSize: 3, normalized: false } }, sphere: [0, 0, 0, 1], groups: [] }], cameraFootprints: [], buildMs: 1 });
+  FakeWorker.instances[0]!.send({
+    parts: [
+      {
+        layer: "ground",
+        attributes: {
+          position: {
+            array: new Float32Array(7 * 1024 ** 2),
+            itemSize: 3,
+            normalized: false,
+          },
+        },
+        sphere: [0, 0, 0, 1],
+        groups: [],
+      },
+    ],
+    cameraFootprints: [],
+    buildMs: 1,
+  });
   expect((await first.promise).bytes).toBe(28 * 1024 ** 2);
   expect(loadHanoiGeometry(map, undefined, false, true)).not.toBe(first);
 });

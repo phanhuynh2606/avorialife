@@ -8,13 +8,16 @@ import {
   type HanoiGeometryResponse,
 } from "./hanoi/hanoi-geometry-data";
 import { buildSurfacePixels, type HanoiSurfaceKind } from "./hanoi/hanoi-surfaces";
+import { buildDistrictSurfacePixels } from "./hanoi/district-surfaces";
+import { buildNhaOngWeatherPixels } from "./hanoi/nha-ong-weather";
 
 type SurfaceRequest = { kind: "surfaces"; textures: HanoiSurfaceKind[] };
 export type HanoiSurfaceResponse = { texture: HanoiSurfaceKind; pixels: ReturnType<typeof buildSurfacePixels> };
+export type CityExtraSurfaceResponse = { district: ReturnType<typeof buildDistrictSurfacePixels>; weather: Uint8Array };
 
 const worker = self as unknown as {
   onmessage: (event: MessageEvent<HanoiGeometryRequest | FarmGeometryRequest | SurfaceRequest>) => void;
-  postMessage: (data: HanoiGeometryResponse | FarmGeometryResponse | HanoiSurfaceResponse, transfer: Transferable[]) => void;
+  postMessage: (data: HanoiGeometryResponse | FarmGeometryResponse | HanoiSurfaceResponse | CityExtraSurfaceResponse, transfer: Transferable[]) => void;
 };
 
 worker.onmessage = ({ data }) => {
@@ -23,6 +26,9 @@ worker.onmessage = ({ data }) => {
       const pixels = buildSurfacePixels(texture);
       worker.postMessage({ texture, pixels }, [pixels.color.buffer, pixels.normal.buffer, pixels.rough.buffer]);
     }
+    const district = buildDistrictSurfacePixels();
+    const weather = buildNhaOngWeatherPixels();
+    worker.postMessage({ district, weather }, [...Object.values(district).map(pixels => pixels.buffer as ArrayBuffer), weather.buffer as ArrayBuffer]);
     return;
   }
   if (data.kind === "yard" || data.kind === "surroundings") {
