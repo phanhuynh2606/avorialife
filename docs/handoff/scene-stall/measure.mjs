@@ -21,6 +21,7 @@ const captureProgress = process.env.SCENE_BENCH_CAPTURE_PROGRESS === "1";
 const portalMode = process.env.SCENE_BENCH_PORTAL;
 const profileCpu = process.env.SCENE_BENCH_NO_CPU_PROFILE !== "1";
 const hideDuringLoad = process.env.SCENE_BENCH_HIDE_ON_LOAD === "1";
+const allowOcclusion = process.env.SCENE_BENCH_ALLOW_OCCLUSION === "1";
 const compileDelayMs = Number(process.env.SCENE_BENCH_COMPILE_DELAY_MS ?? 0);
 const scenarios = {
   "pho-1": ["city"],
@@ -93,13 +94,19 @@ function installProbe(compileDelayMs) {
     workers: [],
     painted: [],
     frames: [],
+    frameCount: 0,
+    visibility: [{ at: performance.now(), state: document.visibilityState }],
     gates: { city: [], farm: [] },
+  });
+  document.addEventListener("visibilitychange", () => {
+    bench.visibility.push({ at: performance.now(), state: document.visibilityState });
   });
   addEventListener("sceneBenchGate", ({ detail: { to, at } }) =>
     bench.gates[to].push(at),
   );
   let previousFrame = 0;
   function frame(now) {
+    bench.frameCount++;
     if (previousFrame)
       bench.frames.push({ at: now, duration: now - previousFrame });
     if (bench.frames.length > 6000) bench.frames.splice(0, 2000);
@@ -319,8 +326,11 @@ async function measure(name, places, run) {
       "--remote-debugging-port=0",
       "--no-first-run",
       "--no-default-browser-check",
-      "--disable-backgrounding-occluded-windows",
-      "--disable-features=CalculateNativeWinOcclusion",
+      ...(allowOcclusion ? [] : [
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
+        "--disable-features=CalculateNativeWinOcclusion",
+      ]),
       `--window-size=${width},${height}`,
       "about:blank",
     ],
@@ -372,6 +382,8 @@ async function measure(name, places, run) {
     await page.send("Page.addScriptToEvaluateOnNewDocument", {
       source: `(${installProbe})(${compileDelayMs})`,
     });
+    if (process.env.SCENE_BENCH_SAVE_DATA === "1") await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } })" });
+    if (process.env.SCENE_BENCH_FIXED_DATE) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const Original = Date; const fixed = ${JSON.stringify(process.env.SCENE_BENCH_FIXED_DATE)}; globalThis.Date = class extends Original { constructor(...args) { super(...(args.length ? args : [fixed])); } static now() { return Original.now(); } }; })()` });
     const target = new URL(url);
     target.searchParams.set(
       "profile",
@@ -532,8 +544,14 @@ async function measure(name, places, run) {
         memorySamples.push({ place, at: ended, heap: await page.send("Runtime.getHeapUsage"), gpu: await evaluate("({ ...sceneBench.gl.info.memory })") });
         continue;
       }
-      if (portalMode) await evaluate("sceneBenchWalkAfter()");
+      const recovery = portalMode ? await evaluate("sceneBenchWalkAfter()") : null;
+      if (portalMode) assert(recovery, "Không có đường đi phục hồi tránh cổng");
       await delay(3000);
+      if (recovery) {
+        recovery.end = await evaluate("sceneBenchPosition()");
+        recovery.distance = Math.hypot(recovery.end[0] - recovery.from[0], recovery.end[1] - recovery.from[1]);
+        assert(recovery.distance > 0.5, "Nhân vật không đi được trong cửa sổ phục hồi");
+      }
       memorySamples.push({ place, at: ended, heap: await page.send("Runtime.getHeapUsage"), gpu: await evaluate("({ ...sceneBench.gl.info.memory })") });
       const profile = profileCpu
         ? (await page.send("Profiler.stop")).profile
@@ -551,13 +569,13 @@ async function measure(name, places, run) {
         (metric) => metric.name === "NavigationStart",
       ).value;
       const result = await evaluate(`(() => {
-        const { adapter, events, builds, tasks, compiles, memory, errors, workers, painted, frames } = sceneBench;
+        const { adapter, events, builds, tasks, compiles, memory, errors, workers, painted, frames, frameCount, visibility } = sceneBench;
         const geometry = [...performance.getEntriesByType("measure"), ...performance.getEntriesByType("mark")]
           .filter((entry) => entry.name.startsWith("hanoi-geometry") || entry.name === "avoria-scene-compile-timeout")
           .map(({ name, startTime, duration, detail }) => ({ name, startTime, duration, detail }));
         const resources = performance.getEntriesByType("resource").filter((entry) => entry.startTime >= ${started})
           .map(({ name, startTime, responseEnd, transferSize }) => ({ path: new URL(name).pathname, startTime, responseEnd, transferSize }));
-        return { adapter, events, builds, tasks, compiles, memory, errors, workers, painted, frames, geometry, resources, visible: !document.hidden, refresh: performance.timeOrigin };
+        return { adapter, events, builds, tasks, compiles, memory, errors, workers, painted, frames, frameCount, visibility, geometry, resources, visible: !document.hidden, refresh: performance.timeOrigin };
       })()`);
       if (portalMode && place !== "interior") assert(!result.events.some(event => ["enterCity", "returnFarm"].includes(event.type) && event.at > ended && event.at < ended + 3000), "Đường phục hồi đã đi vào cổng lần nữa");
       assert(result.visible);
@@ -607,6 +625,8 @@ async function measure(name, places, run) {
             quality,
             portalMode,
             profileCpu,
+            occlusionDisabled: !allowOcclusion,
+            navigationStart,
             started,
             shown,
             ended,
@@ -620,6 +640,7 @@ async function measure(name, places, run) {
             backgroundCpuDuringRun,
             cpuClock,
             memorySamples,
+            recovery,
             shaderVariants: identities("key"),
             materialsBuilt: identities("materialId"),
             ...result,
@@ -639,6 +660,8 @@ async function measure(name, places, run) {
           run,
           renderer: ready,
           total: ended - started,
+          backgroundCpuLoad,
+          backgroundCpuDuringRun,
           tasks,
         }),
       );

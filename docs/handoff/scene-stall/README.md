@@ -10,6 +10,12 @@ Vòng thử tiếp theo cho thấy compile toàn cảnh vẫn làm tổng vườ
 
 ## Bằng chứng và nguyên nhân
 
+### Vòng a88ccfe4: số đo không dùng để chứng nhận
+
+[16 lượt đã hoàn tất](measurements-followup-v2.json) so `a88ccfe4` với main `65d6f495`. Phố lạnh: candidate 17,4–19,5 giây, main 21,9–22,6 giây. Candidate vẫn có hai task dựng cảnh khoảng 0,8–1,1 giây, nên chưa đạt trần 300 ms. CPU nền về sau lên 80–94%; dừng các lượt còn trong hàng đợi sau lượt đang chạy. Các lượt này thiếu cờ `--disable-renderer-backgrounding` và lịch sử visibility/rAF, vì vậy không dùng để chứng nhận, kể cả những lượt có CPU trung bình dưới 20%.
+
+Harness mới ghi số rAF, từng thay đổi `document.visibilityState`, `navigationStart` và có đủ ba cờ chống background/occlusion theo hướng dẫn điều phối. `certificationEligible` yêu cầu cả tải CPU phù hợp lẫn thông tin visibility; dữ liệu cũ không tự được nâng thành số chứng nhận. Đặt `SCENE_BENCH_ALLOW_OCCLUSION=1` để kiểm tra tải khi tab/cửa sổ ẩn bằng Chrome thông thường, không dùng ba cờ đó.
+
 ### Điều tra tiếp 10/12: khóa cache lượt vẽ ấm
 
 Mẫu chẩn đoán mới qua GatePortal, WebGPU Trung, tắt CPU profiler: vườn **8.034,5 ms**, task lớn nhất khi chờ **341 ms**. CPU toàn máy **54,77%**, chỉ dùng xác định nguyên nhân, không phải số chứng nhận. Sau khi compile hoàn tất vẫn có **45** lần build đồng bộ, tổng **207,8 ms** trong lượt vẽ ấm: 35 không có cùng cặp object/material trong compile trước (gồm shadow override); 10 có context và lighting khác. [Từng build, object/material, pass, khóa và lần compile trước](garden-key-audit.json). Script `audit-builds.mjs INPUT OUTPUT` tái tạo đối chiếu; cần đọc nhóm dùng chung shader trước khi coi “không có cùng object/material” là chưa compile cấu trúc tương ứng.

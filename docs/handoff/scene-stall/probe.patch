@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/app/lab/city/page.tsx b/apps/web/src/app/lab/city/page.tsx
-index f376be23..76fe2528 100644
+index f376be23..d82f42b6 100644
 --- a/apps/web/src/app/lab/city/page.tsx
 +++ b/apps/web/src/app/lab/city/page.tsx
 @@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -45,7 +45,7 @@ index f376be23..76fe2528 100644
 +      sceneBenchSetQuality: setQuality,
 +    });
 +    return bridge.onEvent((event) => {
-+      if (event.type === "sceneLoading" || event.type === "ready" || event.type === "enterCity" || event.type === "returnFarm") {
++      if (event.type === "sceneLoading" || event.type === "ready" || event.type === "enterCity" || event.type === "returnFarm" || event.type === "fps") {
 +        window.dispatchEvent(new CustomEvent("sceneBenchEvent", { detail: event }));
 +      }
 +      if (event.type === "sceneLoading") {
@@ -95,10 +95,10 @@ index f376be23..76fe2528 100644
          <h1>{place === "interior" && room === HANG_HANH ? INTERIORS[room]!.name : "Hà Nội · Bản đồ thử"}</h1>
          <p>Dùng WASD hoặc bấm mặt đường để đi.</p>
 diff --git a/packages/game-client/src/SceneWarmup.tsx b/packages/game-client/src/SceneWarmup.tsx
-index 910e950a..bad8576c 100644
+index 7593aba2..8ebc8a86 100644
 --- a/packages/game-client/src/SceneWarmup.tsx
 +++ b/packages/game-client/src/SceneWarmup.tsx
-@@ -67,6 +67,11 @@ export function SceneWarmup({
+@@ -74,6 +74,11 @@ export function SceneWarmup({
    onDowngrade: () => void;
  }) {
    const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
@@ -129,10 +129,10 @@ index 87f830e5..5cc638a3 100644
      if (ring.current) {
        const s = 1 + 0.06 * Math.sin(t * 3);
 diff --git a/packages/game-client/src/player.tsx b/packages/game-client/src/player.tsx
-index 6f592a64..4590c413 100644
+index 6f592a64..fdbc6b28 100644
 --- a/packages/game-client/src/player.tsx
 +++ b/packages/game-client/src/player.tsx
-@@ -405,6 +405,36 @@ export function PlayerController({
+@@ -405,6 +405,38 @@ export function PlayerController({
      : terrainOk;
    const okRef = useRef(ok);
    okRef.current = ok;
@@ -157,13 +157,15 @@ index 6f592a64..4590c413 100644
 +      },
 +      sceneBenchWalkAfter: () => {
 +        const gates = (window as unknown as { sceneBench?: { gates: Record<string, [number, number][]> } }).sceneBench?.gates[city ? "farm" : "city"] ?? [];
-+        for (const [dx, dz] of [[0, -4], [4, 0], [0, 4], [-4, 0]]) {
-+          if (!okRef.current(pos.x + dx!, pos.z + dz!)) continue;
++        for (const [dx, dz] of [[0, -8], [8, 0], [0, 8], [-8, 0]]) {
++          if (!Array.from({ length: 32 }, (_, i) => (i + 1) / 32).every(t => okRef.current(pos.x + dx! * t, pos.z + dz! * t))) continue;
 +          if (gates.some(([x, z]) => Math.hypot(pos.x + dx! - x, pos.z + dz! - z) < 5)) continue;
++          const from = [pos.x, pos.z];
 +          target.current = new THREE.Vector3(pos.x + dx!, 0, pos.z + dz!);
-+          return;
++          return { from, to: [target.current.x, target.current.z] };
 +        }
 +      },
++      sceneBenchPosition: () => [pos.x, pos.z],
 +    });
 +  }, [pos, playerPos]);
    const { walk, onRoute, arrived, stuckFor, finishWalk } = usePlayerWalkAction(bridge, pos, target, okRef, faceTo, setOneShot);
