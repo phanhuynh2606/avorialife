@@ -1,0 +1,87 @@
+# Khựng khi lần đầu ra phố và về vườn
+
+**Trạng thái WIP** · Chưa đạt tiêu chí 300 ms. Hai commit `a22e355d` (worker) và `dc98e96c` (màn chờ) đã sẵn để review. Cần xử lý các shader còn thiếu trong khung vẽ ấm và kiểm lại thời gian vào vườn trước khi gộp. Các mẫu dùng bản production export tại máy đo, qua `GameCanvas` và `GatePortal` trong lab.
+
+## Bằng chứng và nguyên nhân
+
+- Bản gốc `65d6f495` đã có cache từ `1aee14d9`. Ba lượt đầu ra phố có một long task dựng cảnh dài **3.414–5.319 ms**. CDP quy nhiều thời gian trong task này về hàm nhiễu và vòng lặp tạo pixel trong `hanoi-surfaces.ts`, tạo vân tường trong `nha-ong.ts` và đo chữ biển hiệu qua `measureText`. Lượt đầu về vườn đo được một task dựng cảnh **919 ms**, có nhiều thời gian ở thao tác hình học và thu gom rác.
+- Lượt đầu ra phố #1 có hai task **718 ms** và **1.142 ms**, trong đó các lời gọi đồng bộ `NodeBuilder.build` chiếm khoảng **616 ms** và **1.045 ms**. Chúng bắt đầu trước lần gọi `precompile` toàn cảnh, lần gọi đó xuất hiện ở khoảng 38.007 ms tính từ khi mở tài liệu. `Post` đã bắt đầu vẽ trong thời gian chờ hình học. Một số lời gọi `compileAsync` sớm đến từ các mô hình riêng.
+- Three.js r186 thực sự có `buildAsync` và nhường luồng giữa các đối tượng trong `compileAsync`. Giả thuyết mọi bước dựng node của `compileAsync` đều đồng bộ không khớp với mã phiên bản này. Lần vẽ trực tiếp vẫn gọi `NodeBuilder.build` khi thiếu trạng thái node. Lượt bỏ qua chờ sau timeout cũng có thể đi vào đường vẽ đó.
+- Cache pipeline có thể lệch nếu target chưa chạy `PassNode.setup`; mức Trung dùng MSAA 4 mẫu và mức Cao dùng 0 mẫu cho scene pass. Chưa đo đủ khóa cache của hai đường để quy toàn bộ phần còn lại cho target, đèn, bóng hay fog. Thay material JSX mỗi lần mount cũng chưa được xác nhận là nguyên nhân chính. Cache node dùng thuộc tính vật liệu và ngữ cảnh, trong khi đối tượng instanced có UUID trong khóa.
+
+## Thay đổi
+
+- Dùng worker dựng cảnh hiện có làm đầu vào chung cho hình phố, pixel mặt đường, hình vườn và ngõ. Pixel và thuộc tính lưới đi qua buffer chuyển quyền sở hữu. Hình phố gắn theo lô, độc lập với nhịp vẽ 3D trong lúc màn chờ che canvas, và vườn, ngõ vẫn được dùng lại trong phiên. Một bản thử với nhiều entry worker nhận kết quả vườn khi gửi yêu cầu cho phố trong bản Turbopack. Worker chung chọn tác vụ theo loại thông điệp.
+- Giữ lượt vẽ `Post` đến khi cảnh đủ dữ liệu và bước chuẩn bị shader hoàn tất hoặc chạm timeout. Chuẩn bị samples và loại texture của scene pass trước lần biên dịch. Luồng khung hình dùng để gắn hình thành phố vẫn chạy. Khi shader quá hạn, game tiếp tục dùng các khung hình vẽ ấm và có đường thoát nếu tab ẩn.
+- Màn chờ nhận phần trăm từ mốc hồ sơ, dữ liệu vườn hoặc kết nối phố, nhân vật, hình học, callback biên dịch và khung hình đã vẽ. Mỗi lượt chỉ phát số nguyên tăng dần. Mốc 100% đến sau khi vẽ đủ khung hình. Một lượt mới bỏ kết quả từ lượt cũ.
+- Ảnh nền phố, vườn và khu sát hạch có đường tải và giải mã trước khi dựng cảnh, với thời gian chờ tối đa 400 ms. Khi chơi, trình duyệt có thể chuẩn bị ảnh của khu ngoài trời còn lại nếu người chơi không bật chế độ tiết kiệm dữ liệu. Có tám chuyện Hà Nội cho màn chờ phố, sau phần nhiệm vụ và gợi ý.
+
+## Máy đo và cách chạy lại
+
+Chrome **158.0.8127.108** cửa sổ thật, Windows build **26300**, Intel Core i7-10750H, Intel UHD Graphics driver **31.0.101.2125**. Mỗi lượt dùng hồ sơ Chrome mới, cửa sổ **1280 × 900**, DPR thiết bị **1**, đồ họa **Trung** trừ khi ghi khác. Bridge nhận `rendererInfo.backend = "WebGPU"`. Chrome báo adapter Intel Gen 9 và bộ điều hợp phần cứng, không dùng SwiftShader. NVIDIA GTX 1650 Ti hiện diện trên máy nhưng Chrome chọn Intel.
+
+`probe.patch` thêm điểm đo cục bộ cho lab và renderer. Áp patch trong checkout cần đo, sau đó dựng lại package và web export. Dùng node 24 và phục vụ thư mục export trên localhost.
+
+```powershell
+git apply docs/handoff/scene-stall/probe.patch
+pnpm --filter @avoria/game-client build
+pnpm --filter @avoria/web build
+python -m http.server 39817 --bind 127.0.0.1 --directory apps/web/out
+```
+
+Chạy từ terminal khác. Dùng thư mục đầu ra mới cho mỗi bản và mức đồ họa. Tập lệnh đo bốn tình huống, mỗi tình huống ba lượt mặc định. Một lượt bắt đầu bằng khu đối diện, chạy các lượt chuyển trước đó nếu cần và chỉ ghi CDP Profiler cho lượt chuyển cần đo. `PerformanceObserver` giữ mọi long task trên 100 ms. Các file JSON kèm khoảng thời gian và hàm lấy mẫu nhiều nhất. File `.cpuprofile` mở được trong Chrome DevTools.
+
+```powershell
+node docs/handoff/scene-stall/measure.mjs http://127.0.0.1:39817/lab/city.html "$env:TEMP/avoria-scene-baseline"
+node docs/handoff/scene-stall/measure.mjs http://127.0.0.1:39817/lab/city.html "$env:TEMP/avoria-scene-cao" 3 Cao
+node docs/handoff/scene-stall/measure.mjs http://127.0.0.1:39817/lab/city.html "$env:TEMP/avoria-scene-webgl" 1 Trung WebGL2 pho-1
+node docs/handoff/scene-stall/measure.mjs http://127.0.0.1:39817/lab/city.html "$env:TEMP/avoria-scene-memory" 1 Trung WebGPU bo-nho
+```
+
+Để lưu ảnh theo các khoảng phần trăm thật, đặt `SCENE_BENCH_CAPTURE_PROGRESS=1`. Đặt `SCENE_BENCH_WIDTH=375` và `SCENE_BENCH_HEIGHT=812` cho khung hẹp. Từng lượt xuất JSON chứa cả lần đổi trạng thái và lần ảnh nền được đánh dấu đã giải mã. Các mốc nhảy nhanh hơn vòng lấy mẫu có thể không có ảnh. Đo ảnh riêng với lượt lấy số hiệu năng để CDP chụp ảnh không ảnh hưởng thời gian chuyển cảnh.
+
+Để đo thêm cơ chế chuẩn bị ảnh nền hiện tại, áp `background-probe.patch` sau `probe.patch`, rồi build lại web. Patch bổ sung cho lab gọi cùng hàm giải mã và chờ ảnh của `/play`, phục vụ đo hình ảnh trên bản sau.
+
+Đặt `SCENE_BENCH_PORTAL=walk` để dùng vòng chuyển cảnh thật hoặc `SCENE_BENCH_PORTAL=run` để giữ Shift khi ra phố. Probe đặt nhân vật ở điểm tiếp cận cách vòng 4,4 m, sau đó đặt đích để bộ điều khiển trong game đi bộ hoặc chạy. Mốc 0 lấy từ chính sự kiện `enterCity` hoặc `returnFarm`. Mốc màn chờ dùng khung rAF sau khi lớp phủ được gắn vào DOM, có ít nhất một cơ hội vẽ ở giữa. Sau khi tắt màn, probe điều khiển nhân vật đi tiếp và lấy khoảng cách giữa các rAF trong ba giây. Đặt `SCENE_BENCH_NO_CPU_PROFILE=1` để đo đối chứng chỉ với long-task observer và rAF.
+
+Máy đo không có PostgreSQL, Redis, Docker hoặc WSL local. Cấu hình sẵn có trỏ đến DB dev dùng chung. API gọi seed config và quét quan hệ hôn nhân khi khởi động, còn realtime gọi `recoverOpenMatches()` để hoàn các ván Xu chưa kết thúc. Các tác vụ đó có thể ghi ngoài tài khoản tester. Chúng tôi dùng GatePortal trong lab, chưa đo được `joinZone` và `snapshot`.
+
+## Kết quả
+
+| Tình huống WebGPU Trung | Gốc tổng thời gian (ms) | Sau tổng thời gian (ms) | Gốc long task lớn nhất khi chờ (ms) | Sau long task lớn nhất khi chờ (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Phố lần đầu | 29.176 / 27.580 / 36.184 | 25.252 / 22.599 / 21.666 | 3.414 / 3.563 / 5.319 | 4.534 / 2.757 / 3.118 |
+| Vườn lần đầu | 3.965 / 3.763 / 3.778 | 9.504 / 6.955 | 919 / 770 / 807 | 386 / 604 |
+| Phố lần hai | 29.705 / 32.299 / 29.179 | — | 2.495 / 1.431 / 1.516 | — |
+| Vườn lần hai | 10.922 / 3.954 / 2.914 | — | 508 / 512 / 474 | — |
+
+Lượt vườn lần hai #3 ở bản gốc còn task 567 ms sau khi tắt màn. Mẫu vào vườn ở bản sau vượt giới hạn tăng 20%. [Dữ liệu từng long task đã đo](measurements.json).
+
+Ảnh phố mức Trung cùng vị trí xuất phát Cổng Hàng Trống cho thấy mặt đường, vỉa hè và vật thể tĩnh ở cùng vị trí. Hai lượt có ánh nắng khác nhau theo giờ máy, và ảnh chụp khi mô hình nền vẫn đang nạp. Cặp ảnh này chưa đủ để kết luận toàn bộ cảnh giữ nguyên. [Trước](pho-trung-truoc.png), [Sau](pho-trung-sau.png).
+
+| Qua vòng thật, bản sau | Màn chờ được vẽ (ms) | Tổng (ms) | Long task lớn nhất lúc chờ (ms) | Long task lớn nhất sau (ms) | Khung dài nhất trong 3 giây sau (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Đi bộ ra phố lần đầu | 70 | 19.672 | 2.254 | — | 67 |
+| Đi bộ về vườn lần đầu | 56 | 6.752 | 551 | 652 | 666 |
+| Giữ Shift ra phố lần đầu, tắt CDP CPU Profiler | 131 | 19.722 | 3.422 | — | 8 |
+
+Mẫu đi bộ ra phố có khoảng **2.115 ms** từ chạm vòng tới khi worker bắt đầu. Worker dựng 730 phần trong **5.962 ms** CPU, và trả kết quả sau **6.708 ms** tính từ lúc khởi động. Gắn lưới mất thêm **1.758 ms**, chia 180 lát CPU, lát dài nhất **1,9 ms**. Bước biên dịch chạm hạn **2.502 ms** kể từ khi bắt đầu, sau đó lần vẽ ấm còn task đồng bộ **2.254 ms**. Từ lúc bắt đầu vẽ ấm tới lúc màn chờ tắt là **6.574 ms**. Trình duyệt nhận khoảng **5,17 MB** tài nguyên trong cửa sổ đo, phần lớn chạy đồng thời với các bước khác. Các GLB xe cuối cùng về trong khoảng **46 ms** sau khi được yêu cầu. Không cộng thời gian từng yêu cầu tài nguyên vào tổng vì chúng chồng lấp.
+
+Mẫu giữ Shift tắt CDP CPU Profiler vẫn mất **19.722 ms** và có task lớn hơn **3 giây**. So với một lượt đi bộ bật profiler, chênh lệch tổng là **50 ms**. Sự khác nhau về thao tác và số mẫu chưa đủ để quy 50 ms này cho profiler. Sau khi về vườn, task **652 ms** có nhiều mẫu trong hàm tạo texture Canvas 2D và thu gom rác. Chưa có đủ bằng chứng hiệu năng hoặc bộ nhớ để dựng trước khu còn lại khi người chơi ở gần vòng, nên bản này chỉ tải trước ảnh nền.
+
+Thời gian hiển thị phần trăm trong hai lượt đi bộ qua vòng, tính bằng ms từ các sự kiện có giá trị phần trăm. Số 0 ở một khoảng nghĩa là luồng chuyển qua khoảng đó bằng một mốc hoàn thành thực tế.
+
+| Khu | 0–9% | 10–19% | 20–29% | 30–39% | 40–49% | 50–59% | 60–69% | 70–79% | 80–89% | 90–98% | 100% |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phố | 0 | 8.807 | 301 | 234 | 871 | 107 | 136 | 2.618 | 0 | 6.452 | 122 |
+| Vườn | 0 | 119 | 0 | 0 | 407 | 0 | 0 | 1.584 | 916 | 1.428 | 2.278 |
+
+Ảnh nền phố ở probe gốc xuất hiện khoảng **2,37 giây** sau khi chạm vòng. Probe này chưa gọi hàm chuẩn bị ảnh của `/play`. Kết quả giúp tái hiện hiện tượng nền bị trễ khi scene bắt đầu dựng ngay sau hai khung hình, chưa chứng nhận điều kiện 500 ms của luồng mới.
+
+## Kiểm tra và phần còn thiếu
+
+- `pnpm install --frozen-lockfile`, `pnpm --filter @avoria/database prisma:generate` và build các package đã chạy thành công.
+- `pnpm typecheck` đã qua. `pnpm --filter @avoria/web build` đã qua, kèm cảnh báo `metadataBase` có sẵn.
+- `pnpm exec vitest run apps/web packages --testTimeout 30000 --maxWorkers 4` có 1.119 test qua và một test Cờ Caro vượt mốc 30 giây. Chạy lại riêng Cờ Caro cùng test chuyển lưới, phần trăm và chuyện Hà Nội với `--maxWorkers 1` đã qua 31/31 test.
+- Bản sau chưa đủ mẫu cho bốn trường hợp. Phần còn lại bàn giao cho Claude gồm ảnh Trung/Cao cùng góc, WebGL2, đổi preset, ẩn rồi mở lại tab và `gl.info.memory` qua 5 lượt đổi qua lại.
+- Chưa đo được mốc 500 ms vẽ ảnh nền từ cache lạnh và mức chờ trên mạng Fast 4G. Chưa có đủ ảnh tại các mốc 10%, 50%, 90% ở hai viewport. Không có thay đổi cơ chế gameplay hay dữ liệu bền vững.

@@ -1,0 +1,47 @@
+--- a/apps/web/src/app/lab/city/page.tsx
++++ b/apps/web/src/app/lab/city/page.tsx
+@@ -20,6 +20,7 @@
+   findCityNavigationRoute,
+   formatDistance,
+   routeLength,
++  loadingTips,
+   WORLD_CONFIG,
+   type PoiDef,
+   type Point,
+@@ -27,6 +28,7 @@
+ } from "@avoria/game-config";
+ import { CityMap2D } from "../../../components/CityPoiNav";
+ import { LoadingScreen, type LoadingScreenProps } from "../../../components/LoadingScreen";
++import { CITY_LOADING_BG, FARM_LOADING_BG, prepareLoadingBackground } from "../../../lib/loading-background";
+ import styles from "./city-lab.module.css";
+ 
+ const GameCanvas = dynamic(
+@@ -121,6 +123,9 @@
+   const [sit, setSit] = useState<number | null>(null);
+   // ?floor=N: xem tầng N của Cung Giải Trí; đi hết cầu thang thì đổi tầng tại chỗ (không có realtime)
+   const [floor, setFloor] = useState(1);
++  const loadingBg = place === "farm" ? FARM_LOADING_BG
++    : place === "interior" ? INTERIORS[room]?.loadingBg ?? CITY_LOADING_BG : CITY_LOADING_BG;
++  const prepareSceneBackground = useCallback(() => prepareLoadingBackground(loadingBg), [loadingBg]);
+   useEffect(() => {
+     const q = new URLSearchParams(window.location.search);
+     setAt(q.get("at"));
+@@ -258,6 +263,7 @@
+         key={`${gate}:${at ?? ""}:${forceWebGL}`}
+         forceWebGL={forceWebGL}
+         initialQuality={quality}
++        prepareSceneBackground={prepareSceneBackground}
+         topDown={topDown}
+         bridge={bridge}
+         place={place}
+@@ -270,8 +276,8 @@
+       />}
+       {benchLoading && <LoadingScreen
+         {...benchLoading}
+-        backgroundImage={place === "farm" ? "/images/farm-loading-bg.webp"
+-          : place === "interior" ? INTERIORS[room]?.loadingBg : "/images/city-loading-bg.webp"}
++        backgroundImage={loadingBg}
++        tips={loadingTips({ place })}
+       />}
+       <div className={styles.controls}>
+         <h1>{place === "interior" && room === HANG_HANH ? INTERIORS[room]!.name : "Hà Nội · Bản đồ thử"}</h1>

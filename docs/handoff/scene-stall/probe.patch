@@ -1,0 +1,147 @@
+diff --git a/apps/web/src/app/lab/city/page.tsx b/apps/web/src/app/lab/city/page.tsx
+index f376be23..9f1c079f 100644
+--- a/apps/web/src/app/lab/city/page.tsx
++++ b/apps/web/src/app/lab/city/page.tsx
+@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import { createGameBridge } from "@avoria/game-client/bridge";
+ import { floorArrival,
+   HANOI_GATES,
++  DRIVING_GROUND,
+   HANG_HANH,
+   INTERIORS,
+   HANOI_PORTALS,
+@@ -25,6 +26,7 @@ import { floorArrival,
+   type VehicleCode,
+ } from "@avoria/game-config";
+ import { CityMap2D } from "../../../components/CityPoiNav";
++import { LoadingScreen, type LoadingScreenProps } from "../../../components/LoadingScreen";
+ import styles from "./city-lab.module.css";
+ 
+ const GameCanvas = dynamic(
+@@ -85,6 +87,30 @@ export default function CityLab() {
+   const [quality, setQuality] = useState<Quality>("Trung");
+   const [vehicle, setVehicle] = useState<VehicleCode | null>(null);
+   const [place, setPlace] = useState<"farm" | "city" | "interior">("city");
++  const [canvasMounted, setCanvasMounted] = useState(false);
++  const [benchLoading, setBenchLoading] = useState<LoadingScreenProps | null>(null);
++  useEffect(() => {
++    const params = new URLSearchParams(location.search);
++    if (params.get("profile") === "farm") setPlace("farm");
++    setCanvasMounted(true);
++    if (!params.has("profile")) return;
++    Object.assign(window, {
++      sceneBenchSetPlace: (next: typeof place) => {
++        if (next === "interior") setRoom(DRIVING_GROUND.code);
++        setPlace(next);
++      },
++      sceneBenchSetQuality: setQuality,
++    });
++    return bridge.onEvent((event) => {
++      if (event.type === "sceneLoading" || event.type === "ready" || event.type === "enterCity" || event.type === "returnFarm") {
++        window.dispatchEvent(new CustomEvent("sceneBenchEvent", { detail: event }));
++      }
++      if (event.type === "sceneLoading") {
++        const { active, label, description, progress } = event;
++        setBenchLoading((prior) => active ? { label: label ?? prior?.label, description, progress } : null);
++      }
++    });
++  }, [bridge]);
+   const [room, setRoom] = useState(FIRST_ROOM);
+   const [gate, setGate] = useState(0);
+   const [topDown, setTopDown] = useState(false);
+@@ -228,7 +254,7 @@ export default function CityLab() {
+ 
+   return (
+     <main className={styles.scene}>
+-      <GameCanvas
++      {canvasMounted && <GameCanvas
+         key={`${gate}:${at ?? ""}:${forceWebGL}`}
+         forceWebGL={forceWebGL}
+         initialQuality={quality}
+@@ -241,7 +267,12 @@ export default function CityLab() {
+         selfPlayerId="me"
+         interiorRoom={floor}
+         citySpawn={place === "interior" ? INTERIORS[room]!.spawn : hangHanhReturn.current ?? cluster.spawn}
+-      />
++      />}
++      {benchLoading && <LoadingScreen
++        {...benchLoading}
++        backgroundImage={place === "farm" ? "/images/farm-loading-bg.webp"
++          : place === "interior" ? INTERIORS[room]?.loadingBg : "/images/city-loading-bg.webp"}
++      />}
+       <div className={styles.controls}>
+         <h1>{place === "interior" && room === HANG_HANH ? INTERIORS[room]!.name : "Hà Nội · Bản đồ thử"}</h1>
+         <p>Dùng WASD hoặc bấm mặt đường để đi.</p>
+diff --git a/packages/game-client/src/gatePortal.tsx b/packages/game-client/src/gatePortal.tsx
+index 87f830e5..5cc638a3 100644
+--- a/packages/game-client/src/gatePortal.tsx
++++ b/packages/game-client/src/gatePortal.tsx
+@@ -126,8 +126,13 @@ export function GatePortal({
+     });
+   // chưa kích hoạt được tới khi người chơi đứng ngoài ARM_R ít nhất 1 lần
+   const armed = useRef(false);
++  const probe = useRef(false);
+   const ring = useRef<THREE.Mesh>(null);
+   useFrame(({ clock }) => {
++    if (!probe.current && to && new URLSearchParams(location.search).has("profile")) {
++      probe.current = true;
++      window.dispatchEvent(new CustomEvent("sceneBenchGate", { detail: { to, at } }));
++    }
+     const t = clock.elapsedTime;
+     if (ring.current) {
+       const s = 1 + 0.06 * Math.sin(t * 3);
+diff --git a/packages/game-client/src/player.tsx b/packages/game-client/src/player.tsx
+index 6f592a64..76b505e6 100644
+--- a/packages/game-client/src/player.tsx
++++ b/packages/game-client/src/player.tsx
+@@ -405,6 +405,34 @@ export function PlayerController({
+     : terrainOk;
+   const okRef = useRef(ok);
+   okRef.current = ok;
++  useEffect(() => {
++    if (!new URLSearchParams(location.search).has("profile")) return;
++    Object.assign(window, {
++      sceneBenchWalkGate: (at: [number, number]) => {
++        const [x, z] = at;
++        for (let i = 0; i < 24; i++) {
++          const angle = i * Math.PI / 12;
++          const dx = Math.cos(angle);
++          const dz = Math.sin(angle);
++          const valid = [4.4, 3.8, 3.2, 2.6, 2, 1.4].every((d) => okRef.current(x + dx * d, z + dz * d));
++          if (!valid) continue;
++          pos.set(x + dx * 4.4, 0, z + dz * 4.4);
++          playerPos.copy(pos);
++          target.current = new THREE.Vector3(x, 0, z);
++          walkRoute.current = [];
++          return true;
++        }
++        return false;
++      },
++      sceneBenchWalkAfter: () => {
++        for (const [dx, dz] of [[0, 4], [4, 0], [0, -4], [-4, 0]]) {
++          if (!okRef.current(pos.x + dx!, pos.z + dz!)) continue;
++          target.current = new THREE.Vector3(pos.x + dx!, 0, pos.z + dz!);
++          return;
++        }
++      },
++    });
++  }, [pos, playerPos]);
+   const { walk, onRoute, arrived, stuckFor, finishWalk } = usePlayerWalkAction(bridge, pos, target, okRef, faceTo, setOneShot);
+   usePlayerCameraControls({ controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
+   const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
+diff --git a/packages/game-client/src/GameCanvas.tsx b/packages/game-client/src/GameCanvas.tsx
+index 41ac06e3..c980b1f6 100644
+--- a/packages/game-client/src/GameCanvas.tsx
++++ b/packages/game-client/src/GameCanvas.tsx
+@@ -153,6 +153,11 @@ function Report({
+   onDowngrade: () => void;
+ }) {
+   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
++  useLayoutEffect(() => {
++    if (new URLSearchParams(location.search).has("profile")) {
++      window.dispatchEvent(new CustomEvent("sceneBenchRenderer", { detail: gl }));
++    }
++  }, [gl]);
+   const scene = useThree((s) => s.scene);
+   const camera = useThree((s) => s.camera);
+   const idle = useGameFrameLoop(paused, limitFps, mobile && warmed);
