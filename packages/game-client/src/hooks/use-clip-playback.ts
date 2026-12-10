@@ -2,9 +2,10 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { crossedFootstepPhase } from "@avoria/game-config";
+import { crossedFootstepPhase, FOOTSTEP_PHASES } from "@avoria/game-config";
 import { buildToolGroup, type ToolId } from "../tools";
 import { FOOT_CLIP, isMountClip } from "../avatar/constants";
+import { matchGaitPhase } from "../avatar/gait-phase";
 
 type HandBone = "mixamorigRightHand" | "mixamorigLeftHand";
 const HANDS: HandBone[] = ["mixamorigRightHand", "mixamorigLeftHand"];
@@ -26,7 +27,7 @@ const CLIP_TOOLS: Partial<Record<string, { id: ToolId; hand?: HandBone; pos: [nu
 
 const LOOPS = new Set<string>(["idle", "walk", "run", "driving"]);
 // Chân trái vừa chạm đất ở cuối clip nhảy, trùng với đầu pha chống của vòng chạy.
-const RUN_LANDING_PHASE = 0.15;
+const RUN_LANDING_PHASE = FOOTSTEP_PHASES.run[0];
 
 /** Phát động tác (lặp/1 lần rồi gọi onFinished) + gắn dụng cụ vào tay theo động tác. */
 export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, THREE.AnimationAction | null>, mixer: THREE.AnimationMixer, clip: string, nonce: number | undefined, onFinished: (() => void) | undefined, timeScale = 1, progress?: RefObject<number>, onFootstep?: () => void) {
@@ -118,7 +119,8 @@ export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, T
     const a = actions[clip];
     const from = previousClip.current;
     const bicycleBoundary = isMountClip(clip) || isMountClip(from);
-    const phase = from === FOOT_CLIP.RUN_JUMP && clip === "run" ? RUN_LANDING_PHASE : 0;
+    const phase = from === FOOT_CLIP.RUN_JUMP && clip === "run" ? RUN_LANDING_PHASE
+      : a ? matchGaitPhase(scene, a.getClip(), from) : 0;
     previousClip.current = clip;
     previousPhase.current = phase;
     // Dừng hẳn các clip đã mờ hết để mixer không cập nhật vô ích

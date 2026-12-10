@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><title>So sánh dáng đi và chạy</title>
+  <style>
+    body {
+      margin: 0;
+      background: #dfe7d2;
+      font: 18px sans-serif;
+    }
+    header {
+      height: 44px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+  <header><span>Main — 65d6f495</span><span>Mới — Mixamo jog</span></header>
+  <canvas id="view"></canvas>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/three/build/three.webgpu.js",
+        "three/webgpu": "/three/build/three.webgpu.js",
+        "three/tsl": "/three/build/three.tsl.js",
+        "three/addons/": "/three/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as T from "three/webgpu";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+    import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+    import { clone } from "three/addons/utils/SkeletonUtils.js";
+    import * as before from "./before-grounding.mjs";
+    import * as after from "./after-grounding.mjs";
+    const renderer = new T.WebGPURenderer({
+      canvas: document.querySelector("canvas"),
+      antialias: true,
+      forceWebGL: true,
+      preserveDrawingBuffer: true,
+    });
+    await renderer.init();
+    renderer.setSize(800, 520);
+    renderer.setPixelRatio(1);
+    renderer.setScissorTest(true);
+    const loader = new GLTFLoader()
+      .setDRACOLoader(
+        new DRACOLoader().setDecoderPath(
+          "/three/examples/jsm/libs/draco/gltf/",
+        ),
+      )
+      .setMeshoptDecoder(MeshoptDecoder);
+    const libs = await Promise.all([
+      loader.loadAsync("/before.glb"),
+      loader.loadAsync("/models/characters/anims.glb?v=review"),
+    ]);
+    const idleFeet = (
+      await loader.loadAsync("/models/characters/idle-feet.glb")
+    ).animations;
+    const bodies = new Map();
+    for (const p of ["female_01", "female_02", "male_01", "male_02"])
+      bodies.set(
+        p,
+        (await loader.loadAsync("/models/characters/" + p + ".glb")).scene,
+      );
+    const coatTemplate = (
+      await loader.loadAsync("/models/outfits/raincoats.glb")
+    ).scene.getObjectByName("RaincoatWalk");
+    const helmetTemplate = (await loader.loadAsync("/models/crab-helmet.glb"))
+      .scene;
+    const camera = new T.PerspectiveCamera(35, 400 / 520, 0.05, 100);
+    let pair = [],
+      mixers = [],
+      floors = [],
+      hats = [],
+      duration = 1,
+      currentName = "",
+      currentPreset = "";
+    async function setup(preset, name, gear = false) {
+      pair = [];
+      mixers = [];
+      floors = [];
+      hats = [];
+      currentPreset = preset;
+      currentName = name;
+      for (let i = 0; i < 2; i++) {
+        const scene = new T.Scene();
+        scene.background = new T.Color("#dfe7d2");
+        scene.add(new T.HemisphereLight("#ffffff", "#a5b68e", 2));
+        const sun = new T.DirectionalLight("#ffffff", 2);
+        sun.position.set(3, 5, 4);
+        scene.add(sun);
+        const model = clone(bodies.get(preset));
+        model.updateMatrixWorld(true);
+        const box = new T.Box3().setFromObject(model);
+        model.scale.setScalar(1.6 / (box.max.y - box.min.y));
+        scene.add(model);
+        scene.updateMatrixWorld(true);
+        if (gear) {
+          const skin = model.getObjectByProperty("isSkinnedMesh", true);
+          const bones = coatTemplate.skeleton.bones.map((b) =>
+            skin.skeleton.bones.find((x) => x.name === b.name),
+          );
+          const inverses = bones.map(
+            (b) => skin.skeleton.boneInverses[skin.skeleton.bones.indexOf(b)],
+          );
+          const coat = new T.SkinnedMesh(
+            coatTemplate.geometry,
+            coatTemplate.material,
+          );
+          coat.bind(new T.Skeleton(bones, inverses), new T.Matrix4());
+          if (coat.morphTargetInfluences) coat.morphTargetInfluences[0] = 1;
+          model.add(coat);
+          const hair = skin.morphTargetDictionary?.HelmetHair;
+          if (hair !== undefined) skin.morphTargetInfluences[hair] = 1;
+          const head = model.getObjectByName("mixamorigHead");
+          const inverse =
+            skin.skeleton.boneInverses[skin.skeleton.bones.indexOf(head)];
+          const hat = helmetTemplate.clone();
+          scene.add(hat);
+          hats.push({
+            hat,
+            head,
+            inverse: new T.Quaternion().setFromRotationMatrix(
+              inverse.clone().extractRotation(inverse),
+            ),
+          });
+        }
+        const floor = new T.GridHelper(30, 120, "#879077", "#c2cbb7");
+        floor.position.y = -0.002;
+        scene.add(floor);
+        floors.push(floor);
+        const clip = libs[i].animations.find((c) => c.name === name).clone();
+        if (name === "idle")
+          for (const track of idleFeet.find((c) => c.name === preset).tracks) {
+            const index = clip.tracks.findIndex((t) => t.name === track.name);
+            if (index >= 0) clip.tracks[index] = track.clone();
+          }
+        duration = clip.duration;
+        clip.tracks = clip.tracks.filter(
+          (t) =>
+            !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name) &&
+            !/(?:Toe_End|ToeBase|Foot)\.(?:position|scale)$/.test(t.name) &&
+            !(
+              (i === 1 || name !== "run") &&
+              /ToeBase\.quaternion$/.test(t.name)
+            ),
+        );
+        for (const t of clip.tracks)
+          if (t.name.endsWith("Hips.position"))
+            for (let n = 0; n < t.values.length; n += 3) {
+              if (i === 0 || name !== "walk") t.values[n] = t.values[0];
+              t.values[n + 2] = t.values[2];
+            }
+        const helper = i === 0 ? before : after;
+        if (helper.alignGaitHead)
+          helper.alignGaitHead(
+            clip,
+            model,
+            libs[i].animations.find((c) => c.name === "walk"),
+            libs[i].animations.find((c) => c.name === "run"),
+          );
+        if (name === "run" && helper.adjustRunningShoes)
+          helper.adjustRunningShoes(clip, model);
+        if (
+          (name === "run" || name === "run_to_walk") &&
+          helper.relaxRunningHands
+        )
+          helper.relaxRunningHands(clip, model);
+        if (name === "idle" || (name === "run_to_walk" && i === 0))
+          helper.groundClipShoes(clip, model);
+        else helper.plantMovingShoes(clip, model);
+        if (name === "run" && i === 1) helper.calibrateRunStride(clip, model);
+        duration = clip.duration;
+        const mixer = new T.AnimationMixer(model);
+        mixer.clipAction(clip).play();
+        mixers.push(mixer);
+        pair.push(scene);
+      }
+    }
+    function frame(time, view, phase = false, close = false) {
+      // Manual stepping bypasses setAnimationLoop: advance the renderer's skinning cache too.
+      renderer._nodes.nodeFrame.update();
+      const d = close ? 3.5 : 5.5,
+        h = close ? 0.9 : 1.6,
+        polar = close ? 1.45 : 1.35,
+        y = h + d * Math.cos(polar),
+        z = d * Math.sin(polar);
+      camera.position.set(
+        view === "side" ? z : 0,
+        y,
+        view === "side" ? 0 : view === "rear" ? -z : z,
+      );
+      camera.lookAt(0, h, 0);
+      camera.updateMatrixWorld();
+      for (let i = 0; i < 2; i++) {
+        mixers[i].setTime(
+          phase ? time * mixers[i]._actions[0].getClip().duration : time,
+        );
+        floors[i].position.z =
+          -(
+            time *
+            (currentName === "idle" ? 0 : currentName === "run" ? 3.2 : 1.5)
+          ) % 0.25;
+        pair[i].updateMatrixWorld(true);
+        if (hats[i]) {
+          hats[i].head.getWorldPosition(hats[i].hat.position);
+          hats[i].head
+            .getWorldQuaternion(hats[i].hat.quaternion)
+            .multiply(hats[i].inverse);
+        }
+        renderer.setViewport(i * 400, 0, 400, 520);
+        renderer.setScissor(i * 400, 0, 400, 520);
+        renderer.render(pair[i], camera);
+      }
+    }
+    window.review = {
+      setup,
+      frame,
+      state: () =>
+        mixers.map((m, i) => ({
+          duration: m._actions[0].getClip().duration,
+          time: m._actions[0].time,
+          left: pair[i]
+            .getObjectByName("mixamorigLeftFoot")
+            .getWorldPosition(new T.Vector3())
+            .toArray(),
+          right: pair[i]
+            .getObjectByName("mixamorigRightFoot")
+            .getWorldPosition(new T.Vector3())
+            .toArray(),
+        })),
+      async capture(preset, name) {
+        await setup(preset, name);
+        for (const view of ["rear", "front", "side"])
+          for (let f = 0; f < 32; f++) {
+            frame((duration * f) / 32, view);
+            const png = renderer.domElement.toDataURL().split(",")[1];
+            const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+            await fetch(
+              "/frame?name=" +
+                preset +
+                "-" +
+                name +
+                "-" +
+                view +
+                "-" +
+                String(f).padStart(3, "0"),
+              { method: "POST", body: bytes },
+            );
+          }
+        return { preset, name, duration };
+      },
+      async gear(preset, names = ["walk", "run", "run_to_walk"]) {
+        for (const name of names) {
+          await setup(preset, name, true);
+          for (const view of ["front", "side"])
+            for (let f = 0; f < 4; f++) {
+              frame(f / 4, view, true);
+              const png = renderer.domElement.toDataURL().split(",")[1];
+              await fetch(
+                "/frame?name=gear-" +
+                  preset +
+                  "-" +
+                  name +
+                  "-" +
+                  view +
+                  "-" +
+                  f,
+                {
+                  method: "POST",
+                  body: Uint8Array.from(atob(png), (c) => c.charCodeAt(0)),
+                },
+              );
+            }
+        }
+        return preset;
+      },
+      async posture(preset, names = ["run", "run_to_walk"]) {
+        for (const name of names) {
+          await setup(preset, name);
+          for (const view of ["front", "side", "rear"])
+            for (let f = 0; f < 8; f++) {
+              frame(f / 8, view, true, true);
+              const png = renderer.domElement.toDataURL().split(",")[1];
+              await fetch(
+                "/frame?name=posture-" +
+                  preset +
+                  "-" +
+                  name +
+                  "-" +
+                  view +
+                  "-" +
+                  f,
+                {
+                  method: "POST",
+                  body: Uint8Array.from(atob(png), (c) => c.charCodeAt(0)),
+                },
+              );
+            }
+        }
+        return preset;
+      },
+    };
+    await setup("female_01", "walk");
+    frame(0, "rear");
+    window.ready = true;
+  </script>
+</html>

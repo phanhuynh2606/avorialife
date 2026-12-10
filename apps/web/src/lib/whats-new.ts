@@ -7,6 +7,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Chuyển khu được chuẩn bị theo từng nhóm nhỏ; dữ liệu phố đã dựng được giữ trong phiên khi đủ bộ nhớ.",
       "Màn chờ hiển thị dung lượng tải nhân vật, phần trăm và ảnh nền phù hợp với khu sắp đến.",
       "Lúc chờ vào phố, bạn có thể đọc những mẩu chuyện về Hà Nội.",
+      "Dáng đi và chạy mềm hơn, bàn tay khép hờ; đầu nhìn trước cả khi đứng, đi và chạy, hai giày không chéo nhau.",
       "Bước đi tách hai chân rõ hơn, đế giày phẳng khi chân trụ; vượt rào đáp xa hơn và nhảy khi đi vẫn giữ đà.",
       "Tên phố trên bản đồ dễ đọc hơn: các đoạn đường liền nhau dùng chung nhãn và đường lớn được ưu tiên hiển thị.",
     ],

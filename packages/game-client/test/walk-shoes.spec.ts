@@ -104,10 +104,12 @@ describe("đế giày khi đi bộ", () => {
     }
     mixer.setTime(0.73);
     expect(normal(feet[0]!).y).toBeLessThan(0.99);
-    expect(
+    const bank = Math.abs(
       new Vector3(1, 0, 0).applyQuaternion(
         feet[0]!.getWorldQuaternion(new Quaternion()),
-      ).x,
-    ).toBeGreaterThan(0.999);
+      ).y,
+    );
+    expect(bank).toBeGreaterThan(0.04);
+    expect(bank).toBeLessThan(0.16);
   });
 });
