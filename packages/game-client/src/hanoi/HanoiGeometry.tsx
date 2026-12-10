@@ -1,11 +1,12 @@
 import { useDispose } from "../hooks/use-dispose";
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
 import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec3, vertexColor } from "three/tsl";
 import type { HanoiMap } from "@avoria/game-config";
 import { createDistrictSurfaceTextures } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS } from "./hanoi-houses";
-import { surfaceTextures } from "./hanoi-surfaces";
+import { cacheSurfacePixels, missingSurfacePixels, surfaceTextures } from "./hanoi-surfaces";
+import type { HanoiSurfaceResponse } from "../scene-geometry.worker";
 import { CHUNK, ChunkedMesh } from "./ChunkedMesh";
 import { WaitingPlots } from "./WaitingPlots";
 import { hanoiLakeGlintsMaterial, hanoiWaterMaterial } from "./lake";
@@ -137,17 +138,70 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   labDetail,
   ambientTier,
   onReady,
+  onPartProgress,
 }: {
   map: HanoiMap;
   lighting?: boolean;
   onReady?: () => void;
+  onPartProgress?: (ratio: number) => void;
   labDetail?: "overview" | "street";
   ambientTier?: "Trung" | "Cao";
   /** 0 = ngày, 1 = đêm hẳn: cửa sổ có người, đèn tuýp tiệm bật dần */
   night?: number;
 }) {
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
-  const meshes = useHanoiGeometry(map, labDetail, ambientTier !== undefined, onReady);
+  const surfacesReady = useSurfacePixels();
+  const meshes = useHanoiGeometry(map, labDetail, ambientTier !== undefined, surfacesReady ? onReady : undefined, onPartProgress);
+  if (!surfacesReady) return null;
+  return <HanoiGround meshes={meshes} glow={glow} night={night} lighting={lighting} map={map} ambientTier={ambientTier} />;
+});
+
+function useSurfacePixels() {
+  const [ready, setReady] = useState(() => !missingSurfacePixels().length);
+  useEffect(() => {
+    if (ready) return;
+    const textures = missingSurfacePixels();
+    if (!textures.length) {
+      setReady(true);
+      return;
+    }
+    let worker: Worker | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      worker?.terminate();
+      clearTimeout(timeout);
+      setReady(true);
+    };
+    try {
+      worker = new Worker(new URL("../scene-geometry.worker.js", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }: MessageEvent<HanoiSurfaceResponse>) => {
+        if (!data?.pixels) return;
+        cacheSurfacePixels(data.texture, data.pixels);
+        if (!missingSurfacePixels().length) finish();
+      };
+      worker.onerror = finish;
+      worker.onmessageerror = finish;
+      worker.postMessage({ kind: "surfaces", textures });
+      timeout = setTimeout(finish, 10_000);
+    } catch {
+      finish();
+    }
+    return () => {
+      worker?.terminate();
+      clearTimeout(timeout);
+    };
+  }, [ready]);
+  return ready;
+}
+
+function HanoiGround({ meshes, glow, night, lighting, map, ambientTier }: {
+  meshes: ReturnType<typeof useHanoiGeometry>;
+  glow: number;
+  night: number;
+  lighting: boolean;
+  map: HanoiMap;
+  ambientTier?: "Trung" | "Cao";
+}) {
   const surfaces = useMemo(
     () => ({
       paving: surfaceTextures("paving"),
@@ -345,4 +399,4 @@ export const HanoiGeometry = memo(function HanoiGeometry({
       {meshes.cells.signs?.length ? <StreetSignboards chunks={meshes.cells.signs} /> : null}
     </>
   );
-});
+}

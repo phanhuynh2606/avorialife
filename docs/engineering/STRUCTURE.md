@@ -126,6 +126,9 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `avatar/VaultHand.tsx` căn tay trái lên bề mặt chống tay tính từ viền vật cản, đồng bộ với nhịp chống của clip vượt rào.
 - `npcs.tsx` tải GLB NPC và phát clip `walk` hoặc `Walking` đã có trong model. `npc-animation.ts` tạo tư thế và cử chỉ theo rig. Thử từng động tác tại `/lab/asset?m=npc` và thử Anh Tín đi từ ghế ra chào tại `/lab/asset?m=npcs&pilot=1`.
 - `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`, `use-camera-colliders` (đồng bộ vật cản camera), `use-nearby-instances` (giữ instance gần camera và chỉ cập nhật các ô thay đổi trong buffer).
+- `farm/layout.ts` giữ mặt bằng vườn dùng chung. `farm/yard-geometry.ts` và `farm/surroundings-geometry.ts` dựng hình tĩnh để `scene-geometry.worker.ts` chuyển buffer sang cảnh.
+- `geometry-transfer.ts` đóng gói và phục hồi thuộc tính lưới, chỉ mục, nhóm vật liệu và cầu bao cho worker vườn/phố.
+- `scene-geometry.worker.ts` tạo pixel mặt đường để dùng lại trong phiên và dựng hình phố. `hooks/use-hanoi-geometry.ts` gắn các phần lưới qua nhiều khung hình.
 - `trees.tsx` hiển thị cây và các batch cây phố. `tree-geometry.ts` dựng thân, tán và các mẫu cây ăn quả dùng chung.
 - `FarmAnimal.tsx` tải GLB qua asset manifest, chơi clip theo từng rig và tạo chuyển động từ xương cho gà/vịt. `kennel.tsx` dựng cũi, khay thức ăn và hiển thị trạng thái chó từ server. `garage-shed.tsx` dựng Lán xe mái ngói đặt ngoài hàng rào trái gần ao, đi qua cửa hông (tự mở rộng khi có ô tô, đậu `VehicleMesh` đang chọn và mở `GaragePanel`).
 - `farm/FarmLayer.tsx` nhận `setFarm` và vẽ ruộng, cây ăn quả và trang trí. `farm/FarmLabels.tsx` dùng chung tooltip cho vật thể tương tác và nhịp cập nhật nhãn đếm ngược nhà, bếp, cây.

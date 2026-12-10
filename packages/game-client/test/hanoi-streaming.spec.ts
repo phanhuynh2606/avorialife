@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { HANOI_MAP } from "@avoria/game-config";
 import { npcInRange } from "../src/city";
-import { buildHanoiGeometryData, hanoiGeometryArrays, restoreHanoiGeometry } from "../src/hanoi/hanoi-geometry-data";
+import { buildHanoiGeometryData } from "../src/hanoi/hanoi-geometry-data";
+import { geometryArrays, restoreGeometry } from "../src/geometry-transfer";
 import { landmarkLookaheadScore } from "../src/hanoi/landmark-lookahead";
 
 it("transfers typed arrays and restores city cells without copying them or recomputing bounds", () => {
@@ -14,9 +15,9 @@ it("transfers typed arrays and restores city cells without copying them or recom
   expect(parts.slice(0, ground).every(({ layer }) => layer === "roadsBy")).toBe(true);
   const source = parts.find((part) => part.layer === "buildings");
   expect(source && "cell" in source && source.cell).toBeTruthy();
-  const transfer = hanoiGeometryArrays(source!).map(({ array }) => array.buffer as ArrayBuffer);
+  const transfer = geometryArrays(source!).map(({ array }) => array.buffer as ArrayBuffer);
   const received = structuredClone(source!, { transfer });
-  const mesh = restoreHanoiGeometry(received);
+  const mesh = restoreGeometry(received);
   expect(source!.attributes.position!.array.byteLength).toBe(0);
   expect(mesh.getAttribute("position").array).toBe(received.attributes.position!.array);
   expect([...mesh.boundingSphere!.center.toArray(), mesh.boundingSphere!.radius]).toEqual(received.sphere);

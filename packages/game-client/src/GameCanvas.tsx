@@ -134,6 +134,7 @@ function Report({
   warmupKey,
   assetsReady,
   onWarmed,
+  onWarmFrames,
   warmed,
   quality,
   mobile,
@@ -146,6 +147,7 @@ function Report({
   warmupKey: number;
   assetsReady: boolean;
   onWarmed: (key: number) => void;
+  onWarmFrames: (key: number) => void;
   warmed: boolean;
   quality: Quality;
   mobile: boolean;
@@ -210,13 +212,16 @@ function Report({
     const warmFrames = () => {
       if (cancelled || warming) return;
       warming = true;
+      onWarmFrames(warmupKey);
       waitFrames.current = 4;
       finishWarmup.current = finish;
     };
     // Driver shader compilation is best effort. Keep the frame gate even if it takes longer.
     const safety = setTimeout(() => {
-      if (pausedRef.current) finish();
-      else warmFrames();
+      if (pausedRef.current || document.hidden) {
+        onWarmFrames(warmupKey);
+        finish();
+      } else warmFrames();
     }, SCENE_COMPILE_WAIT_MS);
     const run = async () => {
       try {
@@ -234,7 +239,7 @@ function Report({
       waitFrames.current = 0;
       finishWarmup.current = null;
     };
-  }, [gl, scene, camera, bridge, warmupKey, assetsReady, onWarmed]);
+  }, [gl, scene, camera, bridge, warmupKey, assetsReady, onWarmed, onWarmFrames]);
 
   useFrame(() => {
     frames.current++;
@@ -432,13 +437,23 @@ export const GameCanvas = memo(function GameCanvas({
   const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
   const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
   const [readyGeometryKey, setReadyGeometryKey] = useState<number>();
+  const [readyYardKey, setReadyYardKey] = useState<number>();
+  const [readyLaneKey, setReadyLaneKey] = useState<number>();
   const [readyHallKey, setReadyHallKey] = useState<number>();
   const [warmedKey, setWarmedKey] = useState<number>();
+  const drawingKey = useRef<number | undefined>(undefined);
+  const onWarmFrames = useCallback((key: number) => {
+    drawingKey.current = key;
+  }, []);
+  const canRender = useCallback(() => drawingKey.current === rendered.key, [rendered.key]);
   const onAvatarReady = useCallback(() => setReadyAvatarKey(avatarKey), [avatarKey]);
   const onCityGeometryReady = useCallback(() => setReadyGeometryKey(rendered.key), [rendered.key]);
+  const onYardReady = useCallback(() => setReadyYardKey(rendered.key), [rendered.key]);
+  const onLaneReady = useCallback(() => setReadyLaneKey(rendered.key), [rendered.key]);
   const onHallReady = useCallback(() => setReadyHallKey(rendered.key), [rendered.key]);
   const assetsReady = avatarKey === readyAvatarKey &&
     (place !== "city" || readyGeometryKey === rendered.key) &&
+    (place !== "farm" || (readyYardKey === rendered.key && readyLaneKey === rendered.key)) &&
     (!gameHall || readyHallKey === rendered.key);
   useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
@@ -677,8 +692,8 @@ export const GameCanvas = memo(function GameCanvas({
         </>
       ) : (
         <FarmHoverLabels>
-          <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} cropLabels={cropLabels} />
-          <MSurroundings night={night} />
+          <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} cropLabels={cropLabels} onGeometryReady={onYardReady} />
+          <MSurroundings night={night} onReady={onLaneReady} />
           <GardenBenches bridge={bridge} />
           <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
           <MPond bridge={bridge} reflect={envEffects && quality === "Cao"} night={night} />
@@ -748,9 +763,9 @@ export const GameCanvas = memo(function GameCanvas({
         maxPolarAngle={Math.PI / 2.15}
       />
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
-      {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} />)}
+      {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
-      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
+      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
     </Canvas>
   );
 });

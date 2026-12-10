@@ -1,0 +1,47 @@
+import { HANOI_MAP, planHanoiAmbientPaths } from "@avoria/game-config";
+import { buildFarmGeometry, type FarmGeometryRequest, type FarmGeometryResponse } from "./farm/farm-geometry";
+import { geometryArrays } from "./geometry-transfer";
+import type { CameraFootprint } from "./hanoi/camera-footprints";
+import {
+  buildHanoiGeometryData,
+  type HanoiGeometryRequest,
+  type HanoiGeometryResponse,
+} from "./hanoi/hanoi-geometry-data";
+import { buildSurfacePixels, type HanoiSurfaceKind } from "./hanoi/hanoi-surfaces";
+
+type SurfaceRequest = { kind: "surfaces"; textures: HanoiSurfaceKind[] };
+export type HanoiSurfaceResponse = { texture: HanoiSurfaceKind; pixels: ReturnType<typeof buildSurfacePixels> };
+
+const worker = self as unknown as {
+  onmessage: (event: MessageEvent<HanoiGeometryRequest | FarmGeometryRequest | SurfaceRequest>) => void;
+  postMessage: (data: HanoiGeometryResponse | FarmGeometryResponse | HanoiSurfaceResponse, transfer: Transferable[]) => void;
+};
+
+worker.onmessage = ({ data }) => {
+  if (data.kind === "surfaces") {
+    for (const texture of data.textures) {
+      const pixels = buildSurfacePixels(texture);
+      worker.postMessage({ texture, pixels }, [pixels.color.buffer, pixels.normal.buffer, pixels.rough.buffer]);
+    }
+    return;
+  }
+  if (data.kind === "yard" || data.kind === "surroundings") {
+    const result = buildFarmGeometry(data);
+    const buffers = new Set(result.geos.flatMap(([, geometry]) => geometryArrays(geometry).map(({ array }) => array.buffer as ArrayBuffer)));
+    worker.postMessage(result, [...buffers]);
+    return;
+  }
+  if (data.kind !== "city") return;
+  const { map = HANOI_MAP, detail, ambient } = data;
+  const start = performance.now();
+  const cameraFootprints: CameraFootprint[] = [];
+  const parts = buildHanoiGeometryData(map, detail, cameraFootprints);
+  const buffers = new Set<Transferable>();
+  for (const part of parts) {
+    for (const { array } of geometryArrays(part)) buffers.add(array.buffer as ArrayBuffer);
+  }
+  worker.postMessage({ parts, cameraFootprints, buildMs: performance.now() - start }, [...buffers]);
+  if (ambient) {
+    worker.postMessage({ ambient: planHanoiAmbientPaths(map) }, []);
+  }
+};

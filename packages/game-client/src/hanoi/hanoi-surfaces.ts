@@ -25,6 +25,15 @@ const vnoise = (x: number, y: number, periodX: number, periodY = periodX) => {
 
 // Pixel tính ~150 ms mỗi loại; giữ lại để mỗi lần vào phố/sân thi không phải tính lại.
 const surfacePixels = new Map<HanoiSurfaceKind, ReturnType<typeof buildSurfacePixels>>();
+export const HANOI_SURFACE_KINDS = ["paving", "asphalt", "ground", "court", "plaster", "grass"] as const;
+
+export function missingSurfacePixels() {
+  return HANOI_SURFACE_KINDS.filter((kind) => !surfacePixels.has(kind));
+}
+
+export function cacheSurfacePixels(kind: HanoiSurfaceKind, pixels: ReturnType<typeof buildSurfacePixels>) {
+  surfacePixels.set(kind, pixels);
+}
 
 /** Color and relief share the same tile and feature boundaries. */
 export function surfaceTextures(kind: HanoiSurfaceKind) {
@@ -51,7 +60,7 @@ export function surfaceTextures(kind: HanoiSurfaceKind) {
   };
 }
 
-function buildSurfacePixels(kind: HanoiSurfaceKind) {
+export function buildSurfacePixels(kind: HanoiSurfaceKind) {
   const color = new Uint8Array(SIZE * SIZE * 4),
     rough = new Uint8Array(SIZE * SIZE * 4),
     normal = new Uint8Array(SIZE * SIZE * 4);

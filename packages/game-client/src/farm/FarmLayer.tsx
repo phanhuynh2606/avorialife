@@ -33,6 +33,7 @@ export const FarmLayer = memo(function FarmLayer({
   castShadow,
   visiting,
   cropLabels,
+  onGeometryReady,
 }: {
   bridge: GameBridge;
   houseLevel: 1 | 2 | 3;
@@ -41,6 +42,7 @@ export const FarmLayer = memo(function FarmLayer({
   castShadow: boolean;
   visiting: boolean;
   cropLabels: boolean;
+  onGeometryReady?: () => void;
 }) {
   const [farm, setFarm] = useState<{
     plots: FarmPlotView[];
@@ -60,8 +62,8 @@ export const FarmLayer = memo(function FarmLayer({
   const unlocked = farm?.unlocked;
   // Yard (cỏ, rào, ao, cây cảnh…) chỉ đổi khi khai hoang thêm ô hoặc đổi mức đồ họa
   const yard = useMemo(
-    () => <Yard houseLevel={houseLevel} unlocked={unlocked} quality={quality} />,
-    [houseLevel, unlocked, quality],
+    () => <Yard houseLevel={houseLevel} unlocked={unlocked} quality={quality} onReady={onGeometryReady} />,
+    [houseLevel, unlocked, quality, onGeometryReady],
   );
   const clock = useCallback(() => Date.now() + skew, [skew]);
   const openTree = useCallback(

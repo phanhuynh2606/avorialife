@@ -191,12 +191,15 @@ export function Sky({ sun, night = 0, weather }: {
 }
 
 /** Hậu kỳ bằng TSL: AO (mức Cao), tăng nhẹ bão hòa và viền tối (mức Trung trở lên). */
-export function Post({ aoOn, grade }: { aoOn: boolean; grade: boolean }) {
+export function Post({ aoOn, grade, canRender }: { aoOn: boolean; grade: boolean; canRender?: () => boolean }) {
   const { gl, scene, camera } = useThree();
   const { pipeline, scenePass } = useMemo(() => {
     const p = new THREE.RenderPipeline(gl as unknown as THREE.WebGPURenderer);
     // Tắt MSAA trên scenePass khi bật AO để đọc depth 1 lượt vẽ rồi khử răng cưa bằng FXAA, tránh vẽ đôi toàn cảnh và khựng biên dịch shader MRT
     const scenePass = pass(scene, camera, aoOn ? { samples: 0 } : undefined);
+    // PassNode.setup chỉ chạy trong lần vẽ đầu, sau bước biên dịch trước.
+    scenePass.renderTarget.samples = aoOn ? 0 : p.renderer.samples;
+    scenePass.renderTarget.texture.type = p.renderer.getOutputBufferType();
     const color = scenePass.getTextureNode("output");
     const vignette = float(1).sub(
       smoothstep(0.35, 0.9, length(screenUV.sub(0.5))).mul(0.35),
@@ -218,6 +221,8 @@ export function Post({ aoOn, grade }: { aoOn: boolean; grade: boolean }) {
   }, [gl, scene, camera, aoOn, grade]);
   useLayoutEffect(() => registerScenePass(pipeline.renderer, scenePass.renderTarget), [pipeline, scenePass]);
   useDispose(pipeline, (p) => p.dispose());
-  useFrame(() => pipeline.render(), 1); // ưu tiên 1: tự vẽ thay Canvas
+  useFrame(() => {
+    if (!canRender || canRender()) pipeline.render();
+  }, 1); // ưu tiên 1: tự vẽ thay Canvas
   return null;
 }
