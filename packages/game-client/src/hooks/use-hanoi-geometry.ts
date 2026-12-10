@@ -12,6 +12,7 @@ import {
 import { geometryArrays, restoreGeometry } from "../geometry-transfer";
 import { useDispose } from "./use-dispose";
 import { loadHanoiGeometry } from "../hanoi/geometry-resource";
+import { schedulePreparation } from "../preparation-frame";
 
 type Snapshot = {
   geometry: Partial<Record<HanoiMeshLayer, THREE.BufferGeometry>>;
@@ -64,7 +65,7 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
   useEffect(() => {
     let active = true;
     let idle: ReturnType<typeof setTimeout> | undefined;
-    let attaching: ReturnType<typeof setTimeout> | undefined;
+    let cancelAttachment: (() => void) | undefined;
     const planAmbient = () => {
       if (ambient) idle = setTimeout(() => setPaths({ owner: request, data: planHanoiAmbientPaths(map) }), 0);
     };
@@ -89,7 +90,7 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
         if (data.ambient) setPaths({ owner: request, data: data.ambient });
         performance.measure("hanoi-geometry-worker", { start, end: performance.now(), detail: { buildMs: data.buildMs, parts: request.queue.length, bytes: data.bytes } });
         // Khi chờ biên dịch, canvas có thể chưa vẽ. Tiếp tục gắn lưới theo lô ngoài vòng render.
-        attaching = setTimeout(attach, 0);
+        cancelAttachment = schedulePreparation(attach, 0);
       }).catch(fallback);
     } catch {
       fallback();
@@ -97,7 +98,7 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
     return () => {
       active = false;
       clearTimeout(idle);
-      clearTimeout(attaching);
+      cancelAttachment?.();
     };
 
     function attach() {
@@ -105,14 +106,15 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
       const start = performance.now();
       const nextSnapshot = { geometry: { ...current.geometry }, cells: { ...current.cells }, surfaces: { ...current.surfaces }, ready: false, cameraFootprints: request.cameraFootprints };
       let bytes = 0;
+      const hidden = document.hidden;
       while (request.next < queue.length) {
         const part = queue[request.next]!;
         const size = geometryArrays(part).reduce((total, attr) => total + attr.array.byteLength, 0);
-        if (request.next > next && bytes + size > 768 * 1024) break;
+        if (!hidden && request.next > next && bytes + size > 768 * 1024) break;
         addPart(nextSnapshot, part);
         request.next++;
         bytes += size;
-        if (request.next - next === 12 || performance.now() - start >= 2) break;
+        if (!hidden && (request.next - next === 12 || performance.now() - start >= 2)) break;
       }
       request.slices++;
       reportProgress(queue.length ? request.next / queue.length : 1);
@@ -125,7 +127,7 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
       }
       request.snapshot = nextSnapshot;
       publish({ owner: request, snapshot: nextSnapshot });
-      if (!nextSnapshot.ready) attaching = setTimeout(attach, 8);
+      if (!nextSnapshot.ready) cancelAttachment = schedulePreparation(attach, 8);
     }
   }, [map, detail, ambient, request]);
 

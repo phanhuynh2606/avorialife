@@ -22,6 +22,8 @@ const portalMode = process.env.SCENE_BENCH_PORTAL;
 const profileCpu = process.env.SCENE_BENCH_NO_CPU_PROFILE !== "1";
 const hideDuringLoad = process.env.SCENE_BENCH_HIDE_ON_LOAD === "1";
 const allowOcclusion = process.env.SCENE_BENCH_ALLOW_OCCLUSION === "1";
+const hideInitial = process.env.SCENE_BENCH_HIDE_INITIAL === "1";
+const hiddenMs = Number(process.env.SCENE_BENCH_HIDDEN_MS ?? 60000);
 const compileDelayMs = Number(process.env.SCENE_BENCH_COMPILE_DELAY_MS ?? 0);
 const scenarios = {
   "pho-1": ["city"],
@@ -337,6 +339,13 @@ async function measure(name, places, run) {
     { stdio: "ignore" },
   );
   const exited = once(child, "exit").catch(() => {});
+  async function restoreTestWindow() {
+    if (process.env.SCENE_BENCH_RESTORE_WINDOW !== "1") return;
+    assert(Number.isInteger(child.pid));
+    const restore = spawn("powershell.exe", ["-NoProfile", "-Command", `orca computer get-app-state --app pid:${child.pid} --restore-window --no-screenshot --max-elements 1 --json`], { stdio: "ignore", windowsHide: true });
+    const [code] = await once(restore, "exit");
+    assert.equal(code, 0, "Could not restore the benchmark's Chrome window");
+  }
   let launchError;
   child.on("error", (error) => {
     launchError = error;
@@ -370,7 +379,7 @@ async function measure(name, places, run) {
     };
     await page.send("Page.enable");
     await page.send("Page.bringToFront");
-    await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await page.send("Emulation.setFocusEmulationEnabled", { enabled: !allowOcclusion });
     await page.send("Performance.enable");
     await page.send("Emulation.setDeviceMetricsOverride", {
       width,
@@ -390,7 +399,27 @@ async function measure(name, places, run) {
       name.startsWith("pho-") ? "farm" : "city",
     );
     if (backend === "WebGL2") target.searchParams.set("gl", "1");
+    let initialCover;
+    let initialHidden;
+    if (hideInitial) {
+      assert(allowOcclusion, "Initial hidden test must use normal Chrome occlusion");
+      initialCover = (await browser.send("Target.createTarget", { url: "about:blank" })).targetId;
+      await browser.send("Target.activateTarget", { targetId: initialCover });
+    }
     await page.send("Page.navigate", { url: target.href });
+    if (hideInitial) {
+      await waitFor(() => evaluate("document.hidden"), 5000);
+      await delay(hiddenMs);
+      initialHidden = { snapshot: await evaluate("({ at: performance.now(), hidden: document.hidden, rendererMounted: !!sceneBench?.gl, events: sceneBench?.events.slice(-6), workers: sceneBench?.workers, frameCount: sceneBench?.frameCount })") };
+      await writeFile(join(output, `${name}-${run}-initial-hidden.json`), JSON.stringify(initialHidden, null, 2));
+      initialHidden.shownAt = await evaluate("performance.now()");
+      await browser.send("Target.activateTarget", { targetId: pageTarget.id });
+      await page.send("Page.bringToFront");
+      await browser.send("Target.closeTarget", { targetId: initialCover });
+      await restoreTestWindow();
+      await waitFor(() => evaluate("!document.hidden"), 5000);
+      initialHidden.shownAt = await evaluate("sceneBench.visibility.filter(entry => entry.state === 'visible').at(-1)?.at ?? performance.now()");
+    }
     const ready = await waitFor(
       () =>
         evaluate("globalThis.sceneBench?.events.find(e => e.type === 'ready')"),
@@ -401,6 +430,11 @@ async function measure(name, places, run) {
       );
       throw new Error(JSON.stringify(diagnostic), { cause });
     });
+    if (initialHidden) {
+      initialHidden.resumedMs = ready.at - initialHidden.shownAt;
+      initialHidden.withinThreeSeconds = initialHidden.resumedMs <= 3000;
+      await writeFile(join(output, `${name}-${run}-initial-hidden.json`), JSON.stringify(initialHidden, null, 2));
+    }
     const { gpu, modelName, commandLine } =
       await browser.send("SystemInfo.getInfo");
     const protocol = await (await fetch(`http://${endpoint}/json/protocol`)).json();
@@ -492,11 +526,13 @@ async function measure(name, places, run) {
         try {
           await browser.send("Target.activateTarget", { targetId });
           await waitFor(() => evaluate("document.hidden"), 5000);
-          await delay(500);
+          await delay(hiddenMs);
           assert(!(await evaluate(`sceneBench.events.some(e => e.type === 'sceneLoading' && !e.active && e.at > ${started})`)), "Màn chờ đã tắt khi tab ẩn trước lượt vẽ đầy đủ");
           await browser.send("Target.activateTarget", {
             targetId: pageTarget.id,
           });
+          await page.send("Page.bringToFront");
+          await restoreTestWindow();
           await waitFor(() => evaluate("!document.hidden"), 5000);
         } finally {
           await browser.send("Target.closeTarget", { targetId });
@@ -626,6 +662,7 @@ async function measure(name, places, run) {
             portalMode,
             profileCpu,
             occlusionDisabled: !allowOcclusion,
+            initialHidden,
             navigationStart,
             started,
             shown,

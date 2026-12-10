@@ -47,6 +47,12 @@ Kiểm tra sau sửa: `pnpm typecheck` qua; build game-client và web qua. `pnpm
 
 ## Thay đổi
 
+### Chuẩn bị khi trang ẩn
+
+`preparation-frame.ts` dùng khung kế tiếp hoặc tối đa 100 ms cho chuyển cảnh và gắn nhóm; khi `document.hidden`, dùng MessageChannel và gộp lô geometry/detail để tránh hàng trăm timer bị Chrome giảm nhịp. `CanvasResizeObserver` bổ sung lần đo đầu cho R3F `useMeasure`, vì notification native không tới khi mở trang đã ẩn. Vòng render vẫn dừng khi ẩn; không báo vẽ xong hoặc tắt màn chờ bằng timeout.
+
+Thử Chrome thật không dùng ba cờ chống occlusion: bản chưa có observer fallback giữ 12%, renderer chưa mount sau hơn 240 giây; bản mới mount renderer và chuẩn bị tới 78% lúc khoảng 8,9 giây dù tab vẫn ẩn. [Snapshot sau 60 giây](hidden-initial-preparation.json) xác nhận renderer đã mount và 0 draw, không có lỗi. **Chưa đạt chứng nhận hiện lại trong 3 giây**: cửa sổ thử vẫn báo `document.hidden = true` sau activate/bringToFront và Orca restore, nên harness dừng thay vì giả lập trang hiện. Chưa kiểm đủ `/play` có đăng nhập hoặc chuỗi ẩn/hiện. Bảy test helper/observer đã chạy và đạt; game-client và web build đạt.
+
 - Dùng worker dựng cảnh hiện có làm đầu vào chung cho hình phố, pixel mặt đường, hình vườn và ngõ. Pixel và thuộc tính lưới đi qua buffer chuyển quyền sở hữu. Hình phố gắn theo lô, độc lập với nhịp vẽ 3D trong lúc màn chờ che canvas, và vườn, ngõ vẫn được dùng lại trong phiên. Một bản thử với nhiều entry worker nhận kết quả vườn khi gửi yêu cầu cho phố trong bản Turbopack. Worker chung chọn tác vụ theo loại thông điệp.
 - Giữ lượt vẽ `Post` đến khi cảnh đủ dữ liệu và bước chuẩn bị shader hoàn tất hoặc chạm timeout. Chuẩn bị samples và loại texture của scene pass trước lần biên dịch. Luồng khung hình dùng để gắn hình thành phố vẫn chạy. Khi shader quá hạn, game tiếp tục dùng các khung hình vẽ ấm và có đường thoát nếu tab ẩn.
 - Màn chờ nhận phần trăm từ mốc hồ sơ, dữ liệu vườn hoặc kết nối phố, nhân vật, hình học, callback biên dịch và khung hình đã vẽ. Mỗi lượt chỉ phát số nguyên tăng dần. Mốc 100% đến sau khi vẽ đủ khung hình. Một lượt mới bỏ kết quả từ lượt cũ.

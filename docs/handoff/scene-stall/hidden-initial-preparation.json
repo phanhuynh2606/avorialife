@@ -1,0 +1,167 @@
+{
+  "snapshot": {
+    "at": 60170.10000002384,
+    "hidden": true,
+    "rendererMounted": true,
+    "events": [
+      {
+        "type": "fps",
+        "fps": 0,
+        "drawCalls": 0,
+        "triangles": 0,
+        "frameP95Ms": 0,
+        "stutterCount": 0,
+        "effectiveDpr": 0.9771699499632145,
+        "dynamicScale": 1,
+        "quality": "Trung",
+        "at": 54023.30000001192
+      },
+      {
+        "type": "fps",
+        "fps": 0,
+        "drawCalls": 0,
+        "triangles": 0,
+        "frameP95Ms": 0,
+        "stutterCount": 0,
+        "effectiveDpr": 0.9771699499632145,
+        "dynamicScale": 1,
+        "quality": "Trung",
+        "at": 55025.39999997616
+      },
+      {
+        "type": "fps",
+        "fps": 0,
+        "drawCalls": 0,
+        "triangles": 0,
+        "frameP95Ms": 0,
+        "stutterCount": 0,
+        "effectiveDpr": 0.9771699499632145,
+        "dynamicScale": 1,
+        "quality": "Trung",
+        "at": 56021.60000002384
+      },
+      {
+        "type": "fps",
+        "fps": 0,
+        "drawCalls": 0,
+        "triangles": 0,
+        "frameP95Ms": 0,
+        "stutterCount": 0,
+        "effectiveDpr": 0.9771699499632145,
+        "dynamicScale": 1,
+        "quality": "Trung",
+        "at": 57030.60000002384
+      },
+      {
+        "type": "fps",
+        "fps": 0,
+        "drawCalls": 0,
+        "triangles": 0,
+        "frameP95Ms": 0,
+        "stutterCount": 0,
+        "effectiveDpr": 0.9771699499632145,
+        "dynamicScale": 1,
+        "quality": "Trung",
+        "at": 58021.80000001192
+      },
+      {
+        "type": "fps",
+        "fps": 0,
+        "drawCalls": 0,
+        "triangles": 0,
+        "frameP95Ms": 0,
+        "stutterCount": 0,
+        "effectiveDpr": 0.9771699499632145,
+        "dynamicScale": 1,
+        "quality": "Trung",
+        "at": 59016.5
+      }
+    ],
+    "workers": [
+      {
+        "path": "blob:http://127.0.0.1:39817/15c16cf4-53ed-4302-bcca-0f33d298ad8b",
+        "incoming": [
+          {
+            "fields": [
+              "type",
+              "id",
+              "geometry"
+            ],
+            "at": 2625
+          }
+        ],
+        "started": 2315.699999988079
+      },
+      {
+        "path": "http://127.0.0.1:39817/_next/static/chunks/turbopack-worker-1hrsqshz0gfey.js#params=%5B%5B%22%2F_next%2Fstatic%2Fchunks%2Fturbopack-2u1d16houkiyo.js%2",
+        "incoming": [
+          {
+            "fields": [
+              "kind",
+              "geos"
+            ],
+            "at": 8140.399999976158
+          }
+        ],
+        "started": 4095.600000023842
+      },
+      {
+        "path": "http://127.0.0.1:39817/_next/static/chunks/turbopack-worker-1hrsqshz0gfey.js#params=%5B%5B%22%2F_next%2Fstatic%2Fchunks%2Fturbopack-2u1d16houkiyo.js%2",
+        "incoming": [
+          {
+            "fields": [
+              "kind",
+              "plants",
+              "geos"
+            ],
+            "at": 8661.5
+          }
+        ],
+        "started": 4095.800000011921
+      },
+      {
+        "path": "blob:http://127.0.0.1:39817/15c16cf4-53ed-4302-bcca-0f33d298ad8b",
+        "incoming": [
+          {
+            "fields": [
+              "type",
+              "id",
+              "geometry"
+            ],
+            "at": 7554.300000011921
+          }
+        ],
+        "started": 7451.300000011921
+      },
+      {
+        "path": "blob:http://127.0.0.1:39817/15c16cf4-53ed-4302-bcca-0f33d298ad8b",
+        "incoming": [
+          {
+            "fields": [
+              "type",
+              "id",
+              "geometry"
+            ],
+            "at": 7559.699999988079
+          }
+        ],
+        "started": 7460.899999976158
+      },
+      {
+        "path": "blob:http://127.0.0.1:39817/15c16cf4-53ed-4302-bcca-0f33d298ad8b",
+        "incoming": [
+          {
+            "fields": [
+              "type",
+              "id",
+              "geometry"
+            ],
+            "at": 7565.600000023842
+          }
+        ],
+        "started": 7467.100000023842
+      }
+    ],
+    "frameCount": 0
+  }
+}

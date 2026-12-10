@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.10",
     date: "10/12/2026",
     items: [
+      "Game tiếp tục chuẩn bị dữ liệu khi bạn chuyển tab; lúc quay lại, màn chờ giữ đến khi cảnh đã vẽ xong.",
       "Chuyển khu được chuẩn bị theo từng nhóm nhỏ; dữ liệu phố đã dựng được giữ trong phiên khi đủ bộ nhớ.",
       "Màn chờ hiển thị dung lượng tải nhân vật, phần trăm và ảnh nền phù hợp với khu sắp đến.",
       "Lúc chờ vào phố, bạn có thể đọc những mẩu chuyện về Hà Nội.",

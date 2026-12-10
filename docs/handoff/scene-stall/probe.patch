@@ -129,10 +129,10 @@ index 87f830e5..5cc638a3 100644
      if (ring.current) {
        const s = 1 + 0.06 * Math.sin(t * 3);
 diff --git a/packages/game-client/src/player.tsx b/packages/game-client/src/player.tsx
-index 6f592a64..fdbc6b28 100644
+index 6f592a64..99f21e9e 100644
 --- a/packages/game-client/src/player.tsx
 +++ b/packages/game-client/src/player.tsx
-@@ -405,6 +405,38 @@ export function PlayerController({
+@@ -405,6 +405,39 @@ export function PlayerController({
      : terrainOk;
    const okRef = useRef(ok);
    okRef.current = ok;
@@ -164,6 +164,7 @@ index 6f592a64..fdbc6b28 100644
 +          target.current = new THREE.Vector3(pos.x + dx!, 0, pos.z + dz!);
 +          return { from, to: [target.current.x, target.current.z] };
 +        }
++        return null;
 +      },
 +      sceneBenchPosition: () => [pos.x, pos.z],
 +    });

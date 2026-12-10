@@ -10,6 +10,7 @@ import type { buildCityDetailPlan } from "./city-detail-plan";
 import { HanoiFlags, HanoiFlagMapContext } from "./street-flags";
 import { SidewalkLife } from "./sidewalk-life";
 import { useCityDetailPlan } from "../hooks/use-city-detail-plan";
+import { schedulePreparation } from "../preparation-frame";
 import { Children, memo, Suspense, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HanoiStreetLife } from "./HanoiStreetLife";
@@ -431,8 +432,7 @@ function DetailsMount({ children, onReady }: { children: ReactNode; onReady: () 
       onReady();
       return;
     }
-    const frame = requestAnimationFrame(() => setCount(count + 1));
-    return () => cancelAnimationFrame(frame);
+    return schedulePreparation(() => setCount(document.hidden ? parts.length : count + 1));
   }, [count, parts.length, onReady]);
   return parts.slice(0, count);
 }

@@ -19,6 +19,7 @@ for (const folder of folders.filter(Boolean).sort((a, b) => b.at - a.at)) {
 assert(target, "No active scene benchmark browser");
 const socket = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => { socket.addEventListener("open", resolve, { once: true }); socket.addEventListener("error", reject, { once: true }); });
+if (process.argv.includes("--show")) socket.send(JSON.stringify({ id: 2, method: "Page.bringToFront" }));
 const reply = new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error("CDP read timed out")), 10000);
   socket.addEventListener("message", ({ data }) => { const message = JSON.parse(data); if (message.id !== 1) return; clearTimeout(timer); resolve(message); });

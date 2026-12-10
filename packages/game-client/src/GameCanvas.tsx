@@ -60,6 +60,8 @@ import { useCityPreload } from "./hooks/use-city-preload";
 import { ContactShadows } from "./ContactShadows";
 
 import { createPreparationProgress, createSceneProgress } from "./scene-progress";
+import { schedulePreparation } from "./preparation-frame";
+import { CanvasResizeObserver } from "./canvas-resize-observer";
 
 const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
 const MOBILE_QUALITY_FALLBACK_KEY = "avoria.graphics-fallback.mobile";
@@ -373,17 +375,17 @@ export const GameCanvas = memo(function GameCanvas({
 
     // Chừa một lần paint cho màn chờ trước khi dựng scene hoặc đổi pipeline.
     let cancelled = false;
-    let apply = 0;
-    const paint = requestAnimationFrame(() => {
-      apply = requestAnimationFrame(async () => {
+    let cancelApply = () => {};
+    const cancelPaint = schedulePreparation(() => {
+      cancelApply = schedulePreparation(async () => {
         if (switchingArea) await prepareSceneBackground?.().catch(() => {});
         if (!cancelled) setRendered({ scene: nextScene, key });
       });
     });
     return () => {
       cancelled = true;
-      cancelAnimationFrame(paint);
-      cancelAnimationFrame(apply);
+      cancelPaint();
+      cancelApply();
     };
   }, [prepareSceneBackground, rendered.scene, nextScene, switchingArea, reportProgress]);
   const onWarmed = useCallback((key: number, painted: boolean) => {
@@ -500,6 +502,7 @@ export const GameCanvas = memo(function GameCanvas({
   return (
     <Canvas
       key={canvasKey}
+      resize={{ polyfill: CanvasResizeObserver }}
       data-walk-surface={!drivingGround && !topDown ? "" : undefined}
       frameloop="never"
       shadows="percentage"
