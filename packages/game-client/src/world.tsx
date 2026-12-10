@@ -2,7 +2,7 @@
 // shortcut: nhà/cây khế là khối tạm, thay bằng .glb khi có asset (task 18).
 import { WEATHER, type SeasonCode, type WeatherCode } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
-import { registerScenePass } from "./hooks/use-precompiled";
+import { registerScenePass, waitForSceneCompiles } from "./hooks/use-precompiled";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import {
@@ -11,6 +11,7 @@ import {
   mix,
   pass,
   renderOutput,
+  rtt,
   saturation,
   screenUV,
   smoothstep,
@@ -193,10 +194,11 @@ export function Sky({ sun, night = 0, weather }: {
 /** Hậu kỳ bằng TSL: AO (mức Cao), tăng nhẹ bão hòa và viền tối (mức Trung trở lên). */
 export function Post({ aoOn, grade, canRender }: { aoOn: boolean; grade: boolean; canRender?: () => boolean }) {
   const { gl, scene, camera } = useThree();
-  const { pipeline, scenePass } = useMemo(() => {
+  const { pipeline, scenePass, owned } = useMemo(() => {
     const p = new THREE.RenderPipeline(gl as unknown as THREE.WebGPURenderer);
     // Tắt MSAA trên scenePass khi bật AO để đọc depth 1 lượt vẽ rồi khử răng cưa bằng FXAA, tránh vẽ đôi toàn cảnh và khựng biên dịch shader MRT
     const scenePass = pass(scene, camera, aoOn ? { samples: 0 } : undefined);
+    const owned: { dispose(): void }[] = [scenePass];
     // Vẽ pass trước fullscreen quad để cùng call depth với compileAsync (Three r186).
     scenePass.updateBeforeType = THREE.NodeUpdateType.NONE;
     // PassNode.setup chỉ chạy trong lần vẽ đầu, sau bước biên dịch trước.
@@ -211,18 +213,27 @@ export function Post({ aoOn, grade, canRender }: { aoOn: boolean; grade: boolean
     if (aoOn) {
       // Bỏ normalNode để GTAONode tự dựng pháp tuyến từ depth mà không cần pass normalView MRT
       const aoPass = ao(scenePass.getTextureNode("depth"), null as never, camera);
+      owned.push(aoPass);
       aoPass.resolutionScale = 0.5;
       aoPass.samples.value = 6;
       const occ = mix(float(1), aoPass.getTextureNode().sample(screenUV).r, float(0.45));
       p.outputColorTransform = false;
-      p.outputNode = fxaa(renderOutput(vec4(rgb.mul(occ), color.a)));
+      // FXAA needs an intermediate texture; own it explicitly instead of leaving convertToTexture's RTT untracked.
+      const antialiasInput = rtt(renderOutput(vec4(rgb.mul(occ), color.a)));
+      owned.push(antialiasInput);
+      p.outputNode = fxaa(antialiasInput);
     } else {
       p.outputNode = vec4(rgb, color.a);
     }
-    return { pipeline: p, scenePass };
+    return { pipeline: p, scenePass, owned };
   }, [gl, scene, camera, aoOn, grade]);
   useLayoutEffect(() => registerScenePass(pipeline.renderer, scenePass.renderTarget), [pipeline, scenePass]);
-  useDispose(pipeline, (p) => p.dispose());
+  useDispose(pipeline, (p) => {
+    void waitForSceneCompiles(p.renderer).then(() => {
+      p.dispose();
+      owned.forEach((node) => node.dispose());
+    });
+  });
   const frame = useMemo(() => {
     const frame = new THREE.NodeFrame();
     frame.renderer = pipeline.renderer;

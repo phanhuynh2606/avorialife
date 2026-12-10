@@ -14,6 +14,7 @@ import { NHA_VANG_BAN_CONG_PARTS } from "./nha-vang-ban-cong.generated";
 import { NHA_TRANG_SAN_THUONG_PARTS } from "./nha-trang-san-thuong.generated";
 import { HanoiFlagMapContext } from "./street-flags";
 import { useDispose } from "../hooks/use-dispose";
+import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
 import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
 import { planHanoiBenches, setBenchSeats, type BenchObstacle } from "./hanoi-benches";
 import { createInstanceSlots, markInstanceSlot } from "../hooks/use-nearby-instances";
@@ -174,6 +175,7 @@ const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts
   const cameraBlock = useMemo(() => ({ camBlock: true, camBlockPoses: poses }), [poses]);
   const cameraLocal = useMemo(() => new THREE.Vector3(), []);
   const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  useDisposeMeshes(() => refs.current);
   const update = useRef<ReturnType<typeof createPropBatchUpdate>>(undefined);
   const last = useRef(-1);
   useLayoutEffect(() => {

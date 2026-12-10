@@ -4,6 +4,7 @@ import {
   hasPendingSceneCompiles,
   precompile,
   registerScenePass,
+  waitForSceneCompiles,
 } from "../src/hooks/use-precompiled";
 
 it("warms the scene pass and restores renderer state before the next frame", async () => {
@@ -63,12 +64,14 @@ it("keeps hidden lights excluded while compiling hidden meshes", async () => {
       expect(light.visible).toBe(false);
     }),
   };
-  await precompile(compiler, scene, new THREE.PerspectiveCamera(), scene);
+  expect(
+    await precompile(compiler, scene, new THREE.PerspectiveCamera(), scene),
+  ).toBe(true);
   expect(hidden.visible).toBe(false);
   expect(light.visible).toBe(true);
 });
 
-it("compiles one representative for color and numeric uniforms while retaining instance variants", async () => {
+it("prepares each material's uniforms and each instance's buffers", async () => {
   const scene = new THREE.Scene();
   const geometry = new THREE.BoxGeometry();
   const first = new THREE.Mesh(
@@ -86,19 +89,21 @@ it("compiles one representative for color and numeric uniforms while retaining i
   const one = new THREE.InstancedMesh(geometry, first.material, 2);
   const two = new THREE.InstancedMesh(geometry, first.material, 2);
   scene.add(first, second, transparent, one, two);
-  await precompile(
-    {
-      compileAsync: async () => {
-        expect(first.visible).toBe(true);
-        expect(second.visible).toBe(false);
-        expect(transparent.visible).toBe(true);
-        expect(one.visible && two.visible).toBe(true);
+  expect(
+    await precompile(
+      {
+        compileAsync: async () => {
+          expect(first.visible).toBe(true);
+          expect(second.visible).toBe(true);
+          expect(transparent.visible).toBe(true);
+          expect(one.visible && two.visible).toBe(true);
+        },
       },
-    },
-    scene,
-    new THREE.PerspectiveCamera(),
-    scene,
-  );
+      scene,
+      new THREE.PerspectiveCamera(),
+      scene,
+    ),
+  ).toBe(true);
   expect(second.visible).toBe(true);
 });
 
@@ -118,11 +123,16 @@ it("keeps the renderer pending until concurrent compilation succeeds or fails", 
   const camera = new THREE.PerspectiveCamera();
   const first = precompile(renderer, scene, camera);
   const second = precompile(renderer, scene, camera);
+  const retired = vi.fn();
+  const disposal = waitForSceneCompiles(renderer).then(retired);
   expect(hasPendingSceneCompiles(renderer)).toBe(true);
+  expect(retired).not.toHaveBeenCalled();
   finish();
   expect(await first).toBe(true);
   expect(hasPendingSceneCompiles(renderer)).toBe(true);
   fail(new Error("pipeline failed"));
   expect(await second).toBe(false);
   expect(hasPendingSceneCompiles(renderer)).toBe(false);
+  await disposal;
+  expect(retired).toHaveBeenCalledOnce();
 });

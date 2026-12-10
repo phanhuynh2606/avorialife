@@ -24,7 +24,7 @@ import { GatePortal } from "./gatePortal";
 import { Flies, Well } from "./well";
 import { Bathhouse } from "./bathhouse";
 import { GarageShed } from "./garage-shed";
-import { DRIVING_GROUND, INTERIORS, HANG_HANH, WEATHER, type VehicleCode } from "@avoria/game-config";
+import { DRIVING_GROUND, INTERIORS, HANG_HANH, HANG_HANH_ORIGIN, WEATHER, type VehicleCode } from "@avoria/game-config";
 import type { CharacterLook, WorldWeather } from "@avoria/contracts";
 import {
   memo,
@@ -51,7 +51,7 @@ import { preloadPresetAvatar } from "./avatar/PresetAvatar";
 import { initKtx2Loader } from "./gltf-ktx2";
 import { JobMarkers } from "./job-markers";
 import { HangHanhDistrict } from "./hanoi/hang-hanh/HangHanhDistrict";
-import { HangHanhPost } from "./hanoi/hang-hanh/HangHanhScene";
+import { HangHanhPost, HangHanhSun } from "./hanoi/hang-hanh/HangHanhScene";
 import { WeatherRain } from "./WeatherRain";
 import { Post, GAME_CAMERA_FAR, cityCameraFar, renderQuality, type Quality, Sky, lightAt, vnHour } from "./world";
 import { SceneWarmup } from "./SceneWarmup";
@@ -300,10 +300,13 @@ export const GameCanvas = memo(function GameCanvas({
   const [readyYardKey, setReadyYardKey] = useState<number>();
   const [readyLaneKey, setReadyLaneKey] = useState<number>();
   const [readyHallKey, setReadyHallKey] = useState<number>();
+  const [readyDistrictKey, setReadyDistrictKey] = useState<number>();
+  const [readyShowroomKey, setReadyShowroomKey] = useState<number>();
   const [warmedKey, setWarmedKey] = useState<number>();
   const drawingKey = useRef<number | undefined>(undefined);
-  const onWarmFrames = useCallback((key: number) => {
-    drawingKey.current = key;
+  const onWarmFrames = useCallback((key: number, enabled = true) => {
+    if (enabled) drawingKey.current = key;
+    else if (drawingKey.current === key) drawingKey.current = undefined;
   }, []);
   const canRender = useCallback(() => drawingKey.current === rendered.key, [rendered.key]);
   const onAvatarReady = useCallback(() => setReadyAvatarKey(avatarKey), [avatarKey]);
@@ -311,10 +314,14 @@ export const GameCanvas = memo(function GameCanvas({
   const onYardReady = useCallback(() => setReadyYardKey(rendered.key), [rendered.key]);
   const onLaneReady = useCallback(() => setReadyLaneKey(rendered.key), [rendered.key]);
   const onHallReady = useCallback(() => setReadyHallKey(rendered.key), [rendered.key]);
+  const onDistrictReady = useCallback(() => setReadyDistrictKey(rendered.key), [rendered.key]);
+  const onShowroomReady = useCallback(() => setReadyShowroomKey(rendered.key), [rendered.key]);
   const assetsReady = avatarKey === readyAvatarKey &&
     (place !== "city" || readyGeometryKey === rendered.key) &&
     (place !== "farm" || (readyYardKey === rendered.key && readyLaneKey === rendered.key)) &&
-    (!gameHall || readyHallKey === rendered.key);
+    (!gameHall || readyHallKey === rendered.key) &&
+    (place !== "interior" || interiorDef?.kind !== "showroom" || readyShowroomKey === rendered.key) &&
+    (interior !== HANG_HANH || place !== "interior" || readyDistrictKey === rendered.key);
   useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
@@ -528,16 +535,22 @@ export const GameCanvas = memo(function GameCanvas({
         <>
           <color attach="background" args={[L.fog]} />
           <fog attach="fog" args={["#ffffff"]} color={L.fog} near={place === "city" ? (topDown ? 110 : Q.cityFog[0]) : 65} far={place === "city" ? (topDown ? 380 : Q.cityFog[1]) : 280} />
-          <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
           {envEffects && outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} />}
-          <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
-          <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} shadowRefresh={Q.shadowRefresh} />
         </>
       )}
+      {/* Keep shadow-map identities across rooms; cached bindings must never reference destroyed depth textures. */}
+      <group visible={place !== "interior"}>
+        <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
+        <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
+        <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} shadowRefresh={Q.shadowRefresh} />
+      </group>
+      <group visible={hangHanh}>
+        <HangHanhSun hour={hour} offset={HANG_HANH_ORIGIN} shadowSize={Q.shadow} />
+      </group>
       {place === "interior" && interior ? (
         <>
           {hangHanh ? (
-            <HangHanhDistrict bridge={bridge} hour={hour} shadowSize={Q.shadow} />
+            <HangHanhDistrict bridge={bridge} hour={hour} shadowSize={Q.shadow} onReady={onDistrictReady} externalSun />
           ) : gameHall ? (
             <GameHallRoom bridge={bridge} code={interior} room={interiorRoom} onReady={onHallReady} />
           ) : drivingGround ? (
@@ -545,7 +558,7 @@ export const GameCanvas = memo(function GameCanvas({
           ) : interiorDef?.kind === "npc_shop" ? (
             <NpcShopRoom bridge={bridge} code={interior} def={interiorDef} lowQuality={quality === "Thấp"} />
           ) : (
-            <Showroom bridge={bridge} code={interior} />
+            <Showroom bridge={bridge} code={interior} onReady={onShowroomReady} />
           )}
           <MPlayer
             fovDeg={cam.fovDeg}
@@ -685,12 +698,20 @@ export const GameCanvas = memo(function GameCanvas({
         maxPolarAngle={Math.PI / 2.15}
       />
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
-      {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
+      {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} canRender={canRender} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
-      <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
+      <DirectSceneRender active={!envEffects || (!Q.ao && !Q.grade)} canRender={canRender} />
+      <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} indoor={place === "interior"} onDowngrade={onDowngrade} />
     </Canvas>
   );
 });
+
+function DirectSceneRender({ active, canRender }: { active: boolean; canRender: () => boolean }) {
+  useFrame(({ gl, scene, camera }) => {
+    if (active && canRender()) gl.render(scene, camera);
+  }, 1);
+  return null;
+}
 
 /**
  * Góc nhìn từ trên xuống: kéo chuột trái/1 ngón để dời camera đi khắp bản đồ, chuột phải xoay, lăn chuột zoom.

@@ -1,8 +1,11 @@
 // Showroom ô tô trong nhà 44 × 30 m: 5 khu (Phổ thông, Tầm trung, Hạng sang, Huyền thoại giữa phòng, Thể thao trên sân khấu cuối),
 // lễ tân có Anh Khoa, góc chờ sofa. Toạ độ phòng (x, y) vẽ ra 3D là (x, 0, y). Gần xe hiện bảng giá, E mở bảng mua; ra cửa thì về phố.
-import { Environment } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Environment, useEnvironment } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import { use, useCallback, useMemo, useRef, useState } from "react";
+import { useShowroomReady } from "../hooks/use-showroom-ready";
+import { prepareEnvironment } from "../prepare-environment";
+import { SHOWROOM_ENVIRONMENT } from "@avoria/assets-manifest";
 import { useDispose } from "../hooks/use-dispose";
 import * as THREE from "three/webgpu";
 import {
@@ -138,12 +141,15 @@ function Car({
   slot,
   near,
   onStage,
+  onReadyChange,
 }: {
   slot: InteriorSlot;
   near: boolean;
   onStage: boolean;
+  onReadyChange: (slot: InteriorSlot, ready: boolean) => void;
 }) {
   const g = useRef<THREE.Group>(null);
+  const reportReady = useCallback((ready: boolean) => onReadyChange(slot, ready), [slot, onReadyChange]);
   useFrame((_, dt) => {
     if (slot.spin && g.current) g.current.rotation.y += dt * 0.3;
   });
@@ -177,7 +183,7 @@ function Car({
         position-y={platformHeight}
         rotation-y={slot.yaw + (legend ? 0.9 : 0)}
       >
-        <VehicleMesh kind={slot.car} showroom />
+        <VehicleMesh kind={slot.car} showroom onReadyChange={reportReady} />
       </group>
       {legend && (
         <group>
@@ -293,11 +299,17 @@ function StageBackdrop({ width, center }: { width: number; center: number }) {
 export function Showroom({
   bridge,
   code,
+  onReady,
 }: {
   bridge: GameBridge;
   code: string;
+  onReady?: () => void;
 }) {
+  const renderer = useThree(state => state.gl) as unknown as THREE.WebGPURenderer;
+  const source = useEnvironment({ files: SHOWROOM_ENVIRONMENT });
+  const environment = use(prepareEnvironment(renderer, source));
   const def = INTERIORS[code] as ShowroomDef;
+  const onCarReady = useShowroomReady(def.slots, onReady);
   const { w, d, door, stage, counter, table } = def;
   const legend = def.slots.find(
     (slot) => VEHICLES[slot.car]?.tier === "legend",
@@ -339,9 +351,7 @@ export function Showroom({
   return (
     <group>
       {/* phản chiếu môi trường để sơn/kính xe bóng lên thay vì đen đặc */}
-      <Suspense fallback={null}>
-        <Environment preset="lobby" environmentIntensity={0.68} />
-      </Suspense>
+      <Environment map={environment.texture} environmentIntensity={0.68} />
       <hemisphereLight args={["#f9e8d7", "#877386", 0.86]} />
       <group position={[door.x, WALL_H, d - 2]}>
         <mesh position-y={-0.09}>
@@ -451,6 +461,7 @@ export function Showroom({
           slot={s}
           near={near === i}
           onStage={s.y < stage.y + stage.h}
+          onReadyChange={onCarReady}
         />
       ))}
       <RemotePlayers bridge={bridge} />

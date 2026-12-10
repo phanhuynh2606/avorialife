@@ -1,4 +1,152 @@
-# Khựng khi lần đầu ra phố và về vườn
+# Khựng khi chuyển khu
+
+Rà soát lifecycle ngày 11/12: hai effect `registerScenePass` ở Post/HangHanhPost đã trả cleanup ngầm; `scene-pass-lifecycle.spec.ts` xác nhận bỏ target sau unregister và cleanup cũ không xoá đăng ký thay thế. HangHanhPost đã chuyển sang `useDispose`; `dispose-lifecycle.spec.ts` chạy lại setup–cleanup–setup như StrictMode và kiểm tra thay pipeline. Nhật ký người chơi được viết lại theo hành vi cụ thể, không khẳng định giảm bộ nhớ khi heap còn là mục mở. `player.tsx` đã khôi phục BOM, không còn diff riêng ở file này.
+
+Gói Hàng Hành hiện tại: **10.219.564 byte buffer (~9,746 MiB)**. Hook nay áp trần **24 MiB lúc chạy trên mọi thiết bị**, bằng ngân sách thấp nhất của cache phố, và xoá promise đã hoàn tất để không giữ gián tiếp gói vượt trần. Gói hiện tại vẫn được giữ trong phiên. Bốn test cache kiểm tra dùng chung worker, fallback, đúng ngưỡng và vượt ngưỡng; không khẳng định sửa cache này đã giải quyết heap tăng trong vòng cũ.
+
+### Bổ sung sau phản hồi đứng ở 78%
+
+Đã dừng các vòng benchmark GPU khi người chơi báo đứng hình. Cửa sổ Chrome thủ công riêng, cùng WebGL2, đi từ sân B mới ra phố hoàn tất sau khoảng **48,05 giây** và trở lại khoảng 31–32 FPS, không ghi nhận lỗi GPU. Đây vẫn là thời gian tải dài, không phải chứng nhận đã đạt mọi tiêu chí hiệu năng.
+
+Trace xác nhận tiến độ dựng dữ liệu cũ đã đạt **78% trước khi bắt đầu biên dịch shader**, trong khi shader cũng dùng khoảng 64–78%. Vì thanh chỉ tăng, toàn bộ bước shader bị che, có thể giữ dòng “0/1 tệp” cũ. `createPreparationProgress` nay kết thúc ở **62%**; `SceneWarmup` báo bước đồ hoạ từ **64%** cả khi đang chờ các mô hình nạp muộn. Test ghép hai bộ tiến độ kiểm tra khoảng shader còn hiển thị được và sự kiện asset muộn không đẩy lùi trạng thái.
+
+Đã phát hiện thiếu cleanup thật: trong three r186, `RenderPipeline.dispose()` chỉ huỷ material của fullscreen quad, không huỷ các node sở hữu target. Hai Post nay giữ danh sách ScenePass/AO/RTT/Bloom; FXAA dùng RTT tạo tường minh và được huỷ cùng pipeline. Cleanup dùng `useDispose`, đợi các compile đã bắt đầu kết thúc qua `waitForSceneCompiles`, rồi huỷ node. Bốn test gọi **component Post thật với node Three thật** xác nhận từng nhánh thường/AO-FXAA/Bloom đều huỷ pass; test concurrent compile kiểm tra cả thành công và thất bại trước khi cho phép retirement. Trong lượt thủ công sân B → phố chỉ còn một texture `output` sống, target của pass trước đã được dọn. Chưa chứng nhận lại heap sau GC qua năm vòng trên bản này.
+
+[Vòng 33 tuyến chỉ chuẩn bị trong góc nhìn](measurements-preparation-view-only.json) đã qua cửa/cầu thang nhưng **không đạt về khựng**: lượt tiến tới tiệm may có khoảng ngắt rAF **11.562,5 ms**, mất **23.424,7 ms** để tới cổng. Trace ghi hơn 100 shader mới ở góc nhìn khác, chủ yếu từ pool instance cây/đồ vỉa hè. Bản sửa chuẩn bị cả pool bị culling che; pilot Thú y → phố → tiệm may đưa thời gian tiếp cận tiệm may về **1.765,9 ms**, ngắt rAF **281,7 ms**. Đây là pilot, không phải A/B ba mẫu so main. Thời gian chờ WebGL có thể tăng vì trả chi phí chuẩn bị trước khi cho đi lại; không thay mức hình ảnh.
+
+Vòng đo sau cleanup pass đã được dừng theo phản hồi người chơi; không đánh dấu phần chưa chạy là đạt. Không chạy benchmark GPU đồng thời với cửa sổ chơi thủ công. Bản kiểm tra kế tiếp dùng thư mục export riêng để không xoá các chunk mà tab đang mở có thể còn cần tải.
+
+Lượt xác nhận riêng ở export mới: [trace Chrome WebGL2](measurements-manual-progress.json) ghi bước dựng phố kết thúc ở 62%, đồ hoạ đi qua 64–78%, rồi warm-up 79–98% và đóng màn chờ. Tổng khoảng **57,34 giây** từ sự kiện tải đầu tiên; sau đó đọc được 31 FPS ở scale thích ứng 0,80, không có lỗi console ngoài cảnh báo Clock deprecated. Điều kiện chờ ban đầu chưa chứng nhận phòng đã sẵn sàng nên chỉ dùng lượt này xác nhận tiến độ tải phố, không dùng làm số thời gian sân → phố hay A/B hiệu năng.
+
+### Chuẩn bị đủ mesh ngày 11/12
+
+Lượt compile chung dùng scene thật, giữ đèn, quan hệ cha/con và vật liệu. Mọi mesh đã chọn đều được chuẩn bị shader và buffer. Đã bỏ bộ chọn đại diện theo cấu trúc shader khỏi `precompile`, vì nó cũng bỏ qua việc chuẩn bị buffer/node của các mesh khác trong mô hình nạp muộn. Three r186 đã có cache shader và tự nhường luồng trong `compileAsync`; không cần bộ lọc trùng xấp xỉ của game. Test mới kiểm tra hai mesh NPC có shader giống nhau nhưng geometry riêng đều được chuyển cho renderer, cùng bốn ca lọc góc nhìn và lifecycle đã có.
+
+Truy dấu các frame 130–150 ms lặp lại cho thấy mesh `hanoi-ambient-npc_lp4.glb` được build shader lần đầu khi đang vẽ; không có build async trước đó cho cùng mesh/material. `HanoiAmbient` và `NpcRideDrivers` nay dùng `usePrecompiled` trên cả nhóm/batch thật, chờ chuẩn bị xong rồi mới hiện và cập nhật instance. Nhóm được giữ đúng identity trong suốt lượt chuẩn bị, rồi thay cùng bộ model khi GLTF nạp muộn hoàn tất.
+
+Lượt chuẩn bị WebGL còn chọn cả sprite, đường và điểm, thay vì chỉ mesh. Đây là phần thiếu ở nhãn tên/sprite: trace Thú y có một build `SpriteMaterial` trong task 683 ms sau compile. Không quy toàn bộ 683 ms cho riêng sprite khi chưa có profile CPU chi tiết. Các test đã bổ sung renderable ngoài mesh, chặn hiện/cập nhật nhóm nền khi chưa sẵn sàng, và ràng buộc kết quả thành công của compile để assertion trong mock không bị nhánh fallback nuốt mất.
+
+Đo riêng khóa ánh sáng trên phố: 14.784 lần tính lại mất khoảng 78,9 ms trong toàn lượt; ở các frame dài khoảng 156 ms, phần này chỉ khoảng 1,7–2,3 ms. Không thay cơ chế cache khóa đèn dựa trên giả thuyết chưa đúng. Bản đo dùng bộ đếm theo frame, không thêm logic đo này vào production.
+
+### Thử nghiệm gom compile đầu tiên (đã thay thế)
+
+Đo Chrome thật trên Intel UHD, cùng nhánh trước/sau thay cách compile, profiler tắt, CPU nền trước/trong dưới 20%. Bảng dưới là **bản thử vẫn lọc mesh trùng shader, không phải bản cuối**, và **không phải A/B toàn nhánh so với main**.
+
+| Phố WebGL Trung, lần vào đầu   | Trước (1 mẫu) |         Sau (3 cửa sổ Chrome mới) |
+| ------------------------------ | ------------: | --------------------------------: |
+| Mesh trong góc nhìn            |           241 |                               241 |
+| Lần compile của bước chuẩn bị  |           241 |                                 1 |
+| Thời gian bước chuẩn bị shader |   17.570,6 ms | 13.350,8 / 13.412,0 / 13.533,2 ms |
+| Tổng thời gian chuyển khu      |   28.187,5 ms | 23.937,0 / 24.155,5 / 24.186,2 ms |
+| Ngắt khung hình sau màn chờ    |      156,5 ms |          156,5 / 156,2 / 156,7 ms |
+| Task CPU lớn nhất khi chờ      |        296 ms |                244 / 344 / 207 ms |
+
+Trong mẫu trước, 241 lượt duyệt bổ sung để gom đèn chỉ mất **51,3 ms**, còn tổng gửi compile đồng bộ mất **725,2 ms**. Vì vậy không quy 17,57 giây chờ cho riêng việc gom đèn. Bản thử compile một lượt trên scene thật và chọn đại diện shader trên cả cảnh; tổng gửi compile ở mẫu sau đầu tiên là **10,4 ms**. Vật liệu ngoài tập chọn được khôi phục đồng bộ trước khi trả điều khiển cho vòng vẽ. Khi mở rộng tuyến, bản thử có task 687 ms ở Thú y sau bước compile, nên số giảm 17,57 → 13,35–13,53 giây không được dùng để khẳng định bản cuối đã nhanh hơn.
+
+Có cải thiện lặp lại ở bước shader, nhưng task CPU 344 ms trong một lượt warm-up vẫn được giữ nguyên trong báo cáo; không kết luận mọi đợt khựng đã hết. Test hồi quy kiểm tra nhiều loại vật liệu, mesh con còn trong góc nhìn khi mesh cha bị loại, cảnh huỷ khi compile thất bại, và chuẩn bị mesh ngoài góc nhìn trong nhà.
+
+[Số đo và thống kê gửi compile](measurements-lifecycle-shader.json) còn ghi showroom WebGL: 4.415,9 ms tải, task CPU lớn nhất 274 ms, ngắt khung hình sau màn chờ 31,9 ms. Chuỗi lab WebGPU Hàng Hành → vườn → Hàng Hành lần lượt 5.002 / 3.948 / 2.938 ms; không ghi nhận lỗi GPU. Đây là lựa chọn cảnh lab, không phải cổng gameplay ngoài phố. Lệnh đầu thử đi từ Hàng Hành về vườn bằng bộ tìm cổng bị assertion vì cảnh này không có cổng vườn; đã chạy lại đúng dạng lựa chọn lab và không đưa lượt lỗi harness vào số liệu.
+
+Trên bản production đã gỡ probe, dùng UI thật để đổi Trung → Thấp → Trung → Thấp ở Hàng Hành, chuyển về phố khi đang Thấp, đổi Trung → Thấp ở phố rồi vào lại Hàng Hành. Cảnh vẫn vẽ, không có lỗi console được ghi nhận. Tab Orca ở nền bị giới hạn nhịp vẽ, nên không dùng FPS của lượt này làm số hiệu năng. Test StrictMode ở trên là mô phỏng lifecycle của hook; lượt trình duyệt là production, không phải chứng nhận dev StrictMode.
+
+Kiểm tra ngày 11/12:
+
+Lượt toàn repo cuối: `pnpm test --testTimeout 120000 --maxWorkers 1` hoàn tất trong **807,50 giây**: **235 file qua, 3 file lỗi, 20 bỏ qua; 1.585 test qua, 3 timeout, 98 bỏ qua**. Timeout nằm ở Economy Sim xuất báo cáo (giới hạn riêng 30 giây), Caro 50 seed (30 giây), Cờ Thú 20 seed (60 giây); các giới hạn riêng không bị CLI 120 giây ghi đè. Không sửa các test/module mô phỏng này trong tác vụ chuyển cảnh; không coi full suite là đạt. `pnpm lint` trả 0 nhưng các script hiện đều no-op.
+
+Xác nhận cuối sau sửa tiến độ/cleanup pass: lệnh Vitest chọn 9 file (`scene-progress`, `precompile-webgl`, `post-pass-disposal`, `scene-pass-warmup`, `scene-pass-lifecycle`, `dispose-lifecycle`, `ambient-readiness`, `hang-hanh-cache`, `city-lab-transitions`) với `--maxWorkers 1 --testTimeout 30000` qua **37/37 test**. `pnpm typecheck` qua 13 workspace; build game-client và web production qua sau khi gỡ probe. Prettier các helper/test mới và script đo qua; `git diff --check` cùng kiểm tra áp probe qua. Lượt full test trước đó có 1 timeout Economy Sim (1.572 qua, 98 bỏ qua), vì vậy không gọi lượt đó là toàn bộ đạt.
+
+- `pnpm test --testTimeout 30000 --maxWorkers 4`: 231 file qua, 1 file có 1 test Caro timeout, 20 file bỏ qua; 1.566 test qua, 98 bỏ qua. Lượt này chạy cùng build.
+- `pnpm exec vitest run packages/domain/test/minigame/caro.spec.ts --testTimeout 120000 --maxWorkers 1`: chạy lại sau build, **19 test qua trong 17,42 giây**, gồm ca mô phỏng 50 ván trước đó timeout. Không sửa luật hay test Caro.
+- `pnpm typecheck`: qua 13 workspace. `pnpm lint`: qua, nhưng các script lint hiện đều là no-op.
+- `pnpm --filter @avoria/assets-manifest build`, `pnpm --filter @avoria/game-client build`, `pnpm --filter @avoria/web build`: qua trên source production đã gỡ probe.
+- `git apply --check docs/handoff/scene-stall/probe.patch`: qua; `player.tsx` và `next.config.ts` sạch. Handler vào/ra phòng thật vẫn được giữ.
+- Không có migration hay thay đổi luật gameplay, không cần đồng bộ Notion 27. Không commit, push hoặc deploy.
+
+> **Đính chính sau phản hồi không ra được tiệm may:** các hook benchmark trước đây tự thêm xử lý `openCityPoi`/`leaveInterior` cho cửa hàng vào trang lab. Source lab thực tế chỉ xử lý rời Hàng Hành, nên số đo trước không chứng minh thao tác ra cửa hàng của người chơi hoạt động. Đã sửa handler thật cho mọi phòng, thêm test hồi quy và bỏ phần thay hành vi khỏi `probe.patch`. Các JSON cũ chỉ giữ để điều tra tải/render, không dùng làm chứng nhận luồng vào/ra. Xem [kiểm tra tiệm may bằng điều khiển bình thường](../tailor-shop/README.md).
+
+## Bản sửa khựng sau phản hồi ngày 10/12
+
+Đã sửa nguyên nhân của các khoảng đứng hình dài sau màn chờ. `queue.onSubmittedWorkDone()` chỉ đợi các lệnh đã gửi trước lúc gọi; trước đây vòng render vẫn gửi thêm khung hình trong khi đợi nên GPU còn việc sau khi màn chờ đóng. Nay dừng gửi khung hình, giữ nguyên camera/nhân vật khi chờ GPU, rồi mới tiếp tục và báo sẵn sàng. Chế độ tắt hậu kỳ cũng đi qua cùng cổng render, tránh đường vẽ mặc định bỏ qua warm-up.
+
+Showroom dùng lượt compile không vẽ của chính các mesh/material/camera/render target trong PMREM, chờ shader liên kết xong rồi mới chạy bộ lọc thật. Không đổi thuật toán, độ phân giải hoặc cường độ môi trường. Giữ một môi trường đã lọc cho mỗi renderer. Tệp HDR của preset lobby được đưa vào assets-manifest và phục vụ cùng game, giữ nguyên SHA-256; bỏ lần tải ngoài đã đo tới 12,65 giây. Nguồn và CC0 ở [CREDITS](../../../apps/web/public/textures/environments/CREDITS.md). Readiness còn chờ mọi nhóm xe hiển thị đã commit; WebGL trong nhà chuẩn bị cả mesh ngoài góc nhìn ban đầu.
+
+### Số đo trước/sau
+
+Chrome thật, Intel UHD, tắt CPU profiler. Cột ngắt khung hình đo trong 3 giây sau khi đóng màn chờ, không gộp với thời gian tải.
+
+| Tuyến                                     |      Trước |        Sau |
+| ----------------------------------------- | ---------: | ---------: |
+| Sân B mới → sảnh                          |   2.313 ms |      94 ms |
+| Sân cũ → phố                              |   1.687 ms |      63 ms |
+| Sảnh → phố, lượt đầu trong chuỗi          |   1.657 ms |      32 ms |
+| Hàng Hành riêng trong lab                 |   1.219 ms |      63 ms |
+| Vườn → phố lần đầu, cổng Hàng Trống       |   1.625 ms |     156 ms |
+| Showroom WebGL, CPU task lớn nhất khi chờ | 599–799 ms | 268–277 ms |
+
+- [33 lượt theo tuyến và pilot phố lạnh](measurements-gpu-drain-routes.json): chuỗi 33 lượt có khoảng ngắt khung hình lớn nhất 125 ms, CPU task lớn nhất 153 ms, không ghi nhận lỗi GPU. Có một mẫu cầu thang CPU nền 21,8%, được giữ nguyên và không đánh dấu đủ điều kiện CPU; lần lặp lại cùng chiều cầu thang trong chuỗi có CPU nền phù hợp.
+- [Bốn cổng, cả hai chiều](measurements-drained-gates.json): 12 bước được lưu riêng. Chiều vườn → phố sau một lượt phố trong cùng phiên: 9,09–9,96 giây, khoảng ngắt khung hình 63–156 ms; chiều về vườn 125–188 ms. Không có CPU task >173 ms khi chờ, không ghi nhận task >100 ms trong cửa sổ sau màn chờ và không có lỗi GPU.
+- [Showroom bản cuối](measurements-showroom-final.json): ba cửa sổ Chrome WebGL2 mới, lần lượt 5.480,5 / 5.481,7 / 5.574,5 ms; CPU task lớn nhất 277 / 268 / 273 ms; sau màn chờ 32,3 / 38,9 / 31,9 ms. CPU nền trước/trong cả ba đều dưới 20%. WebGPU: 3.162,4 ms, task 149 ms, sau màn chờ 31,8 ms.
+- [Thấp và Cao](measurements-drained-quality.json): ra phố lần đầu lần lượt 12,28 và 17,07 giây; CPU task lớn nhất 201/224 ms; khoảng ngắt khung hình sau màn chờ 125/250 ms. Không có lỗi GPU; đường trực tiếp không hậu kỳ đã được chạy thực tế.
+
+Các số đo này xác nhận sửa các đợt khựng dài đã nêu; không có nghĩa mọi khung hình đều 16 ms hoặc toàn bộ tiêu chí ban đầu đã được chứng nhận. Heap JavaScript tăng trong vòng cũ chưa được kết luận đã hết; ma trận A/B ba mẫu đầy đủ so main và chuỗi ẩn/hiện vẫn là các mục riêng. Chưa dùng lab để chứng nhận API/realtime có đăng nhập.
+
+Mã thử đã được gỡ khỏi source production; `git apply --check docs/handoff/scene-stall/probe.patch` xác nhận patch áp dụng lại được và không thêm handler thay hành vi cửa ra. Kiểm tra cuối:
+
+- `pnpm --filter @avoria/assets-manifest build`, `pnpm --filter @avoria/game-client build`, `pnpm --filter @avoria/web build`: qua; bản production không có probe.
+- `pnpm exec vitest run apps/web packages --testTimeout 30000 --maxWorkers 4`: **177 file, 1.166 test qua**.
+- `pnpm typecheck`: qua toàn bộ 13 workspace.
+- Prettier các helper/test thay đổi và `git diff --check`: qua. Lint game-client/web qua nhưng script hiện là no-op.
+- Không có migration, thay đổi luật gameplay hoặc số liệu economy nên không cần đồng bộ quy tắc Notion 27. Không commit, push hoặc deploy trong lượt sửa này.
+
+## Nhật ký trước bản sửa GPU drain
+
+## Vòng kiểm tra mở rộng ngày 10/12
+
+Phạm vi hiện tại gồm bốn cổng nối phố–vườn, sảnh và các sân sát hạch, Hàng Hành, showroom, cả ba tầng Cung Giải Trí, thú y, tiệm may, tiệm gội đầu và chợ trời. Điểm vào phòng, cửa ra và chiều lên/xuống cầu thang được kiểm tra riêng; không gộp mọi lượt vào phòng thành một mẫu phố–vườn.
+
+**Chưa đạt toàn bộ tiêu chí hết khựng.** [33 lượt theo tuyến của bản sửa](measurements-routes-verified.json) đã hoàn tất, không ghi nhận lỗi GPU, CPU nền trước/trong mỗi lượt dưới 20%, tắt CPU profiler. Tác vụ CPU lớn nhất là 253 ms, nhưng có khoảng ngắt rAF sau màn chờ tới 2.313 ms. `verified` ở tên tệp chỉ xác nhận đã chạy qua tuyến, không chứng nhận hiệu năng.
+
+| Tuyến/cảnh, WebGPU Trung                 |        Chờ tải | Khoảng ngắt khung hình lớn nhất trong 3 giây sau màn chờ |
+| ---------------------------------------- | -------------: | -------------------------------------------------------: |
+| Sân B mới → sảnh sát hạch                |      6,54 giây |                                                2,31 giây |
+| Sân cũ → phố                             |     14,54 giây |                                                1,69 giây |
+| Sảnh sát hạch → phố, lần đầu trong chuỗi |     13,79 giây |                                                1,66 giây |
+| Sảnh → sân B mới                         |      5,60 giây |                                                1,38 giây |
+| Hàng Hành, lựa chọn trong lab            |      9,54 giây |                                                1,22 giây |
+| Showroom, qua cổng POI                   |      6,49 giây |                                                   125 ms |
+| Cầu thang 1↔2 và 2↔3                     | 0,35–0,66 giây |                                             khoảng 32 ms |
+
+[Bốn cổng và lượt cầu thang/cửa hàng đo riêng](measurements-gates-stairs.json): chiều về vườn qua Hàng Trống/Bắc/Đông Hồ/Nam lần lượt 3,26/2,79/2,85/2,70 giây; CPU dài nhất 138/112/121/136 ms. Khoảng ngắt khung hình sau màn chờ tương ứng 406/250/313/313 ms. Vì vậy cũng chưa kết luận mọi cổng đã mượt.
+
+[Chiều ra phố đo riêng ở từng cổng](measurements-city-gates.json), cùng thứ tự Hàng Trống/Bắc/Đông Hồ/Nam: chờ tải 16,02/16,33/14,91/15,59 giây; CPU dài nhất 215/233/245/222 ms; khoảng ngắt khung hình sau màn chờ 1.625/1.594/1.719/1.531 ms. Cả bốn đi được hai chiều, nhưng chiều ra phố đều còn khựng. Đây là một mẫu cho mỗi cổng, chưa phải ba mẫu A/B theo tiêu chí ban đầu.
+
+[Năm vòng bộ nhớ](measurements-memory-verified.json): từ vòng hai, vườn giữ 162 geometry/63 texture/209 render object; phố khoảng 309–311 geometry/104 texture/326–330 render object, không còn instance đã rời scene. Heap sau GC vẫn tăng: vườn 55,11→58,60 MiB và phố 65,36→69,26 MiB từ vòng hai đến năm. Chưa đạt chứng nhận bộ nhớ; cần truy dấu retained heap thay vì chỉ đếm tài nguyên GPU.
+
+[Thử nghiệm WebGL chuẩn bị toàn bộ mesh trong phòng](measurements-webgl-preparation.json) vẫn mất 9,36 giây ở showroom, task 607/418 ms, nên đã bị rút cùng test riêng của thử nghiệm. Bản cuối giữ lọc frustum; profile trước đó xác định PMREM/GGX tạo phản chiếu HDR chặn trong `getProgramParameter`, và shader bánh xe còn được tạo ở lượt vẽ. Không dùng pilot 210 ms để khẳng định WebGL đã đạt. Các phép đo WebGPU ở trên không phụ thuộc nhánh thử WebGL đã rút.
+
+Giới hạn phạm vi: Hàng Hành không còn cổng POI trong `city.tsx` và được dựng trực tiếp trên bản đồ phố; cảnh Hàng Hành riêng và sân cũ vẫn được kiểm tra như cảnh lab. Các tuyến được ghi rõ `lab-selection`, `poi-portal`, `room-door` hoặc `stairs`. Chưa kiểm tra độ trễ API/realtime của `/play` có đăng nhập; không coi lựa chọn lab là bằng chứng đã chạy menu sát hạch thật.
+
+Các lượt khảo sát ban đầu có trong [66 lượt theo tuyến](measurements-routes-discovery.json) và [30 lượt WebGL2 theo cảnh](measurements-webgl-discovery.json). Đây là dữ liệu tìm nguyên nhân, **không phải chứng nhận bản cuối**: vòng sau bật thêm observer lỗi GPU đã phát hiện binding dùng `ShadowDepthTexture` bị huỷ khi rời phòng. Cờ `certificationEligible` trong các bảng JSON chỉ kiểm tra điều kiện CPU/profiler/visibility, không có nghĩa mọi tiêu chí phát hành đã qua.
+
+Những thay đổi đang kiểm chứng:
+
+- Dựng hình và pixel Hàng Hành trong worker chung, giữ nguyên dữ liệu đã tác giả hoá; test so sánh toàn bộ thuộc tính hình, vị trí và hash pixel, cùng phép chuyển buffer thực. Một gói cố định trong phiên được kiểm tra nhỏ hơn 24 MiB.
+- Chặn yêu cầu mô hình NPC chưa được phát hành. Tiệm gội đầu trước đó yêu cầu `npc_chi_ngan.glb` không tồn tại và không kết thúc màn chờ; phần phòng/quầy vẫn giữ nguyên.
+- Giải phóng geometry/texture do component sở hữu, buffer instance và bản ghi renderer của model nhân bản. Chỉ huỷ geometry không đủ trong Three r186: renderer giữ `RenderObject` đến khi object hoặc material phát sự kiện dispose. Geometry/material/texture GLTF dùng chung được giữ lại.
+- Giữ identity và shadow map của hai nguồn sáng ngoài trời khi vào phòng, tắt chúng bằng visibility; tránh binding trỏ đến depth texture đã bị huỷ.
+- Chờ công việc WebGPU đã submit trước khi kết thúc màn chờ; nhánh WebGL chuẩn bị shader theo các tác vụ nhỏ và góc nhìn thực tế. [Pilot showroom trước khi lọc frustum](measurements-webgl-async-pilot.json) giảm task lớn nhất từ 799 xuống 210 ms và thời gian chuyển từ 9,8 xuống 3,8 giây; chưa dùng một pilot để kết luận mọi cảnh đã đạt.
+
+Harness hiện có `cac-canh` (hai lượt qua danh mục cảnh) và `cac-tuyen` (vào/ra theo quan hệ phòng–phố, sảnh–sân, tầng kề nhau). Với `SCENE_BENCH_PORTAL=walk`, tuyến phòng dùng GatePortal, cửa phòng và sự kiện cầu thang thật khi có; các lựa chọn sảnh/sân hoặc cảnh chỉ có trong lab được ghi `entryMethod: "lab-selection"`. Các thao tác realtime/API có đăng nhập chưa được thay bằng kết quả giả.
+
+`SCENE_BENCH_GATE=0..3` chọn cổng, `SCENE_BENCH_SCENES` lọc mã cảnh để chạy lại phần bị gián đoạn, `SCENE_BENCH_TOUR_VISITS` chọn số vòng. `SCENE_BENCH_RECORD_ALL=1` lưu riêng từng bước của một chuỗi thay vì chỉ bước cuối. Mỗi mẫu bo-nho vẫn chạy năm vòng phố–vườn nhưng tắt lưu chi tiết NodeBuilder để dữ liệu chẩn đoán không làm tăng heap. Số geometry/texture, render object còn sống, instance đã rời scene và heap sau GC đều được ghi.
+
+Kiểm tra mã: `pnpm typecheck` qua toàn bộ 13 workspace; `pnpm exec vitest run apps/web packages --testTimeout 30000 --maxWorkers 4` qua 172 file/1.156 test trước khi rút thử nghiệm WebGL. Sau khi rút thử nghiệm và test của nó, chạy lại `precompile-webgl.spec.ts` và `warm-render-budget.spec.ts`: 5/5 qua. Build game-client và web production không có probe đã qua. Lint hai package qua nhưng script hiện là no-op. Không có migration hoặc thay đổi luật gameplay nên không cần đồng bộ Notion 27. `probe.patch` đã cập nhật, gỡ khỏi source phát hành và kiểm tra áp dụng lại bằng `git apply --check`.
+
+Còn phải làm trước khi chứng nhận: trace GPU/compositor ở các khoảng ngắt rAF nêu trên, giải quyết WebGL PMREM/shader còn chặn, truy retained heap, rồi chạy lại ma trận ba mẫu A/B, đồ họa Cao và chuỗi ẩn/hiện. Chưa đánh dấu task hoàn tất và chưa push/deploy.
+
+Các đoạn phía dưới là nhật ký của các bản trước, không mô tả trạng thái kiểm chứng cuối của bản hiện tại.
+
+## Nhật ký các vòng trước
 
 **Trạng thái WIP** · Chưa đạt tiêu chí 300 ms. Hai commit `a22e355d` (worker) và `dc98e96c` (màn chờ) đã sẵn để review. Cần xử lý các shader còn thiếu trong khung vẽ ấm và kiểm lại thời gian vào vườn trước khi gộp. Các mẫu dùng bản production export tại máy đo, qua `GameCanvas` và `GatePortal` trong lab.
 
@@ -92,22 +240,22 @@ Máy đo không có PostgreSQL, Redis, Docker hoặc WSL local. Cấu hình sẵ
 
 ## Kết quả
 
-| Tình huống WebGPU Trung | Gốc tổng thời gian (ms) | Sau tổng thời gian (ms) | Gốc long task lớn nhất khi chờ (ms) | Sau long task lớn nhất khi chờ (ms) |
-| --- | ---: | ---: | ---: | ---: |
-| Phố lần đầu | 29.176 / 27.580 / 36.184 | 25.252 / 22.599 / 21.666 | 3.414 / 3.563 / 5.319 | 4.534 / 2.757 / 3.118 |
-| Vườn lần đầu | 3.965 / 3.763 / 3.778 | 9.504 / 6.955 | 919 / 770 / 807 | 386 / 604 |
-| Phố lần hai | 29.705 / 32.299 / 29.179 | — | 2.495 / 1.431 / 1.516 | — |
-| Vườn lần hai | 10.922 / 3.954 / 2.914 | — | 508 / 512 / 474 | — |
+| Tình huống WebGPU Trung |  Gốc tổng thời gian (ms) |  Sau tổng thời gian (ms) | Gốc long task lớn nhất khi chờ (ms) | Sau long task lớn nhất khi chờ (ms) |
+| ----------------------- | -----------------------: | -----------------------: | ----------------------------------: | ----------------------------------: |
+| Phố lần đầu             | 29.176 / 27.580 / 36.184 | 25.252 / 22.599 / 21.666 |               3.414 / 3.563 / 5.319 |               4.534 / 2.757 / 3.118 |
+| Vườn lần đầu            |    3.965 / 3.763 / 3.778 |            9.504 / 6.955 |                     919 / 770 / 807 |                           386 / 604 |
+| Phố lần hai             | 29.705 / 32.299 / 29.179 |                        — |               2.495 / 1.431 / 1.516 |                                   — |
+| Vườn lần hai            |   10.922 / 3.954 / 2.914 |                        — |                     508 / 512 / 474 |                                   — |
 
 Lượt vườn lần hai #3 ở bản gốc còn task 567 ms sau khi tắt màn. Mẫu vào vườn ở bản sau vượt giới hạn tăng 20%. [Dữ liệu từng long task đã đo](measurements.json).
 
 Ảnh phố mức Trung cùng vị trí xuất phát Cổng Hàng Trống cho thấy mặt đường, vỉa hè và vật thể tĩnh ở cùng vị trí. Hai lượt có ánh nắng khác nhau theo giờ máy, và ảnh chụp khi mô hình nền vẫn đang nạp. Cặp ảnh này chưa đủ để kết luận toàn bộ cảnh giữ nguyên. [Trước](pho-trung-truoc.png), [Sau](pho-trung-sau.png).
 
-| Qua vòng thật, bản sau | Màn chờ được vẽ (ms) | Tổng (ms) | Long task lớn nhất lúc chờ (ms) | Long task lớn nhất sau (ms) | Khung dài nhất trong 3 giây sau (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Đi bộ ra phố lần đầu | 70 | 19.672 | 2.254 | — | 67 |
-| Đi bộ về vườn lần đầu | 56 | 6.752 | 551 | 652 | 666 |
-| Giữ Shift ra phố lần đầu, tắt CDP CPU Profiler | 131 | 19.722 | 3.422 | — | 8 |
+| Qua vòng thật, bản sau                         | Màn chờ được vẽ (ms) | Tổng (ms) | Long task lớn nhất lúc chờ (ms) | Long task lớn nhất sau (ms) | Khung dài nhất trong 3 giây sau (ms) |
+| ---------------------------------------------- | -------------------: | --------: | ------------------------------: | --------------------------: | -----------------------------------: |
+| Đi bộ ra phố lần đầu                           |                   70 |    19.672 |                           2.254 |                           — |                                   67 |
+| Đi bộ về vườn lần đầu                          |                   56 |     6.752 |                             551 |                         652 |                                  666 |
+| Giữ Shift ra phố lần đầu, tắt CDP CPU Profiler |                  131 |    19.722 |                           3.422 |                           — |                                    8 |
 
 Mẫu đi bộ ra phố có khoảng **2.115 ms** từ chạm vòng tới khi worker bắt đầu. Worker dựng 730 phần trong **5.962 ms** CPU, và trả kết quả sau **6.708 ms** tính từ lúc khởi động. Gắn lưới mất thêm **1.758 ms**, chia 180 lát CPU, lát dài nhất **1,9 ms**. Bước biên dịch chạm hạn **2.502 ms** kể từ khi bắt đầu, sau đó lần vẽ ấm còn task đồng bộ **2.254 ms**. Từ lúc bắt đầu vẽ ấm tới lúc màn chờ tắt là **6.574 ms**. Trình duyệt nhận khoảng **5,17 MB** tài nguyên trong cửa sổ đo, phần lớn chạy đồng thời với các bước khác. Các GLB xe cuối cùng về trong khoảng **46 ms** sau khi được yêu cầu. Không cộng thời gian từng yêu cầu tài nguyên vào tổng vì chúng chồng lấp.
 
@@ -127,9 +275,9 @@ Thời gian hiển thị phần trăm trong hai lượt đi bộ qua vòng, tín
 Thay hạn cố định bằng **2,5 giây không có tiến triển**, với **trần 8 giây**. Chỉ callback báo thêm đối tượng đã biên dịch mới gia hạn. Sáu test tập trung về tiến độ, hạn chờ và ảnh nền đã qua.
 
 | Đi bộ qua vòng, WebGPU Trung | Màn chờ được vẽ (ms) | Tổng (ms) | Task lớn nhất lúc chờ (ms) | Task lớn nhất sau (ms) | Tải CPU toàn máy trung bình | Material / biến thể node đã dựng |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Phố lần đầu | 166 | 37.248 | 4.145 | — | 77,8% | 125 / 207 |
-| Vườn lần đầu | 145 | 10.261 | 841 | 1.250 | 84,2% | 76 / 132 |
+| ---------------------------- | -------------------: | --------: | -------------------------: | ---------------------: | --------------------------: | -------------------------------: |
+| Phố lần đầu                  |                  166 |    37.248 |                      4.145 |                      — |                       77,8% |                        125 / 207 |
+| Vườn lần đầu                 |                  145 |    10.261 |                        841 |                  1.250 |                       84,2% |                         76 / 132 |
 
 Ở phố, shader vẫn có tiến triển sau mốc 2,5 giây. Trần cứng kích hoạt ở **8.021 ms**, rồi `NodeBuilder.build` vẫn gây task **2.698 ms** trong lúc vẽ ấm. Ở vườn, compile kết thúc trước timeout nhưng lượt vẽ ấm vẫn có task 841 ms. Số biến thể là khóa cache node duy nhất quan sát được trong khoảng đo, chưa phải số pipeline GPU duy nhất. Hai mẫu chạy khi CPU tải cao, chưa đủ làm số chứng nhận. Dữ liệu không cho thấy kéo dài deadline giải quyết khựng.
 

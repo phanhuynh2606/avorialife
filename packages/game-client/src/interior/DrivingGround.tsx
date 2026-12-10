@@ -1,5 +1,7 @@
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import { Clone, useGLTF } from "@react-three/drei";
+import * as THREE from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { DRIVING_GROUND_ASSETS } from "@avoria/assets-manifest";
 import {
   DRIVING_B_RAMP,
@@ -32,6 +34,10 @@ import {
 } from "./DrivingGroundSigns";
 import { useRoomDoor } from "./shell";
 import { NpcModel } from "../npcs";
+import { useDispose } from "../hooks/use-dispose";
+import { DrivingEnclosure } from "./DrivingEnclosure";
+import { DrivingLobbyWalls } from "./DrivingLobbyWalls";
+import { accentTrees } from "./driving-enclosure-plan";
 
 interface DrivingGroundProps {
   bridge: GameBridge;
@@ -39,6 +45,9 @@ interface DrivingGroundProps {
   lowDetail?: boolean;
   cutaway?: boolean;
 }
+
+/** Nền cỏ đủ rộng để mép nền nằm ngoài tầm sương (270 m) kể từ mọi chỗ đứng trong khu. */
+const GROUND_METRES = 900;
 
 const { door } = DRIVING_GROUND;
 // Ô chữ tỉ lệ ~3,6:1, giữ biển gần tỉ lệ đó để chữ không bị kéo bè.
@@ -78,6 +87,7 @@ export function DrivingGround({
   if (def?.kind !== DRIVING_GROUND.kind) return null;
   const { x, y, w, h } = def.bounds;
   const lobby = code === DRIVING_GROUND.code;
+  const precinct = lobby ? DRIVING_PRECINCTS.reception : def.yard ? DRIVING_PRECINCTS[def.yard] : undefined;
   const formerB = code === DRIVING_FORMER_B.code;
   const detail = lobby
     ? LOBBY_DETAIL
@@ -101,16 +111,18 @@ export function DrivingGround({
     <>
       <color attach="background" args={["#b6d4dc"]} />
       <fog attach="fog" args={["#bfd2cb", 175, 270]} />
-      <hemisphereLight args={["#fff3db", "#7b8b71", 2.2]} />
+      {/* Sân không có bóng đổ: ánh sáng trời thấp để mặt sân không lóa, nắng giữ nguyên hướng tạo khối. */}
+      <hemisphereLight args={["#fff3db", "#7b8b71", 1.8]} />
       <directionalLight
         position={[-32, 48, 26]}
         color="#fff0d1"
-        intensity={2.35}
+        intensity={2.2}
       />
       <mesh rotation-x={-Math.PI / 2} position={[x + w / 2, -0.045, y + h / 2]}>
-        <planeGeometry args={[w + 42, h + 42]} />
+        <planeGeometry args={[GROUND_METRES, GROUND_METRES]} />
         <meshStandardMaterial color="#809751" roughness={1} />
       </mesh>
+      {precinct && <DrivingEnclosure area={precinct} />}
       {detail && (
         <>
           <DrivingGroundBatch parts={detail.structure} />
@@ -150,6 +162,7 @@ export function DrivingGround({
             courses={EMPTY_COURSES}
             lowDetail={lowDetail}
           />
+          <DrivingLobbyWalls />
           <Suspense fallback={null}>
             <LobbyRoof cutaway={cutaway} />
             {/* Cán bộ đứng sau quầy, quay mặt ra sảnh. */}
@@ -200,11 +213,39 @@ function BridgeRamp() {
   );
 }
 
+/** Mái dốc phủ hết chiều sâu nhà và thò 0,7 m quá tường; có diêm mái và hai đầu hốc để mái có chiều sâu. */
 function LobbyRoof({ cutaway }: { cutaway: boolean }) {
   const shelter = useGLTF(DRIVING_GROUND_ASSETS.shelter, false, true).scene;
   const bench = useGLTF(DRIVING_GROUND_ASSETS.bench, false, true).scene;
   const { x, y, w, h } = DRIVING_LOBBY_BUILDING;
-  const ridge = 6.4;
+  const pitch = 0.22;
+  const half = h / 2 + 0.7;
+  const slope = half / Math.cos(pitch);
+  const drop = half * Math.tan(pitch);
+  const ridge = 4.6 + drop;
+  const { fascia, gables } = useMemo(() => {
+    const eaves = [-1, 1].map((side) =>
+      new THREE.BoxGeometry(w + 1.4, 0.3, 0.1).translate(
+        0,
+        -drop - 0.05,
+        side * half,
+      ),
+    );
+    const gable = new THREE.Shape();
+    gable.moveTo(-h / 2 - 0.3, 4.48 - ridge);
+    gable.lineTo(h / 2 + 0.3, 4.48 - ridge);
+    gable.lineTo(0, -0.08);
+    gable.closePath();
+    // Đầu hốc: tam giác dựng theo mặt đứng, dày 0,3 m, nằm trong mép mái thò ra
+    const ends = [-1, 1].map((side) =>
+      new THREE.ExtrudeGeometry(gable, { depth: 0.3, bevelEnabled: false })
+        .rotateY(Math.PI / 2)
+        .translate(side > 0 ? w / 2 + 0.4 : -w / 2 - 0.7, 0, 0),
+    );
+    return { fascia: mergeGeometries(eaves)!, gables: mergeGeometries(ends)! };
+  }, [w, h, drop, ridge]);
+  useDispose(fascia, (geometry) => geometry.dispose());
+  useDispose(gables, (geometry) => geometry.dispose());
   return (
     <>
       {!cutaway && (
@@ -212,15 +253,21 @@ function LobbyRoof({ cutaway }: { cutaway: boolean }) {
           {[-1, 1].map((side) => (
             <mesh
               key={side}
-              position={[0, -0.87, side * 3.9]}
-              rotation-x={side * 0.22}
+              position={[0, -drop / 2, side * half / 2]}
+              rotation-x={side * pitch}
             >
-              <boxGeometry args={[w + 1.4, 0.22, 8.35]} />
+              <boxGeometry args={[w + 1.4, 0.22, slope]} />
               <meshStandardMaterial color="#3e6661" />
             </mesh>
           ))}
+          <mesh geometry={fascia}>
+            <meshStandardMaterial color="#2c4a45" />
+          </mesh>
+          <mesh geometry={gables}>
+            <meshStandardMaterial color="#dfcaa4" />
+          </mesh>
           <mesh>
-            <boxGeometry args={[w + 1.45, 0.19, 0.26]} />
+            <boxGeometry args={[w + 1.5, 0.2, 0.4]} />
             <meshStandardMaterial color="#32564f" />
           </mesh>
         </group>
@@ -324,29 +371,50 @@ function buildPerimeter(yard?: "A1" | "B", formerB = false) {
         size: [building.w, 0.006, 0.018],
         color: "#ad9b7e",
       });
+    // Thân tường vữa vẽ riêng ở DrivingLobbyWalls; ở đây chỉ có chân tường, nẹp và khung cửa.
     for (const wall of DRIVING_LOBBY_WALLS) {
       const x = wall.x + wall.w / 2;
       const z = wall.y + wall.h / 2;
       const exterior = wall.y !== 125.8;
-      const height = exterior ? 4.38 : 2.85;
-      part(x, height / 2, z, wall.w, height, wall.h, "#e5cfac");
-      part(x, 0.22, z, wall.w + 0.04, 0.44, wall.h + 0.04, "#7d9a8d");
+      // Chân tường sơn xanh xám đã cũ, có đường chỉ sẫm ở mép trên
+      part(x, 0.22, z, wall.w + 0.04, 0.44, wall.h + 0.04, "#66786f");
+      part(x, 0.455, z, wall.w + 0.05, 0.03, wall.h + 0.05, "#55675f");
       if (!exterior || wall.w < 6) continue;
       const facade = wall.y < 120 ? wall.y : wall.y + wall.h;
+      // out: chiều từ trong tường ra mặt ngoài
+      const out = wall.y < 120 ? -1 : 1;
+      // Nẹp cornice nhô ra dưới mái
+      part(x, 4.24, z, wall.w + 0.16, 0.26, wall.h + 0.16, "#cdc2ab");
       for (const dx of [-4.8, 0, 4.8]) {
-        part(x + dx, 2.3, facade, 3.4, 1.35, 0.1, "#476d66");
-        part(x + dx, 2.3, facade, 3.13, 1.13, 0.12, "#a9c9bc");
-        part(x + dx, 2.3, facade, 0.08, 1.25, 0.14, "#476d66");
+        const wx = x + dx;
+        // Cửa sổ có bề sâu: viền vữa sẫm, kính, khung xanh nhô ra ngoài kính, bậu cửa dưới
+        part(wx, 2.3, facade, 3.66, 1.61, 0.06, "#c9b99c");
+        part(wx, 2.3, facade + out * 0.03, 3.16, 1.16, 0.08, "#a3b8ad");
+        for (const side of [-1, 1]) {
+          part(wx, 2.3 + side * 0.615, facade + out * 0.09, 3.4, 0.12, 0.1, "#56695f");
+          part(wx + side * 1.64, 2.3, facade + out * 0.09, 0.12, 1.35, 0.1, "#56695f");
+        }
+        part(wx, 2.3, facade + out * 0.09, 0.08, 1.11, 0.1, "#56695f");
+        part(wx, 1.505, facade + out * 0.09, 3.7, 0.1, 0.3, "#c9b99c");
       }
     }
     for (const z of [117.13, 131.85]) {
-      part(162, 3.64, z, 4, 1.49, 0.28, "#e5cfac");
-      part(162, 2.94, z, 4.35, 0.2, 0.44, "#52786c");
-      for (const x of [160, 164]) part(x, 1.48, z, 0.19, 2.96, 0.34, "#52786c");
+      part(162, 3.64, z, 4, 1.49, 0.28, "#d3c8b2");
+      part(162, 2.94, z, 4.35, 0.2, 0.44, "#5c7267");
+      for (const x of [160, 164]) {
+        part(x, 1.48, z, 0.19, 2.96, 0.34, "#5c7267");
+        // Cột có đế bê tông và đầu cột
+        part(x, 0.07, z, 0.3, 0.14, 0.46, "#9aa39b");
+        part(x, 2.83, z, 0.27, 0.08, 0.42, "#475951");
+      }
     }
 
-    for (const x of [157, 167]) part(x, 2.2, 138, 0.48, 4.4, 0.5, "#667f72");
-    part(162, 4.14, 138, 10.5, 0.6, 0.46, "#667f72");
+    for (const x of [157, 167]) {
+      part(x, 2.2, 138, 0.48, 4.4, 0.5, "#6a7d71");
+      part(x, 0.1, 138, 0.66, 0.2, 0.68, "#8f9a92");
+      part(x, 3.34, 138, 0.56, 0.1, 0.58, "#52645b");
+    }
+    part(162, 4.14, 138, 10.5, 0.6, 0.46, "#6a7d71");
     // Biển cao 0,66 m: rộng ~2,35 m giữ đúng tỉ lệ ô chữ, không kéo giãn chữ.
     sign(162, 132.08, "NHÀ ĐIỀU HÀNH", 2.8, 3.55);
     sign(162, 117.38, "LỐI RA SÂN", 2.35, 3.35);
@@ -457,6 +525,7 @@ function buildPerimeter(yard?: "A1" | "B", formerB = false) {
       part(x + side * 0.65, 5.02, z, 0.46, 0.17, 0.41, "#f0d7a4");
   }
 
+  // Cây điểm xuyết đứng ngoài tường bao (cách rào tới 30 m); vị trí khác vẫn phải nằm trong khu
   const trees = (
     positions: readonly (readonly [number, number])[],
     scale: number,
@@ -464,17 +533,18 @@ function buildPerimeter(yard?: "A1" | "B", formerB = false) {
     positions
       .filter(
         ([x, z]) =>
-          x >= area.x - 9 &&
-          x <= area.x + area.w + 9 &&
-          z >= area.y - 9 &&
-          z <= area.y + area.h + 9,
+          x >= area.x - 32 &&
+          x <= area.x + area.w + 32 &&
+          z >= area.y - 32 &&
+          z <= area.y + area.h + 32,
       )
       .map(([x, z], i) => ({
         position: [x, 0, z],
         scale: scale * (0.9 + (i % 3) * 0.08),
         rotationY: i * 1.17,
       }));
-  const perimeter: [number, number][] = [];
+  // Hàng cây sát rào (3 m) và vài cây điểm xuyết giữa rào với tường bao hoặc ngoài cổng bao
+  const perimeter: [number, number][] = accentTrees(area);
   const spacing = yard === "B" ? 13 : 7;
   for (let x = area.x + 2; x < area.x + area.w; x += spacing) {
     if (yard || Math.abs(x - 162) > 8) perimeter.push([x, area.y - 3]);

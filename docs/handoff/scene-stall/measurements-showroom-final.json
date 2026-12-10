@@ -1,0 +1,310 @@
+[
+  {
+    "build": "avoria-showroom-ready-final",
+    "file": "phong-1-1.json",
+    "scene": "showroom_oto",
+    "fromScene": "city",
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 1.3913897528237018,
+    "backgroundCpuDuringRun": 2.25544845295644,
+    "benchmarkCpuLoad": 15.188549640595674,
+    "cpuLoad": 17.443998093552114,
+    "total": 5480.5,
+    "gpuFinishMs": 30.69999998807907,
+    "maxDuring": 277,
+    "maxAfter": 0,
+    "longestFrame": 32.30000000000291,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 34,
+    "materialsBuilt": 35,
+    "tasks": [
+      {
+        "startTime": 37499.200000047684,
+        "duration": 122,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 41480.30000001192,
+        "duration": 210,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 41691.5,
+        "duration": 277,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:showroom_oto",
+        "at": 42137.40000003576,
+        "gpu": {
+          "attributes": 915,
+          "attributesSize": 15347256,
+          "geometries": 352,
+          "indexAttributes": 318,
+          "indexAttributesSize": 3025080,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 48,
+          "programsSize": 969168,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 4,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 93,
+          "texturesSize": 208821632,
+          "uniformBuffers": 328,
+          "uniformBuffersSize": 108640,
+          "total": 228271776,
+          "renderObjects": 316,
+          "detachedInstances": 3
+        },
+        "heap": {
+          "usedSize": 118813104,
+          "totalSize": 229244928,
+          "embedderHeapUsedSize": 7410928,
+          "backingStorageSize": 258958874
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-showroom-ready-final",
+    "file": "phong-1-2.json",
+    "scene": "showroom_oto",
+    "fromScene": "city",
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 3.946510110893675,
+    "backgroundCpuDuringRun": 4.887198276280412,
+    "benchmarkCpuLoad": 14.813286034571451,
+    "cpuLoad": 19.700484310851863,
+    "total": 5481.699999988079,
+    "gpuFinishMs": 31.399999976158142,
+    "maxDuring": 268,
+    "maxAfter": 0,
+    "longestFrame": 38.900000000001455,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 34,
+    "materialsBuilt": 36,
+    "tasks": [
+      {
+        "startTime": 37695.09999996424,
+        "duration": 121,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 41733.59999996424,
+        "duration": 207,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 41941.69999998808,
+        "duration": 268,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:showroom_oto",
+        "at": 42390.19999998808,
+        "gpu": {
+          "attributes": 915,
+          "attributesSize": 15347256,
+          "geometries": 352,
+          "indexAttributes": 318,
+          "indexAttributesSize": 3025080,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 48,
+          "programsSize": 969168,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 4,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 93,
+          "texturesSize": 208821632,
+          "uniformBuffers": 328,
+          "uniformBuffersSize": 108640,
+          "total": 228271776,
+          "renderObjects": 316,
+          "detachedInstances": 3
+        },
+        "heap": {
+          "usedSize": 159459812,
+          "totalSize": 213254144,
+          "embedderHeapUsedSize": 10057104,
+          "backingStorageSize": 296729246
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-showroom-ready-final",
+    "file": "phong-1-3.json",
+    "scene": "showroom_oto",
+    "fromScene": "city",
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 1.0359231411863012,
+    "backgroundCpuDuringRun": 0.8493054081691653,
+    "benchmarkCpuLoad": 14.602468695132076,
+    "cpuLoad": 15.451774103301242,
+    "total": 5574.5,
+    "gpuFinishMs": 30.5,
+    "maxDuring": 273,
+    "maxAfter": 0,
+    "longestFrame": 31.900000000001455,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 34,
+    "materialsBuilt": 35,
+    "tasks": [
+      {
+        "startTime": 36971.69999998808,
+        "duration": 111,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 41003.69999998808,
+        "duration": 228,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 41232.69999998808,
+        "duration": 273,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:showroom_oto",
+        "at": 41691.60000002384,
+        "gpu": {
+          "attributes": 915,
+          "attributesSize": 15347256,
+          "geometries": 352,
+          "indexAttributes": 318,
+          "indexAttributesSize": 3025080,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 48,
+          "programsSize": 969168,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 4,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 93,
+          "texturesSize": 208821632,
+          "uniformBuffers": 328,
+          "uniformBuffersSize": 108640,
+          "total": 228271776,
+          "renderObjects": 316,
+          "detachedInstances": 3
+        },
+        "heap": {
+          "usedSize": 178250968,
+          "totalSize": 222429184,
+          "embedderHeapUsedSize": 10395224,
+          "backingStorageSize": 291058244
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-showroom-ready-gpu",
+    "file": "phong-1-1.json",
+    "scene": "showroom_oto",
+    "fromScene": "city",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 4.582517938682318,
+    "backgroundCpuDuringRun": 3.8506458471760787,
+    "benchmarkCpuLoad": 17.371945514950163,
+    "cpuLoad": 21.22259136212624,
+    "total": 3162.400000035763,
+    "gpuFinishMs": 125.09999996423721,
+    "maxDuring": 149,
+    "maxAfter": 0,
+    "longestFrame": 31.799999999999272,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 33,
+    "materialsBuilt": 34,
+    "tasks": [
+      {
+        "startTime": 21383.80000001192,
+        "duration": 149,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:showroom_oto",
+        "at": 24204.100000023842,
+        "gpu": {
+          "attributes": 618,
+          "attributesSize": 15871328,
+          "geometries": 222,
+          "indexAttributes": 188,
+          "indexAttributesSize": 2758932,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 40,
+          "programsSize": 968965,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 4,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 88,
+          "texturesSize": 204453657,
+          "uniformBuffers": 189,
+          "uniformBuffersSize": 61728,
+          "total": 224114610,
+          "renderObjects": 181,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 70731804,
+          "totalSize": 181010432,
+          "embedderHeapUsedSize": 5338856,
+          "backingStorageSize": 292000571
+        }
+      }
+    ],
+    "geometry": []
+  }
+]

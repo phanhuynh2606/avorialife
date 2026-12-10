@@ -33,6 +33,7 @@ import {
 } from "react";
 import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
+import { disposeModelObjects } from "../dispose-model-objects";
 import { usePlayerPos } from "../hooks/use-player-pos";
 import type { GameBridge } from "../bridge";
 import { landmarkLookaheadScore } from "./landmark-lookahead";
@@ -111,7 +112,8 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   }, [scene, subtitle, scaleX]);
   const { model, meshes, shadowCasters, emissives } = resources;
 
-  useDispose(resources, ({ banner, emissives }) => {
+  useDispose(resources, ({ model, banner, emissives }) => {
+    disposeModelObjects(model);
     banner?.dispose();
     emissives.forEach(({ mat }) => mat.dispose());
   });

@@ -6,12 +6,22 @@ import {
 
 it("keeps real byte progress moving after geometry completes first", () => {
   const report = createPreparationProgress();
-  expect(report(0, { geometry: 1 })).toBe(64);
-  expect(report(0, { assets: 0.5 })).toBe(70);
-  expect(report(0, { assets: 1 })).toBe(76);
-  expect(report(0, { avatar: true })).toBe(78);
+  expect(report(0, { geometry: 1 })).toBe(48);
+  expect(report(0, { assets: 0.5 })).toBe(54);
+  expect(report(0, { assets: 1 })).toBe(60);
+  expect(report(0, { avatar: true })).toBe(62);
   expect(report(1, { assets: 0.5 })).toBe(18);
   expect(report(0, { geometry: 1 })).toBeUndefined();
+});
+
+it("reserves a visible range for shaders and ignores late asset reports during it", () => {
+  const preparation = createPreparationProgress();
+  const progress = createSceneProgress();
+  expect(progress(0, preparation(0, { geometry: 1, avatar: true })!)).toBe(62);
+  expect(progress(0, 64)).toBe(64);
+  expect(progress(0, 70)).toBe(70);
+  expect(progress(0, preparation(0, { assets: 0 })!)).toBeUndefined();
+  expect(progress(0, 78)).toBe(78);
 });
 
 describe("tiến độ chuyển cảnh", () => {

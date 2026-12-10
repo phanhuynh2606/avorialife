@@ -9,6 +9,9 @@ import {
 } from "@avoria/game-config";
 import { useGLTF } from "@react-three/drei";
 import { attachKtx2 } from "../gltf-ktx2";
+import { useDispose } from "../hooks/use-dispose";
+import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
+import { disposeModelObjects } from "../dispose-model-objects";
 import { memo, Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
 import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
@@ -47,6 +50,7 @@ function LandmarkModel({
     });
     return clone;
   }, [scene, sourceRotationX]);
+  useDispose(model, disposeModelObjects);
   const bounds = useMemo(() => new THREE.Box3().setFromObject(model), [model]);
   const ground = useMemo(() => {
     const node = groundNode ? model.getObjectByName(groundNode) : model;
@@ -110,6 +114,7 @@ const InstancedPolyforkModel = memo(function InstancedPolyforkModel({
 }: InstancedPolyforkProps) {
   const { scene } = useGLTF(url, false, true, attachKtx2);
   const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  useDisposeMeshes(() => refs.current);
   const parts = useMemo<PolyforkPart[]>(() => {
     scene.updateMatrixWorld(true);
     const rootInv = scene.matrixWorld.clone().invert();

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { floorArrival,
+  DRIVING_GROUND,
   HANOI_GATES,
   HANG_HANH,
   INTERIORS,
@@ -124,21 +125,28 @@ export default function CityLab() {
   const hangHanhReturn = useRef<typeof position | null>(null);
   useEffect(() => setPosition({ ...cluster.spawn, heading: 0 }), [cluster]);
 
-  const enterHangHanh = useCallback(() => {
+  const enterRoom = useCallback((code: string) => {
     hangHanhReturn.current = lastPosition.current;
     setTarget(null);
     setRoute([]);
     bridge.send({ type: "setNavRoute", points: [] });
     setVehicle(null);
-    setRoom(HANG_HANH);
+    setRoom(code);
+    setFloor(1);
     setPlace("interior");
   }, [bridge]);
+  const enterHangHanh = useCallback(() => enterRoom(HANG_HANH), [enterRoom]);
 
-  const leaveHangHanh = useCallback(() => {
+  const leaveInterior = useCallback(() => {
+    const def = INTERIORS[room];
+    if (def?.kind === DRIVING_GROUND.kind && def.yard) {
+      setRoom(DRIVING_GROUND.code);
+      return;
+    }
     lastPosition.current = hangHanhReturn.current ?? { ...cluster.spawn, heading: 0 };
     setPosition(lastPosition.current);
     setPlace("city");
-  }, [cluster]);
+  }, [cluster, room]);
 
   useEffect(
     () =>
@@ -186,11 +194,12 @@ export default function CityLab() {
           lastPosition.current = event;
           setPosition(event);
         }
-        if (event.type === "openCityPoi" && event.code === HANG_HANH && place === "city") {
-          enterHangHanh();
+        if (event.type === "openCityPoi" && place === "city") {
+          const entry = Object.entries(INTERIORS).find(([, def]) => def.poi === event.code);
+          if (entry) enterRoom(entry[0]);
         }
-        if (event.type === "leaveInterior" && room === HANG_HANH && place === "interior") {
-          leaveHangHanh();
+        if (event.type === "leaveInterior" && place === "interior") {
+          leaveInterior();
         }
         if (event.type === "enterCity") {
           hangHanhReturn.current = null;
@@ -205,7 +214,7 @@ export default function CityLab() {
           setPlace("farm");
         }
       }),
-    [bridge, cluster, room, sit, floor, place, enterHangHanh, leaveHangHanh],
+    [bridge, cluster, room, sit, floor, place, enterRoom, leaveInterior],
   );
 
   useEffect(() => {
@@ -335,8 +344,8 @@ export default function CityLab() {
               Vào {INTERIORS[HANG_HANH]!.name}
             </button>
           )}
-          {place === "interior" && room === HANG_HANH && (
-            <button type="button" onClick={leaveHangHanh}>
+          {place === "interior" && (
+            <button type="button" onClick={leaveInterior}>
               Về bản đồ Hà Nội
             </button>
           )}

@@ -5,6 +5,7 @@ import * as THREE from "three/webgpu";
 import type { VehicleCode } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { useDispose } from "./hooks/use-dispose";
+import { useDisposeMeshes } from "./hooks/use-dispose-meshes";
 import { E, makeKit, v } from "./kit";
 import { lampLevel } from "./lamps";
 import { curveTube } from "./trees";
@@ -207,9 +208,12 @@ export const GarageShed = memo(function GarageShed({
 }) {
   const { geos, H, frontZ, eaveZ, eaveY } = useMemo(() => buildShed(hasCar), [hasCar]);
   useDispose(geos, (list) => list.forEach(([, g]) => g.dispose()));
+  const meshRefs = useRef<(THREE.Mesh | null)[]>([]);
+  useDisposeMeshes(() => meshRefs.current);
   const parked = useRef<THREE.Group>(null);
   useContactShadow(parked, vehicle ? vehicleKindOf(vehicle) : undefined);
   const signTex = useMemo(garageSignTex, []);
+  useDispose(signTex, (texture) => texture.dispose());
   const k = lampLevel(night);
   const lampXs = [-1.45, 1.45];
   const hover = useFarmHover("Lán xe");
@@ -226,8 +230,8 @@ export const GarageShed = memo(function GarageShed({
       onPointerMove={hover.show}
       onPointerOut={hover.clear}
     >
-      {geos.map(([part, geo]) => (
-        <mesh key={part} geometry={geo} dispose={null} castShadow={castShadow} receiveShadow>
+      {geos.map(([part, geo], index) => (
+        <mesh key={part} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={geo} dispose={null} castShadow={castShadow} receiveShadow>
           <meshStandardMaterial vertexColors roughness={part === "metal" ? 0.45 : 0.85} metalness={part === "metal" ? 0.35 : 0} />
         </mesh>
       ))}

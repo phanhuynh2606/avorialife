@@ -12,6 +12,7 @@ import {
 import { CONTEXT_ACTION, type GameBridge } from "../bridge";
 import { useContextInteraction } from "../hooks/use-context-interaction";
 import { HomePets } from "../PetCompanion";
+import { TailorDecor } from "./TailorDecor";
 import {
   MARKET_WALL_H,
   RoomShell,
@@ -33,13 +34,13 @@ const SHOP_STYLE = {
     action: "Mở dịch vụ thú y",
   },
   [POI_SERVICE.TAILOR]: {
-    wall: "#c9957f",
-    side: "#f7e8ca",
-    floor: "#a87350",
-    runner: "#cfaa83",
-    wood: "#804937",
-    accent: "#984e56",
-    cushion: "#b07666",
+    wall: "#e5c7b9",
+    side: "#f8f0df",
+    floor: "#cfad87",
+    runner: "#e8d7ba",
+    wood: "#87664d",
+    accent: "#a66a79",
+    cushion: "#82988a",
     action: "Xem trang phục",
   },
   [POI_SERVICE.SALON]: {
@@ -135,6 +136,7 @@ export function NpcShopRoom({
         backWall={style.wall}
         sideWall={style.side}
       />
+      {def.service === POI_SERVICE.TAILOR && <TailorDecor def={def} />}
       {def.service === POI_SERVICE.MARKET && (
         <ZoneSign name={def.name} x={def.w / 2} y={0.3} h={3.15} size={4.9} />
       )}
@@ -316,6 +318,7 @@ function buildFurnishings(def: NpcShopDef) {
   }
   for (const fixture of def.fixtures) {
     const { w: width, h: depth, kind } = fixture;
+    if (kind === NPC_SHOP_FIXTURE.MANNEQUINS) continue;
     const x = fixture.x + width / 2;
     const z = fixture.y + depth / 2;
     const base = (height: number, color = wood) =>
@@ -431,26 +434,6 @@ function buildFurnishings(def: NpcShopDef) {
       add("box", wood, [x, 0.83, z], [width, 0.12, depth]);
       add("box", cushion, [x, 0.97, z], [width - 0.15, 0.21, depth - 0.15]);
       add("box", IVORY, [x - 0.8, 1.08, z], [0.72, 0.04, depth - 0.2]);
-    } else if (kind === NPC_SHOP_FIXTURE.MANNEQUINS) {
-      base(0.22);
-      for (const [i, offset] of [-1.72, 0, 1.72].entries()) {
-        const mannequinX = x + offset;
-        const color = DISPLAY_COLORS[i]!;
-        add("cylinder", METAL, [mannequinX, 0.28, z], [0.71, 0.12, 0.71]);
-        add("cylinder", METAL, [mannequinX, 0.71, z], [0.075, 0.86, 0.075]);
-        add("cone", color, [mannequinX, 0.93, z], [0.82, 0.88, 0.58]);
-        add("sphere", color, [mannequinX, 1.44, z], [0.52, 0.64, 0.36]);
-        add("cylinder", "#d8b090", [mannequinX, 1.79, z], [0.18, 0.2, 0.18]);
-        for (const side of [-1, 1]) {
-          add(
-            "sphere",
-            color,
-            [mannequinX + side * 0.31, 1.34, z],
-            [0.2, 0.52, 0.26],
-            side * 0.4,
-          );
-        }
-      }
     } else if (
       kind === NPC_SHOP_FIXTURE.FITTING_MIRROR ||
       kind === NPC_SHOP_FIXTURE.STYLING_STATION

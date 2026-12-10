@@ -22,6 +22,11 @@ export function hasPendingSceneCompiles(renderer: Compiler) {
   return (pendingCompiles.get(renderer)?.size ?? 0) > 0;
 }
 
+/** Retire targets only after shader work that already captured them has settled. */
+export async function waitForSceneCompiles(renderer: Compiler) {
+  await Promise.allSettled(pendingCompiles.get(renderer) ?? []);
+}
+
 /** Warm the same GPU render context that Post uses to draw the city. */
 type PassCompiler = Pick<
   THREE.RenderPipeline["renderer"],
@@ -80,8 +85,6 @@ export async function precompile(
     gl.info.calls++;
   const saved: [THREE.Object3D, boolean, boolean][] = [];
   const lights: [THREE.Object3D, boolean][] = [];
-  const families = new Set<string>();
-  const materialKeys = new WeakMap<THREE.Material, string>();
   object.traverse((o) => {
     saved.push([o, o.visible, o.frustumCulled]);
     if ((o as THREE.Light).isLight) {
@@ -98,50 +101,6 @@ export async function precompile(
   object.traverse((o) => {
     o.visible = true;
     o.frustumCulled = false;
-    const mesh = o as THREE.SkinnedMesh & THREE.InstancedMesh;
-    if (!mesh.isMesh || o.children.length || Array.isArray(mesh.material))
-      return;
-    const material = mesh.material;
-    if (!material.visible) return;
-    let program = materialKeys.get(material);
-    if (!program) {
-      program = material.customProgramCacheKey();
-      // Theo RenderObject r186: màu/số khác giá trị dùng uniform; sampler và cờ vẫn tách chương trình.
-      for (const key of Object.keys(material).sort()) {
-        if (
-          /^(is[A-Z]|_)|^(visible|version|uuid|name|opacity|userData)$/.test(
-            key,
-          )
-        )
-          continue;
-        const value: unknown = Reflect.get(material, key);
-        if (typeof value === "number")
-          program += `${key}:${key === "side" ? value : Number(value !== 0)};`;
-        else if (value && typeof value === "object") {
-          const texture = value as THREE.Texture;
-          program += texture.isTexture
-            ? `${key}:${texture.mapping}:${texture.channel}:${texture.type}:${texture.format}:${texture.colorSpace}:${texture.magFilter}:${texture.minFilter}:${texture.wrapS}:${texture.wrapT};`
-            : `${key}:object;`;
-        } else program += `${key}:${String(value)};`;
-      }
-      materialKeys.set(material, program);
-    }
-    const geometry = mesh.geometry;
-    const attributes = Object.entries(geometry.attributes)
-      .map(
-        ([name, attr]) =>
-          `${name}:${attr.itemSize}:${attr.normalized}:${attr.array.constructor.name}`,
-      )
-      .sort()
-      .join("|");
-    const count: unknown = Reflect.get(o, "count");
-    const perObject =
-      mesh.isInstancedMesh ||
-      (o as THREE.BatchedMesh).isBatchedMesh ||
-      (typeof count === "number" && count > 1);
-    const key = `${program}:${attributes}:${o.layers.mask}:${o.receiveShadow}:${perObject ? o.uuid : ""}:${mesh.skeleton?.bones.length}:${mesh.morphTargetInfluences?.length}`;
-    if (families.has(key)) o.visible = false;
-    else families.add(key);
   });
   // Đèn ẩn không được thêm vào lighting key khi mở các mesh ngoài khung nhìn.
   for (const [light, visible] of lights) light.visible = visible;
@@ -169,6 +128,105 @@ export async function precompile(
     return false;
   } finally {
     compiling.delete(pending);
+  }
+}
+
+/** Let KHR_parallel_shader_compile finish linking before a first WebGL draw can block. */
+export async function precompileVisibleWebGl(
+  gl: Compiler,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  active: () => boolean,
+  onProgress: (ratio: number) => void,
+  includeOffscreen = false,
+) {
+  const objects: THREE.Object3D[] = [];
+  const started = performance.now();
+  scene.updateMatrixWorld(true);
+  camera.updateMatrixWorld();
+  const frustum = new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    ),
+    camera.coordinateSystem,
+    camera.reversedDepth,
+  );
+  const visible = new Set<THREE.Object3D>();
+  scene.traverseVisible((object) => visible.add(object));
+  scene.traverse((object) => {
+    // Three keys instance pipelines by object identity; a hidden pool needs its own warm-up before culling reveals it.
+    const pooled =
+      (object as THREE.InstancedMesh).isInstancedMesh ||
+      (object as THREE.BatchedMesh).isBatchedMesh;
+    if (pooled) {
+      const mesh = object as THREE.Mesh;
+      const materials = Array.isArray(mesh.material)
+        ? mesh.material
+        : [mesh.material];
+      if (
+        !mesh.geometry.getAttribute("position")?.count &&
+        materials.every(
+          (material) => !(material as THREE.NodeMaterial).vertexNode,
+        )
+      )
+        return;
+    }
+    if (
+      ((object as THREE.Mesh).isMesh ||
+        (object as THREE.Sprite).isSprite ||
+        (object as THREE.Line).isLine ||
+        (object as THREE.Points).isPoints) &&
+      (pooled ||
+        (visible.has(object) &&
+          (includeOffscreen ||
+            !object.frustumCulled ||
+            frustum.intersectsObject(object))))
+    )
+      objects.push(object);
+  });
+  let compileCalls = 0;
+  try {
+    if (!active() || objects.length === 0) return;
+    const selected = new Set(objects);
+    type Drawable = THREE.Object3D & {
+      material: THREE.Material | THREE.Material[];
+    };
+    const masked: [Drawable, Drawable["material"]][] = [];
+    const omitted: THREE.Material[] = [];
+    scene.traverse((object) => {
+      if ("material" in object && !selected.has(object)) {
+        const drawable = object as Drawable;
+        masked.push([drawable, drawable.material]);
+        drawable.material = omitted;
+      }
+    });
+    let pending: Promise<boolean>;
+    try {
+      compileCalls++;
+      // Keep the real scene/lights and original objects, including selected children of masked meshes.
+      // Prepare every selected mesh's buffers too; shader-only representatives defer uploads to the first draw.
+      pending = precompile(gl, scene, camera, scene, (event) => {
+        if (active() && event.total > 0) onProgress(event.loaded / event.total);
+      });
+    } finally {
+      // compileAsync captures its render list synchronously; never keep a mask across frames.
+      for (const [object, material] of masked) object.material = material;
+    }
+    await pending;
+    if (active()) onProgress(1);
+  } finally {
+    performance.measure("avoria-webgl-prepare", {
+      start: started,
+      end: performance.now(),
+      detail: {
+        meshes: objects.filter((object) => (object as THREE.Mesh).isMesh)
+          .length,
+        renderables: objects.length,
+        compileCalls,
+        cancelled: !active(),
+      },
+    });
   }
 }
 

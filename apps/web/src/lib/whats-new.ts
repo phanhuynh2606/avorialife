@@ -1,9 +1,26 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.11",
+    date: "11/12/2026",
+    items: [
+      "Khi dùng WebGL, game chuẩn bị đồ hoạ của cảnh theo một lượt chung trước khi kết thúc màn chờ.",
+      "Mô hình tải muộn được chuẩn bị đầy đủ trước khi hiện lên.",
+      "Game dọn bộ đệm của hiệu ứng khi đổi mức đồ hoạ hoặc rời khu.",
+      "Màn chờ hiển thị riêng tiến độ chuẩn bị đồ hoạ sau khi dựng dữ liệu xong.",
+      "Sân sát hạch A1 đổi sang nền bê tông xám dịu mắt, bớt chói; vạch thi và biển báo vẫn rõ.",
+      "Nhà điều hành của khu sát hạch có tường vữa ngả xám be, mảng cũ và chân tường sẫm; khung cửa sơn xanh xám nhạt hơn và mái sâu hơn. Ngoài rào có tường bao cùng chất vữa và vài cây điểm xuyết.",
+    ],
+  },
+  {
     version: "2026.12.10",
     date: "10/12/2026",
     items: [
+      "Màn chờ chuyển khu đợi cảnh sẵn sàng; showroom dùng ảnh phản chiếu có sẵn trong game.",
+      "Tiệm May Chị Lan có không gian sáng ấm, áo dài trưng bày, đèn thả và góc đồ nghề mới.",
+      "Sửa lỗi bóng đổ khi quay ra phố.",
+      "Sửa lỗi màn chờ không kết thúc khi vào Tiệm Gội Đầu Chị Ngân.",
+      "Game dọn tài nguyên cảnh cũ khi bạn ra phố hoặc trở về vườn.",
       "Biển chữ ngoài phố được chuẩn bị từng phần để màn chờ chạy mượt hơn.",
       "Game tiếp tục chuẩn bị dữ liệu khi bạn chuyển tab; lúc quay lại, màn chờ giữ đến khi cảnh đã vẽ xong.",
       "Chuyển khu được chuẩn bị theo từng nhóm nhỏ; dữ liệu phố đã dựng được giữ trong phiên khi đủ bộ nhớ.",

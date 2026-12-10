@@ -329,6 +329,7 @@ const BULB: Record<keyof typeof BUILD, [number, number, number]> = { sau: [0, 2.
 
 export function Shop({ id, night = 0 }: { id: keyof typeof BUILD; night?: number }) {
   const geos = useMemo(BUILD[id], [id]);
+  useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   const sg = SIGN[id];
   const sign = useMemo(() => signTexture(sg.title, sg.sub, sg.art), [sg]);
   useDispose(sign, (sign) => sign.dispose());

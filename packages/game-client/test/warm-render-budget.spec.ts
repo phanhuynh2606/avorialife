@@ -1,6 +1,38 @@
 import { expect, it, vi } from "vitest";
 import * as THREE from "three/webgpu";
-import { budgetWarmRenders } from "../src/warm-render-budget";
+import { budgetWarmRenders, waitForWarmGpu } from "../src/warm-render-budget";
+
+it("waits for submitted WebGPU work before publishing readiness", async () => {
+  let complete!: () => void;
+  const submitted = new Promise<void>((resolve) => {
+    complete = resolve;
+  });
+  const ready = vi.fn();
+  const stopRendering = vi.fn();
+  const done = waitForWarmGpu(
+    {
+      backend: {
+        device: {
+          queue: {
+            onSubmittedWorkDone: () => {
+              expect(stopRendering).toHaveBeenCalledOnce();
+              return submitted;
+            },
+          },
+        },
+      },
+    },
+    stopRendering,
+  ).then(ready);
+  await Promise.resolve();
+  expect(ready).not.toHaveBeenCalled();
+  complete();
+  await done;
+  expect(ready).toHaveBeenCalledOnce();
+  await expect(
+    waitForWarmGpu({ backend: {} }, stopRendering),
+  ).resolves.toBeUndefined();
+});
 
 it("splits first draws across frames, includes shadow passes, and restores rendering", () => {
   let now = 0;

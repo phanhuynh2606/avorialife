@@ -312,7 +312,11 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
         mesh.geometry.dispose();
         mesh.dispose();
         // vật liệu đổi theo đêm do mats quản lý
-        if (!Object.values(mats).includes(mesh.material as never)) (mesh.material as THREE.Material).dispose();
+        if (!Object.values(mats).includes(mesh.material as never)) {
+          const material = mesh.material as THREE.MeshStandardMaterial;
+          material.map?.dispose();
+          material.dispose();
+        }
       }));
   return (
     <>

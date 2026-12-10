@@ -1,16 +1,28 @@
-diff --git a/apps/web/src/app/lab/city/page.tsx b/apps/web/src/app/lab/city/page.tsx
-index f376be23..d82f42b6 100644
+--- a/apps/web/next.config.ts
++++ b/apps/web/next.config.ts
+@@ -2,6 +2,7 @@
+
+ const nextConfig: NextConfig = {
+   output: "export",
++  distDir: "dist/scene-stall-atlas",
+   images: { unoptimized: true },
+   reactStrictMode: true,
+   transpilePackages: ["@avoria/contracts", "@avoria/game-client"],
 --- a/apps/web/src/app/lab/city/page.tsx
 +++ b/apps/web/src/app/lab/city/page.tsx
-@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+@@ -6,8 +6,11 @@
+
  import { createGameBridge } from "@avoria/game-client/bridge";
  import { floorArrival,
+   DRIVING_GROUND,
++  floorFlights,
++  flightPoint,
++  hallStairDirection,
    HANOI_GATES,
-+  DRIVING_GROUND,
    HANG_HANH,
    INTERIORS,
    HANOI_PORTALS,
-@@ -19,12 +20,15 @@ import { floorArrival,
+@@ -19,12 +23,15 @@
    findCityNavigationRoute,
    formatDistance,
    routeLength,
@@ -24,9 +36,9 @@ index f376be23..d82f42b6 100644
 +import { LoadingScreen, type LoadingScreenProps } from "../../../components/LoadingScreen";
 +import { CITY_LOADING_BG, FARM_LOADING_BG, prepareLoadingBackground } from "../../../lib/loading-background";
  import styles from "./city-lab.module.css";
- 
+
  const GameCanvas = dynamic(
-@@ -85,6 +89,30 @@ export default function CityLab() {
+@@ -85,6 +92,41 @@
    const [quality, setQuality] = useState<Quality>("Trung");
    const [vehicle, setVehicle] = useState<VehicleCode | null>(null);
    const [place, setPlace] = useState<"farm" | "city" | "interior">("city");
@@ -35,6 +47,8 @@ index f376be23..d82f42b6 100644
 +  useEffect(() => {
 +    const params = new URLSearchParams(location.search);
 +    if (params.get("profile") === "farm") setPlace("farm");
++    const gateIndex = Number(params.get("gate") ?? 0);
++    if (Number.isInteger(gateIndex) && gateIndex >= 0 && gateIndex < entrances.length) setGate(gateIndex);
 +    setCanvasMounted(true);
 +    if (!params.has("profile")) return;
 +    Object.assign(window, {
@@ -43,9 +57,18 @@ index f376be23..d82f42b6 100644
 +        setPlace(next);
 +      },
 +      sceneBenchSetQuality: setQuality,
++      sceneBenchGates: entrances.map(({ id, name }) => ({ id, name })),
++      sceneBenchRooms: Object.entries(INTERIORS).flatMap(([code, room]) => Array.from({ length: room.kind === "game_hall" ? room.floors : 1 }, (_, index) => ({ code: room.kind === "game_hall" ? `${code}@${index + 1}` : code, name: room.name, kind: room.kind, from: room.kind === "game_hall" && index > 0 ? `room:${code}@${index}` : room.kind === DRIVING_GROUND.kind && room.yard ? `room:${DRIVING_GROUND.code}` : "city" }))),
++      sceneBenchSetRoom: (scene: string) => {
++        const [code = "", level = "1"] = scene.split("@");
++        if (!INTERIORS[code]) throw new Error(`Unknown benchmark room: ${code}`);
++        setRoom(code);
++        setFloor(Number(level));
++        setPlace("interior");
++      },
 +    });
 +    return bridge.onEvent((event) => {
-+      if (event.type === "sceneLoading" || event.type === "ready" || event.type === "enterCity" || event.type === "returnFarm" || event.type === "fps") {
++      if (["sceneLoading", "ready", "enterCity", "returnFarm", "fps", "openCityPoi", "leaveInterior", "changeFloor"].includes(event.type)) {
 +        window.dispatchEvent(new CustomEvent("sceneBenchEvent", { detail: event }));
 +      }
 +      if (event.type === "sceneLoading") {
@@ -57,18 +80,60 @@ index f376be23..d82f42b6 100644
    const [room, setRoom] = useState(FIRST_ROOM);
    const [gate, setGate] = useState(0);
    const [topDown, setTopDown] = useState(false);
-@@ -95,6 +123,9 @@ export default function CityLab() {
+@@ -95,6 +137,51 @@
    const [sit, setSit] = useState<number | null>(null);
    // ?floor=N: xem tầng N của Cung Giải Trí; đi hết cầu thang thì đổi tầng tại chỗ (không có realtime)
    const [floor, setFloor] = useState(1);
++  useEffect(() => {
++    if (!new URLSearchParams(location.search).has("profile")) return;
++    const walk = (point: { x: number; y: number }, minimumDistance = 1.4) => {
++      const start = Reflect.get(window, "sceneBenchWalkGate") as (point: [number, number], minimumDistance: number) => boolean;
++      return start([point.x, point.y], minimumDistance);
++    };
++    Object.assign(window, {
++      sceneBenchScene: () => place === "interior" ? `room:${room}${INTERIORS[room]?.kind === "game_hall" ? `@${floor}` : ""}` : place,
++      sceneBenchTransition: (next: string) => {
++        const [code, level = "1"] = next.replace(/^room:/, "").split("@");
++        const def = INTERIORS[room];
++        const destination = code ? INTERIORS[code] : undefined;
++        if (place === "interior" && code === room && def?.kind === "game_hall" && Math.abs(Number(level) - floor) === 1) {
++          const flights = floorFlights(def, floor);
++          const flight = Number(level) > floor ? flights.up : flights.down;
++          if (Number(level) < floor && flight) {
++            for (let step = 0; step <= 200; step++) {
++              const goal = flightPoint(flight, step / 200);
++              if (hallStairDirection(def, floor, goal) === -1 && walk(goal, 0)) return { method: "stairs", event: "changeFloor", goal, walking: true };
++            }
++            return { method: "stairs", event: "changeFloor", walking: false };
++          }
++          const goal = floorArrival(def, floor, Number(level));
++          // Click-to-walk stops within 0.1 m; cross the transition boundary before reaching the target.
++          if (flight) goal[flight.axis] += Math.sign(flight.to - flight.from) * 0.2;
++          return { method: "stairs", event: "changeFloor", goal, walking: walk(goal, 0) };
++        }
++        if (place === "interior" && (next === "city" || (def?.kind === DRIVING_GROUND.kind && def.yard && code === DRIVING_GROUND.code))) {
++          return { method: "room-door", event: "leaveInterior", walking: walk(def!.door) };
++        }
++        if (place === "city" && destination && destination.kind !== DRIVING_GROUND.kind) {
++          const entries = Reflect.get(window, "sceneBench")?.entries as { at: [number, number]; onEnter?: { type: string; code?: string } }[] | undefined;
++          const entry = entries?.find(({ onEnter }) => onEnter?.type === "openCityPoi" && onEnter.code === destination.poi);
++          if (entry) return { method: "poi-portal", event: "openCityPoi", walking: walk({ x: entry.at[0], y: entry.at[1] }) };
++        }
++        const started = performance.now();
++        if (destination) { setRoom(code!); setFloor(Number(level)); setPlace("interior"); }
++        else setPlace(next as "farm" | "city");
++        return { method: "lab-selection", started };
++      },
++    });
++  }, [place, room, floor]);
 +  const loadingBg = place === "farm" ? FARM_LOADING_BG
 +    : place === "interior" ? INTERIORS[room]?.loadingBg ?? CITY_LOADING_BG : CITY_LOADING_BG;
 +  const prepareSceneBackground = useCallback(() => prepareLoadingBackground(loadingBg), [loadingBg]);
    useEffect(() => {
      const q = new URLSearchParams(window.location.search);
      setAt(q.get("at"));
-@@ -228,10 +259,11 @@ export default function CityLab() {
- 
+@@ -228,10 +327,11 @@
+
    return (
      <main className={styles.scene}>
 -      <GameCanvas
@@ -80,7 +145,7 @@ index f376be23..d82f42b6 100644
          topDown={topDown}
          bridge={bridge}
          place={place}
-@@ -241,7 +273,12 @@ export default function CityLab() {
+@@ -241,7 +341,12 @@
          selfPlayerId="me"
          interiorRoom={floor}
          citySpawn={place === "interior" ? INTERIORS[room]!.spawn : hangHanhReturn.current ?? cluster.spawn}
@@ -94,58 +159,38 @@ index f376be23..d82f42b6 100644
        <div className={styles.controls}>
          <h1>{place === "interior" && room === HANG_HANH ? INTERIORS[room]!.name : "Hà Nội · Bản đồ thử"}</h1>
          <p>Dùng WASD hoặc bấm mặt đường để đi.</p>
-diff --git a/packages/game-client/src/SceneWarmup.tsx b/packages/game-client/src/SceneWarmup.tsx
-index 7593aba2..8ebc8a86 100644
---- a/packages/game-client/src/SceneWarmup.tsx
-+++ b/packages/game-client/src/SceneWarmup.tsx
-@@ -74,6 +74,11 @@ export function SceneWarmup({
-   onDowngrade: () => void;
- }) {
-   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
-+  useLayoutEffect(() => {
-+    if (new URLSearchParams(location.search).has("profile")) {
-+      window.dispatchEvent(new CustomEvent("sceneBenchRenderer", { detail: gl }));
-+    }
-+  }, [gl]);
-   const scene = useThree((s) => s.scene);
-   const camera = useThree((s) => s.camera);
-   const idle = useGameFrameLoop(paused, limitFps, mobile && warmed);
-diff --git a/packages/game-client/src/gatePortal.tsx b/packages/game-client/src/gatePortal.tsx
-index 87f830e5..5cc638a3 100644
 --- a/packages/game-client/src/gatePortal.tsx
 +++ b/packages/game-client/src/gatePortal.tsx
-@@ -126,8 +126,13 @@ export function GatePortal({
+@@ -126,8 +126,13 @@
      });
    // chưa kích hoạt được tới khi người chơi đứng ngoài ARM_R ít nhất 1 lần
    const armed = useRef(false);
 +  const probe = useRef(false);
    const ring = useRef<THREE.Mesh>(null);
    useFrame(({ clock }) => {
-+    if (!probe.current && to && new URLSearchParams(location.search).has("profile")) {
++    if (!probe.current && new URLSearchParams(location.search).has("profile")) {
 +      probe.current = true;
-+      window.dispatchEvent(new CustomEvent("sceneBenchGate", { detail: { to, at } }));
++      window.dispatchEvent(new CustomEvent("sceneBenchGate", { detail: { to, at, onEnter } }));
 +    }
      const t = clock.elapsedTime;
      if (ring.current) {
        const s = 1 + 0.06 * Math.sin(t * 3);
-diff --git a/packages/game-client/src/player.tsx b/packages/game-client/src/player.tsx
-index 6f592a64..99f21e9e 100644
 --- a/packages/game-client/src/player.tsx
 +++ b/packages/game-client/src/player.tsx
-@@ -405,6 +405,39 @@ export function PlayerController({
+@@ -405,6 +405,40 @@
      : terrainOk;
    const okRef = useRef(ok);
    okRef.current = ok;
 +  useEffect(() => {
 +    if (!new URLSearchParams(location.search).has("profile")) return;
 +    Object.assign(window, {
-+      sceneBenchWalkGate: (at: [number, number]) => {
++      sceneBenchWalkGate: (at: [number, number], minimumDistance = 1.4) => {
 +        const [x, z] = at;
 +        for (let i = 0; i < 24; i++) {
 +          const angle = i * Math.PI / 12;
 +          const dx = Math.cos(angle);
 +          const dz = Math.sin(angle);
-+          const valid = [4.4, 3.8, 3.2, 2.6, 2, 1.4].every((d) => okRef.current(x + dx * d, z + dz * d));
++          const valid = Array.from({ length: 177 }, (_, step) => minimumDistance + (4.4 - minimumDistance) * step / 176).every((d) => okRef.current(x + dx * d, z + dz * d));
 +          if (!valid) continue;
 +          pos.set(x + dx * 4.4, 0, z + dz * 4.4);
 +          playerPos.copy(pos);
@@ -158,7 +203,7 @@ index 6f592a64..99f21e9e 100644
 +      sceneBenchWalkAfter: () => {
 +        const gates = (window as unknown as { sceneBench?: { gates: Record<string, [number, number][]> } }).sceneBench?.gates[city ? "farm" : "city"] ?? [];
 +        for (const [dx, dz] of [[0, -8], [8, 0], [0, 8], [-8, 0]]) {
-+          if (!Array.from({ length: 32 }, (_, i) => (i + 1) / 32).every(t => okRef.current(pos.x + dx! * t, pos.z + dz! * t))) continue;
++          if (!Array.from({ length: 321 }, (_, i) => i / 320).every(t => okRef.current(pos.x + dx! * t, pos.z + dz! * t))) continue;
 +          if (gates.some(([x, z]) => Math.hypot(pos.x + dx! - x, pos.z + dz! - z) < 5)) continue;
 +          const from = [pos.x, pos.z];
 +          target.current = new THREE.Vector3(pos.x + dx!, 0, pos.z + dz!);
@@ -167,8 +212,25 @@ index 6f592a64..99f21e9e 100644
 +        return null;
 +      },
 +      sceneBenchPosition: () => [pos.x, pos.z],
++      sceneBenchPlayerState: () => ({ pos: [pos.x, pos.z], target: target.current?.toArray(), mode, interior, interiorRoom, walkable: okRef.current(pos.x, pos.z) }),
 +    });
-+  }, [pos, playerPos]);
++  }, [pos, playerPos, city, mode, interior, interiorRoom]);
    const { walk, onRoute, arrived, stuckFor, finishWalk } = usePlayerWalkAction(bridge, pos, target, okRef, faceTo, setOneShot);
    usePlayerCameraControls({ controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
    const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
+--- a/packages/game-client/src/SceneWarmup.tsx
++++ b/packages/game-client/src/SceneWarmup.tsx
+@@ -80,6 +80,13 @@
+   onDowngrade: () => void;
+ }) {
+   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
++  useLayoutEffect(() => {
++    if (new URLSearchParams(location.search).has("profile")) {
++      window.dispatchEvent(
++        new CustomEvent("sceneBenchRenderer", { detail: gl }),
++      );
++    }
++  }, [gl]);
+   const scene = useThree((s) => s.scene);
+   const camera = useThree((s) => s.camera);
+   const [draining, setDraining] = useState(false);

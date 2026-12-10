@@ -4,7 +4,13 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { attachKtx2 } from "../../gltf-ktx2";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
-import { buildCompactLayout, HANG_HANH_SHORE } from "@avoria/game-config";
+import { HANG_HANH_SHORE } from "@avoria/game-config";
+import { useHangHanhData } from "../../hooks/use-hang-hanh-data";
+import { useDisposeMeshes } from "../../hooks/use-dispose-meshes";
+import { useDispose } from "../../hooks/use-dispose";
+import { disposeModelObjects } from "../../dispose-model-objects";
+import { registerScenePass, waitForSceneCompiles } from "../../hooks/use-precompiled";
+import { restoreHangHanhData, type HangHanhData } from "./scene-data";
 import {
   clamp,
   dot,
@@ -34,8 +40,7 @@ import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { StreetTrees } from "../../trees";
 import { createFoliageMaterial, FOLIAGE_ATLAS_URL } from "../nha-ong";
 import { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "../street-props";
-import { buildHangHanhBuildings } from "./buildings";
-import { buildHangHanhEnvironment, HANG_HANH_BINS, type PropPlacement } from "./environment";
+import { HANG_HANH_BINS, type PropPlacement } from "./environment";
 import { createAsphaltTexture, createLimewashTexture, createShopInteriorTexture, createSidewalkTexture, createSignAtlas } from "./textures";
 
 function lightForHour(hour: number) {
@@ -62,10 +67,24 @@ function lightForHour(hour: number) {
   };
 }
 
+export function HangHanhSun({ hour, offset, shadowSize }: { hour: number; offset?: { x: number; y: number }; shadowSize: number }) {
+  const L = lightForHour(hour);
+  const target = useMemo(() => new THREE.Object3D(), []);
+  return (
+    <group position={[offset?.x ?? 0, 0, offset?.y ?? 0]}>
+      <directionalLight position={L.sunPos} target={target} color={L.sunColor} intensity={L.sunIntensity}
+        castShadow={shadowSize > 0} shadow-mapSize={[shadowSize || 1024, shadowSize || 1024]}
+        shadow-camera-left={-55} shadow-camera-right={55} shadow-camera-top={55} shadow-camera-bottom={-55} shadow-bias={-0.0005} />
+      <primitive object={target} />
+    </group>
+  );
+}
+
 /** Tải thùng rác Polyfork theo kích thước mét thật. */
 function PolyforkLabProp({ url, position, rotationY = 0 }: { url: string; position: [number, number, number]; rotationY?: number }) {
   const { scene } = useGLTF(url, false, true, attachKtx2);
   const model = useMemo(() => scene.clone(true), [scene]);
+  useDispose(model, disposeModelObjects);
   return (
     <group position={position} rotation-y={rotationY}>
       <primitive object={model} dispose={null} />
@@ -87,6 +106,7 @@ function ThapRuaModel({ position }: { position: [number, number, number] }) {
       offset: [-center.x, -bounds.min.y, -center.z] as [number, number, number],
     };
   }, [scene]);
+  useDispose(model, disposeModelObjects);
 
   return (
     <group position={position}>
@@ -105,6 +125,7 @@ export function InstancedStreetProp({ id, items }: { id: StreetPropId; items: re
   const solidRef = useRef<THREE.InstancedMesh>(null);
   const glassRef = useRef<THREE.InstancedMesh>(null);
   const cardsRef = useRef<THREE.InstancedMesh>(null);
+  useDisposeMeshes(() => [solidRef.current, glassRef.current, cardsRef.current]);
   const cardsMat = useMemo(() => createFoliageMaterial(PROPS_ATLAS_URL), []);
   const solidMat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), []);
   const glassMat = useMemo(
@@ -145,7 +166,7 @@ export function InstancedStreetProp({ id, items }: { id: StreetPropId; items: re
   );
 }
 
-export function HangHanhPost({ hour, bloomOn, paletteLevels = 0 }: { hour: number; bloomOn: boolean; paletteLevels?: number }) {
+export function HangHanhPost({ hour, bloomOn, paletteLevels = 0, canRender }: { hour: number; bloomOn: boolean; paletteLevels?: number; canRender?: () => boolean }) {
   const { night } = lightForHour(hour);
   const { gl, scene, camera } = useThree();
   const uNight = useMemo(() => uniform(0), []);
@@ -153,11 +174,17 @@ export function HangHanhPost({ hour, bloomOn, paletteLevels = 0 }: { hour: numbe
   uNight.value = night;
   uLevels.value = paletteLevels;
 
-  const pipeline = useMemo(() => {
+  const { pipeline, scenePass, owned } = useMemo(() => {
     const p = new THREE.RenderPipeline(gl as unknown as THREE.WebGPURenderer);
     const scenePass = pass(scene, camera);
+    const owned: { dispose(): void }[] = [scenePass];
+    scenePass.updateBeforeType = THREE.NodeUpdateType.NONE;
+    scenePass.renderTarget.samples = p.renderer.samples;
+    scenePass.renderTarget.texture.type = p.renderer.getOutputBufferType();
     const base = scenePass.getTextureNode("output");
-    const withBloom = bloomOn ? base.add(bloom(base, 0.3, 0.65, 1.0)) : base;
+    const bloomPass = bloomOn ? bloom(base, 0.3, 0.65, 1.0) : null;
+    if (bloomPass) owned.push(bloomPass);
+    const withBloom = bloomPass ? base.add(bloomPass) : base;
     let c = saturation(withBloom, 1.1).mul(vec3(1.02, 1.0, 0.96));
     const lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
     const green = clamp(c.y.sub(max(c.x, c.z)).div(lum.add(0.02)).mul(2.0), 0, 1);
@@ -168,37 +195,76 @@ export function HangHanhPost({ hour, bloomOn, paletteLevels = 0 }: { hour: numbe
     const quant = floor(out.mul(max(uLevels, 1)).add(0.5)).div(max(uLevels, 1));
     out = mix(out, quant, clamp(uLevels, 0, 1));
     p.outputNode = out;
-    return p;
+    return { pipeline: p, scenePass, owned };
   }, [gl, scene, camera, bloomOn, uNight, uLevels]);
 
-  useEffect(() => () => pipeline.dispose(), [pipeline]);
-  useFrame(() => pipeline.render(), 1);
+  useDispose(pipeline, (p) => {
+    void waitForSceneCompiles(p.renderer).then(() => {
+      p.dispose();
+      owned.forEach((node) => node.dispose());
+    });
+  });
+  useLayoutEffect(() => registerScenePass(pipeline.renderer, scenePass.renderTarget), [pipeline, scenePass]);
+  const frame = useMemo(() => {
+    const frame = new THREE.NodeFrame();
+    frame.renderer = pipeline.renderer;
+    return frame;
+  }, [pipeline]);
+  useFrame(() => {
+    if (canRender && !canRender()) return;
+    const renderer = pipeline.renderer;
+    const toneMapping = renderer.toneMapping;
+    const outputColorSpace = renderer.outputColorSpace;
+    try {
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+      scenePass.updateBefore(frame);
+    } finally {
+      renderer.toneMapping = toneMapping;
+      renderer.outputColorSpace = outputColorSpace;
+    }
+    pipeline.render();
+  }, 1);
   return null;
 }
 
-export function HangHanhScene({
-  hour,
-  offset,
-  shadowSize = 1024,
-}: {
+type HangHanhSceneProps = {
   hour: number;
   offset?: { x: number; y: number };
   shadowSize?: number;
-}) {
+  onReady?: () => void;
+  externalSun?: boolean;
+};
+
+export function HangHanhScene(props: HangHanhSceneProps) {
+  const data = useHangHanhData();
+  return data ? <PreparedHangHanhScene {...props} data={data} /> : null;
+}
+
+function Ready({ onReady }: { onReady?: () => void }) {
+  useEffect(() => { onReady?.(); }, [onReady]);
+  return null;
+}
+
+function PreparedHangHanhScene({
+  hour,
+  offset,
+  shadowSize = 1024,
+  data,
+  onReady,
+  externalSun = false,
+}: HangHanhSceneProps & { data: HangHanhData }) {
   const L = lightForHour(hour);
-  const sunTarget = useMemo(() => new THREE.Object3D(), []);
   const uNight = useMemo(() => uniform(0), []);
   const uDusk = useMemo(() => uniform(0), []);
   uNight.value = L.night;
   uDusk.value = L.dusk;
 
   const built = useMemo(() => {
-    const plots = buildCompactLayout();
-    const buildings = buildHangHanhBuildings(plots);
-    const env = buildHangHanhEnvironment(buildings.openings);
-    const limeTex = createLimewashTexture();
-    const asphaltTex = createAsphaltTexture();
-    const sidewalkTex = createSidewalkTexture();
+    const { buildings, env } = restoreHangHanhData(data);
+    const limeTex = createLimewashTexture(data.pixels.lime);
+    const asphaltTex = createAsphaltTexture(data.pixels.asphalt);
+    const sidewalkTex = createSidewalkTexture(data.pixels.sidewalk);
     const signTex = createSignAtlas();
     const interiorTex = createShopInteriorTexture();
     const propsById = new Map<StreetPropId, PropPlacement[]>();
@@ -208,7 +274,7 @@ export function HangHanhScene({
       arr.push(p);
     }
     return { buildings, env, limeTex, asphaltTex, sidewalkTex, signTex, interiorTex, propsById: [...propsById.entries()] };
-  }, []);
+  }, [data]);
 
   const flowerCardsMat = useMemo(() => createFoliageMaterial(PROPS_ATLAS_URL), []);
   const foliageCardsMat = useMemo(() => createFoliageMaterial(FOLIAGE_ATLAS_URL), []);
@@ -294,20 +360,7 @@ export function HangHanhScene({
       <ambientLight color="#f0e4cf" intensity={L.ambientIntensity} />
       <hemisphereLight args={[L.hemiSky, L.hemiGround, L.hemiIntensity]} />
       <group position={[offset?.x ?? 0, 0, offset?.y ?? 0]}>
-        <directionalLight
-          position={L.sunPos}
-          target={sunTarget}
-          color={L.sunColor}
-          intensity={L.sunIntensity}
-          castShadow={shadowSize > 0}
-          shadow-mapSize={[shadowSize || 1024, shadowSize || 1024]}
-          shadow-camera-left={-55}
-          shadow-camera-right={55}
-          shadow-camera-top={55}
-          shadow-camera-bottom={-55}
-          shadow-bias={-0.0005}
-        />
-        <primitive object={sunTarget} />
+        {!externalSun && <HangHanhSun hour={hour} shadowSize={shadowSize} />}
         {offset && (
           <mesh position={[0, -0.158, (HANG_HANH_SHORE - offset.y) / 2]} rotation-x={-Math.PI / 2} receiveShadow>
             <planeGeometry args={[offset.x * 2, offset.y + HANG_HANH_SHORE]} />
@@ -344,6 +397,7 @@ export function HangHanhScene({
             <PolyforkLabProp key={`bin-${i}`} url={HANOI_MODELS.polyfork_litter_bin} position={[x, y, z]} rotationY={rot} />
           ))}
           <ThapRuaModel position={built.env.thapRuaPos} />
+          <Ready onReady={onReady} />
         </Suspense>
         {/* Luôn mount sẵn pointLight (chỉ đổi intensity) để không gây recompile shader khi kéo thanh giờ */}
         <pointLight

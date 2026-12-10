@@ -6,6 +6,7 @@ import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import type { GameBridge } from "../bridge";
 import { citySurfaceHeight } from "../city-surface";
 import { useDispose } from "../hooks/use-dispose";
+import { usePrecompiled } from "../hooks/use-precompiled";
 import { AMBIENT_COLORS } from "./ambient-models";
 import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
@@ -28,6 +29,7 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
     () => createAmbientFleet("motorbike", MAX_DRIVERS, models)[0]!,
     [models],
   );
+  const ready = usePrecompiled(batch.mesh);
   const data = useMemo(
     () => ({
       drivers: new Map<
@@ -64,6 +66,7 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
   );
 
   useFrame((_, dt) => {
+    if (!ready) return;
     let count = 0;
     const now = performance.now();
     for (const [id, driver] of data.drivers) {
@@ -97,5 +100,5 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
       batch.motion.needsUpdate = true;
     }
   });
-  return <primitive object={batch.mesh} dispose={null} />;
+  return <primitive object={batch.mesh} visible={ready} dispose={null} />;
 }

@@ -1,5 +1,6 @@
 // Nhà tắm sân vườn dựng qua img2threejs (.img2threejs/nha-tam, ảnh 4 góc GPT Image): bấm vào để tắm (+Sạch sẽ, +Tâm trạng)
 import { useMemo } from "react";
+import { useDispose } from "./hooks/use-dispose";
 import * as THREE from "three/webgpu";
 import type { GameBridge } from "./bridge";
 import { buildI2tGeometry } from "./hanoi/i2t-parts";
@@ -10,6 +11,7 @@ const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75
 
 export function Bathhouse({ bridge, position }: { bridge: GameBridge; position: [number, number, number] }) {
   const geometry = useMemo(() => buildI2tGeometry(BATHHOUSE_PARTS), []);
+  useDispose(geometry, (geometry) => geometry.dispose());
   const hover = useFarmHover("Nhà tắm");
   return (
     <mesh

@@ -1,0 +1,234 @@
+[
+  {
+    "build": "avoria-drained-low",
+    "file": "pho-1-1.json",
+    "scene": "city",
+    "fromScene": "farm",
+    "backend": "WebGPU",
+    "quality": "Thấp",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 4.134281461881928,
+    "backgroundCpuDuringRun": 5.933030423869955,
+    "benchmarkCpuLoad": 16.226431000914822,
+    "cpuLoad": 22.159461424784777,
+    "total": 12280.899999976158,
+    "gpuFinishMs": 2416.899999976158,
+    "maxDuring": 201,
+    "maxAfter": 0,
+    "longestFrame": 124.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 106,
+    "materialsBuilt": 95,
+    "tasks": [
+      {
+        "startTime": 16048.400000035763,
+        "duration": 151,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 16212.600000023842,
+        "duration": 168,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 17917.700000047684,
+        "duration": 201,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 18194.700000047684,
+        "duration": 150,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 22724.600000023842,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 28099.30000001192,
+        "gpu": {
+          "attributes": 983,
+          "attributesSize": 72517996,
+          "geometries": 294,
+          "indexAttributes": 65,
+          "indexAttributesSize": 2349072,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 131,
+          "programsSize": 1231265,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 95,
+          "texturesSize": 196890881,
+          "uniformBuffers": 350,
+          "uniformBuffersSize": 395408,
+          "total": 273384622,
+          "renderObjects": 271,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 141804808,
+          "totalSize": 193855488,
+          "embedderHeapUsedSize": 8569480,
+          "backingStorageSize": 305462094
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 16042.900000035763,
+        "duration": 5237.199999988079,
+        "detail": {
+          "buildMs": 4552.200000047684,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 22693.5,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.40000003576278687
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-drained-high",
+    "file": "pho-1-1.json",
+    "scene": "city",
+    "fromScene": "farm",
+    "backend": "WebGPU",
+    "quality": "Cao",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 2.681052803661921,
+    "backgroundCpuDuringRun": 5.232984218231541,
+    "benchmarkCpuLoad": 15.410027096390843,
+    "cpuLoad": 20.643011314622385,
+    "total": 17072.100000023842,
+    "gpuFinishMs": 3500.600000023842,
+    "maxDuring": 224,
+    "maxAfter": 0,
+    "longestFrame": 250.09999999999854,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 154,
+    "materialsBuilt": 105,
+    "tasks": [
+      {
+        "startTime": 20480.600000023842,
+        "duration": 101,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 20584.69999998808,
+        "duration": 150,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 20749,
+        "duration": 150,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 22415.5,
+        "duration": 224,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 22732.30000001192,
+        "duration": 151,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 27252.399999976158,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 37314.80000001192,
+        "gpu": {
+          "attributes": 1074,
+          "attributesSize": 75874600,
+          "geometries": 308,
+          "indexAttributes": 75,
+          "indexAttributesSize": 2585532,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 197,
+          "programsSize": 2409784,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 111,
+          "texturesSize": 247737585,
+          "uniformBuffers": 511,
+          "uniformBuffersSize": 551504,
+          "total": 329159005,
+          "renderObjects": 328,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 86695120,
+          "totalSize": 221642752,
+          "embedderHeapUsedSize": 6848888,
+          "backingStorageSize": 314090188
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 20578.30000001192,
+        "duration": 5252.199999988079,
+        "detail": {
+          "buildMs": 4509.100000023842,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 27240,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.40000003576278687
+        }
+      }
+    ]
+  }
+]

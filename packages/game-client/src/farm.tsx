@@ -3,7 +3,8 @@
 // · Trước phải: khu gà nền cỏ khô, đống rơm. Rào nan dọc bao ngoài; rào trong chỉ quanh ruộng, khu gà, mép khu nhà.
 // Bụi tre rậm ở các góc trong vườn, lũy tre thưa ngoài xa che mép thế giới. Gộp theo vật liệu → ~10 lần vẽ.
 import { useDispose } from "./hooks/use-dispose";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { useDisposeMeshes } from "./hooks/use-dispose-meshes";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { calculatePlotUnlockCost } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -355,6 +356,8 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
   const q = QUALITY[quality];
   // tự huỷ hình cũ; mesh để dispose={null} vì vật liệu mặt nước (floatMat) dùng chung giữa các lần dựng
   useDispose(geos, (gs) => gs.forEach(([, g]) => g.dispose()));
+  const meshRefs = useRef<(THREE.Mesh | null)[]>([]);
+  useDisposeMeshes(() => meshRefs.current);
   const lawn = useMemo(() => {
     // Một mặt đất 120 m, mật độ lưới theo mức đồ họa (96–140 thay vì 240) để nhẹ CPU/GPU lúc vào vườn
     const size = 120;
@@ -397,6 +400,7 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
       ] as const
     ).map(([x, z, w, d]) => ({ x, z, w, d: Math.abs(d), tex: brickTex(w, Math.abs(d)) }));
   }, [houseLevel]);
+  useDispose(bricks, (parts) => parts.forEach(({ tex }) => tex.dispose()));
   return (
     <>
       {/* Bãi cỏ chung trong vườn và quanh khu phố: texture nét lá + loang màu theo đỉnh */}
@@ -443,13 +447,13 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
           <meshStandardMaterial map={tex} roughness={0.9} />
         </mesh>
       ))}
-      {geos.map(([p, g]) =>
+      {geos.map(([p, g], index) =>
         p.endsWith("Cards") ? (
           <Suspense key={p} fallback={null}>
             <CardsMesh g={g} part={p} />
           </Suspense>
         ) : (
-        <mesh key={p} geometry={g} dispose={null} castShadow={p !== "lily" && p !== "straw"} receiveShadow material={FLOAT.has(p) ? floatMat(p) : undefined} userData={{ camBlock: p === "roof" || p === "tileRib" }}>
+        <mesh key={p} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={g} dispose={null} castShadow={p !== "lily" && p !== "straw"} receiveShadow material={FLOAT.has(p) ? floatMat(p) : undefined} userData={{ camBlock: p === "roof" || p === "tileRib" }}>
           {!FLOAT.has(p) && <meshStandardMaterial
             vertexColors
             roughness={p === "pot" ? 0.6 : 0.9}
@@ -461,8 +465,7 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
       )}
       {unlocked < plotCenters.length && <BuySign at={plotCenters[unlocked]!} index={unlocked} />}
       {/* Bảng tên cổng: gỗ sẫm viền, chữ vàng khắc, treo giữa 2 xà, mặt quay ra ngõ */}
-      {/* texture bảng tên lưu đệm (signCache): không để R3F huỷ khi rời vườn */}
-      <mesh position={[0, 2.11, HD + 0.12]} castShadow dispose={null}>
+      <mesh position={[0, 2.11, HD + 0.12]} castShadow>
         <boxGeometry args={[1.6, 0.42, 0.06]} />
         <meshStandardMaterial attach="material-4" map={signTex()} roughness={0.8} />
         <meshStandardMaterial attach="material-0" color="#5a3418" />

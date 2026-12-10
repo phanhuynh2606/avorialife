@@ -1,0 +1,6326 @@
+[
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-0-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 3.7994195578840246,
+    "benchmarkCpuLoad": 6.241475227559698,
+    "cpuLoad": 10.040894785443722,
+    "total": 1356.800000011921,
+    "gpuFinishMs": 32.89999997615814,
+    "maxDuring": 125,
+    "maxAfter": 0,
+    "longestFrame": 32,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 13,
+    "materialsBuilt": 13,
+    "tasks": [
+      {
+        "startTime": 32266.80000001192,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 32579.19999998808,
+        "duration": 120,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 33204.10000002384,
+        "gpu": {
+          "attributes": 248,
+          "attributesSize": 12292148,
+          "geometries": 66,
+          "indexAttributes": 32,
+          "indexAttributesSize": 2043516,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 33,
+          "programsSize": 245396,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 41,
+          "texturesSize": 116238057,
+          "uniformBuffers": 52,
+          "uniformBuffersSize": 66112,
+          "total": 130885229,
+          "renderObjects": 28,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 94720824,
+          "totalSize": 212729856,
+          "embedderHeapUsedSize": 6328008,
+          "backingStorageSize": 272623231
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-1-bai_sat_hach_cu.json",
+    "scene": "bai_sat_hach_cu",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 4.300963699222128,
+    "benchmarkCpuLoad": 3.2228046672428725,
+    "cpuLoad": 7.523768366465,
+    "total": 745.9000000357628,
+    "gpuFinishMs": 34,
+    "maxDuring": 155,
+    "maxAfter": 0,
+    "longestFrame": 32,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 3,
+    "materialsBuilt": 3,
+    "tasks": [
+      {
+        "startTime": 36854.80000001192,
+        "duration": 155,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_cu",
+        "at": 37263.10000002384,
+        "gpu": {
+          "attributes": 249,
+          "attributesSize": 12293188,
+          "geometries": 67,
+          "indexAttributes": 33,
+          "indexAttributesSize": 2043912,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 37,
+          "programsSize": 272571,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 40,
+          "texturesSize": 113093115,
+          "uniformBuffers": 57,
+          "uniformBuffersSize": 67376,
+          "total": 127770162,
+          "renderObjects": 30,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 86860628,
+          "totalSize": 212729856,
+          "embedderHeapUsedSize": 6878120,
+          "backingStorageSize": 276270336
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-10-thu_y.json",
+    "scene": "thu_y",
+    "fromScene": "room:khu_tro_choi@3",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.029411196378277,
+    "benchmarkCpuLoad": 9.979919118864917,
+    "cpuLoad": 12.009330315243194,
+    "total": 2967.599999964237,
+    "gpuFinishMs": 36.10000002384186,
+    "maxDuring": 602,
+    "maxAfter": 0,
+    "longestFrame": 32.29999999998836,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 19,
+    "materialsBuilt": 19,
+    "tasks": [
+      {
+        "startTime": 105978.89999997616,
+        "duration": 177,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 106344.80000001192,
+        "duration": 602,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 106949.19999998808,
+        "duration": 144,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 107095.19999998808,
+        "duration": 457,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 107553.80000001192,
+        "duration": 135,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 107690.60000002384,
+        "duration": 140,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 107832.69999998808,
+        "duration": 133,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 107967.5,
+        "duration": 130,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 108147.69999998808,
+        "duration": 148,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:thu_y",
+        "at": 108482.89999997616,
+        "gpu": {
+          "attributes": 817,
+          "attributesSize": 23824656,
+          "geometries": 271,
+          "indexAttributes": 218,
+          "indexAttributesSize": 4017204,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 125,
+          "programsSize": 1151789,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 116,
+          "texturesSize": 330574411,
+          "uniformBuffers": 335,
+          "uniformBuffersSize": 408960,
+          "total": 359977020,
+          "renderObjects": 255,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 86590148,
+          "totalSize": 145620992,
+          "embedderHeapUsedSize": 5070616,
+          "backingStorageSize": 301027395
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-11-tiem_may.json",
+    "scene": "tiem_may",
+    "fromScene": "room:thu_y",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 6.725091246161899,
+    "benchmarkCpuLoad": 4.440735376474878,
+    "cpuLoad": 11.165826622636777,
+    "total": 1241.5999999642372,
+    "gpuFinishMs": 35.09999996423721,
+    "maxDuring": 270,
+    "maxAfter": 0,
+    "longestFrame": 62.80000000000291,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 5,
+    "materialsBuilt": 5,
+    "tasks": [
+      {
+        "startTime": 112260.39999997616,
+        "duration": 270,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 112531.60000002384,
+        "duration": 126,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 112658.89999997616,
+        "duration": 130,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 112790.10000002384,
+        "duration": 126,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:tiem_may",
+        "at": 113106.19999998808,
+        "gpu": {
+          "attributes": 829,
+          "attributesSize": 23829864,
+          "geometries": 275,
+          "indexAttributes": 222,
+          "indexAttributesSize": 4017708,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 123,
+          "programsSize": 1146598,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 108,
+          "texturesSize": 329099944,
+          "uniformBuffers": 329,
+          "uniformBuffersSize": 404864,
+          "total": 358498978,
+          "renderObjects": 250,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 85713616,
+          "totalSize": 150077440,
+          "embedderHeapUsedSize": 5883704,
+          "backingStorageSize": 301552815
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-12-tiem_goi_dau.json",
+    "scene": "tiem_goi_dau",
+    "fromScene": "room:tiem_may",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 9.543297798146845,
+    "benchmarkCpuLoad": 4.277565009464987,
+    "cpuLoad": 13.820862807611833,
+    "total": 1144.699999988079,
+    "gpuFinishMs": 33.19999998807907,
+    "maxDuring": 272,
+    "maxAfter": 0,
+    "longestFrame": 31.70000000001164,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 5,
+    "materialsBuilt": 5,
+    "tasks": [
+      {
+        "startTime": 116885,
+        "duration": 272,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 117158.69999998808,
+        "duration": 130,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 117290,
+        "duration": 132,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:tiem_goi_dau",
+        "at": 117637.69999998808,
+        "gpu": {
+          "attributes": 829,
+          "attributesSize": 23829756,
+          "geometries": 274,
+          "indexAttributes": 221,
+          "indexAttributesSize": 4017420,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 122,
+          "programsSize": 1114687,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 109,
+          "texturesSize": 329362022,
+          "uniformBuffers": 327,
+          "uniformBuffersSize": 400944,
+          "total": 358724829,
+          "renderObjects": 249,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 89629680,
+          "totalSize": 155058176,
+          "embedderHeapUsedSize": 6490504,
+          "backingStorageSize": 302034233
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-13-cho_troi.json",
+    "scene": "cho_troi",
+    "fromScene": "room:tiem_goi_dau",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 3.9144437170519844,
+    "benchmarkCpuLoad": 5.345453605760953,
+    "cpuLoad": 9.259897322812938,
+    "total": 1749.9000000357628,
+    "gpuFinishMs": 35.39999997615814,
+    "maxDuring": 249,
+    "maxAfter": 0,
+    "longestFrame": 31.90000000000873,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 9,
+    "materialsBuilt": 9,
+    "tasks": [
+      {
+        "startTime": 121729,
+        "duration": 249,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 121979.80000001192,
+        "duration": 130,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 122111.39999997616,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 122240.19999998808,
+        "duration": 126,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 122366.89999997616,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:cho_troi",
+        "at": 122764.80000001192,
+        "gpu": {
+          "attributes": 839,
+          "attributesSize": 24353248,
+          "geometries": 275,
+          "indexAttributes": 222,
+          "indexAttributesSize": 4160040,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 124,
+          "programsSize": 1122340,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 113,
+          "texturesSize": 333817356,
+          "uniformBuffers": 332,
+          "uniformBuffersSize": 411296,
+          "total": 363864280,
+          "renderObjects": 252,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 111727572,
+          "totalSize": 159514624,
+          "embedderHeapUsedSize": 7309744,
+          "backingStorageSize": 304138299
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-14-city.json",
+    "scene": "city",
+    "fromScene": "room:cho_troi",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.174942745791304,
+    "benchmarkCpuLoad": 11.270309730760134,
+    "cpuLoad": 13.445252476551438,
+    "total": 34209.60000002384,
+    "gpuFinishMs": 46.90000003576279,
+    "maxDuring": 484,
+    "maxAfter": 0,
+    "longestFrame": 94.10000000000582,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 193,
+    "materialsBuilt": 141,
+    "tasks": [
+      {
+        "startTime": 128137.19999998808,
+        "duration": 278,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 128421.69999998808,
+        "duration": 264,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 128692.39999997616,
+        "duration": 299,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 129063.39999997616,
+        "duration": 205,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 129342.69999998808,
+        "duration": 214,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 129645.39999997616,
+        "duration": 238,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 129884.80000001192,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 130078.30000001192,
+        "duration": 234,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 130312.60000002384,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 130440.69999998808,
+        "duration": 220,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 130661.19999998808,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 130767.19999998808,
+        "duration": 484,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 131252.5,
+        "duration": 281,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 131535.89999997616,
+        "duration": 256,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 131793.69999998808,
+        "duration": 149,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 131944.69999998808,
+        "duration": 264,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 132209.89999997616,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 132339.10000002384,
+        "duration": 143,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 132542.5,
+        "duration": 314,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 132857.69999998808,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 132985.5,
+        "duration": 244,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 133230.60000002384,
+        "duration": 116,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 133349,
+        "duration": 246,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 133637.5,
+        "duration": 229,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 133911,
+        "duration": 239,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 134219.60000002384,
+        "duration": 272,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 134493.19999998808,
+        "duration": 106,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 134599.80000001192,
+        "duration": 233,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 134882.10000002384,
+        "duration": 226,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 135140.89999997616,
+        "duration": 235,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 135407.60000002384,
+        "duration": 232,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 135676.19999998808,
+        "duration": 235,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 135944,
+        "duration": 237,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 136226.80000001192,
+        "duration": 229,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 136492.89999997616,
+        "duration": 231,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 136760.39999997616,
+        "duration": 239,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 137033.69999998808,
+        "duration": 258,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 137331.39999997616,
+        "duration": 230,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 137598.10000002384,
+        "duration": 228,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 137876.30000001192,
+        "duration": 229,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 138154.69999998808,
+        "duration": 224,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 138425.69999998808,
+        "duration": 227,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 138679.60000002384,
+        "duration": 239,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 138991.30000001192,
+        "duration": 234,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 139283.10000002384,
+        "duration": 249,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 139576.5,
+        "duration": 235,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 139902.19999998808,
+        "duration": 284,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 140237.5,
+        "duration": 225,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 140522.39999997616,
+        "duration": 237,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 140760.39999997616,
+        "duration": 241,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 141003.5,
+        "duration": 234,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 141238.30000001192,
+        "duration": 220,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 141461.5,
+        "duration": 225,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 141688,
+        "duration": 231,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 141920.30000001192,
+        "duration": 224,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 142145.10000002384,
+        "duration": 230,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 142377.89999997616,
+        "duration": 221,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 142600.60000002384,
+        "duration": 224,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 142825.60000002384,
+        "duration": 233,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 143061.39999997616,
+        "duration": 214,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 143277.5,
+        "duration": 229,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 143508,
+        "duration": 226,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 143734.80000001192,
+        "duration": 227,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 143963.30000001192,
+        "duration": 228,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 144192.5,
+        "duration": 226,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 144421.5,
+        "duration": 216,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 144638.30000001192,
+        "duration": 225,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 144863.80000001192,
+        "duration": 219,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 145084,
+        "duration": 233,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 145318.80000001192,
+        "duration": 247,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 145568,
+        "duration": 225,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 145794.10000002384,
+        "duration": 272,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 146067.30000001192,
+        "duration": 222,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 146290.39999997616,
+        "duration": 231,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 146524.39999997616,
+        "duration": 259,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 146784.69999998808,
+        "duration": 241,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 147027,
+        "duration": 227,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 147255.69999998808,
+        "duration": 233,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 147492.30000001192,
+        "duration": 235,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 147729.80000001192,
+        "duration": 230,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 147961.10000002384,
+        "duration": 231,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 148193.30000001192,
+        "duration": 249,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 148444.19999998808,
+        "duration": 327,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 148772.89999997616,
+        "duration": 297,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 149071.39999997616,
+        "duration": 321,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 149394.5,
+        "duration": 228,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 149623.89999997616,
+        "duration": 405,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 150029.89999997616,
+        "duration": 362,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 150393,
+        "duration": 323,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 150718.30000001192,
+        "duration": 345,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 151089.80000001192,
+        "duration": 319,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 151409.60000002384,
+        "duration": 220,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 151662.80000001192,
+        "duration": 181,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 151935.80000001192,
+        "duration": 226,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 152235.39999997616,
+        "duration": 290,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 152528.39999997616,
+        "duration": 267,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 152796.60000002384,
+        "duration": 257,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 153056.19999998808,
+        "duration": 234,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 153293,
+        "duration": 240,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 153535.10000002384,
+        "duration": 229,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 153764.60000002384,
+        "duration": 236,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 154001.5,
+        "duration": 232,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 154236.39999997616,
+        "duration": 233,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 154471.69999998808,
+        "duration": 235,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 154707.10000002384,
+        "duration": 228,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 154936.69999998808,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 155229.30000001192,
+        "duration": 204,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 155485.80000001192,
+        "duration": 204,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 155742.89999997616,
+        "duration": 208,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 155953.10000002384,
+        "duration": 214,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 156168,
+        "duration": 215,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 156384.80000001192,
+        "duration": 212,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 156649.39999997616,
+        "duration": 216,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 156919.5,
+        "duration": 229,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 157149.39999997616,
+        "duration": 212,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 157415.10000002384,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 157671.39999997616,
+        "duration": 219,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 157893.10000002384,
+        "duration": 221,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 158115.19999998808,
+        "duration": 215,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 158332,
+        "duration": 233,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 158567,
+        "duration": 208,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 158924.60000002384,
+        "duration": 352,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 159277.30000001192,
+        "duration": 157,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 159494.30000001192,
+        "duration": 236,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 159731.39999997616,
+        "duration": 101,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 159832.80000001192,
+        "duration": 239,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 160375.30000001192,
+        "gpu": {
+          "attributes": 1605,
+          "attributesSize": 61245592,
+          "geometries": 490,
+          "indexAttributes": 285,
+          "indexAttributesSize": 4362252,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 274,
+          "programsSize": 2845302,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 165,
+          "texturesSize": 434550416,
+          "uniformBuffers": 842,
+          "uniformBuffersSize": 970704,
+          "total": 503974266,
+          "renderObjects": 586,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 248103064,
+          "totalSize": 308547584,
+          "embedderHeapUsedSize": 11571936,
+          "backingStorageSize": 345406096
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 126350.89999997616,
+        "duration": 1,
+        "detail": {
+          "buildMs": 4283,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 128122.60000002384,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.5999999642372131
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-15-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.5054382707069554,
+    "benchmarkCpuLoad": 9.675261216700731,
+    "cpuLoad": 12.180699487407686,
+    "total": 6607.599999964237,
+    "gpuFinishMs": 33.80000001192093,
+    "maxDuring": 250,
+    "maxAfter": 0,
+    "longestFrame": 93.79999999998836,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 52,
+    "materialsBuilt": 52,
+    "tasks": [
+      {
+        "startTime": 164791.80000001192,
+        "duration": 250,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 165043.80000001192,
+        "duration": 214,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 165259.5,
+        "duration": 144,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 165404.89999997616,
+        "duration": 154,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 165561.69999998808,
+        "duration": 160,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 165722.80000001192,
+        "duration": 147,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 165871.80000001192,
+        "duration": 137,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 166010.30000001192,
+        "duration": 139,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 166151.60000002384,
+        "duration": 133,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 166286.39999997616,
+        "duration": 135,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 166422.60000002384,
+        "duration": 139,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 166562.80000001192,
+        "duration": 135,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 166698.69999998808,
+        "duration": 138,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 166837.80000001192,
+        "duration": 136,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 166975.10000002384,
+        "duration": 137,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 167113.5,
+        "duration": 143,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 167257.39999997616,
+        "duration": 129,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 167387.19999998808,
+        "duration": 138,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 167525.5,
+        "duration": 128,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 167654.10000002384,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 167781.60000002384,
+        "duration": 131,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 167914.19999998808,
+        "duration": 130,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 168045.5,
+        "duration": 132,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 168178.5,
+        "duration": 128,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 168307.19999998808,
+        "duration": 129,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 168523.5,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 168649.89999997616,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 168813.89999997616,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 168941.69999998808,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 169069.69999998808,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 169196.19999998808,
+        "duration": 124,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 169357.69999998808,
+        "duration": 134,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 169520.60000002384,
+        "duration": 131,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 169653.39999997616,
+        "duration": 134,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 169825.89999997616,
+        "duration": 126,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 169981.60000002384,
+        "duration": 131,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 170113.60000002384,
+        "duration": 131,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 170245.5,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 170371.69999998808,
+        "duration": 129,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 170731.69999998808,
+        "gpu": {
+          "attributes": 929,
+          "attributesSize": 25037916,
+          "geometries": 299,
+          "indexAttributes": 246,
+          "indexAttributesSize": 4235064,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 105,
+          "programsSize": 1056277,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 119,
+          "texturesSize": 339583090,
+          "uniformBuffers": 372,
+          "uniformBuffersSize": 450608,
+          "total": 370362955,
+          "renderObjects": 290,
+          "detachedInstances": 10
+        },
+        "heap": {
+          "usedSize": 289094896,
+          "totalSize": 339218432,
+          "embedderHeapUsedSize": 13087328,
+          "backingStorageSize": 351429272
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-16-bai_sat_hach_cu.json",
+    "scene": "bai_sat_hach_cu",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.4097571100749935,
+    "benchmarkCpuLoad": 11.07737960247387,
+    "cpuLoad": 13.487136712548864,
+    "total": 40237,
+    "gpuFinishMs": 42,
+    "maxDuring": 580,
+    "maxAfter": 133,
+    "longestFrame": 156.10000000000582,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 198,
+    "materialsBuilt": 146,
+    "tasks": [
+      {
+        "startTime": 174417.60000002384,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 176617,
+        "duration": 298,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 176916.39999997616,
+        "duration": 337,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 177254.10000002384,
+        "duration": 130,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 177388.60000002384,
+        "duration": 257,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 177730.60000002384,
+        "duration": 243,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 177975.39999997616,
+        "duration": 109,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 178085.39999997616,
+        "duration": 245,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 178333.19999998808,
+        "duration": 122,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 178455.89999997616,
+        "duration": 302,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 178758.30000001192,
+        "duration": 132,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 179045.30000001192,
+        "duration": 268,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 179315.10000002384,
+        "duration": 130,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 179446.10000002384,
+        "duration": 257,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 179704.19999998808,
+        "duration": 107,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 179813.30000001192,
+        "duration": 580,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 180394.60000002384,
+        "duration": 358,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 180755.5,
+        "duration": 297,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 181053.89999997616,
+        "duration": 143,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 181200.39999997616,
+        "duration": 307,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 181509.39999997616,
+        "duration": 179,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 181689.39999997616,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 181863,
+        "duration": 329,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 182192.89999997616,
+        "duration": 139,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 182335.19999998808,
+        "duration": 264,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 182600.19999998808,
+        "duration": 138,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 182739.10000002384,
+        "duration": 268,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 183051.19999998808,
+        "duration": 273,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 183356.39999997616,
+        "duration": 276,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 183633.69999998808,
+        "duration": 152,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 183787.60000002384,
+        "duration": 306,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 184094.60000002384,
+        "duration": 121,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 184217.69999998808,
+        "duration": 285,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 184535.39999997616,
+        "duration": 259,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 184826.80000001192,
+        "duration": 271,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 185130.30000001192,
+        "duration": 274,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 185443.69999998808,
+        "duration": 276,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 185755.80000001192,
+        "duration": 292,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 186092.39999997616,
+        "duration": 264,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 186389.69999998808,
+        "duration": 267,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 186702.19999998808,
+        "duration": 250,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 186986.89999997616,
+        "duration": 265,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 187287.60000002384,
+        "duration": 277,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 187600.10000002384,
+        "duration": 270,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 187914.69999998808,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 188221.60000002384,
+        "duration": 238,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 188504.30000001192,
+        "duration": 264,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 188798.10000002384,
+        "duration": 275,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 189134.39999997616,
+        "duration": 281,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 189455.10000002384,
+        "duration": 278,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 189826.39999997616,
+        "duration": 311,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 190181,
+        "duration": 276,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 190487.39999997616,
+        "duration": 273,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 190761.60000002384,
+        "duration": 298,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 191060.39999997616,
+        "duration": 328,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 191389.80000001192,
+        "duration": 298,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 191690.10000002384,
+        "duration": 249,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 191941.69999998808,
+        "duration": 258,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 192200.5,
+        "duration": 254,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 192457.69999998808,
+        "duration": 256,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 192715.60000002384,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 192978.10000002384,
+        "duration": 257,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 193235.69999998808,
+        "duration": 269,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 193508.10000002384,
+        "duration": 268,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 193777.30000001192,
+        "duration": 258,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 194036.10000002384,
+        "duration": 275,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 194313.60000002384,
+        "duration": 257,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 194572.80000001192,
+        "duration": 259,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 194833.80000001192,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 195097.19999998808,
+        "duration": 267,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 195368.60000002384,
+        "duration": 263,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 195632.19999998808,
+        "duration": 270,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 195903.80000001192,
+        "duration": 247,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 196152.60000002384,
+        "duration": 260,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 196415.80000001192,
+        "duration": 276,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 196692.39999997616,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 196954.39999997616,
+        "duration": 335,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 197291.5,
+        "duration": 269,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 197563,
+        "duration": 238,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 197802.80000001192,
+        "duration": 339,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 198142.69999998808,
+        "duration": 267,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 198411.5,
+        "duration": 263,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 198676.69999998808,
+        "duration": 256,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 198934.30000001192,
+        "duration": 273,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 199208.10000002384,
+        "duration": 267,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 199478.39999997616,
+        "duration": 264,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 199743.10000002384,
+        "duration": 270,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 200014.60000002384,
+        "duration": 364,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 200381,
+        "duration": 309,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 200699.69999998808,
+        "duration": 343,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 201043.30000001192,
+        "duration": 266,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 201310.39999997616,
+        "duration": 471,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 201783.69999998808,
+        "duration": 378,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 202163.19999998808,
+        "duration": 385,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 202551,
+        "duration": 386,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 202967.89999997616,
+        "duration": 382,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 203354.39999997616,
+        "duration": 255,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 203644.60000002384,
+        "duration": 183,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 203865.39999997616,
+        "duration": 266,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 204230.39999997616,
+        "duration": 303,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 204535.89999997616,
+        "duration": 307,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 204843.89999997616,
+        "duration": 296,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 205146.89999997616,
+        "duration": 268,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 205417.80000001192,
+        "duration": 277,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 205696.10000002384,
+        "duration": 279,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 205976.5,
+        "duration": 278,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 206257.5,
+        "duration": 265,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 206524.10000002384,
+        "duration": 266,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 206792.5,
+        "duration": 327,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 207121,
+        "duration": 268,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 207390.89999997616,
+        "duration": 268,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 207660.69999998808,
+        "duration": 247,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 207909.60000002384,
+        "duration": 257,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 208253.39999997616,
+        "duration": 275,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 208585.60000002384,
+        "duration": 284,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 208921.89999997616,
+        "duration": 256,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 209179.30000001192,
+        "duration": 253,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 209435.39999997616,
+        "duration": 243,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 209680.5,
+        "duration": 249,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 209985.60000002384,
+        "duration": 251,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 210281.19999998808,
+        "duration": 253,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 210535.60000002384,
+        "duration": 247,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 210842.19999998808,
+        "duration": 245,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 211136.5,
+        "duration": 264,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 211403.69999998808,
+        "duration": 255,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 211659.80000001192,
+        "duration": 251,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 211911.69999998808,
+        "duration": 253,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 212256.60000002384,
+        "duration": 267,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 212525.10000002384,
+        "duration": 252,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 212928.80000001192,
+        "duration": 369,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 213299.10000002384,
+        "duration": 172,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 213529.30000001192,
+        "duration": 279,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 213810,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 213922.69999998808,
+        "duration": 276,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 216640.60000002384,
+        "duration": 133,
+        "phase": "sau",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_cu",
+        "at": 214491.80000001192,
+        "gpu": {
+          "attributes": 1682,
+          "attributesSize": 61887292,
+          "geometries": 508,
+          "indexAttributes": 303,
+          "indexAttributesSize": 4433700,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 290,
+          "programsSize": 3245172,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 169,
+          "texturesSize": 437695361,
+          "uniformBuffers": 893,
+          "uniformBuffersSize": 1051504,
+          "total": 508313029,
+          "renderObjects": 617,
+          "detachedInstances": 10
+        },
+        "heap": {
+          "usedSize": 144206120,
+          "totalSize": 301600768,
+          "embedderHeapUsedSize": 9021856,
+          "backingStorageSize": 350992189
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 174781.80000001192,
+        "duration": 1,
+        "detail": {
+          "buildMs": 4283,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 176568.19999998808,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.3999999761581421
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-17-bai_sat_hach_b.json",
+    "scene": "bai_sat_hach_b",
+    "fromScene": "room:bai_sat_hach_cu",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 3.36868475130756,
+    "benchmarkCpuLoad": 9.819540759170032,
+    "cpuLoad": 13.188225510477592,
+    "total": 9048.400000035763,
+    "gpuFinishMs": 33.09999996423721,
+    "maxDuring": 308,
+    "maxAfter": 0,
+    "longestFrame": 63.30000000001746,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 57,
+    "materialsBuilt": 57,
+    "tasks": [
+      {
+        "startTime": 218822.5,
+        "duration": 201,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 219024.60000002384,
+        "duration": 308,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 219333.5,
+        "duration": 183,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 219518.39999997616,
+        "duration": 190,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 219709.89999997616,
+        "duration": 188,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 219899.60000002384,
+        "duration": 175,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 220076.69999998808,
+        "duration": 169,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 220247.30000001192,
+        "duration": 186,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 220434,
+        "duration": 169,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 220603.89999997616,
+        "duration": 169,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 220773.89999997616,
+        "duration": 170,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 220945.19999998808,
+        "duration": 174,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 221120.60000002384,
+        "duration": 175,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 221296.89999997616,
+        "duration": 176,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 221474.19999998808,
+        "duration": 174,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 221649.30000001192,
+        "duration": 177,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 221827.30000001192,
+        "duration": 188,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 222015.80000001192,
+        "duration": 167,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 222183.80000001192,
+        "duration": 166,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 222351.39999997616,
+        "duration": 165,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 222517.60000002384,
+        "duration": 166,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 222685,
+        "duration": 162,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 222848.39999997616,
+        "duration": 168,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 223017.30000001192,
+        "duration": 164,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 223182.30000001192,
+        "duration": 173,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 223356.39999997616,
+        "duration": 170,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 223527.89999997616,
+        "duration": 164,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 223693.39999997616,
+        "duration": 169,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 223957,
+        "duration": 160,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 224119.89999997616,
+        "duration": 159,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 224310.5,
+        "duration": 165,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 224476.89999997616,
+        "duration": 161,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 224639.10000002384,
+        "duration": 166,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 224806.39999997616,
+        "duration": 156,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 224996.10000002384,
+        "duration": 178,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 225212.19999998808,
+        "duration": 171,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 225413.30000001192,
+        "duration": 178,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 225592.69999998808,
+        "duration": 159,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 225753.10000002384,
+        "duration": 159,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 225912.60000002384,
+        "duration": 161,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 226151.19999998808,
+        "duration": 200,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 226352.10000002384,
+        "duration": 193,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 226580.80000001192,
+        "duration": 184,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 226766.10000002384,
+        "duration": 159,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 226926.89999997616,
+        "duration": 160,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_b",
+        "at": 227267.60000002384,
+        "gpu": {
+          "attributes": 1024,
+          "attributesSize": 25125784,
+          "geometries": 324,
+          "indexAttributes": 271,
+          "indexAttributesSize": 4244268,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 125,
+          "programsSize": 1363641,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 124,
+          "texturesSize": 352424936,
+          "uniformBuffers": 432,
+          "uniformBuffersSize": 568144,
+          "total": 383726773,
+          "renderObjects": 328,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 63588012,
+          "totalSize": 246288384,
+          "embedderHeapUsedSize": 6022816,
+          "backingStorageSize": 352733752
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-18-bai_sat_hach_a1.json",
+    "scene": "bai_sat_hach_a1",
+    "fromScene": "room:bai_sat_hach_b",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 3.6039639552891547,
+    "benchmarkCpuLoad": 8.693124062171512,
+    "cpuLoad": 12.297088017460666,
+    "total": 7303.900000035763,
+    "gpuFinishMs": 33.30000001192093,
+    "maxDuring": 304,
+    "maxAfter": 0,
+    "longestFrame": 31.79999999998836,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 39,
+    "materialsBuilt": 39,
+    "tasks": [
+      {
+        "startTime": 231697.69999998808,
+        "duration": 240,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 232055,
+        "duration": 282,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 232337.5,
+        "duration": 304,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 232643.39999997616,
+        "duration": 183,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 232827.60000002384,
+        "duration": 185,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 233013.5,
+        "duration": 186,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 233200.89999997616,
+        "duration": 182,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 233384.80000001192,
+        "duration": 183,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 233568.89999997616,
+        "duration": 183,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 233753.30000001192,
+        "duration": 186,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 233940.10000002384,
+        "duration": 188,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 234129.39999997616,
+        "duration": 187,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 234318,
+        "duration": 187,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 234505.89999997616,
+        "duration": 190,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 234696.69999998808,
+        "duration": 182,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 234879.60000002384,
+        "duration": 183,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 235064.19999998808,
+        "duration": 230,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 235295.60000002384,
+        "duration": 189,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 235485.60000002384,
+        "duration": 174,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 235660.80000001192,
+        "duration": 176,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 235838.69999998808,
+        "duration": 176,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 236015.69999998808,
+        "duration": 188,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 236204.89999997616,
+        "duration": 174,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 236379.69999998808,
+        "duration": 225,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 236607.89999997616,
+        "duration": 173,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 236782.30000001192,
+        "duration": 179,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 236993.89999997616,
+        "duration": 190,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 237185.39999997616,
+        "duration": 174,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 237393,
+        "duration": 172,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 237566.80000001192,
+        "duration": 172,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 237740.30000001192,
+        "duration": 180,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 237921.30000001192,
+        "duration": 190,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 238141.39999997616,
+        "duration": 181,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_a1",
+        "at": 238515.60000002384,
+        "gpu": {
+          "attributes": 1056,
+          "attributesSize": 25149572,
+          "geometries": 335,
+          "indexAttributes": 282,
+          "indexAttributesSize": 4246842,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 141,
+          "programsSize": 1489819,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 126,
+          "texturesSize": 356356113,
+          "uniformBuffers": 458,
+          "uniformBuffersSize": 631840,
+          "total": 387874186,
+          "renderObjects": 343,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 108267392,
+          "totalSize": 246288384,
+          "embedderHeapUsedSize": 7239632,
+          "backingStorageSize": 313642956
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-19-bai_sat_hach_b_v2.json",
+    "scene": "bai_sat_hach_b_v2",
+    "fromScene": "room:bai_sat_hach_a1",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.390884917840655,
+    "benchmarkCpuLoad": 9.312327101008963,
+    "cpuLoad": 11.703212018849618,
+    "total": 13806.699999988079,
+    "gpuFinishMs": 35.200000047683716,
+    "maxDuring": 352,
+    "maxAfter": 0,
+    "longestFrame": 93.70000000001164,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 72,
+    "materialsBuilt": 72,
+    "tasks": [
+      {
+        "startTime": 242416.60000002384,
+        "duration": 235,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 242768,
+        "duration": 296,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 243065.30000001192,
+        "duration": 264,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 243331.10000002384,
+        "duration": 352,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 243684.5,
+        "duration": 288,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 243974.5,
+        "duration": 204,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 244179.89999997616,
+        "duration": 206,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 244387.19999998808,
+        "duration": 219,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 244607.80000001192,
+        "duration": 206,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 244814.69999998808,
+        "duration": 212,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 245027.5,
+        "duration": 210,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 245239.19999998808,
+        "duration": 203,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 245444.10000002384,
+        "duration": 202,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 245647.5,
+        "duration": 208,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 245857.30000001192,
+        "duration": 217,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 246075.39999997616,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 246285.80000001192,
+        "duration": 208,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 246495.10000002384,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 246706,
+        "duration": 210,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 246917.10000002384,
+        "duration": 213,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 247131.30000001192,
+        "duration": 243,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 247376.39999997616,
+        "duration": 204,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 247581.19999998808,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 247791,
+        "duration": 201,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 247993.60000002384,
+        "duration": 201,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 248197.69999998808,
+        "duration": 198,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 248397.5,
+        "duration": 191,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 248589.80000001192,
+        "duration": 195,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 248786.10000002384,
+        "duration": 206,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 248993.30000001192,
+        "duration": 199,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 249193.39999997616,
+        "duration": 208,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 249403.10000002384,
+        "duration": 195,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 249599.19999998808,
+        "duration": 194,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 249794.30000001192,
+        "duration": 201,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 249996.89999997616,
+        "duration": 202,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 250199.80000001192,
+        "duration": 196,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 250397,
+        "duration": 145,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 250543,
+        "duration": 202,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 250746.30000001192,
+        "duration": 205,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 250983.69999998808,
+        "duration": 198,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 251183.30000001192,
+        "duration": 195,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 251379.19999998808,
+        "duration": 229,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 251609.69999998808,
+        "duration": 196,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 251836.10000002384,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 252082.69999998808,
+        "duration": 203,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 252317.80000001192,
+        "duration": 223,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 252541.5,
+        "duration": 198,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 252740.80000001192,
+        "duration": 193,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 252935.80000001192,
+        "duration": 199,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 253206.89999997616,
+        "duration": 196,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 253403.60000002384,
+        "duration": 195,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 253631.89999997616,
+        "duration": 203,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 253836.30000001192,
+        "duration": 206,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 254043.60000002384,
+        "duration": 193,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 254237.80000001192,
+        "duration": 192,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 254462.39999997616,
+        "duration": 208,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 254709.60000002384,
+        "duration": 206,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 254949.5,
+        "duration": 214,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 255165.89999997616,
+        "duration": 192,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 255359.5,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_b_v2",
+        "at": 255731.69999998808,
+        "gpu": {
+          "attributes": 1110,
+          "attributesSize": 25237368,
+          "geometries": 355,
+          "indexAttributes": 302,
+          "indexAttributesSize": 4258500,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 156,
+          "programsSize": 1559075,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 131,
+          "texturesSize": 369197959,
+          "uniformBuffers": 494,
+          "uniformBuffersSize": 744768,
+          "total": 400997670,
+          "renderObjects": 368,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 131193584,
+          "totalSize": 191500288,
+          "embedderHeapUsedSize": 7281664,
+          "backingStorageSize": 316895408
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-2-bai_sat_hach_b.json",
+    "scene": "bai_sat_hach_b",
+    "fromScene": "room:bai_sat_hach_cu",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 1.8995787256450827,
+    "benchmarkCpuLoad": 6.653795230572476,
+    "cpuLoad": 8.553373956217559,
+    "total": 2444.5,
+    "gpuFinishMs": 34.30000001192093,
+    "maxDuring": 209,
+    "maxAfter": 0,
+    "longestFrame": 62.89999999999418,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 22,
+    "materialsBuilt": 22,
+    "tasks": [
+      {
+        "startTime": 40700.30000001192,
+        "duration": 102,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 40978.80000001192,
+        "duration": 148,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 41208.39999997616,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 41613.69999998808,
+        "duration": 118,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_b",
+        "at": 43045,
+        "gpu": {
+          "attributes": 311,
+          "attributesSize": 12368960,
+          "geometries": 91,
+          "indexAttributes": 57,
+          "indexAttributesSize": 2053128,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 55,
+          "programsSize": 385206,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 45,
+          "texturesSize": 125934961,
+          "uniformBuffers": 96,
+          "uniformBuffersSize": 172448,
+          "total": 140914703,
+          "renderObjects": 58,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 87028604,
+          "totalSize": 213254144,
+          "embedderHeapUsedSize": 7990088,
+          "backingStorageSize": 280324217
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-20-hang_hanh.json",
+    "scene": "hang_hanh",
+    "fromScene": "room:bai_sat_hach_b_v2",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.921212581721642,
+    "benchmarkCpuLoad": 10.007864816583757,
+    "cpuLoad": 12.929077398305399,
+    "total": 23741.899999976158,
+    "gpuFinishMs": 36.09999996423721,
+    "maxDuring": 572,
+    "maxAfter": 0,
+    "longestFrame": 94.20000000001164,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 121,
+    "materialsBuilt": 82,
+    "tasks": [
+      {
+        "startTime": 259933.60000002384,
+        "duration": 135,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 260385.39999997616,
+        "duration": 308,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 260695.10000002384,
+        "duration": 365,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 261061.69999998808,
+        "duration": 256,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 261319.69999998808,
+        "duration": 250,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 261570.30000001192,
+        "duration": 252,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 261825.60000002384,
+        "duration": 253,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 262080,
+        "duration": 249,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 262331.10000002384,
+        "duration": 254,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 262586.5,
+        "duration": 247,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 262834.89999997616,
+        "duration": 250,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 263087.1999999881,
+        "duration": 347,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 263435.89999997616,
+        "duration": 124,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 264874.1999999881,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 265135.89999997616,
+        "duration": 337,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 265474.39999997616,
+        "duration": 253,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 265729.89999997616,
+        "duration": 250,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 265981.8000000119,
+        "duration": 253,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 266235.6999999881,
+        "duration": 257,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 266494.3000000119,
+        "duration": 252,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 266747,
+        "duration": 237,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 266984.89999997616,
+        "duration": 148,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 267134.8000000119,
+        "duration": 246,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 267382.3000000119,
+        "duration": 233,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 267657.1999999881,
+        "duration": 226,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 267885.10000002384,
+        "duration": 222,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 268180.89999997616,
+        "duration": 258,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 268439.5,
+        "duration": 249,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 268726.5,
+        "duration": 245,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 269003.8000000119,
+        "duration": 350,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 269355.60000002384,
+        "duration": 294,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 269651.1999999881,
+        "duration": 352,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 270003.89999997616,
+        "duration": 317,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 270323.5,
+        "duration": 298,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 270623,
+        "duration": 317,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 270940.5,
+        "duration": 447,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 271388.8000000119,
+        "duration": 462,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 271853.1999999881,
+        "duration": 331,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 272186,
+        "duration": 257,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 272444.60000002384,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 272707.5,
+        "duration": 250,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 272959.1999999881,
+        "duration": 276,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 273236.60000002384,
+        "duration": 256,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 273494.39999997616,
+        "duration": 251,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 273746.3000000119,
+        "duration": 251,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 273998.39999997616,
+        "duration": 251,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 274250.8000000119,
+        "duration": 253,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 274504.89999997616,
+        "duration": 259,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 274765.1999999881,
+        "duration": 254,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 275020.60000002384,
+        "duration": 344,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 275367.5,
+        "duration": 247,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 275615.8000000119,
+        "duration": 270,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 275886.3000000119,
+        "duration": 355,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 276243.3000000119,
+        "duration": 259,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 276503.8000000119,
+        "duration": 255,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 276760.8000000119,
+        "duration": 244,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 277006.3000000119,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 277268.5,
+        "duration": 255,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 277525.1999999881,
+        "duration": 258,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 277784.6999999881,
+        "duration": 346,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 278131.6999999881,
+        "duration": 246,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 278379.10000002384,
+        "duration": 257,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 278637.6999999881,
+        "duration": 254,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 278893.10000002384,
+        "duration": 254,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 279148.1999999881,
+        "duration": 250,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 279399.39999997616,
+        "duration": 254,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 279654.1999999881,
+        "duration": 246,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 279933.6999999881,
+        "duration": 377,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 280312.39999997616,
+        "duration": 450,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 280763.8000000119,
+        "duration": 419,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 281216.60000002384,
+        "duration": 572,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 281790.8000000119,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 282053.10000002384,
+        "duration": 412,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 282467.1999999881,
+        "duration": 441,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 282909.3000000119,
+        "duration": 316,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 283227,
+        "duration": 110,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:hang_hanh",
+        "at": 283490.1999999881,
+        "gpu": {
+          "attributes": 1184,
+          "attributesSize": 31518952,
+          "geometries": 372,
+          "indexAttributes": 306,
+          "indexAttributesSize": 4284084,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 271,
+          "programsSize": 2964492,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 140,
+          "texturesSize": 402652458,
+          "uniformBuffers": 700,
+          "uniformBuffersSize": 851152,
+          "total": 442271138,
+          "renderObjects": 470,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 67541580,
+          "totalSize": 159780864,
+          "embedderHeapUsedSize": 6816000,
+          "backingStorageSize": 318040397
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-21-showroom_oto.json",
+    "scene": "showroom_oto",
+    "fromScene": "room:hang_hanh",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 5.0489241895711885,
+    "benchmarkCpuLoad": 23.67243263968243,
+    "cpuLoad": 28.72135682925362,
+    "total": 7971.399999976158,
+    "gpuFinishMs": 34.69999998807907,
+    "maxDuring": 998,
+    "maxAfter": 0,
+    "longestFrame": 93.70000000001164,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 35,
+    "materialsBuilt": 37,
+    "tasks": [
+      {
+        "startTime": 287424.1999999881,
+        "duration": 316,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 288221.39999997616,
+        "duration": 129,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 290853.6999999881,
+        "duration": 481,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 291337.10000002384,
+        "duration": 109,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 291489,
+        "duration": 149,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 291778.5,
+        "duration": 538,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 292318.60000002384,
+        "duration": 527,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 292847.39999997616,
+        "duration": 547,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 293395.8000000119,
+        "duration": 498,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 293961.6999999881,
+        "duration": 998,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:showroom_oto",
+        "at": 295232.6999999881,
+        "gpu": {
+          "attributes": 1358,
+          "attributesSize": 25468984,
+          "geometries": 457,
+          "indexAttributes": 403,
+          "indexAttributesSize": 4271832,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 207,
+          "programsSize": 3335490,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 156,
+          "texturesSize": 408673449,
+          "uniformBuffers": 705,
+          "uniformBuffersSize": 823488,
+          "total": 442573243,
+          "renderObjects": 564,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 80807632,
+          "totalSize": 172625920,
+          "embedderHeapUsedSize": 7181848,
+          "backingStorageSize": 318695881
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-22-khu_tro_choi@1.json",
+    "scene": "khu_tro_choi@1",
+    "fromScene": "room:showroom_oto",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 1.8360518383137885,
+    "benchmarkCpuLoad": 6.85825876433034,
+    "cpuLoad": 8.694310602644128,
+    "total": 3905.399999976158,
+    "gpuFinishMs": 33.299999952316284,
+    "maxDuring": 397,
+    "maxAfter": 0,
+    "longestFrame": 94,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 14,
+    "materialsBuilt": 14,
+    "tasks": [
+      {
+        "startTime": 299666.3000000119,
+        "duration": 296,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 299963.6999999881,
+        "duration": 391,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 300356.3000000119,
+        "duration": 335,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 300692.8000000119,
+        "duration": 288,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 300982.60000002384,
+        "duration": 330,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 301333.8000000119,
+        "duration": 397,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 301734.8000000119,
+        "duration": 393,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 302129.6999999881,
+        "duration": 276,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 302407.60000002384,
+        "duration": 270,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@1",
+        "at": 302919,
+        "gpu": {
+          "attributes": 1219,
+          "attributesSize": 25472696,
+          "geometries": 386,
+          "indexAttributes": 332,
+          "indexAttributesSize": 4276776,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 183,
+          "programsSize": 2287841,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 145,
+          "texturesSize": 407625139,
+          "uniformBuffers": 628,
+          "uniformBuffersSize": 786432,
+          "total": 440448884,
+          "renderObjects": 489,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 106386464,
+          "totalSize": 172625920,
+          "embedderHeapUsedSize": 8897720,
+          "backingStorageSize": 319848818
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-23-khu_tro_choi@2.json",
+    "scene": "khu_tro_choi@2",
+    "fromScene": "room:khu_tro_choi@1",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 5.574891007521678,
+    "benchmarkCpuLoad": 2.6510468068797075,
+    "cpuLoad": 8.225937814401385,
+    "total": 404,
+    "gpuFinishMs": 32.10000002384186,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 93.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@2",
+        "at": 307171.1999999881,
+        "gpu": {
+          "attributes": 1219,
+          "attributesSize": 25472696,
+          "geometries": 386,
+          "indexAttributes": 332,
+          "indexAttributesSize": 4276776,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 183,
+          "programsSize": 2287841,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 145,
+          "texturesSize": 407625139,
+          "uniformBuffers": 637,
+          "uniformBuffersSize": 788160,
+          "total": 440450612,
+          "renderObjects": 498,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 79653316,
+          "totalSize": 160305152,
+          "embedderHeapUsedSize": 6303640,
+          "backingStorageSize": 317603889
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-24-khu_tro_choi@3.json",
+    "scene": "khu_tro_choi@3",
+    "fromScene": "room:khu_tro_choi@2",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 6.726088852284352,
+    "benchmarkCpuLoad": 2.289947192480922,
+    "cpuLoad": 9.016036044765274,
+    "total": 373.69999998807907,
+    "gpuFinishMs": 36.39999997615814,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 63.59999999997672,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@3",
+        "at": 311325.5,
+        "gpu": {
+          "attributes": 1219,
+          "attributesSize": 25472696,
+          "geometries": 386,
+          "indexAttributes": 332,
+          "indexAttributesSize": 4276776,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 183,
+          "programsSize": 2287841,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 145,
+          "texturesSize": 407625139,
+          "uniformBuffers": 646,
+          "uniformBuffersSize": 789888,
+          "total": 440452340,
+          "renderObjects": 507,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 94096028,
+          "totalSize": 160305152,
+          "embedderHeapUsedSize": 6690336,
+          "backingStorageSize": 317605781
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-25-thu_y.json",
+    "scene": "thu_y",
+    "fromScene": "room:khu_tro_choi@3",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.6209844733717222,
+    "benchmarkCpuLoad": 10.052373804135952,
+    "cpuLoad": 12.673358277507674,
+    "total": 4395.599999964237,
+    "gpuFinishMs": 23.100000023841858,
+    "maxDuring": 597,
+    "maxAfter": 0,
+    "longestFrame": 63,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 21,
+    "materialsBuilt": 21,
+    "tasks": [
+      {
+        "startTime": 315321.8000000119,
+        "duration": 135,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 315916.6999999881,
+        "duration": 266,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 316341.10000002384,
+        "duration": 597,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 316940.89999997616,
+        "duration": 455,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 317397.8000000119,
+        "duration": 314,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 317713.8000000119,
+        "duration": 217,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 317932.10000002384,
+        "duration": 218,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 318152,
+        "duration": 210,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 318363.8000000119,
+        "duration": 266,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 318631.5,
+        "duration": 205,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 318838.10000002384,
+        "duration": 208,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 319127,
+        "duration": 236,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:thu_y",
+        "at": 319544.1999999881,
+        "gpu": {
+          "attributes": 1184,
+          "attributesSize": 25395216,
+          "geometries": 377,
+          "indexAttributes": 323,
+          "indexAttributesSize": 4260924,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 196,
+          "programsSize": 2393835,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 144,
+          "texturesSize": 403333605,
+          "uniformBuffers": 653,
+          "uniformBuffersSize": 813840,
+          "total": 436197420,
+          "renderObjects": 504,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 88453884,
+          "totalSize": 154275840,
+          "embedderHeapUsedSize": 6015768,
+          "backingStorageSize": 317678139
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-26-tiem_may.json",
+    "scene": "tiem_may",
+    "fromScene": "room:thu_y",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 4.963329987850579,
+    "benchmarkCpuLoad": 5.2932157132041295,
+    "cpuLoad": 10.256545701054709,
+    "total": 1667.9000000357628,
+    "gpuFinishMs": 33,
+    "maxDuring": 338,
+    "maxAfter": 0,
+    "longestFrame": 31.900000000023283,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 5,
+    "materialsBuilt": 5,
+    "tasks": [
+      {
+        "startTime": 323572.89999997616,
+        "duration": 338,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 323912.6999999881,
+        "duration": 204,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 324119.5,
+        "duration": 216,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 324337,
+        "duration": 204,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:tiem_may",
+        "at": 324733.60000002384,
+        "gpu": {
+          "attributes": 1196,
+          "attributesSize": 25400424,
+          "geometries": 381,
+          "indexAttributes": 327,
+          "indexAttributesSize": 4261428,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 194,
+          "programsSize": 2388632,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 136,
+          "texturesSize": 401859415,
+          "uniformBuffers": 647,
+          "uniformBuffersSize": 809744,
+          "total": 434719643,
+          "renderObjects": 499,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 75134560,
+          "totalSize": 156110848,
+          "embedderHeapUsedSize": 5547152,
+          "backingStorageSize": 317550970
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-27-tiem_goi_dau.json",
+    "scene": "tiem_goi_dau",
+    "fromScene": "room:tiem_may",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 5.478443861395159,
+    "benchmarkCpuLoad": 4.560459603727435,
+    "cpuLoad": 10.038903465122594,
+    "total": 1513.800000011921,
+    "gpuFinishMs": 34.700000047683716,
+    "maxDuring": 328,
+    "maxAfter": 0,
+    "longestFrame": 63,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 5,
+    "materialsBuilt": 5,
+    "tasks": [
+      {
+        "startTime": 328822.8000000119,
+        "duration": 328,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 329151.8000000119,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 329363,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:tiem_goi_dau",
+        "at": 329824.8000000119,
+        "gpu": {
+          "attributes": 1196,
+          "attributesSize": 25400316,
+          "geometries": 380,
+          "indexAttributes": 326,
+          "indexAttributesSize": 4261140,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 193,
+          "programsSize": 2341502,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 137,
+          "texturesSize": 402121493,
+          "uniformBuffers": 645,
+          "uniformBuffersSize": 805824,
+          "total": 434930275,
+          "renderObjects": 498,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 88685576,
+          "totalSize": 156110848,
+          "embedderHeapUsedSize": 6400040,
+          "backingStorageSize": 318034929
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-28-cho_troi.json",
+    "scene": "cho_troi",
+    "fromScene": "room:tiem_goi_dau",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 4.352959722680734,
+    "benchmarkCpuLoad": 5.967277979531221,
+    "cpuLoad": 10.320237702211955,
+    "total": 1981.800000011921,
+    "gpuFinishMs": 31.5,
+    "maxDuring": 340,
+    "maxAfter": 0,
+    "longestFrame": 62.59999999997672,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 9,
+    "materialsBuilt": 9,
+    "tasks": [
+      {
+        "startTime": 334010.10000002384,
+        "duration": 340,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 334351.60000002384,
+        "duration": 202,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 334555.3000000119,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 334765.3000000119,
+        "duration": 208,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 334975.10000002384,
+        "duration": 214,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:cho_troi",
+        "at": 335481.60000002384,
+        "gpu": {
+          "attributes": 1201,
+          "attributesSize": 25404900,
+          "geometries": 380,
+          "indexAttributes": 326,
+          "indexAttributesSize": 4261356,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 195,
+          "programsSize": 2350439,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 138,
+          "texturesSize": 402383571,
+          "uniformBuffers": 650,
+          "uniformBuffersSize": 816176,
+          "total": 435216442,
+          "renderObjects": 501,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 96164140,
+          "totalSize": 156372992,
+          "embedderHeapUsedSize": 7138448,
+          "backingStorageSize": 318570747
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-29-farm.json",
+    "scene": "farm",
+    "fromScene": "room:cho_troi",
+    "visit": 2,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 4.068427387087507,
+    "benchmarkCpuLoad": 11.40546909509936,
+    "cpuLoad": 15.473896482186866,
+    "total": 9880.699999988079,
+    "gpuFinishMs": 37.5,
+    "maxDuring": 570,
+    "maxAfter": 0,
+    "longestFrame": 156.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 48,
+    "materialsBuilt": 24,
+    "tasks": [
+      {
+        "startTime": 339433.39999997616,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 339811.39999997616,
+        "duration": 129,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 340228.89999997616,
+        "duration": 459,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 340690.8000000119,
+        "duration": 558,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 341367.8000000119,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 341474.3000000119,
+        "duration": 123,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 341599.10000002384,
+        "duration": 104,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 341704.1999999881,
+        "duration": 456,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 342162.10000002384,
+        "duration": 515,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 342679.10000002384,
+        "duration": 570,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 343250.3000000119,
+        "duration": 460,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 343712.3000000119,
+        "duration": 491,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 344288.3000000119,
+        "duration": 516,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 344805.6999999881,
+        "duration": 464,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 345271.1999999881,
+        "duration": 479,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 345751.5,
+        "duration": 441,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 346195.10000002384,
+        "duration": 410,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 346636.1999999881,
+        "duration": 416,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 347053.5,
+        "duration": 522,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 347576.89999997616,
+        "duration": 554,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 348133.3000000119,
+        "duration": 301,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 348436.5,
+        "duration": 111,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 348548.6999999881,
+        "duration": 145,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 348694.6999999881,
+        "duration": 110,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 348985.3000000119,
+        "gpu": {
+          "attributes": 1369,
+          "attributesSize": 52862804,
+          "geometries": 501,
+          "indexAttributes": 326,
+          "indexAttributesSize": 4619112,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 227,
+          "programsSize": 3197013,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 8,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 156,
+          "texturesSize": 427165735,
+          "uniformBuffers": 854,
+          "uniformBuffersSize": 847632,
+          "total": 488692296,
+          "renderObjects": 692,
+          "detachedInstances": 15
+        },
+        "heap": {
+          "usedSize": 78763384,
+          "totalSize": 171839488,
+          "embedderHeapUsedSize": 6063472,
+          "backingStorageSize": 363472086
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-3-bai_sat_hach_a1.json",
+    "scene": "bai_sat_hach_a1",
+    "fromScene": "room:bai_sat_hach_b",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 1.2555196652977134,
+    "benchmarkCpuLoad": 6.839784350822139,
+    "cpuLoad": 8.095304016119853,
+    "total": 2318.600000023842,
+    "gpuFinishMs": 33.10000002384186,
+    "maxDuring": 193,
+    "maxAfter": 0,
+    "longestFrame": 31.900000000001455,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 19,
+    "materialsBuilt": 19,
+    "tasks": [
+      {
+        "startTime": 47010.30000001192,
+        "duration": 134,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 47222.30000001192,
+        "duration": 193,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 47416.89999997616,
+        "duration": 138,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 47556.80000001192,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 47663.39999997616,
+        "duration": 104,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 47767.60000002384,
+        "duration": 104,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 47974.30000001192,
+        "duration": 102,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 48077.5,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 48388.80000001192,
+        "duration": 107,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_a1",
+        "at": 48981.5,
+        "gpu": {
+          "attributes": 343,
+          "attributesSize": 12392748,
+          "geometries": 102,
+          "indexAttributes": 68,
+          "indexAttributesSize": 2055702,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 72,
+          "programsSize": 503328,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 47,
+          "texturesSize": 129866138,
+          "uniformBuffers": 121,
+          "uniformBuffersSize": 234496,
+          "total": 145052412,
+          "renderObjects": 73,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 56699588,
+          "totalSize": 86376448,
+          "embedderHeapUsedSize": 3624248,
+          "backingStorageSize": 256929828
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-4-bai_sat_hach_b_v2.json",
+    "scene": "bai_sat_hach_b_v2",
+    "fromScene": "room:bai_sat_hach_a1",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.401946767090065,
+    "benchmarkCpuLoad": 8.48611944426714,
+    "cpuLoad": 10.888066211357206,
+    "total": 4766.600000023842,
+    "gpuFinishMs": 33.90000003576279,
+    "maxDuring": 236,
+    "maxAfter": 0,
+    "longestFrame": 31.700000000004366,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 39,
+    "materialsBuilt": 39,
+    "tasks": [
+      {
+        "startTime": 52729.10000002384,
+        "duration": 179,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53004.39999997616,
+        "duration": 191,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53197.10000002384,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53325.10000002384,
+        "duration": 236,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53563.60000002384,
+        "duration": 142,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53706.5,
+        "duration": 121,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53829.30000001192,
+        "duration": 118,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 53947.80000001192,
+        "duration": 121,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54069.39999997616,
+        "duration": 124,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54194.80000001192,
+        "duration": 118,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54313.39999997616,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54441.89999997616,
+        "duration": 117,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54559.5,
+        "duration": 133,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54692.80000001192,
+        "duration": 109,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54802.5,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 54914.80000001192,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 55028,
+        "duration": 123,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 55152.39999997616,
+        "duration": 114,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 55267.10000002384,
+        "duration": 118,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 55386.30000001192,
+        "duration": 116,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 55587.80000001192,
+        "duration": 110,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 55698.5,
+        "duration": 110,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 55835.60000002384,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 55949,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56064.10000002384,
+        "duration": 108,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56173.5,
+        "duration": 110,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56310.69999998808,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56463.39999997616,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56611.5,
+        "duration": 126,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56738.30000001192,
+        "duration": 110,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 56848.69999998808,
+        "duration": 108,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_b_v2",
+        "at": 57138.5,
+        "gpu": {
+          "attributes": 397,
+          "attributesSize": 12480544,
+          "geometries": 122,
+          "indexAttributes": 88,
+          "indexAttributesSize": 2067360,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 81,
+          "programsSize": 550443,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 52,
+          "texturesSize": 142707984,
+          "uniformBuffers": 157,
+          "uniformBuffersSize": 347424,
+          "total": 158153755,
+          "renderObjects": 98,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 87855924,
+          "totalSize": 125173760,
+          "embedderHeapUsedSize": 5071400,
+          "backingStorageSize": 260632787
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-5-hang_hanh.json",
+    "scene": "hang_hanh",
+    "fromScene": "room:bai_sat_hach_b_v2",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.5367127921434065,
+    "benchmarkCpuLoad": 11.094548502222375,
+    "cpuLoad": 13.631261294365782,
+    "total": 13520.899999976158,
+    "gpuFinishMs": 35.90000003576279,
+    "maxDuring": 327,
+    "maxAfter": 0,
+    "longestFrame": 62,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 98,
+    "materialsBuilt": 66,
+    "tasks": [
+      {
+        "startTime": 61729.5,
+        "duration": 203,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 61933.39999997616,
+        "duration": 176,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 62114.30000001192,
+        "duration": 160,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 62277,
+        "duration": 158,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 62436.60000002384,
+        "duration": 162,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 62600.39999997616,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 63833.89999997616,
+        "duration": 175,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 64010,
+        "duration": 192,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 64202.80000001192,
+        "duration": 181,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 64384.69999998808,
+        "duration": 154,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 64637.19999998808,
+        "duration": 151,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 64788.69999998808,
+        "duration": 154,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 64979.10000002384,
+        "duration": 154,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 65166.30000001192,
+        "duration": 197,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 65364.39999997616,
+        "duration": 244,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 65610.10000002384,
+        "duration": 161,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 65771.89999997616,
+        "duration": 193,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 65966.30000001192,
+        "duration": 191,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 66159.10000002384,
+        "duration": 165,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 66325.10000002384,
+        "duration": 189,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 66541.80000001192,
+        "duration": 275,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 66818.39999997616,
+        "duration": 251,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 67070.5,
+        "duration": 175,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 67246.80000001192,
+        "duration": 158,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 67406.69999998808,
+        "duration": 173,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 67581.39999997616,
+        "duration": 162,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 67743.80000001192,
+        "duration": 157,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 67904,
+        "duration": 183,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 68088.10000002384,
+        "duration": 168,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 68257.60000002384,
+        "duration": 169,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 68427.5,
+        "duration": 163,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 68592.19999998808,
+        "duration": 176,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 68768.80000001192,
+        "duration": 168,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 68938.10000002384,
+        "duration": 189,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 69129.5,
+        "duration": 173,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 69304.30000001192,
+        "duration": 183,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 69489.10000002384,
+        "duration": 181,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 69671.10000002384,
+        "duration": 165,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 69836.89999997616,
+        "duration": 162,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 70001.5,
+        "duration": 172,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 70175.19999998808,
+        "duration": 171,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 70347.80000001192,
+        "duration": 168,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 70516.19999998808,
+        "duration": 173,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 70689.80000001192,
+        "duration": 187,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 70877.5,
+        "duration": 174,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 71053,
+        "duration": 172,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 71226.39999997616,
+        "duration": 164,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 71391.10000002384,
+        "duration": 163,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 71555.39999997616,
+        "duration": 169,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 71725.30000001192,
+        "duration": 168,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 71894.10000002384,
+        "duration": 166,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 72093.39999997616,
+        "duration": 276,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 72370.30000001192,
+        "duration": 284,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 72655,
+        "duration": 327,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 72983.30000001192,
+        "duration": 274,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 73258.19999998808,
+        "duration": 156,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 73416.30000001192,
+        "duration": 261,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 73678.5,
+        "duration": 233,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 73913.19999998808,
+        "duration": 168,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:hang_hanh",
+        "at": 74301.19999998808,
+        "gpu": {
+          "attributes": 498,
+          "attributesSize": 21012668,
+          "geometries": 148,
+          "indexAttributes": 95,
+          "indexAttributesSize": 2116848,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 187,
+          "programsSize": 1575333,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 4,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 62,
+          "texturesSize": 176921235,
+          "uniformBuffers": 340,
+          "uniformBuffersSize": 420496,
+          "total": 202046580,
+          "renderObjects": 191,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 121482196,
+          "totalSize": 175243264,
+          "embedderHeapUsedSize": 5691216,
+          "backingStorageSize": 271739054
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-6-showroom_oto.json",
+    "scene": "showroom_oto",
+    "fromScene": "room:hang_hanh",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 4.51445282021189,
+    "benchmarkCpuLoad": 15.716142303500845,
+    "cpuLoad": 20.230595123712735,
+    "total": 9791.899999976158,
+    "gpuFinishMs": 52.5,
+    "maxDuring": 799,
+    "maxAfter": 0,
+    "longestFrame": 62.89999999999418,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 47,
+    "materialsBuilt": 43,
+    "tasks": [
+      {
+        "startTime": 77949.69999998808,
+        "duration": 183,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 79604.39999997616,
+        "duration": 658,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 80792,
+        "duration": 415,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 81208.60000002384,
+        "duration": 122,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 81372.10000002384,
+        "duration": 385,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 81757.69999998808,
+        "duration": 131,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 81890.30000001192,
+        "duration": 352,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 82244,
+        "duration": 435,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 82680.89999997616,
+        "duration": 402,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 83110.10000002384,
+        "duration": 491,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 83712.80000001192,
+        "duration": 465,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 84179.30000001192,
+        "duration": 457,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 84638.5,
+        "duration": 447,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 85086.10000002384,
+        "duration": 446,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 85533.69999998808,
+        "duration": 482,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 86016.89999997616,
+        "duration": 458,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 86561.10000002384,
+        "duration": 799,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:showroom_oto",
+        "at": 87608,
+        "gpu": {
+          "attributes": 886,
+          "attributesSize": 17613568,
+          "geometries": 314,
+          "indexAttributes": 262,
+          "indexAttributesSize": 2955912,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 142,
+          "programsSize": 2051898,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 105,
+          "texturesSize": 265330133,
+          "uniformBuffers": 388,
+          "uniformBuffersSize": 417968,
+          "total": 288369479,
+          "renderObjects": 315,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 162807040,
+          "totalSize": 213127168,
+          "embedderHeapUsedSize": 7958256,
+          "backingStorageSize": 299779065
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-7-khu_tro_choi@1.json",
+    "scene": "khu_tro_choi@1",
+    "fromScene": "room:showroom_oto",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 1.7739034306742498,
+    "benchmarkCpuLoad": 7.431937025166202,
+    "cpuLoad": 9.205840455840452,
+    "total": 2487.600000023842,
+    "gpuFinishMs": 38,
+    "maxDuring": 253,
+    "maxAfter": 0,
+    "longestFrame": 32.09999999999127,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 12,
+    "materialsBuilt": 12,
+    "tasks": [
+      {
+        "startTime": 91377.39999997616,
+        "duration": 107,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 92010.60000002384,
+        "duration": 214,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 92226.60000002384,
+        "duration": 249,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 92475.89999997616,
+        "duration": 188,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 92666,
+        "duration": 179,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 92845.69999998808,
+        "duration": 186,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 93053.5,
+        "duration": 253,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 93307.89999997616,
+        "duration": 186,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@1",
+        "at": 93732.30000001192,
+        "gpu": {
+          "attributes": 785,
+          "attributesSize": 19486628,
+          "geometries": 257,
+          "indexAttributes": 204,
+          "indexAttributesSize": 3237318,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 112,
+          "programsSize": 1081384,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 98,
+          "texturesSize": 266375830,
+          "uniformBuffers": 310,
+          "uniformBuffersSize": 382272,
+          "total": 290563432,
+          "renderObjects": 240,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 100722548,
+          "totalSize": 217972736,
+          "embedderHeapUsedSize": 11267264,
+          "backingStorageSize": 293867293
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-8-khu_tro_choi@2.json",
+    "scene": "khu_tro_choi@2",
+    "fromScene": "room:khu_tro_choi@1",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 2.312953633526539,
+    "benchmarkCpuLoad": 4.1315403477485395,
+    "cpuLoad": 6.4444939812750786,
+    "total": 643.1000000238419,
+    "gpuFinishMs": 33.299999952316284,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 31.80000000000291,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@2",
+        "at": 97954.30000001192,
+        "gpu": {
+          "attributes": 806,
+          "attributesSize": 20688212,
+          "geometries": 266,
+          "indexAttributes": 213,
+          "indexAttributesSize": 3348810,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 112,
+          "programsSize": 1081384,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 101,
+          "texturesSize": 270569086,
+          "uniformBuffers": 319,
+          "uniformBuffersSize": 384000,
+          "total": 296071492,
+          "renderObjects": 249,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 74785000,
+          "totalSize": 150601728,
+          "embedderHeapUsedSize": 5321576,
+          "backingStorageSize": 293416413
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-webgl-all-scenes",
+    "file": "cac-canh-1-9-khu_tro_choi@3.json",
+    "scene": "khu_tro_choi@3",
+    "fromScene": "room:khu_tro_choi@2",
+    "visit": 1,
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 11.042689523175497,
+    "backgroundCpuDuringRun": 1.6611850880564107,
+    "benchmarkCpuLoad": 3.53403115321142,
+    "cpuLoad": 5.195216241267831,
+    "total": 659.0999999642372,
+    "gpuFinishMs": 40.89999997615814,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 32.80000000000291,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@3",
+        "at": 102079.39999997616,
+        "gpu": {
+          "attributes": 827,
+          "attributesSize": 21674924,
+          "geometries": 275,
+          "indexAttributes": 222,
+          "indexAttributesSize": 3441012,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 112,
+          "programsSize": 1081384,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 104,
+          "texturesSize": 274762342,
+          "uniformBuffers": 328,
+          "uniformBuffersSize": 385728,
+          "total": 301345390,
+          "renderObjects": 258,
+          "detachedInstances": 5
+        },
+        "heap": {
+          "usedSize": 64036004,
+          "totalSize": 150601728,
+          "embedderHeapUsedSize": 5838856,
+          "backingStorageSize": 295276497
+        }
+      }
+    ],
+    "geometry": []
+  }
+]

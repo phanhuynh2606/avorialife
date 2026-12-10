@@ -2,6 +2,7 @@
 // Bậc 1/2/3 (game-config CHICKEN.tiers, sức chứa 4/6/8): sân rộng dần 5×4 → 6×4,6 → 7×5,2 m, mỗi bậc thêm 1 ngăn ổ đẻ,
 // bậc 3 có thêm máng ăn và sào đậu thứ hai. Gộp hình theo vật liệu → 6 lần vẽ; gà là mô hình riêng.
 import { useMemo } from "react";
+import { useDispose } from "./hooks/use-dispose";
 import * as THREE from "three/webgpu";
 import { E, makeKit, slopeFrame, v } from "./kit";
 
@@ -234,6 +235,7 @@ export function ChickenCoop(props: {
 }) {
   const tier = props.tier ?? 1;
   const geos = useMemo(() => build(tier), [tier]);
+  useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   const [W] = coopHalfSize(tier);
   const r = Math.min(1, Math.max(0, props.feedRatio ?? 0));
   return (

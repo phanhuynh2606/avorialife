@@ -12,6 +12,7 @@ import { buildDistrictSurfacePixels } from "./hanoi/district-surfaces";
 import { buildNhaOngWeatherPixels } from "./hanoi/nha-ong-weather";
 import { buildCityDetailPlan } from "./hanoi/city-detail-plan";
 import type { HanoiMap } from "@avoria/game-config";
+import { buildHangHanhData, hangHanhBuffers, type HangHanhData } from "./hanoi/hang-hanh/scene-data";
 
 type SurfaceRequest = { kind: "surfaces"; textures: HanoiSurfaceKind[] };
 type SidewalkRequest = { kind: "details"; map?: HanoiMap };
@@ -20,11 +21,16 @@ export type HanoiSurfaceResponse = { texture: HanoiSurfaceKind; pixels: ReturnTy
 export type CityExtraSurfaceResponse = { district: ReturnType<typeof buildDistrictSurfacePixels>; weather: Uint8Array };
 
 const worker = self as unknown as {
-  onmessage: (event: MessageEvent<HanoiGeometryRequest | FarmGeometryRequest | SurfaceRequest | SidewalkRequest>) => void;
-  postMessage: (data: HanoiGeometryResponse | FarmGeometryResponse | HanoiSurfaceResponse | CityExtraSurfaceResponse | SidewalkResponse, transfer: Transferable[]) => void;
+  onmessage: (event: MessageEvent<HanoiGeometryRequest | FarmGeometryRequest | SurfaceRequest | SidewalkRequest | { kind: "hang-hanh" }>) => void;
+  postMessage: (data: HanoiGeometryResponse | FarmGeometryResponse | HanoiSurfaceResponse | CityExtraSurfaceResponse | SidewalkResponse | { hangHanh: HangHanhData }, transfer: Transferable[]) => void;
 };
 
 worker.onmessage = ({ data }) => {
+  if (data.kind === "hang-hanh") {
+    const hangHanh = buildHangHanhData();
+    worker.postMessage({ hangHanh }, hangHanhBuffers(hangHanh));
+    return;
+  }
   if (data.kind === "details") {
     worker.postMessage({ details: buildCityDetailPlan(data.map) }, []);
     return;

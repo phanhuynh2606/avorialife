@@ -1,0 +1,1366 @@
+[
+  {
+    "build": "avoria-drained-gate-0",
+    "file": "vuon-2-1-0-farm.json",
+    "scene": "farm",
+    "fromScene": "city",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 7.070368195923848,
+    "backgroundCpuDuringRun": 7.989946055753769,
+    "benchmarkCpuLoad": 12.856261629594226,
+    "cpuLoad": 20.846207685347995,
+    "total": 3961.199999988079,
+    "gpuFinishMs": 1309.7999999523163,
+    "maxDuring": 154,
+    "maxAfter": 0,
+    "longestFrame": 156.20000000000073,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 50,
+    "materialsBuilt": 25,
+    "tasks": [
+      {
+        "startTime": 24585,
+        "duration": 116,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 24872.099999964237,
+        "duration": 154,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 27810.5,
+        "gpu": {
+          "attributes": 453,
+          "attributesSize": 41333288,
+          "geometries": 198,
+          "indexAttributes": 52,
+          "indexAttributesSize": 2564508,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 55,
+          "programsSize": 822698,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 63,
+          "texturesSize": 118984434,
+          "uniformBuffers": 241,
+          "uniformBuffersSize": 59680,
+          "total": 163764608,
+          "renderObjects": 212,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 112042540,
+          "totalSize": 177602560,
+          "embedderHeapUsedSize": 8445064,
+          "backingStorageSize": 328951221
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-drained-gate-0",
+    "file": "vuon-2-1-1-city.json",
+    "scene": "city",
+    "fromScene": "farm",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 7.070368195923848,
+    "backgroundCpuDuringRun": 3.9073012418454383,
+    "benchmarkCpuLoad": 11.076868099719475,
+    "cpuLoad": 14.984169341564913,
+    "total": 9823.900000035763,
+    "gpuFinishMs": 2469.399999976158,
+    "maxDuring": 114,
+    "maxAfter": 0,
+    "longestFrame": 156.40000000000146,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 154,
+    "materialsBuilt": 107,
+    "tasks": [
+      {
+        "startTime": 34029.69999998808,
+        "duration": 103,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 35890.19999998808,
+        "duration": 114,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 27810.5,
+        "gpu": {
+          "attributes": 453,
+          "attributesSize": 41333288,
+          "geometries": 198,
+          "indexAttributes": 52,
+          "indexAttributesSize": 2564508,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 55,
+          "programsSize": 822698,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 63,
+          "texturesSize": 118984434,
+          "uniformBuffers": 241,
+          "uniformBuffersSize": 59680,
+          "total": 163764608,
+          "renderObjects": 212,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 112042540,
+          "totalSize": 177602560,
+          "embedderHeapUsedSize": 8445064,
+          "backingStorageSize": 328951221
+        }
+      },
+      {
+        "place": "city",
+        "at": 43685.30000001192,
+        "gpu": {
+          "attributes": 1079,
+          "attributesSize": 75237176,
+          "geometries": 312,
+          "indexAttributes": 79,
+          "indexAttributesSize": 2723412,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 197,
+          "programsSize": 1958284,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 107,
+          "texturesSize": 207375868,
+          "uniformBuffers": 510,
+          "uniformBuffersSize": 535440,
+          "total": 287830180,
+          "renderObjects": 327,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 136001564,
+          "totalSize": 195952640,
+          "embedderHeapUsedSize": 9207352,
+          "backingStorageSize": 336352361
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 34132.19999998808,
+        "duration": 1.300000011920929,
+        "detail": {
+          "buildMs": 4339.799999952316,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 35841.5,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.3999999761581421
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-drained-gate-0",
+    "file": "vuon-2-1-2-farm.json",
+    "scene": "farm",
+    "fromScene": "city",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 7.070368195923848,
+    "backgroundCpuDuringRun": 7.144916152611334,
+    "benchmarkCpuLoad": 8.963272723601449,
+    "cpuLoad": 16.108188876212783,
+    "total": 2617.100000023842,
+    "gpuFinishMs": 781.1000000238419,
+    "maxDuring": 106,
+    "maxAfter": 0,
+    "longestFrame": 187.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 48,
+    "materialsBuilt": 25,
+    "tasks": [
+      {
+        "startTime": 50434.69999998808,
+        "duration": 106,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 27810.5,
+        "gpu": {
+          "attributes": 453,
+          "attributesSize": 41333288,
+          "geometries": 198,
+          "indexAttributes": 52,
+          "indexAttributesSize": 2564508,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 55,
+          "programsSize": 822698,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 63,
+          "texturesSize": 118984434,
+          "uniformBuffers": 241,
+          "uniformBuffersSize": 59680,
+          "total": 163764608,
+          "renderObjects": 212,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 112042540,
+          "totalSize": 177602560,
+          "embedderHeapUsedSize": 8445064,
+          "backingStorageSize": 328951221
+        }
+      },
+      {
+        "place": "city",
+        "at": 43685.30000001192,
+        "gpu": {
+          "attributes": 1079,
+          "attributesSize": 75237176,
+          "geometries": 312,
+          "indexAttributes": 79,
+          "indexAttributesSize": 2723412,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 197,
+          "programsSize": 1958284,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 107,
+          "texturesSize": 207375868,
+          "uniformBuffers": 510,
+          "uniformBuffersSize": 535440,
+          "total": 287830180,
+          "renderObjects": 327,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 136001564,
+          "totalSize": 195952640,
+          "embedderHeapUsedSize": 9207352,
+          "backingStorageSize": 336352361
+        }
+      },
+      {
+        "place": "farm",
+        "at": 52434.80000001192,
+        "gpu": {
+          "attributes": 514,
+          "attributesSize": 47150456,
+          "geometries": 173,
+          "indexAttributes": 56,
+          "indexAttributesSize": 3301212,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 56,
+          "programsSize": 827838,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 77,
+          "texturesSize": 118984448,
+          "uniformBuffers": 241,
+          "uniformBuffersSize": 59680,
+          "total": 170323634,
+          "renderObjects": 212,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 82469328,
+          "totalSize": 220594176,
+          "embedderHeapUsedSize": 5896112,
+          "backingStorageSize": 313299521
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-drained-gate-1",
+    "file": "vuon-2-1-0-farm.json",
+    "scene": "farm",
+    "fromScene": "city",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 0.6400787789266338,
+    "backgroundCpuDuringRun": 6.409984550186003,
+    "benchmarkCpuLoad": 12.49748055826479,
+    "cpuLoad": 18.907465108450793,
+    "total": 3864.199999988079,
+    "gpuFinishMs": 1219,
+    "maxDuring": 162,
+    "maxAfter": 0,
+    "longestFrame": 187.59999999999854,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 49,
+    "materialsBuilt": 25,
+    "tasks": [
+      {
+        "startTime": 24360.19999998808,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 24721.899999976158,
+        "duration": 117,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 25064.399999976158,
+        "duration": 162,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 27905.399999976158,
+        "gpu": {
+          "attributes": 418,
+          "attributesSize": 44000076,
+          "geometries": 195,
+          "indexAttributes": 47,
+          "indexAttributesSize": 2705028,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 55,
+          "programsSize": 826832,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 71,
+          "texturesSize": 127217434,
+          "uniformBuffers": 242,
+          "uniformBuffersSize": 60032,
+          "total": 174809402,
+          "renderObjects": 213,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 135358312,
+          "totalSize": 181010432,
+          "embedderHeapUsedSize": 8446568,
+          "backingStorageSize": 330050947
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-drained-gate-1",
+    "file": "vuon-2-1-1-city.json",
+    "scene": "city",
+    "fromScene": "farm",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 0.6400787789266338,
+    "backgroundCpuDuringRun": 4.677969928060669,
+    "benchmarkCpuLoad": 11.447891507701609,
+    "cpuLoad": 16.12586143576228,
+    "total": 9960.199999988079,
+    "gpuFinishMs": 3562,
+    "maxDuring": 113,
+    "maxAfter": 0,
+    "longestFrame": 93.80000000000291,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 153,
+    "materialsBuilt": 90,
+    "tasks": [
+      {
+        "startTime": 36101.30000001192,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 27905.399999976158,
+        "gpu": {
+          "attributes": 418,
+          "attributesSize": 44000076,
+          "geometries": 195,
+          "indexAttributes": 47,
+          "indexAttributesSize": 2705028,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 55,
+          "programsSize": 826832,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 71,
+          "texturesSize": 127217434,
+          "uniformBuffers": 242,
+          "uniformBuffersSize": 60032,
+          "total": 174809402,
+          "renderObjects": 213,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 135358312,
+          "totalSize": 181010432,
+          "embedderHeapUsedSize": 8446568,
+          "backingStorageSize": 330050947
+        }
+      },
+      {
+        "place": "city",
+        "at": 43937.89999997616,
+        "gpu": {
+          "attributes": 917,
+          "attributesSize": 80444872,
+          "geometries": 273,
+          "indexAttributes": 60,
+          "indexAttributesSize": 2755008,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 199,
+          "programsSize": 2002981,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 105,
+          "texturesSize": 201303747,
+          "uniformBuffers": 482,
+          "uniformBuffersSize": 555392,
+          "total": 287062000,
+          "renderObjects": 286,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 81292108,
+          "totalSize": 186515456,
+          "embedderHeapUsedSize": 7198088,
+          "backingStorageSize": 336116591
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 34237.80000001192,
+        "duration": 1.2999999523162842,
+        "detail": {
+          "buildMs": 4318.399999976158,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 36058.80000001192,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.5999999642372131
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-drained-gate-1",
+    "file": "vuon-2-1-2-farm.json",
+    "scene": "farm",
+    "fromScene": "city",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 0.6400787789266338,
+    "backgroundCpuDuringRun": 9.17572859431672,
+    "benchmarkCpuLoad": 7.627401043868012,
+    "cpuLoad": 16.803129638184732,
+    "total": 2640.7999999523163,
+    "gpuFinishMs": 743.8000000119209,
+    "maxDuring": 121,
+    "maxAfter": 0,
+    "longestFrame": 124.79999999999563,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 48,
+    "materialsBuilt": 25,
+    "tasks": [
+      {
+        "startTime": 51061.80000001192,
+        "duration": 121,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 27905.399999976158,
+        "gpu": {
+          "attributes": 418,
+          "attributesSize": 44000076,
+          "geometries": 195,
+          "indexAttributes": 47,
+          "indexAttributesSize": 2705028,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 55,
+          "programsSize": 826832,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 71,
+          "texturesSize": 127217434,
+          "uniformBuffers": 242,
+          "uniformBuffersSize": 60032,
+          "total": 174809402,
+          "renderObjects": 213,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 135358312,
+          "totalSize": 181010432,
+          "embedderHeapUsedSize": 8446568,
+          "backingStorageSize": 330050947
+        }
+      },
+      {
+        "place": "city",
+        "at": 43937.89999997616,
+        "gpu": {
+          "attributes": 917,
+          "attributesSize": 80444872,
+          "geometries": 273,
+          "indexAttributes": 60,
+          "indexAttributesSize": 2755008,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 199,
+          "programsSize": 2002981,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 105,
+          "texturesSize": 201303747,
+          "uniformBuffers": 482,
+          "uniformBuffersSize": 555392,
+          "total": 287062000,
+          "renderObjects": 286,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 81292108,
+          "totalSize": 186515456,
+          "embedderHeapUsedSize": 7198088,
+          "backingStorageSize": 336116591
+        }
+      },
+      {
+        "place": "farm",
+        "at": 53032.09999996424,
+        "gpu": {
+          "attributes": 477,
+          "attributesSize": 46135380,
+          "geometries": 170,
+          "indexAttributes": 51,
+          "indexAttributesSize": 3032796,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 56,
+          "programsSize": 831972,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 79,
+          "texturesSize": 127217442,
+          "uniformBuffers": 242,
+          "uniformBuffersSize": 60032,
+          "total": 177277622,
+          "renderObjects": 213,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 118962096,
+          "totalSize": 191234048,
+          "embedderHeapUsedSize": 10477352,
+          "backingStorageSize": 350689591
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-drained-gate-2",
+    "file": "vuon-2-1-0-farm.json",
+    "scene": "farm",
+    "fromScene": "city",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 2.414272853752353,
+    "backgroundCpuDuringRun": 4.780870974348016,
+    "benchmarkCpuLoad": 12.122192839525958,
+    "cpuLoad": 16.903063813873974,
+    "total": 3468.5,
+    "gpuFinishMs": 1093.5999999642372,
+    "maxDuring": 173,
+    "maxAfter": 0,
+    "longestFrame": 187.39999999999782,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 44,
+    "materialsBuilt": 20,
+    "tasks": [
+      {
+        "startTime": 23708.30000001192,
+        "duration": 115,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 24132.80000001192,
+        "duration": 116,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 24383.30000001192,
+        "duration": 173,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 26881.80000001192,
+        "gpu": {
+          "attributes": 399,
+          "attributesSize": 45014892,
+          "geometries": 194,
+          "indexAttributes": 56,
+          "indexAttributesSize": 3699432,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 48,
+          "programsSize": 700682,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 68,
+          "texturesSize": 107802429,
+          "uniformBuffers": 232,
+          "uniformBuffersSize": 53360,
+          "total": 157270795,
+          "renderObjects": 208,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 75279040,
+          "totalSize": 176291840,
+          "embedderHeapUsedSize": 4424056,
+          "backingStorageSize": 305257575
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-drained-gate-2",
+    "file": "vuon-2-1-1-city.json",
+    "scene": "city",
+    "fromScene": "farm",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 2.414272853752353,
+    "backgroundCpuDuringRun": 5.810856035041457,
+    "benchmarkCpuLoad": 11.499801662681296,
+    "cpuLoad": 17.310657697722753,
+    "total": 9331.600000023842,
+    "gpuFinishMs": 3093.600000023842,
+    "maxDuring": 126,
+    "maxAfter": 0,
+    "longestFrame": 63,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 145,
+    "materialsBuilt": 91,
+    "tasks": [
+      {
+        "startTime": 33352.200000047684,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 35260,
+        "duration": 126,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 26881.80000001192,
+        "gpu": {
+          "attributes": 399,
+          "attributesSize": 45014892,
+          "geometries": 194,
+          "indexAttributes": 56,
+          "indexAttributesSize": 3699432,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 48,
+          "programsSize": 700682,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 68,
+          "texturesSize": 107802429,
+          "uniformBuffers": 232,
+          "uniformBuffersSize": 53360,
+          "total": 157270795,
+          "renderObjects": 208,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 75279040,
+          "totalSize": 176291840,
+          "embedderHeapUsedSize": 4424056,
+          "backingStorageSize": 305257575
+        }
+      },
+      {
+        "place": "city",
+        "at": 42538.200000047684,
+        "gpu": {
+          "attributes": 1346,
+          "attributesSize": 73610180,
+          "geometries": 472,
+          "indexAttributes": 252,
+          "indexAttributesSize": 3777312,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 183,
+          "programsSize": 1747536,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 103,
+          "texturesSize": 186475116,
+          "uniformBuffers": 640,
+          "uniformBuffersSize": 553536,
+          "total": 266163680,
+          "renderObjects": 472,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 165350476,
+          "totalSize": 222953472,
+          "embedderHeapUsedSize": 9724232,
+          "backingStorageSize": 345016174
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 33474.40000003576,
+        "duration": 2.899999976158142,
+        "detail": {
+          "buildMs": 4434.5,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 35237.5,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.40000003576278687
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-drained-gate-2",
+    "file": "vuon-2-1-2-farm.json",
+    "scene": "farm",
+    "fromScene": "city",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 2.414272853752353,
+    "backgroundCpuDuringRun": 4.720247567671714,
+    "benchmarkCpuLoad": 7.273779982660629,
+    "cpuLoad": 11.994027550332342,
+    "total": 2875.399999976158,
+    "gpuFinishMs": 875.0999999642372,
+    "maxDuring": 124,
+    "maxAfter": 0,
+    "longestFrame": 125.20000000000437,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 48,
+    "materialsBuilt": 25,
+    "tasks": [
+      {
+        "startTime": 49569.200000047684,
+        "duration": 124,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 26881.80000001192,
+        "gpu": {
+          "attributes": 399,
+          "attributesSize": 45014892,
+          "geometries": 194,
+          "indexAttributes": 56,
+          "indexAttributesSize": 3699432,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 48,
+          "programsSize": 700682,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 68,
+          "texturesSize": 107802429,
+          "uniformBuffers": 232,
+          "uniformBuffersSize": 53360,
+          "total": 157270795,
+          "renderObjects": 208,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 75279040,
+          "totalSize": 176291840,
+          "embedderHeapUsedSize": 4424056,
+          "backingStorageSize": 305257575
+        }
+      },
+      {
+        "place": "city",
+        "at": 42538.200000047684,
+        "gpu": {
+          "attributes": 1346,
+          "attributesSize": 73610180,
+          "geometries": 472,
+          "indexAttributes": 252,
+          "indexAttributesSize": 3777312,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 183,
+          "programsSize": 1747536,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 103,
+          "texturesSize": 186475116,
+          "uniformBuffers": 640,
+          "uniformBuffersSize": 553536,
+          "total": 266163680,
+          "renderObjects": 472,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 165350476,
+          "totalSize": 222953472,
+          "embedderHeapUsedSize": 9724232,
+          "backingStorageSize": 345016174
+        }
+      },
+      {
+        "place": "farm",
+        "at": 51788.5,
+        "gpu": {
+          "attributes": 457,
+          "attributesSize": 46947904,
+          "geometries": 171,
+          "indexAttributes": 62,
+          "indexAttributesSize": 3895848,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 54,
+          "programsSize": 773240,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 76,
+          "texturesSize": 107802437,
+          "uniformBuffers": 240,
+          "uniformBuffersSize": 58736,
+          "total": 159478165,
+          "renderObjects": 212,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 82171840,
+          "totalSize": 222167040,
+          "embedderHeapUsedSize": 6121568,
+          "backingStorageSize": 310807820
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-drained-gate-3",
+    "file": "vuon-2-1-0-farm.json",
+    "scene": "farm",
+    "fromScene": "city",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 1.8047579983593076,
+    "backgroundCpuDuringRun": 6.646526253697548,
+    "benchmarkCpuLoad": 12.339585700778112,
+    "cpuLoad": 18.98611195447566,
+    "total": 3968.5,
+    "gpuFinishMs": 1469.1000000238419,
+    "maxDuring": 171,
+    "maxAfter": 0,
+    "longestFrame": 187.70000000000073,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 48,
+    "materialsBuilt": 24,
+    "tasks": [
+      {
+        "startTime": 23827.099999964237,
+        "duration": 109,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 24178.599999964237,
+        "duration": 123,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 24560.099999964237,
+        "duration": 171,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 27497.80000001192,
+        "gpu": {
+          "attributes": 394,
+          "attributesSize": 40379548,
+          "geometries": 189,
+          "indexAttributes": 54,
+          "indexAttributesSize": 2929728,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 53,
+          "programsSize": 768100,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 68,
+          "texturesSize": 132808437,
+          "uniformBuffers": 240,
+          "uniformBuffersSize": 58736,
+          "total": 176944549,
+          "renderObjects": 212,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 75929464,
+          "totalSize": 194117632,
+          "embedderHeapUsedSize": 4500176,
+          "backingStorageSize": 303859649
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-drained-gate-3",
+    "file": "vuon-2-1-1-city.json",
+    "scene": "city",
+    "fromScene": "farm",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 1.8047579983593076,
+    "backgroundCpuDuringRun": 4.302379878121904,
+    "benchmarkCpuLoad": 10.903824824521829,
+    "cpuLoad": 15.206204702643733,
+    "total": 9089.800000011921,
+    "gpuFinishMs": 2798.699999988079,
+    "maxDuring": 114,
+    "maxAfter": 0,
+    "longestFrame": 125,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 131,
+    "materialsBuilt": 98,
+    "tasks": [
+      {
+        "startTime": 33755.59999996424,
+        "duration": 109,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 35688.09999996424,
+        "duration": 114,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 27497.80000001192,
+        "gpu": {
+          "attributes": 394,
+          "attributesSize": 40379548,
+          "geometries": 189,
+          "indexAttributes": 54,
+          "indexAttributesSize": 2929728,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 53,
+          "programsSize": 768100,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 68,
+          "texturesSize": 132808437,
+          "uniformBuffers": 240,
+          "uniformBuffersSize": 58736,
+          "total": 176944549,
+          "renderObjects": 212,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 75929464,
+          "totalSize": 194117632,
+          "embedderHeapUsedSize": 4500176,
+          "backingStorageSize": 303859649
+        }
+      },
+      {
+        "place": "city",
+        "at": 42716.30000001192,
+        "gpu": {
+          "attributes": 1149,
+          "attributesSize": 82217068,
+          "geometries": 349,
+          "indexAttributes": 102,
+          "indexAttributesSize": 3170832,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 165,
+          "programsSize": 1752590,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 123,
+          "texturesSize": 249941144,
+          "uniformBuffers": 496,
+          "uniformBuffersSize": 513440,
+          "total": 337595074,
+          "renderObjects": 355,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 157148272,
+          "totalSize": 218759168,
+          "embedderHeapUsedSize": 11576496,
+          "backingStorageSize": 345509539
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 33863.69999998808,
+        "duration": 1.5,
+        "detail": {
+          "buildMs": 4859.900000035763,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 35649.59999996424,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.5
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-drained-gate-3",
+    "file": "vuon-2-1-2-farm.json",
+    "scene": "farm",
+    "fromScene": "city",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 1.8047579983593076,
+    "backgroundCpuDuringRun": 5.642696515806039,
+    "benchmarkCpuLoad": 7.430096087851762,
+    "cpuLoad": 13.0727926036578,
+    "total": 2655.600000023842,
+    "gpuFinishMs": 999.7000000476837,
+    "maxDuring": 110,
+    "maxAfter": 0,
+    "longestFrame": 124.80000000000291,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 48,
+    "materialsBuilt": 25,
+    "tasks": [
+      {
+        "startTime": 49497.09999996424,
+        "duration": 110,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 27497.80000001192,
+        "gpu": {
+          "attributes": 394,
+          "attributesSize": 40379548,
+          "geometries": 189,
+          "indexAttributes": 54,
+          "indexAttributesSize": 2929728,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 53,
+          "programsSize": 768100,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 68,
+          "texturesSize": 132808437,
+          "uniformBuffers": 240,
+          "uniformBuffersSize": 58736,
+          "total": 176944549,
+          "renderObjects": 212,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 75929464,
+          "totalSize": 194117632,
+          "embedderHeapUsedSize": 4500176,
+          "backingStorageSize": 303859649
+        }
+      },
+      {
+        "place": "city",
+        "at": 42716.30000001192,
+        "gpu": {
+          "attributes": 1149,
+          "attributesSize": 82217068,
+          "geometries": 349,
+          "indexAttributes": 102,
+          "indexAttributesSize": 3170832,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 165,
+          "programsSize": 1752590,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 123,
+          "texturesSize": 249941144,
+          "uniformBuffers": 496,
+          "uniformBuffersSize": 513440,
+          "total": 337595074,
+          "renderObjects": 355,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 157148272,
+          "totalSize": 218759168,
+          "embedderHeapUsedSize": 11576496,
+          "backingStorageSize": 345509539
+        }
+      },
+      {
+        "place": "farm",
+        "at": 51528.5,
+        "gpu": {
+          "attributes": 436,
+          "attributesSize": 42915904,
+          "geometries": 162,
+          "indexAttributes": 56,
+          "indexAttributesSize": 3289500,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 54,
+          "programsSize": 773240,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 3,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 68,
+          "texturesSize": 132808437,
+          "uniformBuffers": 240,
+          "uniformBuffersSize": 58736,
+          "total": 179845817,
+          "renderObjects": 212,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 74131904,
+          "totalSize": 166854656,
+          "embedderHeapUsedSize": 5839616,
+          "backingStorageSize": 305809957
+        }
+      }
+    ],
+    "geometry": []
+  }
+]

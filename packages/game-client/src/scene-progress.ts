@@ -37,6 +37,7 @@ export function createPreparationProgress() {
       geometry = Math.max(geometry, Math.min(1, Math.max(0, update.geometry)));
     avatar ||= update.avatar ?? false;
     if (avatar) assets = 1;
-    return 12 + assets * 12 + geometry * 52 + (avatar ? 2 : 0);
+    // Leave 64–78% for async shader preparation instead of hiding it behind completed geometry.
+    return 12 + assets * 12 + geometry * 36 + (avatar ? 2 : 0);
   };
 }

@@ -3,6 +3,7 @@
 // Cấp 1 "Nhà nhỏ" 5 × 4 m, cao 4 m · Cấp 2 "Nhà mái hiên" 7,2 × 4,5 m, cao 4,5 m, hiên 4 cột gỗ kê bệ đá + đèn lồng đỏ
 // · Cấp 3 "Nhà rộng + bếp" 9,2 m: cấp 2 + chái bếp mở bên phải (lò gạch đang cháy, củi, chum, ống khói tỏa khói), sân gạch tàu.
 import { useMemo } from "react";
+import { useDispose } from "./hooks/use-dispose";
 import * as THREE from "three/webgpu";
 import { E, makeKit, slopeFrame, v } from "./kit";
 
@@ -221,6 +222,7 @@ const GLOW: Partial<Record<Part, number>> = { fire: 2.2, lantern: 0.6 };
 export function House(props: { position?: [number, number, number]; rotationY?: number; level?: HouseLevel }) {
   const level = props.level ?? 1;
   const geos = useMemo(() => build(level), [level]);
+  useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   return (
     <group position={props.position ?? [-7, 0, -5]} rotation-y={props.rotationY ?? 0}>
       {geos.map(([p, g]) => (

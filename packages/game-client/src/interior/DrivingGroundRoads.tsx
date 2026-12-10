@@ -147,7 +147,8 @@ export function DrivingGroundRoads({
             lobby
               ? "#b8ac90"
               : yard === "A1" && revised
-                ? "#c5c2b3"
+                // Bê tông xám trung tính: nền kem cũ chiếm cả khung hình nên bị lóa
+                ? "#979b97"
                 : maps
                   ? "#d2d4d2"
                   : "#666a6c"

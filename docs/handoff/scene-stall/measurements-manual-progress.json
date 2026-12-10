@@ -1,0 +1,1318 @@
+{
+  "date": "2026-12-10T21:04:31.547Z",
+  "scenario": "External Chrome WebGL2, cold city load after one trusted gate-button click; readiness predicate did not certify the initial room, so this is not a yard-to-city timing sample.",
+  "observed": [
+    {
+      "loading": "Đang tải nhân vật…Đang vào vườn… · 12%Mở Bản đồ để tìm cửa tiệm và nhà hàng xóm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (21/22 tệp)…Đang vào vườn… · 23%Mở Bản đồ để tìm cửa tiệm và nhà hàng xóm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (24/30 tệp)…Đang vào vườn… · 24%Mở Bản đồ để tìm cửa tiệm và nhà hàng xóm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (26/32 tệp)…Đang vào vườn… · 24%Tương truyền vua Lê Lợi trả gươm cho Rùa Vàng ở hồ này, từ đó hồ có tên Hoàn Kiếm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (29/32 tệp)…Đang vào vườn… · 24%Tương truyền vua Lê Lợi trả gươm cho Rùa Vàng ở hồ này, từ đó hồ có tên Hoàn Kiếm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (33/35 tệp)…Đang vào vườn… · 26%Tương truyền vua Lê Lợi trả gươm cho Rùa Vàng ở hồ này, từ đó hồ có tên Hoàn Kiếm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị nhân vật…Đang vào vườn… · 26%Tương truyền vua Lê Lợi trả gươm cho Rùa Vàng ở hồ này, từ đó hồ có tên Hoàn Kiếm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (37/41 tệp)…Đang vào vườn… · 26%Tương truyền vua Lê Lợi trả gươm cho Rùa Vàng ở hồ này, từ đó hồ có tên Hoàn Kiếm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (39/41 tệp)…Đang vào vườn… · 26%Tương truyền vua Lê Lợi trả gươm cho Rùa Vàng ở hồ này, từ đó hồ có tên Hoàn Kiếm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (44/76 tệp)…Đang vào vườn… · 26%Tương truyền vua Lê Lợi trả gươm cho Rùa Vàng ở hồ này, từ đó hồ có tên Hoàn Kiếm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (51/81 tệp)…Đang vào vườn… · 26%Tương truyền vua Lê Lợi trả gươm cho Rùa Vàng ở hồ này, từ đó hồ có tên Hoàn Kiếm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (80/92 tệp)…Đang vào vườn… · 26%Tháp Rùa nằm trên gò đất giữa hồ, nơi rùa hay lên phơi nắng.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (87/92 tệp)…Đang vào vườn… · 26%Tháp Rùa nằm trên gò đất giữa hồ, nơi rùa hay lên phơi nắng.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (91/94 tệp)…Đang vào vườn… · 26%Tháp Rùa nằm trên gò đất giữa hồ, nơi rùa hay lên phơi nắng.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (93/96 tệp)…Đang vào vườn… · 26%Tháp Rùa nằm trên gò đất giữa hồ, nơi rùa hay lên phơi nắng.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang tải tài nguyên (98/100 tệp)…Đang vào vườn… · 26%Tháp Rùa nằm trên gò đất giữa hồ, nơi rùa hay lên phơi nắng.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị nhân vật…Đang vào vườn… · 26%Tháp Rùa nằm trên gò đất giữa hồ, nơi rùa hay lên phơi nắng.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị nhân vật…Đang vào vườn… · 26%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 26%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 28%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 30%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 33%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 38%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 39%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 40%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 41%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 42%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 43%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 48%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 56%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang dựng phố…Đang vào vườn… · 62%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa…Đang vào vườn… · 64%Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa…Đang vào vườn… · 64%Thân Tháp Bút khắc ba chữ \"Tả Thanh Thiên\", nghĩa là viết lên trời xanh.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 64%Thân Tháp Bút khắc ba chữ \"Tả Thanh Thiên\", nghĩa là viết lên trời xanh.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 66%Thân Tháp Bút khắc ba chữ \"Tả Thanh Thiên\", nghĩa là viết lên trời xanh.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 67%Thân Tháp Bút khắc ba chữ \"Tả Thanh Thiên\", nghĩa là viết lên trời xanh.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 67%Tháp Hòa Phong bên hồ là phần còn lại của chùa Báo Ân xưa.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 68%Tháp Hòa Phong bên hồ là phần còn lại của chùa Báo Ân xưa.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 70%Tháp Hòa Phong bên hồ là phần còn lại của chùa Báo Ân xưa.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 70%Nhà thờ Lớn đứng trên nền đất cũ của chùa Báo Thiên, ngôi chùa có từ thời Lý.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 71%Nhà thờ Lớn đứng trên nền đất cũ của chùa Báo Thiên, ngôi chùa có từ thời Lý.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 72%Nhà thờ Lớn đứng trên nền đất cũ của chùa Báo Thiên, ngôi chùa có từ thời Lý.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 72%Quảng trường Đông Kinh Nghĩa Thục mang tên ngôi trường năm 1907, nơi dạy chữ Quốc ngữ miễn phí.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 73%Quảng trường Đông Kinh Nghĩa Thục mang tên ngôi trường năm 1907, nơi dạy chữ Quốc ngữ miễn phí.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 73%Tên phố Tràng Tiền được cho là bắt nguồn từ một xưởng đúc tiền ngày xưa.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 74%Tên phố Tràng Tiền được cho là bắt nguồn từ một xưởng đúc tiền ngày xưa.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 74%Ở phố Hoa Sữa, ông Hai trồng được gì cũng chia cho hàng xóm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 75%Ở phố Hoa Sữa, ông Hai trồng được gì cũng chia cho hàng xóm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 76%Ở phố Hoa Sữa, ông Hai trồng được gì cũng chia cho hàng xóm.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 76%Bà Tư vẫn nhớ mùi bánh mì ông Hai nướng trong bếp củi sau nhà.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 77%Bà Tư vẫn nhớ mùi bánh mì ông Hai nướng trong bếp củi sau nhà.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị đồ họa WebGL…Đang vào vườn… · 78%Bà Tư vẫn nhớ mùi bánh mì ông Hai nướng trong bếp củi sau nhà.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị cảnh…Đang vào vườn… · 78%Bà Tư vẫn nhớ mùi bánh mì ông Hai nướng trong bếp củi sau nhà.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị cảnh…Đang vào vườn… · 79%Bà Tư vẫn nhớ mùi bánh mì ông Hai nướng trong bếp củi sau nhà.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị cảnh…Đang vào vườn… · 79%Ông Năm và ông Hai từng ngồi câu ở Bến Sen đến tối.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị cảnh…Đang vào vườn… · 80%Ông Năm và ông Hai từng ngồi câu ở Bến Sen đến tối.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang chuẩn bị cảnh…Đang vào vườn… · 81%Ông Năm và ông Hai từng ngồi câu ở Bến Sen đến tối.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang kiểm tra khung hình…Đang vào vườn… · 94%Ông Năm và ông Hai từng ngồi câu ở Bến Sen đến tối.",
+      "scene": "city"
+    },
+    {
+      "loading": "Đang hoàn tất đồ họa…Đang vào vườn… · 98%Ông Năm và ông Hai từng ngồi câu ở Bến Sen đến tối.",
+      "scene": "city"
+    },
+    {
+      "loading": null,
+      "scene": "city"
+    }
+  ],
+  "events": [
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải nhân vật…",
+      "progress": 12,
+      "at": 1249.0999999642372
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (21/22 tệp)…",
+      "progress": 23,
+      "at": 1924.300000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (22/24 tệp)…",
+      "progress": 23,
+      "at": 2410.199999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (23/24 tệp)…",
+      "progress": 24,
+      "at": 2771.599999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (24/30 tệp)…",
+      "progress": 24,
+      "at": 2774.899999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (25/32 tệp)…",
+      "progress": 24,
+      "at": 6877.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (26/32 tệp)…",
+      "progress": 24,
+      "at": 7031.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (27/32 tệp)…",
+      "progress": 24,
+      "at": 7181.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (28/32 tệp)…",
+      "progress": 24,
+      "at": 7188.599999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (29/32 tệp)…",
+      "progress": 24,
+      "at": 7192.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 26,
+      "at": 7601.300000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (30/35 tệp)…",
+      "progress": 26,
+      "at": 7660.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (31/35 tệp)…",
+      "progress": 26,
+      "at": 7700.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (32/35 tệp)…",
+      "progress": 26,
+      "at": 7710.300000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (33/35 tệp)…",
+      "progress": 26,
+      "at": 7716.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (34/35 tệp)…",
+      "progress": 26,
+      "at": 7759.300000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị nhân vật…",
+      "progress": 26,
+      "at": 7771.599999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (35/36 tệp)…",
+      "progress": 26,
+      "at": 10353.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (36/41 tệp)…",
+      "progress": 26,
+      "at": 10402.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (37/41 tệp)…",
+      "progress": 26,
+      "at": 10407.199999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (38/41 tệp)…",
+      "progress": 26,
+      "at": 10726.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (39/41 tệp)…",
+      "progress": 26,
+      "at": 10894.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (40/45 tệp)…",
+      "progress": 26,
+      "at": 11062.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (41/75 tệp)…",
+      "progress": 26,
+      "at": 11094.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (42/75 tệp)…",
+      "progress": 26,
+      "at": 11096.300000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (43/76 tệp)…",
+      "progress": 26,
+      "at": 11144.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (44/76 tệp)…",
+      "progress": 26,
+      "at": 11145.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (45/76 tệp)…",
+      "progress": 26,
+      "at": 11215.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (46/76 tệp)…",
+      "progress": 26,
+      "at": 11289.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (47/76 tệp)…",
+      "progress": 26,
+      "at": 11296.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (48/76 tệp)…",
+      "progress": 26,
+      "at": 11296.899999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (49/76 tệp)…",
+      "progress": 26,
+      "at": 11309.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (50/81 tệp)…",
+      "progress": 26,
+      "at": 11315.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (51/81 tệp)…",
+      "progress": 26,
+      "at": 11343.899999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (52/84 tệp)…",
+      "progress": 26,
+      "at": 11352.899999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (53/84 tệp)…",
+      "progress": 26,
+      "at": 11356.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (54/84 tệp)…",
+      "progress": 26,
+      "at": 11357
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (55/84 tệp)…",
+      "progress": 26,
+      "at": 11358
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (56/84 tệp)…",
+      "progress": 26,
+      "at": 11358.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (57/84 tệp)…",
+      "progress": 26,
+      "at": 11361.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (58/84 tệp)…",
+      "progress": 26,
+      "at": 11362.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (59/86 tệp)…",
+      "progress": 26,
+      "at": 11366.199999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (60/86 tệp)…",
+      "progress": 26,
+      "at": 11521.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (61/88 tệp)…",
+      "progress": 26,
+      "at": 11533.199999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (62/88 tệp)…",
+      "progress": 26,
+      "at": 11533.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (63/88 tệp)…",
+      "progress": 26,
+      "at": 11535.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (64/88 tệp)…",
+      "progress": 26,
+      "at": 11536.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (65/88 tệp)…",
+      "progress": 26,
+      "at": 11539.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (66/88 tệp)…",
+      "progress": 26,
+      "at": 11543.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (67/88 tệp)…",
+      "progress": 26,
+      "at": 11546.599999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (68/88 tệp)…",
+      "progress": 26,
+      "at": 11548.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (69/88 tệp)…",
+      "progress": 26,
+      "at": 11550.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (70/88 tệp)…",
+      "progress": 26,
+      "at": 11550.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (71/88 tệp)…",
+      "progress": 26,
+      "at": 11553.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (72/88 tệp)…",
+      "progress": 26,
+      "at": 11554.199999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (73/88 tệp)…",
+      "progress": 26,
+      "at": 11555.199999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (74/88 tệp)…",
+      "progress": 26,
+      "at": 11555.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (75/90 tệp)…",
+      "progress": 26,
+      "at": 11593
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (76/90 tệp)…",
+      "progress": 26,
+      "at": 11593.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (77/90 tệp)…",
+      "progress": 26,
+      "at": 11593.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (78/92 tệp)…",
+      "progress": 26,
+      "at": 11598.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (79/92 tệp)…",
+      "progress": 26,
+      "at": 11599.199999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (80/92 tệp)…",
+      "progress": 26,
+      "at": 11599.599999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (81/92 tệp)…",
+      "progress": 26,
+      "at": 11612.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (82/92 tệp)…",
+      "progress": 26,
+      "at": 11635
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (83/92 tệp)…",
+      "progress": 26,
+      "at": 11636.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (84/92 tệp)…",
+      "progress": 26,
+      "at": 11637.199999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (85/92 tệp)…",
+      "progress": 26,
+      "at": 11638.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (86/92 tệp)…",
+      "progress": 26,
+      "at": 11647.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (87/92 tệp)…",
+      "progress": 26,
+      "at": 11648.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (88/94 tệp)…",
+      "progress": 26,
+      "at": 11736.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (89/94 tệp)…",
+      "progress": 26,
+      "at": 11764.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (90/94 tệp)…",
+      "progress": 26,
+      "at": 11775.300000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (91/94 tệp)…",
+      "progress": 26,
+      "at": 11855.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (92/94 tệp)…",
+      "progress": 26,
+      "at": 11999.300000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (93/96 tệp)…",
+      "progress": 26,
+      "at": 12027.699999988079
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (94/98 tệp)…",
+      "progress": 26,
+      "at": 12059.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (95/100 tệp)…",
+      "progress": 26,
+      "at": 12082.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (96/100 tệp)…",
+      "progress": 26,
+      "at": 12087
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (97/100 tệp)…",
+      "progress": 26,
+      "at": 12106.599999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (98/100 tệp)…",
+      "progress": 26,
+      "at": 12121.800000011921
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (99/100 tệp)…",
+      "progress": 26,
+      "at": 12218.599999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị nhân vật…",
+      "progress": 26,
+      "at": 12228
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 26,
+      "at": 17430.599999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 27,
+      "at": 17449.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 28,
+      "at": 17528.899999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 29,
+      "at": 17591.30000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 30,
+      "at": 17653.69999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 31,
+      "at": 17716.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 32,
+      "at": 17748.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 33,
+      "at": 17783.30000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 34,
+      "at": 17802.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 35,
+      "at": 17814.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 36,
+      "at": 17823.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 37,
+      "at": 17839.899999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 38,
+      "at": 17856.899999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 39,
+      "at": 17957.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 40,
+      "at": 18092.599999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 41,
+      "at": 18247.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 42,
+      "at": 18395.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 43,
+      "at": 18519.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 44,
+      "at": 18582.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 45,
+      "at": 18595.899999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 46,
+      "at": 18615.19999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 47,
+      "at": 18624.80000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 48,
+      "at": 18641.80000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 49,
+      "at": 18659.80000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 50,
+      "at": 18668.80000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 51,
+      "at": 18686.69999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 52,
+      "at": 18702.30000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 53,
+      "at": 18720.19999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 54,
+      "at": 18721.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 55,
+      "at": 18739.19999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 56,
+      "at": 18753
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 57,
+      "at": 18771.19999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 58,
+      "at": 18779.69999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 59,
+      "at": 18796.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 60,
+      "at": 18819.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 61,
+      "at": 18831.099999964237
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang dựng phố…",
+      "progress": 62,
+      "at": 18853.19999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang tải tài nguyên (100/101 tệp)…",
+      "progress": 62,
+      "at": 18981
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa…",
+      "progress": 64,
+      "at": 18996.30000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 64,
+      "at": 23595.899999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 65,
+      "at": 24715.19999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 66,
+      "at": 24719.19999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 67,
+      "at": 25683.19999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 68,
+      "at": 29725.69999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 69,
+      "at": 29877.399999976158
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 70,
+      "at": 29940.80000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 71,
+      "at": 31971.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 72,
+      "at": 36190.09999996424
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 73,
+      "at": 41220.89999997616
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 74,
+      "at": 45220.89999997616
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 75,
+      "at": 48751.80000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 76,
+      "at": 50415.69999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 77,
+      "at": 54378.59999996424
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị đồ họa WebGL…",
+      "progress": 78,
+      "at": 55474.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị cảnh…",
+      "progress": 78,
+      "at": 55596
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị cảnh…",
+      "progress": 79,
+      "at": 55832.59999996424
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị cảnh…",
+      "progress": 80,
+      "at": 56743.30000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị cảnh…",
+      "progress": 81,
+      "at": 57362.39999997616
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị cảnh…",
+      "progress": 86,
+      "at": 57823.80000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang chuẩn bị cảnh…",
+      "progress": 92,
+      "at": 58344.39999997616
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang kiểm tra khung hình…",
+      "progress": 94,
+      "at": 58406.30000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang kiểm tra khung hình…",
+      "progress": 95,
+      "at": 58437.5
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang kiểm tra khung hình…",
+      "progress": 96,
+      "at": 58461.19999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang kiểm tra khung hình…",
+      "progress": 97,
+      "at": 58493.80000001192
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đang hoàn tất đồ họa…",
+      "progress": 98,
+      "at": 58494.19999998808
+    },
+    {
+      "type": "ready",
+      "backend": "WebGL2",
+      "gpu": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "at": 58584.69999998808
+    },
+    {
+      "type": "sceneLoading",
+      "active": true,
+      "description": "Đã sẵn sàng",
+      "progress": 100,
+      "at": 58584.89999997616
+    },
+    {
+      "type": "sceneLoading",
+      "active": false,
+      "at": 58593.30000001192
+    }
+  ],
+  "errors": [],
+  "stats": "WebGL2 · 15 FPS · 319 draws · 1,305,085 trianglesTrung · P95 0.0 ms · 0 stutter · DPR 1.040 · Scale 1.00",
+  "logs": [
+    {
+      "level": "warn",
+      "text": "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+    }
+  ],
+  "loadingDurationMs": 57344.2,
+  "settledCheck": {
+    "scene": "city",
+    "loading": null,
+    "fps": 31,
+    "errors": [],
+    "note": "Read separately after loading; adaptive scale 0.80, DPR 0.832. Not a fixed-quality performance comparison."
+  }
+}

@@ -1,6 +1,8 @@
 // Cây dựng bằng code theo bảng thiết kế (.img2threejs/<cây>/reference.png), so ảnh chụp 3 góc ở /lab/asset rồi chỉnh.
 // Gốc toạ độ ở chân thân, 1 đơn vị = 1 m. Gộp theo vật liệu qua kit → mỗi cây ~4–6 lần vẽ.
 import { useDispose } from "./hooks/use-dispose";
+import { useDisposeMeshes } from "./hooks/use-dispose-meshes";
+import { disposeModelObjects } from "./dispose-model-objects";
 import { Suspense, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
 import { useStreetTreeInstances } from "./hooks/use-street-tree-instances";
@@ -566,6 +568,7 @@ function StreetTreePart({ part, geometry, instances, capacity, maxDistance, cano
   }, [bark, leaf, cards, part]);
   useDispose(material, (material) => material.dispose());
   const mesh = useStreetTreeInstances(instances, cards, source, material, capacity, maxDistance, canopyBounds);
+  useDisposeMeshes(() => [mesh.current]);
   // Cached tree geometry and leaf/bark maps are also used by farm trees.
   return (
     <instancedMesh
@@ -661,5 +664,12 @@ function StarfruitFruits({ progress, count }: { progress: number; count: number 
     }
     return g;
   }, [progress, count]);
+  useDispose(mesh, (group) => {
+    group.traverse((object) => {
+      const part = object as THREE.Mesh;
+      if (part.isMesh) for (const material of Array.isArray(part.material) ? part.material : [part.material]) material.dispose();
+    });
+    disposeModelObjects(group);
+  });
   return <primitive object={mesh} />;
 }

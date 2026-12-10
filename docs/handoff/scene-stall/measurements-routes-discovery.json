@@ -1,0 +1,5043 @@
+[
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-0-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 14.369644167591087,
+    "benchmarkCpuLoad": 6.830116904172715,
+    "cpuLoad": 21.199761071763803,
+    "total": 1779.300000011921,
+    "gpuFinishMs": 31.5,
+    "maxDuring": 164,
+    "maxAfter": 0,
+    "longestFrame": 32.099999999998545,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 14,
+    "materialsBuilt": 14,
+    "tasks": [
+      {
+        "startTime": 24437.19999998808,
+        "duration": 164,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 25832.900000035763,
+        "gpu": {
+          "attributes": 252,
+          "attributesSize": 13926372,
+          "geometries": 67,
+          "indexAttributes": 33,
+          "indexAttributesSize": 2087964,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 46,
+          "programsSize": 482067,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 1,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 43,
+          "texturesSize": 102446820,
+          "uniformBuffers": 78,
+          "uniformBuffersSize": 87728,
+          "total": 119030951
+        },
+        "heap": {
+          "usedSize": 88157944,
+          "totalSize": 172883968,
+          "embedderHeapUsedSize": 7635160,
+          "backingStorageSize": 274953904
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-1-city.json",
+    "scene": "city",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.987030868550972,
+    "benchmarkCpuLoad": 13.740739977214778,
+    "cpuLoad": 25.72777084576575,
+    "total": 12284.700000047684,
+    "gpuFinishMs": 4070.7999999523163,
+    "maxDuring": 147,
+    "maxAfter": 0,
+    "longestFrame": 156.59999999999854,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 165,
+    "materialsBuilt": 114,
+    "tasks": [
+      {
+        "startTime": 31302.100000023842,
+        "duration": 147,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 41469.40000003576,
+        "gpu": {
+          "attributes": 1006,
+          "attributesSize": 50870116,
+          "geometries": 275,
+          "indexAttributes": 88,
+          "indexAttributesSize": 2484252,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 234,
+          "programsSize": 2449239,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 93,
+          "texturesSize": 200559091,
+          "uniformBuffers": 588,
+          "uniformBuffersSize": 627376,
+          "total": 256990074
+        },
+        "heap": {
+          "usedSize": 87443672,
+          "totalSize": 155844608,
+          "embedderHeapUsedSize": 7002928,
+          "backingStorageSize": 293454342
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 29395.400000035763,
+        "duration": 1.7999999523162842,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 31277.600000023842,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.30000001192092896
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-10-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "room:bai_sat_hach_b_v2",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.833194786051568,
+    "benchmarkCpuLoad": 9.434067205429912,
+    "cpuLoad": 22.26726199148148,
+    "total": 6647.900000035763,
+    "gpuFinishMs": 2120.600000023842,
+    "maxDuring": 135,
+    "maxAfter": 0,
+    "longestFrame": 2499.899999999994,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 68,
+    "materialsBuilt": 68,
+    "tasks": [
+      {
+        "startTime": 110350.80000001192,
+        "duration": 135,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 116784.10000002384,
+        "gpu": {
+          "attributes": 607,
+          "attributesSize": 14831976,
+          "geometries": 178,
+          "indexAttributes": 144,
+          "indexAttributesSize": 2290956,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 166,
+          "programsSize": 1942338,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 1,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 64,
+          "texturesSize": 144706980,
+          "uniformBuffers": 389,
+          "uniformBuffersSize": 647024,
+          "total": 164419274
+        },
+        "heap": {
+          "usedSize": 116725168,
+          "totalSize": 179961856,
+          "embedderHeapUsedSize": 6923408,
+          "backingStorageSize": 269500337
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-11-city.json",
+    "scene": "city",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 14.801656495204885,
+    "benchmarkCpuLoad": 15.162273278971572,
+    "cpuLoad": 29.963929774176457,
+    "total": 21268.399999976158,
+    "gpuFinishMs": 3539.2000000476837,
+    "maxDuring": 172,
+    "maxAfter": 0,
+    "longestFrame": 2843.600000000006,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 207,
+    "materialsBuilt": 156,
+    "tasks": [
+      {
+        "startTime": 121858.10000002384,
+        "duration": 172,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 122502.40000003576,
+        "duration": 124,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 124002.19999998808,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 142781.5,
+        "gpu": {
+          "attributes": 1419,
+          "attributesSize": 51796048,
+          "geometries": 414,
+          "indexAttributes": 227,
+          "indexAttributesSize": 2693868,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 341,
+          "programsSize": 4868685,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 114,
+          "texturesSize": 242819251,
+          "uniformBuffers": 943,
+          "uniformBuffersSize": 1258400,
+          "total": 303436252
+        },
+        "heap": {
+          "usedSize": 85741916,
+          "totalSize": 280236032,
+          "embedderHeapUsedSize": 9005952,
+          "backingStorageSize": 311914088
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 122029,
+        "duration": 1.800000011920929,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 123952,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.20000004768371582
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-12-hang_hanh.json",
+    "scene": "hang_hanh",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.474258064144712,
+    "benchmarkCpuLoad": 11.885998929194413,
+    "cpuLoad": 23.360256993339124,
+    "total": 11415.699999988079,
+    "gpuFinishMs": 4097.800000011921,
+    "maxDuring": 149,
+    "maxAfter": 0,
+    "longestFrame": 1843.7999999999884,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 118,
+    "materialsBuilt": 79,
+    "tasks": [
+      {
+        "startTime": 147251.69999998808,
+        "duration": 149,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:hang_hanh",
+        "at": 158493.69999998808,
+        "gpu": {
+          "attributes": 798,
+          "attributesSize": 23400508,
+          "geometries": 232,
+          "indexAttributes": 179,
+          "indexAttributesSize": 2396556,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 289,
+          "programsSize": 4117930,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 4,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 77,
+          "texturesSize": 192776991,
+          "uniformBuffers": 675,
+          "uniformBuffersSize": 801328,
+          "total": 223493313
+        },
+        "heap": {
+          "usedSize": 158344936,
+          "totalSize": 216535040,
+          "embedderHeapUsedSize": 8743384,
+          "backingStorageSize": 304025154
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-13-city.json",
+    "scene": "city",
+    "fromScene": "room:hang_hanh",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.34983417630057,
+    "benchmarkCpuLoad": 15.089833453757235,
+    "cpuLoad": 27.439667630057805,
+    "total": 19947.200000047684,
+    "gpuFinishMs": 3040.199999988079,
+    "maxDuring": 195,
+    "maxAfter": 0,
+    "longestFrame": 2093.7999999999884,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 208,
+    "materialsBuilt": 157,
+    "tasks": [
+      {
+        "startTime": 162478.30000001192,
+        "duration": 195,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 163155.10000002384,
+        "duration": 135,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 164674.40000003576,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 182248.90000003576,
+        "gpu": {
+          "attributes": 1506,
+          "attributesSize": 54205132,
+          "geometries": 424,
+          "indexAttributes": 230,
+          "indexAttributesSize": 2741676,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 369,
+          "programsSize": 5593700,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 122,
+          "texturesSize": 283804763,
+          "uniformBuffers": 1009,
+          "uniformBuffersSize": 1305824,
+          "total": 347651095
+        },
+        "heap": {
+          "usedSize": 84712664,
+          "totalSize": 285741056,
+          "embedderHeapUsedSize": 8076040,
+          "backingStorageSize": 323830150
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 162671.80000001192,
+        "duration": 1.800000011920929,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 164651.5,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.20000004768371582
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-14-showroom_oto.json",
+    "scene": "showroom_oto",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 13.023567902109477,
+    "benchmarkCpuLoad": 19.948345262561105,
+    "cpuLoad": 32.97191316467058,
+    "total": 7544.5,
+    "gpuFinishMs": 546.5,
+    "maxDuring": 215,
+    "maxAfter": 0,
+    "longestFrame": 343.3999999999942,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 45,
+    "materialsBuilt": 47,
+    "tasks": [
+      {
+        "startTime": 186361.90000003576,
+        "duration": 215,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 186866.30000001192,
+        "duration": 115,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 187863.60000002384,
+        "duration": 107,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 189548.80000001192,
+        "duration": 107,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:showroom_oto",
+        "at": 193746.30000001192,
+        "gpu": {
+          "attributes": 1218,
+          "attributesSize": 20182284,
+          "geometries": 398,
+          "indexAttributes": 346,
+          "indexAttributesSize": 3223368,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 250,
+          "programsSize": 5061246,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 121,
+          "texturesSize": 281218649,
+          "uniformBuffers": 755,
+          "uniformBuffersSize": 824112,
+          "total": 310509659
+        },
+        "heap": {
+          "usedSize": 160558132,
+          "totalSize": 224534528,
+          "embedderHeapUsedSize": 11635056,
+          "backingStorageSize": 324622790
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-15-city.json",
+    "scene": "city",
+    "fromScene": "room:showroom_oto",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.901382452281837,
+    "benchmarkCpuLoad": 13.01792213232791,
+    "cpuLoad": 23.919304584609748,
+    "total": 15934.5,
+    "gpuFinishMs": 1918.9000000357628,
+    "maxDuring": 159,
+    "maxAfter": 0,
+    "longestFrame": 1374.8999999999942,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 208,
+    "materialsBuilt": 156,
+    "tasks": [
+      {
+        "startTime": 197647,
+        "duration": 159,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 198249.69999998808,
+        "duration": 109,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 199812.90000003576,
+        "duration": 125,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 213417.5,
+        "gpu": {
+          "attributes": 1752,
+          "attributesSize": 57036876,
+          "geometries": 505,
+          "indexAttributes": 300,
+          "indexAttributesSize": 3592992,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 389,
+          "programsSize": 5717911,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 149,
+          "texturesSize": 362031126,
+          "uniformBuffers": 1078,
+          "uniformBuffersSize": 1351456,
+          "total": 429730361
+        },
+        "heap": {
+          "usedSize": 160389192,
+          "totalSize": 274337792,
+          "embedderHeapUsedSize": 10144912,
+          "backingStorageSize": 342389731
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 197804.69999998808,
+        "duration": 1.800000011920929,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 199763.10000002384,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.30000001192092896
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-16-khu_tro_choi@1.json",
+    "scene": "khu_tro_choi@1",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.306061042949201,
+    "benchmarkCpuLoad": 8.66281195484495,
+    "cpuLoad": 18.96887299779415,
+    "total": 2740.899999976158,
+    "gpuFinishMs": 502.10000002384186,
+    "maxDuring": 128,
+    "maxAfter": 0,
+    "longestFrame": 218.89999999999418,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 14,
+    "materialsBuilt": 14,
+    "tasks": [
+      {
+        "startTime": 217604.80000001192,
+        "duration": 128,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 218673.80000001192,
+        "duration": 111,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@1",
+        "at": 220212.30000001192,
+        "gpu": {
+          "attributes": 1152,
+          "attributesSize": 22236660,
+          "geometries": 342,
+          "indexAttributes": 289,
+          "indexAttributesSize": 3620124,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 238,
+          "programsSize": 3887887,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 116,
+          "texturesSize": 282384465,
+          "uniformBuffers": 727,
+          "uniformBuffersSize": 832816,
+          "total": 312961952
+        },
+        "heap": {
+          "usedSize": 188027776,
+          "totalSize": 274337792,
+          "embedderHeapUsedSize": 14874384,
+          "backingStorageSize": 349322061
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-17-city.json",
+    "scene": "city",
+    "fromScene": "room:khu_tro_choi@1",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.478840469840748,
+    "benchmarkCpuLoad": 13.023061545889803,
+    "cpuLoad": 25.50190201573055,
+    "total": 15397.799999952316,
+    "gpuFinishMs": 1714,
+    "maxDuring": 207,
+    "maxAfter": 0,
+    "longestFrame": 1062.8000000000175,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 208,
+    "materialsBuilt": 157,
+    "tasks": [
+      {
+        "startTime": 224314.40000003576,
+        "duration": 207,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 225031.10000002384,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 226580.19999998808,
+        "duration": 167,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 239560.69999998808,
+        "gpu": {
+          "attributes": 1822,
+          "attributesSize": 59087412,
+          "geometries": 519,
+          "indexAttributes": 313,
+          "indexAttributesSize": 3979836,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 413,
+          "programsSize": 6149985,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 156,
+          "texturesSize": 374643653,
+          "uniformBuffers": 1196,
+          "uniformBuffersSize": 1408752,
+          "total": 445269638
+        },
+        "heap": {
+          "usedSize": 155229540,
+          "totalSize": 286396416,
+          "embedderHeapUsedSize": 10029440,
+          "backingStorageSize": 346612038
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 224519.90000003576,
+        "duration": 1.5999999642372131,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 226547.40000003576,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.30000001192092896
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-18-khu_tro_choi@1.json",
+    "scene": "khu_tro_choi@1",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 14.596614048791153,
+    "benchmarkCpuLoad": 5.531993969228501,
+    "cpuLoad": 20.128608018019655,
+    "total": 1542.0999999642372,
+    "gpuFinishMs": 160,
+    "maxDuring": 209,
+    "maxAfter": 0,
+    "longestFrame": 93.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 12,
+    "materialsBuilt": 12,
+    "tasks": [
+      {
+        "startTime": 243834.69999998808,
+        "duration": 209,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 244392.40000003576,
+        "duration": 102,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@1",
+        "at": 245177.5,
+        "gpu": {
+          "attributes": 1181,
+          "attributesSize": 22252612,
+          "geometries": 341,
+          "indexAttributes": 288,
+          "indexAttributesSize": 3620100,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 252,
+          "programsSize": 3968300,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 116,
+          "texturesSize": 282329866,
+          "uniformBuffers": 842,
+          "uniformBuffersSize": 888320,
+          "total": 313059198
+        },
+        "heap": {
+          "usedSize": 171772632,
+          "totalSize": 286396416,
+          "embedderHeapUsedSize": 11891136,
+          "backingStorageSize": 347605852
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-19-khu_tro_choi@2.json",
+    "scene": "khu_tro_choi@2",
+    "fromScene": "room:khu_tro_choi@1",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.002114378654035,
+    "benchmarkCpuLoad": 2.213851158292649,
+    "cpuLoad": 13.215965536946683,
+    "total": 729.1000000238419,
+    "gpuFinishMs": 96.30000001192093,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 93.70000000001164,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@2",
+        "at": 249740.30000001192,
+        "gpu": {
+          "attributes": 1202,
+          "attributesSize": 23454196,
+          "geometries": 350,
+          "indexAttributes": 297,
+          "indexAttributesSize": 3843084,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 252,
+          "programsSize": 3968300,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 119,
+          "texturesSize": 286523122,
+          "uniformBuffers": 851,
+          "uniformBuffersSize": 889904,
+          "total": 318678606
+        },
+        "heap": {
+          "usedSize": 187571848,
+          "totalSize": 286396416,
+          "embedderHeapUsedSize": 12746632,
+          "backingStorageSize": 350027604
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-2-bai_sat_hach_cu.json",
+    "scene": "bai_sat_hach_cu",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 22.073223427150587,
+    "benchmarkCpuLoad": 4.795286153074657,
+    "cpuLoad": 26.868509580225243,
+    "total": 866.5,
+    "gpuFinishMs": 61.5,
+    "maxDuring": 144,
+    "maxAfter": 0,
+    "longestFrame": 33.30000000000291,
+    "idleAtStart": true,
+    "certificationLoad": false,
+    "visibilityRecorded": true,
+    "certificationEligible": false,
+    "shaderVariants": 5,
+    "materialsBuilt": 5,
+    "tasks": [
+      {
+        "startTime": 45425.69999998808,
+        "duration": 144,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_cu",
+        "at": 46174.80000001192,
+        "gpu": {
+          "attributes": 298,
+          "attributesSize": 14548772,
+          "geometries": 73,
+          "indexAttributes": 39,
+          "indexAttributesSize": 2226828,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 72,
+          "programsSize": 996793,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 1,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 47,
+          "texturesSize": 102479583,
+          "uniformBuffers": 131,
+          "uniformBuffersSize": 121040,
+          "total": 120373016
+        },
+        "heap": {
+          "usedSize": 77690644,
+          "totalSize": 156106752,
+          "embedderHeapUsedSize": 8261024,
+          "backingStorageSize": 302315717
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-20-khu_tro_choi@1.json",
+    "scene": "khu_tro_choi@1",
+    "fromScene": "room:khu_tro_choi@2",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.885471305525979,
+    "benchmarkCpuLoad": 2.406118745766001,
+    "cpuLoad": 14.29159005129198,
+    "total": 371.30000001192093,
+    "gpuFinishMs": 65.60000002384186,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 93.89999999999418,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@1",
+        "at": 254056.40000003576,
+        "gpu": {
+          "attributes": 1202,
+          "attributesSize": 23454196,
+          "geometries": 350,
+          "indexAttributes": 297,
+          "indexAttributesSize": 3843084,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 252,
+          "programsSize": 3968300,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 119,
+          "texturesSize": 286523122,
+          "uniformBuffers": 860,
+          "uniformBuffersSize": 891488,
+          "total": 318680190
+        },
+        "heap": {
+          "usedSize": 83396140,
+          "totalSize": 244977664,
+          "embedderHeapUsedSize": 7542784,
+          "backingStorageSize": 306909404
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-21-khu_tro_choi@2.json",
+    "scene": "khu_tro_choi@2",
+    "fromScene": "room:khu_tro_choi@1",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.634934405911704,
+    "benchmarkCpuLoad": 2.0904122722914185,
+    "cpuLoad": 14.725346678203122,
+    "total": 453.19999998807907,
+    "gpuFinishMs": 96,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 63.19999999998254,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@2",
+        "at": 258304.60000002384,
+        "gpu": {
+          "attributes": 1202,
+          "attributesSize": 23454196,
+          "geometries": 350,
+          "indexAttributes": 297,
+          "indexAttributesSize": 3843084,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 252,
+          "programsSize": 3968300,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 119,
+          "texturesSize": 286523122,
+          "uniformBuffers": 869,
+          "uniformBuffersSize": 893072,
+          "total": 318681774
+        },
+        "heap": {
+          "usedSize": 98257904,
+          "totalSize": 244977664,
+          "embedderHeapUsedSize": 8126144,
+          "backingStorageSize": 306911035
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-22-khu_tro_choi@3.json",
+    "scene": "khu_tro_choi@3",
+    "fromScene": "room:khu_tro_choi@2",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.907998602101253,
+    "benchmarkCpuLoad": 2.1106764519581183,
+    "cpuLoad": 15.018675054059372,
+    "total": 725,
+    "gpuFinishMs": 95.5,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 94.10000000003492,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@3",
+        "at": 262897.40000003576,
+        "gpu": {
+          "attributes": 1223,
+          "attributesSize": 24440908,
+          "geometries": 359,
+          "indexAttributes": 306,
+          "indexAttributesSize": 4027488,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 252,
+          "programsSize": 3968300,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 122,
+          "texturesSize": 290716378,
+          "uniformBuffers": 878,
+          "uniformBuffersSize": 894656,
+          "total": 324047730
+        },
+        "heap": {
+          "usedSize": 87793516,
+          "totalSize": 244977664,
+          "embedderHeapUsedSize": 9043032,
+          "backingStorageSize": 308955381
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-23-khu_tro_choi@2.json",
+    "scene": "khu_tro_choi@2",
+    "fromScene": "room:khu_tro_choi@3",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 14.255683697956712,
+    "benchmarkCpuLoad": 3.365061391859456,
+    "cpuLoad": 17.620745089816168,
+    "total": 445,
+    "gpuFinishMs": 96.5,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 93.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@2",
+        "at": 267207.6999999881,
+        "gpu": {
+          "attributes": 1223,
+          "attributesSize": 24440908,
+          "geometries": 359,
+          "indexAttributes": 306,
+          "indexAttributesSize": 4027488,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 252,
+          "programsSize": 3968300,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 122,
+          "texturesSize": 290716378,
+          "uniformBuffers": 887,
+          "uniformBuffersSize": 896240,
+          "total": 324049314
+        },
+        "heap": {
+          "usedSize": 71377572,
+          "totalSize": 77729792,
+          "embedderHeapUsedSize": 6457600,
+          "backingStorageSize": 308456188
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-24-city.json",
+    "scene": "city",
+    "fromScene": "room:khu_tro_choi@2",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.997679593285579,
+    "benchmarkCpuLoad": 13.332761569871888,
+    "cpuLoad": 24.330441163157467,
+    "total": 14420.900000035763,
+    "gpuFinishMs": 1847.199999988079,
+    "maxDuring": 143,
+    "maxAfter": 0,
+    "longestFrame": 1249.7999999999884,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 208,
+    "materialsBuilt": 157,
+    "tasks": [
+      {
+        "startTime": 271305.8000000119,
+        "duration": 143,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 271906.3000000119,
+        "duration": 116,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 273503.5,
+        "duration": 115,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 285556.90000003576,
+        "gpu": {
+          "attributes": 1896,
+          "attributesSize": 61291788,
+          "geometries": 537,
+          "indexAttributes": 331,
+          "indexAttributesSize": 4387224,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 427,
+          "programsSize": 6230398,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 163,
+          "texturesSize": 383062925,
+          "uniformBuffers": 1357,
+          "uniformBuffersSize": 1472384,
+          "total": 456444719
+        },
+        "heap": {
+          "usedSize": 264902976,
+          "totalSize": 330174464,
+          "embedderHeapUsedSize": 11498488,
+          "backingStorageSize": 350730275
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 271447.8000000119,
+        "duration": 1.5,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 273455.60000002384,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.20000004768371582
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-25-thu_y.json",
+    "scene": "thu_y",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.316200804572215,
+    "benchmarkCpuLoad": 11.732724479566773,
+    "cpuLoad": 22.04892528413899,
+    "total": 3361.400000035763,
+    "gpuFinishMs": 595.5999999642372,
+    "maxDuring": 129,
+    "maxAfter": 0,
+    "longestFrame": 156.39999999996508,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 20,
+    "materialsBuilt": 20,
+    "tasks": [
+      {
+        "startTime": 289769.90000003576,
+        "duration": 129,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:thu_y",
+        "at": 292957.90000003576,
+        "gpu": {
+          "attributes": 1245,
+          "attributesSize": 27120692,
+          "geometries": 355,
+          "indexAttributes": 302,
+          "indexAttributesSize": 4587828,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 282,
+          "programsSize": 4279164,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 135,
+          "texturesSize": 346561207,
+          "uniformBuffers": 942,
+          "uniformBuffersSize": 963728,
+          "total": 383512619
+        },
+        "heap": {
+          "usedSize": 109968324,
+          "totalSize": 296095744,
+          "embedderHeapUsedSize": 7936904,
+          "backingStorageSize": 338208968
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-26-city.json",
+    "scene": "city",
+    "fromScene": "room:thu_y",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 9.690076324348263,
+    "benchmarkCpuLoad": 12.526048452871228,
+    "cpuLoad": 22.21612477721949,
+    "total": 13462.400000035763,
+    "gpuFinishMs": 1793,
+    "maxDuring": 145,
+    "maxAfter": 0,
+    "longestFrame": 1312.4000000000233,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 208,
+    "materialsBuilt": 157,
+    "tasks": [
+      {
+        "startTime": 296582,
+        "duration": 111,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 298522.6999999881,
+        "duration": 145,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 309936.90000003576,
+        "gpu": {
+          "attributes": 1953,
+          "attributesSize": 64049052,
+          "geometries": 542,
+          "indexAttributes": 336,
+          "indexAttributesSize": 4979268,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 449,
+          "programsSize": 6484507,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 177,
+          "texturesSize": 443199011,
+          "uniformBuffers": 1411,
+          "uniformBuffersSize": 1527760,
+          "total": 520239598
+        },
+        "heap": {
+          "usedSize": 266774968,
+          "totalSize": 328863744,
+          "embedderHeapUsedSize": 11475432,
+          "backingStorageSize": 358756898
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 296690.60000002384,
+        "duration": 2.699999988079071,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 298504.5,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.19999998807907104
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-27-tiem_may.json",
+    "scene": "tiem_may",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.130705805303204,
+    "benchmarkCpuLoad": 6.789847016742505,
+    "cpuLoad": 18.92055282204571,
+    "total": 1928.199999988079,
+    "gpuFinishMs": 471.19999998807907,
+    "maxDuring": 144,
+    "maxAfter": 0,
+    "longestFrame": 94.10000000003492,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 15,
+    "materialsBuilt": 15,
+    "tasks": [
+      {
+        "startTime": 314118.6999999881,
+        "duration": 144,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:tiem_may",
+        "at": 315864.10000002384,
+        "gpu": {
+          "attributes": 1280,
+          "attributesSize": 27138596,
+          "geometries": 356,
+          "indexAttributes": 303,
+          "indexAttributesSize": 4588404,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 296,
+          "programsSize": 4410210,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 128,
+          "texturesSize": 345119500,
+          "uniformBuffers": 982,
+          "uniformBuffersSize": 1002928,
+          "total": 382259638
+        },
+        "heap": {
+          "usedSize": 294567052,
+          "totalSize": 341708800,
+          "embedderHeapUsedSize": 12543040,
+          "backingStorageSize": 359547121
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-28-city.json",
+    "scene": "city",
+    "fromScene": "room:tiem_may",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 13.566051318844867,
+    "benchmarkCpuLoad": 13.043055764280417,
+    "cpuLoad": 26.609107083125284,
+    "total": 14113.5,
+    "gpuFinishMs": 1492.6000000238419,
+    "maxDuring": 123,
+    "maxAfter": 0,
+    "longestFrame": 750.1000000000349,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 208,
+    "materialsBuilt": 157,
+    "tasks": [
+      {
+        "startTime": 321447.40000003576,
+        "duration": 123,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 333464.5,
+        "gpu": {
+          "attributes": 1985,
+          "attributesSize": 64065132,
+          "geometries": 542,
+          "indexAttributes": 336,
+          "indexAttributesSize": 4979268,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 465,
+          "programsSize": 6619885,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 178,
+          "texturesSize": 443231771,
+          "uniformBuffers": 1460,
+          "uniformBuffersSize": 1571568,
+          "total": 520467624
+        },
+        "heap": {
+          "usedSize": 320251200,
+          "totalSize": 372903936,
+          "embedderHeapUsedSize": 15303096,
+          "backingStorageSize": 364412872
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 319549.40000003576,
+        "duration": 1.5999999642372131,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 321388.6999999881,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.20000004768371582
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-29-tiem_goi_dau.json",
+    "scene": "tiem_goi_dau",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.848605077016915,
+    "benchmarkCpuLoad": 5.583408136153169,
+    "cpuLoad": 18.432013213170084,
+    "total": 1540.5,
+    "gpuFinishMs": 251.5,
+    "maxDuring": 109,
+    "maxAfter": 0,
+    "longestFrame": 93.89999999996508,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 13,
+    "materialsBuilt": 13,
+    "tasks": [
+      {
+        "startTime": 337629.5,
+        "duration": 109,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:tiem_goi_dau",
+        "at": 338988.8000000119,
+        "gpu": {
+          "attributes": 1309,
+          "attributesSize": 27152948,
+          "geometries": 355,
+          "indexAttributes": 302,
+          "indexAttributesSize": 4587828,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 309,
+          "programsSize": 4434748,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 130,
+          "texturesSize": 345414338,
+          "uniformBuffers": 1028,
+          "uniformBuffersSize": 1042576,
+          "total": 382632438
+        },
+        "heap": {
+          "usedSize": 85123048,
+          "totalSize": 367136768,
+          "embedderHeapUsedSize": 6766744,
+          "backingStorageSize": 362310523
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-3-city.json",
+    "scene": "city",
+    "fromScene": "room:bai_sat_hach_cu",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.733077748502515,
+    "benchmarkCpuLoad": 13.164281935929148,
+    "cpuLoad": 25.897359684431663,
+    "total": 13449.799999952316,
+    "gpuFinishMs": 4197.5,
+    "maxDuring": 134,
+    "maxAfter": 0,
+    "longestFrame": 1718.5999999999985,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 165,
+    "materialsBuilt": 113,
+    "tasks": [
+      {
+        "startTime": 51598.10000002384,
+        "duration": 134,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 62996.69999998808,
+        "gpu": {
+          "attributes": 1052,
+          "attributesSize": 51492516,
+          "geometries": 281,
+          "indexAttributes": 94,
+          "indexAttributesSize": 2623116,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 259,
+          "programsSize": 2963434,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 97,
+          "texturesSize": 200591854,
+          "uniformBuffers": 637,
+          "uniformBuffersSize": 664560,
+          "total": 258335480
+        },
+        "heap": {
+          "usedSize": 178035064,
+          "totalSize": 234225664,
+          "embedderHeapUsedSize": 9893032,
+          "backingStorageSize": 301702009
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 49739.19999998808,
+        "duration": 1.2000000476837158,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 51545.5,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.30000001192092896
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-30-city.json",
+    "scene": "city",
+    "fromScene": "room:tiem_goi_dau",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.789507827525375,
+    "benchmarkCpuLoad": 12.877421251407567,
+    "cpuLoad": 23.66692907893294,
+    "total": 13617.900000035763,
+    "gpuFinishMs": 1631.5999999642372,
+    "maxDuring": 114,
+    "maxAfter": 0,
+    "longestFrame": 1062.7000000000116,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 208,
+    "materialsBuilt": 156,
+    "tasks": [
+      {
+        "startTime": 342675.5,
+        "duration": 108,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 343219.3000000119,
+        "duration": 102,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 344665.90000003576,
+        "duration": 114,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 356184.60000002384,
+        "gpu": {
+          "attributes": 2017,
+          "attributesSize": 64081212,
+          "geometries": 542,
+          "indexAttributes": 336,
+          "indexAttributesSize": 4979268,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 479,
+          "programsSize": 6700298,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 179,
+          "texturesSize": 443264531,
+          "uniformBuffers": 1507,
+          "uniformBuffersSize": 1613696,
+          "total": 520639005
+        },
+        "heap": {
+          "usedSize": 295937924,
+          "totalSize": 352980992,
+          "embedderHeapUsedSize": 11857848,
+          "backingStorageSize": 359974800
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 342782.5,
+        "duration": 1.199999988079071,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 344612.10000002384,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.30000001192092896
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-31-cho_troi.json",
+    "scene": "cho_troi",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.216730328495036,
+    "benchmarkCpuLoad": 6.72404255012468,
+    "cpuLoad": 16.940772878619715,
+    "total": 2679.699999988079,
+    "gpuFinishMs": 720.1999999880791,
+    "maxDuring": 115,
+    "maxAfter": 0,
+    "longestFrame": 156.59999999997672,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 16,
+    "materialsBuilt": 16,
+    "tasks": [
+      {
+        "startTime": 360396.5,
+        "duration": 103,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 361205.1999999881,
+        "duration": 115,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:cho_troi",
+        "at": 362895,
+        "gpu": {
+          "attributes": 1353,
+          "attributesSize": 27812172,
+          "geometries": 359,
+          "indexAttributes": 306,
+          "indexAttributesSize": 4731096,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 325,
+          "programsSize": 4518667,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 135,
+          "texturesSize": 349902432,
+          "uniformBuffers": 1083,
+          "uniformBuffersSize": 1096736,
+          "total": 388061103
+        },
+        "heap": {
+          "usedSize": 90653912,
+          "totalSize": 332009472,
+          "embedderHeapUsedSize": 6928448,
+          "backingStorageSize": 319164247
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-32-city.json",
+    "scene": "city",
+    "fromScene": "room:cho_troi",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.455834855140413,
+    "benchmarkCpuLoad": 13.305085138936878,
+    "cpuLoad": 23.76091999407729,
+    "total": 13749.300000011921,
+    "gpuFinishMs": 1850.300000011921,
+    "maxDuring": 126,
+    "maxAfter": 0,
+    "longestFrame": 1312.399999999965,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 208,
+    "materialsBuilt": 156,
+    "tasks": [
+      {
+        "startTime": 366614.1999999881,
+        "duration": 105,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 367154.90000003576,
+        "duration": 103,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 368663.8000000119,
+        "duration": 126,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 380249.90000003576,
+        "gpu": {
+          "attributes": 2054,
+          "attributesSize": 64735948,
+          "geometries": 543,
+          "indexAttributes": 337,
+          "indexAttributesSize": 5121672,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 493,
+          "programsSize": 6773659,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 183,
+          "texturesSize": 447490547,
+          "uniformBuffers": 1556,
+          "uniformBuffersSize": 1658352,
+          "total": 525780178
+        },
+        "heap": {
+          "usedSize": 120133916,
+          "totalSize": 325586944,
+          "embedderHeapUsedSize": 8751200,
+          "backingStorageSize": 361118407
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 366718,
+        "duration": 1.199999988079071,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 368611.90000003576,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.5
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-33-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 9.967186562194232,
+    "benchmarkCpuLoad": 8.519662574921703,
+    "cpuLoad": 18.486849137115936,
+    "total": 7044.899999976158,
+    "gpuFinishMs": 1910.800000011921,
+    "maxDuring": 137,
+    "maxAfter": 0,
+    "longestFrame": 62.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 77,
+    "materialsBuilt": 77,
+    "tasks": [
+      {
+        "startTime": 384532,
+        "duration": 137,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 391375.1999999881,
+        "gpu": {
+          "attributes": 1363,
+          "attributesSize": 27827584,
+          "geometries": 347,
+          "indexAttributes": 294,
+          "indexAttributesSize": 4729416,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 338,
+          "programsSize": 4473395,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 135,
+          "texturesSize": 352555978,
+          "uniformBuffers": 1106,
+          "uniformBuffersSize": 1143584,
+          "total": 390729957
+        },
+        "heap": {
+          "usedSize": 181930060,
+          "totalSize": 325586944,
+          "embedderHeapUsedSize": 10593152,
+          "backingStorageSize": 362637448
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-34-city.json",
+    "scene": "city",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.092270034830328,
+    "benchmarkCpuLoad": 15.627985535433012,
+    "cpuLoad": 26.72025557026334,
+    "total": 19419.400000035763,
+    "gpuFinishMs": 2536.5,
+    "maxDuring": 119,
+    "maxAfter": 0,
+    "longestFrame": 1750.4000000000233,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 212,
+    "materialsBuilt": 161,
+    "tasks": [
+      {
+        "startTime": 397613.8000000119,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 398217.1999999881,
+        "duration": 117,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 399705.6999999881,
+        "duration": 119,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 416727.40000003576,
+        "gpu": {
+          "attributes": 2117,
+          "attributesSize": 64771328,
+          "geometries": 555,
+          "indexAttributes": 349,
+          "indexAttributesSize": 5125704,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 522,
+          "programsSize": 7453992,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 185,
+          "texturesSize": 448161749,
+          "uniformBuffers": 1632,
+          "uniformBuffersSize": 1764704,
+          "total": 527277477
+        },
+        "heap": {
+          "usedSize": 284749596,
+          "totalSize": 331227136,
+          "embedderHeapUsedSize": 11532944,
+          "backingStorageSize": 363387492
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 397724.5,
+        "duration": 1.300000011920929,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 399683.3000000119,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.5
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-35-bai_sat_hach_cu.json",
+    "scene": "bai_sat_hach_cu",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.55926031782321,
+    "benchmarkCpuLoad": 4.743129072825011,
+    "cpuLoad": 15.30238939064822,
+    "total": 1326,
+    "gpuFinishMs": 63.30000001192093,
+    "maxDuring": 103,
+    "maxAfter": 0,
+    "longestFrame": 31.70000000001164,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 3,
+    "materialsBuilt": 3,
+    "tasks": [
+      {
+        "startTime": 420837.60000002384,
+        "duration": 103,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_cu",
+        "at": 422022,
+        "gpu": {
+          "attributes": 1399,
+          "attributesSize": 27845728,
+          "geometries": 349,
+          "indexAttributes": 296,
+          "indexAttributesSize": 4730400,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 357,
+          "programsSize": 5038310,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 136,
+          "texturesSize": 350082238,
+          "uniformBuffers": 1172,
+          "uniformBuffersSize": 1217664,
+          "total": 388914340
+        },
+        "heap": {
+          "usedSize": 269175908,
+          "totalSize": 339353600,
+          "embedderHeapUsedSize": 12381680,
+          "backingStorageSize": 367104980
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-36-city.json",
+    "scene": "city",
+    "fromScene": "room:bai_sat_hach_cu",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.784799146767954,
+    "benchmarkCpuLoad": 15.783946623390888,
+    "cpuLoad": 28.56874577015884,
+    "total": 20391.69999998808,
+    "gpuFinishMs": 2638.899999976158,
+    "maxDuring": 151,
+    "maxAfter": 0,
+    "longestFrame": 1781.1999999999534,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 211,
+    "materialsBuilt": 161,
+    "tasks": [
+      {
+        "startTime": 425612.5,
+        "duration": 139,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 426215.8000000119,
+        "duration": 151,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 427833.60000002384,
+        "duration": 119,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 445903.1999999881,
+        "gpu": {
+          "attributes": 2153,
+          "attributesSize": 64789472,
+          "geometries": 557,
+          "indexAttributes": 351,
+          "indexAttributesSize": 5126688,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 541,
+          "programsSize": 8143877,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 186,
+          "texturesSize": 448194509,
+          "uniformBuffers": 1677,
+          "uniformBuffersSize": 1816112,
+          "total": 528070658
+        },
+        "heap": {
+          "usedSize": 340092184,
+          "totalSize": 407252992,
+          "embedderHeapUsedSize": 15589944,
+          "backingStorageSize": 373419362
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 425750.3000000119,
+        "duration": 1.699999988079071,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 427808.6999999881,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.30000001192092896
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-37-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 13.546612466124683,
+    "benchmarkCpuLoad": 8.829441533142104,
+    "cpuLoad": 22.376053999266787,
+    "total": 8443.300000011921,
+    "gpuFinishMs": 2347,
+    "maxDuring": 128,
+    "maxAfter": 0,
+    "longestFrame": 31.099999999976717,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 80,
+    "materialsBuilt": 80,
+    "tasks": [
+      {
+        "startTime": 450038.10000002384,
+        "duration": 128,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 458335.10000002384,
+        "gpu": {
+          "attributes": 1462,
+          "attributesSize": 27881108,
+          "geometries": 361,
+          "indexAttributes": 308,
+          "indexAttributesSize": 4734432,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 387,
+          "programsSize": 5691326,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 138,
+          "texturesSize": 353259940,
+          "uniformBuffers": 1224,
+          "uniformBuffersSize": 1286864,
+          "total": 392853670
+        },
+        "heap": {
+          "usedSize": 117344736,
+          "totalSize": 419696640,
+          "embedderHeapUsedSize": 7281600,
+          "backingStorageSize": 325620523
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-38-bai_sat_hach_b.json",
+    "scene": "bai_sat_hach_b",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 9.80821466752193,
+    "benchmarkCpuLoad": 9.032210106193418,
+    "cpuLoad": 18.84042477371535,
+    "total": 8534.599999964237,
+    "gpuFinishMs": 1775.300000011921,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 2687.2000000000116,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 85,
+    "materialsBuilt": 85,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_b",
+        "at": 473865.5,
+        "gpu": {
+          "attributes": 1518,
+          "attributesSize": 27949808,
+          "geometries": 383,
+          "indexAttributes": 330,
+          "indexAttributesSize": 4751664,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 407,
+          "programsSize": 5992863,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 142,
+          "texturesSize": 360714344,
+          "uniformBuffers": 1265,
+          "uniformBuffersSize": 1394720,
+          "total": 400803399
+        },
+        "heap": {
+          "usedSize": 123077476,
+          "totalSize": 181145600,
+          "embedderHeapUsedSize": 6849616,
+          "backingStorageSize": 329162679
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-39-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "room:bai_sat_hach_b",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.407825728314972,
+    "benchmarkCpuLoad": 9.241813945970645,
+    "cpuLoad": 21.649639674285616,
+    "total": 11881.399999976158,
+    "gpuFinishMs": 3566.699999988079,
+    "maxDuring": 154,
+    "maxAfter": 0,
+    "longestFrame": 31.29999999998836,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 96,
+    "materialsBuilt": 96,
+    "tasks": [
+      {
+        "startTime": 479135.10000002384,
+        "duration": 154,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 490713.1999999881,
+        "gpu": {
+          "attributes": 1552,
+          "attributesSize": 27970132,
+          "geometries": 396,
+          "indexAttributes": 343,
+          "indexAttributesSize": 4755888,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 414,
+          "programsSize": 6046055,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 144,
+          "texturesSize": 367004228,
+          "uniformBuffers": 1291,
+          "uniformBuffersSize": 1446992,
+          "total": 407223295
+        },
+        "heap": {
+          "usedSize": 104070996,
+          "totalSize": 198184960,
+          "embedderHeapUsedSize": 7186424,
+          "backingStorageSize": 329507644
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-4-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "city",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.935686977863796,
+    "benchmarkCpuLoad": 7.414842434826382,
+    "cpuLoad": 20.35052941269018,
+    "total": 2192.099999964237,
+    "gpuFinishMs": 440.30000001192093,
+    "maxDuring": 189,
+    "maxAfter": 0,
+    "longestFrame": 31.80000000000291,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 23,
+    "materialsBuilt": 23,
+    "tasks": [
+      {
+        "startTime": 67061.30000001192,
+        "duration": 189,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 69147,
+        "gpu": {
+          "attributes": 361,
+          "attributesSize": 14584152,
+          "geometries": 85,
+          "indexAttributes": 51,
+          "indexAttributesSize": 2230860,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 103,
+          "programsSize": 1340081,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 1,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 49,
+          "texturesSize": 105657285,
+          "uniformBuffers": 204,
+          "uniformBuffersSize": 205856,
+          "total": 124018234
+        },
+        "heap": {
+          "usedSize": 88196448,
+          "totalSize": 226099200,
+          "embedderHeapUsedSize": 8357984,
+          "backingStorageSize": 302173865
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-40-bai_sat_hach_a1.json",
+    "scene": "bai_sat_hach_a1",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.270865555416027,
+    "benchmarkCpuLoad": 9.021725907451579,
+    "cpuLoad": 21.292591462867605,
+    "total": 6195.100000023842,
+    "gpuFinishMs": 490.80000001192093,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 218.90000000002328,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 57,
+    "materialsBuilt": 57,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_a1",
+        "at": 507208.40000003576,
+        "gpu": {
+          "attributes": 1581,
+          "attributesSize": 27992896,
+          "geometries": 406,
+          "indexAttributes": 353,
+          "indexAttributesSize": 4760844,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 431,
+          "programsSize": 6350088,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 145,
+          "texturesSize": 365811963,
+          "uniformBuffers": 1317,
+          "uniformBuffersSize": 1511936,
+          "total": 406427727
+        },
+        "heap": {
+          "usedSize": 119990888,
+          "totalSize": 184291328,
+          "embedderHeapUsedSize": 7503032,
+          "backingStorageSize": 330000945
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-41-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "room:bai_sat_hach_a1",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.140113000289066,
+    "benchmarkCpuLoad": 9.466067852731719,
+    "cpuLoad": 21.606180853020785,
+    "total": 12781.399999976158,
+    "gpuFinishMs": 3254.5,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 93.90000000002328,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 111,
+    "materialsBuilt": 111,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 523601,
+        "gpu": {
+          "attributes": 1620,
+          "attributesSize": 28015788,
+          "geometries": 421,
+          "indexAttributes": 368,
+          "indexAttributesSize": 4766172,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 431,
+          "programsSize": 6244080,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 147,
+          "texturesSize": 372101847,
+          "uniformBuffers": 1345,
+          "uniformBuffersSize": 1562800,
+          "total": 412690687
+        },
+        "heap": {
+          "usedSize": 227129128,
+          "totalSize": 279973888,
+          "embedderHeapUsedSize": 8786032,
+          "backingStorageSize": 331312744
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-42-bai_sat_hach_b_v2.json",
+    "scene": "bai_sat_hach_b_v2",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.907076817231621,
+    "benchmarkCpuLoad": 10.28868407821968,
+    "cpuLoad": 22.1957608954513,
+    "total": 12700.099999964237,
+    "gpuFinishMs": 2552.2000000476837,
+    "maxDuring": 104,
+    "maxAfter": 0,
+    "longestFrame": 93.69999999995343,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 114,
+    "materialsBuilt": 114,
+    "tasks": [
+      {
+        "startTime": 533124.6999999881,
+        "duration": 104,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_b_v2",
+        "at": 545553.5,
+        "gpu": {
+          "attributes": 1671,
+          "attributesSize": 28102560,
+          "geometries": 440,
+          "indexAttributes": 387,
+          "indexAttributesSize": 4789296,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 444,
+          "programsSize": 6459412,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 151,
+          "texturesSize": 380911927,
+          "uniformBuffers": 1382,
+          "uniformBuffersSize": 1677424,
+          "total": 421940619
+        },
+        "heap": {
+          "usedSize": 99937144,
+          "totalSize": 188485632,
+          "embedderHeapUsedSize": 7209880,
+          "backingStorageSize": 333989101
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-43-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "room:bai_sat_hach_b_v2",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.007890572214967,
+    "benchmarkCpuLoad": 9.852082492552023,
+    "cpuLoad": 19.85997306476699,
+    "total": 15250.400000035763,
+    "gpuFinishMs": 4004.599999964237,
+    "maxDuring": 103,
+    "maxAfter": 0,
+    "longestFrame": 94,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 128,
+    "materialsBuilt": 128,
+    "tasks": [
+      {
+        "startTime": 552049.4000000358,
+        "duration": 103,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 567106.6000000238,
+        "gpu": {
+          "attributes": 1705,
+          "attributesSize": 28122884,
+          "geometries": 453,
+          "indexAttributes": 400,
+          "indexAttributesSize": 4793520,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 448,
+          "programsSize": 6484715,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 5,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 153,
+          "texturesSize": 387201811,
+          "uniformBuffers": 1408,
+          "uniformBuffersSize": 1729312,
+          "total": 428332242
+        },
+        "heap": {
+          "usedSize": 100607156,
+          "totalSize": 196087808,
+          "embedderHeapUsedSize": 7479312,
+          "backingStorageSize": 334518518
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-44-city.json",
+    "scene": "city",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.80689404705512,
+    "benchmarkCpuLoad": 17.114384106340513,
+    "cpuLoad": 27.921278153395633,
+    "total": 25946.399999976158,
+    "gpuFinishMs": 1155.800000011921,
+    "maxDuring": 131,
+    "maxAfter": 0,
+    "longestFrame": 375.29999999993015,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 253,
+    "materialsBuilt": 201,
+    "tasks": [
+      {
+        "startTime": 578121.9000000358,
+        "duration": 102,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 578844.6999999881,
+        "duration": 120,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 580236.6000000238,
+        "duration": 131,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 603721.6999999881,
+        "gpu": {
+          "attributes": 2514,
+          "attributesSize": 65083356,
+          "geometries": 688,
+          "indexAttributes": 482,
+          "indexAttributesSize": 5195712,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 619,
+          "programsSize": 10291636,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 6,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 203,
+          "texturesSize": 485314082,
+          "uniformBuffers": 1979,
+          "uniformBuffersSize": 2443168,
+          "total": 568327954
+        },
+        "heap": {
+          "usedSize": 252973244,
+          "totalSize": 330829824,
+          "embedderHeapUsedSize": 11104688,
+          "backingStorageSize": 379145438
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 578222.9000000358,
+        "duration": 1.5999999642372131,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 580214.5,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.2999999523162842
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-45-hang_hanh.json",
+    "scene": "hang_hanh",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.482180471398328,
+    "benchmarkCpuLoad": 12.929398089833514,
+    "cpuLoad": 25.411578561231842,
+    "total": 15796.399999976158,
+    "gpuFinishMs": 4351.600000023842,
+    "maxDuring": 106,
+    "maxAfter": 0,
+    "longestFrame": 1187.1999999999534,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 163,
+    "materialsBuilt": 110,
+    "tasks": [
+      {
+        "startTime": 607679.4000000358,
+        "duration": 106,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:hang_hanh",
+        "at": 623317.5,
+        "gpu": {
+          "attributes": 1861,
+          "attributesSize": 34295736,
+          "geometries": 496,
+          "indexAttributes": 431,
+          "indexAttributesSize": 4850592,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 584,
+          "programsSize": 9618071,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 163,
+          "texturesSize": 405460422,
+          "uniformBuffers": 1748,
+          "uniformBuffersSize": 1997376,
+          "total": 456222197
+        },
+        "heap": {
+          "usedSize": 102379384,
+          "totalSize": 207360000,
+          "embedderHeapUsedSize": 7275264,
+          "backingStorageSize": 338714115
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-46-city.json",
+    "scene": "city",
+    "fromScene": "room:hang_hanh",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.947092607937837,
+    "benchmarkCpuLoad": 17.055679058204976,
+    "cpuLoad": 29.002771666142813,
+    "total": 26075.80000001192,
+    "gpuFinishMs": 558.2999999523163,
+    "maxDuring": 141,
+    "maxAfter": 0,
+    "longestFrame": 375.30000000004657,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 254,
+    "materialsBuilt": 202,
+    "tasks": [
+      {
+        "startTime": 627405.3000000119,
+        "duration": 120,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 629550,
+        "duration": 141,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 643217.6000000238,
+        "duration": 127,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 653314.8000000119,
+        "gpu": {
+          "attributes": 2569,
+          "attributesSize": 65100360,
+          "geometries": 688,
+          "indexAttributes": 482,
+          "indexAttributesSize": 5195712,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 653,
+          "programsSize": 11646862,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 8,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 208,
+          "texturesSize": 488873870,
+          "uniformBuffers": 2052,
+          "uniformBuffersSize": 2511648,
+          "total": 573328452
+        },
+        "heap": {
+          "usedSize": 290698280,
+          "totalSize": 357703680,
+          "embedderHeapUsedSize": 12403992,
+          "backingStorageSize": 382221930
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 627523.8000000119,
+        "duration": 1.800000011920929,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 629527.1999999881,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.2999999523162842
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-47-showroom_oto.json",
+    "scene": "showroom_oto",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.117367731076172,
+    "benchmarkCpuLoad": 25.83721818505505,
+    "cpuLoad": 37.95458591613122,
+    "total": 7145.5,
+    "gpuFinishMs": 192.10000002384186,
+    "maxDuring": 429,
+    "maxAfter": 0,
+    "longestFrame": 125.09999999997672,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 36,
+    "materialsBuilt": 38,
+    "tasks": [
+      {
+        "startTime": 657382.3000000119,
+        "duration": 429,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 660799.1000000238,
+        "duration": 121,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 662594.9000000358,
+        "duration": 148,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:showroom_oto",
+        "at": 664397.3000000119,
+        "gpu": {
+          "attributes": 2067,
+          "attributesSize": 28261848,
+          "geometries": 581,
+          "indexAttributes": 528,
+          "indexAttributesSize": 4826088,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 521,
+          "programsSize": 10569208,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 180,
+          "texturesSize": 403899849,
+          "uniformBuffers": 1776,
+          "uniformBuffersSize": 1989424,
+          "total": 449546417
+        },
+        "heap": {
+          "usedSize": 145630384,
+          "totalSize": 401129472,
+          "embedderHeapUsedSize": 9529248,
+          "backingStorageSize": 340628306
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-48-city.json",
+    "scene": "city",
+    "fromScene": "room:showroom_oto",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.390964766021309,
+    "benchmarkCpuLoad": 14.800345861520878,
+    "cpuLoad": 26.191310627542187,
+    "total": 20476.19999998808,
+    "gpuFinishMs": 342.30000001192093,
+    "maxDuring": 133,
+    "maxAfter": 0,
+    "longestFrame": 312.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 253,
+    "materialsBuilt": 201,
+    "tasks": [
+      {
+        "startTime": 668363.6000000238,
+        "duration": 119,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 669008.6999999881,
+        "duration": 102,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 670504.3000000119,
+        "duration": 133,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 688723,
+        "gpu": {
+          "attributes": 2601,
+          "attributesSize": 65116440,
+          "geometries": 688,
+          "indexAttributes": 482,
+          "indexAttributesSize": 5195712,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 671,
+          "programsSize": 12017467,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 8,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 210,
+          "texturesSize": 495198086,
+          "uniformBuffers": 2101,
+          "uniformBuffersSize": 2572432,
+          "total": 580100137
+        },
+        "heap": {
+          "usedSize": 406735728,
+          "totalSize": 473833472,
+          "embedderHeapUsedSize": 12817048,
+          "backingStorageSize": 383039695
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 668479.6000000238,
+        "duration": 3.399999976158142,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 670453,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.20000004768371582
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-49-khu_tro_choi@1.json",
+    "scene": "khu_tro_choi@1",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.471523270266491,
+    "benchmarkCpuLoad": 10.448791603369745,
+    "cpuLoad": 21.920314873636237,
+    "total": 4103.600000023842,
+    "gpuFinishMs": 472.69999998807907,
+    "maxDuring": 202,
+    "maxAfter": 0,
+    "longestFrame": 156.40000000002328,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 13,
+    "materialsBuilt": 13,
+    "tasks": [
+      {
+        "startTime": 692806,
+        "duration": 202,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@1",
+        "at": 696772.8000000119,
+        "gpu": {
+          "attributes": 1960,
+          "attributesSize": 28281640,
+          "geometries": 510,
+          "indexAttributes": 457,
+          "indexAttributesSize": 4835976,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 518,
+          "programsSize": 9426920,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 170,
+          "texturesSize": 402884299,
+          "uniformBuffers": 1748,
+          "uniformBuffersSize": 2013472,
+          "total": 447442307
+        },
+        "heap": {
+          "usedSize": 132634040,
+          "totalSize": 435425280,
+          "embedderHeapUsedSize": 9210912,
+          "backingStorageSize": 361365560
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-5-bai_sat_hach_b.json",
+    "scene": "bai_sat_hach_b",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 14.44974591877708,
+    "benchmarkCpuLoad": 9.047574805112092,
+    "cpuLoad": 23.49732072388917,
+    "total": 2898.800000011921,
+    "gpuFinishMs": 782.5,
+    "maxDuring": 133,
+    "maxAfter": 0,
+    "longestFrame": 125.30000000000291,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 28,
+    "materialsBuilt": 28,
+    "tasks": [
+      {
+        "startTime": 72643.5,
+        "duration": 133,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_b",
+        "at": 75427.10000002384,
+        "gpu": {
+          "attributes": 420,
+          "attributesSize": 14658900,
+          "geometries": 108,
+          "indexAttributes": 74,
+          "indexAttributesSize": 2249100,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 123,
+          "programsSize": 1505301,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 1,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 53,
+          "texturesSize": 115354189,
+          "uniformBuffers": 245,
+          "uniformBuffersSize": 311552,
+          "total": 134079042
+        },
+        "heap": {
+          "usedSize": 75665780,
+          "totalSize": 158728192,
+          "embedderHeapUsedSize": 5397064,
+          "backingStorageSize": 264099184
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-50-city.json",
+    "scene": "city",
+    "fromScene": "room:khu_tro_choi@1",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.114871312710301,
+    "benchmarkCpuLoad": 14.97979426320835,
+    "cpuLoad": 26.09466557591865,
+    "total": 19412.899999976158,
+    "gpuFinishMs": 354.30000001192093,
+    "maxDuring": 144,
+    "maxAfter": 0,
+    "longestFrame": 343.9000000000233,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 253,
+    "materialsBuilt": 201,
+    "tasks": [
+      {
+        "startTime": 700752.3000000119,
+        "duration": 144,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 702864.1999999881,
+        "duration": 131,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 720030.6999999881,
+        "gpu": {
+          "attributes": 2633,
+          "attributesSize": 65132520,
+          "geometries": 688,
+          "indexAttributes": 482,
+          "indexAttributesSize": 5195712,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 693,
+          "programsSize": 12572175,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 8,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 211,
+          "texturesSize": 495230846,
+          "uniformBuffers": 2217,
+          "uniformBuffersSize": 2642640,
+          "total": 580773893
+        },
+        "heap": {
+          "usedSize": 384383168,
+          "totalSize": 451026944,
+          "embedderHeapUsedSize": 13148384,
+          "backingStorageSize": 383310921
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 700894.4000000358,
+        "duration": 1.899999976158142,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 702839.1000000238,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.30000001192092896
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-51-khu_tro_choi@1.json",
+    "scene": "khu_tro_choi@1",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.83291292005916,
+    "benchmarkCpuLoad": 6.1779996940388475,
+    "cpuLoad": 18.010912614098007,
+    "total": 1829,
+    "gpuFinishMs": 160.69999998807907,
+    "maxDuring": 141,
+    "maxAfter": 0,
+    "longestFrame": 93.80000000004657,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 13,
+    "materialsBuilt": 13,
+    "tasks": [
+      {
+        "startTime": 724210.3000000119,
+        "duration": 141,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@1",
+        "at": 725896.1000000238,
+        "gpu": {
+          "attributes": 1992,
+          "attributesSize": 28297720,
+          "geometries": 510,
+          "indexAttributes": 457,
+          "indexAttributesSize": 4835976,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 532,
+          "programsSize": 9529341,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 171,
+          "texturesSize": 402917059,
+          "uniformBuffers": 1864,
+          "uniformBuffersSize": 2083872,
+          "total": 447663968
+        },
+        "heap": {
+          "usedSize": 421964932,
+          "totalSize": 476192768,
+          "embedderHeapUsedSize": 15053488,
+          "backingStorageSize": 384504912
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-52-khu_tro_choi@2.json",
+    "scene": "khu_tro_choi@2",
+    "fromScene": "room:khu_tro_choi@1",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.770108299742645,
+    "benchmarkCpuLoad": 2.1437375552425393,
+    "cpuLoad": 13.913845854985185,
+    "total": 360.2999999523163,
+    "gpuFinishMs": 65.30000001192093,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 62.79999999993015,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@2",
+        "at": 730147.1999999881,
+        "gpu": {
+          "attributes": 1992,
+          "attributesSize": 28297720,
+          "geometries": 510,
+          "indexAttributes": 457,
+          "indexAttributesSize": 4835976,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 532,
+          "programsSize": 9529341,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 171,
+          "texturesSize": 402917059,
+          "uniformBuffers": 1873,
+          "uniformBuffersSize": 2085456,
+          "total": 447665552
+        },
+        "heap": {
+          "usedSize": 421266412,
+          "totalSize": 484319232,
+          "embedderHeapUsedSize": 15692464,
+          "backingStorageSize": 384506499
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-53-khu_tro_choi@1.json",
+    "scene": "khu_tro_choi@1",
+    "fromScene": "room:khu_tro_choi@2",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 9.96796403586795,
+    "benchmarkCpuLoad": 5.285539822583383,
+    "cpuLoad": 15.253503858451333,
+    "total": 354.2999999523163,
+    "gpuFinishMs": 65.80000001192093,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 62.79999999993015,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@1",
+        "at": 734458.1999999881,
+        "gpu": {
+          "attributes": 1992,
+          "attributesSize": 28297720,
+          "geometries": 510,
+          "indexAttributes": 457,
+          "indexAttributesSize": 4835976,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 532,
+          "programsSize": 9529341,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 171,
+          "texturesSize": 402917059,
+          "uniformBuffers": 1882,
+          "uniformBuffersSize": 2087040,
+          "total": 447667136
+        },
+        "heap": {
+          "usedSize": 105910788,
+          "totalSize": 111812608,
+          "embedderHeapUsedSize": 8315440,
+          "backingStorageSize": 340278239
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-54-khu_tro_choi@2.json",
+    "scene": "khu_tro_choi@2",
+    "fromScene": "room:khu_tro_choi@1",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 16.88949554466206,
+    "benchmarkCpuLoad": 2.588420950955048,
+    "cpuLoad": 19.47791649561711,
+    "total": 397.80000001192093,
+    "gpuFinishMs": 98.89999997615814,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 93.80000000004657,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@2",
+        "at": 738771.3000000119,
+        "gpu": {
+          "attributes": 1992,
+          "attributesSize": 28297720,
+          "geometries": 510,
+          "indexAttributes": 457,
+          "indexAttributesSize": 4835976,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 532,
+          "programsSize": 9529341,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 171,
+          "texturesSize": 402917059,
+          "uniformBuffers": 1891,
+          "uniformBuffersSize": 2088624,
+          "total": 447668720
+        },
+        "heap": {
+          "usedSize": 107334524,
+          "totalSize": 113647616,
+          "embedderHeapUsedSize": 8970456,
+          "backingStorageSize": 340279881
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-55-khu_tro_choi@3.json",
+    "scene": "khu_tro_choi@3",
+    "fromScene": "room:khu_tro_choi@2",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.67348286544503,
+    "benchmarkCpuLoad": 2.139826132897948,
+    "cpuLoad": 13.813308998342977,
+    "total": 398.5,
+    "gpuFinishMs": 65.80000001192093,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 94,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@3",
+        "at": 742989.3000000119,
+        "gpu": {
+          "attributes": 1992,
+          "attributesSize": 28297720,
+          "geometries": 510,
+          "indexAttributes": 457,
+          "indexAttributesSize": 4835976,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 532,
+          "programsSize": 9529341,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 171,
+          "texturesSize": 402917059,
+          "uniformBuffers": 1900,
+          "uniformBuffersSize": 2090208,
+          "total": 447670304
+        },
+        "heap": {
+          "usedSize": 107038824,
+          "totalSize": 114434048,
+          "embedderHeapUsedSize": 9578456,
+          "backingStorageSize": 340281471
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-56-khu_tro_choi@2.json",
+    "scene": "khu_tro_choi@2",
+    "fromScene": "room:khu_tro_choi@3",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.25228597581539,
+    "benchmarkCpuLoad": 2.1982608276725957,
+    "cpuLoad": 14.450546803487985,
+    "total": 374.60000002384186,
+    "gpuFinishMs": 65.19999998807907,
+    "maxDuring": 0,
+    "maxAfter": 0,
+    "longestFrame": 93.70000000006985,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [],
+    "memorySamples": [
+      {
+        "place": "room:khu_tro_choi@2",
+        "at": 747270.9000000358,
+        "gpu": {
+          "attributes": 1992,
+          "attributesSize": 28297720,
+          "geometries": 510,
+          "indexAttributes": 457,
+          "indexAttributesSize": 4835976,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 532,
+          "programsSize": 9529341,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 171,
+          "texturesSize": 402917059,
+          "uniformBuffers": 1909,
+          "uniformBuffersSize": 2091792,
+          "total": 447671888
+        },
+        "heap": {
+          "usedSize": 110533268,
+          "totalSize": 117055488,
+          "embedderHeapUsedSize": 10328448,
+          "backingStorageSize": 340283058
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-57-city.json",
+    "scene": "city",
+    "fromScene": "room:khu_tro_choi@2",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 13.703954502614245,
+    "benchmarkCpuLoad": 15.861103963819968,
+    "cpuLoad": 29.565058466434213,
+    "total": 20173.599999964237,
+    "gpuFinishMs": 359.0999999642372,
+    "maxDuring": 143,
+    "maxAfter": 0,
+    "longestFrame": 344.20000000006985,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 253,
+    "materialsBuilt": 201,
+    "tasks": [
+      {
+        "startTime": 751330.6000000238,
+        "duration": 143,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 752031.4000000358,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 753647,
+        "duration": 136,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 771411.1999999881,
+        "gpu": {
+          "attributes": 2665,
+          "attributesSize": 65148600,
+          "geometries": 688,
+          "indexAttributes": 482,
+          "indexAttributesSize": 5195712,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 707,
+          "programsSize": 12674596,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 8,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 212,
+          "texturesSize": 495263606,
+          "uniformBuffers": 2378,
+          "uniformBuffersSize": 2720960,
+          "total": 581003474
+        },
+        "heap": {
+          "usedSize": 449361724,
+          "totalSize": 496902144,
+          "embedderHeapUsedSize": 13477984,
+          "backingStorageSize": 383914132
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 751472,
+        "duration": 1.600000023841858,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 753611.6000000238,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.30000001192092896
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-58-thu_y.json",
+    "scene": "thu_y",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.047745432293041,
+    "benchmarkCpuLoad": 14.222820176588847,
+    "cpuLoad": 25.27056560888189,
+    "total": 6401.800000011921,
+    "gpuFinishMs": 1096.5,
+    "maxDuring": 199,
+    "maxAfter": 0,
+    "longestFrame": 125.40000000002328,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 19,
+    "materialsBuilt": 19,
+    "tasks": [
+      {
+        "startTime": 775652.6000000238,
+        "duration": 199,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 778331.5,
+        "duration": 104,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:thu_y",
+        "at": 781895.4000000358,
+        "gpu": {
+          "attributes": 1989,
+          "attributesSize": 28236320,
+          "geometries": 501,
+          "indexAttributes": 448,
+          "indexAttributesSize": 4804272,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 562,
+          "programsSize": 10010049,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 171,
+          "texturesSize": 398658285,
+          "uniformBuffers": 1964,
+          "uniformBuffersSize": 2174400,
+          "total": 443883326
+        },
+        "heap": {
+          "usedSize": 138117788,
+          "totalSize": 402792448,
+          "embedderHeapUsedSize": 9705576,
+          "backingStorageSize": 362679008
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-59-city.json",
+    "scene": "city",
+    "fromScene": "room:thu_y",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.844753360244871,
+    "benchmarkCpuLoad": 15.388755933105616,
+    "cpuLoad": 27.233509293350487,
+    "total": 19503.899999976158,
+    "gpuFinishMs": 339.5,
+    "maxDuring": 136,
+    "maxAfter": 0,
+    "longestFrame": 312.79999999993015,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 253,
+    "materialsBuilt": 201,
+    "tasks": [
+      {
+        "startTime": 785739.4000000358,
+        "duration": 111,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 786083.5,
+        "duration": 103,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 786378.9000000358,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 787861.4000000358,
+        "duration": 136,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 805129.5,
+        "gpu": {
+          "attributes": 2697,
+          "attributesSize": 65164680,
+          "geometries": 688,
+          "indexAttributes": 482,
+          "indexAttributesSize": 5195712,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 729,
+          "programsSize": 13053685,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 8,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 213,
+          "texturesSize": 495296366,
+          "uniformBuffers": 2432,
+          "uniformBuffersSize": 2790160,
+          "total": 581500603
+        },
+        "heap": {
+          "usedSize": 318016684,
+          "totalSize": 368451584,
+          "embedderHeapUsedSize": 12554216,
+          "backingStorageSize": 384652742
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 785849.4000000358,
+        "duration": 1.5999999642372131,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 787839.1000000238,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.20000004768371582
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-6-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "room:bai_sat_hach_b",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 12.058882839282113,
+    "benchmarkCpuLoad": 7.989261947973382,
+    "cpuLoad": 20.048144787255495,
+    "total": 3535.399999976158,
+    "gpuFinishMs": 1032.6000000238419,
+    "maxDuring": 113,
+    "maxAfter": 0,
+    "longestFrame": 437.6999999999971,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 36,
+    "materialsBuilt": 36,
+    "tasks": [
+      {
+        "startTime": 79300,
+        "duration": 110,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 79798.60000002384,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 82716.69999998808,
+        "gpu": {
+          "attributes": 454,
+          "attributesSize": 14679224,
+          "geometries": 121,
+          "indexAttributes": 87,
+          "indexAttributesSize": 2253324,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 130,
+          "programsSize": 1562602,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 1,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 55,
+          "texturesSize": 121644073,
+          "uniformBuffers": 272,
+          "uniformBuffersSize": 365136,
+          "total": 140504359
+        },
+        "heap": {
+          "usedSize": 75451116,
+          "totalSize": 149291008,
+          "embedderHeapUsedSize": 5336872,
+          "backingStorageSize": 264411732
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-60-tiem_may.json",
+    "scene": "tiem_may",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.921891686717622,
+    "benchmarkCpuLoad": 7.881502592673516,
+    "cpuLoad": 19.80339427939114,
+    "total": 3424.800000011921,
+    "gpuFinishMs": 164,
+    "maxDuring": 156,
+    "maxAfter": 0,
+    "longestFrame": 62.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 14,
+    "materialsBuilt": 14,
+    "tasks": [
+      {
+        "startTime": 809223.1000000238,
+        "duration": 156,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:tiem_may",
+        "at": 812490.9000000358,
+        "gpu": {
+          "attributes": 2024,
+          "attributesSize": 28254224,
+          "geometries": 502,
+          "indexAttributes": 449,
+          "indexAttributesSize": 4804848,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 574,
+          "programsSize": 10108117,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 164,
+          "texturesSize": 397216855,
+          "uniformBuffers": 2003,
+          "uniformBuffersSize": 2227152,
+          "total": 442611196
+        },
+        "heap": {
+          "usedSize": 337171012,
+          "totalSize": 391258112,
+          "embedderHeapUsedSize": 13748712,
+          "backingStorageSize": 385695541
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-61-city.json",
+    "scene": "city",
+    "fromScene": "room:tiem_may",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 9.614259850984755,
+    "benchmarkCpuLoad": 14.526811924208236,
+    "cpuLoad": 24.14107177519299,
+    "total": 19285.399999976158,
+    "gpuFinishMs": 358,
+    "maxDuring": 131,
+    "maxAfter": 0,
+    "longestFrame": 281.29999999993015,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 253,
+    "materialsBuilt": 202,
+    "tasks": [
+      {
+        "startTime": 816300.8000000119,
+        "duration": 107,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 818442,
+        "duration": 131,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 835472.3000000119,
+        "gpu": {
+          "attributes": 2729,
+          "attributesSize": 65180760,
+          "geometries": 688,
+          "indexAttributes": 482,
+          "indexAttributesSize": 5195712,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 743,
+          "programsSize": 13156106,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 8,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 214,
+          "texturesSize": 495329126,
+          "uniformBuffers": 2481,
+          "uniformBuffersSize": 2849792,
+          "total": 581711496
+        },
+        "heap": {
+          "usedSize": 138621548,
+          "totalSize": 481959936,
+          "embedderHeapUsedSize": 10983640,
+          "backingStorageSize": 384407019
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 816407.3000000119,
+        "duration": 1.199999988079071,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 818388.6999999881,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.20000004768371582
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-62-tiem_goi_dau.json",
+    "scene": "tiem_goi_dau",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 9.198674720199053,
+    "benchmarkCpuLoad": 6.491501154734324,
+    "cpuLoad": 15.690175874933377,
+    "total": 3914.199999988079,
+    "gpuFinishMs": 158.5,
+    "maxDuring": 122,
+    "maxAfter": 0,
+    "longestFrame": 31.800000000046566,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 13,
+    "materialsBuilt": 13,
+    "tasks": [
+      {
+        "startTime": 839689.1999999881,
+        "duration": 122,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:tiem_goi_dau",
+        "at": 843426.6000000238,
+        "gpu": {
+          "attributes": 2053,
+          "attributesSize": 28268576,
+          "geometries": 501,
+          "indexAttributes": 448,
+          "indexAttributesSize": 4804272,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 587,
+          "programsSize": 10119822,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 166,
+          "texturesSize": 397511693,
+          "uniformBuffers": 2049,
+          "uniformBuffersSize": 2280624,
+          "total": 442984987
+        },
+        "heap": {
+          "usedSize": 170153652,
+          "totalSize": 482484224,
+          "embedderHeapUsedSize": 12371776,
+          "backingStorageSize": 385396332
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-63-city.json",
+    "scene": "city",
+    "fromScene": "room:tiem_goi_dau",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 9.963041757139168,
+    "benchmarkCpuLoad": 14.313635544128358,
+    "cpuLoad": 24.276677301267526,
+    "total": 18091.600000023842,
+    "gpuFinishMs": 422,
+    "maxDuring": 139,
+    "maxAfter": 0,
+    "longestFrame": 406.39999999990687,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 253,
+    "materialsBuilt": 202,
+    "tasks": [
+      {
+        "startTime": 847363.1000000238,
+        "duration": 108,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 849486.3000000119,
+        "duration": 139,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 865342.6000000238,
+        "gpu": {
+          "attributes": 2761,
+          "attributesSize": 65196840,
+          "geometries": 688,
+          "indexAttributes": 482,
+          "indexAttributesSize": 5195712,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 757,
+          "programsSize": 13258527,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 8,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 215,
+          "texturesSize": 495361886,
+          "uniformBuffers": 2529,
+          "uniformBuffersSize": 2907152,
+          "total": 581920117
+        },
+        "heap": {
+          "usedSize": 369609788,
+          "totalSize": 417996800,
+          "embedderHeapUsedSize": 13070736,
+          "backingStorageSize": 385835320
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 847469.6000000238,
+        "duration": 1.300000011920929,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 849464.3000000119,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.19999998807907104
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-64-cho_troi.json",
+    "scene": "cho_troi",
+    "fromScene": "city",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.199707022835009,
+    "benchmarkCpuLoad": 7.738681602757408,
+    "cpuLoad": 17.938388625592417,
+    "total": 4651.099999964237,
+    "gpuFinishMs": 1001.6000000238419,
+    "maxDuring": 161,
+    "maxAfter": 0,
+    "longestFrame": 62.5,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 17,
+    "materialsBuilt": 17,
+    "tasks": [
+      {
+        "startTime": 869678.8000000119,
+        "duration": 161,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:cho_troi",
+        "at": 874144.5,
+        "gpu": {
+          "attributes": 2092,
+          "attributesSize": 28289144,
+          "geometries": 504,
+          "indexAttributes": 451,
+          "indexAttributesSize": 4805136,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 603,
+          "programsSize": 10228632,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 7,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 168,
+          "texturesSize": 397806531,
+          "uniformBuffers": 2103,
+          "uniformBuffersSize": 2348400,
+          "total": 443477843
+        },
+        "heap": {
+          "usedSize": 383426436,
+          "totalSize": 448929792,
+          "embedderHeapUsedSize": 14475920,
+          "backingStorageSize": 386883460
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-65-city.json",
+    "scene": "city",
+    "fromScene": "room:cho_troi",
+    "visit": 2,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 10.055406879474168,
+    "benchmarkCpuLoad": 14.666716939837046,
+    "cpuLoad": 24.722123819311214,
+    "total": 20594.599999964237,
+    "gpuFinishMs": 349.19999998807907,
+    "maxDuring": 149,
+    "maxAfter": 0,
+    "longestFrame": 281.0999999999767,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 253,
+    "materialsBuilt": 202,
+    "tasks": [
+      {
+        "startTime": 878082.6000000238,
+        "duration": 113,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 878794.4000000358,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 880313.5,
+        "duration": 149,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "city",
+        "at": 898563.5,
+        "gpu": {
+          "attributes": 2793,
+          "attributesSize": 65212920,
+          "geometries": 688,
+          "indexAttributes": 482,
+          "indexAttributesSize": 5195712,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 771,
+          "programsSize": 13353660,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 8,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 216,
+          "texturesSize": 495394646,
+          "uniformBuffers": 2577,
+          "uniformBuffersSize": 2966288,
+          "total": 582123226
+        },
+        "heap": {
+          "usedSize": 165052652,
+          "totalSize": 511582208,
+          "embedderHeapUsedSize": 11458728,
+          "backingStorageSize": 385571262
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 878194.3000000119,
+        "duration": 1.399999976158142,
+        "detail": {
+          "buildMs": 5666.800000011921,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 880262.8000000119,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.20000004768371582
+        }
+      }
+    ]
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-7-bai_sat_hach_a1.json",
+    "scene": "bai_sat_hach_a1",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.056948538080658,
+    "benchmarkCpuLoad": 6.690929320914861,
+    "cpuLoad": 17.74787785899552,
+    "total": 2576.900000035763,
+    "gpuFinishMs": 939.6000000238419,
+    "maxDuring": 112,
+    "maxAfter": 0,
+    "longestFrame": 31.80000000000291,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 25,
+    "materialsBuilt": 25,
+    "tasks": [
+      {
+        "startTime": 86495.69999998808,
+        "duration": 112,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_a1",
+        "at": 88925.90000003576,
+        "gpu": {
+          "attributes": 483,
+          "attributesSize": 14701988,
+          "geometries": 131,
+          "indexAttributes": 97,
+          "indexAttributesSize": 2258280,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 147,
+          "programsSize": 1737520,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 1,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 56,
+          "texturesSize": 122430308,
+          "uniformBuffers": 298,
+          "uniformBuffersSize": 427920,
+          "total": 141556016
+        },
+        "heap": {
+          "usedSize": 59023232,
+          "totalSize": 148504576,
+          "embedderHeapUsedSize": 4772744,
+          "backingStorageSize": 265140867
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-8-bai_sat_hach.json",
+    "scene": "bai_sat_hach",
+    "fromScene": "room:bai_sat_hach_a1",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 11.178501937056541,
+    "benchmarkCpuLoad": 8.529416053628179,
+    "cpuLoad": 19.70791799068472,
+    "total": 4615,
+    "gpuFinishMs": 1416.9000000357628,
+    "maxDuring": 101,
+    "maxAfter": 0,
+    "longestFrame": 1124.9000000000087,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 51,
+    "materialsBuilt": 51,
+    "tasks": [
+      {
+        "startTime": 92394.69999998808,
+        "duration": 101,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach",
+        "at": 96903.10000002384,
+        "gpu": {
+          "attributes": 522,
+          "attributesSize": 14724880,
+          "geometries": 146,
+          "indexAttributes": 112,
+          "indexAttributesSize": 2263608,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 147,
+          "programsSize": 1714855,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 1,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 58,
+          "texturesSize": 128720192,
+          "uniformBuffers": 326,
+          "uniformBuffersSize": 480512,
+          "total": 147904047
+        },
+        "heap": {
+          "usedSize": 104096184,
+          "totalSize": 161349632,
+          "embedderHeapUsedSize": 6444224,
+          "backingStorageSize": 265859425
+        }
+      }
+    ],
+    "geometry": []
+  },
+  {
+    "build": "avoria-all-routes",
+    "file": "cac-tuyen-1-9-bai_sat_hach_b_v2.json",
+    "scene": "bai_sat_hach_b_v2",
+    "fromScene": "room:bai_sat_hach",
+    "visit": 1,
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 17.60387118304689,
+    "backgroundCpuDuringRun": 14.971257702778416,
+    "benchmarkCpuLoad": 8.247643711486099,
+    "cpuLoad": 23.218901414264515,
+    "total": 5404.599999964237,
+    "gpuFinishMs": 1627,
+    "maxDuring": 164,
+    "maxAfter": 0,
+    "longestFrame": 1062.3999999999942,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 57,
+    "materialsBuilt": 57,
+    "tasks": [
+      {
+        "startTime": 100849.60000002384,
+        "duration": 164,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:bai_sat_hach_b_v2",
+        "at": 106063.19999998808,
+        "gpu": {
+          "attributes": 576,
+          "attributesSize": 14812676,
+          "geometries": 166,
+          "indexAttributes": 132,
+          "indexAttributesSize": 2286924,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 162,
+          "programsSize": 1899336,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 1,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 63,
+          "texturesSize": 141562038,
+          "uniformBuffers": 363,
+          "uniformBuffersSize": 594272,
+          "total": 161155246
+        },
+        "heap": {
+          "usedSize": 114626224,
+          "totalSize": 176816128,
+          "embedderHeapUsedSize": 6658392,
+          "backingStorageSize": 269279878
+        }
+      }
+    ],
+    "geometry": []
+  }
+]

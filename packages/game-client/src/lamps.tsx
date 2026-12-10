@@ -1,6 +1,7 @@
 // Đèn đêm: 4 cột đèn pha cao kiểu sân bóng ở 4 góc vườn (đèn thật, rọi chéo vào giữa vườn) + cột điện bê tông ngoài ngõ
 // (chỉ bóng đèn phát sáng + vầng sáng dưới chân, không tốn đèn thật). Sáng dần theo độ tối của lightAt().
 import { useMemo } from "react";
+import { useDispose } from "./hooks/use-dispose";
 import * as THREE from "three/webgpu";
 import { E, makeKit, v } from "./kit";
 import { CITY_GATE } from "./surroundings";
@@ -132,6 +133,8 @@ export function Lamps({
 }) {
   const geos = useMemo(build, []);
   const glow = useMemo(glowTexture, []);
+  useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
+  useDispose(glow, (texture) => texture.dispose());
   const k = lampLevel(night);
   // 2 đèn: chọn 2 góc chéo (0 và 3) để ánh sáng phủ đều cả vườn
   const isMastLit = (i: number) =>

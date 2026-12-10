@@ -19,6 +19,7 @@ export type AssetKey =
   | (typeof AssetKeys.AUDIO)[keyof typeof AssetKeys.AUDIO];
 
 export const VEHICLE_IMPACT_AUDIO = "/mp3/vehicle-impact.mp3";
+export const SHOWROOM_ENVIRONMENT = "/textures/environments/st-fagans-interior-1k.hdr";
 export const RAINCOATS_MODEL = "/models/outfits/raincoats.glb";
 export const SHIPPER_CARGO_MODEL = "/models/crab-cargo.glb";
 export const SHIPPER_HELMET_MODEL = "/models/crab-helmet.glb?v=half-shell-v2";
@@ -115,6 +116,16 @@ export const PET_MODELS = {
   corgi: "/models/animals/corgi.glb",
   white_rabbit: "/models/animals/white-rabbit.glb",
 } as const;
+
+export const NPC_MODEL_CODES = [
+  "npc_anh_khoa", "npc_anh_phuc", "npc_anh_tin", "npc_ba_tu", "npc_bac_ba",
+  "npc_bs_tam", "npc_chi_lan", "npc_chu_bay", "npc_chu_sau", "npc_co_hoa",
+  "npc_co_mai", "npc_di_ut", "npc_ong_nam",
+] as const;
+
+export function hasNpcModel(code: string) {
+  return NPC_MODEL_CODES.some((available) => available === code);
+}
 
 export function npcModelPath(code: string) {
   return `/models/npcs/${code}.glb`;

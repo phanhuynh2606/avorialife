@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import {
@@ -8,6 +8,7 @@ import {
   type HanoiAmbientTrack,
 } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
+import { usePrecompiled } from "../hooks/use-precompiled";
 import { usePlayerPos } from "../hooks/use-player-pos";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
@@ -97,7 +98,6 @@ interface HanoiAmbientProps {
 }
 
 export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
-  const group = useRef<THREE.Group>(null);
   const player = usePlayerPos();
   const models = useAmbientVehicleModels(VEHICLE_URLS);
   const batches = useMemo(
@@ -116,6 +116,15 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
       ),
     [tier, paths, models],
   );
+  const group = useMemo(() => {
+    const root = new THREE.Group();
+    root.name = "hanoi-ambient";
+    root.add(
+      ...batches.flatMap(({ variants }) => variants.map(({ mesh }) => mesh)),
+    );
+    return root;
+  }, [batches]);
+  const ready = usePrecompiled(group);
   const world = useMemo(
     () => ({
       origin: new THREE.Vector3(),
@@ -133,9 +142,9 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
   );
 
   useFrame(({ camera }, dt) => {
-    if (!group.current) return;
+    if (!ready) return;
     const { origin, eye, pose, frustum, clip, spawnBounds } = world;
-    group.current.getWorldPosition(origin);
+    group.getWorldPosition(origin);
     camera.updateWorldMatrix(true, false);
     camera.getWorldPosition(eye).sub(origin);
     const radius = TIERS[tier].radius;
@@ -248,13 +257,5 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
     }
   });
 
-  return (
-    <group name="hanoi-ambient" ref={group}>
-      {batches.flatMap(({ variants }, kind) =>
-        variants.map(({ mesh }, variant) => (
-          <primitive key={`${kind}:${variant}`} object={mesh} dispose={null} />
-        )),
-      )}
-    </group>
-  );
+  return <primitive object={group} visible={ready} dispose={null} />;
 }

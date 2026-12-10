@@ -1,0 +1,82 @@
+[
+  {
+    "build": "avoria-webgl-async-pilot",
+    "file": "phong-1-1.json",
+    "scene": "showroom_oto",
+    "fromScene": "city",
+    "backend": "WebGL2",
+    "quality": "Trung",
+    "profileCpu": false,
+    "backgroundCpuLoad": 5.961202231287988,
+    "backgroundCpuDuringRun": 1.1156631757370246,
+    "benchmarkCpuLoad": 14.264202433561357,
+    "cpuLoad": 15.379865609298381,
+    "total": 3827,
+    "gpuFinishMs": 34.19999998807907,
+    "maxDuring": 210,
+    "maxAfter": 0,
+    "longestFrame": 32,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 31,
+    "materialsBuilt": 32,
+    "tasks": [
+      {
+        "startTime": 46820.19999998808,
+        "duration": 140,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 49976.60000002384,
+        "duration": 210,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 50186.80000001192,
+        "duration": 166,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "room:showroom_oto",
+        "at": 50546.80000001192,
+        "gpu": {
+          "attributes": 982,
+          "attributesSize": 20170684,
+          "geometries": 379,
+          "indexAttributes": 341,
+          "indexAttributesSize": 3401946,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 46,
+          "programsSize": 732337,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 97,
+          "texturesSize": 193381774,
+          "uniformBuffers": 328,
+          "uniformBuffersSize": 82160,
+          "total": 217768901,
+          "renderObjects": 316,
+          "detachedInstances": 3
+        },
+        "heap": {
+          "usedSize": 171859548,
+          "totalSize": 229515264,
+          "embedderHeapUsedSize": 11006096,
+          "backingStorageSize": 289642789
+        }
+      }
+    ],
+    "geometry": []
+  }
+]

@@ -2,6 +2,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -10,8 +11,11 @@ import { type FpsLimit, type GameBridge } from "./bridge";
 import { renderQuality, type Quality } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
-import { hasPendingSceneCompiles } from "./hooks/use-precompiled";
-import { budgetWarmRenders } from "./warm-render-budget";
+import {
+  hasPendingSceneCompiles,
+  precompileVisibleWebGl,
+} from "./hooks/use-precompiled";
+import { budgetWarmRenders, waitForWarmGpu } from "./warm-render-budget";
 import { useProgress } from "@react-three/drei";
 import {
   avatarLoadProgress,
@@ -56,6 +60,7 @@ export function SceneWarmup({
   quality,
   mobile,
   cameraFar,
+  indoor,
   onDowngrade,
 }: {
   bridge: GameBridge;
@@ -64,19 +69,21 @@ export function SceneWarmup({
   warmupKey: number;
   assetsReady: boolean;
   onWarmed: (key: number, painted: boolean) => void;
-  onWarmFrames: (key: number) => void;
+  onWarmFrames: (key: number, enabled?: boolean) => void;
   onProgress: (key: number, percent: number, description: string) => void;
   onAssetProgress: (key: number, ratio: number, description: string) => void;
   warmed: boolean;
   quality: Quality;
   mobile: boolean;
   cameraFar: number;
+  indoor: boolean;
   onDowngrade: () => void;
 }) {
   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
-  const idle = useGameFrameLoop(paused, limitFps, mobile && warmed);
+  const [draining, setDraining] = useState(false);
+  const idle = useGameFrameLoop(paused || draining, limitFps, mobile && warmed);
   const governor = useResolutionGovernor(
     renderQuality(quality, mobile),
     warmed && !paused,
@@ -125,6 +132,7 @@ export function SceneWarmup({
     let cancelled = false;
     let warming = false;
     let finished = false;
+    let preparedWebGl = false;
     let finishFrame = 0;
     const finish = (painted: boolean) => {
       if (cancelled || finished) return;
@@ -143,11 +151,34 @@ export function SceneWarmup({
     };
     const warmFrames = () => {
       if (cancelled || warming) return;
+      if (!preparedWebGl)
+        onProgress(warmupKey, 64, "Đang chuẩn bị đồ họa…");
       if (hasPendingSceneCompiles(gl)) {
         beginWarmup.current = warmFrames;
         return;
       }
       beginWarmup.current = null;
+      if (
+        !preparedWebGl &&
+        !(gl.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend
+      ) {
+        preparedWebGl = true;
+        void precompileVisibleWebGl(
+          gl,
+          scene,
+          camera,
+          () => !cancelled,
+          (ratio) => {
+            onProgress(
+              warmupKey,
+              64 + ratio * 14,
+              "Đang chuẩn bị đồ họa WebGL…",
+            );
+          },
+          indoor,
+        ).then(warmFrames, warmFrames);
+        return;
+      }
       warming = true;
       onWarmFrames(warmupKey);
       onProgress(warmupKey, 78, "Đang chuẩn bị cảnh…");
@@ -155,12 +186,31 @@ export function SceneWarmup({
       completeFrame.current = false;
       waitFrames.current = 4;
       finishWarmup.current = () => {
-        finishFrame = requestAnimationFrame(() => finish(true));
+        finishWarmup.current = null;
+        onProgress(warmupKey, 98, "Đang hoàn tất đồ họa…");
+        // A queue fence covers only earlier submissions. Stop rendering until it drains.
+        void waitForWarmGpu(gl, () => {
+          onWarmFrames(warmupKey, false);
+          // Keep the warmed camera/player pose fixed while the GPU drains.
+          setDraining(true);
+        })
+          .then(() => {
+            if (!cancelled)
+              finishFrame = requestAnimationFrame(() => {
+                setDraining(false);
+                onWarmFrames(warmupKey);
+                finish(true);
+              });
+          })
+          .catch(() => {
+            // Device loss recreates the renderer; this scene must not report ready.
+          });
       };
     };
     warmFrames();
     return () => {
       cancelled = true;
+      setDraining(false);
       cancelAnimationFrame(finishFrame);
       waitFrames.current = 0;
       finishWarmup.current = null;
@@ -175,6 +225,7 @@ export function SceneWarmup({
     bridge,
     warmupKey,
     assetsReady,
+    indoor,
     onWarmed,
     onWarmFrames,
     onProgress,

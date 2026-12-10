@@ -1,0 +1,454 @@
+[
+  {
+    "build": "avoria-memory-starfruit-fixed",
+    "file": "bo-nho-1.json",
+    "scene": "city",
+    "fromScene": "farm",
+    "backend": "WebGPU",
+    "quality": "Trung",
+    "profileCpu": false,
+    "portalMode": "walk",
+    "backgroundCpuLoad": 4.588878909120597,
+    "backgroundCpuDuringRun": 7.494446947840279,
+    "benchmarkCpuLoad": 10.336883993937233,
+    "cpuLoad": 17.831330941777512,
+    "total": 8591.700000047684,
+    "gpuFinishMs": 2853.199999988079,
+    "maxDuring": 123,
+    "maxAfter": 0,
+    "longestFrame": 1312,
+    "idleAtStart": true,
+    "certificationLoad": true,
+    "visibilityRecorded": true,
+    "certificationEligible": true,
+    "shaderVariants": 0,
+    "materialsBuilt": 0,
+    "tasks": [
+      {
+        "startTime": 114015.19999998808,
+        "duration": 123,
+        "phase": "trong",
+        "top": []
+      },
+      {
+        "startTime": 115859.59999996424,
+        "duration": 118,
+        "phase": "trong",
+        "top": []
+      }
+    ],
+    "memorySamples": [
+      {
+        "place": "farm",
+        "at": 28682.80000001192,
+        "gpu": {
+          "attributes": 427,
+          "attributesSize": 41137420,
+          "geometries": 187,
+          "indexAttributes": 45,
+          "indexAttributesSize": 2562252,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 48,
+          "programsSize": 704435,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 63,
+          "texturesSize": 118984434,
+          "uniformBuffers": 230,
+          "uniformBuffersSize": 51008,
+          "total": 163439549,
+          "renderObjects": 205,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 100335936,
+          "totalSize": 214564864,
+          "embedderHeapUsedSize": 5127584,
+          "backingStorageSize": 299389384
+        },
+        "heapAfterGc": {
+          "usedSize": 55156752,
+          "totalSize": 60162048,
+          "embedderHeapUsedSize": 3726016,
+          "backingStorageSize": 299189273
+        }
+      },
+      {
+        "place": "city",
+        "at": 43147.19999998808,
+        "gpu": {
+          "attributes": 1064,
+          "attributesSize": 73298744,
+          "geometries": 309,
+          "indexAttributes": 78,
+          "indexAttributesSize": 2604636,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 200,
+          "programsSize": 1933035,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 104,
+          "texturesSize": 207375865,
+          "uniformBuffers": 515,
+          "uniformBuffersSize": 542208,
+          "total": 285754488,
+          "renderObjects": 327,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 80261140,
+          "totalSize": 211681280,
+          "embedderHeapUsedSize": 7367928,
+          "backingStorageSize": 335968965
+        },
+        "heapAfterGc": {
+          "usedSize": 67370672,
+          "totalSize": 69337088,
+          "embedderHeapUsedSize": 7003408,
+          "backingStorageSize": 335968910
+        }
+      },
+      {
+        "place": "farm",
+        "at": 50151.09999996424,
+        "gpu": {
+          "attributes": 488,
+          "attributesSize": 41638928,
+          "geometries": 162,
+          "indexAttributes": 49,
+          "indexAttributesSize": 2562444,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 54,
+          "programsSize": 776993,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 63,
+          "texturesSize": 118984434,
+          "uniformBuffers": 238,
+          "uniformBuffersSize": 56384,
+          "total": 164019183,
+          "renderObjects": 209,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 90561104,
+          "totalSize": 144310272,
+          "embedderHeapUsedSize": 6389256,
+          "backingStorageSize": 321493441
+        },
+        "heapAfterGc": {
+          "usedSize": 57785284,
+          "totalSize": 62783488,
+          "embedderHeapUsedSize": 4839552,
+          "backingStorageSize": 299276341
+        }
+      },
+      {
+        "place": "city",
+        "at": 62963.09999996424,
+        "gpu": {
+          "attributes": 1134,
+          "attributesSize": 77028584,
+          "geometries": 309,
+          "indexAttributes": 78,
+          "indexAttributesSize": 2604636,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 200,
+          "programsSize": 1933035,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 104,
+          "texturesSize": 207375865,
+          "uniformBuffers": 515,
+          "uniformBuffersSize": 542208,
+          "total": 289484328,
+          "renderObjects": 327,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 116134264,
+          "totalSize": 188350464,
+          "embedderHeapUsedSize": 8620624,
+          "backingStorageSize": 336086620
+        },
+        "heapAfterGc": {
+          "usedSize": 68539260,
+          "totalSize": 72744960,
+          "embedderHeapUsedSize": 6979264,
+          "backingStorageSize": 335968913
+        }
+      },
+      {
+        "place": "farm",
+        "at": 69971.09999996424,
+        "gpu": {
+          "attributes": 520,
+          "attributesSize": 41655008,
+          "geometries": 162,
+          "indexAttributes": 49,
+          "indexAttributesSize": 2562444,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 54,
+          "programsSize": 776993,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 63,
+          "texturesSize": 118984434,
+          "uniformBuffers": 238,
+          "uniformBuffersSize": 56384,
+          "total": 164035263,
+          "renderObjects": 209,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 89161520,
+          "totalSize": 154533888,
+          "embedderHeapUsedSize": 5750672,
+          "backingStorageSize": 299450021
+        },
+        "heapAfterGc": {
+          "usedSize": 59206668,
+          "totalSize": 63832064,
+          "embedderHeapUsedSize": 4902800,
+          "backingStorageSize": 299276344
+        }
+      },
+      {
+        "place": "city",
+        "at": 82771.69999998808,
+        "gpu": {
+          "attributes": 1166,
+          "attributesSize": 77044664,
+          "geometries": 309,
+          "indexAttributes": 78,
+          "indexAttributesSize": 2604636,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 200,
+          "programsSize": 1933035,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 104,
+          "texturesSize": 207375865,
+          "uniformBuffers": 515,
+          "uniformBuffersSize": 542208,
+          "total": 289500408,
+          "renderObjects": 327,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 139077024,
+          "totalSize": 209321984,
+          "embedderHeapUsedSize": 8894456,
+          "backingStorageSize": 336102442
+        },
+        "heapAfterGc": {
+          "usedSize": 69462688,
+          "totalSize": 73531392,
+          "embedderHeapUsedSize": 6748136,
+          "backingStorageSize": 335968913
+        }
+      },
+      {
+        "place": "farm",
+        "at": 89929.59999996424,
+        "gpu": {
+          "attributes": 552,
+          "attributesSize": 41671088,
+          "geometries": 162,
+          "indexAttributes": 49,
+          "indexAttributesSize": 2562444,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 54,
+          "programsSize": 777007,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 63,
+          "texturesSize": 118984434,
+          "uniformBuffers": 238,
+          "uniformBuffersSize": 56384,
+          "total": 164051357,
+          "renderObjects": 209,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 94687532,
+          "totalSize": 147193856,
+          "embedderHeapUsedSize": 6475048,
+          "backingStorageSize": 321488138
+        },
+        "heapAfterGc": {
+          "usedSize": 60274964,
+          "totalSize": 65667072,
+          "embedderHeapUsedSize": 4919160,
+          "backingStorageSize": 299276358
+        }
+      },
+      {
+        "place": "city",
+        "at": 102808.69999998808,
+        "gpu": {
+          "attributes": 1198,
+          "attributesSize": 77060744,
+          "geometries": 309,
+          "indexAttributes": 78,
+          "indexAttributesSize": 2604636,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 198,
+          "programsSize": 1892196,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 104,
+          "texturesSize": 207375865,
+          "uniformBuffers": 513,
+          "uniformBuffersSize": 541296,
+          "total": 289474737,
+          "renderObjects": 326,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 149718732,
+          "totalSize": 202768384,
+          "embedderHeapUsedSize": 8821816,
+          "backingStorageSize": 336060694
+        },
+        "heapAfterGc": {
+          "usedSize": 71420260,
+          "totalSize": 76677120,
+          "embedderHeapUsedSize": 7061720,
+          "backingStorageSize": 335927165
+        }
+      },
+      {
+        "place": "farm",
+        "at": 109834,
+        "gpu": {
+          "attributes": 584,
+          "attributesSize": 41687168,
+          "geometries": 162,
+          "indexAttributes": 49,
+          "indexAttributesSize": 2562444,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 54,
+          "programsSize": 777160,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 63,
+          "texturesSize": 118984434,
+          "uniformBuffers": 238,
+          "uniformBuffersSize": 56384,
+          "total": 164067590,
+          "renderObjects": 209,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 104546016,
+          "totalSize": 155582464,
+          "embedderHeapUsedSize": 6498648,
+          "backingStorageSize": 321488288
+        },
+        "heapAfterGc": {
+          "usedSize": 61447644,
+          "totalSize": 66191360,
+          "embedderHeapUsedSize": 4888968,
+          "backingStorageSize": 299276508
+        }
+      },
+      {
+        "place": "city",
+        "at": 122461.80000001192,
+        "gpu": {
+          "attributes": 1241,
+          "attributesSize": 77879744,
+          "geometries": 311,
+          "indexAttributes": 78,
+          "indexAttributesSize": 2604636,
+          "indirectStorageAttributes": 0,
+          "indirectStorageAttributesSize": 0,
+          "programs": 202,
+          "programsSize": 1936568,
+          "readbackBuffers": 0,
+          "readbackBuffersSize": 0,
+          "renderTargets": 2,
+          "storageAttributes": 0,
+          "storageAttributesSize": 0,
+          "textures": 104,
+          "texturesSize": 207375865,
+          "uniformBuffers": 518,
+          "uniformBuffersSize": 542752,
+          "total": 290339565,
+          "renderObjects": 330,
+          "detachedInstances": 0
+        },
+        "heap": {
+          "usedSize": 142087672,
+          "totalSize": 208535552,
+          "embedderHeapUsedSize": 9226768,
+          "backingStorageSize": 336103909
+        },
+        "heapAfterGc": {
+          "usedSize": 72623244,
+          "totalSize": 78249984,
+          "embedderHeapUsedSize": 7035576,
+          "backingStorageSize": 335970620
+        }
+      }
+    ],
+    "geometry": [
+      {
+        "name": "hanoi-geometry-worker",
+        "startTime": 114137,
+        "duration": 1.5999999642372131,
+        "detail": {
+          "buildMs": 4456.399999976158,
+          "parts": 730,
+          "bytes": 150602666
+        }
+      },
+      {
+        "name": "hanoi-geometry-attached",
+        "startTime": 115844.69999998808,
+        "duration": 0,
+        "detail": {
+          "slices": 180,
+          "maxSliceMs": 0.30000001192092896
+        }
+      }
+    ]
+  }
+]

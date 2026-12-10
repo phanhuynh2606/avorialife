@@ -1,5 +1,17 @@
 import type * as THREE from "three/webgpu";
 
+/** Submitted WebGPU draws may still be compiling/executing after render() returns. */
+export function waitForWarmGpu(
+  renderer: { backend: unknown },
+  stopRendering: () => void,
+): Promise<void> {
+  stopRendering();
+  const backend = renderer.backend as {
+    device?: { queue: { onSubmittedWorkDone(): Promise<void> } };
+  };
+  return backend.device?.queue.onSubmittedWorkDone() ?? Promise.resolve();
+}
+
 /** Chặn riêng lượt vẽ đầu theo object/material/pass; bóng và phản chiếu đi qua cùng hàm. */
 export function budgetWarmRenders(
   renderer: Pick<THREE.WebGPURenderer, "renderObject" | "getRenderTarget"> & {

@@ -298,6 +298,8 @@ function SurroundingsScene({ data: { geos, plants }, night }: {
 }) {
   const laneTex = useMemo(() => laneTexture(140), []);
   const skyTex = useMemo(skylineTexture, []);
+  useDispose(laneTex, (texture) => texture.dispose());
+  useDispose(skyTex, (texture) => texture.dispose());
   return (
     <>
       <mesh

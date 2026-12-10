@@ -33,7 +33,8 @@ function makeDataTex(data: Uint8Array, size: number, srgb = true) {
 }
 
 /** Vữa vôi loang 512x512 (tương phản sáng-tối rõ để nhân màu ochre không bị phẳng như nhựa). */
-export function createLimewashTexture() {
+export function createLimewashTexture(pixels?: Uint8Array) {
+  if (pixels) return makeDataTex(pixels, 512, true);
   const S = 512;
   const data = new Uint8Array(S * S * 4);
   for (let y = 0; y < S; y++) {
@@ -60,7 +61,8 @@ export function createLimewashTexture() {
 }
 
 /** Nhựa đường Hà Nội cũ sẫm màu, có hạt sỏi & mảng vá nhẹ. */
-export function createAsphaltTexture() {
+export function createAsphaltTexture(pixels?: Uint8Array) {
+  if (pixels) return makeDataTex(pixels, 512, true);
   const S = 512;
   const data = new Uint8Array(S * S * 4);
   for (let y = 0; y < S; y++) {
@@ -82,7 +84,8 @@ export function createAsphaltTexture() {
 }
 
 /** Đá lát vỉa hè & đường dạo ven hồ: ô vuông granite xám 4x4 có mạch tối & lệch sắc từng viên. */
-export function createSidewalkTexture() {
+export function createSidewalkTexture(pixels?: Uint8Array) {
+  if (pixels) return makeDataTex(pixels, 512, true);
   const S = 512;
   const data = new Uint8Array(S * S * 4);
   const N = 4;

@@ -17,7 +17,7 @@ import {
   planStreetLife,
 } from "@avoria/game-config";
 import { expect, it } from "vitest";
-import { hanoiBenchTreeObstacles } from "../src/hanoi/HanoiDetails";
+import { hanoiBenchTreeObstacles } from "../src/hanoi/city-detail-plan";
 import { cityStreets } from "../src/hanoi/HanoiGeometry";
 import { buildMedianShrubs } from "../src/hanoi/hanoi-median-shrubs";
 import { planDistrictTrees } from "../src/hanoi/street-trees-plan";

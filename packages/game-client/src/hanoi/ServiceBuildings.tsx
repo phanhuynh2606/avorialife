@@ -1,7 +1,8 @@
 // Công trình dịch vụ ngoài phố dựng bằng img2threejs (.img2threejs/<tên>), đặt theo SERVICE_BUILDINGS của game-config.
 // Mỗi công trình gộp 1 lưới tô màu đỉnh; lá cây thay bằng thẻ lá atlas như các cây cảnh khác.
 import { useDispose } from "../hooks/use-dispose";
-import { memo, useMemo } from "react";
+import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
+import { memo, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
 import { HANOI_SURFACE, SERVICE_BUILDINGS, serviceBuildingFrame } from "@avoria/game-config";
 import { buildI2tGeometry, partMatrix, type I2tPart } from "./i2t-parts";
@@ -57,6 +58,8 @@ function foliage(parts: readonly I2tPart[]) {
 }
 
 export const ServiceBuildings = memo(function ServiceBuildings() {
+  const meshRefs = useRef<(THREE.Mesh | null)[]>([]);
+  useDisposeMeshes(() => meshRefs.current);
   const items = useMemo(
     () =>
       SERVICE_BUILDINGS.flatMap((b) => {
@@ -74,11 +77,11 @@ export const ServiceBuildings = memo(function ServiceBuildings() {
   useDispose(items, (its) => its.forEach((it) => { it.solid.dispose(); it.foliage?.dispose(); }));
   return (
     <>
-      {items.map((it) => (
+      {items.map((it, index) => (
         <group key={it.code} position={it.pos as unknown as [number, number, number]} rotation-y={it.yaw}>
           <group scale={it.scale as unknown as [number, number, number]}>
-            <mesh geometry={it.solid} material={solidMat} dispose={null} castShadow receiveShadow userData={{ camBlock: true }} />
-            {it.foliage && <mesh geometry={it.foliage} material={foliageMat} dispose={null} castShadow />}
+            <mesh ref={(mesh) => { meshRefs.current[index * 2] = mesh; }} geometry={it.solid} material={solidMat} dispose={null} castShadow receiveShadow userData={{ camBlock: true }} />
+            {it.foliage && <mesh ref={(mesh) => { meshRefs.current[index * 2 + 1] = mesh; }} geometry={it.foliage} material={foliageMat} dispose={null} castShadow />}
           </group>
           {it.code === "showroom_oto" && <ShowroomFacade />}
         </group>

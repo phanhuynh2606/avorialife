@@ -10,6 +10,8 @@ interface HangHanhDistrictProps {
   bridge: GameBridge;
   hour: number;
   shadowSize: number;
+  onReady?: () => void;
+  externalSun?: boolean;
 }
 
 const EXIT = INTERIORS[HANG_HANH]!.door;
@@ -18,6 +20,8 @@ export function HangHanhDistrict({
   bridge,
   hour,
   shadowSize,
+  onReady,
+  externalSun,
 }: HangHanhDistrictProps) {
   useRoomDoor(bridge, HANG_HANH, hangHanhFloor);
 
@@ -27,6 +31,8 @@ export function HangHanhDistrict({
         hour={hour}
         offset={HANG_HANH_ORIGIN}
         shadowSize={shadowSize}
+        onReady={onReady}
+        externalSun={externalSun}
       />
       <RemotePlayers bridge={bridge} outdoors />
       <group position={[EXIT.x, hangHanhFloor(EXIT.x, EXIT.y) + 0.01, EXIT.y]}>
