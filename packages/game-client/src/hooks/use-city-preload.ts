@@ -25,9 +25,6 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
       if (resource) {
         if (event.fps < baseline * 0.8) {
           resource.cancel();
-          performance.mark("hanoi-preload-cancelled", {
-            detail: { baseline, fps: event.fps },
-          });
           resource = undefined;
         }
         return;

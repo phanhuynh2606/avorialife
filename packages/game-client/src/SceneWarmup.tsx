@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { type FpsLimit, type GameBridge } from "./bridge";
@@ -9,6 +9,7 @@ import { precompile } from "./hooks/use-precompiled";
 import { waitForCompileProgress } from "./scene-progress";
 import { budgetWarmRenders } from "./warm-render-budget";
 import { useProgress } from "@react-three/drei";
+import { avatarLoadProgress, subscribeAvatarLoadProgress } from "./avatar/asset-progress";
 
 const SCENE_COMPILE_IDLE_MS = 2500;
 const SCENE_COMPILE_MAX_MS = 8000;
@@ -238,18 +239,23 @@ function AssetProgress({
   const loaded = useProgress((state) => state.loaded);
   const total = useProgress((state) => state.total);
   const active = useProgress((state) => state.active);
+  const bytes = useSyncExternalStore(subscribeAvatarLoadProgress, avatarLoadProgress, avatarLoadProgress);
   const baseline = useRef({ sceneKey, loaded: 0 });
   if (baseline.current.sceneKey !== sceneKey)
     baseline.current = { sceneKey, loaded };
   useEffect(() => {
     const count = total - baseline.current.loaded;
     if (!enabled || !active || count <= 0) return;
+    if (bytes.known && bytes.total > 0 && bytes.loaded < bytes.total) {
+      onProgress(sceneKey, 12 + 12 * bytes.loaded / bytes.total, `Đang tải nhân vật (${(bytes.loaded / 1048576).toFixed(1)}/${(bytes.total / 1048576).toFixed(1)} MB)…`);
+      return;
+    }
     const done = Math.max(0, loaded - baseline.current.loaded);
     onProgress(
       sceneKey,
       12 + (12 * done) / count,
       `Đang tải tài nguyên (${done}/${count} tệp)…`,
     );
-  }, [loaded, total, active, enabled, sceneKey, onProgress]);
+  }, [loaded, total, active, enabled, sceneKey, onProgress, bytes]);
   return null;
 }

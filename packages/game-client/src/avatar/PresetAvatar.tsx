@@ -13,6 +13,7 @@ import { FOOT_CLIP, SIT_CLIP, isMountClip } from "./constants";
 import { createNpcPoseClips } from "../npc-animation";
 import { Raincoat, type RaincoatFit } from "../raincoat";
 import { ShipperUniform } from "../ShipperGear";
+import { trackAvatarFiles, trackAvatarLoader } from "./asset-progress";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = PLAYER_HEIGHT;
@@ -86,11 +87,9 @@ interface Play {
 
 export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
   // Khởi động các request trước khi từng Suspense phải chờ asset trước đó.
-  useGLTF.preload(presetModelUrl(preset));
-  useGLTF.preload(ANIMATIONS_URL);
-  useGLTF.preload(IDLE_FEET_URL);
-  useGLTF.preload(BICYCLE_ANIMATIONS_URL);
-  useGLTF.preload(CAR_ANIMATIONS_URL);
+  const files = [presetModelUrl(preset), ANIMATIONS_URL, IDLE_FEET_URL, BICYCLE_ANIMATIONS_URL, CAR_ANIMATIONS_URL];
+  trackAvatarFiles(files);
+  for (const url of files) useGLTF.preload(url, true, true, trackAvatarLoader);
   if (CHARACTERS_CONFIG.presets[preset]?.recolor) useTexture.preload(maskUrl(preset));
 }
 

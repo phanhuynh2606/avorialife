@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.10",
     date: "10/12/2026",
     items: [
+      "Màn chờ tải nhân vật báo dung lượng đã tải; các nhóm cảnh và bóng đổ được chuẩn bị dần trước khi vào chơi.",
       "Khi đổi giữa vườn và phố, dữ liệu phố được giữ lại trong giới hạn bộ nhớ và ánh sáng được chuẩn bị đúng trước khi mở cảnh.",
       "Vườn, ngõ và mặt đường được chuẩn bị ở nền khi bạn vào khu.",
       "Màn chờ vào khu hiển thị phần trăm tải và dùng ảnh nền phù hợp với nơi bạn sắp đến.",

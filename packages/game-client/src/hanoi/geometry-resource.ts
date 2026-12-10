@@ -60,9 +60,6 @@ export function loadHanoiGeometry(
         );
         if (bytes > (lowMemory ? 24 : 192) * 1024 ** 2 && cached === entry)
           cached = undefined;
-        performance.mark("hanoi-geometry-cache", {
-          detail: { bytes, retained: cached === entry, speculative },
-        });
         worker.terminate();
         resolve({ ...parts, ambient: paths, bytes });
       };

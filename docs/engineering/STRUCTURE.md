@@ -341,6 +341,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `game-client/src/SceneWarmup.tsx` quản lý biên dịch và khung hình chuẩn bị trước khi tắt màn chờ. `hanoi/geometry-resource.ts` giữ một kết quả worker phố có giới hạn bộ nhớ trong phiên; `hooks/use-city-preload.ts` chuẩn bị dữ liệu khi vườn ổn định và máy không bật tiết kiệm dữ liệu.
 - `hooks/use-city-surface-pixels.ts` chờ worker dựng pixel mặt đường, các kiểu lát nền và phong hóa tường trước khi gắn các lớp dùng chúng. `farm/FarmMount.tsx` chia nhóm nhà, NPC, người chơi qua các khung hình; `warm-render-budget.ts` chia lượt vẽ đầu theo ngân sách và biến thể ánh sáng/pass.
 - `hanoi/nha-ong-weather.ts` dựng và giữ pixel phong hóa nhà ống, dùng chung giữa worker và material; dữ liệu hình học nhà vẫn ở `nha-ong.ts`.
+- `avatar/asset-progress.ts` nghe ProgressEvent của GLTFLoader để báo byte tải nhân vật mà không tải lại hay giữ thêm bản sao GLB.
 - `game-client/src/audio/sfx.ts` cấp WebAudio dùng chung cho cảnh 3D và web qua `@avoria/game-client/audio`. `apps/web/src/components/settings/AudioSettings.tsx` chỉnh âm lượng ba bus.
 - `game-client/src/audio/output.ts` quản lý AudioContext và các bus. `samples.ts` phát hiệu ứng MP3, `background.ts` chuyển nhạc và tiếng nền bằng fade, phát nối tiếp radio trên bus music. `apps/web/src/hooks/use-background-audio.ts` chọn âm thanh cho `/play` theo `game-config/src/audio.ts`; `components/play/VehicleRadio.tsx` điều khiển radio bằng phím O/nút HUD, nhớ kênh trong settings. Nhạc và ghi công nằm ở `public/mp3/radio/`.
 
