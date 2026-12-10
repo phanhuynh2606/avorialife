@@ -1,36 +1,37 @@
 import { HANOI_MAP, type HanoiMap } from "@avoria/game-config";
 import { useEffect, useState } from "react";
-import { planSidewalkLife, type SidewalkPlacement } from "../hanoi/sidewalk-plan";
+import { buildCityDetailPlan } from "../hanoi/city-detail-plan";
+type Plan = ReturnType<typeof buildCityDetailPlan>;
 
-const plans = new WeakMap<HanoiMap, Promise<SidewalkPlacement[]>>();
+const plans = new WeakMap<HanoiMap, Promise<Plan>>();
 
 function loadPlan(map: HanoiMap) {
   let pending = plans.get(map);
   if (pending) return pending;
-  pending = new Promise<SidewalkPlacement[]>(resolve => {
+  pending = new Promise<Plan>(resolve => {
     let worker: Worker | undefined;
     let settled = false;
     const fallback = () => {
       if (settled) return;
       settled = true;
       worker?.terminate();
-      resolve(planSidewalkLife(map));
+      resolve(buildCityDetailPlan(map));
     };
     try {
       worker = new Worker(new URL("../scene-geometry.worker.js", import.meta.url), { type: "module" });
-      worker.onmessage = ({ data }: MessageEvent<{ sidewalk: SidewalkPlacement[] }>) => {
-        if (!("sidewalk" in data)) return;
+      worker.onmessage = ({ data }: MessageEvent<{ details: Plan }>) => {
+        if (!("details" in data)) return;
         if (settled) return;
         settled = true;
         worker?.terminate();
-        resolve(data.sidewalk);
+        resolve(data.details);
       };
       worker.onerror = event => {
         event.preventDefault();
         fallback();
       };
       worker.onmessageerror = fallback;
-      worker.postMessage({ kind: "sidewalk", map: map === HANOI_MAP ? undefined : map });
+      worker.postMessage({ kind: "details", map: map === HANOI_MAP ? undefined : map });
     } catch {
       fallback();
     }
@@ -39,8 +40,8 @@ function loadPlan(map: HanoiMap) {
   return pending;
 }
 
-export function useSidewalkPlan(map: HanoiMap) {
-  const [result, setResult] = useState<{ map: HanoiMap; plan: SidewalkPlacement[] }>();
+export function useCityDetailPlan(map: HanoiMap) {
+  const [result, setResult] = useState<{ map: HanoiMap; plan: Plan }>();
   useEffect(() => {
     let active = true;
     void loadPlan(map).then(plan => {

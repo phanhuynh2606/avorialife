@@ -1,8 +1,10 @@
-import { HANOI_SURFACE, perimeterWalls, type HanoiMap } from "@avoria/game-config";
+import { perimeterWalls, type HanoiMap } from "@avoria/game-config";
 import { Instance, Instances } from "@react-three/drei";
 import { Suspense, useMemo } from "react";
 import { Path, Shape } from "three/webgpu";
-import { StreetTrees, type StreetTreeInstance } from "../trees";
+import { StreetTrees } from "../trees";
+import { perimeterTreeInstances } from "./perimeter-trees";
+export { perimeterTreeInstances } from "./perimeter-trees";
 
 interface HanoiPerimeterProps {
   bounds: HanoiMap["bounds"];
@@ -50,13 +52,6 @@ interface PerimeterSideProps {
   wall: ReturnType<typeof perimeterWalls>[number];
 }
 
-export function perimeterTreeInstances(length: number): StreetTreeInstance[] {
-  return Array.from({ length: Math.floor(length / 14) }, (_, i) => ({
-    position: [7 + i * 14 - length / 2, HANOI_SURFACE.greenery, -3.6 - (i % 3) * 1.1],
-    scale: 0.66 + (i % 5) * 0.055,
-    rotationY: i * 2.4,
-  }));
-}
 
 function PerimeterSide({ wall }: PerimeterSideProps) {
   const trees = useMemo(() => perimeterTreeInstances(wall.length), [wall.length]);

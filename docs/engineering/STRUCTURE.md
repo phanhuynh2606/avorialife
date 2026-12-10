@@ -341,7 +341,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 - `game-client/src/SceneWarmup.tsx` quản lý biên dịch và khung hình chuẩn bị trước khi tắt màn chờ. `hanoi/geometry-resource.ts` giữ một kết quả worker phố có giới hạn bộ nhớ trong phiên; `hooks/use-city-preload.ts` chuẩn bị dữ liệu khi vườn ổn định và máy không bật tiết kiệm dữ liệu.
 - `hooks/use-city-surface-pixels.ts` chờ worker dựng pixel mặt đường, các kiểu lát nền và phong hóa tường trước khi gắn các lớp dùng chúng. `farm/FarmMount.tsx` chia nhóm nhà, NPC, người chơi qua các khung hình; `warm-render-budget.ts` chia lượt vẽ đầu theo ngân sách và biến thể ánh sáng/pass.
-- `hanoi/sidewalk-plan.ts` giữ bộ lập vị trí vật dụng vỉa hè thuần dữ liệu, chạy trong `scene-geometry.worker.ts`; `hooks/use-sidewalk-plan.ts` giữ kết quả theo bản đồ. `HanoiDetails.tsx` gắn từng lớp cửa hàng, đạo cụ, biển chữ, cây rồi mới báo cảnh sẵn sàng.
+- `hanoi/sidewalk-plan.ts` giữ bộ lập vị trí vật dụng vỉa hè thuần dữ liệu; `city-detail-plan.ts` ghép với bố trí cây và khoảng trống ghế đá để chạy trong `scene-geometry.worker.ts`. `hooks/use-city-detail-plan.ts` giữ kết quả theo bản đồ. `perimeter-trees.ts` chia sẻ vị trí cây vòng ngoài. `HanoiDetails.tsx` gắn từng lớp cửa hàng, đạo cụ, biển chữ, cây rồi mới báo cảnh sẵn sàng.
 - `hanoi/nha-ong-weather.ts` dựng và giữ pixel phong hóa nhà ống, dùng chung giữa worker và material; dữ liệu hình học nhà vẫn ở `nha-ong.ts`.
 - `avatar/asset-progress.ts` nghe ProgressEvent của GLTFLoader để báo byte tải nhân vật mà không tải lại hay giữ thêm bản sao GLB.
 - `hooks/use-precompiled.ts` chọn đại diện cho cùng cấu trúc shader, giữ tập đèn đang bật và theo dõi promise compile để màn chờ không kết thúc khi còn việc dùng tài nguyên của cảnh.

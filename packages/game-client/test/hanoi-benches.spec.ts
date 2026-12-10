@@ -14,7 +14,7 @@ import {
   CITY_PROPS,
   DONG_KINH_SQUARE,
 } from "../src/hanoi/city-prop-placements";
-import { hanoiBenchTreeObstacles } from "../src/hanoi/HanoiDetails";
+import { hanoiBenchTreeObstacles } from "../src/hanoi/city-detail-plan";
 import { planHanoiProps } from "../src/hanoi/HanoiPropsLayer";
 import {
   BENCH_CLEARANCE,

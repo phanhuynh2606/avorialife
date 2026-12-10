@@ -10,12 +10,12 @@ import {
 import { buildSurfacePixels, type HanoiSurfaceKind } from "./hanoi/hanoi-surfaces";
 import { buildDistrictSurfacePixels } from "./hanoi/district-surfaces";
 import { buildNhaOngWeatherPixels } from "./hanoi/nha-ong-weather";
-import { planSidewalkLife, type SidewalkPlacement } from "./hanoi/sidewalk-plan";
+import { buildCityDetailPlan } from "./hanoi/city-detail-plan";
 import type { HanoiMap } from "@avoria/game-config";
 
 type SurfaceRequest = { kind: "surfaces"; textures: HanoiSurfaceKind[] };
-type SidewalkRequest = { kind: "sidewalk"; map?: HanoiMap };
-type SidewalkResponse = { sidewalk: SidewalkPlacement[] };
+type SidewalkRequest = { kind: "details"; map?: HanoiMap };
+type SidewalkResponse = { details: ReturnType<typeof buildCityDetailPlan> };
 export type HanoiSurfaceResponse = { texture: HanoiSurfaceKind; pixels: ReturnType<typeof buildSurfacePixels> };
 export type CityExtraSurfaceResponse = { district: ReturnType<typeof buildDistrictSurfacePixels>; weather: Uint8Array };
 
@@ -25,8 +25,8 @@ const worker = self as unknown as {
 };
 
 worker.onmessage = ({ data }) => {
-  if (data.kind === "sidewalk") {
-    worker.postMessage({ sidewalk: planSidewalkLife(data.map) }, []);
+  if (data.kind === "details") {
+    worker.postMessage({ details: buildCityDetailPlan(data.map) }, []);
     return;
   }
   if (data.kind === "surfaces") {
