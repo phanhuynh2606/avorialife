@@ -66,7 +66,7 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
   }
   return [0, 1, 2].map((k) => Math.max(sum[k]! / Math.max(w[k]!, 1), 0.02)) as [number, number, number];
 }
-const ANIMATIONS_URL = "/models/characters/anims.glb?v=jog-20261210-1";
+const ANIMATIONS_URL = "/models/characters/anims.glb?v=jog-20261210-2";
 const IDLE_FEET_URL = "/models/characters/idle-feet.glb";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
 const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb";

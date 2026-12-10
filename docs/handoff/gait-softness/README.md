@@ -12,7 +12,7 @@ Chỉ giữ video trong game và 4 GIF chạy tiêu biểu trong Git để kho m
 - Bàn tay khép hờ bằng trục ngón của chính từng preset, không dùng ngón FBX. Không sửa cổ tay. Chỉ áp vào run/chuyển sang walk; mixer fade về tư thế ngón gốc khi đổi dáng.
 - `run_to_walk` được dựng lại từ run mới và walk hiện tại, lệch pha **+0,06** vòng để cùng chân trụ; dài **0,8267 s**, kết thúc đúng pose đầu walk. Fade và cách chọn pha theo tư thế chân giữ như trước.
 - Bỏ `adjustRunningShoes` dành cho clip chạy nước rút cũ. Không phát kênh ToeBase của FBX để tránh bẻ giày; vẫn dùng đo đế thật để căn tiếp đất.
-- `FOOTSTEP_PHASES.run` là **[0,33; 0,84]**, `RUN_LANDING_PHASE` lấy cùng mốc chân trái. URL mới: `/models/characters/anims.glb?v=jog-20261210-1`.
+- `FOOTSTEP_PHASES.run` là **[0,33; 0,84]**, `RUN_LANDING_PHASE` lấy cùng mốc chân trái. URL mới: `/models/characters/anims.glb?v=jog-20261210-2`.
 
 Shared `PresetAvatar` áp dụng cho người chơi chính và người chơi khác. NPC hiện phát clip từ GLB riêng qua `NpcModel`; thư viện đó không đổi. Không thay code gắn dụng cụ; `vault` và các clip cầm dụng cụ nằm trong 12 clip giữ nguyên byte.
 
