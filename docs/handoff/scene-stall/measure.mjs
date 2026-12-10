@@ -34,6 +34,12 @@ const scenarios = {
 };
 assert(!only || only in scenarios);
 
+function processCpuDelta(before, after) {
+  const previous = new Map(before.map(process => [process.id, process.cpuTime]));
+  return after.reduce((sum, process) => sum + Math.max(0, process.cpuTime - (previous.get(process.id) ?? 0)), 0);
+}
+assert.equal(processCpuDelta([{ id: 1, cpuTime: 2 }], [{ id: 1, cpuTime: 3 }, { id: 2, cpuTime: 0.5 }]), 1.5);
+
 async function connect(url) {
   const socket = new WebSocket(url);
   await new Promise((resolve, reject) => {
@@ -96,7 +102,7 @@ function installProbe(compileDelayMs) {
   function frame(now) {
     if (previousFrame)
       bench.frames.push({ at: now, duration: now - previousFrame });
-    if (bench.frames.length > 1500) bench.frames.splice(0, 500);
+    if (bench.frames.length > 6000) bench.frames.splice(0, 2000);
     previousFrame = now;
     requestAnimationFrame(frame);
   }
@@ -155,6 +161,10 @@ function installProbe(compileDelayMs) {
     if (message && !bench.errors.includes(message) && bench.errors.length < 12)
       bench.errors.push(message);
   });
+  addEventListener("unhandledrejection", event => {
+    const message = String(event.reason);
+    if (!bench.errors.includes(message) && bench.errors.length < 12) bench.errors.push(message);
+  });
   new PerformanceObserver((list) => {
     for (const { startTime, duration } of list.getEntries()) {
       if (duration > 100) bench.tasks.push({ startTime, duration });
@@ -202,6 +212,8 @@ function installProbe(compileDelayMs) {
     const create = gl.backend.createNodeBuilder;
     const builderMetadata = new WeakMap();
     const previousCreated = gl.debug.onNodeBuilderCreated;
+    const fogIds = new WeakMap();
+    let nextFog = 0;
     gl.debug.onNodeBuilderCreated = (builder, renderObject) => {
       previousCreated?.(builder, renderObject);
       builderMetadata.set(builder, {
@@ -217,14 +229,15 @@ function installProbe(compileDelayMs) {
         pass: renderObject.passId,
         scene: renderObject.scene?.uuid,
         camera: renderObject.camera?.uuid,
-        target: gl.getRenderTarget()?.uuid,
-        targetTextures: gl.getRenderTarget()?.textures.map(t => [t.name, t.type, t.format]),
-        samples: gl.getRenderTarget()?.samples,
+        target: renderObject.context?.textures?.map(t => t.uuid).join(",") ?? "canvas",
+        targetTextures: renderObject.context?.textures?.map(t => [t.name, t.type, t.format]),
+        samples: renderObject.context?.sampleCount,
         rendererContext: [gl.contextNode?.id, gl.contextNode?.version],
         lighting: renderObject.lightsNode?.getCacheKey?.(),
-        mrt: gl.getMRT()?.id,
+        mrt: renderObject.context?.mrt?.id,
         env: renderObject.scene?.environment?.uuid,
-        fog: renderObject.scene?.fog?.type,
+        fog: (() => { const fog = renderObject.scene?.fog; if (!fog) return null; if (!fogIds.has(fog)) fogIds.set(fog, ++nextFog); return [fogIds.get(fog), Boolean(fog.isFogExp2), fog.near, fog.far, fog.density, fog.color.getHexString()]; })(),
+        sceneName: renderObject.scene?.name,
         color: renderObject.material?.color?.getHexString(),
         map: renderObject.material?.map?.uuid,
         context: renderObject.context?.id,
@@ -353,8 +366,9 @@ async function measure(name, places, run) {
       width,
       height,
       deviceScaleFactor: 1,
-      mobile: false,
+      mobile: process.env.SCENE_BENCH_MOBILE === "1",
     });
+    if (process.env.SCENE_BENCH_MOBILE === "1") await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await page.send("Page.addScriptToEvaluateOnNewDocument", {
       source: `(${installProbe})(${compileDelayMs})`,
     });
@@ -377,6 +391,8 @@ async function measure(name, places, run) {
     });
     const { gpu, modelName, commandLine } =
       await browser.send("SystemInfo.getInfo");
+    const protocol = await (await fetch(`http://${endpoint}/json/protocol`)).json();
+    const cpuClock = protocol.domains.find(domain => domain.domain === "SystemInfo")?.types?.find(type => type.id === "ProcessInfo")?.properties?.find(property => property.name === "cpuTime")?.description ?? "";
     assert.equal(ready.backend, backend, JSON.stringify(ready));
     assert(
       !/swiftshader|software adapter/i.test(
@@ -399,11 +415,13 @@ async function measure(name, places, run) {
         ),
       );
     }
-    await delay(1500);
+    await delay(Number(process.env.SCENE_BENCH_IDLE_BEFORE_GATE_MS ?? 1500));
+    const memorySamples = [];
     for (const [index, place] of places.entries()) {
       const tag = `${name}-${run}`;
       const targetRun = index === places.length - 1;
       const cpuBefore = targetRun ? cpus() : null;
+      const processCpuBefore = targetRun ? (await browser.send("SystemInfo.getProcessInfo")).processInfo : null;
       if (targetRun && profileCpu) {
         await page.send("Profiler.enable");
         await page.send("Profiler.setSamplingInterval", { interval: 1000 });
@@ -450,7 +468,7 @@ async function measure(name, places, run) {
       if (hideDuringLoad && targetRun) {
         await waitFor(() =>
           evaluate(
-            `sceneBench.events.some(e => e.type === 'sceneLoading' && e.active && e.at >= ${started})`,
+            `sceneBench.events.some(e => e.type === 'sceneLoading' && e.active && e.at >= ${started} && (e.progress ?? 12) >= ${Number(process.env.SCENE_BENCH_HIDE_AFTER_PROGRESS ?? 12)})`,
           ),
         );
         await page.send("Emulation.setFocusEmulationEnabled", {
@@ -463,6 +481,7 @@ async function measure(name, places, run) {
           await browser.send("Target.activateTarget", { targetId });
           await waitFor(() => evaluate("document.hidden"), 5000);
           await delay(500);
+          assert(!(await evaluate(`sceneBench.events.some(e => e.type === 'sceneLoading' && !e.active && e.at > ${started})`)), "Màn chờ đã tắt khi tab ẩn trước lượt vẽ đầy đủ");
           await browser.send("Target.activateTarget", {
             targetId: pageTarget.id,
           });
@@ -510,17 +529,23 @@ async function measure(name, places, run) {
       });
       if (index < places.length - 1) {
         await delay(1500);
+        memorySamples.push({ place, at: ended, heap: await page.send("Runtime.getHeapUsage"), gpu: await evaluate("({ ...sceneBench.gl.info.memory })") });
         continue;
       }
       if (portalMode) await evaluate("sceneBenchWalkAfter()");
       await delay(3000);
+      memorySamples.push({ place, at: ended, heap: await page.send("Runtime.getHeapUsage"), gpu: await evaluate("({ ...sceneBench.gl.info.memory })") });
       const profile = profileCpu
         ? (await page.send("Profiler.stop")).profile
         : null;
       const cpuAfter = cpus();
+      const processCpuAfter = (await browser.send("SystemInfo.getProcessInfo")).processInfo;
       const cpuDuration = (times) => Object.values(times).reduce((sum, time) => sum + time, 0);
       const total = cpuAfter.reduce((sum, cpu, i) => sum + cpuDuration(cpu.times) - cpuDuration(cpuBefore[i].times), 0);
       const idle = cpuAfter.reduce((sum, cpu, i) => sum + cpu.times.idle - cpuBefore[i].times.idle, 0);
+      const benchmarkCpuLoad = /\bseconds?\b/.test(cpuClock) ? processCpuDelta(processCpuBefore, processCpuAfter) * 1000 / total * 100 : null;
+      assert(benchmarkCpuLoad === null || benchmarkCpuLoad <= 105, "CPU clocks use incompatible units");
+      const backgroundCpuDuringRun = benchmarkCpuLoad === null ? null : Math.max(0, 100 * (1 - idle / total) - benchmarkCpuLoad);
       const { metrics } = await page.send("Performance.getMetrics");
       const navigationStart = metrics.find(
         (metric) => metric.name === "NavigationStart",
@@ -536,6 +561,7 @@ async function measure(name, places, run) {
       })()`);
       if (portalMode && place !== "interior") assert(!result.events.some(event => ["enterCity", "returnFarm"].includes(event.type) && event.at > ended && event.at < ended + 3000), "Đường phục hồi đã đi vào cổng lần nữa");
       assert(result.visible);
+      assert.equal(result.errors.length, 0, JSON.stringify(result.errors));
       const shown = result.events.find(
         (event) =>
           event.type === "sceneLoading" && event.active && event.at >= started,
@@ -590,6 +616,10 @@ async function measure(name, places, run) {
             longestFrame,
             cpuLoad: total > 0 ? 100 * (1 - idle / total) : null,
             backgroundCpuLoad,
+            benchmarkCpuLoad,
+            backgroundCpuDuringRun,
+            cpuClock,
+            memorySamples,
             shaderVariants: identities("key"),
             materialsBuilt: identities("materialId"),
             ...result,

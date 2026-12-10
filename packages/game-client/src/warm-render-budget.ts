@@ -5,10 +5,11 @@ export function budgetWarmRenders(
   renderer: Pick<THREE.WebGPURenderer, "renderObject" | "getRenderTarget"> & {
     debug?: Pick<THREE.WebGPURenderer["debug"], "onNodeBuilderCreated">;
   },
-  budgetMs = 8,
+  budgetMs = 16,
 ) {
   const original = renderer.renderObject;
   const seen = new Set<string>();
+  const encountered = new Set<string>();
   const layouts = new WeakMap<THREE.BufferGeometry, string>();
   let spentMs = 0;
   let active = false;
@@ -51,6 +52,7 @@ export function budgetWarmRenders(
       (typeof count === "number" && count > 1);
     const key = `${layout}:${material.uuid}:${material.version}:${camera.id}:${pass}:${target?.texture.id}:${target?.samples}:${lights?.getCacheKey(true)}:${object.receiveShadow}:${perObject ? object.uuid : ""}:${mesh.skeleton?.bones.length}:${mesh.morphTargetInfluences?.length}`;
     const known = seen.has(key);
+    encountered.add(key);
     if (!known) {
       if (added && spentMs >= budgetMs) {
         skipped++;
@@ -79,6 +81,9 @@ export function budgetWarmRenders(
     end() {
       active = false;
       return skipped === 0;
+    },
+    progress() {
+      return encountered.size ? seen.size / encountered.size : 0;
     },
     dispose() {
       active = false;

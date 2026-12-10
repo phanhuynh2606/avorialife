@@ -10,17 +10,13 @@ import { type FpsLimit, type GameBridge } from "./bridge";
 import { renderQuality, type Quality } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
-import { hasPendingSceneCompiles, precompile } from "./hooks/use-precompiled";
-import { waitForCompileProgress } from "./scene-progress";
+import { hasPendingSceneCompiles } from "./hooks/use-precompiled";
 import { budgetWarmRenders } from "./warm-render-budget";
 import { useProgress } from "@react-three/drei";
 import {
   avatarLoadProgress,
   subscribeAvatarLoadProgress,
 } from "./avatar/asset-progress";
-
-const SCENE_COMPILE_IDLE_MS = 2500;
-const SCENE_COMPILE_MAX_MS = 8000;
 
 /** Nền đang chạy + tên GPU; WebGPU trên Chrome giấu tên card nên có thể rỗng. */
 export function rendererInfo(gl: THREE.WebGPURenderer) {
@@ -99,6 +95,7 @@ export function SceneWarmup({
   const finishWarmup = useRef<(() => void) | null>(null);
   const budget = useRef<ReturnType<typeof budgetWarmRenders> | null>(null);
   const completeFrame = useRef(false);
+  const beginWarmup = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let reportedAt = performance.now();
@@ -138,7 +135,6 @@ export function SceneWarmup({
       finishWarmup.current = null;
       budget.current?.dispose();
       budget.current = null;
-      safety.stop();
       if (!readySent.current) {
         readySent.current = true;
         bridge.emit({ type: "ready", ...rendererInfo(gl) });
@@ -147,9 +143,14 @@ export function SceneWarmup({
     };
     const warmFrames = () => {
       if (cancelled || warming) return;
+      if (hasPendingSceneCompiles(gl)) {
+        beginWarmup.current = warmFrames;
+        return;
+      }
+      beginWarmup.current = null;
       warming = true;
       onWarmFrames(warmupKey);
-      onProgress(warmupKey, 93, "Đang kiểm tra khung hình…");
+      onProgress(warmupKey, 78, "Đang chuẩn bị cảnh…");
       budget.current = budgetWarmRenders(gl);
       completeFrame.current = false;
       waitFrames.current = 4;
@@ -157,40 +158,13 @@ export function SceneWarmup({
         finishFrame = requestAnimationFrame(() => finish(true));
       };
     };
-    const safety = waitForCompileProgress(
-      () => {
-        if (!warming) performance.mark("avoria-scene-compile-timeout");
-        warmFrames();
-      },
-      SCENE_COMPILE_IDLE_MS,
-      SCENE_COMPILE_MAX_MS,
-    );
-    const run = async () => {
-      onProgress(warmupKey, 78, "Đang chuẩn bị ánh sáng…");
-      try {
-        // Biên dịch cả vật ngoài khung nhìn: đi tới chỗ mới không phải dựng shader giữa khung hình
-        await precompile(gl, scene, camera, scene, ({ loaded, total }) => {
-          if (!cancelled && !warming && total > 0) {
-            safety.progress(loaded);
-            onProgress(
-              warmupKey,
-              78 + (14 * loaded) / total,
-              "Đang chuẩn bị ánh sáng…",
-            );
-          }
-        });
-      } catch {
-        // WebGL2 fallback hoặc shader chưa sẵn sàng: vẫn cho qua sau vài frame warm-up
-      }
-      warmFrames();
-    };
-    void run();
+    warmFrames();
     return () => {
       cancelled = true;
-      safety.stop();
       cancelAnimationFrame(finishFrame);
       waitFrames.current = 0;
       finishWarmup.current = null;
+      beginWarmup.current = null;
       budget.current?.dispose();
       budget.current = null;
     };
@@ -208,15 +182,24 @@ export function SceneWarmup({
 
   useFrame(() => {
     frames.current++;
+    if (beginWarmup.current && !hasPendingSceneCompiles(gl))
+      beginWarmup.current();
     if (waitFrames.current > 0) {
       if (completeFrame.current && !hasPendingSceneCompiles(gl))
         waitFrames.current--;
       else waitFrames.current = 4;
-      onProgress(
-        warmupKey,
-        97 - waitFrames.current,
-        "Đang kiểm tra khung hình…",
-      );
+      if (!completeFrame.current)
+        onProgress(
+          warmupKey,
+          78 + 14 * (budget.current?.progress() ?? 0),
+          "Đang chuẩn bị cảnh…",
+        );
+      else
+        onProgress(
+          warmupKey,
+          97 - waitFrames.current,
+          "Đang kiểm tra khung hình…",
+        );
       if (waitFrames.current === 0) finishWarmup.current?.();
       budget.current?.begin();
       queueMicrotask(() => {

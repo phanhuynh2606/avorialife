@@ -40,30 +40,3 @@ export function createPreparationProgress() {
     return 12 + assets * 12 + geometry * 52 + (avatar ? 2 : 0);
   };
 }
-
-export function waitForCompileProgress(
-  onTimeout: () => void,
-  idleMs: number,
-  maxMs: number,
-) {
-  const started = performance.now();
-  let lastProgress = started;
-  let loaded = 0;
-  let timer = setTimeout(check, Math.min(idleMs, maxMs));
-
-  function check() {
-    const remaining =
-      Math.min(lastProgress + idleMs, started + maxMs) - performance.now();
-    if (remaining <= 0) onTimeout();
-    else timer = setTimeout(check, remaining);
-  }
-
-  return {
-    progress(next: number) {
-      if (next <= loaded) return;
-      loaded = next;
-      lastProgress = performance.now();
-    },
-    stop: () => clearTimeout(timer),
-  };
-}

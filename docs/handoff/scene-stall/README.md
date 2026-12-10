@@ -6,6 +6,8 @@
 
 Candidate kế tiếp giảm queue compile bằng cách chọn một mesh đại diện cho cấu trúc material/attribute/bone giống nhau (giữ riêng instanced/batched và các biến thể shader), giữ Fog cùng identity khi đổi màu/khoảng nhìn, và không mở khu khi renderer còn promise compile. Ngân sách warm-up cũng nhận biết cache miss thực qua callback NodeBuilder, thay vì tin rằng family đã vẽ một lần sẽ luôn trúng cache. Tiến độ byte và geometry được cộng chung, nên geometry về trước không làm mất tiến độ tải nhân vật. Chưa có số chứng nhận cho candidate này.
 
+Vòng thử tiếp theo cho thấy compile toàn cảnh vẫn làm tổng vườn tăng: 8.100 ms, thử 3 batch song song còn 7.681 ms, so với main mới đo 3.862 ms. Phương án hiện tại bỏ lượt compile toàn cảnh lặp với lượt vẽ ấm: renderer dựng đúng shader/pass đang cần trong các khung vẽ có ngân sách **16 ms cho công việc mới**. Vẫn giữ precompile cho model nạp riêng, chờ chúng xong trước khi vẽ ấm, rồi yêu cầu 4 khung đầy đủ không bỏ nhóm nào. Xóa timer và helper deadline không còn dùng; tiến độ 78–92% dựa trên nhóm đã thực sự xử lý. Pilot vườn: **3.637 ms**, task lớn nhất **205 ms**, không thấy task >100 ms sau màn; main đối chứng: **3.861,5 ms / 841 ms**. CPU nền pilot tăng từ 19,0% trước lượt lên trung bình 24,1% trong lượt, nên đây vẫn chưa là chứng nhận đủ tải rảnh.
+
 ## Bằng chứng và nguyên nhân
 
 ### Điều tra tiếp 10/12: khóa cache lượt vẽ ấm

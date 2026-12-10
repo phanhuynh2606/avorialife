@@ -11,7 +11,7 @@ it("splits first draws across frames, includes shadow passes, and restores rende
     now += 10;
   };
   const renderer = { renderObject, getRenderTarget: () => null };
-  const budget = budgetWarmRenders(renderer);
+  const budget = budgetWarmRenders(renderer, 8);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera();
   const mesh = new THREE.Mesh();
@@ -32,11 +32,13 @@ it("splits first draws across frames, includes shadow passes, and restores rende
   draw(mesh);
   draw(second, "shadow");
   expect(budget.end()).toBe(false);
+  expect(budget.progress()).toBe(0.5);
   expect(drawn).toEqual([mesh]);
   budget.begin();
   draw(mesh);
   draw(second, "shadow");
   expect(budget.end()).toBe(true);
+  expect(budget.progress()).toBe(1);
   expect(drawn).toEqual([mesh, mesh, second]);
   budget.dispose();
   expect(renderer.renderObject).toBe(renderObject);

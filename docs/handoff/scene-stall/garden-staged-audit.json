@@ -1,0 +1,2076 @@
+{
+  "input": "C:\\Users\\HUYNHP~1\\AppData\\Local\\Temp/avoria-scene-v4-pilot/vuon-1-1.json",
+  "started": 34134.80000001192,
+  "warm": 35581.19999998808,
+  "ended": 37771.80000001192,
+  "cpuLoad": 40.16258308925408,
+  "total": 3637,
+  "summary": {
+    "First draw not covered by earlier model compilation": {
+      "count": 42,
+      "ms": 286.0999999642372
+    }
+  },
+  "builds": [
+    {
+      "start": 35756.80000001192,
+      "duration": 11.399999976158142,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 14318405772140918,
+      "materialKey": 8953807148437511,
+      "dynamicKey": 5364598623703407,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "context": 0,
+      "materialId": "9e7135f1-8a28-45d7-85fd-d89693c34c73",
+      "meshId": "69bc5afc-f3fc-4230-8cdf-fca0baf80bb9",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35769.19999998808,
+      "duration": 0.6000000238418579,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 6083100596758411,
+      "materialKey": 119247198094522,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "03f18026-2d5b-4cbc-ac15-490bd1ef6fb8",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35771.39999997616,
+      "duration": 0.5,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 7814619974516763,
+      "materialKey": 4114270350880758,
+      "dynamicKey": 3700349623636005,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "9116d5ea-56f0-4117-849c-fe00cbcc95be",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35772.09999996424,
+      "duration": 0.5,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 6400575895875947,
+      "materialKey": 436722497212058,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "8a5962ea-1317-432c-ba14-8a152ce9526e",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35774.59999996424,
+      "duration": 1.300000011920929,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 3991320066109778,
+      "materialKey": 290970442473773,
+      "dynamicKey": 3700349623636005,
+      "objectName": "batch_npc_chu_sau",
+      "parents": [
+        "npc_chu_sau",
+        "Scene",
+        "Group",
+        "Group",
+        "Group"
+      ],
+      "objectType": "SkinnedMesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "0d7ee1d8-a339-4371-b7e9-c0b11f855e92",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35776.69999998808,
+      "duration": 1,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 6982380716740901,
+      "materialKey": 3282031093104896,
+      "dynamicKey": 3700349623636005,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "b11d2ff9-97e8-4d10-971b-211df3e49e80",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35778.39999997616,
+      "duration": 0.5,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 7118190269963547,
+      "materialKey": 1154336871299658,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "40344568-c035-407b-ae81-fab39c82a817",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35779.59999996424,
+      "duration": 0.9000000357627869,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 7656818368654804,
+      "materialKey": 3956468745018799,
+      "dynamicKey": 3700349623636005,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "0d49a35a-0c3f-4ea8-b8de-d7d5e361bbb6",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35782.19999998808,
+      "duration": 0.699999988079071,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 12482473852563908,
+      "materialKey": 6518620453900018,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "f9b28737-751b-4504-afb3-e847ce63c708",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35783.19999998808,
+      "duration": 0.699999988079071,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 12432318770117980,
+      "materialKey": 6468465371454090,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "975bbd34-c70a-45fa-ae66-5419367785cc",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35784.19999998808,
+      "duration": 0.5,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 7360224733809308,
+      "materialKey": 1396371335145419,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "14a62867-22c2-4b13-941d-72ba172a6898",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35786.19999998808,
+      "duration": 0.699999988079071,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 13260047851538900,
+      "materialKey": 7296194452875011,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "d7d970b2-99f0-480a-8833-29844a828134",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35796.39999997616,
+      "duration": 0.800000011920929,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 12655769482607218,
+      "materialKey": 6691916083943329,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "bc26cd5b-3989-4323-b0c1-6eb0f7a1cf39",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35797.89999997616,
+      "duration": 0.6000000238418579,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 6848015176341851,
+      "materialKey": 884161777677962,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "5a6d0856-850d-49ae-80c7-b243641c125c",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35801,
+      "duration": 0.699999988079071,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 13612618284202692,
+      "materialKey": 7648764885538804,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "a91559c5-0e56-4e37-a679-090670eceed6",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35802.30000001192,
+      "duration": 1.199999988079071,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 7472159525440678,
+      "materialKey": 3771809901804673,
+      "dynamicKey": 3700349623636005,
+      "objectName": "batch_npc_ba_tu",
+      "parents": [
+        "npc_ba_tu",
+        "Scene",
+        "Group",
+        "Group",
+        "Group"
+      ],
+      "objectType": "SkinnedMesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "2e07b917-a2bf-40b2-9da1-51202df0121c",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35805.30000001192,
+      "duration": 0.5,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 6330568018027657,
+      "materialKey": 366714619363768,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "f2127143-351e-4809-a531-a357c4ba4062",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35806.19999998808,
+      "duration": 0.3999999761581421,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 14322872797669008,
+      "materialKey": 8359019399005118,
+      "dynamicKey": 5963853398663889,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": true,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "71d3c191-8193-4981-8275-0e38d5330078",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35810.69999998808,
+      "duration": 12.600000023841858,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 8210689757786961,
+      "materialKey": 2846091134083554,
+      "dynamicKey": 5364598623703407,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "context": 0,
+      "materialId": "f069b604-d070-4378-866a-a18b2a76ea6b",
+      "meshId": "5c2d8b76-d904-44f1-b57c-ace775142849",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35904.69999998808,
+      "duration": 0.8999999761581421,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 12219553328120878,
+      "materialKey": 8519203704484873,
+      "dynamicKey": 3700349623636005,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "200cb87a-d7f6-4c28-b3b5-f4bcc146f8a0",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35905.80000001192,
+      "duration": 0.699999988079071,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 3820886552602150,
+      "materialKey": 120536928966145,
+      "dynamicKey": 3700349623636005,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "3e2ed0ea-f4ff-4921-abb8-9fd6f702c4af",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35907.39999997616,
+      "duration": 0.699999988079071,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 8649331585886344,
+      "materialKey": 4948981962250339,
+      "dynamicKey": 3700349623636005,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "7e44ca75-4ef1-4d59-82de-68a3bb0a79f1",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35908.69999998808,
+      "duration": 0.6000000238418579,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 7584173183025444,
+      "materialKey": 3883823559389439,
+      "dynamicKey": 3700349623636005,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "1c05c26c-b484-4fd8-a5ad-f2d9f4883f5a",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35909.5,
+      "duration": 0.699999988079071,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 7589030343369773,
+      "materialKey": 3888680719733768,
+      "dynamicKey": 3700349623636005,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "0ecd48aa-3afc-4ae5-bac6-7fc36ed93b40",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35911.19999998808,
+      "duration": 0.6000000238418579,
+      "material": "NodeMaterial",
+      "samples": 1,
+      "rendering": true,
+      "key": 11938268533618552,
+      "materialKey": 8237918909982546,
+      "dynamicKey": 3700349623636005,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Shadow Map [ ID: 322 ]"
+      ],
+      "objectType": "Mesh",
+      "materialName": "ShadowMaterial",
+      "receiveShadow": false,
+      "shadowPass": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "c19dc495-fcc7-464a-bfe8-1d9349bca942",
+      "target": "40ccf62d-6f40-428a-8586-e03bda95a2f9",
+      "targetTextures": [
+        [
+          "ShadowMap",
+          1009,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "Shadow Map [ ID: 322 ]",
+      "context": 2,
+      "materialId": "1bd39f64-1566-4421-ad48-696ac0398253",
+      "meshId": "64d646be-d23d-40b8-8404-1ea9285b2e59",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35914.69999998808,
+      "duration": 11.199999988079071,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 11187304082950424,
+      "materialKey": 5822705459247018,
+      "dynamicKey": 5364598623703407,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "2d5b3e64-2fbe-4f8a-8bb9-a681dab2aade",
+      "context": 0,
+      "materialId": "c79b2aba-8722-4c8d-8d94-59afc7132c5b",
+      "meshId": "cdf87711-8366-410f-86ef-9896a79439c5",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 35958.80000001192,
+      "duration": 17.599999964237213,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 14129137525866510,
+      "materialKey": 8764538902163103,
+      "dynamicKey": 5364598623703407,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "context": 0,
+      "materialId": "8d63c49c-3d3a-4d5d-a481-ff757fb34af5",
+      "meshId": "abe572e5-5469-49c9-bb50-50ba033712b9",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 36148.30000001192,
+      "duration": 25.19999998807907,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 11352279073757160,
+      "materialKey": 5987680450053752,
+      "dynamicKey": 5364598623703407,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "context": 0,
+      "materialId": "c082b02b-4787-416f-99cd-a8e332816f08",
+      "meshId": "f3a7bdd4-bfea-4c19-8800-0e5f32bca0a5",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 36229.59999996424,
+      "duration": 14.600000023841858,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 7988888465417114,
+      "materialKey": 7904884556717108,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "acee6321-25cb-4fe4-a422-2df5f0084d9f",
+      "context": 0,
+      "materialId": "fe87ef35-ba2e-48c9-9097-3093b8ac0424",
+      "meshId": "f79d0f1f-b9c9-40ff-9e6f-b6dbb685c540",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 36406.5,
+      "duration": 21.5,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 2299338925265259,
+      "materialKey": 2215335016565253,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "25a271c7-57c4-4e4f-bb6e-759a76d68d70",
+      "context": 0,
+      "materialId": "fb546237-2096-4914-b1cf-a458f5411e34",
+      "meshId": "2cac0d9b-59e1-43c6-be33-e14586953aca",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 36451.89999997616,
+      "duration": 27.30000001192093,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 9532205047729328,
+      "materialKey": 4167606424025921,
+      "dynamicKey": 5364598623703407,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "context": 0,
+      "materialId": "24ab1f50-6a62-41b4-a0e1-3e091d23570e",
+      "meshId": "6f1c5f48-14d9-4de9-9fa8-ec784213591a",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 36655.30000001192,
+      "duration": 12.5,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 3517278532107826,
+      "materialKey": 3433274623407820,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "0c9360fb-2d61-4e7d-9a0f-6ef4f47288ea",
+      "context": 0,
+      "materialId": "0e4881fa-24d0-4d0f-acb7-912c0ec2712f",
+      "meshId": "b10ac355-165b-412f-acff-824248929b06",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 36668.80000001192,
+      "duration": 12.799999952316284,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 1227586567631031,
+      "materialKey": 1143582658931025,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "0c9360fb-2d61-4e7d-9a0f-6ef4f47288ea",
+      "context": 0,
+      "materialId": "6771195d-41ca-4668-adf8-f6a71fb9d55d",
+      "meshId": "46544f42-8680-40b1-b523-90905ebf8ba2",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 36818.69999998808,
+      "duration": 15.300000011920929,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 8998832474327154,
+      "materialKey": 8914828565627148,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "0c9360fb-2d61-4e7d-9a0f-6ef4f47288ea",
+      "context": 0,
+      "materialId": "ab7bed02-16a7-4001-93dc-0a2a20ab4091",
+      "meshId": "6e88f427-c40a-43f2-a476-9b85dd7b2ff4",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 36861.19999998808,
+      "duration": 18.399999976158142,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 1098088002672792,
+      "materialKey": 1014084093972786,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "0c9360fb-2d61-4e7d-9a0f-6ef4f47288ea",
+      "context": 0,
+      "materialId": "ec02bfba-62b2-4227-89ee-67e5a0ff1c6d",
+      "meshId": "fd91fcba-7b0f-4532-89e8-8678e97b3188",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 36896,
+      "duration": 14.800000011920929,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 10295291561350956,
+      "materialKey": 4930692937647549,
+      "dynamicKey": 5364598623703407,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "context": 0,
+      "materialId": "4d62e7b7-fb23-47f9-9a33-b508f6d8bd0e",
+      "meshId": "573a9658-f4c7-48ce-81d0-36bf81af89f7",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 37060.09999996424,
+      "duration": 13,
+      "material": "NodeMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 944087824506725,
+      "materialKey": 860083915806719,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "context": 0,
+      "materialId": "bebb5b30-eb04-4293-811d-d443396e083a",
+      "meshId": "7bbabd3a-1db6-40d4-acdc-b1cfde62240c",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 37074.69999998808,
+      "duration": 13.899999976158142,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 8472061004056310,
+      "materialKey": 3107462380352903,
+      "dynamicKey": 5364598623703407,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": true,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "2a25008c-f2f3-467c-b84e-d2619208d1ef",
+      "context": 0,
+      "materialId": "328b60e5-de0e-490e-ac65-1d32d1f5f08f",
+      "meshId": "fa7ba732-d620-4ef1-9514-7fbc011ef9d6",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 37233.69999998808,
+      "duration": 16.600000023841858,
+      "material": "MeshStandardMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 3278719254544709,
+      "materialKey": 3194715345844703,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "b8984eba-0458-4e5c-86aa-f443e2365aec",
+      "context": 0,
+      "materialId": "d2c47c34-c3d9-4ce3-83e9-ac08a7cd7713",
+      "meshId": "0480fd3a-311a-4d4e-acdb-1e12fe3d59ca",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 37438.09999996424,
+      "duration": 3.900000035762787,
+      "material": "MeshBasicMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 2193531090349746,
+      "materialKey": 2109527181649740,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "651c0c5b-befe-4612-a98b-3cea9fae3b37",
+      "context": 0,
+      "materialId": "9261a92d-3e77-4cf7-9cd7-c70ff09e17b8",
+      "meshId": "83672e83-65a6-43b7-a8b3-00fe2f9dc213",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 37443,
+      "duration": 4.899999976158142,
+      "material": "MeshBasicMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 1686596932725873,
+      "materialKey": 1602593024025867,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Mesh",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "651c0c5b-befe-4612-a98b-3cea9fae3b37",
+      "context": 0,
+      "materialId": "9261a92d-3e77-4cf7-9cd7-c70ff09e17b8",
+      "meshId": "83672e83-65a6-43b7-a8b3-00fe2f9dc213",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    },
+    {
+      "start": 37449,
+      "duration": 2.300000011920929,
+      "material": "SpriteMaterial",
+      "samples": 4,
+      "rendering": true,
+      "key": 4054200414700452,
+      "materialKey": 3970196506000446,
+      "dynamicKey": 84003908700006,
+      "objectName": "",
+      "parents": [
+        "Group",
+        "Group",
+        "Scene"
+      ],
+      "objectType": "Sprite",
+      "materialName": "",
+      "receiveShadow": false,
+      "scene": "ebd82590-828c-4a35-999c-141bfcec761a",
+      "camera": "1c2fa7b8-3863-4a3f-9933-c7777e893a9c",
+      "target": "8bb641a5-ca77-4617-b99c-0e2895917d3b",
+      "targetTextures": [
+        [
+          "output",
+          1016,
+          1023
+        ]
+      ],
+      "rendererContext": [
+        1041,
+        0
+      ],
+      "lighting": 4527220659234926,
+      "fog": [
+        1,
+        false,
+        65,
+        280,
+        null,
+        "e1e0df"
+      ],
+      "sceneName": "",
+      "color": "ffffff",
+      "map": "b9d0bd5f-cd34-42fe-9503-d7439cc1515d",
+      "context": 0,
+      "materialId": "02125130-0997-4122-81b8-d4ebaf807b64",
+      "meshId": "af958e9f-2b41-4622-b943-68eb689a4f64",
+      "changed": [],
+      "reason": "First draw not covered by earlier model compilation"
+    }
+  ]
+}
