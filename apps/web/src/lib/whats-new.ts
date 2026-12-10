@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "10/12/2026",
     items: [
       "Vườn, ngõ và mặt đường được chuẩn bị ở nền khi bạn vào khu.",
+      "Màn chờ vào khu hiển thị phần trăm tải và dùng ảnh nền phù hợp với nơi bạn sắp đến.",
       "Bước đi tách hai chân rõ hơn, đế giày phẳng khi chân trụ; vượt rào đáp xa hơn và nhảy khi đi vẫn giữ đà.",
       "Tên phố trên bản đồ dễ đọc hơn: các đoạn đường liền nhau dùng chung nhãn và đường lớn được ưu tiên hiển thị.",
     ],

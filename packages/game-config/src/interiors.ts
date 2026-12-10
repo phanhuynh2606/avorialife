@@ -317,9 +317,12 @@ const STAIR_GAP = 0.4;
 const STAIR_LANDING_DEPTH = 2.7;
 const STAIR_LANDING_TRANSITION = 1.9;
 
+const DRIVING_LOADING_BG = "/images/driving-loading-bg.webp";
+
 export const INTERIORS: Record<string, InteriorDef> = {
   [DRIVING_GROUND.code]: {
     ...DRIVING_GROUND,
+    loadingBg: DRIVING_LOADING_BG,
     poi: LICENSE_CENTER_POI.code,
     spawn: DRIVING_GROUND.arrival,
     bounds: DRIVING_PRECINCTS.reception,
@@ -330,6 +333,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
   [DRIVING_LEGACY.code]: {
     ...DRIVING_GROUND,
     ...DRIVING_LEGACY,
+    loadingBg: DRIVING_LOADING_BG,
     poi: LICENSE_CENTER_POI.code,
     spawn: DRIVING_LEGACY.door,
     counter: DRIVING_LEGACY.door,
@@ -339,6 +343,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
   [DRIVING_FORMER_B.code]: {
     ...DRIVING_GROUND,
     ...DRIVING_FORMER_B,
+    loadingBg: DRIVING_LOADING_BG,
     yard: DRIVING_LICENSE.B,
     bounds: DRIVING_PRECINCTS.B,
     poi: LICENSE_CENTER_POI.code,
@@ -351,6 +356,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
     const bounds = DRIVING_PRECINCTS[license];
     const def: InteriorDef = {
       ...DRIVING_GROUND, ...yard, yard: license, bounds,
+      loadingBg: DRIVING_LOADING_BG,
       poi: LICENSE_CENTER_POI.code, counter: yard.spawn, zones: [],
       solids: drivingFences(bounds),
     };
@@ -358,6 +364,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
   })),
   [HANG_HANH]: {
     kind: "street_district",
+    loadingBg: "/images/city-loading-bg.webp",
     poi: HANG_HANH,
     name: HANG_HANH_NAME,
     ...HANG_HANH_SIZE,

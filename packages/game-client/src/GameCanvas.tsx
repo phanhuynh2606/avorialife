@@ -57,6 +57,7 @@ import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
 import { ContactShadows } from "./ContactShadows";
 import { precompile } from "./hooks/use-precompiled";
+import { createSceneProgress } from "./scene-progress";
 
 const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
 const MOBILE_QUALITY_FALLBACK_KEY = "avoria.graphics-fallback.mobile";
@@ -135,6 +136,7 @@ function Report({
   assetsReady,
   onWarmed,
   onWarmFrames,
+  onProgress,
   warmed,
   quality,
   mobile,
@@ -146,8 +148,9 @@ function Report({
   limitFps: FpsLimit;
   warmupKey: number;
   assetsReady: boolean;
-  onWarmed: (key: number) => void;
+  onWarmed: (key: number, painted: boolean) => void;
   onWarmFrames: (key: number) => void;
+  onProgress: (key: number, percent: number, description: string) => void;
   warmed: boolean;
   quality: Quality;
   mobile: boolean;
@@ -197,8 +200,12 @@ function Report({
     if (!assetsReady) return;
     let cancelled = false;
     let warming = false;
-    const finish = () => {
-      if (cancelled) return;
+    let finished = false;
+    let finishFrame = 0;
+    const finish = (painted: boolean) => {
+      if (cancelled || finished) return;
+      finished = true;
+      cancelAnimationFrame(finishFrame);
       warming = true;
       waitFrames.current = 0;
       finishWarmup.current = null;
@@ -207,26 +214,39 @@ function Report({
         readySent.current = true;
         bridge.emit({ type: "ready", ...rendererInfo(gl) });
       }
-      onWarmed(warmupKey);
+      onWarmed(warmupKey, painted);
     };
     const warmFrames = () => {
       if (cancelled || warming) return;
       warming = true;
       onWarmFrames(warmupKey);
+      onProgress(warmupKey, 93, "Đang kiểm tra khung hình…");
       waitFrames.current = 4;
-      finishWarmup.current = finish;
+      finishWarmup.current = () => {
+        finishFrame = requestAnimationFrame(() => finish(true));
+      };
     };
+    const onVisibilityChange = () => {
+      if (document.hidden && warming) finish(false);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     // Driver shader compilation is best effort. Keep the frame gate even if it takes longer.
     const safety = setTimeout(() => {
       if (pausedRef.current || document.hidden) {
         onWarmFrames(warmupKey);
-        finish();
-      } else warmFrames();
+        finish(false);
+      }
+      else warmFrames();
     }, SCENE_COMPILE_WAIT_MS);
     const run = async () => {
+      onProgress(warmupKey, 78, "Đang chuẩn bị ánh sáng…");
       try {
         // Biên dịch cả vật ngoài khung nhìn: đi tới chỗ mới không phải dựng shader giữa khung hình
-        await precompile(gl, scene, camera, scene);
+        await precompile(gl, scene, camera, scene, ({ loaded, total }) => {
+          if (!cancelled && !warming && total > 0) {
+            onProgress(warmupKey, 78 + 14 * loaded / total, "Đang chuẩn bị ánh sáng…");
+          }
+        });
       } catch {
         // WebGL2 fallback hoặc shader chưa sẵn sàng: vẫn cho qua sau vài frame warm-up
       }
@@ -236,15 +256,18 @@ function Report({
     return () => {
       cancelled = true;
       clearTimeout(safety);
+      cancelAnimationFrame(finishFrame);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       waitFrames.current = 0;
       finishWarmup.current = null;
     };
-  }, [gl, scene, camera, bridge, warmupKey, assetsReady, onWarmed, onWarmFrames]);
+  }, [gl, scene, camera, bridge, warmupKey, assetsReady, onWarmed, onWarmFrames, onProgress]);
 
   useFrame(() => {
     frames.current++;
     if (waitFrames.current > 0) {
       waitFrames.current--;
+      onProgress(warmupKey, 97 - waitFrames.current, "Đang kiểm tra khung hình…");
       if (waitFrames.current === 0) finishWarmup.current?.();
     }
   });
@@ -367,8 +390,10 @@ export const GameCanvas = memo(function GameCanvas({
   paused = false,
   topDown = false,
   weather,
+  prepareSceneBackground,
 }: {
   bridge: GameBridge;
+  prepareSceneBackground?: () => Promise<void>;
   /** Mức đồ họa lưu sẵn từ localStorage để khởi tạo đúng ngay lần đầu, không phải compile lại 2 lần. */
   initialQuality?: QualityPreference;
   initialEnvEffects?: boolean;
@@ -458,6 +483,23 @@ export const GameCanvas = memo(function GameCanvas({
   useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
+  const [sceneProgress] = useState(createSceneProgress);
+  const loadingLabel = useRef<string | undefined>(undefined);
+  const reportProgress = useCallback((key: number, percent: number, description: string, ready = false) => {
+    if (key !== latestWarmup.current) return;
+    const progress = sceneProgress(key, percent, ready);
+    if (progress !== undefined) bridge.emit({ type: "sceneLoading", active: true, label: loadingLabel.current, description, progress });
+  }, [bridge, sceneProgress]);
+  const onCityGeometryProgress = useCallback((ratio: number) => {
+    reportProgress(rendered.key, 24 + 52 * ratio, "Đang dựng phố…");
+  }, [rendered.key, reportProgress]);
+  useEffect(() => {
+    if (assetsReady) return;
+    const avatarReady = avatarKey === readyAvatarKey;
+    const farmParts = Number(readyYardKey === rendered.key) + Number(readyLaneKey === rendered.key);
+    const building = place === "farm" ? "Đang dựng vườn…" : place === "city" ? "Đang dựng phố…" : "Đang dựng khu vực…";
+    reportProgress(rendered.key, 12 + (avatarReady ? 7 : 0) + (place === "farm" ? farmParts * 25 : 0), avatarReady || farmParts ? building : "Đang tải nhân vật…");
+  }, [assetsReady, avatarKey, place, readyAvatarKey, readyLaneKey, readyYardKey, rendered.key, reportProgress]);
   const downgradeNotice = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (rendered.scene === nextScene) return;
@@ -476,30 +518,47 @@ export const GameCanvas = memo(function GameCanvas({
         : nextScene.place === "interior" && interiorName
           ? `Đang vào ${interiorName}…`
           : AREA_LOADING_LABELS[nextScene.place];
-      description = "Đang dựng cảnh và chuẩn bị đồ họa 3D…";
+      description = "Đang tải nhân vật…";
     }
     // Báo màn chờ trước khi trình duyệt vẽ để hộp thoại không lóe giữa hai cảnh.
-    bridge.emit({ type: "sceneLoading", active: true, label, description });
+    loadingLabel.current = label;
+    reportProgress(key, 12, description);
 
     // Chừa một lần paint cho màn chờ trước khi dựng scene hoặc đổi pipeline.
+    let cancelled = false;
     let apply = 0;
     const paint = requestAnimationFrame(() => {
-      apply = requestAnimationFrame(() => setRendered({ scene: nextScene, key }));
+      apply = requestAnimationFrame(async () => {
+        if (switchingArea) await prepareSceneBackground?.().catch(() => {});
+        if (!cancelled) setRendered({ scene: nextScene, key });
+      });
     });
     return () => {
+      cancelled = true;
       cancelAnimationFrame(paint);
       cancelAnimationFrame(apply);
     };
-  }, [bridge, rendered.scene, nextScene, switchingArea]);
-  const onWarmed = useCallback((key: number) => {
+  }, [prepareSceneBackground, rendered.scene, nextScene, switchingArea, reportProgress]);
+  const onWarmed = useCallback((key: number, painted: boolean) => {
     if (key !== latestWarmup.current) return;
     setWarmedKey(key);
-    bridge.emit({ type: "sceneLoading", active: false });
+    if (painted) reportProgress(key, 100, "Đã sẵn sàng", true);
+    let closed = false;
+    const close = () => {
+      if (closed || key !== latestWarmup.current) return;
+      closed = true;
+      bridge.emit({ type: "sceneLoading", active: false });
+    };
+    if (painted) {
+      requestAnimationFrame(close);
+      setTimeout(close, 120);
+    }
+    else close();
     if (downgradeNotice.current) {
       bridge.emit({ type: "notice", message: downgradeNotice.current });
       downgradeNotice.current = null;
     }
-  }, [bridge]);
+  }, [bridge, reportProgress]);
 
   // vào vườn lần đầu: giữa sân; vào lại từ phố: đứng cạnh luồng sáng ngoài ngõ
   const [wasCity, setWasCity] = useState(false);
@@ -564,11 +623,12 @@ export const GameCanvas = memo(function GameCanvas({
     bridge.emit({ type: "notice", message: "Mất kết nối card đồ họa, đang khôi phục…" });
     setTimeout(() => {
       const key = ++latestWarmup.current;
-      bridge.emit({ type: "sceneLoading", active: true, label: "Đang khôi phục đồ họa…" });
+      loadingLabel.current = "Đang khôi phục đồ họa…";
+      reportProgress(key, 12, "Đang tải nhân vật…");
       setRendered((r) => ({ scene: r.scene, key }));
       setCanvasKey((k) => k + 1);
     }, 1000);
-  }, [bridge]);
+  }, [bridge, reportProgress]);
   const onDeviceLostRef = useRef(onDeviceLost);
   onDeviceLostRef.current = onDeviceLost;
   // Ánh sáng đi theo giờ thật, cập nhật mỗi phút
@@ -667,6 +727,7 @@ export const GameCanvas = memo(function GameCanvas({
             streamLandmarks={warmedKey === rendered.key}
             ambientTier={quality === "Thấp" ? undefined : quality}
             onGeometryReady={onCityGeometryReady}
+            onGeometryProgress={onCityGeometryProgress}
           />
           <JobMarkers />
           <MPlayer
@@ -765,7 +826,7 @@ export const GameCanvas = memo(function GameCanvas({
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
       {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
-      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
+      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} onDowngrade={onDowngrade} />
     </Canvas>
   );
 });

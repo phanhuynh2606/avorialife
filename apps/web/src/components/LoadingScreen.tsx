@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { loadingTips } from "@avoria/game-config";
 import { GiAlert, GiLightBulb } from "./icons";
 
@@ -21,6 +21,7 @@ export interface LoadingScreenProps {
   imageAlt?: string;
   /** Ảnh nền toàn màn hình (thay thế nền đồi cỏ mặc định khi truyền vào). */
   backgroundImage?: string;
+  backgroundPending?: boolean;
   /** Tiến độ 0–100; bỏ trống = thanh sọc chạy liên tục. */
   progress?: number;
   /** Mẹo xoay vòng riêng cho màn này; truyền [] để ẩn mẹo. */
@@ -44,29 +45,52 @@ export function LoadingScreen({
   image = "/brand/official.webp",
   imageAlt = "Avoria Life",
   backgroundImage,
+  backgroundPending,
   progress,
   tips = TIPS,
   action,
 }: LoadingScreenProps) {
   const [tip, setTip] = useState(0);
+  const [decodedBackground, setDecodedBackground] = useState<string>();
+  const [failedBackground, setFailedBackground] = useState<string>();
+  const picture = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const node = picture.current;
+    if (!node || !backgroundImage) return;
+    let active = true;
+    void node.decode().then(
+      () => { if (active) setDecodedBackground(backgroundImage); },
+      () => { if (active) setFailedBackground(backgroundImage); },
+    );
+    return () => { active = false; };
+  }, [backgroundImage]);
   const firstTip = tips[0];
   useEffect(() => {
     setTip(0);
     if (tips.length <= 1) return;
-    const id = setInterval(() => setTip((t) => (t + 1) % tips.length), 3500);
+    const id = setInterval(() => setTip((t) => (t + 1) % tips.length), 5000);
     return () => clearInterval(id);
   }, [firstTip, tips.length]);
   const pct = progress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(progress)));
   const isCustomImg = image !== "/brand/official.webp";
+  const showBackground = backgroundImage && backgroundImage !== failedBackground;
   return (
-    <div className="ls" role="status" aria-live="polite">
-      {backgroundImage ? (
+    <div className={showBackground || backgroundPending ? "ls ls--picture" : "ls"}>
+      {showBackground ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh trong public, không cần tối ưu của next/image */}
-          <img className="ls-bg" src={backgroundImage} alt="" aria-hidden />
+          <img
+            key={backgroundImage}
+            ref={picture}
+            className={decodedBackground === backgroundImage ? "ls-bg is-ready" : "ls-bg"}
+            src={backgroundImage}
+            alt=""
+            aria-hidden
+            fetchPriority="high"
+          />
           <div className="ls-bg-scrim" aria-hidden />
         </>
-      ) : (
+      ) : backgroundPending ? null : (
         <>
           <div className="ls-cloud c1" />
           <div className="ls-cloud c2" />
@@ -78,9 +102,9 @@ export function LoadingScreen({
       <div className="ls-body">
         {/* eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh trong public, không cần tối ưu của next/image */}
         <img className={isCustomImg ? "ls-img" : "ls-logo"} src={image} alt={imageAlt} fetchPriority="high" decoding="async" />
-        {description && <p className="ls-desc">{description}</p>}
+        {description && <p className="ls-desc" role="status">{description}</p>}
         {error ? (
-          <div className="ls-err">
+          <div className="ls-err" role="alert">
             <span className="ls-err-msg">
               <GiAlert aria-hidden /> {error}
             </span>
@@ -99,9 +123,10 @@ export function LoadingScreen({
           </div>
         ) : (
           <>
-            <div className="ls-bar">
-              <i style={pct === undefined ? undefined : { width: `${pct}%`, right: "auto", transition: "width 0.2s ease-out" }} />
-              <span>{pct === undefined ? label : `${label} (${pct}%)`}</span>
+            {pct !== undefined && <div className="ls-progress-label" aria-hidden>{label} · {pct}%</div>}
+            <div className="ls-bar" role="progressbar" aria-label={label} aria-valuenow={pct}>
+              <i className={pct === undefined ? undefined : "ls-fill"} style={pct === undefined ? undefined : { width: `${pct}%` }} />
+              {pct === undefined && <span>{label}</span>}
             </div>
             {tips.length > 0 && (
               <p className="ls-tip" key={tip % tips.length}>

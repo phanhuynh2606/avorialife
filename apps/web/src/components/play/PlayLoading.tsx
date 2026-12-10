@@ -1,15 +1,15 @@
-import React from "react";
-import { loadingTips, type IdleTipConfig } from "@avoria/game-config";
+import React, { useEffect, useState } from "react";
+import { HANOI_LOADING_STORIES, loadingTips, type IdleTipConfig } from "@avoria/game-config";
 import type { Place } from "../../hooks/use-city";
 import { LoadingScreen, type LoadingScreenProps } from "../LoadingScreen";
 
-const CITY_LOADING_BG = "/images/city-loading-bg.webp";
+import { CITY_LOADING_BG } from "../../lib/loading-background";
 
 interface PlayLoadingProps {
   place: Place;
   destinationKnown: boolean;
   interiorName?: string;
-  interiorBg?: string;
+  backgroundImage?: string;
   profilePending: boolean;
   farmPending: boolean;
   showLoading: boolean;
@@ -31,7 +31,7 @@ export function PlayLoading({
   place,
   destinationKnown,
   interiorName,
-  interiorBg,
+  backgroundImage,
   profilePending,
   farmPending,
   showLoading,
@@ -45,28 +45,40 @@ export function PlayLoading({
   onJoinCity,
   onLeaveCity,
 }: PlayLoadingProps) {
+  const placeForTips = !destinationKnown
+    ? undefined
+    : interiorName
+      ? "interior"
+      : place === "toCity"
+        ? "city"
+        : place;
+  const [cityStoryStart, setCityStoryStart] = useState<number>();
+  useEffect(() => {
+    if (showLoading && placeForTips === "city") {
+      const first = Math.floor(Math.random() * HANOI_LOADING_STORIES.length);
+      setCityStoryStart((previous) => previous === undefined ? first : (previous + 1) % HANOI_LOADING_STORIES.length);
+    }
+  }, [showLoading, placeForTips]);
   if (!showLoading) return null;
 
   const tips = loadingTips({
-    place: !destinationKnown
-      ? undefined
-      : interiorName
-        ? "interior"
-        : place === "toCity"
-          ? "city"
-          : place,
+    place: placeForTips,
     level,
     config: tipConfig,
     task,
+    cityStoryStart: cityStoryStart ?? 0,
   });
-  const bg =
-    interiorBg ??
-    (place === "city" || place === "toCity" ? CITY_LOADING_BG : undefined);
+  let label = "Đang mở Avoria Life…";
+  if (destinationKnown) {
+    if (interiorName) label = `Đang vào ${interiorName}…`;
+    else label = place === "city" ? "Đang vào phố…" : "Đang vào vườn…";
+  }
   if (place === "toCity") {
     return (
       <LoadingScreen
         label="Đang ra phố…"
         description="Đang kết nối khu phố chung"
+        progress={8}
         tips={tips}
         backgroundImage={CITY_LOADING_BG}
         error={cityError}
@@ -79,18 +91,13 @@ export function PlayLoading({
     return (
       <LoadingScreen
         {...sceneLoading}
-        label={sceneLoading.label ?? "Đang tải cảnh…"}
+        label={sceneLoading.label ?? label}
         tips={tips}
-        backgroundImage={bg}
+        backgroundImage={backgroundImage}
       />
     );
   }
-  let label = "Đang mở Avoria Life…";
-  if (destinationKnown) {
-    if (interiorName) label = `Đang vào ${interiorName}…`;
-    else label = place === "city" ? "Đang vào phố…" : "Đang vào vườn…";
-  }
-  let description = "Đang chuẩn bị nhân vật và cảnh 3D…";
+  let description = "Đang tải nhân vật…";
   if (profilePending) description = "Đang tải hồ sơ người chơi…";
   else if (farmPending) description = "Đang tải dữ liệu nông trại…";
 
@@ -99,7 +106,9 @@ export function PlayLoading({
       label={label}
       description={description}
       tips={tips}
-      backgroundImage={bg}
+      backgroundImage={backgroundImage}
+      backgroundPending={!backgroundImage}
+      progress={profilePending ? 0 : farmPending ? 8 : 12}
       error={error}
       onRetry={onRetry}
     />

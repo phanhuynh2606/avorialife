@@ -1080,6 +1080,14 @@ a {
   object-fit: cover;
   object-position: center bottom;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+.ls--picture {
+  background: #77836a;
+}
+.ls-bg.is-ready {
+  opacity: 1;
 }
 .ls-bg-scrim {
   position: absolute;
@@ -1202,6 +1210,25 @@ a {
   background-size: 40px 40px;
   animation: ls-stripe 0.8s linear infinite;
 }
+.ls-bar .ls-fill {
+  right: auto;
+  transition: width 0.2s ease-out;
+}
+.ls-progress-label {
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 2px 12px;
+  border-radius: 12px;
+  background: #4a2e14;
+  color: #fff4dc;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-bg, .ls-bar .ls-fill { transition: none; }
+  .ls-cloud, .ls-logo, .ls-bar i, .ls-tip { animation: none; }
+}
 @keyframes ls-stripe {
   to {
     background-position: 40px 0;
@@ -1224,6 +1251,7 @@ a {
   justify-content: center;
   gap: 8px;
   max-width: min(520px, calc(100vw - 32px));
+  min-height: calc(4.2em + 22px);
   margin: 0;
   padding: 9px 16px;
   border-radius: 14px;

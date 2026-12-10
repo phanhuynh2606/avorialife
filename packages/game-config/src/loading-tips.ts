@@ -13,11 +13,23 @@ const TOWN_STORIES = [
   "Ông Năm và ông Hai từng ngồi câu ở Bến Sen đến tối.",
 ];
 
+export const HANOI_LOADING_STORIES = [
+  "Tương truyền vua Lê Lợi trả gươm cho Rùa Vàng ở hồ này, từ đó hồ có tên Hoàn Kiếm.",
+  "Tháp Rùa nằm trên gò đất giữa hồ, nơi rùa hay lên phơi nắng.",
+  "Cầu Thê Húc dựng năm 1865. Tên cầu gợi ánh mặt trời buổi sớm đậu lại.",
+  'Thân Tháp Bút khắc ba chữ "Tả Thanh Thiên", nghĩa là viết lên trời xanh.',
+  "Tháp Hòa Phong bên hồ là phần còn lại của chùa Báo Ân xưa.",
+  "Nhà thờ Lớn đứng trên nền đất cũ của chùa Báo Thiên, ngôi chùa có từ thời Lý.",
+  "Quảng trường Đông Kinh Nghĩa Thục mang tên ngôi trường năm 1907, nơi dạy chữ Quốc ngữ miễn phí.",
+  "Tên phố Tràng Tiền được cho là bắt nguồn từ một xưởng đúc tiền ngày xưa.",
+] as const;
+
 interface LoadingTipsInput {
   place?: keyof typeof PLACE_TIPS;
   level?: number;
   config?: IdleTipConfig;
   task?: { name: string; npc?: string };
+  cityStoryStart?: number;
 }
 
 export function loadingTips({
@@ -25,6 +37,7 @@ export function loadingTips({
   level,
   config,
   task,
+  cityStoryStart = 0,
 }: LoadingTipsInput): string[] {
   const tips: string[] = [];
   if (task)
@@ -36,6 +49,9 @@ export function loadingTips({
     for (const tip of idleTipEntries(config)) {
       if (tip.level === level) tips.push(`Mới mở ở Cấp ${level} · ${tip.text}`);
     }
+  }
+  if (place === "city") {
+    tips.push(...HANOI_LOADING_STORIES.slice(cityStoryStart), ...HANOI_LOADING_STORIES.slice(0, cityStoryStart));
   }
   return [...tips, ...TOWN_STORIES];
 }

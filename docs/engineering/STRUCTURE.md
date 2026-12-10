@@ -187,6 +187,7 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 - `hooks/use-progressive-list.ts` tăng dần số hàng render theo khung hình cho danh sách Kho, cửa hàng và HTX trên 100 mục.
 - `components/play/PlayPlotOverlay.tsx` giữ ô đất đang chọn khi người chơi mở cửa hàng vật tư.
 - `lib/play-loading.ts` dùng chung điều kiện che cảnh cho `PlayLoading` và hộp thoại hướng dẫn.
+- `lib/loading-background.ts` chuẩn bị ảnh màn chờ và nhớ khu cuối. `game-client/src/scene-progress.ts` giữ tiến độ tăng dần theo từng lần chuyển cảnh, gửi qua bridge đến `PlayLoading`.
 - `lib/city-discovery.ts` chọn điểm nhận ca và vị trí NPC theo lịch, dùng chung điều kiện hiện dấu ca còn trống giữa cảnh 3D và bản đồ. `lib/city-pin.ts` giữ điểm đã ghim để bản đồ chọn địa điểm mà không bật lộ trình.
 - `hooks/use-world-weather.ts` đưa phản hồi API vào HUD `components/play/WeatherWidget.tsx` và GameCanvas. Icon WebP của hạt và nông sản theo mùa nằm tại `public/icons/crops/`.
 - Điện thoại trong `/play` nhúng nội dung `components/GuildPanel.tsx` cho danh bạ, quỹ, thành viên, nông trại và BXH HTX. Icon WebP của giống thần thoại và huy hiệu nằm trong `public/icons/guild/`.

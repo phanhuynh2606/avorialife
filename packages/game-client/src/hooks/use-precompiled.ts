@@ -2,7 +2,8 @@ import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useState, type RefObject } from "react";
 import * as THREE from "three/webgpu";
 
-type Compiler = { compileAsync?: (object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene) => Promise<unknown> };
+type CompileProgress = (event: ProgressEvent) => void;
+type Compiler = { compileAsync?: (object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene, onProgress?: CompileProgress) => Promise<unknown> };
 
 const scenePassCompilers = new WeakMap<Compiler, NonNullable<Compiler["compileAsync"]>>();
 
@@ -11,7 +12,7 @@ type PassCompiler = Pick<THREE.RenderPipeline["renderer"],
   "getRenderTarget" | "setRenderTarget" | "toneMapping" | "outputColorSpace" | "compileAsync"
 >;
 export function registerScenePass(renderer: PassCompiler, target: THREE.RenderTarget) {
-  const compile = (object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene) => {
+  const compile = (object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene, onProgress?: CompileProgress) => {
     const previous = renderer.getRenderTarget();
     const toneMapping = renderer.toneMapping;
     const colorSpace = renderer.outputColorSpace;
@@ -19,7 +20,7 @@ export function registerScenePass(renderer: PassCompiler, target: THREE.RenderTa
       renderer.setRenderTarget(target);
       renderer.toneMapping = THREE.NoToneMapping;
       renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
-      return renderer.compileAsync(object, camera, scene);
+      return renderer.compileAsync(object, camera, scene, onProgress);
     } finally {
       // Three captures the render context before its first yield. Never hold the target across frames.
       renderer.setRenderTarget(previous);
@@ -35,7 +36,7 @@ export function registerScenePass(renderer: PassCompiler, target: THREE.RenderTa
  * Biên dịch trước shader/pipeline cho cả cây vật thể, kể cả phần đang ẩn hay ngoài khung nhìn.
  * compileAsync bỏ qua vật bị cull hoặc visible=false (cây, nhà ống ở xa), nên lúc lại gần sẽ biên dịch đồng bộ và làm đơ khung hình.
  */
-export async function precompile(gl: Compiler, object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene) {
+export async function precompile(gl: Compiler, object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene, onProgress?: CompileProgress) {
   if (typeof gl.compileAsync !== "function") return false;
   const saved: [THREE.Object3D, boolean, boolean][] = [];
   object.traverse((o) => {
@@ -47,7 +48,7 @@ export async function precompile(gl: Compiler, object: THREE.Object3D, camera: T
   try {
     // compileAsync duyệt cảnh đồng bộ trước lần await đầu, nên trả lại trạng thái ngay để khung hình kế không vẽ vật ẩn
     const compilePass = scenePassCompilers.get(gl);
-    pending = compilePass ? compilePass(object, camera, scene) : gl.compileAsync(object, camera, scene);
+    pending = compilePass ? compilePass(object, camera, scene, onProgress) : gl.compileAsync(object, camera, scene, onProgress);
   } finally {
     for (const [o, visible, culled] of saved) {
       o.visible = visible;

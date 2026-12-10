@@ -33,6 +33,7 @@ import { Hud } from "../../components/Hud";
 import { NotificationFeedPanel } from "../../components/notifications/NotificationFeedPanel";
 import { PlayLoading } from "../../components/play/PlayLoading";
 import { getPlayLoadingState } from "../../lib/play-loading";
+import { CITY_LOADING_BG, FARM_LOADING_BG, prefetchOtherLoadingBackground, prepareLoadingBackground, rememberedLoadingBackground, rememberLoadingArea } from "../../lib/loading-background";
 import type { VisitFarmData } from "../../components/FriendsPanel";
 import { useShipper, useShipperOfferBadge } from "../../hooks/use-shipper";
 import { drivingExamVehicleBlock, useDrivingExam } from "../../hooks/use-driving-exam";
@@ -235,6 +236,14 @@ export default function PlayPage() {
     else leaveCity(() => enterVisit(visit));
   };
   const destinationKnown = guest || placeKnown;
+  const [rememberedBackground, setRememberedBackground] = useState<string>();
+  useEffect(() => setRememberedBackground(rememberedLoadingBackground()), []);
+  const backgroundImage = !destinationKnown ? rememberedBackground
+    : place === "farm" ? FARM_LOADING_BG
+    : (interior ? INTERIORS[interior]?.loadingBg : undefined) ?? CITY_LOADING_BG;
+  const prepareSceneBackground = useCallback(() =>
+    backgroundImage ? prepareLoadingBackground(backgroundImage) : Promise.resolve(),
+  [backgroundImage]);
   const profilePending = !profile && !guest;
   const farmPending = !!profile && !guest && placeKnown && place === "farm" && !farm;
   const { showLoading, dialogSceneReady } = getPlayLoadingState({
@@ -527,6 +536,18 @@ export default function PlayPage() {
     ? [...(visiting.pets ?? []), visiting.guardDog].find((pet) => pet?.id === feedPetId)
     : null;
   const [paintReady, setPaintReady] = useState(false);
+  const [decodedBackground, setDecodedBackground] = useState<string>();
+  useEffect(() => {
+    if (!backgroundImage || !showLoading) return;
+    let active = true;
+    void prepareSceneBackground().then(() => { if (active) setDecodedBackground(backgroundImage); });
+    return () => { active = false; };
+  }, [backgroundImage, prepareSceneBackground, showLoading]);
+  useEffect(() => {
+    if (showLoading || place === "toCity" || interior) return;
+    rememberLoadingArea(place);
+    return prefetchOtherLoadingBackground(place);
+  }, [showLoading, place, interior]);
   useEffect(() => {
     let secondFrame = 0;
     const reveal = () => {
@@ -545,7 +566,7 @@ export default function PlayPage() {
       clearTimeout(fallback);
     };
   }, []);
-  if (paintReady && (guest || (placeKnown && place !== "toCity"))) canvasMountedRef.current = true;
+  if (paintReady && backgroundImage === decodedBackground && (guest || (placeKnown && place !== "toCity"))) canvasMountedRef.current = true;
   useEffect(() => {
     if (paintReady && place === "farm") prewarmPlotPanel();
   }, [paintReady, place]);
@@ -770,6 +791,7 @@ export default function PlayPage() {
       {canvasMountedRef.current && (
         <GameCanvas
           bridge={bridge}
+          prepareSceneBackground={prepareSceneBackground}
           weather={weather}
           initialQuality={initialSettings.quality}
           initialLimitFps={playbackSettings(initialSettings).limitFps}
@@ -1144,7 +1166,7 @@ export default function PlayPage() {
         place={place}
         destinationKnown={destinationKnown}
         interiorName={interior ? INTERIORS[interior]?.name : undefined}
-        interiorBg={interior ? INTERIORS[interior]?.loadingBg : undefined}
+        backgroundImage={backgroundImage}
         profilePending={profilePending}
         farmPending={farmPending}
         showLoading={showLoading}
