@@ -654,10 +654,20 @@ export function City({
   night: number;
   maxNear?: number;
 }) {
+  const ambientEnabled = ambientTier !== undefined;
+  const readiness = useMemo(() => ({ geometry: false, details: false }), [ambientEnabled]);
+  const geometryReady = useCallback(() => {
+    readiness.geometry = true;
+    if (readiness.details) onGeometryReady?.();
+  }, [readiness, onGeometryReady]);
+  const detailsReady = useCallback(() => {
+    readiness.details = true;
+    if (readiness.geometry) onGeometryReady?.();
+  }, [readiness, onGeometryReady]);
   return (
     <>
       <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
-        <HanoiGeometry map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={onGeometryReady} onPartProgress={onGeometryProgress} />
+        <HanoiGeometry map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
         <HanoiPerimeter bounds={HANOI_MAP.bounds} />
         <HanoiDetails
           bridge={bridge}
@@ -666,6 +676,7 @@ export function City({
           landmarkRange={landmarkRange}
           landmarkShadow={landmarkShadow}
           streamLandmarks={streamLandmarks}
+          onReady={detailsReady}
         />
       </group>
       <CityNpcs bridge={bridge} rain={rain} />

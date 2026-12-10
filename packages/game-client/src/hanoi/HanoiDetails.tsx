@@ -9,8 +9,9 @@ import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
 import { planDistrictTrees } from "./street-trees-plan";
 import { OSM_PARK_TREES } from "./osm-park-trees";
 import { HanoiFlags, HanoiFlagMapContext } from "./street-flags";
-import { planSidewalkLife, SidewalkLife } from "./sidewalk-life";
-import { memo, Suspense, useContext, useMemo } from "react";
+import { SidewalkLife } from "./sidewalk-life";
+import { useSidewalkPlan } from "../hooks/use-sidewalk-plan";
+import { Children, memo, Suspense, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HanoiStreetLife } from "./HanoiStreetLife";
 
@@ -606,7 +607,8 @@ function Sign({
   ));
 }
 
-function NearbyStreetTrees() {
+function NearbyStreetTrees({ onReady }: { onReady: () => void }) {
+  useEffect(onReady, [onReady]);
   return (
     <group name="trees" userData={{ hanoiLayer: "trees" }}>
       {getTreeGroups().map(({ kind, instances }, i) =>
@@ -616,14 +618,6 @@ function NearbyStreetTrees() {
   );
 }
 
-// Kế hoạch vỉa hè chỉ phụ thuộc bản đồ (~0,7 s): giữ qua các lần vào lại phố.
-const sidewalkPlans = new WeakMap<object, ReturnType<typeof planSidewalkLife>>();
-const sidewalkPlan = (map: NonNullable<Parameters<typeof planSidewalkLife>[0]>) => {
-  let plan = sidewalkPlans.get(map);
-  if (!plan) sidewalkPlans.set(map, (plan = planSidewalkLife(map)));
-  return plan;
-};
-
 export const HanoiDetails = memo(function HanoiDetails({
   bridge,
   nearbyGate,
@@ -632,25 +626,34 @@ export const HanoiDetails = memo(function HanoiDetails({
   landmarkRange = LANDMARK_MOUNT_R,
   landmarkShadow = LANDMARK_SHADOW_R,
   streamLandmarks,
+  onReady,
 }: {
   bridge?: GameBridge;
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
   streamLandmarks?: boolean;
+  onReady?: () => void;
   nearbyGate?: HanoiGate["id"];
   /** 0 = ngày, 1 = đêm: đèn đường, đèn lồng, biển sáng dần */
   night?: number;
 }) {
   const geometry = useMemo(buildDetails, []);
   const map = useContext(HanoiFlagMapContext);
-  const sidewalk = useMemo(() => sidewalkPlan(map), [map]);
+  const sidewalk = useSidewalkPlan(map);
   const benchObstacles = useMemo(() => [...hanoiBenchTreeObstacles(), ...serviceApproachBenchObstacles], []);
   useDispose(geometry, (g) => g?.dispose());
   const surfacesReady = useCitySurfacePixels();
-  if (!surfacesReady) return null;
+  const [mounted, setMounted] = useState(false);
+  const [treesReady, setTreesReady] = useState(false);
+  useEffect(() => {
+    if (mounted && treesReady) onReady?.();
+  }, [mounted, treesReady, onReady]);
+  const onMounted = useMemo(() => () => setMounted(true), []);
+  const onTreesReady = useMemo(() => () => setTreesReady(true), []);
+  if (!surfacesReady || !sidewalk) return null;
   return (
-    <>
+    <DetailsMount onReady={onMounted}>
       <ChunkedMesh name="details" geometry={geometry}>
         <meshStandardMaterial vertexColors roughness={0.92} />
       </ChunkedMesh>
@@ -671,7 +674,6 @@ export const HanoiDetails = memo(function HanoiDetails({
         />
       ))}
       </group>
-      {/* Dựng các lớp này ngay để Report chuẩn bị shader cùng cảnh nền. */}
       <group name="street life" userData={{ hanoiLayer: "street life" }}>
         <HanoiStreetLife night={night} lampLights={lampLights} />
       </group>
@@ -689,7 +691,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       <HanoiFlags night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />
       <SidewalkLife placements={sidewalk} showVignettes={lampLights !== 0} />
       <Suspense fallback={null}>
-        <NearbyStreetTrees />
+        <NearbyStreetTrees onReady={onTreesReady} />
       </Suspense>
       <HanoiModels />
       {HANOI_GATES.map((gate) => (
@@ -734,6 +736,21 @@ export const HanoiDetails = memo(function HanoiDetails({
           ))}
         </group>
       ))}
-    </>
+    </DetailsMount>
   );
 });
+
+/** Separate factories so planning, text atlases and props don't share one task. */
+function DetailsMount({ children, onReady }: { children: ReactNode; onReady: () => void }) {
+  const parts = Children.toArray(children);
+  const [count, setCount] = useState(1);
+  useEffect(() => {
+    if (count >= parts.length) {
+      onReady();
+      return;
+    }
+    const frame = requestAnimationFrame(() => setCount(count + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [count, parts.length, onReady]);
+  return parts.slice(0, count);
+}
