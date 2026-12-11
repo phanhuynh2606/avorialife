@@ -16,9 +16,11 @@ import { HanoiFlagMapContext } from "./street-flags";
 import { useDispose } from "../hooks/use-dispose";
 import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
 import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
-import { planHanoiBenches, setBenchSeats, type BenchObstacle } from "./hanoi-benches";
 import { createInstanceSlots, markInstanceSlot } from "../hooks/use-nearby-instances";
-import type { planSidewalkLife } from "./sidewalk-life";
+import { PROP_FEET, isVignette, type SidewalkPlacement } from "./sidewalk-plan";
+import { CITY_PROP_BOXES } from "./city-prop-placements";
+import { planHanoiBenches, setBenchSeats, type BenchObstacle } from "./hanoi-benches";
+import { setPropBoxes, type PropBox } from "./prop-colliders";
 
 // bộ nhà ống img2threejs theo docs/references/landmark-houses/08–11 (rộng 4 m, sâu 9 m)
 const KIT_HOUSES = [NHA_PHAP_VANG_PARTS, NHA_GO_XANH_PARTS, NHA_VANG_BAN_CONG_PARTS, NHA_TRANG_SAN_THUONG_PARTS];
@@ -43,7 +45,7 @@ const pose = (x: number, y: number, z: number, yaw: number, sx = 1, sz = 1) =>
 
 type BenchSurroundings = {
   trees: readonly BenchObstacle[];
-  sidewalk: ReturnType<typeof planSidewalkLife>;
+  sidewalk: SidewalkPlacement[];
 };
 
 /** Vị trí mọi món: nhà đinh theo lô, ghế đá quanh bờ hồ, đồ rong trên vỉa hè trước dãy nhà mặt phố. */
@@ -60,6 +62,7 @@ function planPropLots() {
   const props: Record<StreetPropId, THREE.Matrix4[]> = { [STONE_BENCH]: [], "ganh-hang": [], "xe-dap-hoa": [], "xe-banh-mi": [] };
   const streetSpots: [number, number, number][] = [];
   const vendors: BenchObstacle[] = [];
+  const streetProps: PropBox[] = [];
   for (const h of HANOI_MAP.buildings) {
     // nhà ẩn để mở ngõ (hidden3d): miệng ngõ để trống
     if (h.front === undefined || h.hidden3d || hasSimpleFacade(h, alleyNames)) continue;
@@ -98,15 +101,21 @@ function planPropLots() {
     if (!isOldQuarterSample(h) || hash(h.id) > 0.7) continue;
     const r = houseHash(h, 13);
     const at = (out: number) => ({ x: mx + f.nx * out, y: my + f.ny * out });
-    const id: StreetPropId | null =
+    const id: keyof typeof STREET_PROP_KIND | null =
       r < 0.035 && oldQuarter(f.a) ? "xe-dap-hoa" : r >= 0.04 && r < 0.07 ? "ganh-hang" : r >= 0.08 && r < 0.11 ? "xe-banh-mi" : null;
     if (!id) continue;
     const p = at(id === "xe-dap-hoa" ? SIDEWALK_WIDTH - 0.55 : 1.7);
     props[id].push(pose(p.x, HANOI_SURFACE.sidewalk, p.y, yaw));
     vendors.push({ ...p, radius: 1.15 });
+    // đồ rong dựng cùng model với món vỉa hè nên dùng đúng chân đó
+    const { length, depth } = PROP_FEET[STREET_PROP_KIND[id]];
+    streetProps.push({ x: p.x + HANOI_OFFSET.x, z: p.y + HANOI_OFFSET.y, yaw, halfL: length / 2, halfD: depth / 2 });
   }
-  return { nhaOng, props, salon, kit, kitLots, streetSpots, vendors };
+  return { nhaOng, props, salon, kit, kitLots, streetSpots, vendors, streetProps };
 }
+
+/** Đồ rong trước nhà buôn: mỗi món dựng lại một model của đồ vỉa hè (sidewalk-plan). */
+const STREET_PROP_KIND = { "ganh-hang": "vendor", "xe-dap-hoa": "bicycle", "xe-banh-mi": "cart" } as const;
 
 let propLots: ReturnType<typeof planPropLots> | undefined;
 const getPropLots = () => (propLots ??= planPropLots());
@@ -129,6 +138,17 @@ export function planHanoiProps(surroundings?: BenchSurroundings) {
   // Lớp phố nằm trong group dời HANOI_OFFSET (city.tsx) nên đổi sang toạ độ thế giới của người chơi
   setBenchSeats(benches.map(({ position: [x, , z], rotationY }) => ({ x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw: rotationY })));
   return { ...lots, props };
+}
+
+/** Chân mọi đồ phố dựng ở client (toạ độ thế giới): đồ vỉa hè chỉ tính món đang vẽ (`vignettes` = lampLights > 0), đồ rong và món đặt tay. */
+export function streetPropBoxes(sidewalk: readonly SidewalkPlacement[], vignettes: boolean): PropBox[] {
+  return [
+    ...CITY_PROP_BOXES,
+    ...getPropLots().streetProps,
+    ...sidewalk
+      .filter((p) => vignettes || !isVignette(p.kind))
+      .map(({ x, z, yaw, length, depth }) => ({ x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw, halfL: length / 2, halfD: depth / 2 })),
+  ];
 }
 
 interface Part {
@@ -215,9 +235,14 @@ const propSolidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughn
 /** Lô dựng bộ nhà ống img2threejs, để HanoiSigns gắn chữ biển đúng chỗ */
 export const hanoiKitLots = () => getPropLots().kitLots;
 
-export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk }: BenchSurroundings) {
+export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, vignettes = true }: BenchSurroundings & { vignettes?: boolean }) {
   const overview = useContext(HanoiFlagMapContext)?.compactOverview ?? false;
   const plan = useMemo(() => planHanoiProps({ trees, sidewalk }), [trees, sidewalk]);
+  // Đồ phố chỉ dựng ở client nên không có trong HANOI_WALK: đăng ký chân món đang vẽ để người và xe không đi xuyên
+  useLayoutEffect(() => {
+    setPropBoxes(streetPropBoxes(sidewalk, vignettes));
+    return () => setPropBoxes([]);
+  }, [sidewalk, vignettes]);
   const houses = useMemo(() => {
     const solidMat = createNhaOngMaterial();
     return (Object.keys(plan.nhaOng) as NhaOngVariant[]).map((v) => {

@@ -14,6 +14,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Sửa lỗi game khựng nhẹ mỗi phút khi ánh sáng trời thay đổi theo giờ (vườn, phố và khu Hàng Hành).",
       "Ngồi ghế đá có động tác ngồi xuống và đứng dậy: nhân vật đi tới trước ghế, quay lưng vào ghế rồi ngồi xuống; người chơi khác cũng thấy động tác này.",
       "Không còn đi xuyên ghế đá ngoài phố và trước cổng vườn.",
+      "Ngoài phố không còn đi xuyên đồ vỉa hè, đồ rong, sạp hàng, thùng rác: đi vào thì bị chặn lại, bấm đất để tự đi thì tự vòng qua; xe đạp và ô tô cũng dừng lại khi chạm ghế đá hoặc đồ phố.",
+      "Xe của bạn đỗ lại ngoài phố cũng là vật cản, không đi xuyên được nữa.",
     ],
   },
   {

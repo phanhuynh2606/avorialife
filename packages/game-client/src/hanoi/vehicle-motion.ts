@@ -1,14 +1,17 @@
 import {
+  HANOI_VEHICLE_FOOTPRINTS,
   RIDE_HANDLING,
   drivingGroundWalkable,
   fromHanoiWorld,
   onStationDriveway,
   sweepHanoiVehicle,
+  sweepVehicle,
   type VehicleCode,
   type VehiclePose,
 } from "@avoria/game-config";
 import { citySurfaceHeight } from "../city-surface";
 import { vehicleHitsStreetTree } from "./street-tree-trunks";
+import { vehicleHitsProp } from "./prop-colliders";
 
 export const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
 
@@ -84,9 +87,17 @@ export function moveCityVehicle(
   curb: boolean,
 ) {
   const motion = moveOnMap(from, to, code, curb);
-  // Đâm gốc cây ven phố thì dừng tại chỗ; đang kẹt sẵn trong gốc cây thì vẫn cho đi ra
-  if (vehicleHitsStreetTree(motion.pose, code) && !vehicleHitsStreetTree(from, code))
-    return { pose: from, speedScale: 0, blockedBy: VEHICLE_BLOCK.OBSTACLE };
+  // Đâm gốc cây, ghế đá hay đồ phố thì dừng ngay trước chỗ chạm (quét liên tục, sai số ≤ 5 cm);
+  // đang kẹt sẵn trong đó thì vẫn cho đi ra
+  const stuck = (p: VehiclePose) => vehicleHitsStreetTree(p, code) || vehicleHitsProp(p, code);
+  if (stuck(motion.pose) && !stuck(from))
+    return {
+      pose: sweepVehicle(from, motion.pose, HANOI_VEHICLE_FOOTPRINTS[code]!, (p) =>
+        stuck(p) ? { tangent: null } : null,
+      ).pose,
+      speedScale: 0,
+      blockedBy: VEHICLE_BLOCK.OBSTACLE,
+    };
   return motion;
 }
 

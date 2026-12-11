@@ -12,6 +12,7 @@ import type { StreetTreeInstance, TreeKind } from "../trees";
 import { BENCH_FRONT } from "../avatar/constants";
 import { CITY_BENCH_SPOTS, DONG_KINH_SQUARE } from "./city-prop-placements";
 import { STONE_BENCH } from "./street-props";
+import { setVehicleBoxes } from "./prop-colliders";
 
 const BENCH_STEP = 15;
 export const BENCH_HALF_WIDTH = 0.8;
@@ -168,9 +169,10 @@ export function planHanoiBenches(
 
 export interface BenchSeat { x: number; z: number; yaw: number }
 let benchSeats: BenchSeat[] = [];
-/** Ghi vị trí ghế đá đã dựng (toạ độ thế giới phố) để người chơi bấm "Ngồi" vào được. */
+/** Ghi vị trí ghế đá đã dựng (toạ độ thế giới phố): bấm "Ngồi" tìm được ghế, và xe không đi xuyên ghế. */
 export function setBenchSeats(seats: BenchSeat[]) {
   benchSeats = seats;
+  setVehicleBoxes(seats.map(({ x, z, yaw }) => ({ x, z, yaw, halfL: BENCH_HALF_WIDTH, halfD: BENCH_HALF_DEPTH })));
 }
 /** Ghế đá gần nhất trong bán kính; mặt ghế quay theo +Z cục bộ nên hướng ngồi = rotationY của ghế. */
 export function nearestBenchSeat(x: number, z: number, max = 1.8, seats: readonly BenchSeat[] = benchSeats): BenchSeat | null {
@@ -184,10 +186,13 @@ export function nearestBenchSeat(x: number, z: number, max = 1.8, seats: readonl
 }
 /** Thân người (cộng `BENCH_PAD`) chạm ghế nào không; ghế quay theo yaw như mặt ngồi. */
 export function hitsBench(x: number, z: number, seats: readonly BenchSeat[] = benchSeats) {
+  // loại nhanh bằng đường tròn bao ghế (cộng BENCH_PAD): tìm đường gọi hàm này hàng chục nghìn lần một lần bấm đất
+  const reach = Math.hypot(BENCH_HALF_WIDTH + BENCH_PAD, BENCH_HALF_DEPTH + BENCH_PAD);
   for (const s of seats) {
     const dx = x - s.x,
-      dz = z - s.z,
-      sin = Math.sin(s.yaw),
+      dz = z - s.z;
+    if (dx * dx + dz * dz > reach * reach) continue;
+    const sin = Math.sin(s.yaw),
       cos = Math.cos(s.yaw);
     if (
       Math.abs(dx * cos - dz * sin) < BENCH_HALF_WIDTH + BENCH_PAD &&

@@ -1,13 +1,14 @@
 // Va chạm và tìm đường của người chơi: vật cản vườn (rào, nhà, ao, chuồng, cây), mép phố và A* lưới 0,5 m.
 import { DECOR_BLOCKS, decorObstacleHeight } from "./decor";
 import { barnFoot } from "./barns";
-import { FARM_NPCS, findVault, isWalkable, PLAYER_COLLISION_RADIUS } from "@avoria/game-config";
+import { FARM_NPCS, findCityRoute, findVault, isWalkable, PLAYER_COLLISION_RADIUS } from "@avoria/game-config";
 import { FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, innerFences, insidePond } from "./farm";
 import { coopHalfSize } from "./coop";
 import { CITY_GATE, LANE } from "./surroundings";
 import { SHOP_POLES } from "./shops";
 import * as THREE from "three/webgpu";
 import { bodyHitsStreetTree } from "./hanoi/street-tree-trunks";
+import { bodyHitsProp } from "./hanoi/prop-colliders";
 
 const { HW, HD } = FARM_BOUNDS,
   GATE = FARM_BOUNDS.gateW / 2 - 0.4, // nửa lòng cổng trừ bề dày cột
@@ -146,9 +147,10 @@ export function findFarmVault(
   });
 }
 
-// Ngoài phố: thân người (bán kính BODY_R) không chạm vật cản nào của bản đồ
+// Ngoài phố: thân người (bán kính BODY_R) không chạm vật cản nào của bản đồ lẫn đồ phố chỉ dựng ở client
 export const cityWalkable = (x: number, z: number) =>
   !bodyHitsStreetTree(x, z, BODY_R) &&
+  !bodyHitsProp(x, z, BODY_R) &&
   isWalkable({ x: x - BODY_R, y: z - BODY_R }) &&
   isWalkable({ x: x + BODY_R, y: z - BODY_R }) &&
   isWalkable({ x: x - BODY_R, y: z + BODY_R }) &&
@@ -184,6 +186,8 @@ export function findPath(
   to: THREE.Vector3,
   ok: (x: number, z: number) => boolean,
   grid: [number, number, number, number] | null = FARM_GRID,
+  // [cỡ ô, bước soi, trần số ô đã duyệt]; ngoài phố truyền ô nhỏ + soi dày để luồn lối hẹp 0,4–0,6 m và không bám mép
+  [cell, step, limit]: [number, number, number] = [CELL, 0.2, 20000],
 ): THREE.Vector3[] | null {
   // lưới = khung bao điểm đi/đến nới 12 m (đủ vòng qua cổng/rào/khối nhà), kẹp trong cảnh: nhỏ để A* nhanh
   // (truyền null = ngoài phố, chỉ cần vòng quanh điểm đi/đến)
@@ -192,14 +196,14 @@ export function findPath(
     X1 = Math.min(grid?.[1] ?? Infinity, Math.max(from.x, to.x) + PAD);
   const Z0 = Math.max(grid?.[2] ?? -Infinity, Math.min(from.z, to.z) - PAD),
     Z1 = Math.min(grid?.[3] ?? Infinity, Math.max(from.z, to.z) + PAD);
-  const NX = Math.ceil((X1 - X0) / CELL) + 1,
-    NZ = Math.ceil((Z1 - Z0) / CELL) + 1;
-  const cx = (x: number) => Math.round((x - X0) / CELL),
-    cz = (z: number) => Math.round((z - Z0) / CELL);
-  const wx = (i: number) => X0 + i * CELL,
-    wz = (j: number) => Z0 + j * CELL;
+  const NX = Math.ceil((X1 - X0) / cell) + 1,
+    NZ = Math.ceil((Z1 - Z0) / cell) + 1;
+  const cx = (x: number) => Math.round((x - X0) / cell),
+    cz = (z: number) => Math.round((z - Z0) / cell);
+  const wx = (i: number) => X0 + i * cell,
+    wz = (j: number) => Z0 + j * cell;
   const clear = (ax: number, az: number, bx: number, bz: number) => {
-    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2);
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / step);
     for (let k = 1; k <= n; k++)
       if (!ok(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) return false;
     return true;
@@ -217,7 +221,7 @@ export function findPath(
       (c % NX) - (goal % NX),
       Math.floor(c / NX) - Math.floor(goal / NX),
     );
-  while (open.length && done.size < 20000) {
+  while (open.length && done.size < limit) {
     let bi = 0;
     for (let i = 1; i < open.length; i++)
       if (g.get(open[i]!)! + h(open[i]!) < g.get(open[bi]!)! + h(open[bi]!))
@@ -267,9 +271,142 @@ export function findPath(
         far = m;
         break;
       }
-    out.push(cells[far]!);
-    at = cells[far]!;
+    const next = cells[far]!;
+    // bước sát nhau (hoặc bước vào điểm đích lệch lưới) chưa chắc thông: đầu và cuối đều đứng được nhưng góc vật cản
+    // ló vào giữa đoạn. Khi đó vòng qua điểm giữa của đoạn đẩy sang ngang nửa ô.
+    if (!clear(at.x, at.z, next.x, next.z)) {
+      const len = at.distanceTo(next),
+        px = ((next.z - at.z) / len) * (cell / 2),
+        pz = ((next.x - at.x) / len) * (cell / 2);
+      for (const side of [1, -1]) {
+        const vx = (at.x + next.x) / 2 + px * side, vz = (at.z + next.z) / 2 - pz * side;
+        if (!clear(at.x, at.z, vx, vz) || !clear(vx, vz, next.x, next.z)) continue;
+        out.push(new THREE.Vector3(vx, 0, vz));
+        break;
+      }
+    }
+    out.push(next);
+    at = next;
     k = far + 1;
   }
   return out;
+}
+
+// Soát đoạn a→b mỗi DENSE m: chỉ số mẫu cuối cùng đứng được trước chỗ đầu tiên không đứng được (0 = chính điểm a);
+// -1 = cả đoạn đứng được.
+const DENSE = 0.05;
+function stallAt(a: THREE.Vector3, b: THREE.Vector3, ok: (x: number, z: number) => boolean) {
+  const dx = b.x - a.x, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dz) / DENSE);
+  for (let k = 1; k <= n; k++) if (!ok(a.x + (dx * k) / n, a.z + (dz * k) / n)) return k - 1;
+  return -1;
+}
+/** Polyline đứng được suốt. */
+const standable = (points: THREE.Vector3[], ok: (x: number, z: number) => boolean) =>
+  points.every((p, i) => !i || stallAt(points[i - 1]!, p, ok) < 0);
+
+// Tìm đường chỉ lấy mẫu mỗi 0,2 m: bám sát mép vật cản thì điểm giữa hai mẫu vẫn chạm vào đó và nhân vật khựng lại
+// giữa chừng. Ưu tiên đường mà thân còn đứng được khi dịch thêm lề này.
+const ROUTE_MARGIN = 0.12;
+// A* chỉ được duyệt thêm bấy nhiêu ô. Không tới được thì A* duyệt hết vùng trong khung mới chịu thua, nên phải chặn trên
+// để lần bấm đất không giật; A* chừa lề tốn 5 lần kiểm tra mỗi ô nên trần thấp hơn.
+const DETOUR_CELLS = 1500, ROOMY_CELLS = 250;
+const withMargin = (ok: (x: number, z: number) => boolean) => (x: number, z: number) =>
+  ok(x, z) && ok(x + ROUTE_MARGIN, z) && ok(x - ROUTE_MARGIN, z) && ok(x, z + ROUTE_MARGIN) && ok(x, z - ROUTE_MARGIN);
+
+/** Đoạn thẳng a→b đứng được kể cả khi thân dịch ROUTE_MARGIN sang hai bên đường (mẫu mỗi 0,2 m): đi thẳng mà không chạm vai.
+ * Vật cản nào cũng đã nở ra ít nhất bán kính thân nên đoạn thẳng cắt vào đó dài ít nhất 0,4 m: mẫu 0,2 m chắc chắn rơi vào. */
+function roomyLine(a: THREE.Vector3, b: THREE.Vector3, ok: (x: number, z: number) => boolean) {
+  const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz), n = Math.ceil(len / 0.2);
+  const mx = (-dz / len) * ROUTE_MARGIN, mz = (dx / len) * ROUTE_MARGIN;
+  for (let k = 0; k <= n; k++) {
+    const x = a.x + (dx * k) / n, z = a.z + (dz * k) / n;
+    if (!(ok(x, z) && ok(x + mx, z + mz) && ok(x - mx, z - mz))) return false;
+  }
+  return true;
+}
+
+/** Đưa tuyến đường đã có qua mọi vật cản của `ok` (kể cả món chỉ client biết như ghế đá, đồ vỉa hè, gốc cây):
+ *  chỗ nào vướng thì vòng cục bộ qua chỗ đó; không vòng được thì dừng lại trước chỗ vướng. Mỗi điểm của tuyến đều đứng được. */
+export function avoidObstacles(points: THREE.Vector3[], ok: (x: number, z: number) => boolean) {
+  const roomy = withMargin(ok);
+  // thứ tự thử: đường chừa lề (đỡ chạm vai), đường bám mép soi dày, rồi bám mép bằng ô nhỏ hơn
+  // (lối hẹp 0,4–0,6 m mà lưới 0,5 m bỏ qua)
+  const detour = (from: THREE.Vector3, to: THREE.Vector3) => {
+    for (const [cell, step, limit, pass] of [
+      [CELL, 0.2, ROOMY_CELLS, roomy],
+      [CELL, DENSE, DETOUR_CELLS, ok],
+      [CELL / 2, DENSE, DETOUR_CELLS, ok],
+    ] as const) {
+      const path = findPath(from, to, pass, null, [cell, step, limit]);
+      if (path && standable([from, ...path], ok)) return path;
+    }
+    return null;
+  };
+  const out: THREE.Vector3[] = [];
+  // bỏ điểm trùng điểm trước nó: waypoint cách 0 m vô nghĩa, chỉ làm rối bên theo dấu
+  const push = (p: THREE.Vector3) => {
+    if (out.at(-1)?.equals(p) !== true) out.push(p);
+  };
+  let at = points[0]!;
+  for (const [i, point] of points.entries()) {
+    // điểm gãy giữa đường nằm sát vật cản: bỏ qua, đi thẳng tới điểm kế
+    if (i < points.length - 1 && !roomy(point.x, point.z)) continue;
+    for (;;) {
+      const dx = point.x - at.x, dz = point.z - at.z, n = Math.ceil(Math.hypot(dx, dz) / DENSE);
+      // đi thẳng được thì thôi: đường chừa lề, không có thì chịu đường bám mép (từng 5 cm vẫn đứng được)
+      const good = n && !roomyLine(at, point, ok) ? stallAt(at, point, ok) : -1;
+      if (good < 0) break;
+      const spot = (k: number) => new THREE.Vector3(at.x + (dx * k) / n, 0, at.z + (dz * k) / n);
+      // lùi về mẫu cuối trước chỗ vướng mà còn chừa lề được: đường vòng xuất phát có lề, và nhân vật không tiến sát mép đồ mới rẽ
+      let k = good;
+      while (k > 0 && !roomy(at.x + (dx * k) / n, at.z + (dz * k) / n)) k--;
+      // điểm gặp lại trên đường thẳng: mẫu đầu sau chỗ vướng mà thân không còn chạm đồ dù dịch sang hai bên đường
+      // (không có thì lấy luôn điểm tới). Sát vật cản quá thì đường vòng phải luồn vào khe nên hay vướng.
+      // Chỉ vòng quanh chỗ vướng nên A* luôn ngắn dù đoạn đường dài bao nhiêu.
+      const len = Math.hypot(dx, dz), mx = (-dz / len) * ROUTE_MARGIN, mz = (dx / len) * ROUTE_MARGIN;
+      let join = point;
+      for (let m = good + 2; m < n; m++) {
+        const x = at.x + (dx * m) / n, z = at.z + (dz * m) / n;
+        if (roomy(x, z) && ok(x + mx, z + mz) && ok(x - mx, z - mz)) {
+          join = spot(m);
+          break;
+        }
+      }
+      const path = detour(k > 0 ? spot(k) : at, join);
+      if (!path) {
+        push(spot(good));
+        return out;
+      }
+      if (k > 0) push(spot(k));
+      for (const p of path) push(p);
+      at = join;
+    }
+    push(point);
+    at = point;
+  }
+  return out;
+}
+
+/** Đường bấm-tới ngoài phố khi đi bộ: tuyến tim đường của findCityRoute rồi vòng quanh vật cản chỉ client biết; null = không tới được. */
+export function cityRoute(from: THREE.Vector3, to: THREE.Vector3, ok: (x: number, z: number) => boolean) {
+  const road = findCityRoute({ x: from.x, y: from.z }, { x: to.x, y: to.z });
+  if (!road.length) return null;
+  return avoidObstacles(road.map((p) => new THREE.Vector3(p.x, 0, p.y)), ok);
+}
+
+/** Đang đi theo tuyến bấm đất mà bị chặn: tới điểm rẽ là đổi hướng ngay trong 10 cm nên ở chỗ hẹp nhân vật lệch khỏi tuyến
+ *  đã soát một nhịp rồi chạm vật cản. Tính lại từ chỗ đứng tới điểm đang tới, không tới được thì tới điểm kế.
+ *  Trả về [điểm đang tới mới, ...các điểm còn lại]; null = bỏ cuộc. */
+export function rerouteWalk(
+  from: THREE.Vector3,
+  target: THREE.Vector3,
+  rest: readonly THREE.Vector3[],
+  plan: (from: THREE.Vector3, to: THREE.Vector3) => THREE.Vector3[] | null,
+) {
+  for (const [i, goal] of [target, ...rest].entries()) {
+    const route = plan(from, goal);
+    // tuyến dừng ngay tại chỗ đứng = không nhích được về phía đích
+    if (route?.length && !route.at(-1)!.equals(from)) return [...route, ...rest.slice(i)];
+  }
+  return null;
 }

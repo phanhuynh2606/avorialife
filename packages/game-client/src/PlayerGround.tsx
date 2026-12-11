@@ -3,6 +3,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { findCityRoute, WORLD_CONFIG } from "@avoria/game-config";
 import { Vector3 } from "three/webgpu";
 import type { GameBridge } from "./bridge";
+import { cityRoute } from "./player-walk";
 
 const CLICK_SLOP = 6;
 
@@ -35,12 +36,11 @@ export function PlayerGround({
     const to = point.clone().setY(0);
     // Giữ chạm trong phòng dùng tọa độ nội thất, vốn nằm ngoài mạng đường Hà Nội.
     const routeInCity = city && !(heldTouch && indoor);
+    // đi bộ: tuyến tim đường phải tránh cả vật cản chỉ client biết (ghế đá, đồ vỉa hè, gốc cây)
     const route = routeInCity
-      ? findCityRoute(
-          { x: pos.x, y: pos.z },
-          { x: to.x, y: to.z },
-          riding.current,
-        ).map((p) => new Vector3(p.x, 0, p.y))
+      ? riding.current
+        ? findCityRoute({ x: pos.x, y: pos.z }, { x: to.x, y: to.z }, true).map((p) => new Vector3(p.x, 0, p.y))
+        : cityRoute(pos, to, canMove)
       : null;
     if (routeInCity && !route?.length) return;
     walkRoute.current = route && route.length > 1 ? route : [];

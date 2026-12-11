@@ -11,11 +11,15 @@ import {
   HANOI_SURFACE,
   HANOI_WALK,
   SIDEWALK_WIDTH,
+  CITY_MAP_POIS,
+  HANOI_VEHICLE_FOOTPRINTS,
   createHanoiWalk,
+  fromHanoiWorld,
   hanoiSurfaceAt,
   indexHanoiStreets,
   isPedestrianPath,
   planStreetLife,
+  poiDoorAreas,
   roadWidth,
   type HanoiMap,
   type HanoiPoint as Point,
@@ -36,14 +40,15 @@ import {
 
 // Dồn vật dụng về một mép để giữ một dải đi bộ liên tục qua mỗi cụm.
 const CURB_GAP = 0.42;
-const WALK_WIDTH = 1.2;
+export const WALK_WIDTH = 1.2;
 const JUNCTION_GAP = 8;
 const ENTRY_HALF_WIDTH = 0.72;
 const SAMPLE_STEP = 0.2;
 // HANOI_WALK đã đệm 0,36 m quanh tường; kiểm tra mép dải đi bộ vào trong 0,30 m.
 const WALK_EDGE_INSET = 0.3;
 const PARKED_BIKE_STEP = 2.04;
-const ASSET = {
+/** Chân từng món vỉa hè (dài × sâu, m): hình chữ nhật chặn người và xe, cũng dùng cho đồ rong dựng cùng model ở HanoiPropsLayer. */
+export const PROP_FEET = {
   motorbike: { length: 1.86, depth: 0.72 },
   bicycle: { length: 1.92, depth: 0.62 },
   tea: { length: 1.66, depth: 0.58 },
@@ -60,8 +65,10 @@ const MOTORBIKE_DENSITY: Record<HanoiDistrict, number> = {
   [HANOI_DISTRICT.FRENCH_EAST]: 0.065,
 };
 export const BIKE_PAINT = ["#973337", "#346c65", "#e7dfcd", "#334451"] as const;
+/** Quán cóc, hàng gánh và xe đạp hoa: chỉ vẽ ở mức đồ hoạ có đèn gần (lampLights > 0), món không vẽ thì cũng không chặn. */
+export const isVignette = (kind: PropKind) => kind === "tea" || kind === "vendor" || kind === "bicycle";
 
-export type PropKind = keyof typeof ASSET;
+export type PropKind = keyof typeof PROP_FEET;
 type Side = -1 | 1;
 interface Footprint extends Point {
   ux: number;
@@ -91,6 +98,18 @@ export interface SidewalkPlacement {
   depth: number;
   variant: number;
 }
+
+// Vùng đứng trước cửa POI, nới thêm nửa bề rộng ô tô: người vào cửa và xe đỗ sát bó vỉa đều không chạm đồ.
+const POI_DOOR_PAD = HANOI_VEHICLE_FOOTPRINTS.car![0];
+const POI_DOORS: Footprint[] = CITY_MAP_POIS.flatMap((poi) =>
+  (poiDoorAreas(poi.code) ?? []).map(({ at, yaw, halfWidth, halfDepth }) => ({
+    ...fromHanoiWorld(at),
+    ux: Math.cos(yaw),
+    uy: -Math.sin(yaw),
+    length: (halfWidth + POI_DOOR_PAD) * 2,
+    depth: (halfDepth + POI_DOOR_PAD) * 2,
+  })),
+);
 
 function project(p: Point, segment: Segment) {
   return (p.x - segment.a.x) * segment.ux + (p.y - segment.a.y) * segment.uy;
@@ -273,6 +292,7 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
       depth: 3.7,
     }));
   });
+  const reserved = [...entries, ...POI_DOORS];
   const { poles, lamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
   const fixtures: Footprint[] = [...poles, ...lamps].map(({ x, z }) => ({
     x,
@@ -293,7 +313,7 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
     district: HanoiDistrict,
     variant = 0,
   ) {
-    const { length, depth } = ASSET[kind];
+    const { length, depth } = PROP_FEET[kind];
     const atWall = kind === "cabinet";
     if (depth + WALK_WIDTH + (atWall ? 0.07 : CURB_GAP) > SIDEWALK_WIDTH) return false;
     const offset = atWall
@@ -334,7 +354,7 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
       HANOI_GATES.some(
         (g) => Math.hypot(g.x - prop.x, g.y - prop.y) < 3 + radius,
       ) ||
-      entries.some((entry) => overlaps(entry, prop)) ||
+      reserved.some((entry) => overlaps(entry, prop)) ||
       fixtures.some(
         (fixture) => overlaps(fixture, prop) || overlaps(fixture, walk),
       ) ||

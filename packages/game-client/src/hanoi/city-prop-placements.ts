@@ -1,8 +1,8 @@
-import type { HANOI_MODELS } from "@avoria/assets-manifest";
-import { HANOI_SURFACE, serviceLots } from "@avoria/game-config";
+import { HANOI_OFFSET, HANOI_SURFACE, serviceLots } from "@avoria/game-config";
+import type { PropBox } from "./prop-colliders";
 
 export const CITY_PROPS: {
-  name: Exclude<keyof typeof HANOI_MODELS, "ghe_da" | "polyfork_promenade_bench">;
+  name: keyof typeof STALL_DEPTH;
   position: [number, number, number];
   size: number;
   rotationY?: number;
@@ -17,6 +17,9 @@ export const CITY_PROPS: {
 ];
 
 export const DONG_KINH_SQUARE = { x: 61.5, y: -426.1 };
+
+// Tỉ lệ sâu/rộng đo từ GLB: sạp 0,89 × 0,45, xe nước mía 0,73 × 0,47. Model được kéo ngang tới `size`.
+const STALL_DEPTH = { sap_hoa_qua: 0.508, xe_mia: 0.637 } as const;
 
 // Vị trí đã kiểm chứng hình học trên HANOI_MAP: không đè nhà OSM, không lấn lòng đường/mặt hồ, chừa sạch NPC & lối đi.
 export const POLYFORK_MOPEDS: readonly (readonly [number, number, number, number])[] = [
@@ -60,3 +63,20 @@ export const CITY_BENCH_SPOTS = [
     ] as const;
   }),
 ] as const;
+
+// Kích thước đo từ GLB: xe máy 0,66 × 1,80, thùng rác 0,89 × 0,95 (rộng × sâu, mét).
+const MOPED_FEET = { halfL: 0.33, halfD: 0.9 };
+const BIN_FEET = { halfL: 0.45, halfD: 0.47 };
+const placed = ([x, , z, yaw]: readonly [number, number, number, number], feet: { halfL: number; halfD: number }): PropBox => ({
+  x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw, ...feet,
+});
+
+/** Chân các món đặt tay (toạ độ thế giới) để người đi bộ và xe không đi xuyên. */
+export const CITY_PROP_BOXES: readonly PropBox[] = [
+  // sạp/xe nước mía dựng ở toạ độ bản đồ, tâm hộp bao nằm ngay tại vị trí đặt
+  ...CITY_PROPS.map(({ name, position: [x, , z], size, rotationY = 0 }): PropBox => ({
+    x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw: rotationY, halfL: size / 2, halfD: (size * STALL_DEPTH[name]) / 2,
+  })),
+  ...POLYFORK_MOPEDS.map((moped) => placed(moped, MOPED_FEET)),
+  ...POLYFORK_BINS.map((bin) => placed(bin, BIN_FEET)),
+];

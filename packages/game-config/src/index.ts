@@ -737,7 +737,7 @@ export * from "./hanoi-road-names";
 export { createHanoiWalk, HANOI_START, HANOI_LAKE } from "./hanoi-walk";
 export { findVault, PLAYER_HEIGHT, PLAYER_COLLISION_RADIUS, PLOT_FENCE_HEIGHT, PLOT_FENCE_SIGN, type VaultPlan, type VaultSupport } from "./player-vault";
 export { findCityVault, isCityVaultLanding } from "./hanoi-world";
-export { HANOI_VEHICLE_FOOTPRINTS, vehicleYawDelta, type VehiclePose } from "./hanoi-vehicle-collision";
+export { HANOI_VEHICLE_FOOTPRINTS, sweepVehicle, vehicleYawDelta, type VehiclePose } from "./hanoi-vehicle-collision";
 export {
   WORLD_CONFIG,
   ZONES,

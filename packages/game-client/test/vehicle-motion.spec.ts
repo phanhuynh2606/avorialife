@@ -1,6 +1,47 @@
 import { expect, it } from "vitest";
-import { courtPoint, FUEL_STATIONS, HANOI_MAP, HANOI_SURFACE, hanoiSurfaceAt, hanoiWorldHeight, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH, sweepHanoiVehicle, toHanoiWorld } from "@avoria/game-config";
+import { courtPoint, FUEL_STATIONS, HANOI_VEHICLE_FOOTPRINTS, HANOI_MAP, HANOI_SURFACE, hanoiSurfaceAt, hanoiWorldHeight, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH, sweepHanoiVehicle, toHanoiWorld } from "@avoria/game-config";
+import { setPropBoxes, setVehicleBoxes, vehicleHitsProp, type PropBox } from "../src/hanoi/prop-colliders";
 import { moveCityVehicle } from "../src/hanoi/vehicle-motion";
+
+it("stops at a street prop or a bench on the driveway and still lets a vehicle already inside drive out", () => {
+  const lot = (HANOI_MAP.lots ?? []).find(({ id }) => id in FUEL_STATIONS)!;
+  const yaw = lot.angle * Math.PI / 180;
+  const at = (z: number) => ({ ...toHanoiWorld(courtPoint(lot, 0, z)), yaw });
+  const start = lot.d / 2 + 3.5, end = lot.d / 2 - 1;
+  // mỗi frame xe nhích 0,5 m từ start tới end; trả về đoạn bị chặn (nếu có)
+  const drive = () => {
+    for (let z = start; z > end + 1e-9; z -= 0.5) {
+      const motion = moveCityVehicle(at(z), at(Math.max(end, z - 0.5)), "car", true);
+      if (motion.blockedBy === "obstacle") return z;
+    }
+    return null;
+  };
+  const propAt = lot.d / 2 + 0.2; // xa điểm xuất phát hơn tầm chiếm của xe lúc cất bước
+  const inside = at(propAt);
+  const prop: PropBox = { x: inside.x, z: inside.y, halfL: 0.4, halfD: 0.4, yaw };
+  try {
+    // không có đồ: cả lối vào thông thoáng
+    expect(moveCityVehicle(at(start), at(end), "car", true)).toEqual({ pose: at(end), speedScale: 1, blockedBy: undefined });
+    for (const register of [setPropBoxes, setVehicleBoxes]) {
+      register([prop]);
+      const stoppedAt = drive();
+      expect(stoppedAt).not.toBeNull();
+      // dừng sát mép gần của món: chưa chạm vào món, nhích thêm 8 cm nữa thì chạm
+      const stop = moveCityVehicle(at(stoppedAt!), at(stoppedAt! - 0.5), "car", true).pose;
+      expect(vehicleHitsProp(stop, "car")).toBe(false);
+      const on = { x: stop.x + Math.sin(stop.yaw) * 0.08, y: stop.y + Math.cos(stop.yaw) * 0.08, yaw: stop.yaw };
+      expect(vehicleHitsProp({ x: 2 * stop.x - on.x, y: 2 * stop.y - on.y, yaw: stop.yaw }, "car")).toBe(true);
+      expect(Math.hypot(stop.x - at(stoppedAt!).x, stop.y - at(stoppedAt!).y)).toBeLessThan(0.5);
+      // xe đã nằm trong chân món (vừa lên/xuống ở chỗ hẹp) vẫn đi ra được, không kẹt vĩnh viễn
+      expect(vehicleHitsProp(inside, "car")).toBe(true);
+      for (let z = propAt; z > end + 1e-9; z -= 0.5)
+        expect(moveCityVehicle(at(z), at(Math.max(end, z - 0.5)), "car", true).speedScale).toBeGreaterThan(0);
+    }
+  } finally {
+    setPropBoxes([]);
+    setVehicleBoxes([]);
+  }
+});
 
 it("identifies a curb on an otherwise clear motorcycle path", () => {
   const from = { x: 425, y: 853, yaw: Math.PI / 2 };

@@ -55,7 +55,7 @@ import {
 } from "./farm";
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
-import { BARNS, COOP, cityWalkable, findFarmVault, findPath, solidFences, walkable } from "./player-walk";
+import { BARNS, COOP, cityRoute, cityWalkable, findFarmVault, findPath, rerouteWalk, solidFences, walkable } from "./player-walk";
 import { RiderRig } from "./rider-rig";
 import { LocalRide } from "./LocalRide";
 import { useHallSeat } from "./interior/hall-seats";
@@ -327,6 +327,20 @@ export function PlayerController({
   }, [playerPos, pos]);
   const target = useRef<THREE.Vector3 | null>(null);
   const walkRoute = useRef<THREE.Vector3[]>([]); // các điểm rẽ còn lại khi bấm đất ngoài phố
+  // Đi theo tuyến bấm đất mà bị chặn (chỗ hẹp, nhân vật lệch khỏi tuyến đã soát một nhịp): tính lại đường từ chỗ đứng.
+  // Chỉ tính lại khi đã nhích đi từ chỗ tính lần trước, kẻ nào đứng nguyên một chỗ mà tính lại mãi;
+  // đi tới ghế để ngồi hay đi theo thao tác thì giữ y như cũ (vướng là bỏ).
+  const reroutedAt = useRef<THREE.Vector3 | null>(null);
+  const reroute = () => {
+    if (!outdoor || walk.current || benchMove.current || !target.current) return false;
+    if ((reroutedAt.current?.distanceToSquared(pos) ?? Infinity) < 0.0025) return false;
+    const again = rerouteWalk(pos, target.current, walkRoute.current, (a, b) => cityRoute(a, b, ok));
+    if (!again) return false;
+    target.current = again[0]!;
+    walkRoute.current = again.slice(1);
+    reroutedAt.current = pos.clone();
+    return true;
+  };
   const held = useHeldMovementKeys();
   const [moving, setMoving] = useState(false);
   const run = useRef(false); // đang giữ Shift
@@ -407,8 +421,8 @@ export function PlayerController({
     : city
     ? (x: number, z: number) => cityWalkable(x, z) && !hitsBench(x, z)
     : (x: number, z: number) => walkable(x, z, rects, fences) && !hitsBench(x, z, GARDEN_BENCH_SEATS);
-  // Ô tô đỗ lại sau khi xuống xe là vật cản; xe 2 bánh nhỏ vẫn đi xuyên như cũ
-  const parkedCar = activeVehicle === "car" && !riding && !rideTransition ? parkedBicycle : null;
+  // Xe của mình đỗ lại sau khi xuống xe là vật cản (đang lên/xuống hoặc đang cầm lái thì không tính)
+  const parkedCar = !riding && !rideTransition ? parkedBicycle : null;
   const ok = parkedCar
     ? (x: number, z: number) => {
         const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[activeCode]!;
@@ -669,7 +683,11 @@ export function PlayerController({
         if (!ok(pos.x, pos.z) || ok(nx, nz)) pos.set(nx, 0, nz);
         else if (ok(nx, pos.z)) pos.x = nx;
         else if (ok(pos.x, nz)) pos.z = nz;
-        else {
+        // đi theo tuyến bấm đất ngoài phố: tính lại từ chỗ đứng rồi đi tiếp bước này
+        else if (reroute()) {
+          dir.subVectors(target.current!, pos).setY(0).normalize();
+          s--;
+        } else {
           target.current = null;
           // đâm vào tường: xe khựng lại
           rideV.current = 0;

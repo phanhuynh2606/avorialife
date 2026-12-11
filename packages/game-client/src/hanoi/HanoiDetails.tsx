@@ -362,7 +362,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       <group name="street life" userData={{ hanoiLayer: "street life" }}>
         <HanoiStreetLife night={night} lampLights={lampLights} />
       </group>
-      <HanoiPropsLayer trees={details.benchObstacles} sidewalk={details.sidewalk} />
+      <HanoiPropsLayer trees={details.benchObstacles} sidewalk={details.sidewalk} vignettes={lampLights !== 0} />
       <HanoiLandmarks
         bridge={bridge}
         night={night}

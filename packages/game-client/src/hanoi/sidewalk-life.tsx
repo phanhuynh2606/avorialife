@@ -5,7 +5,7 @@ import { useNearbyInstances } from "../hooks/use-nearby-instances";
 import { CHUNK } from "./ChunkedMesh";
 import { merge, paintGeometry } from "./geo-utils";
 import { buildStreetProp } from "./street-props";
-import { BIKE_PAINT, type PropKind, type SidewalkPlacement } from "./sidewalk-plan";
+import { BIKE_PAINT, isVignette, type PropKind, type SidewalkPlacement } from "./sidewalk-plan";
 export { planSidewalkLife } from "./sidewalk-plan";
 
 interface SidewalkLifeProps {
@@ -146,7 +146,7 @@ export function SidewalkLife({ detail = "full", showVignettes = true, placements
     });
     const groups = new Map<string, SidewalkPlacement[]>();
     for (const p of placements) {
-      if (!showVignettes && (p.kind === "tea" || p.kind === "vendor" || p.kind === "bicycle")) continue;
+      if (!showVignettes && isVignette(p.kind)) continue;
       const key = `${p.kind}:${p.variant}`;
       const group = groups.get(key) ?? [];
       group.push(p);
