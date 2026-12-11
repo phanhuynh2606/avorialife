@@ -308,8 +308,8 @@ const standable = (points: THREE.Vector3[], ok: (x: number, z: number) => boolea
 // giữa chừng. Ưu tiên đường mà thân còn đứng được khi dịch thêm lề này.
 const ROUTE_MARGIN = 0.12;
 // A* chỉ được duyệt thêm bấy nhiêu ô. Không tới được thì A* duyệt hết vùng trong khung mới chịu thua, nên phải chặn trên
-// để lần bấm đất không giật; A* chừa lề tốn 5 lần kiểm tra mỗi ô nên trần thấp hơn.
-const DETOUR_CELLS = 1500, ROOMY_CELLS = 250;
+// để lần bấm đất không giật; A* chừa lề tốn 5 lần kiểm tra mỗi ô nên trần thấp hơn, lưới càng mịn trần càng cao.
+const DETOUR_CELLS = 1500, ROOMY_CELLS = 250, TIGHT_CELLS = 2500;
 const withMargin = (ok: (x: number, z: number) => boolean) => (x: number, z: number) =>
   ok(x, z) && ok(x + ROUTE_MARGIN, z) && ok(x - ROUTE_MARGIN, z) && ok(x, z + ROUTE_MARGIN) && ok(x, z - ROUTE_MARGIN);
 
@@ -329,13 +329,14 @@ function roomyLine(a: THREE.Vector3, b: THREE.Vector3, ok: (x: number, z: number
  *  chỗ nào vướng thì vòng cục bộ qua chỗ đó; không vòng được thì dừng lại trước chỗ vướng. Mỗi điểm của tuyến đều đứng được. */
 export function avoidObstacles(points: THREE.Vector3[], ok: (x: number, z: number) => boolean) {
   const roomy = withMargin(ok);
-  // thứ tự thử: đường chừa lề (đỡ chạm vai), đường bám mép soi dày, rồi bám mép bằng ô nhỏ hơn
-  // (lối hẹp 0,4–0,6 m mà lưới 0,5 m bỏ qua)
+  // thứ tự thử: đường chừa lề (đỡ chạm vai), đường bám mép soi dày, rồi bám mép bằng ô nhỏ dần
+  // (lối hẹp 0,4–0,6 m mà lưới 0,5 m bỏ qua; đứng sát món quá thì lưới 0,25 m vẫn còn bỏ)
   const detour = (from: THREE.Vector3, to: THREE.Vector3) => {
     for (const [cell, step, limit, pass] of [
       [CELL, 0.2, ROOMY_CELLS, roomy],
       [CELL, DENSE, DETOUR_CELLS, ok],
       [CELL / 2, DENSE, DETOUR_CELLS, ok],
+      [CELL / 4, DENSE, TIGHT_CELLS, ok],
     ] as const) {
       const path = findPath(from, to, pass, null, [cell, step, limit]);
       if (path && standable([from, ...path], ok)) return path;
