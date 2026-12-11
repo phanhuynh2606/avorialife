@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.11",
     date: "11/12/2026",
     items: [
+      "Sửa lỗi kẹt ở màn chờ 26% khi vào game sau bản cập nhật.",
       "Khi dùng WebGL, game chuẩn bị đồ hoạ của cảnh theo một lượt chung trước khi kết thúc màn chờ.",
       "Mô hình tải muộn được chuẩn bị đầy đủ trước khi hiện lên.",
       "Game dọn bộ đệm của hiệu ứng khi đổi mức đồ hoạ hoặc rời khu.",
