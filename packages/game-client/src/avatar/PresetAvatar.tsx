@@ -9,7 +9,7 @@ import { CHARACTERS_CONFIG, FOOTSTEP_PHASES, PLAYER_HEIGHT, WORLD_CONFIG, preset
 import { useClipPlayback } from "../hooks/use-clip-playback";
 import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
-import { FOOT_CLIP, SIT_CLIP, isMountClip } from "./constants";
+import { BENCH_CLIP, FOOT_CLIP, SIT_CLIP, isMountClip } from "./constants";
 import { createNpcPoseClips } from "../npc-animation";
 import { Raincoat, type RaincoatFit } from "../raincoat";
 import { ShipperUniform } from "../ShipperGear";
@@ -210,8 +210,15 @@ function Preset({
     u.hair.value.set(colors.hair);
   }, [colors, u]);
 
-  // Dựng tư thế ngồi 1 lần lúc mô hình vừa clone (còn tư thế gốc); dựng lại khi mixer đã chạy sẽ lấy nhầm dáng đang diễn làm gốc
-  const sitClip = useMemo(() => createNpcPoseClips(model).filter((c) => c.name === SIT_CLIP), [model]);
+  // Dựng tư thế ngồi + clip ngồi xuống/đứng dậy khỏi ghế 1 lần lúc mô hình vừa clone (còn tư thế gốc);
+  // dựng lại khi mixer đã chạy sẽ lấy nhầm dáng đang diễn làm gốc
+  const sitClip = useMemo(
+    () =>
+      createNpcPoseClips(model, true).filter(
+        (c) => c.name === SIT_CLIP || (Object.values(BENCH_CLIP) as string[]).includes(c.name),
+      ),
+    [model],
+  );
 
   // Gắn động tác thẳng: nhân vật Meshy cùng mẫu xương Mixamo có trục xương gần nhau. Đã thử bù theo tư thế gốc từng xương
   // nhưng trục ngón/cổ tay lệch làm bàn tay vặn — gắn thẳng đẹp hơn (đã render kiểm Nam 2, Nữ 2)

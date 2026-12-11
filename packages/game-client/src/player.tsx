@@ -6,8 +6,9 @@ import type { WalkView } from "./bridge";
 import { garageFoot } from "./garage-shed";
 import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BICYCLE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
-import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
+import { BENCH_CLIP, BICYCLE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
+import { benchFront, hitsBench, nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
+import { BENCH_WALK_SECONDS, stepBench, type BenchMove } from "./bench-transition";
 import { GARDEN_BENCH_SEATS } from "./surroundings";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { VaultHand } from "./avatar/VaultHand";
@@ -54,7 +55,7 @@ import {
 } from "./farm";
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
-import { BARNS, COOP, cityWalkable, findFarmVault, solidFences, walkable } from "./player-walk";
+import { BARNS, COOP, cityWalkable, findFarmVault, findPath, solidFences, walkable } from "./player-walk";
 import { RiderRig } from "./rider-rig";
 import { LocalRide } from "./LocalRide";
 import { useHallSeat } from "./interior/hall-seats";
@@ -183,9 +184,8 @@ export function PlayerController({
           }, c.durationMs ?? 5000);
         } else if (c.type === "playEmote" && isSelf(c.playerId)) {
           if (c.code === "sit" && !interior && !ridingRef.current) {
-            const at = body.current?.position;
-            const near = nearestBenchSeat(at?.x ?? NaN, at?.z ?? NaN, undefined, cityRef.current ? undefined : GARDEN_BENCH_SEATS);
-            if (near) setBench(near);
+            const near = nearestBenchSeat(pos.x, pos.z, undefined, cityRef.current ? undefined : GARDEN_BENCH_SEATS);
+            if (near) sitDown(near);
           }
           if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
           setEmote(c.code);
@@ -202,16 +202,9 @@ export function PlayerController({
             setEmote(null);
           }, c.durationMs ?? 3000);
         } else if (c.type === "sitBench" && !cityRef.current && !interior && !ridingRef.current) {
-          const at = body.current?.position;
-          // Đứng gần thì ngồi luôn; xa thì đi tới trước mặt ghế rồi mới ngồi.
-          if (at && Math.hypot(at.x - c.seat.x, at.z - c.seat.z) <= 1.8) setBench(c.seat);
-          else {
-            const front = new THREE.Vector3(c.seat.x + Math.sin(c.seat.yaw) * 0.6, 0, c.seat.z + Math.cos(c.seat.yaw) * 0.6);
-            benchWalk.current = { seat: c.seat, front };
-            target.current = front;
-          }
+          sitDown(c.seat);
         } else if (c.type === "drivingTheorySeat" && interior === DRIVING_GROUND.code) {
-          setBench(c.seat ?? null);
+          setTheorySeat(c.seat ?? null);
         } else if (c.type === "cycleRideView") {
           if (cityRef.current) rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
         }
@@ -220,13 +213,35 @@ export function PlayerController({
   );
   // Ngồi bàn Cung Giải Trí: nhân vật vào ghế, khoá đi lại, rời bàn thì đứng lại chỗ cũ
   const seat = useHallSeat(indoor ? selfPlayerId : undefined);
-  // Ghế đá ngoài phố hoặc trước cổng vườn (biểu cảm "Ngồi" khi đứng gần ghế); bấm đi/nhảy/bấm chỗ khác là đứng dậy
+  // Ghế đá ngoài phố hoặc trước cổng vườn: đi tới trước ghế → quay lưng vào ghế → ngồi xuống;
+  // trong lúc ngồi giữ clip ngồi xuống (hông đã lùi về ghế), có lệnh đi/nhảy là đứng dậy rồi mới đi
   const [bench, setBench] = useState<BenchSeat | null>(null);
   const benchRef = useRef(bench);
   benchRef.current = bench;
-  const benchWalk = useRef<{ seat: BenchSeat; front: THREE.Vector3 } | null>(null);
+  const [benchPhase, setBenchPhase] = useState<"down" | "up" | null>(null);
+  const benchMove = useRef<({ seat: BenchSeat; front: THREE.Vector3 } & BenchMove) | null>(null);
+  const sitDown = (seat: BenchSeat) => {
+    if (benchRef.current || benchMove.current) return;
+    // đứng cách ghế một quãng đúng bằng quãng hông lùi lại trong clip, nên bàn chân không trượt khi ngồi
+    const spot = benchFront(seat);
+    const front = new THREE.Vector3(spot.x, 0, spot.z);
+    const ok = okRef.current;
+    const route = ok(front.x, front.z) ? findPath(pos, front, ok, null) : null;
+    if (!route) return void bridge?.emit({ type: "notice", message: "Không đi tới được ghế này" });
+    target.current = null;
+    walkRoute.current = route.slice(1);
+    benchMove.current = { seat, front, stage: "walk", seconds: 0 };
+    target.current = route[0] ?? front;
+  };
+  // Ghế bàn sân sát hạch (trong nhà): vào ghế ngay như cũ, không qua clip ghế đá
+  const [theorySeat, setTheorySeat] = useState<BenchSeat | null>(null);
+  const theoryRef = useRef(theorySeat);
+  theoryRef.current = theorySeat;
   useEffect(() => {
-    if (!city) setBench(null);
+    if (!city) {
+      setBench(null);
+      setTheorySeat(null);
+    }
   }, [city]);
   const seatRef = useRef(seat);
   seatRef.current = seat;
@@ -351,6 +366,8 @@ export function PlayerController({
       benchRef.current = null;
       setBench(null);
     }
+    benchMove.current = null;
+    setBenchPhase(null);
     if (ride?.pose) {
       pos.set(ride.pose.x, 0, ride.pose.y);
       yaw.current = ride.pose.yaw;
@@ -388,8 +405,8 @@ export function PlayerController({
       ? drivingGroundWalkable({ x, y: z }, activeCode, interior ?? undefined)
       : interiorWalkable(interior ?? "", { x, y: z }, 0.3, interiorRoom)
     : city
-    ? cityWalkable
-    : (x: number, z: number) => walkable(x, z, rects, fences);
+    ? (x: number, z: number) => cityWalkable(x, z) && !hitsBench(x, z)
+    : (x: number, z: number) => walkable(x, z, rects, fences) && !hitsBench(x, z, GARDEN_BENCH_SEATS);
   // Ô tô đỗ lại sau khi xuống xe là vật cản; xe 2 bánh nhỏ vẫn đi xuyên như cũ
   const parkedCar = activeVehicle === "car" && !riding && !rideTransition ? parkedBicycle : null;
   const ok = parkedCar
@@ -448,12 +465,27 @@ export function PlayerController({
     }
     const px = pos.x,
       pz = pos.z;
-    if (benchRef.current && (held.current.size || target.current || foot.requested.current || pad.current || walkPad.current || ridingRef.current)) {
+    // Có lệnh đi/nhảy/lên xe: đang ngồi ghế thì đứng dậy trước rồi mới làm; đang quay lưng vào ghế thì thôi không ngồi
+    const benchInput =
+      held.current.size > 0 || !!target.current || foot.requested.current || !!pad.current || !!walkPad.current || ridingRef.current;
+    if (theoryRef.current && benchInput) {
+      theoryRef.current = null;
+      setTheorySeat(null);
+      foot.requested.current = false;
+    }
+    if (benchRef.current && benchInput) {
+      const left = benchRef.current;
       benchRef.current = null;
       setBench(null);
       foot.requested.current = false;
-    }
-    const sitting = seatRef.current ?? benchRef.current;
+      // lên xe thì rời ghế ngay (clip lên xe tự diễn); còn lại diễn clip đứng dậy, gốc đứng yên tại chỗ
+      if (ridingRef.current || rideTransition) setBenchPhase(null);
+      else {
+        benchMove.current = { seat: left, front: pos.clone(), stage: "up", seconds: 0 };
+        setBenchPhase("up");
+      }
+    } else if (benchMove.current?.stage === "turn" && benchInput) benchMove.current = null;
+    const sitting = seatRef.current ?? theoryRef.current;
     if (sitting) {
       standAt.current ??= pos.clone();
       pos.set(sitting.x, 0, sitting.z);
@@ -464,6 +496,8 @@ export function PlayerController({
       pos.copy(standAt.current);
       standAt.current = null;
     }
+    // đang quay lưng vào ghế / ngồi xuống / đứng dậy: khoá đi bộ tại chỗ
+    const benchLock = !!benchMove.current && benchMove.current.stage !== "walk";
     const oldYaw = yaw.current;
     const mount = foot.action ? null : ride.takeReadyRequest();
     if (mount?.instant) setRiding(true);
@@ -491,7 +525,7 @@ export function PlayerController({
         avatarGroup.current.position.set(seat?.x ?? 0, seat?.y ?? 0, seat?.z ?? 0);
       }
     }
-    const canJump = !ridingRef.current && !transition && !sitting;
+    const canJump = !ridingRef.current && !transition && !sitting && !benchLock && !benchRef.current;
     let airAction = canJump ? foot.action : null;
     if (foot.action && !canJump) foot.finish(pos, () => false);
     if (foot.requested.current && canJump && !airAction && !oneShot) {
@@ -570,11 +604,12 @@ export function PlayerController({
       if (!ridingRef.current) rideV.current = 0;
       steer.current = 0;
       wantLean.current = 0;
-      for (const k of held.current) {
-        const [x, z] = MOVEMENT_KEYS[k]!;
-        dir.x += x;
-        dir.z += z;
-      }
+      if (!benchLock)
+        for (const k of held.current) {
+          const [x, z] = MOVEMENT_KEYS[k]!;
+          dir.x += x;
+          dir.z += z;
+        }
       if (walkInput) {
         dir.x += walkInput.x;
         dir.z += walkInput.z;
@@ -584,7 +619,7 @@ export function PlayerController({
       if (dir.lengthSq() > 0)
         dir.normalize().applyAxisAngle(UP_AXIS, controls?.azimuthAngle ?? 0);
     }
-    if (dir.lengthSq() === 0 && target.current) {
+    if (dir.lengthSq() === 0 && target.current && !benchLock) {
       dir.subVectors(target.current, pos).setY(0);
       // tới nơi thì dừng luôn, không bước thêm 1 bước lố
       if (dir.length() < 0.1) {
@@ -650,7 +685,7 @@ export function PlayerController({
       }
     }
     // kẹt (đi ~0,6 giây không nhích được bao nhiêu) thì bỏ target → huỷ bên dưới
-    if (walk.current && onRoute(walk.current)) {
+    if (walk.current && onRoute(walk.current) && !benchLock) {
       stuckFor.current =
         Math.hypot(pos.x - px, pos.z - pz) < step * 0.2
           ? stuckFor.current + dt
@@ -659,10 +694,31 @@ export function PlayerController({
     }
     // target bị bỏ: chạm đích thật thì làm, còn bấm phím/bấm chỗ khác/kẹt thì huỷ
     if (walk.current && !onRoute(walk.current)) finishWalk(arrived.current);
-    const toBench = benchWalk.current;
-    if (toBench && target.current !== toBench.front) {
-      benchWalk.current = null;
-      if (Math.hypot(pos.x - toBench.front.x, pos.z - toBench.front.z) < 0.6) setBench(toBench.seat);
+    const toBench = benchMove.current;
+    if (toBench?.stage === "walk") {
+      toBench.seconds += dt;
+      // đích vừa được gỡ vì chạm đích mà đang đứng ngay trước ghế: quay lưng vào ghế; đích bị lệnh khác thay thì thôi
+      if (target.current !== toBench.front) {
+        if (Math.hypot(pos.x - toBench.front.x, pos.z - toBench.front.z) < 0.15) {
+          toBench.stage = "turn";
+          if (ok(toBench.front.x, toBench.front.z)) pos.copy(toBench.front);
+        } else benchMove.current = null;
+      } else if (toBench.seconds > BENCH_WALK_SECONDS) benchMove.current = null;
+    } else if (toBench) {
+      if (rideTransition) {
+        benchMove.current = null;
+        setBenchPhase(null);
+      } else {
+        // mới bước vào nhịp ngồi xuống thì bật clip; xong clip ngồi = ngồi hẳn, xong clip đứng = đi tiếp
+        const before = toBench.stage;
+        const done = stepBench(toBench, dt, yaw, toBench.seat.yaw);
+        if (before === "turn" && toBench.stage === "down") setBenchPhase("down");
+        if (done === "seated") setBench(toBench.seat);
+        if (done) {
+          benchMove.current = null;
+          setBenchPhase(null);
+        }
+      }
     }
     if (go !== moving) setMoving(go);
     if (go && oneShot) setOneShot(null);
@@ -680,7 +736,7 @@ export function PlayerController({
     footstepMoving.current = go && canJump && !inAir && (pos.x !== px || pos.z !== pz);
     foot.updatePace(go && canJump, wantsRun, inAir ? null : pos, px, pz);
     // Vượt rào gửi điểm đáp riêng; nhảy khi đi/chạy vẫn đi qua kiểm tra đường đi thông thường.
-    if (!sitting && (!inAir || jumpingForward)) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current);
+    if (!sitting && !benchRef.current && (!inAir || jumpingForward)) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current);
     renderPosition.copy(pos);
     const vaultLift = inAir ? foot.pose(renderPosition) : 0;
     if (!ridingRef.current) correctionOffset.set(0, 0, 0);
@@ -751,8 +807,12 @@ export function PlayerController({
       : (rideTransition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT)
     : riding || seat
     ? "driving"
-    : bench
+    : theorySeat
     ? SIT_CLIP
+    : benchPhase === "up"
+    ? BENCH_CLIP.UP
+    : benchPhase === "down" || bench
+    ? BENCH_CLIP.DOWN
     : foot.clip ?? (moving
       ? running
         ? "run"

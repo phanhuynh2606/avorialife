@@ -541,7 +541,8 @@ export const GameCanvas = memo(function GameCanvas({
       {/* Keep shadow-map identities across rooms; cached bindings must never reference destroyed depth textures. */}
       <group visible={place !== "interior"}>
         <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
-        <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
+        {/* Giá trị theo giờ phải đi qua prop: args đổi thì R3F dựng lại đèn → mọi material dựng lại shader, giật mỗi phút */}
+        <hemisphereLight args={["#ffffff", "#6f7f52", 1]} color={L.hemiSky} intensity={L.hemi} />
         <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} shadowRefresh={Q.shadowRefresh} />
       </group>
       <group visible={hangHanh}>

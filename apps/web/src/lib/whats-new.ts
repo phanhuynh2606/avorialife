@@ -11,6 +11,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Màn chờ hiển thị riêng tiến độ chuẩn bị đồ hoạ sau khi dựng dữ liệu xong.",
       "Sân sát hạch A1 đổi sang nền bê tông xám dịu mắt, bớt chói; vạch thi và biển báo vẫn rõ.",
       "Nhà điều hành của khu sát hạch có tường vữa ngả xám be, mảng cũ và chân tường sẫm; khung cửa sơn xanh xám nhạt hơn và mái sâu hơn. Ngoài rào có tường bao cùng chất vữa và vài cây điểm xuyết.",
+      "Sửa lỗi game khựng nhẹ mỗi phút khi ánh sáng trời thay đổi theo giờ (vườn, phố và khu Hàng Hành).",
+      "Ngồi ghế đá có động tác ngồi xuống và đứng dậy: nhân vật đi tới trước ghế, quay lưng vào ghế rồi ngồi xuống; người chơi khác cũng thấy động tác này.",
+      "Không còn đi xuyên ghế đá ngoài phố và trước cổng vườn.",
     ],
   },
   {

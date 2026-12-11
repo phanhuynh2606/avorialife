@@ -12,6 +12,14 @@ export const CAR_CLIP = {
 
 // Ngồi ghế: dựng thủ tục từ xương (createNpcPoseClips), anims.glb không có clip ngồi
 export const SIT_CLIP = "sit";
+// Clip ngồi xuống/đứng dậy trên ghế (chỉ người chơi): hông lùi về ghế trong khi gốc nhân vật đứng yên.
+// Đặt tên khác NPC_ACTION.STAND_UP để clip này không lọt vào bảng động tác của NPC.
+export const BENCH_CLIP = {
+  DOWN: "bench_down",
+  UP: "bench_up",
+} as const;
+// Chỗ đứng trước khi ngồi xuống (tính từ tâm ghế): đúng quãng hông lùi lại trong clip sit_down
+export const BENCH_FRONT = 0.5;
 
 export const FOOT_CLIP = {
   JUMP: "jumping",
@@ -20,7 +28,7 @@ export const FOOT_CLIP = {
   SLOW: "run_to_walk",
 } as const;
 
-export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe", "driving", SIT_CLIP, ...Object.values(FOOT_CLIP), ...Object.values(BICYCLE_CLIP), ...Object.values(CAR_CLIP)] as const;
+export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe", "driving", SIT_CLIP, ...Object.values(BENCH_CLIP), ...Object.values(FOOT_CLIP), ...Object.values(BICYCLE_CLIP), ...Object.values(CAR_CLIP)] as const;
 export type AvatarClip = (typeof AVATAR_CLIPS)[number];
 
 /** Clip lên/xuống xe: gốc nhân vật đổi ở ranh giới clip, bước chân theo chiều cao lúc dựng. */

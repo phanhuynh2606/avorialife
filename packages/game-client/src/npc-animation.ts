@@ -9,6 +9,7 @@ import {
   Vector3,
   VectorKeyframeTrack,
 } from "three/webgpu";
+import { BENCH_CLIP, BENCH_FRONT } from "./avatar/constants";
 
 export const NPC_ACTION = {
   IDLE: "idle",
@@ -21,6 +22,17 @@ export const NPC_ACTION = {
 } as const;
 
 export type NpcAction = (typeof NPC_ACTION)[keyof typeof NPC_ACTION];
+
+// Thời lượng clip người chơi ngồi xuống/đứng dậy khỏi ghế
+export const SIT_DOWN_SECONDS = 0.75;
+export const STAND_UP_SECONDS = 0.65;
+// Các mốc giữa clip ngồi xuống: [thời điểm (phần clip), độ gập chân, độ ngả thân]
+const SIT_KEYS = [
+  [0.22, 0.16, 0.5],
+  [0.52, 0.6, 1],
+  [0.82, 0.92, 0.4],
+] as const;
+const SIT_LEAN = 0.42;
 
 const SIDES = [
   ["Left", 1],
@@ -54,7 +66,8 @@ export function findNpcWalkClip(clips: readonly AnimationClip[]) {
   );
 }
 
-export function createNpcPoseClips(model: Object3D): AnimationClip[] {
+/** `bench` = kèm clip người chơi ngồi xuống/đứng dậy khỏi ghế (NPC không dùng: bảng động tác NPC lấy theo tên). */
+export function createNpcPoseClips(model: Object3D, bench = false): AnimationClip[] {
   const bones = new Map<string, Bone>();
   model.traverse((object) => {
     if (object instanceof Bone)
@@ -63,6 +76,8 @@ export function createNpcPoseClips(model: Object3D): AnimationClip[] {
   const hips = bones.get("Hips");
   if (!hips) return [];
   const head = bones.get("Head");
+  const spine = bones.get("Spine");
+  const spineRest = spine?.quaternion.clone() ?? new Quaternion();
 
   const rest = Array.from(
     bones.values(),
@@ -94,26 +109,40 @@ export function createNpcPoseClips(model: Object3D): AnimationClip[] {
     hip: hips.position.clone(),
     rotations: posed.map(([bone]) => bone.quaternion.clone()),
   });
+  // `tilt` chỉ có ở clip ghế: xương sống không nằm trong `posed` nên clip ngồi/gãi đầu của NPC giữ nguyên
+  const tracksOf = (
+    times: number[],
+    poses: ReturnType<typeof capture>[],
+    tilt?: Quaternion[],
+  ) => [
+    new VectorKeyframeTrack(
+      `${hips.uuid}.position`,
+      times,
+      poses.flatMap(({ hip }) => hip.toArray()),
+    ),
+    ...posed.map(
+      ([bone], i) =>
+        new QuaternionKeyframeTrack(
+          `${bone.uuid}.quaternion`,
+          times,
+          poses.flatMap(({ rotations }) => rotations[i]!.toArray()),
+        ),
+    ),
+    ...(spine && tilt
+      ? [
+          new QuaternionKeyframeTrack(
+            `${spine.uuid}.quaternion`,
+            times,
+            tilt.flatMap((q) => q.toArray()),
+          ),
+        ]
+      : []),
+  ];
   const clip = (
     name: string,
     times: number[],
     poses: ReturnType<typeof capture>[],
-  ) =>
-    new AnimationClip(name, times.at(-1), [
-      new VectorKeyframeTrack(
-        `${hips.uuid}.position`,
-        times,
-        poses.flatMap(({ hip }) => hip.toArray()),
-      ),
-      ...posed.map(
-        ([bone], i) =>
-          new QuaternionKeyframeTrack(
-            `${bone.uuid}.quaternion`,
-            times,
-            poses.flatMap(({ rotations }) => rotations[i]!.toArray()),
-          ),
-      ),
-    ]);
+  ) => new AnimationClip(name, times.at(-1), tracksOf(times, poses));
 
   for (const [side, x] of SIDES) {
     aim(`${side}Arm`, `${side}ForeArm`, new Vector3(x * 0.29, -1, 0.06));
@@ -177,6 +206,71 @@ export function createNpcPoseClips(model: Object3D): AnimationClip[] {
   }
   const sit = capture();
 
+  // Clip người chơi ngồi xuống/đứng dậy: ghế ở ngay sau gót chân nên hông lùi về sau, hai bàn chân
+  // ghim tại chỗ (hông dời đúng quãng chân nhích); thân ngả tới lúc khuỵu để giữ thăng bằng.
+  const benchClips: AnimationClip[] = [];
+  if (bench && feet.length && hips.parent) {
+    const footSpots = () =>
+      feet.map((foot) => foot.getWorldPosition(new Vector3()));
+    posed.forEach(([bone], i) => bone.quaternion.copy(idle.rotations[i]!));
+    hips.position.copy(restHip);
+    const planted = footSpots();
+    const hipsIdle = hips.getWorldPosition(new Vector3());
+    const crouch: ReturnType<typeof capture>[] = [];
+    const tilt: Quaternion[] = [spineRest];
+    const down = [0];
+    for (const [at, bend, lean] of SIT_KEYS) {
+      posed.forEach(([bone], i) =>
+        bone.quaternion.slerpQuaternions(
+          idle.rotations[i]!,
+          sit.rotations[i]!,
+          bend,
+        ),
+      );
+      if (spine && head) {
+        // ngả từ tư thế gốc (aim cộng dồn nên phải đặt lại trước khi ngả)
+        spine.quaternion.copy(spineRest);
+        const reach = head
+          .getWorldPosition(new Vector3())
+          .sub(spine.getWorldPosition(new Vector3()));
+        aim("Spine", "Head", reach.applyAxisAngle(SIDE_AXIS, SIT_LEAN * lean));
+      }
+      hips.position.copy(restHip);
+      const shift = new Vector3();
+      footSpots().forEach((spot, k) =>
+        shift.add(spot.sub(planted[k]!)),
+      );
+      hips.position.copy(
+        hips.parent.worldToLocal(hipsIdle.clone().sub(shift.multiplyScalar(1 / feet.length))),
+      );
+      crouch.push(capture());
+      tilt.push(spine?.quaternion.clone() ?? spineRest);
+      down.push(at * SIT_DOWN_SECONDS);
+    }
+    posed.forEach(([bone], i) => bone.quaternion.copy(sit.rotations[i]!));
+    hips.position.copy(sit.hip);
+    // tư thế ngồi nhưng lùi về sau đúng chỗ đứng: gốc nhân vật đứng yên suốt clip
+    const back = hips.parent.worldToLocal(
+      hips.parent.localToWorld(sit.hip.clone()).add(new Vector3(0, 0, -BENCH_FRONT)),
+    );
+    const poses = [idle, ...crouch, { hip: back, rotations: sit.rotations }];
+    const tiltAll = [...tilt, spineRest];
+    down.push(SIT_DOWN_SECONDS);
+    // đứng dậy = diễn ngược, nhanh hơn một chút
+    const up = down
+      .slice()
+      .reverse()
+      .map((t) => ((SIT_DOWN_SECONDS - t) / SIT_DOWN_SECONDS) * STAND_UP_SECONDS);
+    benchClips.push(
+      new AnimationClip(BENCH_CLIP.DOWN, SIT_DOWN_SECONDS, tracksOf(down, poses, tiltAll)),
+      new AnimationClip(BENCH_CLIP.UP, STAND_UP_SECONDS, tracksOf(
+        up,
+        poses.slice().reverse(),
+        tiltAll.slice().reverse(),
+      )),
+    );
+  }
+
   for (const [bone, q] of rest) bone.quaternion.copy(q);
   hips.position.copy(restHip);
   model.updateMatrixWorld(true);
@@ -190,5 +284,6 @@ export function createNpcPoseClips(model: Object3D): AnimationClip[] {
     ),
     clip(NPC_ACTION.SIT, [0, 1], [sit, sit]),
     ...gestures,
+    ...benchClips,
   ];
 }

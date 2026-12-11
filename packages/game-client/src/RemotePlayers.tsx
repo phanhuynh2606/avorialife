@@ -6,8 +6,9 @@ import { useDispose } from "./hooks/use-dispose";
 import { useContactShadow } from "./ContactShadows";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PresetAvatar } from "./avatar/PresetAvatar";
-import { BICYCLE_CLIP, CAR_CLIP, SIT_CLIP } from "./avatar/constants";
-import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
+import { BENCH_CLIP, BICYCLE_CLIP, CAR_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
+import { benchFront, nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
+import { stepRemoteBench, type BenchSpot, type RemoteBench } from "./bench-transition";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { CHARACTERS_CONFIG, GUILD_BADGE, SHIPPER_TIER_STYLES, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
@@ -34,6 +35,9 @@ const NEAR_R = 90;
 const TELEPORT = 6;
 const VEHICLE_TRANSITION_TIMEOUT_MS = 2_500;
 const CAR_CLIP_Y = 0.03;
+
+// xa hơn quãng này tính từ ghế là người đó chẳng còn ý định ngồi
+const BENCH_REACH = 1.8;
 
 type Remote = RemotePlayerView & { pos: THREE.Vector3; motionSpeed: number; vehicleSpeed: number; updatedAt: number };
 type RemoteTransition = VehicleTransitionEvent & { startedAt: number; seconds: number; finished: boolean };
@@ -117,9 +121,10 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const avatarZ = npcPassenger ? NPC_RIDE_SEAT.z : remoteSeat?.z ?? 0;
   useContactShadow(group, showVehicle ? vehicleKind : undefined);
   const [seated, setSeated] = useState(false);
-  // "Ngồi" cạnh ghế đá: ngồi tới khi server báo người đó rời chỗ đứng (biểu cảm chỉ sống 3 giây)
-  const bench = useRef<{ seat: BenchSeat; x: number; y: number } | null>(null);
-  const [onBench, setOnBench] = useState(false);
+  // "Ngồi" cạnh ghế đá: người đó còn phải đi tới trước ghế nên chờ đứng yên nơi đó mới diễn clip ngồi xuống
+  // (clip giữ ở tư thế ngồi); rời chỗ là diễn clip đứng dậy rồi mới bám theo vị trí server
+  const bench = useRef<{ seat: BenchSeat; front: BenchSeat; step: RemoteBench } | null>(null);
+  const [benchClip, setBenchClip] = useState<AvatarClip | null>(null);
   const playerId = r.playerId;
   useEffect(() => bridge.onCommand((command) => {
     if (command.type === "remotes" || (command.type === "remoteDespawn" && command.playerId === playerId)) {
@@ -131,12 +136,10 @@ const RemoteAvatar = memo(function RemoteAvatar({
     }
   }), [bridge, playerId]);
   useEffect(() => {
-    if (emote !== "sit" || r.riding) return;
+    // biểu cảm sống 3 giây và effect chạy lại theo từng gói vị trí: đã có lệnh ngồi thì giữ nguyên
+    if (emote !== "sit" || r.riding || bench.current) return;
     const seat = nearestBenchSeat(r.x, r.y);
-    if (seat) {
-      bench.current = { seat, x: r.x, y: r.y };
-      setOnBench(true);
-    }
+    if (seat) bench.current = { seat, front: benchFront(seat), step: { phase: "approach", seconds: 0 } };
   }, [emote, r]);
   const plate = useMemo(() => {
     const badge = r.guildBadge;
@@ -195,12 +198,29 @@ const RemoteAvatar = memo(function RemoteAvatar({
     }
     doorAngle.current = 0;
     avatarGroup.current?.position.set(remoteSeat?.x ?? 0, avatarY, avatarZ);
-    // ngồi bàn Cung Giải Trí: đặt vào ghế, quay vào bàn (presence vẫn là chỗ đứng trước bàn)
-    if (bench.current && Math.hypot(r.x - bench.current.x, r.y - bench.current.y) > 0.1) {
-      bench.current = null;
-      setOnBench(false);
+    // Ghế đá: đứng yên trước ghế mới diễn clip ngồi; vị trí server rời chỗ đứng là đứng dậy
+    const b = bench.current;
+    if (b) {
+      // "front" khi gói vị trí đã dừng ngay chỗ đứng trước ghế và nhân vật đã bám kịp (không còn giật tới ghế)
+      const off = Math.hypot(r.x - b.front.x, r.y - b.front.z);
+      const spot: BenchSpot =
+        r.riding || Math.hypot(r.x - b.seat.x, r.y - b.seat.z) > BENCH_REACH ? "far"
+        : b.step.phase === "approach"
+          ? off < 0.2 && Math.hypot(g.position.x - r.x, g.position.z - r.y) < 0.15 ? "front" : "near"
+          : off > 0.35 ? "left" : "front";
+      const next = stepRemoteBench(b.step, dt, spot);
+      if (!next) {
+        bench.current = null;
+        setBenchClip(null);
+      } else if (next !== b.step) {
+        b.step = next;
+        setBenchClip(next.phase === "up" ? BENCH_CLIP.UP : next.phase === "approach" ? null : BENCH_CLIP.DOWN);
+      }
     }
-    const seat = hallSeatOf(r.playerId) ?? bench.current?.seat;
+    // ngồi bàn Cung Giải Trí: đặt vào ghế, quay vào bàn (presence vẫn là chỗ đứng trước bàn);
+    // ghế đá: đứng tại chỗ trước ghế (clip tự lùi hông về ghế)
+    const seat = hallSeatOf(r.playerId)
+      ?? (bench.current && bench.current.step.phase !== "approach" ? bench.current.front : undefined);
     const { dx, dz, d } = seat ? { dx: 0, dz: 0, d: 0 } : stepPos(g.position, r, dt);
     if (seat) g.position.set(seat.x, 0, seat.z);
     g.position.y = citySurfaceHeight(g.position.x, g.position.z) + (r.riding ? 0.008 : 0);
@@ -250,7 +270,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
           <PresetAvatar
             preset={r.look?.preset}
             colors={r.look?.colors ?? DEFAULT_COLORS}
-            clip={transitionClip || (npcPassenger ? SIT_CLIP : onBench && !riding ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle")}
+            clip={transitionClip || benchClip || (npcPassenger ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle")}
             nonce={transition?.startedAt}
             onFinished={transition ? () => { transition.finished = true; } : undefined}
             raincoat={coat}

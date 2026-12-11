@@ -9,12 +9,15 @@ import {
   type HanoiPoint as Point,
 } from "@avoria/game-config";
 import type { StreetTreeInstance, TreeKind } from "../trees";
+import { BENCH_FRONT } from "../avatar/constants";
 import { CITY_BENCH_SPOTS, DONG_KINH_SQUARE } from "./city-prop-placements";
 import { STONE_BENCH } from "./street-props";
 
 const BENCH_STEP = 15;
-const BENCH_HALF_WIDTH = 0.8;
-const BENCH_HALF_DEPTH = 0.32;
+export const BENCH_HALF_WIDTH = 0.8;
+export const BENCH_HALF_DEPTH = 0.32;
+// Thân người chỉ cần cách mép ghế quãng này: không xuyên ghế mà vẫn còn chỗ đứng sát ghế để ngồi xuống
+export const BENCH_PAD = 0.14;
 export const BENCH_RADIUS = Math.hypot(BENCH_HALF_WIDTH, BENCH_HALF_DEPTH);
 export const BENCH_CLEARANCE = 0.2;
 const BRIDGE_LENGTH = Math.hypot(
@@ -178,4 +181,27 @@ export function nearestBenchSeat(x: number, z: number, max = 1.8, seats: readonl
     if (d < bestD) [best, bestD] = [s, d];
   }
   return best;
+}
+/** Thân người (cộng `BENCH_PAD`) chạm ghế nào không; ghế quay theo yaw như mặt ngồi. */
+export function hitsBench(x: number, z: number, seats: readonly BenchSeat[] = benchSeats) {
+  for (const s of seats) {
+    const dx = x - s.x,
+      dz = z - s.z,
+      sin = Math.sin(s.yaw),
+      cos = Math.cos(s.yaw);
+    if (
+      Math.abs(dx * cos - dz * sin) < BENCH_HALF_WIDTH + BENCH_PAD &&
+      Math.abs(dx * sin + dz * cos) < BENCH_HALF_DEPTH + BENCH_PAD
+    )
+      return true;
+  }
+  return false;
+}
+/** Chỗ đứng trước ghế để ngồi xuống (quay cùng hướng với người ngồi); nằm ngoài lề va chạm. */
+export function benchFront(seat: BenchSeat): BenchSeat {
+  return {
+    x: seat.x + Math.sin(seat.yaw) * BENCH_FRONT,
+    z: seat.z + Math.cos(seat.yaw) * BENCH_FRONT,
+    yaw: seat.yaw,
+  };
 }

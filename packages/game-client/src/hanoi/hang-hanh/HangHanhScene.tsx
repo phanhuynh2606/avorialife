@@ -356,9 +356,10 @@ function PreparedHangHanhScene({
   return (
     <>
       <color attach="background" args={[L.bg]} />
-      <fog attach="fog" args={[L.bg, 110, 260]} />
+      {/* Giá trị theo giờ đi qua prop: args đổi thì R3F dựng lại sương/đèn → mọi material dựng lại shader (giật mỗi phút) */}
+      <fog attach="fog" args={["#ffffff", 110, 260]} color={L.bg} />
       <ambientLight color="#f0e4cf" intensity={L.ambientIntensity} />
-      <hemisphereLight args={[L.hemiSky, L.hemiGround, L.hemiIntensity]} />
+      <hemisphereLight args={["#ffffff", "#000000", 1]} color={L.hemiSky} groundColor={L.hemiGround} intensity={L.hemiIntensity} />
       <group position={[offset?.x ?? 0, 0, offset?.y ?? 0]}>
         {!externalSun && <HangHanhSun hour={hour} shadowSize={shadowSize} />}
         {offset && (

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import {
   HANG_HANH_SHORE,
   HANOI_MAP,
+  HANOI_OFFSET,
   HANOI_WALK,
   THE_HUC,
   bridgeCoordinates,
@@ -10,6 +11,7 @@ import {
 } from "@avoria/game-config";
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three/webgpu";
+import { BENCH_FRONT } from "../src/avatar/constants";
 import {
   CITY_PROPS,
   DONG_KINH_SQUARE,
@@ -18,7 +20,12 @@ import { hanoiBenchTreeObstacles } from "../src/hanoi/city-detail-plan";
 import { planHanoiProps } from "../src/hanoi/HanoiPropsLayer";
 import {
   BENCH_CLEARANCE,
+  BENCH_HALF_DEPTH,
+  BENCH_HALF_WIDTH,
+  BENCH_PAD,
   BENCH_RADIUS,
+  benchFront,
+  hitsBench,
   treeBenchObstacle,
   type BenchObstacle,
 } from "../src/hanoi/hanoi-benches";
@@ -28,6 +35,8 @@ import {
 } from "../src/hanoi/hang-hanh/environment";
 import { planSidewalkLife } from "../src/hanoi/sidewalk-life";
 import { buildStreetProp, STONE_BENCH } from "../src/hanoi/street-props";
+import { cityWalkable, solidFences, walkable } from "../src/player-walk";
+import { GARDEN_BENCH_SEATS } from "../src/farm/surroundings-geometry";
 
 const sidewalk = planSidewalkLife();
 const props = planHanoiProps({
@@ -205,5 +214,67 @@ describe("Hanoi stone benches", () => {
         expect(Math.abs(extent)).toBeLessThan(5.4);
       }
     }
+  });
+});
+
+describe("bench body collision", () => {
+  // mặt ghế quay về +X
+  const seat = { x: 10, z: -4, yaw: Math.PI / 2 };
+
+  it("blocks the seat box plus a small body margin, turned like the bench", () => {
+    const seats = [seat];
+    expect(hitsBench(seat.x, seat.z, seats)).toBe(true);
+    // trong lề an toàn => chặn; ra ngoài lề => đi được
+    expect(
+      hitsBench(seat.x + BENCH_HALF_DEPTH + BENCH_PAD - 0.01, seat.z, seats),
+    ).toBe(true);
+    expect(
+      hitsBench(seat.x, seat.z + BENCH_HALF_WIDTH + BENCH_PAD - 0.01, seats),
+    ).toBe(true);
+    expect(
+      hitsBench(seat.x + BENCH_HALF_DEPTH + BENCH_PAD + 0.02, seat.z, seats),
+    ).toBe(false);
+    expect(
+      hitsBench(seat.x, seat.z + BENCH_HALF_WIDTH + BENCH_PAD + 0.02, seats),
+    ).toBe(false);
+    expect(hitsBench(seat.x, seat.z, [])).toBe(false);
+  });
+
+  it("leaves a standing spot in front of the bench, just clear of the body margin", () => {
+    const front = benchFront(seat);
+    expect(front).toEqual({
+      x: seat.x + BENCH_FRONT,
+      z: seat.z,
+      yaw: seat.yaw,
+    });
+    expect(hitsBench(front.x, front.z, [seat])).toBe(false);
+    // Sát mép ghế nhất có thể: clip ngồi xuống lùi hông về đúng quãng này nên bàn chân không trượt
+    expect(BENCH_FRONT).toBeGreaterThan(BENCH_HALF_DEPTH + BENCH_PAD);
+    expect(BENCH_FRONT).toBeLessThan(BENCH_HALF_DEPTH + BENCH_PAD + 0.1);
+  });
+
+  it("keeps the sitting spot of both garden benches on the walkable lane", () => {
+    for (const gardenSeat of GARDEN_BENCH_SEATS) {
+      const front = benchFront(gardenSeat);
+      expect(
+        walkable(front.x, front.z, [], solidFences(1)),
+        `garden bench ${gardenSeat.x}`,
+      ).toBe(true);
+    }
+  });
+
+  it("keeps the sitting spot of every city bench walkable", () => {
+    // ghế dựng ở toạ độ bản đồ; chỗ ngồi lưu ở toạ độ thế giới (cộng HANOI_OFFSET) như người chơi
+    const blocked = benches
+      .map(({ elements }) => {
+        const front = benchFront({
+          x: elements[12]! + HANOI_OFFSET.x,
+          z: elements[14]! + HANOI_OFFSET.y,
+          yaw: Math.atan2(elements[8]!, elements[10]!),
+        });
+        return cityWalkable(front.x, front.z) ? null : front;
+      })
+      .filter((front) => front !== null);
+    expect(blocked).toEqual([]);
   });
 });

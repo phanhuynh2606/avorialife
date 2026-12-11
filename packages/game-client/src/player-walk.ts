@@ -183,14 +183,15 @@ export function findPath(
   from: THREE.Vector3,
   to: THREE.Vector3,
   ok: (x: number, z: number) => boolean,
-  grid = FARM_GRID,
+  grid: [number, number, number, number] | null = FARM_GRID,
 ): THREE.Vector3[] | null {
   // lưới = khung bao điểm đi/đến nới 12 m (đủ vòng qua cổng/rào/khối nhà), kẹp trong cảnh: nhỏ để A* nhanh
+  // (truyền null = ngoài phố, chỉ cần vòng quanh điểm đi/đến)
   const PAD = 12;
-  const X0 = Math.max(grid[0], Math.min(from.x, to.x) - PAD),
-    X1 = Math.min(grid[1], Math.max(from.x, to.x) + PAD);
-  const Z0 = Math.max(grid[2], Math.min(from.z, to.z) - PAD),
-    Z1 = Math.min(grid[3], Math.max(from.z, to.z) + PAD);
+  const X0 = Math.max(grid?.[0] ?? -Infinity, Math.min(from.x, to.x) - PAD),
+    X1 = Math.min(grid?.[1] ?? Infinity, Math.max(from.x, to.x) + PAD);
+  const Z0 = Math.max(grid?.[2] ?? -Infinity, Math.min(from.z, to.z) - PAD),
+    Z1 = Math.min(grid?.[3] ?? Infinity, Math.max(from.z, to.z) + PAD);
   const NX = Math.ceil((X1 - X0) / CELL) + 1,
     NZ = Math.ceil((Z1 - Z0) / CELL) + 1;
   const cx = (x: number) => Math.round((x - X0) / CELL),
