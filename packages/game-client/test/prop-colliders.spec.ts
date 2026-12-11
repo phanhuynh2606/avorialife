@@ -1,20 +1,27 @@
 import {
   CITY_MAP_POIS,
   cityCurbStop,
+  HANOI_MAP,
   HANOI_OFFSET,
   HANOI_PORTALS,
+  HANOI_SURFACE,
   HANOI_VEHICLE_FOOTPRINTS,
+  PLAYER_HEIGHT,
+  planStreetLife,
   SPAWN_POINT,
   type Point,
   poiDoorAreas,
   poiLocations,
 } from "@avoria/game-config";
 import { afterEach, describe, expect, it } from "vitest";
+import { ALLEY_BENCHES, POLYFORK_FRENCH_VILLAS } from "../src/hanoi/city-prop-placements";
 import { hanoiBenchTreeObstacles } from "../src/hanoi/city-detail-plan";
 import { planHanoiProps, streetPropBoxes } from "../src/hanoi/HanoiPropsLayer";
 import { BENCH_HALF_WIDTH, benchFront } from "../src/hanoi/hanoi-benches";
 import {
   bodyHitsProp,
+  propOutline,
+  propsAt,
   setPropBoxes,
   setVehicleBoxes,
   vehicleHitsProp,
@@ -163,5 +170,31 @@ describe("planned street props", () => {
     for (const { name, at } of stops)
       for (let k = 0; k < 8; k++)
         expect(vehicleHitsProp({ x: at.x, y: at.y, yaw: (k * Math.PI) / 4 }, "car"), `${name} yaw ${k}`).toBe(false);
+  });
+
+  it("blocks alley benches, street-life cafe tables/stools and Polyfork buildings with real heights", () => {
+    setPropBoxes(streetPropBoxes(sidewalk, true));
+    // Ghế đá hẻm và quán cóc thấp hơn người (< 1,6 m) nên vừa chặn đi xuyên vừa lộn qua được
+    for (const [x, z] of ALLEY_BENCHES) {
+      const spot = world({ x, y: z });
+      expect(cityWalkable(spot.x, spot.z)).toBe(false);
+      const hit = propsAt(spot.x, spot.z, 0.3)[0];
+      expect(hit?.height).toBeLessThan(PLAYER_HEIGHT);
+      expect(propOutline(hit!).length).toBe(5);
+    }
+    const { tables, stools } = planStreetLife(HANOI_SURFACE.sidewalk, HANOI_MAP);
+    expect(tables.length).toBeGreaterThan(0);
+    expect(stools.length).toBeGreaterThan(0);
+    const tableSpot = world({ x: tables[0]!.x, y: tables[0]!.z });
+    expect(cityWalkable(tableSpot.x, tableSpot.z)).toBe(false);
+    expect(propsAt(tableSpot.x, tableSpot.z, 0.3)[0]?.height).toBeLessThan(PLAYER_HEIGHT);
+    const stoolSpot = world({ x: stools[0]!.x, y: stools[0]!.z });
+    expect(cityWalkable(stoolSpot.x, stoolSpot.z)).toBe(false);
+    expect(propsAt(stoolSpot.x, stoolSpot.z, 0.3)[0]?.height).toBeLessThan(PLAYER_HEIGHT);
+
+    const [vx, , vz] = POLYFORK_FRENCH_VILLAS[0]!;
+    const villaSpot = world({ x: vx, y: vz });
+    expect(cityWalkable(villaSpot.x, villaSpot.z)).toBe(false);
+    expect(propsAt(villaSpot.x, villaSpot.z, 0.3)[0]?.height).toBeGreaterThanOrEqual(PLAYER_HEIGHT);
   });
 });

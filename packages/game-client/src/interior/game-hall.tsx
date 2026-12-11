@@ -5,7 +5,7 @@ import { useFrame, type ThreeElements } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import { GAME_HALL_ASSETS } from "@avoria/assets-manifest";
-import { INTERIORS, MINIGAME_CONFIG, flightPoint, floorFlights, hallFloorHeight, hallStairDirection, type GameHallDef, type GameTable } from "@avoria/game-config";
+import { HALL_PALMS, HALL_VELVET_ROPE_XS, HALL_VELVET_ROPE_Y, INTERIORS, MINIGAME_CONFIG, flightPoint, floorFlights, hallFloorHeight, hallStairDirection, type GameHallDef, type GameTable } from "@avoria/game-config";
 import type { TableSummary } from "@avoria/contracts";
 import { CONTEXT_ACTION, type GameBridge } from "../bridge";
 import { useContextInteraction } from "../hooks/use-context-interaction";
@@ -370,16 +370,11 @@ export function GameHallRoom({ bridge, code, room = 1, onReady }: {
           <Table key={i} t={t} near={near === i} stat={stats.get(i)} />
         ))}
         {/* dây nhung chắn trước Sảnh Tỷ Phú, chừa lối thảm đỏ ở giữa */}
-        {[14.6, 16.2, 22.2, 23.8].map((x) => (
-          <Model key={x} name="velvet-rope" position={[x, 0, 10.6]} rotation-y={Math.PI / 2} />
+        {HALL_VELVET_ROPE_XS.map((x) => (
+          <Model key={x} name="velvet-rope" position={[x, 0, HALL_VELVET_ROPE_Y]} rotation-y={Math.PI / 2} />
         ))}
-        {[
-          [2, 28.5],
-          [16, 28.5],
-          [2, 10.5],
-          [38, 10.5],
-        ].map(([x, y]) => (
-          <Model key={`${x}:${y}`} name="urn-palm" position={[x!, 0, y!]} />
+        {HALL_PALMS.map(([x, y]) => (
+          <Model key={`${x}:${y}`} name="urn-palm" position={[x, 0, y]} />
         ))}
       </Suspense>
       {up && room === 1 && <StairsGuide from={{ x: def.door.x + 1.8, y: flightPoint(up, 0).y + 0.9 }} to={{ x: up.c0 - 0.3, y: flightPoint(up, 0).y + 0.9 }} />}

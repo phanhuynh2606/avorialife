@@ -138,7 +138,8 @@ export function useCityPlayerSync(
     [bridge, city, pos, yaw, rideV, target, setRiding, correctionOffset],
   );
 
-  function sendPosition(heading: number, riding: boolean, vaultPhase?: "start" | "land") {
+  // "land" gửi kèm cờ vault cho rào nằm trong HANOI_WALK; "client-land" chỉ gửi vị trí đáp ngay (đồ client/trong nhà server vốn coi là đường thông)
+  function sendPosition(heading: number, riding: boolean, vaultPhase?: "start" | "land" | "client-land") {
     if (!city || !bridge) return;
     // Khi đổi cảnh bãi thi, server đã giữ xe trong lúc client tải lại model.
     if (restoringMount.current && !riding) return;
@@ -150,7 +151,7 @@ export function useCityPlayerSync(
     const speed = Math.abs(rideV.current);
     const vehicleYaw = riding ? vehicleYawDelta(0, yaw.current) : undefined;
     if (
-      vaultPhase !== "land" && pos.x === prev.x &&
+      vaultPhase !== "land" && vaultPhase !== "client-land" && pos.x === prev.x &&
       pos.z === prev.z &&
       Math.abs(heading - prev.heading) <= 0.05 &&
       riding === prev.riding &&

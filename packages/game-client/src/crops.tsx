@@ -17,6 +17,7 @@ import { E, makeKit, v } from "./kit";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { useContextInteraction } from "./hooks/use-context-interaction";
 import { cropVisualStage } from "./crop-visual-stage";
+import { setDynamicGroup } from "./dynamic-colliders";
 import { FarmCountdown } from "./farm/FarmLabels";
 
 const COLORS = {
@@ -624,6 +625,21 @@ export function FarmCrops({ bridge, plots, unlocked, clock, showLabels = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ dựng lại khi chữ ký đổi
   const geos = useMemo(() => build(plots, stages), [sig]);
   useDispose(geos, (gs) => gs.forEach(([, g]) => g.dispose()));
+  // Cây trồng đã mọc lớn (giai đoạn ≥ 2) chặn giữa luống nhưng chừa lối lách quanh ô và nhảy/lộn qua được (cao 0,65 m)
+  useEffect(() => {
+    setDynamicGroup(
+      "crops",
+      plots.flatMap((p, i) => {
+        const s = stages[i] ?? -1;
+        const at = FARM.plots[p.plotIndex];
+        return s >= 2 && s <= 4 && at
+          ? [{ kind: "circle" as const, x: at[0], z: at[1], r: 0.18, height: 0.65 }]
+          : [];
+      }),
+    );
+    return () => setDynamicGroup("crops", []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sig phản ánh đầy đủ plots và stages
+  }, [sig]);
   void tick;
 
   const playerPos = usePlayerPos();

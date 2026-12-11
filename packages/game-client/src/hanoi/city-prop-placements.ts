@@ -20,6 +20,49 @@ export const DONG_KINH_SQUARE = { x: 61.5, y: -426.1 };
 
 // Tỉ lệ sâu/rộng đo từ GLB: sạp 0,89 × 0,45, xe nước mía 0,73 × 0,47. Model được kéo ngang tới `size`.
 const STALL_DEPTH = { sap_hoa_qua: 0.508, xe_mia: 0.637 } as const;
+/** Ghế đá đặt trong hẻm (HanoiDetails.tsx): một nguồn tọa độ chung cho dựng hình và va chạm. */
+export const ALLEY_BENCHES: readonly (readonly [number, number])[] = [
+  [43, -16],
+  [44, 25],
+  [48, 43],
+];
+
+// Nhà trang trí vòng ngoài Khu 4 & Khu 5 (HanoiModels.tsx): một nguồn tọa độ chung cho vẽ và va chạm.
+export type PolyforkPlacement = readonly [x: number, y: number, z: number, rotY: number];
+export const POLYFORK_FRENCH_VILLAS: readonly PolyforkPlacement[] = [
+  [375, HANOI_SURFACE.ground, 130, 2.99],
+  [275, HANOI_SURFACE.ground, 125, -1.73],
+  [440, HANOI_SURFACE.ground, 290, 1.28],
+];
+export const POLYFORK_WALKUPS: readonly PolyforkPlacement[] = [
+  // Lệch khỏi sân Cổng Đông Hồ (tâm 464, 220) để nhà không mọc giữa sân cổng
+  [465, HANOI_SURFACE.ground, 200, 1.28],
+  [500, HANOI_SURFACE.ground, 10, -1.28],
+  [500, HANOI_SURFACE.ground, -95, -0.09],
+];
+export const POLYFORK_APARTMENTS: readonly PolyforkPlacement[] = [
+  [465, HANOI_SURFACE.ground, 370, -0.29],
+  [395, HANOI_SURFACE.ground, 415, 1.46],
+  [225, HANOI_SURFACE.ground, 415, -1.78],
+  [470, HANOI_SURFACE.ground, 160, 1.32],
+];
+export const POLYFORK_RESTAURANTS: readonly PolyforkPlacement[] = [
+  [455, HANOI_SURFACE.ground, 250, 1.28],
+  [345, HANOI_SURFACE.ground, 255, -0.35],
+  [450, HANOI_SURFACE.ground, 155, 2.99],
+];
+export const POLYFORK_CORNER_SHOPS: readonly PolyforkPlacement[] = [
+  [430, HANOI_SURFACE.ground, 410, -1.86],
+  [390, HANOI_SURFACE.ground, 285, -0.35],
+  [475, HANOI_SURFACE.ground, -90, 0.08],
+  [260, HANOI_SURFACE.ground, 220, -1.7],
+];
+export const POLYFORK_THREE_STOREY_SHOPS: readonly PolyforkPlacement[] = [
+  [435, HANOI_SURFACE.ground, 275, 1.28],
+  [440, HANOI_SURFACE.ground, 255, 1.28],
+  [385, HANOI_SURFACE.ground, 265, -0.35],
+  [285, HANOI_SURFACE.ground, 160, -1.73],
+];
 
 // Vị trí đã kiểm chứng hình học trên HANOI_MAP: không đè nhà OSM, không lấn lòng đường/mặt hồ, chừa sạch NPC & lối đi.
 export const POLYFORK_MOPEDS: readonly (readonly [number, number, number, number])[] = [
@@ -64,19 +107,31 @@ export const CITY_BENCH_SPOTS = [
   }),
 ] as const;
 
-// Kích thước đo từ GLB: xe máy 0,66 × 1,80, thùng rác 0,89 × 0,95 (rộng × sâu, mét).
-const MOPED_FEET = { halfL: 0.33, halfD: 0.9 };
-const BIN_FEET = { halfL: 0.45, halfD: 0.47 };
-const placed = ([x, , z, yaw]: readonly [number, number, number, number], feet: { halfL: number; halfD: number }): PropBox => ({
+// Kích thước đo từ GLB (rộng × sâu × cao, mét); chiều cao dưới 1,6 m cho phép nhảy/lộn nhào qua.
+const MOPED_FEET = { halfL: 0.33, halfD: 0.9, height: 1.33 };
+const BIN_FEET = { halfL: 0.45, halfD: 0.47, height: 0.9 };
+const POLYFORK_BUILDING_GROUPS: readonly (readonly [readonly PolyforkPlacement[], { halfL: number; halfD: number; height: number }])[] = [
+  [POLYFORK_FRENCH_VILLAS, { halfL: 4.89, halfD: 3.67, height: 10.69 }],
+  [POLYFORK_WALKUPS, { halfL: 2.0, halfD: 4.68, height: 16 }],
+  [POLYFORK_APARTMENTS, { halfL: 6.0, halfD: 2.0, height: 9.4 }],
+  [POLYFORK_RESTAURANTS, { halfL: 4.0, halfD: 4.0, height: 6.7 }],
+  [POLYFORK_CORNER_SHOPS, { halfL: 2.0, halfD: 2.0, height: 9.48 }],
+  [POLYFORK_THREE_STOREY_SHOPS, { halfL: 2.0, halfD: 2.0, height: 9.4 }],
+];
+const placed = ([x, , z, yaw]: readonly [number, number, number, number], feet: { halfL: number; halfD: number; height: number }): PropBox => ({
   x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw, ...feet,
 });
 
-/** Chân các món đặt tay (toạ độ thế giới) để người đi bộ và xe không đi xuyên. */
+/** Chân các món đặt tay, ghế đá hẻm và nhà Polyfork (toạ độ thế giới) để người đi bộ và xe không đi xuyên. */
 export const CITY_PROP_BOXES: readonly PropBox[] = [
-  // sạp/xe nước mía dựng ở toạ độ bản đồ, tâm hộp bao nằm ngay tại vị trí đặt
+  // sạp/xe nước mía có mái cao ~2,1 m nên chặn hẳn, không lộn qua
   ...CITY_PROPS.map(({ name, position: [x, , z], size, rotationY = 0 }): PropBox => ({
-    x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw: rotationY, halfL: size / 2, halfD: (size * STALL_DEPTH[name]) / 2,
+    x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw: rotationY, halfL: size / 2, halfD: (size * STALL_DEPTH[name]) / 2, height: 2.1,
   })),
   ...POLYFORK_MOPEDS.map((moped) => placed(moped, MOPED_FEET)),
   ...POLYFORK_BINS.map((bin) => placed(bin, BIN_FEET)),
+  ...ALLEY_BENCHES.map(([x, z]): PropBox => ({
+    x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw: 0, halfL: 0.245, halfD: 0.9, height: 0.63,
+  })),
+  ...POLYFORK_BUILDING_GROUPS.flatMap(([list, feet]) => list.map((pose) => placed(pose, feet))),
 ];

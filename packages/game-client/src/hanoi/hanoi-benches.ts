@@ -184,8 +184,8 @@ export function nearestBenchSeat(x: number, z: number, max = 1.8, seats: readonl
   }
   return best;
 }
-/** Thân người (cộng `BENCH_PAD`) chạm ghế nào không; ghế quay theo yaw như mặt ngồi. */
-export function hitsBench(x: number, z: number, seats: readonly BenchSeat[] = benchSeats) {
+/** Ghế đá mà thân người (cộng `BENCH_PAD`) đang chạm vào; dùng chung cho chặn đi bộ và nhảy/lộn qua ghế. */
+export function benchAt(x: number, z: number, seats: readonly BenchSeat[] = benchSeats): BenchSeat | null {
   // loại nhanh bằng đường tròn bao ghế (cộng BENCH_PAD): tìm đường gọi hàm này hàng chục nghìn lần một lần bấm đất
   const reach = Math.hypot(BENCH_HALF_WIDTH + BENCH_PAD, BENCH_HALF_DEPTH + BENCH_PAD);
   for (const s of seats) {
@@ -198,10 +198,13 @@ export function hitsBench(x: number, z: number, seats: readonly BenchSeat[] = be
       Math.abs(dx * cos - dz * sin) < BENCH_HALF_WIDTH + BENCH_PAD &&
       Math.abs(dx * sin + dz * cos) < BENCH_HALF_DEPTH + BENCH_PAD
     )
-      return true;
+      return s;
   }
-  return false;
+  return null;
 }
+/** Thân người (cộng `BENCH_PAD`) chạm ghế nào không; ghế quay theo yaw như mặt ngồi. */
+export const hitsBench = (x: number, z: number, seats: readonly BenchSeat[] = benchSeats) =>
+  benchAt(x, z, seats) !== null;
 /** Chỗ đứng trước ghế để ngồi xuống (quay cùng hướng với người ngồi); nằm ngoài lề va chạm. */
 export function benchFront(seat: BenchSeat): BenchSeat {
   return {

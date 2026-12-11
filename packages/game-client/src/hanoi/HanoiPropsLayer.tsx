@@ -3,7 +3,7 @@
 import { memo, useContext, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, HANOI_OFFSET, type HanoiPoint as Point } from "@avoria/game-config";
+import { HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, HANOI_OFFSET, planStreetLife, type HanoiPoint as Point } from "@avoria/game-config";
 import { buildNhaOngGeometry, createFoliageMaterial, createNhaOngMaterial, NHA_ONG_SIZE, type NhaOngVariant } from "./nha-ong";
 import { buildStreetProp, PROPS_ATLAS_URL, STONE_BENCH, type StreetPropId } from "./street-props";
 import { buildSalonKiosk } from "./salon-kiosk";
@@ -17,7 +17,7 @@ import { useDispose } from "../hooks/use-dispose";
 import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
 import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
 import { createInstanceSlots, markInstanceSlot } from "../hooks/use-nearby-instances";
-import { PROP_FEET, isVignette, type SidewalkPlacement } from "./sidewalk-plan";
+import { PROP_FEET, PROP_HEIGHT, isVignette, type SidewalkPlacement } from "./sidewalk-plan";
 import { CITY_PROP_BOXES } from "./city-prop-placements";
 import { planHanoiBenches, setBenchSeats, type BenchObstacle } from "./hanoi-benches";
 import { setPropBoxes, type PropBox } from "./prop-colliders";
@@ -107,9 +107,12 @@ function planPropLots() {
     const p = at(id === "xe-dap-hoa" ? SIDEWALK_WIDTH - 0.55 : 1.7);
     props[id].push(pose(p.x, HANOI_SURFACE.sidewalk, p.y, yaw));
     vendors.push({ ...p, radius: 1.15 });
-    // đồ rong dựng cùng model với món vỉa hè nên dùng đúng chân đó
-    const { length, depth } = PROP_FEET[STREET_PROP_KIND[id]];
-    streetProps.push({ x: p.x + HANOI_OFFSET.x, z: p.y + HANOI_OFFSET.y, yaw, halfL: length / 2, halfD: depth / 2 });
+    // đồ rong dựng cùng model với món vỉa hè nên dùng đúng chân và chiều cao đó
+    const kind = STREET_PROP_KIND[id];
+    const { length, depth } = PROP_FEET[kind];
+    streetProps.push({
+      x: p.x + HANOI_OFFSET.x, z: p.y + HANOI_OFFSET.y, yaw, halfL: length / 2, halfD: depth / 2, height: PROP_HEIGHT[kind],
+    });
   }
   return { nhaOng, props, salon, kit, kitLots, streetSpots, vendors, streetProps };
 }
@@ -140,14 +143,24 @@ export function planHanoiProps(surroundings?: BenchSurroundings) {
   return { ...lots, props };
 }
 
-/** Chân mọi đồ phố dựng ở client (toạ độ thế giới): đồ vỉa hè chỉ tính món đang vẽ (`vignettes` = lampLights > 0), đồ rong và món đặt tay. */
+/** Chân mọi đồ phố dựng ở client (toạ độ thế giới): đồ vỉa hè chỉ tính món đang vẽ (`vignettes` = lampLights > 0), quán cóc, đồ rong và món đặt tay. */
 export function streetPropBoxes(sidewalk: readonly SidewalkPlacement[], vignettes: boolean): PropBox[] {
+  // Bàn và ghế nhựa quán cóc (HanoiStreetLife) luôn vẽ ở mọi mức đồ họa; thấp ~0,42–0,45 m nên nhảy/lộn qua được
+  const { tables, stools } = planStreetLife(HANOI_SURFACE.sidewalk, HANOI_MAP);
   return [
     ...CITY_PROP_BOXES,
     ...getPropLots().streetProps,
+    ...tables.map(({ x, z, yaw }): PropBox => ({
+      x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw, halfL: 0.36, halfD: 0.36, height: 0.45,
+    })),
+    ...stools.map(({ x, z, yaw }): PropBox => ({
+      x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw, halfL: 0.2, halfD: 0.2, height: 0.42,
+    })),
     ...sidewalk
       .filter((p) => vignettes || !isVignette(p.kind))
-      .map(({ x, z, yaw, length, depth }) => ({ x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw, halfL: length / 2, halfD: depth / 2 })),
+      .map(({ x, z, yaw, length, depth, kind }) => ({
+        x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw, halfL: length / 2, halfD: depth / 2, height: PROP_HEIGHT[kind],
+      })),
   ];
 }
 

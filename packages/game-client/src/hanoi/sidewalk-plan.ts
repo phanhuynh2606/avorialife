@@ -57,6 +57,16 @@ export const PROP_FEET = {
   bin: { length: 0.61, depth: 0.65 },
   cabinet: { length: 0.66, depth: 0.45 },
 } as const;
+/** Chiều cao đỉnh từng món vỉa hè (m, khớp sidewalk-life.tsx & street-props.ts): dưới 1,6 m thì nhảy/lộn qua được. */
+export const PROP_HEIGHT: Record<keyof typeof PROP_FEET, number> = {
+  motorbike: 1.14,
+  bicycle: 1.05,
+  tea: 0.54,
+  vendor: 1.27,
+  cart: 2.15,
+  bin: 0.91,
+  cabinet: 0.93,
+};
 const MOTORBIKE_DENSITY: Record<HanoiDistrict, number> = {
   [HANOI_DISTRICT.OLD_QUARTER]: 0.83,
   [HANOI_DISTRICT.CATHEDRAL]: 0.29,

@@ -34,10 +34,9 @@ import {
   DRIVING_GROUND,
   isDrivingInterior,
   drivingGroundWalkable,
-  findCityVault,
+  findInteriorVault,
   sweepHanoiVehicle,
   vehicleYawDelta,
-  HANOI_VEHICLE_FOOTPRINTS,
   PLAYER_COLLISION_RADIUS,
   CHARACTERS_CONFIG,
   type EmoteCode,
@@ -55,7 +54,21 @@ import {
 } from "./farm";
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
-import { BARNS, COOP, cityRoute, cityWalkable, findFarmVault, findPath, rerouteWalk, solidFences, walkable } from "./player-walk";
+import { bodyHitsDynamic } from "./dynamic-colliders";
+import {
+  BARNS,
+  COOP,
+  MOVING_DYNAMIC_GROUPS,
+  bodyHitsParkedVehicle,
+  cityRoute,
+  cityWalkable,
+  findCityObstacleVault,
+  findFarmVault,
+  findPath,
+  rerouteWalk,
+  solidFences,
+  walkable,
+} from "./player-walk";
 import { RiderRig } from "./rider-rig";
 import { LocalRide } from "./LocalRide";
 import { useHallSeat } from "./interior/hall-seats";
@@ -334,7 +347,7 @@ export function PlayerController({
   const reroute = () => {
     if (!outdoor || walk.current || benchMove.current || !target.current) return false;
     if ((reroutedAt.current?.distanceToSquared(pos) ?? Infinity) < 0.0025) return false;
-    const again = rerouteWalk(pos, target.current, walkRoute.current, (a, b) => cityRoute(a, b, ok));
+    const again = rerouteWalk(pos, target.current, walkRoute.current, (a, b) => cityRoute(a, b, routeOk));
     if (!again) return false;
     target.current = again[0]!;
     walkRoute.current = again.slice(1);
@@ -397,10 +410,14 @@ export function PlayerController({
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
-  // cây táo/cam chỉ chặn đường khi đã trồng (chưa mua thì chỗ đó là cỏ trống)
+  // cây táo/cam chỉ chặn đường khi đã trồng (chưa mua thì chỗ đó là cỏ trống); unlocked xác định vị trí biển MUA
   const [orchard, setOrchard] = useState("");
+  const [unlockedPlots, setUnlockedPlots] = useState<number | undefined>(undefined);
   useEffect(() => bridge?.onCommand((c) => {
-    if (c.type === "setFarm") setOrchard(c.trees.filter((t) => t.owned && t.code in FARM.orchard).map((t) => t.code).join());
+    if (c.type === "setFarm") {
+      setOrchard(c.trees.filter((t) => t.owned && t.code in FARM.orchard).map((t) => t.code).join());
+      setUnlockedPlots(c.unlocked);
+    }
   }), [bridge]);
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(
@@ -415,25 +432,26 @@ export function PlayerController({
   );
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
   const terrainOk = indoor
-    ? (x: number, z: number) => drivingGround && ridingRef.current
-      ? drivingGroundWalkable({ x, y: z }, activeCode, interior ?? undefined)
-      : interiorWalkable(interior ?? "", { x, y: z }, 0.3, interiorRoom)
+    ? (x: number, z: number) =>
+      drivingGround && ridingRef.current
+        ? drivingGroundWalkable({ x, y: z }, activeCode, interior ?? undefined)
+        : interiorWalkable(interior ?? "", { x, y: z }, PLAYER_COLLISION_RADIUS, interiorRoom) &&
+          !bodyHitsDynamic(x, z, PLAYER_COLLISION_RADIUS)
     : city
     ? (x: number, z: number) => cityWalkable(x, z) && !hitsBench(x, z)
-    : (x: number, z: number) => walkable(x, z, rects, fences) && !hitsBench(x, z, GARDEN_BENCH_SEATS);
+    : (x: number, z: number) => walkable(x, z, rects, fences, false, houseLevel, unlockedPlots) && !hitsBench(x, z, GARDEN_BENCH_SEATS);
   // Xe của mình đỗ lại sau khi xuống xe là vật cản (đang lên/xuống hoặc đang cầm lái thì không tính)
-  const parkedCar = !riding && !rideTransition ? parkedBicycle : null;
+  const parkedCar = !riding && !rideTransition && parkedBicycle ? { ...parkedBicycle, code: activeCode } : null;
   const ok = parkedCar
-    ? (x: number, z: number) => {
-        const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[activeCode]!;
-        const dx = x - parkedCar.x, dz = z - parkedCar.z;
-        const sin = Math.sin(parkedCar.yaw), cos = Math.cos(parkedCar.yaw);
-        const along = dx * sin + dz * cos, side = dx * cos - dz * sin;
-        const r = PLAYER_COLLISION_RADIUS;
-        const inside = Math.abs(side) < half + r && along > -rear - r && along < front + r;
-        return !inside && terrainOk(x, z);
-      }
+    ? (x: number, z: number) => !bodyHitsParkedVehicle(x, z, parkedCar) && terrainOk(x, z)
     : terrainOk;
+  // Tính đường bấm đất dài ngoài phố bỏ qua xe/người đang chạy (họ sẽ rời chỗ), vẫn né đồ tĩnh và NPC đứng cố định
+  const routeOk = outdoor
+    ? (x: number, z: number) =>
+      cityWalkable(x, z, MOVING_DYNAMIC_GROUPS) &&
+      !hitsBench(x, z) &&
+      !(parkedCar && bodyHitsParkedVehicle(x, z, parkedCar))
+    : ok;
   const okRef = useRef(ok);
   okRef.current = ok;
   const { walk, onRoute, arrived, stuckFor, finishWalk } = usePlayerWalkAction(bridge, pos, target, okRef, faceTo, setOneShot);
@@ -545,9 +563,16 @@ export function PlayerController({
     if (foot.requested.current && canJump && !airAction && !oneShot) {
       const from = { x: pos.x, y: pos.z };
       const forward = { x: Math.sin(oldYaw), y: Math.cos(oldYaw) };
-      const vault = indoor ? null : city
-        ? findCityVault(from, forward)
-        : findFarmVault(from, forward, rects, fences);
+      // Bấm nhảy trước vật cản thấp ở cả 3 cảnh (trong nhà, ngoài phố, vườn) đều lộn qua được nếu sau vật còn chỗ đáp
+      let vault = null;
+      if (indoor) {
+        const plan = findInteriorVault(interior ?? "", from, forward, interiorRoom);
+        if (plan && ok(plan.landing.x, plan.landing.y)) vault = { ...plan, serverVault: false };
+      } else if (city) {
+        vault = findCityObstacleVault(from, forward, parkedCar);
+      } else {
+        vault = findFarmVault(from, forward, rects, fences, houseLevel, unlockedPlots);
+      }
       airAction = foot.start(pos, vault, running);
       if (vault) sendPosition(controls?.azimuthAngle ?? 0, false, "start");
     }
@@ -807,10 +832,11 @@ export function PlayerController({
       const { vault } = foot.action ?? {};
       const clear = (x: number, z: number) => {
         if (city || !vault) return ok(x, z);
-        const plan = findFarmVault({ x: pos.x, y: pos.z }, { x: x - pos.x, y: z - pos.z }, rects, fences);
+        const plan = findFarmVault({ x: pos.x, y: pos.z }, { x: x - pos.x, y: z - pos.z }, rects, fences, houseLevel, unlockedPlots);
         return !!plan && Math.hypot(x - plan.landing.x, z - plan.landing.y) < 0.02;
       };
-      if (foot.finish(pos, clear)) sendPosition(controls?.azimuthAngle ?? 0, false, "land");
+      if (foot.finish(pos, clear))
+        sendPosition(controls?.azimuthAngle ?? 0, false, vault?.serverVault ? "land" : "client-land");
     } else setOneShot(null);
   };
   const playFootstep = () => {
@@ -842,7 +868,7 @@ export function PlayerController({
   return (
     <>
       <PlayerGround bridge={bridge} city={city} indoor={indoor} pos={pos} target={target} walkRoute={walkRoute} riding={ridingRef}
-        canMove={(x, z) => !foot.action && !drivingGround && !npcRideRef.current && ok(x, z)} />
+        canMove={(x, z) => !foot.action && !drivingGround && !npcRideRef.current && routeOk(x, z)} />
       {walkingPet && mode === "city" && (
         <PetHold bridge={walkingPet.id ? bridge : undefined} petId={walkingPet.id ?? ""}>
           <PetCompanion owner={body} ownerRunning={running || riding || npcPassenger} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} reaction={petReaction} accessory={walkingPet.accessory} />

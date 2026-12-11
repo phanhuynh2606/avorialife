@@ -2,7 +2,6 @@ import { HANOI_MODELS } from "@avoria/assets-manifest";
 import {
   DAC_NGUYET_LAU,
   HANOI_LANDMARK_POSE,
-  HANOI_SURFACE,
   NGOC_SON,
   THE_HUC,
   TURTLE_TOWER,
@@ -14,7 +13,18 @@ import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
 import { disposeModelObjects } from "../dispose-model-objects";
 import { memo, Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
-import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
+import {
+  CITY_PROPS,
+  POLYFORK_APARTMENTS,
+  POLYFORK_BINS,
+  POLYFORK_CORNER_SHOPS,
+  POLYFORK_FRENCH_VILLAS,
+  POLYFORK_MOPEDS,
+  POLYFORK_RESTAURANTS,
+  POLYFORK_THREE_STOREY_SHOPS,
+  POLYFORK_WALKUPS,
+  type PolyforkPlacement as PolyforkPose,
+} from "./city-prop-placements";
 
 interface LandmarkProps {
   name: keyof typeof HANOI_MODELS;
@@ -83,8 +93,6 @@ function LandmarkModel({
 
 const BRIDGE_DX = THE_HUC.shore.x - THE_HUC.island.x;
 const BRIDGE_DZ = THE_HUC.shore.y - THE_HUC.island.y;
-
-type PolyforkPose = readonly [x: number, y: number, z: number, rotY: number];
 
 interface PolyforkPart {
   geometry: THREE.BufferGeometry;
@@ -185,47 +193,6 @@ const WALKUP_HIDE = [
   "drop-ladder",
   "drop-ladder-iron",
 ] as const;
-
-// Vòng ngoài Khu 4 & Khu 5 (Tràng Tiền – Lý Thái Tổ – Ngô Quyền – Lê Thạch – Đinh Lễ – Hàng Bài):
-// vẽ bằng InstancedMesh để đường chân trời đầy đặn mà giữ draw calls gọn.
-const POLYFORK_FRENCH_VILLAS: readonly PolyforkPose[] = [
-  [375, HANOI_SURFACE.ground, 130, 2.99],
-  [275, HANOI_SURFACE.ground, 125, -1.73],
-  [440, HANOI_SURFACE.ground, 290, 1.28],
-];
-
-const POLYFORK_WALKUPS: readonly PolyforkPose[] = [
-  [465, HANOI_SURFACE.ground, 220, 1.28],
-  [500, HANOI_SURFACE.ground, 10, -1.28],
-  [500, HANOI_SURFACE.ground, -95, -0.09],
-];
-
-const POLYFORK_APARTMENTS: readonly PolyforkPose[] = [
-  [465, HANOI_SURFACE.ground, 370, -0.29],
-  [395, HANOI_SURFACE.ground, 415, 1.46],
-  [225, HANOI_SURFACE.ground, 415, -1.78],
-  [470, HANOI_SURFACE.ground, 160, 1.32],
-];
-
-const POLYFORK_RESTAURANTS: readonly PolyforkPose[] = [
-  [455, HANOI_SURFACE.ground, 250, 1.28],
-  [345, HANOI_SURFACE.ground, 255, -0.35],
-  [450, HANOI_SURFACE.ground, 155, 2.99],
-];
-
-const POLYFORK_CORNER_SHOPS: readonly PolyforkPose[] = [
-  [430, HANOI_SURFACE.ground, 410, -1.86],
-  [390, HANOI_SURFACE.ground, 285, -0.35],
-  [475, HANOI_SURFACE.ground, -90, 0.08],
-  [260, HANOI_SURFACE.ground, 220, -1.7],
-];
-
-const POLYFORK_THREE_STOREY_SHOPS: readonly PolyforkPose[] = [
-  [435, HANOI_SURFACE.ground, 275, 1.28],
-  [440, HANOI_SURFACE.ground, 255, 1.28],
-  [385, HANOI_SURFACE.ground, 265, -0.35],
-  [285, HANOI_SURFACE.ground, 160, -1.73],
-];
 
 const PolyforkCityAccents = memo(function PolyforkCityAccents() {
   return (

@@ -10,6 +10,7 @@ import {
   type VehiclePose,
 } from "@avoria/game-config";
 import { citySurfaceHeight } from "../city-surface";
+import { vehicleHitsDynamic } from "../dynamic-colliders";
 import { vehicleHitsStreetTree } from "./street-tree-trunks";
 import { vehicleHitsProp } from "./prop-colliders";
 
@@ -87,9 +88,10 @@ export function moveCityVehicle(
   curb: boolean,
 ) {
   const motion = moveOnMap(from, to, code, curb);
-  // Đâm gốc cây, ghế đá hay đồ phố thì dừng ngay trước chỗ chạm (quét liên tục, sai số ≤ 5 cm);
+  // Đâm gốc cây, ghế đá, đồ phố hay thực thể động (NPC, xe NPC, người chơi khác, thú cưng) thì dừng ngay trước chỗ chạm;
   // đang kẹt sẵn trong đó thì vẫn cho đi ra
-  const stuck = (p: VehiclePose) => vehicleHitsStreetTree(p, code) || vehicleHitsProp(p, code);
+  const stuck = (p: VehiclePose) =>
+    vehicleHitsStreetTree(p, code) || vehicleHitsProp(p, code) || vehicleHitsDynamic(p, code);
   if (stuck(motion.pose) && !stuck(from))
     return {
       pose: sweepVehicle(from, motion.pose, HANOI_VEHICLE_FOOTPRINTS[code]!, (p) =>

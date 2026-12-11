@@ -4,6 +4,7 @@ import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
 import { HanoiModels } from "./HanoiModels";
+import { ALLEY_BENCHES } from "./city-prop-placements";
 import { GameHall } from "./GameHall";
 import { StreetTrees } from "../trees";
 import type { buildCityDetailPlan } from "./city-detail-plan";
@@ -221,11 +222,7 @@ function buildDetails() {
 
   // Lát đoạn ngõ giữa hai mặt tiền hướng tuyến đi bộ.
   matrix.identity();
-  for (const [x, z] of [
-    [43, -16],
-    [44, 25],
-    [48, 43],
-  ] as const) {
+  for (const [x, z] of ALLEY_BENCHES) {
     box(x, 0.57, z, 0.49, 0.12, 1.8, "#75553b");
     for (const offset of [-0.65, 0.65])
       box(x, 0.34, z + offset, 0.39, 0.47, 0.11, "#625f55");

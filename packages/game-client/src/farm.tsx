@@ -15,7 +15,7 @@ import { QUALITY, type Quality } from "./world";
 // ── Mặt đất một lớp duy nhất: cỏ, cỏ khô, đất pha nhau bằng màu đỉnh (lưới 0,5 m) với mép nhiễu và vùng chuyển ~1 m,
 // không cắt mảng có viền (cách cũ trông như giấy dán). Texture chỉ là vân xám (nét lá + hạt), màu do đỉnh quyết định.
 // Luật dựng cảnh 29: không dùng ảnh chụp thật.
-import { FARM, HD, HW, PATH, PLOT, courtyard, pondFloor, plotCenters, pondEdge, pondInset, smooth } from "./farm/layout";
+import { BAMBOO_SPOTS, FARM, HD, HW, PATH, PLOT, courtyard, pondFloor, plotCenters, pondEdge, pondInset, smooth } from "./farm/layout";
 import { buildYardGeometry } from "./farm/yard-geometry";
 import { restoreGeometry } from "./geometry-transfer";
 import type { FarmGeometryResponse } from "./farm/farm-geometry";
@@ -69,14 +69,6 @@ function detailTexture() {
 // Nhiễu mềm rẻ (tổng sin lệch pha) cho mép đất và mảng loang
 const wobble = (x: number, z: number) =>
   0.5 * Math.sin(x * 1.3 + z * 0.7) + 0.3 * Math.sin(x * 2.9 - z * 2.3 + 1.7) + 0.2 * Math.sin(x * 5.1 + z * 4.4 + 0.5);
-
-// Bụi tre ở góc vườn như ảnh nông trại
-const BAMBOO_SPOTS: [number, number][] = [
-  [-20, -16],
-  [-20.3, 3],
-  [20, -16.3],
-  [20.3, 9],
-];
 
 // Khu gà: chỗ gà hay bới (quanh chuồng, quanh đống rơm) là đất cỏ khô, hình bầu dục mép nhiễu
 const COOP_YARD: [number, number, number, number][] = [

@@ -56,31 +56,27 @@ export function usePlayerWalkAction(
         if (walk.current) finishWalk(false); // lệnh mới thay lệnh cũ
         target.current = null; // dừng bước cũ trước khi tính đường mới
         const ok = okRef.current; // va chạm theo cấp nhà hiện tại (listener chỉ đăng ký 1 lần)
-        // ô đất: bước hẳn lên ô (cách tâm 0,25 m, vẫn trong ô 1 × 1 m); cây khế đứng ngoài tán 1,4 m
-        const reach = c.tree ? 1.4 : 0.25;
+        // ô trống bước lên cách tâm 0,25 m; ô có cây lớn chắn giữa ô thì lùi ra mép ô 0,56 m; cây khế đứng ngoài tán 1,4 m
         const d = Math.hypot(pos.x - p[0], pos.z - p[1]) || 1;
-        // điểm đứng: phía người chơi trước, rồi 12 hướng quanh ô/cây gần người chơi nhất; lấy cái đầu tiên có đường tới
-        const front = new THREE.Vector3(
-          p[0] + ((pos.x - p[0]) / d) * reach,
-          0,
-          p[1] + ((pos.z - p[1]) / d) * reach,
-        );
-        const cands = [
-          front,
+        const ring = (r: number) => [
+          new THREE.Vector3(p[0] + ((pos.x - p[0]) / d) * r, 0, p[1] + ((pos.z - p[1]) / d) * r),
           ...Array.from(
             { length: 12 },
-            (_, k) =>
-              new THREE.Vector3(
-                p[0] + Math.cos((k * Math.PI) / 6) * reach,
-                0,
-                p[1] + Math.sin((k * Math.PI) / 6) * reach,
-              ),
+            (_, k) => new THREE.Vector3(p[0] + Math.cos((k * Math.PI) / 6) * r, 0, p[1] + Math.sin((k * Math.PI) / 6) * r),
           ).sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos)),
         ].filter((v) => ok(v.x, v.z));
-        // đứng sẵn cạnh ô mà nhìn thẳng tới được (không cách rào) thì làm luôn
+        const baseReach = c.tree ? 1.4 : 0.25;
+        let reach = baseReach;
+        let cands = ring(reach);
+        if (!c.tree && !cands.length) {
+          reach = 0.56;
+          cands = ring(reach);
+        }
+        const front = cands[0] ?? new THREE.Vector3(p[0] + ((pos.x - p[0]) / d) * reach, 0, p[1] + ((pos.z - p[1]) / d) * reach);
+        // đứng sẵn cạnh ô/cây mà không cách rào thì làm luôn (bỏ đoạn cuối chứa chính thân cây trên ô)
         const near =
-          d <= reach + (c.tree ? 0.5 : 0.15) &&
-          lineClear(pos, new THREE.Vector3(p[0], 0, p[1]), ok, reach * 0.6);
+          d <= reach + (c.tree ? 0.5 : 0.25) &&
+          lineClear(pos, new THREE.Vector3(p[0], 0, p[1]), ok, c.tree ? reach * 0.6 : Math.max(0.55, reach));
         let goal = front,
           route: THREE.Vector3[] | null = null;
         if (!near)

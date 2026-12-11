@@ -16,6 +16,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Không còn đi xuyên ghế đá ngoài phố và trước cổng vườn.",
       "Ngoài phố không còn đi xuyên đồ vỉa hè, đồ rong, sạp hàng, thùng rác: đi vào thì bị chặn lại, bấm đất để tự đi thì tự vòng qua; xe đạp và ô tô cũng dừng lại khi chạm ghế đá hoặc đồ phố.",
       "Xe của bạn đỗ lại ngoài phố cũng là vật cản, không đi xuyên được nữa.",
+      "Chặn va chạm toàn bộ ở cả phố, vườn và trong nhà: quán cóc, ghế đá hẻm, bụi cây dải phân cách, nhà trang trí, dây nhung, đồ sân vườn, cây trồng đã lớn, NPC, người chơi khác, thú cưng và xe chạy ngoài phố (xe NPC tự dừng nhường khi bạn đứng trước mũi).",
+      "Bấm nhảy (Space) trước vật cản thấp dưới 1,6 m như ghế đá, bàn trà, thùng rác, xe hai bánh đỗ, dây nhung, sofa, kiện rơm, luống cây hay thú cưng để nhảy lộn nhào qua.",
     ],
   },
   {

@@ -13,6 +13,7 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import {
   Suspense,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -25,6 +26,7 @@ import * as THREE from "three/webgpu";
 import { playSfx, playSound } from "./audio/sfx";
 import type { GameBridge } from "./bridge";
 import { citySurfaceHeight } from "./city-surface";
+import { setDynamicGroup } from "./dynamic-colliders";
 import { useFarmHover } from "./farm/FarmLabels";
 import { FARM } from "./farm";
 import { FarmAnimal } from "./FarmAnimal";
@@ -347,6 +349,20 @@ export function HomePets({ pets, ownerName, bridge, reaction, clockOffset = 0, r
     const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()) + 5);
     return () => clearTimeout(timer);
   }, [pets, clockOffset, now]);
+  // Đăng ký vị trí thú cưng ở sân nhà (thấp 0,55 m: chặn đi xuyên nhưng nhảy/lộn qua được)
+  useEffect(() => {
+    if (!renderBowl) return;
+    const baseX = FARM.house[0] + 1.8, baseZ = FARM.house[2] + 5.5;
+    setDynamicGroup(
+      "home-pets",
+      pets.flatMap((pet, i) =>
+        isPetSpecies(pet.species)
+          ? [{ kind: "circle" as const, x: baseX + i * HOME_PET_SPACE, z: baseZ, r: 0.22, height: 0.55 }]
+          : [],
+      ),
+    );
+    return () => setDynamicGroup("home-pets", []);
+  }, [pets, renderBowl]);
   return (
     <group position={renderBowl ? [FARM.house[0] + 1.8, 0, FARM.house[2] + 5.5] : undefined}>
       {pets.map((pet, i) => {
@@ -397,6 +413,7 @@ const MEET_DURATION_S = 1.65;
 const MEET_INTERVAL_S = 18;
 
 export function PetCompanion({ species, name, owner, ownerRunning, scale, bestie, ownerName, reaction, accessory, remote }: PetCompanionProps) {
+  const colliderKey = `pet:${useId()}`;
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const initialized = useRef(false);
@@ -430,8 +447,11 @@ export function PetCompanion({ species, name, owner, ownerRunning, scale, bestie
     const group = PET_GROUPS.get(scene) ?? new Set<THREE.Group>();
     PET_GROUPS.set(scene, group);
     group.add(pet);
-    return () => { group.delete(pet); };
-  }, [scene, species]);
+    return () => {
+      group.delete(pet);
+      setDynamicGroup(colliderKey, []);
+    };
+  }, [scene, species, colliderKey]);
 
   useFrame((_, dt) => {
     const avatar = owner.current;
@@ -495,6 +515,7 @@ export function PetCompanion({ species, name, owner, ownerRunning, scale, bestie
       hidden.current = true;
       petSpeed.current = 0;
       playbackRate.current = 1;
+      setDynamicGroup(colliderKey, []);
       if (motion !== "idle") setMotion("idle");
       return;
     }
@@ -510,6 +531,8 @@ export function PetCompanion({ species, name, owner, ownerRunning, scale, bestie
       pet.position.z += (dz / distance) * moved;
       pet.position.y = citySurfaceHeight(pet.position.x, pet.position.z);
     }
+    // Cập nhật vị trí thú đang theo chân để chặn đi xuyên (cao 0,55 m nên vẫn nhảy/lộn qua được)
+    setDynamicGroup(colliderKey, [{ kind: "circle", x: pet.position.x, z: pet.position.z, r: 0.22, height: 0.55 }]);
     const speed = moved / dt;
     petSpeed.current = THREE.MathUtils.damp(petSpeed.current, speed, 8, step);
     const next = getPetGait(species, speed, mesh.scale.x, motion, petSpeed.current, ownerRunning);

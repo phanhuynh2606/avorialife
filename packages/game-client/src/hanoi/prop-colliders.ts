@@ -1,4 +1,4 @@
-import { HANOI_VEHICLE_FOOTPRINTS, type VehicleCode, type VehiclePose } from "@avoria/game-config";
+import { HANOI_VEHICLE_FOOTPRINTS, type Point, type VehicleCode, type VehiclePose } from "@avoria/game-config";
 
 // Đồ vỉa hè, đồ rong, ghế đá… chỉ dựng ở client nên không có trong HANOI_WALK: chân các món được đăng ký ở đây
 // để người đi bộ và xe không đi xuyên, theo cùng cách street-tree-trunks chặn gốc cây.
@@ -10,6 +10,10 @@ export interface PropBox {
   halfL: number;
   halfD: number;
   yaw: number;
+  /** Chiều cao đỉnh món (m): dưới chiều cao nhân vật thì bấm nhảy có thể lộn qua; bỏ trống = không vượt được. */
+  height?: number;
+  /** Cao độ mặt chống tay khi lộn nhào (m); bỏ trống = dùng `height`. */
+  supportHeight?: number;
 }
 
 // Hình chữ nhật tuỳ ý: tâm + trục A (đơn vị) + nửa dài theo A (ha) và theo trục vuông góc (hb)
@@ -99,6 +103,30 @@ export function setVehicleBoxes(list: readonly PropBox[]) {
 /** Thân người bán kính r (toạ độ thế giới) chạm chân món đồ nào không. */
 export const bodyHitsProp = (x: number, z: number, r: number) =>
   near(x, z, r, true).some((entry) => touches(propRect(entry), x, z, r));
+
+/** Danh sách món đồ (đã khử trùng giữa các ô lưới) mà thân người bán kính r chạm tới — dùng cho vượt vật cản thấp. */
+export function propsAt(x: number, z: number, r: number): PropBox[] {
+  const seen = new Set<Entry>();
+  const out: PropBox[] = [];
+  for (const entry of near(x, z, r, true)) {
+    if (seen.has(entry)) continue;
+    seen.add(entry);
+    if (touches(propRect(entry), x, z, r)) out.push(entry);
+  }
+  return out;
+}
+
+/** Đường viền 4 góc khép kín của hộp chân (toạ độ thế giới), dùng cho tính điểm chống tay khi lộn qua món đồ. */
+export function propOutline(box: PropBox): Point[] {
+  const { x, z, ax, az, ha, hb } = propRect(box);
+  const bx = -az, bz = ax;
+  const corner = (sa: number, sb: number): Point => ({
+    x: x + ax * ha * sa + bx * hb * sb,
+    y: z + az * ha * sa + bz * hb * sb,
+  });
+  const p0 = corner(-1, -1);
+  return [p0, corner(1, -1), corner(1, 1), corner(-1, 1), p0];
+}
 
 /** Khung xe (theo HANOI_VEHICLE_FOOTPRINTS) chạm chân món đồ hoặc ghế đá nào không. */
 export function vehicleHitsProp(pose: VehiclePose, code: VehicleCode) {

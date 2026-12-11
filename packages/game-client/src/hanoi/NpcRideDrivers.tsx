@@ -5,7 +5,9 @@ import type { RidePose } from "@avoria/contracts";
 import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import type { GameBridge } from "../bridge";
 import { citySurfaceHeight } from "../city-surface";
+import { setDynamicGroup, type DynamicCollider } from "../dynamic-colliders";
 import { useDispose } from "../hooks/use-dispose";
+import { usePlayerPos } from "../hooks/use-player-pos";
 import { usePrecompiled } from "../hooks/use-precompiled";
 import { AMBIENT_COLORS } from "./ambient-models";
 import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
@@ -23,6 +25,7 @@ interface NpcRideDriversProps {
 }
 
 export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
+  const player = usePlayerPos();
   const [requested, setRequested] = useState(false);
   const models = useAmbientVehicleModels(requested ? DRIVER_MODELS : NO_MODELS);
   const batch = useMemo(
@@ -41,6 +44,7 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
     [],
   );
   useDispose(batch, (batch) => disposeAmbientFleet([batch]));
+  useEffect(() => () => setDynamicGroup("ride-drivers", []), []);
   useEffect(
     () =>
       bridge.onCommand((command) => {
@@ -69,6 +73,7 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
     if (!ready) return;
     let count = 0;
     const now = performance.now();
+    const list: DynamicCollider[] = [];
     for (const [id, driver] of data.drivers) {
       if (now - driver.at > UPDATE_EXPIRY_MS) {
         data.drivers.delete(id);
@@ -91,8 +96,13 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
       batch.mesh.setMatrixAt(count, model.matrix);
       batch.mesh.setColorAt(count, batch.textured ? WHITE : AMBIENT_COLORS[3]!);
       batch.motion.setX(count, driver.meters);
+      // Chặn xe tài xế Crab khác; bỏ qua nếu người chơi đang ngồi sát đúng trên chiếc xe đó
+      const d2 = (x - player.x) ** 2 + (y - player.z) ** 2;
+      if (d2 > 0.49 && d2 <= 625)
+        list.push({ kind: "box", x, z: y, halfL: 0.36, halfD: 0.92, yaw: pose.yaw, height: 1.35 });
       count++;
     }
+    setDynamicGroup("ride-drivers", list);
     batch.mesh.count = count;
     if (count) {
       batch.mesh.instanceMatrix.needsUpdate = true;

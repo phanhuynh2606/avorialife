@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import {
@@ -7,6 +7,7 @@ import {
   type HanoiAmbientPaths,
   type HanoiAmbientTrack,
 } from "@avoria/game-config";
+import { setDynamicGroup, type DynamicCollider } from "../dynamic-colliders";
 import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
 import { usePlayerPos } from "../hooks/use-player-pos";
@@ -79,6 +80,7 @@ function createBatch(
   const walking = kind === "walker";
   const tracks = walking ? paths.walkers : paths.vehicles;
   return {
+    kind,
     variants: createAmbientFleet(kind, TIERS[tier][kind], models),
     capacity: TIERS[tier][kind],
     tracks,
@@ -140,6 +142,7 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
   useDispose(batches, (items) =>
     items.forEach(({ variants }) => disposeAmbientFleet(variants)),
   );
+  useEffect(() => () => setDynamicGroup("ambient", []), []);
 
   useFrame(({ camera }, dt) => {
     if (!ready) return;
@@ -160,7 +163,9 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
         camera.reversedDepth,
       );
     }
+    const nearby: DynamicCollider[] = [];
     for (const {
+      kind,
       actors,
       tracks,
       spawns,
@@ -221,9 +226,20 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
         }
       }
       const delta = Math.min(dt, 0.05);
+      const stopDist = kind === "car" ? 3.4 : kind === "motorbike" ? 2.1 : 1.1;
+      const laneHalf = kind === "car" ? 1.15 : kind === "motorbike" ? 0.68 : 0.55;
       let count = 0;
       for (const actor of actors) {
-        advance(actor, tracks, speed * delta);
+        // Nhường đường nếu người chơi đang chắn ngay trước mũi trong làn để xe/người NPC không lao xuyên qua người chơi
+        const prevT = actor.offset / actor.leg.length;
+        const curX = THREE.MathUtils.lerp(actor.leg.a.x, actor.leg.b.x, prevT) + origin.x;
+        const curZ = THREE.MathUtils.lerp(actor.leg.a.y, actor.leg.b.y, prevT) + origin.z;
+        const headYaw = actor.leg.yaw + (actor.direction < 0 ? Math.PI : 0);
+        const fx = Math.sin(headYaw), fz = Math.cos(headYaw);
+        const pdx = player.x - curX, pdz = player.z - curZ;
+        const ahead = pdx * fx + pdz * fz;
+        const blockedByPlayer = ahead > 0 && ahead < stopDist && Math.abs(pdx * fz - pdz * fx) < laneHalf;
+        if (!blockedByPlayer) advance(actor, tracks, speed * delta);
         const { leg, offset, direction } = actor;
         const t = offset / leg.length;
         const x = THREE.MathUtils.lerp(leg.a.x, leg.b.x, t);
@@ -245,6 +261,13 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
         mesh.setMatrixAt(index, pose.matrix);
         mesh.setColorAt(index, textured ? WHITE : actor.color);
         motion.setX(index, actor.traveled);
+        // Ghi các actor trong bán kính 25 m quanh người chơi vào bảng va chạm động (toạ độ thế giới)
+        const wx = x + origin.x, wz = z + origin.z;
+        if ((wx - player.x) ** 2 + (wz - player.z) ** 2 <= 625) {
+          if (kind === "walker") nearby.push({ kind: "circle", x: wx, z: wz, r: 0.28, height: 1.65 });
+          else if (kind === "car") nearby.push({ kind: "box", x: wx, z: wz, halfL: 0.9, halfD: 2.1, yaw: actor.yaw, height: 1.65 });
+          else nearby.push({ kind: "box", x: wx, z: wz, halfL: 0.36, halfD: 0.92, yaw: actor.yaw, height: 1.35 });
+        }
         actors[count++] = actor;
       }
       actors.length = count;
@@ -255,6 +278,7 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
           motion.needsUpdate = true;
         }
     }
+    setDynamicGroup("ambient", nearby);
   });
 
   return <primitive object={group} visible={ready} dispose={null} />;

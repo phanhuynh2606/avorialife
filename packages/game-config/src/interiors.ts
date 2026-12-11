@@ -4,6 +4,7 @@ import type { MinigameCode } from "./minigame";
 import { DRIVING_GROUND, DRIVING_LICENSE, DRIVING_LOBBY_WALLS, DRIVING_CHECK_IN, DRIVING_PRECINCTS, DRIVING_YARDS, DRIVING_LEGACY, drivingBIslandBlocks, DRIVING_FORMER_B, DRIVING_FORMER_B_ISLANDS, drivingCoursePrecinct, drivingFences, LICENSE_CENTER_POI } from "./driving-exam";
 import { HANOI_VEHICLE_FOOTPRINTS } from "./hanoi-vehicle-collision";
 import { HANG_HANH, HANG_HANH_NAME, HANG_HANH_SIZE, hangHanhPoint, hangHanhSolids } from "./hang-hanh";
+import { findVault, PLAYER_COLLISION_RADIUS, type VaultObstacle } from "./player-vault";
 import type { PetSpecies } from "./pets";
 import { NPCS, POIS, POI_SERVICE, type Point, type Rect, type VehicleCode } from "./world";
 
@@ -306,6 +307,31 @@ const HALL_TABLES: GameTable[] = [
 // nửa cạnh vật cản tính cả ghế quanh bàn
 const TABLE_R = { board: 1.6, round: 2, big: 3.2 } as const;
 const HALL_COUNTER = { x: 8, y: 27 };
+const HALL_SOFAS: Rect[] = [
+  { x: 25.5, y: 26.5, w: 3.6, h: 1 },
+  { x: 30, y: 26.5, w: 3.6, h: 1 },
+];
+/** Dây nhung chắn trước Sảnh Tỷ Phú (xoay 90° nên rộng 1,6 m theo X, sâu 0,32 m theo Z) và 4 chậu cọ góc phòng. */
+export const HALL_VELVET_ROPE_XS = [14.6, 16.2, 22.2, 23.8] as const;
+export const HALL_VELVET_ROPE_Y = 10.6;
+export const HALL_PALMS: readonly (readonly [number, number])[] = [
+  [2, 28.5],
+  [16, 28.5],
+  [2, 10.5],
+  [38, 10.5],
+];
+const HALL_VELVET_ROPES: Rect[] = HALL_VELVET_ROPE_XS.map((x) => ({
+  x: x - 0.8,
+  y: HALL_VELVET_ROPE_Y - 0.16,
+  w: 1.6,
+  h: 0.32,
+}));
+const HALL_PALM_SOLIDS: Rect[] = HALL_PALMS.map(([x, y]) => ({
+  x: x - 0.38,
+  y: y - 0.38,
+  w: 0.76,
+  h: 0.76,
+}));
 // Cầu thang dựa tường phải, chân thang ở góc cạnh cửa (vào cửa là thấy): đoạn 1 lên tầng 2 (y 28 → 22.5), tới tầng 2
 // là chiếu nghỉ phẳng 2 m (y 22.5 → 20.5, ngỏ phía trong phòng để bước vào) rồi đoạn 2 lên tầng 3 (y 20.5 → 13)
 const HALL_STAIRS: Flight[] = [
@@ -433,9 +459,10 @@ export const INTERIORS: Record<string, InteriorDef> = {
         return { x: t.x - r, y: t.y - r, w: r * 2, h: r * 2 };
       }),
       { x: HALL_COUNTER.x - 2.5, y: HALL_COUNTER.y - 0.6, w: 5, h: 1.2 },
-      // góc chờ 2 sofa, chừa trống chân cầu thang ở góc phải
-      { x: 25.5, y: 26.5, w: 3.6, h: 1 },
-      { x: 30, y: 26.5, w: 3.6, h: 1 },
+      // góc chờ 2 sofa, dây nhung chắn Sảnh Tỷ Phú và 4 chậu cọ góc phòng
+      ...HALL_SOFAS,
+      ...HALL_VELVET_ROPES,
+      ...HALL_PALM_SOLIDS,
     ],
   },
   [VET_ROOM.poi]: VET_ROOM,
@@ -582,3 +609,92 @@ export const nearInteriorDoor = (code: string, p: Point) => {
   const d = INTERIORS[code]?.door;
   return !!d && Math.hypot(p.x - d.x, p.y - d.y) <= d.r;
 };
+
+interface InteriorVaultRect extends VaultObstacle {
+  rect: Rect;
+}
+
+const rectOutline = ({ x, y, w, h }: Rect): Point[] => [
+  { x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }, { x, y },
+];
+const hitsRect = (p: Point, s: Rect, r: number) =>
+  p.x > s.x - r && p.x < s.x + s.w + r && p.y > s.y - r && p.y < s.y + s.h + r;
+
+const NPC_VAULT_HEIGHT: Partial<Record<NpcShopFixture["kind"], number>> = {
+  [NPC_SHOP_FIXTURE.SOFA]: 0.9,
+  [NPC_SHOP_FIXTURE.EXAM_TABLE]: 1.1,
+  [NPC_SHOP_FIXTURE.PET_PLAYGROUND]: 0.8,
+};
+
+/** Tìm đường nhảy/lộn nhào qua đồ thấp (sofa, bàn, dây nhung…) trong phòng; trường thi và tường/quầy cao luôn chặn. */
+export function findInteriorVault(code: string, from: Point, forward: Point, room = 1) {
+  const def = INTERIORS[code];
+  if (!def || def.kind === DRIVING_GROUND.kind || def.kind === "street_district") return null;
+  const r = PLAYER_COLLISION_RADIUS;
+  const inBounds = (p: Point) => p.x >= r && p.y >= r && p.x <= def.w - r && p.y <= def.d - r;
+  const asVault = (rect: Rect, height: number): InteriorVaultRect => ({ rect, height, outline: rectOutline(rect) });
+
+  if (def.kind === "showroom") {
+    const { platform, stand, plantRadius, rotatingRadius, heroRadius } = SHOWROOM_FOOTPRINT;
+    const touchesBox = (x: number, y: number, w: number, h: number) => {
+      const dx = Math.max(0, Math.abs(x) - w / 2);
+      const dy = Math.max(0, Math.abs(y) - h / 2);
+      return Math.hypot(dx, dy) < r || (Math.abs(x) < w / 2 && Math.abs(y) < h / 2);
+    };
+    const low: InteriorVaultRect[] = [
+      ...def.sofas.map(({ x, y }) => {
+        const { w, h } = SHOWROOM_FOOTPRINT.sofa;
+        return asVault({ x: x - w / 2, y: y - h / 2, w, h }, 0.9);
+      }),
+      asVault(def.table, 0.5),
+    ];
+    const tall = def.solids.filter((s) => s === def.stage || s.y === COUNTER.y - 0.65);
+    return findVault(from, forward, (p) => {
+      if (!inBounds(p)) return false;
+      if (tall.some(({ x, y, w, h }) => touchesBox(p.x - x - w / 2, p.y - y - h / 2, w, h))) return false;
+      if (def.plants.some(({ x, y }) => Math.hypot(p.x - x, p.y - y) < plantRadius + r)) return false;
+      for (const slot of def.slots) {
+        const x = p.x - slot.x, y = p.y - slot.y;
+        const yaw = slot.spin ? 0 : slot.yaw;
+        const localX = x * Math.cos(yaw) - y * Math.sin(yaw);
+        const localY = x * Math.sin(yaw) + y * Math.cos(yaw);
+        const onStage = slot.y < def.stage.y + def.stage.h;
+        const board = showroomStand(slot, onStage);
+        if (touchesBox(localX - board.x, localY - board.y, stand.w, stand.h)) return false;
+        if (slot.spin ? Math.hypot(x, y) < (onStage ? rotatingRadius : heroRadius) + r : touchesBox(localX, localY, platform.w, platform.h))
+          return false;
+      }
+      const hits = low.filter(({ rect }) => touchesBox(p.x - rect.x - rect.w / 2, p.y - rect.y - rect.h / 2, rect.w, rect.h));
+      return hits.length > 1 ? false : hits[0];
+    });
+  }
+
+  let tall: Rect[];
+  let low: InteriorVaultRect[];
+  if (def.kind === "game_hall") {
+    tall = [
+      { x: HALL_COUNTER.x - 2.5, y: HALL_COUNTER.y - 0.6, w: 5, h: 1.2 },
+      ...HALL_PALM_SOLIDS,
+      ...stairSolids(def, room),
+    ];
+    low = [
+      ...HALL_SOFAS.map((rect) => asVault(rect, 0.9)),
+      ...HALL_VELVET_ROPES.map((rect) => asVault(rect, 0.95)),
+      ...def.tables.map((t) => {
+        const half = TABLE_R[t.kind];
+        return asVault({ x: t.x - half, y: t.y - half, w: half * 2, h: half * 2 }, 0.78);
+      }),
+    ];
+  } else {
+    tall = [def.desk, ...def.fixtures.filter((f) => !(f.kind in NPC_VAULT_HEIGHT))];
+    low = def.fixtures.flatMap((f) => {
+      const h = NPC_VAULT_HEIGHT[f.kind];
+      return h !== undefined ? [asVault(f, h)] : [];
+    });
+  }
+  return findVault(from, forward, (p) => {
+    if (!inBounds(p) || tall.some((s) => hitsRect(p, s, r))) return false;
+    const hits = low.filter(({ rect }) => hitsRect(p, rect, r));
+    return hits.length > 1 ? false : hits[0];
+  });
+}

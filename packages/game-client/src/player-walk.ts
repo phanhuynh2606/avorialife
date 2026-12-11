@@ -1,14 +1,32 @@
-// Va chạm và tìm đường của người chơi: vật cản vườn (rào, nhà, ao, chuồng, cây), mép phố và A* lưới 0,5 m.
+// Va chạm và tìm đường của người chơi: vật cản vườn (rào, nhà, ao, chuồng, cây, đồ sân), mép phố và A* lưới 0,5 m.
 import { DECOR_BLOCKS, decorObstacleHeight } from "./decor";
 import { barnFoot } from "./barns";
-import { FARM_NPCS, findCityRoute, findVault, isWalkable, PLAYER_COLLISION_RADIUS } from "@avoria/game-config";
-import { FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, innerFences, insidePond } from "./farm";
+import {
+  FARM_NPCS,
+  HANOI_VEHICLE_FOOTPRINTS,
+  VEHICLES,
+  findCityRoute,
+  findCityVault,
+  findVault,
+  isPathWalkable,
+  isWalkable,
+  PLAYER_COLLISION_RADIUS,
+  zoneAt,
+  type Point,
+  type VaultObstacle,
+  type VaultPlan,
+  type VehicleCode,
+} from "@avoria/game-config";
+import { BAMBOO_SPOTS, FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, courtyard, innerFences, insidePond, pondEdge } from "./farm/layout";
+import { farmPropFeet } from "./farm-props";
 import { coopHalfSize } from "./coop";
-import { CITY_GATE, LANE } from "./surroundings";
+import { CITY_GATE, GARDEN_BENCH_SEATS, LANE } from "./surroundings";
 import { SHOP_POLES } from "./shops";
 import * as THREE from "three/webgpu";
+import { bodyHitsDynamic, dynamicAt, dynamicOutline, type DynamicCollider } from "./dynamic-colliders";
+import { BENCH_HALF_DEPTH, BENCH_HALF_WIDTH, benchAt, type BenchSeat } from "./hanoi/hanoi-benches";
 import { bodyHitsStreetTree } from "./hanoi/street-tree-trunks";
-import { bodyHitsProp } from "./hanoi/prop-colliders";
+import { bodyHitsProp, propOutline, propsAt, type PropBox } from "./hanoi/prop-colliders";
 
 const { HW, HD } = FARM_BOUNDS,
   GATE = FARM_BOUNDS.gateW / 2 - 0.4, // nửa lòng cổng trừ bề dày cột
@@ -82,13 +100,77 @@ const segDist = (
 const touchesRect = (x: number, z: number, [x0, z0, x1, z1]: readonly [number, number, number, number]) =>
   x > x0 - BODY_R && x < x1 + BODY_R && z > z0 - BODY_R && z < z1 + BODY_R;
 
-export function walkable(
-  x: number,
-  z: number,
-  rects: [number, number, number, number][],
-  fences: [number, number, number, number][],
-  skipDecor = false,
-) {
+type FarmYardItem =
+  | { kind: "rect"; rect: readonly [number, number, number, number]; height: number; outline: Point[] }
+  | { kind: "circle"; x: number; z: number; r: number; height: number; outline: Point[] };
+
+const rectToOutline = ([x0, z0, x1, z1]: readonly [number, number, number, number]): Point[] => [
+  { x: x0, y: z0 }, { x: x1, y: z0 }, { x: x1, y: z1 }, { x: x0, y: z1 }, { x: x0, y: z0 },
+];
+const circleToOutline = (x: number, z: number, r: number): Point[] =>
+  rectToOutline([x - r, z - r, x + r, z + r]);
+const yardRect = (rect: readonly [number, number, number, number], height: number): FarmYardItem =>
+  ({ kind: "rect", rect, height, outline: rectToOutline(rect) });
+const yardCircle = (x: number, z: number, r: number, height: number): FarmYardItem =>
+  ({ kind: "circle", x, z, r, height, outline: circleToOutline(x, z, r) });
+
+const yardCache = new Map<string, readonly FarmYardItem[]>();
+
+/** Đồ sân vườn cố định (bàn trà, chum sành, luống hoa, kiện rơm, dây phơi, bụi tre, cây cảnh, biển MUA) kèm chiều cao. */
+export function farmYardObstacles(houseLevel = 1, unlocked?: number): readonly FarmYardItem[] {
+  const key = `${houseLevel}:${unlocked ?? -1}`;
+  const cached = yardCache.get(key);
+  if (cached) return cached;
+  const yard = courtyard(houseLevel);
+  const [hx, , hz] = FARM.house;
+  const [tx, , tz] = FARM.tree;
+  const seatX = tx + 1.9, seatZ = tz + 2.6;
+  const [px, , pz] = FARM.pond;
+  const [pjx, pjz] = pondEdge(2.6, 1.3);
+  const front = hz + (houseLevel === 1 ? 2 + 0.5 : 2.25 + 1.4) + 0.2 + 0.45;
+  const items: FarmYardItem[] = [
+    // Bàn trà + ghế tựa + ghế đẩu dưới gốc khế (yard-geometry.ts)
+    yardRect([seatX - 0.6, seatZ - 0.35, seatX + 0.6, seatZ + 0.35], 0.75),
+    yardRect([seatX - 0.7, seatZ - 0.99, seatX + 0.7, seatZ - 0.56], 0.95),
+    yardRect([seatX - 0.7, seatZ + 0.51, seatX + 0.7, seatZ + 0.89], 0.48),
+    // 2 chum men nâu góc sân + 1 chum bên bờ ao
+    yardCircle(yard.x1 - 0.6, yard.z0 + 0.6, 0.44, 0.8),
+    yardCircle(yard.x1 - 1.55, yard.z0 + 0.75, 0.44, 0.8),
+    yardCircle(px + pjx, pz + pjz, 0.38, 0.7),
+    // Dây phơi quần áo cao 1,8 m (2 cột + hàng áo)
+    yardRect([yard.x1 - 0.72, yard.z0 + 1.52, yard.x1 - 0.48, yard.z0 + 4.68], 1.8),
+    // 3 kiện rơm khu gà
+    yardRect([5.45, 11.67, 7.7, 12.43], 1.0),
+    // 4 bụi tre góc vườn, 2 cây chuối + 2 cây đu đủ quanh nhà, chậu đào/quất và 2 chậu hoa giấy đầu ngõ
+    ...BAMBOO_SPOTS.map(([bx, bz]) => yardCircle(bx, bz, 0.55, 4.5)),
+    yardCircle(yard.x1 - 0.2, hz - 1.4, 0.35, 3.5),
+    yardCircle(yard.x1 + 1.2, hz + 0.6, 0.35, 3.5),
+    yardCircle(yard.x0 + 0.6, hz - 1.6, 0.35, 3.5),
+    yardCircle(yard.x0 - 1.4, hz - 0.2, 0.35, 3.5),
+    yardCircle(hx - 1.6, front, 0.35, 1.7),
+    yardCircle(hx + 1.6, front, 0.35, 1.3),
+    ...([-1, 1] as const).map((s) => yardCircle(hx + s * (yard.walkW / 2 + 0.5), -FARM_BOUNDS.PATH - 0.6, 0.38, 1.8)),
+  ];
+  // 2 luống hoa viền gạch dọc rào trong
+  for (const [x0, x1] of [
+    [-HW + 1, hx - yard.walkW / 2 - 1.2],
+    [hx + yard.walkW / 2 + 1.2, -FARM_BOUNDS.PATH - 0.8],
+  ] as const) {
+    if (x1 - x0 >= 0.8) items.push(yardRect([x0, -FARM_BOUNDS.PATH - 1.1, x1, -FARM_BOUNDS.PATH - 0.1], 0.48));
+  }
+  // Biển "MUA" cắm ở ô đất kế tiếp chưa khai hoang
+  const buySpot = unlocked !== undefined ? FARM.plots[unlocked] : undefined;
+  if (buySpot) items.push(yardRect([buySpot[0] - 0.36, buySpot[1] + 0.26, buySpot[0] + 0.36, buySpot[1] + 0.38], 0.95));
+  yardCache.set(key, items);
+  return items;
+}
+
+const touchesYard = (x: number, z: number, item: FarmYardItem) =>
+  item.kind === "rect"
+    ? touchesRect(x, z, item.rect)
+    : Math.hypot(x - item.x, z - item.z) < item.r + BODY_R;
+
+function inFarmArea(x: number, z: number) {
   const r = BODY_R;
   const inFarm =
     Math.abs(x) < HW - 0.4 - r && z > -HD + 0.4 + r && z < HD - 0.2;
@@ -105,21 +187,77 @@ export function walkable(
     Math.abs(x - CITY_GATE.x) < CITY_GATE.halfW &&
     z >= LANE.z1 - 0.5 &&
     z <= CITY_GATE.z + 0.2;
-  if (!inFarm && !inGate && !inSideGate && !inGarageYard && !inLane && !inCityGate) return false;
+  return inFarm || inGate || inSideGate || inGarageYard || inLane || inCityGate;
+}
+
+export function walkable(
+  x: number,
+  z: number,
+  rects: [number, number, number, number][],
+  fences: [number, number, number, number][],
+  skipDecor = false,
+  houseLevel = 1,
+  unlocked?: number,
+) {
+  const r = BODY_R;
+  if (!inFarmArea(x, z)) return false;
   for (const f of fences) if (segDist(x, z, f) < r) return false;
   if (rects.some((rect) => touchesRect(x, z, rect))) return false;
+  if (farmYardObstacles(houseLevel, unlocked).some((item) => touchesYard(x, z, item))) return false;
   if (!skipDecor && DECOR_BLOCKS.some(({ rect }) => touchesRect(x, z, rect))) return false;
   if (insidePond(x, z, r)) return false;
   for (const [cx, cz, cr] of CIRCLES)
     if (Math.hypot(x - cx, z - cz) < cr + r) return false;
+  if (bodyHitsDynamic(x, z, r)) return false;
   return true;
 }
+
+const sameRect = (a: readonly [number, number, number, number], b: readonly [number, number, number, number]) =>
+  a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
+const FARM_PROP_HEIGHTS = [1.25, 0.85, 0.95] as const; // khớp thứ tự logBoard, chest, stove của farmPropFeet
+
+const dynamicVaultCache = new WeakMap<DynamicCollider, VaultObstacle>();
+const asDynamicVault = (c: DynamicCollider): VaultObstacle => {
+  let obs = dynamicVaultCache.get(c);
+  if (!obs) dynamicVaultCache.set(c, (obs = { height: c.height, outline: dynamicOutline(c) }));
+  return obs;
+};
+
+const benchVaultCache = new WeakMap<BenchSeat, VaultObstacle>();
+const asBenchVault = (seat: BenchSeat, height: number, supportHeight?: number): VaultObstacle => {
+  let obs = benchVaultCache.get(seat);
+  if (!obs) {
+    obs = {
+      height,
+      ...(supportHeight !== undefined ? { supportHeight } : {}),
+      outline: propOutline({ x: seat.x, z: seat.z, yaw: seat.yaw, halfL: BENCH_HALF_WIDTH, halfD: BENCH_HALF_DEPTH }),
+    };
+    benchVaultCache.set(seat, obs);
+  }
+  return obs;
+};
+
+const propVaultCache = new WeakMap<PropBox, VaultObstacle>();
+const asPropVault = (box: PropBox): VaultObstacle => {
+  let obs = propVaultCache.get(box);
+  if (!obs) {
+    obs = {
+      height: box.height ?? Infinity,
+      ...(box.supportHeight !== undefined ? { supportHeight: box.supportHeight } : {}),
+      outline: propOutline(box),
+    };
+    propVaultCache.set(box, obs);
+  }
+  return obs;
+};
 
 export function findFarmVault(
   from: { x: number; y: number },
   forward: { x: number; y: number },
   rects: Parameters<typeof walkable>[2],
   fences: Parameters<typeof walkable>[3],
+  houseLevel = 1,
+  unlocked?: number,
 ) {
   const obstacles = fences.map((segment) => {
     const [ax, az, bx, bz] = segment;
@@ -135,26 +273,124 @@ export function findFarmVault(
   const decor = DECOR_BLOCKS.map(({ id, rect }) => ({
     rect,
     get height() { return decorObstacleHeight(id); },
+    outline: rectToOutline(rect),
   }));
+  // Tách rương/bếp/bảng nhật ký (thấp, lộn qua được) khỏi nhà/chuồng/cây (cao, chặn cứng)
+  const lowFarmProps = farmPropFeet(houseLevel).map((rect, i) => ({
+    rect,
+    height: FARM_PROP_HEIGHTS[i] ?? Infinity,
+    outline: rectToOutline(rect),
+  }));
+  const tallRects = rects.filter((rect) => !lowFarmProps.some((p) => sameRect(p.rect, rect)));
+  const yardItems = farmYardObstacles(houseLevel, unlocked);
   return findVault(from, forward, ({ x, y }) => {
-    // Ranh vườn, ao và vật cản ngoài nhóm có chiều cao vẫn chặn.
-    if (!walkable(x, y, rects, [], true)) return false;
-    const hits = [
+    // Ranh vườn, ao, nhà, chuồng, cây khế và NPC đứng yên luôn chặn cứng (không vượt được)
+    if (!inFarmArea(x, y) || insidePond(x, y, BODY_R)) return false;
+    if (tallRects.some((rect) => touchesRect(x, y, rect))) return false;
+    for (const [cx, cz, cr] of CIRCLES)
+      if (Math.hypot(x - cx, y - cz) < cr + BODY_R) return false;
+    const bench = benchAt(x, y, GARDEN_BENCH_SEATS);
+    const hits: VaultObstacle[] = [
       ...obstacles.filter(({ segment }) => segDist(x, y, segment) < BODY_R),
       ...decor.filter(({ rect }) => touchesRect(x, y, rect)),
+      ...lowFarmProps.filter(({ rect }) => touchesRect(x, y, rect)),
+      ...yardItems.filter((item) => touchesYard(x, y, item)),
+      ...(bench ? [asBenchVault(bench, 0.51)] : []),
+      ...dynamicAt(x, y, BODY_R).map(asDynamicVault),
     ];
     return hits.length > 1 ? false : hits[0];
   });
 }
 
-// Ngoài phố: thân người (bán kính BODY_R) không chạm vật cản nào của bản đồ lẫn đồ phố chỉ dựng ở client
-export const cityWalkable = (x: number, z: number) =>
-  !bodyHitsStreetTree(x, z, BODY_R) &&
-  !bodyHitsProp(x, z, BODY_R) &&
+/** Xe của chính mình đang đỗ ngoài phố: dùng chung cho chặn đi bộ và nhảy/lộn ngang qua xe 2 bánh. */
+export interface ParkedCityVehicle {
+  x: number;
+  z: number;
+  yaw: number;
+  code: VehicleCode;
+}
+
+export function bodyHitsParkedVehicle(x: number, z: number, parked: ParkedCityVehicle) {
+  const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[parked.code]!;
+  const dx = x - parked.x, dz = z - parked.z;
+  const sin = Math.sin(parked.yaw), cos = Math.cos(parked.yaw);
+  const along = dx * sin + dz * cos, side = dx * cos - dz * sin;
+  return Math.abs(side) < half + BODY_R && along > -rear - BODY_R && along < front + BODY_R;
+}
+
+const mapWalkableAt = (x: number, z: number) =>
   isWalkable({ x: x - BODY_R, y: z - BODY_R }) &&
   isWalkable({ x: x + BODY_R, y: z - BODY_R }) &&
   isWalkable({ x: x - BODY_R, y: z + BODY_R }) &&
   isWalkable({ x: x + BODY_R, y: z + BODY_R });
+
+// Ngoài phố: thân người (bán kính BODY_R) không chạm vật cản nào của bản đồ, đồ phố client lẫn thực thể động
+export const cityWalkable = (x: number, z: number, excludeDynamic?: ReadonlySet<string>) =>
+  !bodyHitsStreetTree(x, z, BODY_R) &&
+  !bodyHitsProp(x, z, BODY_R) &&
+  !bodyHitsDynamic(x, z, BODY_R, excludeDynamic) &&
+  mapWalkableAt(x, z);
+
+/** Nhóm vật cản động di chuyển liên tục (không đưa vào tính tuyến bấm đất dài vì sẽ rời chỗ ngay sau đó). */
+export const MOVING_DYNAMIC_GROUPS: ReadonlySet<string> = new Set(["ambient", "ride-drivers", "remote-players"]);
+
+export type CityVaultPlan = VaultPlan & {
+  /** true = vượt vật cản nằm trong HANOI_WALK (phải gửi `vault: true` lên server); false = vượt đồ chỉ có ở client. */
+  serverVault: boolean;
+};
+
+/** Tìm đường nhảy/lộn nhào qua mọi vật cản thấp ngoài phố (rào bản đồ, ghế đá, đồ vỉa hè, xe 2 bánh đỗ, thú cưng). */
+export function findCityObstacleVault(
+  from: Point,
+  forward: Point,
+  parked?: ParkedCityVehicle | null,
+): CityVaultPlan | null {
+  const zone = zoneAt(from);
+  if (zone === null) return null;
+  const clientBlocked = (x: number, z: number) =>
+    bodyHitsStreetTree(x, z, BODY_R) ||
+    bodyHitsProp(x, z, BODY_R) ||
+    benchAt(x, z) !== null ||
+    bodyHitsDynamic(x, z, BODY_R) ||
+    (!!parked && bodyHitsParkedVehicle(x, z, parked));
+
+  // 1. Ưu tiên vượt rào/bồn thấp thuộc bản đồ HANOI_WALK (để khớp kiểm duyệt server), miễn chỗ đứng/đáp không vướng đồ client
+  const mapPlan = findCityVault(from, forward);
+  if (mapPlan && !clientBlocked(from.x, from.y) && !clientBlocked(mapPlan.landing.x, mapPlan.landing.y)) {
+    return { ...mapPlan, serverVault: true };
+  }
+
+  // 2. Vượt đồ chỉ có ở client (ghế đá, đồ vỉa hè, quán cóc, ghế hẻm, xe 2 bánh đỗ, thú cưng)
+  let parkedObstacle: VaultObstacle | undefined;
+  if (parked) {
+    const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[parked.code]!;
+    const sin = Math.sin(parked.yaw), cos = Math.cos(parked.yaw);
+    const mid = (front - rear) / 2;
+    parkedObstacle = {
+      height: VEHICLES[parked.code]?.kind === "car" ? 1.65 : 1.05,
+      outline: propOutline({
+        x: parked.x + sin * mid,
+        z: parked.z + cos * mid,
+        yaw: parked.yaw,
+        halfL: half,
+        halfD: (front + rear) / 2,
+      }),
+    };
+  }
+  const plan = findVault(from, forward, (p) => {
+    if (zoneAt(p) !== zone || !mapWalkableAt(p.x, p.y) || bodyHitsStreetTree(p.x, p.y, BODY_R)) return false;
+    const bench = benchAt(p.x, p.y);
+    const hits: VaultObstacle[] = [
+      ...propsAt(p.x, p.y, BODY_R).map(asPropVault),
+      ...(bench ? [asBenchVault(bench, 0.95, 0.49)] : []),
+      ...(parked && parkedObstacle && bodyHitsParkedVehicle(p.x, p.y, parked) ? [parkedObstacle] : []),
+      ...dynamicAt(p.x, p.y, BODY_R).map(asDynamicVault),
+    ];
+    return hits.length > 1 ? false : hits[0];
+  });
+  if (!plan || zoneAt(plan.landing) !== zone || !isPathWalkable(from, plan.landing)) return null;
+  return { ...plan, serverVault: false };
+}
 // Khung lưới A* [x0, x1, z0, z1] mỗi cảnh
 const FARM_GRID: [number, number, number, number] = [
   -LANE_X,

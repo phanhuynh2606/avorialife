@@ -1,6 +1,7 @@
 // Cảnh ngoài phố (task 53 + 23): nền đất, sông Bến Sen, phố tĩnh (cityBuildings), NPC theo lịch giờ VN, người chơi khác,
 // luồng sáng "Về Vườn" ở Cổng Xóm Vườn. Bấm NPC hoặc đứng trong vùng POI bấm E → bridge "openCityPoi" cho HUD mở bảng.
 import { useDispose } from "./hooks/use-dispose";
+import { setDynamicGroup } from "./dynamic-colliders";
 import { useContactShadow } from "./ContactShadows";
 import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
@@ -252,6 +253,14 @@ function CityNpcs({ bridge, rain }: { bridge: GameBridge; rain: boolean }) {
     ...scheduled.filter(({ active }) => active).map(({ npc, poi }) => ({ id: npc.code, x: poi.at.x, z: poi.at.y })),
   ], [scheduled]);
   const bubbles = useStreetNpcDialogue(bridge, rain, speakers);
+  // Đăng ký thân NPC đang có mặt ngoài phố để đi bộ và lái xe không xuyên qua NPC
+  useEffect(() => {
+    setDynamicGroup(
+      "city-npcs",
+      speakers.map(({ x, z }) => ({ kind: "circle" as const, x, z, r: 0.32, height: 1.65 })),
+    );
+    return () => setDynamicGroup("city-npcs", []);
+  }, [speakers]);
   useDispose(labels, (cache) => cache.forEach(disposePlate));
   useEffect(() => {
     const id = setInterval(() => setHour(vnHour()), 60_000);

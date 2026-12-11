@@ -11,7 +11,8 @@ import { benchFront, nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benc
 import { stepRemoteBench, type BenchSpot, type RemoteBench } from "./bench-transition";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { CHARACTERS_CONFIG, GUILD_BADGE, SHIPPER_TIER_STYLES, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, GUILD_BADGE, HANOI_VEHICLE_FOOTPRINTS, SHIPPER_TIER_STYLES, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
+import { setDynamicGroup, type DynamicCollider } from "./dynamic-colliders";
 
 const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors;
 import type { GameBridge, RemotePlayerView } from "./bridge";
@@ -479,12 +480,37 @@ export function RemotePlayers({
     [bridge, maxNear],
   ); // eslint-disable-line react-hooks/exhaustive-deps -- refresh chỉ đọc ref
 
+  useEffect(() => () => setDynamicGroup("remote-players", []), []);
+
   const since = useRef(0);
   useFrame((_, dt) => {
     if ((since.current += dt) >= 1) {
       since.current = 0;
       refresh();
     }
+    // Cập nhật vị trí thực của người chơi khác trong tầm gần để không đi/lái xuyên qua họ
+    const list: DynamicCollider[] = [];
+    for (const r of all.current.values()) {
+      const dx = r.pos.x - playerPos.x, dz = r.pos.z - playerPos.z;
+      if (dx * dx + dz * dz > 625) continue;
+      if (r.riding && r.vehicle && HANOI_VEHICLE_FOOTPRINTS[r.vehicle]) {
+        const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[r.vehicle]!;
+        const yaw = r.vehicleYaw ?? 0;
+        const mid = (front - rear) / 2;
+        list.push({
+          kind: "box",
+          x: r.pos.x + Math.sin(yaw) * mid,
+          z: r.pos.z + Math.cos(yaw) * mid,
+          halfL: half,
+          halfD: (front + rear) / 2,
+          yaw,
+          height: VEHICLES[r.vehicle]?.kind === "car" ? 1.65 : 1.2,
+        });
+      } else {
+        list.push({ kind: "circle", x: r.pos.x, z: r.pos.z, r: 0.3, height: 1.65 });
+      }
+    }
+    setDynamicGroup("remote-players", list);
   });
   return (
     <>

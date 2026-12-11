@@ -94,6 +94,14 @@ export const pondFloor = (x: number, z: number) => {
   return t <= 0 ? 0 : -POND_DEEP * smooth(0, 2.4, t);
 };
 
+// Bụi tre 4 góc vườn: dùng chung cho dựng hình (farm.tsx) và va chạm (player-walk.ts)
+export const BAMBOO_SPOTS: readonly (readonly [number, number])[] = [
+  [-20, -16],
+  [-20.3, 3],
+  [20, -16.3],
+  [20.3, 9],
+];
+
 /** Vị trí đặt công trình theo khu; trang chơi và trang thử dùng chung để khỏi lệch nhau. */
 export const FARM = {
   house: [-10, 0, -12] as [number, number, number],

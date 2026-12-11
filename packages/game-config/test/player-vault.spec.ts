@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createHanoiWalk } from "../src/hanoi-walk";
+import { DRIVING_GROUND } from "../src/driving-exam";
+import { COURT_PLANTERS, HANOI_GATES, courtPoint, createHanoiMapWalk, planHanoiMapStreets } from "../src/hanoi-layout";
+import { HANOI_MAP } from "../src/hanoi-map";
+import { findInteriorVault, interiorWalkable } from "../src/interiors";
 import { PLAYER_HEIGHT } from "../src/player-vault";
 
 const from = { x: -0.8, y: 0 };
@@ -57,5 +61,47 @@ describe("vượt vật cản", () => {
       createHanoiWalk([wall(1)], [], [], { ...bounds, east: 0.9 }),
     ])
       expect(map.vault(from, forward)).toBeNull();
+  });
+
+  it("chặn bụi cây dải phân cách ngoài phố cho người đi bộ (không đi xuyên)", () => {
+    const walk = createHanoiMapWalk(HANOI_MAP);
+    const { medianHedges } = planHanoiMapStreets(HANOI_MAP);
+    expect(medianHedges.length).toBeGreaterThan(0);
+    const center = medianHedges[0]!.reduce(
+      (sum, point) => ({ x: sum.x + point.x / medianHedges[0]!.length, y: sum.y + point.y / medianHedges[0]!.length }),
+      { x: 0, y: 0 },
+    );
+    expect(walk.walkable(center)).toBe(false);
+    // Bồn hoa cổng chào vẫn chặn đi bộ
+    const gate = HANOI_GATES[0]!;
+    expect(walk.walkable(courtPoint(gate, COURT_PLANTERS[0]!.x, COURT_PLANTERS[0]!.z))).toBe(false);
+  });
+
+  it("chặn dây nhung và chậu cọ trong Cung Giải Trí, và cho lộn qua đồ thấp trong nhà", () => {
+    // Dây nhung chắn Sảnh Tỷ Phú và 4 chậu cọ góc phòng phải chặn người đi bộ
+    expect(interiorWalkable("khu_tro_choi", { x: 14.6, y: 10.6 })).toBe(false);
+    expect(interiorWalkable("khu_tro_choi", { x: 2, y: 28.5 })).toBe(false);
+
+    // Lộn qua dây nhung trong Cung Giải Trí
+    const rope = findInteriorVault("khu_tro_choi", { x: 14.6, y: 11.4 }, { x: 0, y: -1 });
+    expect(rope).not.toBeNull();
+    expect(rope!.landing.y).toBeLessThan(10.4);
+    expect(interiorWalkable("khu_tro_choi", rope!.landing)).toBe(true);
+
+    // Không lộn qua chậu cọ cao trong Cung Giải Trí
+    expect(findInteriorVault("khu_tro_choi", { x: 3.1, y: 28.5 }, { x: -1, y: 0 })).toBeNull();
+
+    // Lộn qua sofa trong Showroom, nhưng không lộn qua sân khấu hoặc quầy lễ tân
+    const sofa = findInteriorVault("showroom_oto", { x: 34.3, y: 25.9 }, { x: 0, y: 1 });
+    expect(sofa).not.toBeNull();
+    expect(sofa!.landing.y).toBeGreaterThan(27.5);
+    expect(interiorWalkable("showroom_oto", sofa!.landing)).toBe(true);
+    expect(findInteriorVault("showroom_oto", { x: 8, y: 27.1 }, { x: 0, y: 1 })).toBeNull();
+
+    // Lộn qua sofa trong phòng thú y, nhưng không lộn qua quầy hoặc trường thi
+    const vetSofa = findInteriorVault("thu_y", { x: 16.5, y: 11.4 }, { x: 0, y: 1 });
+    expect(vetSofa).not.toBeNull();
+    expect(interiorWalkable("thu_y", vetSofa!.landing)).toBe(true);
+    expect(findInteriorVault(DRIVING_GROUND.code, { x: 0, y: 0 }, { x: 1, y: 0 })).toBeNull();
   });
 });

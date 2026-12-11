@@ -104,3 +104,31 @@ it("snaps large or cumulative offsets and clears offsets when dismounting", () =
   setCityCorrectionOffset(offset, before, 9.9, 20, false);
   expect(offset.lengthSq()).toBe(0);
 });
+
+it("gửi cờ vault chỉ khi vượt rào server, còn lộn qua đồ client thì gửi vị trí đáp thường không kèm cờ", () => {
+  const bridge = createGameBridge();
+  const events: unknown[] = [];
+  bridge.onEvent((event) => events.push(event));
+  const pos = new Vector3(10, 0, 20);
+  const { sendPosition } = useCityPlayerSync(
+    bridge,
+    true,
+    pos,
+    { current: 0 },
+    { current: 0 },
+    { current: null },
+    vi.fn(),
+  );
+  // Bắt đầu lộn, rồi đáp qua vật cản client ngay sau đó: vẫn vượt qua throttle nhưng không đính vault: true
+  sendPosition(0, false, "start");
+  pos.set(12, 0, 20);
+  sendPosition(0, false, "client-land");
+  pos.set(14, 0, 20);
+  sendPosition(0, false, "land");
+  expect(events).toEqual([
+    expect.objectContaining({ type: "cityMove", x: 10, y: 20 }),
+    expect.objectContaining({ type: "cityMove", x: 12, y: 20 }),
+    expect.objectContaining({ type: "cityMove", x: 14, y: 20, vault: true }),
+  ]);
+  expect((events[1] as { vault?: boolean }).vault).toBeUndefined();
+});

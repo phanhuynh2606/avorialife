@@ -103,9 +103,11 @@ function courtRect(
   z: number,
   width: number,
   depth: number,
+  height?: number,
 ): Polygon {
   return {
     id,
+    ...(height !== undefined ? { height } : {}),
     outline: [
       courtPoint(gate, x - width / 2, z - depth / 2),
       courtPoint(gate, x + width / 2, z - depth / 2),
@@ -236,16 +238,18 @@ export function hanoiFootHeight({ x, y }: Point, surfaceAt = hanoiSurfaceAt) {
 
 export const COURT_OBSTACLES = HANOI_GATES.flatMap((gate, index) =>
   [
-    ...[-2.08, 2.08].map((x) => ({ x, z: GATE_Z, width: 0.54, depth: 0.65 })),
+    ...[-2.08, 2.08].map((x) => ({ x, z: GATE_Z, width: 0.54, depth: 0.65, height: undefined as number | undefined })),
     ...HANOI_STALLS.map(({ x }) => ({
       x,
       z: STALL_Z,
       width: STALL_WIDTH,
       depth: 1.85,
+      height: undefined as number | undefined,
     })),
-    ...COURT_PLANTERS,
-  ].map(({ x, z, width, depth }, i) =>
-    courtRect(gate, -1 - index * 6 - i, x, z, width, depth),
+    // Bồn hoa cổng thấp (~0,72 m) nên ghi chiều cao để phân biệt với cột cổng và quầy có mái
+    ...COURT_PLANTERS.map((planter) => ({ ...planter, height: 0.72 })),
+  ].map(({ x, z, width, depth, height }, i) =>
+    courtRect(gate, -1 - index * 6 - i, x, z, width, depth, height),
   ),
 );
 
@@ -747,8 +751,12 @@ export function createHanoiMapWalk(map: HanoiMap) {
   const { medianCurbs, medianHedges } = planHanoiMapStreets(map);
   const walk = createHanoiWalk([
     ...buildings,
-    ...[...medianCurbs, ...medianHedges].map((ring, index) => ({
+    ...medianCurbs.map((ring, index) => ({
       id: -220000 - index, outline: [...ring, ring[0]!], vehicleOnly: true,
+    })),
+    // Bụi cây dải phân cách chặn cả người đi bộ (thấp 0,45 m nên đoạn hẹp vẫn lộn qua được)
+    ...medianHedges.map((ring, index) => ({
+      id: -220000 - medianCurbs.length - index, outline: [...ring, ring[0]!], height: 0.45,
     })),
     ...(map.lots ?? []).flatMap((lot, i) => stationSolidParts(lot).map(({ x, z, width, depth }, j) =>
       courtRect(lot, -210000 - i * 100 - j, x, z, width, depth))),
