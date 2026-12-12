@@ -68,7 +68,7 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
   return [0, 1, 2].map((k) => Math.max(sum[k]! / Math.max(w[k]!, 1), 0.02)) as [number, number, number];
 }
 const ANIMATIONS_URL = "/models/characters/anims.glb?v=jog-20261210-2";
-const IDLE_FEET_URL = "/models/characters/idle-feet.glb";
+const IDLE_FEET_URL = "/models/characters/idle-feet.glb?v=posture-20261211";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
 const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb";
 const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb(?:\?.*)?$/, "_mask.png");
@@ -234,9 +234,9 @@ function Preset({
       if (cached?.source === a) return cached.clip;
       const c = a.clone();
       if (a.name === "idle" && idleFeet) {
-        for (const ankle of idleFeet.tracks) {
-          const index = c.tracks.findIndex((track) => track.name === ankle.name);
-          if (index >= 0) c.tracks[index] = ankle.clone();
+        for (const correction of idleFeet.tracks) {
+          const index = c.tracks.findIndex((track) => track.name === correction.name);
+          if (index >= 0) c.tracks[index] = correction.clone();
         }
       }
       // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng

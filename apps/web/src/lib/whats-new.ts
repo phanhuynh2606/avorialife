@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "13/12/2026",
     items: [
       "Xe trên phố Hà Nội biết giữ khoảng cách, nhường đường và xoay bánh khi vào cua. Người đi bộ tránh vật cản và sang đường ở vạch kẻ.",
+      "Hai nhân vật nam và nữ đầu tiên đứng nghỉ với lưng thẳng tự nhiên hơn.",
     ],
   },
   {

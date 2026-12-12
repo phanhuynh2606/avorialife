@@ -1,4 +1,4 @@
-﻿"""Bake two idle ankle tracks per avatar in Blender; preserve the shared idle pose and original body GLBs."""
+﻿"""Bake per-avatar idle corrections for grounded ankles and relaxed spine posture."""
 import json
 import math
 from pathlib import Path
@@ -12,6 +12,7 @@ io = runpy.run_path(str(Path(__file__).with_name("build-car-transitions.py")))
 load_glb, write_glb, import_glb = (io[name] for name in ("load_glb", "write_glb", "import_glb"))
 MODELS = io["MODELS"]
 FEET = ("mixamorig:LeftFoot", "mixamorig:RightFoot")
+SPINE = tuple("mixamorig:" + name for name in ("Spine", "Spine1", "Spine2"))
 UP = Vector((0, 1, 0))
 
 
@@ -74,8 +75,8 @@ def bake():
             timeline = times
         assert times == timeline and sampler.get("interpolation", "LINEAR") == "LINEAR"
         tracks[lib["nodes"][t["node"]]["name"]] = [quat(q) for q in values(lib,binary,sampler["output"],4)]
-    out = {"asset":{"version":"2.0"}, "scene":0, "scenes":[{"nodes":[0,1]}],
-           "nodes":[{"name":name} for name in FEET], "animations":[], "bufferViews":[], "accessors":[]}
+    out = {"asset":{"version":"2.0"}, "scene":0, "scenes":[{"nodes":list(range(len(FEET + SPINE)))}],
+           "nodes":[{"name":name} for name in FEET + SPINE], "animations":[], "bufferViews":[], "accessors":[]}
     payload = bytearray()
     def accessor(rows, kind, **bounds):
         start = len(payload)
@@ -117,6 +118,21 @@ def bake():
             print("IDLE SOLE", path.stem, foot, round(max(before),2), "degrees -> level")
             anim["samplers"].append({"input":time,"output":accessor(samples,"VEC4")})
             anim["channels"].append({"sampler":side,"target":{"node":side,"path":"rotation"}})
+        if path.stem in ("male_01", "female_01", "male_01_aodai", "female_01_aodai"):
+            for index, name in enumerate(SPINE, start=len(FEET)):
+                node = next(n for n in nodes if n.get("name") == name)
+                rest = quat(node.get("rotation", (0, 0, 0, 1)))
+                keys = tracks[name]
+                # Offset the resting curve toward this rig's neutral spine.
+                # Apply the same offset across frames to preserve breathing.
+                neutral = keys[0].slerp(rest, 0.7)
+                offset = neutral @ keys[0].inverted()
+                samples = []
+                for key in keys:
+                    q = offset @ key
+                    samples.append((q.x, q.y, q.z, q.w))
+                anim["samplers"].append({"input": time, "output": accessor(samples, "VEC4")})
+                anim["channels"].append({"sampler": index, "target": {"node": index, "path": "rotation"}})
         out["animations"].append(anim)
     assert len(out["animations"]) == 6
     write_glb(MODELS/"characters/idle-feet.glb", out, bytes(payload))
