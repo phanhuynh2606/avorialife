@@ -103,6 +103,7 @@ export function PlayerController({
   spawn,
   spawnYaw = Math.PI,
   vehicle,
+  vehiclePlate,
   fuelM = Infinity,
   autoRide = false,
   kennel = false,
@@ -142,6 +143,7 @@ export function PlayerController({
   spawn?: [number, number];
   spawnYaw?: number;
   /** Xe đang chọn (đã sở hữu); null/undefined = chưa có xe, phím B không làm gì. */
+  vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   /** Số mét còn chạy được; hết thì xe chỉ dắt bộ (vehicleSpeed). */
   fuelM?: number;
@@ -874,13 +876,13 @@ export function PlayerController({
           <PetCompanion owner={body} ownerRunning={running || riding || npcPassenger} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} reaction={petReaction} accessory={walkingPet.accessory} />
         </PetHold>
       )}
-      {bicycleMode && parkedBicycle && !rideTransition && !riding && <ParkedVehicle bridge={bridge} code={activeCode} pose={parkedBicycle} />}
+      {bicycleMode && parkedBicycle && !rideTransition && !riding && <ParkedVehicle plate={vehiclePlate} bridge={bridge} code={activeCode} pose={parkedBicycle} />}
       <group ref={body} name="local-player">
         {riding && windshieldPosition && <object3D ref={windshield} position={windshieldPosition} name="windshield-camera" />}
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
         {(ride.pending || riding || rideTransition) && (
           <group key={activeCode} visible={riding || !!rideTransition}>
-            <LocalRide bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
+            <LocalRide plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
           </group>
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}

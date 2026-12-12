@@ -30,6 +30,7 @@ describe("chọn nhân vật", () => {
     const player = {
       id: "p", level: 10, currentXp: 0n, energy: 100, maxEnergy: 100,
       energyUpdatedAt: new Date(), activeTitle: "ky_thu_pho", pets: [],
+      vehicles: [{ kind: "ebike", fuelM: 200, platePrefix: "29-MĐ1", plateNumber: "00345", registeredAt: new Date(0) }],
       character: { preset: "male_01", colors: { male_01: red, [outfit]: red, missing: red } },
     };
     const prisma = {
@@ -42,7 +43,10 @@ describe("chọn nhân vật", () => {
     config.retention.titles = config.retention.titles.filter((title) => title.code !== player.activeTitle);
     const svc = new CharacterService(prisma as never, testConfigReader(config) as never);
     await expect(svc.getMyProfile("p")).resolves.toMatchObject({
-      player: { activeTitleName: "Kỳ Thủ Phố" },
+      player: {
+        activeTitleName: "Kỳ Thủ Phố",
+        vehicles: [{ kind: "ebike", fuelM: 200, plate: "29-MĐ1 003.45", registeredAt: new Date(0).toISOString() }],
+      },
       character: { colors: red, savedColors: { male_01: red, [outfit]: red } },
     });
   });

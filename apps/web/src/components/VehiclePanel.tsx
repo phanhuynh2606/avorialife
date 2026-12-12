@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CAR_SHOP_GROUPS,
+  PLATE_CAPACITY,
+  plateSeries,
   vehicleCategoryLabel,
   FUEL_CONFIG,
   formatDistance,
@@ -20,6 +22,7 @@ import { api, idempotentApi, ApiError } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { GiWalk, VehIcon } from "./icons";
+import { PlateDetails } from "./PlateDetails";
 import { VehicleRadio } from "./play/VehicleRadio";
 
 export interface VehicleState {
@@ -52,6 +55,7 @@ export function VehicleShop({
   state,
   selectionBlock,
   onChanged,
+  onRegistered,
   onToast,
   shop = "tiem_xe_dap",
   confirmPurchase,
@@ -63,12 +67,30 @@ export function VehicleShop({
   state: VehicleState;
   selectionBlock: string | null;
   onChanged: (next: VehicleState) => void;
+  onRegistered: (vehicle: PlayerVehicleView) => void;
   onToast: (m: string) => void;
 }) {
   const [busy, run] = useBusy(onToast);
+  const [drawing, setDrawing] = useState<string | null>(null);
   const vehicles = Object.entries(VEHICLES).filter(([, v]) => v.soldAt === shop);
   function renderCard([kind, v]: [VehicleCode, VehicleDef]) {
-    const owned = state.vehicles.some((x) => x.kind === kind);
+    const owned = state.vehicles.find((x) => x.kind === kind);
+    const register = () => run(async () => {
+      setDrawing(kind);
+      try {
+        const [next] = await Promise.all([
+          api<VehicleState>("v1/city/vehicles/plate", { method: "POST", body: JSON.stringify({ kind }) }),
+          new Promise((resolve) => setTimeout(resolve, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 3000)),
+        ]);
+        const vehicle = next.vehicles.find((x) => x.kind === kind);
+        if (!vehicle?.plate) throw new Error("Thiếu biển số");
+        onRegistered(vehicle);
+        playSound("ui_reward");
+        onToast("Đã lắp biển " + vehicle.plate);
+      } finally {
+        setDrawing(null);
+      }
+    }, "Chưa bấm được biển số");
     const active = state.active === kind;
     const locked = !owned && level < v.unlockLevel;
     const buy = (currency: "GOLD" | "GEMS") => {
@@ -106,6 +128,13 @@ export function VehicleShop({
           <span><VehIcon.speed /> {Math.round(v.speed * 3.6)} km/h</span>
           <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {v.rangeM ? formatDistance(v.rangeM) : ENERGY_LABEL[v.energy]}</span>
         </div>
+        {owned && plateSeries(v).length > 0 && (
+          owned.plate ? <PlateDetails vehicle={owned} /> :
+          drawing === kind ? <RollingPlate /> :
+          <button type="button" className="vh-btn vh-btn-xu" disabled={busy} onClick={register}>
+            Bấm biển miễn phí · 1 lần
+          </button>
+        )}
         {owned ? (
           <button type="button" className="vh-btn vh-btn-go" disabled={busy || active || !!selectionBlock} onClick={choose}>
             {active ? "Đang đi" : <><VehIcon.key /> Đi xe này</>}
@@ -384,6 +413,7 @@ export function VehicleGauge({
                   <img src={`/images/vehicles/${v.kind}.webp`} alt="" className="vhud-item-img" />
                   <span className="vhud-item-meta">
                     <b>{vDef?.name ?? v.kind}</b>
+                    {v.plate && <small>{v.plate}</small>}
                     <small>
                       {vDef ? `${Math.round(vDef.speed * 3.6)} km/h` : ""}
                       {vDef && vDef.energy !== "none"
@@ -484,6 +514,20 @@ export function VehicleGauge({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function RollingPlate() {
+  const [digits, setDigits] = useState("00000");
+  useEffect(() => {
+    const timer = setInterval(() => setDigits(String(Math.floor(Math.random() * PLATE_CAPACITY)).padStart(5, "0")), 75);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div className="vh-registration" role="status">
+      Đang bấm biển…
+      <b aria-hidden="true">{digits.slice(0, 3)}.{digits.slice(3)}</b>
     </div>
   );
 }

@@ -8,10 +8,11 @@ import { VehicleMesh } from "../vehicles";
 interface ParkedVehicleProps {
   bridge?: GameBridge;
   code: VehicleCode;
+  plate?: string;
   pose: { x: number; z: number; yaw: number };
 }
 
-export function ParkedVehicle({ bridge, code, pose }: ParkedVehicleProps) {
+export function ParkedVehicle({ bridge, code, pose, plate }: ParkedVehicleProps) {
   const player = usePlayerPos();
   useContextInteraction(bridge, () => {
     const distance = Math.hypot(player.x - pose.x, player.z - pose.z);
@@ -31,7 +32,7 @@ export function ParkedVehicle({ bridge, code, pose }: ParkedVehicleProps) {
       position={[pose.x, citySurfaceHeight(pose.x, pose.z) + 0.008, pose.z]}
       rotation-y={pose.yaw}
     >
-      <VehicleMesh kind={code} />
+      <VehicleMesh plate={plate} kind={code} />
     </group>
   );
 }

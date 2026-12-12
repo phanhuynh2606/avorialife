@@ -7,6 +7,7 @@ export interface VehicleStore {
   load(playerId: string): Promise<{
     kind: VehicleCode;
     fuelM: number;
+    plate?: string;
     chargeUntil?: Date | null;
   } | null>;
   burn(playerId: string, kind: VehicleCode, meters: number): Promise<unknown>;
@@ -22,7 +23,7 @@ const fuelEvent = (data: SocketData): VehicleFuelEvent => ({
 
 export function createVehicleRuntime(
   vehicles: VehicleStore | undefined,
-  onLoaded: (socket: GameSocket, dismounted: boolean) => void,
+  onLoaded: (socket: GameSocket, broadcast: boolean) => void,
 ) {
   const fuelWrites = new Map<string, Promise<void>>();
 
@@ -64,12 +65,14 @@ export function createVehicleRuntime(
           data.riding = false;
           data.vehicleYaw = undefined;
         }
+        const plateChanged = data.vehiclePlate !== vehicle?.plate;
+        data.vehiclePlate = vehicle?.plate;
         data.vehicle = vehicle?.kind ?? null;
         data.fuelM = Math.max(0, (vehicle?.fuelM ?? 0) - data.fuelUsed);
         data.chargeUntil = chargeUntil;
         if (announce || changed)
           socket.emit(RealtimeEvents.VEHICLE_FUEL, fuelEvent(data));
-        onLoaded(socket, dismounted);
+        onLoaded(socket, dismounted || (!!data.riding && plateChanged));
       });
     data.vehicleLoading = load;
     try {

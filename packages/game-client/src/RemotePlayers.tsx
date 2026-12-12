@@ -283,7 +283,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
             bicycleTransition={!!transition} keepDoorWristClear={carDoor?.keepWristClear} />}
         </Suspense>
       </group>
-      {showVehicle && <VehicleMesh kind={remoteCode} speedRef={speedRef} doorRef={doorAngle} rain={rain} night={night} />}
+      {showVehicle && <VehicleMesh kind={remoteCode} plate={r.vehiclePlate} speedRef={speedRef} doorRef={doorAngle} rain={rain} night={night} />}
       {showVehicle && shipperOnDuty && !shipperPassenger && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} careerTier={r.shipperCareerTier} />}
       {riding && !transition && shipperPassenger && <ShipperPassenger vehicle={remoteCode} />}
       <primitive object={plate} position={[0, 1.95, 0]} />
@@ -409,13 +409,14 @@ export function RemotePlayers({
               (c.player.guildTag !== undefined && c.player.guildTag !== cur.guildTag) ||
               (c.player.guildBadge !== undefined && c.player.guildBadge !== cur.guildBadge);
             const shipperChanged = c.player.shipperWeeklyRank !== cur.shipperWeeklyRank || c.player.shipperCareerTier !== cur.shipperCareerTier;
-            const next = guildChanged || shipperChanged ? { ...cur } : cur;
+            const plateChanged = c.player.vehiclePlate !== cur.vehiclePlate;
+            const next = guildChanged || shipperChanged || plateChanged ? { ...cur } : cur;
             Object.assign(next, c.player, {
               updatedAt: now,
               motionSpeed: speed > WORLD_CONFIG.walkSpeed * 1.3 ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed,
               vehicleSpeed: c.player.riding ? Math.min(speed, (VEHICLES[c.player.vehicle ?? "bicycle"] ?? VEHICLES.bicycle!).speed) * (reverse ? -1 : 1) : 0,
             });
-            if (guildChanged || shipperChanged) {
+            if (guildChanged || shipperChanged || plateChanged) {
               m.set(next.playerId, next);
               setNearIds(ids => ids.includes(next.playerId) ? [...ids] : ids);
             }

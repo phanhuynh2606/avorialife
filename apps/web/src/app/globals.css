@@ -7656,6 +7656,19 @@ button.tp-chip { border: 0; background: #fff; color: var(--tp-ink); border-radiu
   box-shadow: inset 0 0 0 2px #f6d48a, 0 4px 0 #5c3a1a;
   color: #4a2f14;
 }
+.vh-registration {
+  min-width: 0;
+  padding: 6px;
+  background: #2c2416;
+  border: 1px solid #997341;
+  border-radius: 8px;
+  text-align: center;
+  color: #fff4dc;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.vh-registration summary { cursor: pointer; }
+.vh-registration b { display: block; color: #ffd45a; font: bold 16px/1.4 monospace; }
 .vh-card.is-active { border-color: #3f8a3a; box-shadow: inset 0 0 0 2px #b9e6a6, 0 4px 0 #2d5e29; }
 .vh-pic {
   position: relative;

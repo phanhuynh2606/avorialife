@@ -1251,7 +1251,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       },
       vehicles: {
         load: async (id) =>
-          id === "biker" && boughtBike ? { kind: "motorbike", fuelM } : null,
+          id === "biker" && boughtBike ? { kind: "motorbike", fuelM, plate: "29-H1 003.45" } : null,
         burn: async (_id, _kind, m) => {
           startedBurn();
           await burnGate;
@@ -1301,6 +1301,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     move(c, SPAWN_POINT.x + 3.5, SPAWN_POINT.y, true, 1.4);
     const bikerMove = await movedByBiker;
     expect(bikerMove.riding).toBe(true);
+    expect(bikerMove).toHaveProperty("vehiclePlate", "29-H1 003.45");
     expect(bikerMove.vehicleYaw).toBe(1.4);
     expect(bikerMove).not.toHaveProperty("guildTag");
     expect(bikerMove).not.toHaveProperty("guildBadge");

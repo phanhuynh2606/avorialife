@@ -186,6 +186,7 @@ export interface RemotePlayerView {
   y: number;
   riding?: boolean;
   vehicleYaw?: number;
+  vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   /** Ngoại hình thật (server gửi ở snapshot/spawn); thiếu thì vẽ mẫu theo mã người chơi. */
   look?: CharacterLook;

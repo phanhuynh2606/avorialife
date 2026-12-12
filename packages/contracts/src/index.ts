@@ -95,6 +95,7 @@ export const ApiRoutes = {
     MOLE_START: "mole/start",
     MOLE_FINISH: "mole/finish",
     VEHICLES: "vehicles",
+    VEHICLE_PLATE: "vehicles/plate",
     VEHICLE_BUY: "vehicles/buy",
     VEHICLE_ACTIVE: "vehicles/active",
     VEHICLE_REFUEL: "vehicles/refuel",
@@ -611,6 +612,7 @@ export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   y: number | null;
   riding?: boolean;
   vehicleYaw?: number;
+  vehiclePlate?: string;
   vehicle?: PlayerVehicleView["kind"] | null;
   /** Ngoại hình để người khác vẽ đúng nhân vật; chỉ gửi ở snapshot/spawn (player:moved bỏ qua cho nhẹ gói). */
   look?: RealtimeLook;
@@ -763,6 +765,9 @@ export type DecorPlaceRequest = z.infer<typeof DecorPlaceRequestSchema>;
 export const DecorRemoveRequestSchema = z.object({ id: z.string().uuid() });
 
 // kind = mã mẫu xe (VEHICLES trong game-config); server kiểm mã có thật
+export const VehiclePlateRequestSchema = z.object({ kind: VehicleKindSchema }).strict();
+export type VehiclePlateRequest = z.infer<typeof VehiclePlateRequestSchema>;
+
 export const VehicleBuyRequestSchema = z.object({ kind: VehicleKindSchema, currency: z.enum(["GOLD", "GEMS"]).default("GOLD") });
 export type VehicleBuyRequest = z.infer<typeof VehicleBuyRequestSchema>;
 // null = cất xe, đi bộ
@@ -775,6 +780,8 @@ export const VehicleRefuelRequestSchema = z.object({
 });
 export type VehicleRefuelRequest = z.infer<typeof VehicleRefuelRequestSchema>;
 export interface PlayerVehicleView {
+  plate?: string;
+  registeredAt?: string;
   kind: string;
   fuelM: number;
   /** ISO; còn ở tương lai = đang cắm sạc, chưa đi được. */

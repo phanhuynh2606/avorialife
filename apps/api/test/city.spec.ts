@@ -1,3 +1,4 @@
+import { VehiclePlateRequestSchema } from "@avoria/contracts";
 import { describe, it, expect, vi } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
@@ -78,6 +79,8 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, ti
       }),
     },
     playerVehicle: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
       findUnique: vi.fn(async ({ where }: any) => byKey(where)),
       findUniqueOrThrow: vi.fn(async ({ where }: any) => byKey(where)!),
       create: vi.fn(async ({ data }: any) => vehicles.push(data)),
@@ -245,6 +248,14 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     expect(bike.active).toBe("bicycle");
     const moto = await svc.buy("p_1", "motorbike", "k2");
     expect(moto.remainingGold).toBe(10000);
+    expect(VehiclePlateRequestSchema.safeParse({ kind: "motorbike", playerId: "p_2", plate: "88888" }).success).toBe(false);
+    expect(moto.vehicles.find((v) => v.kind === "motorbike")?.plate).toBeUndefined();
+    await expect(svc.registerPlate("p_1", "bicycle")).rejects.toThrow(/không cần/);
+    await expect(svc.registerPlate("p_1", "ebike")).rejects.toThrow(/chưa sở hữu/);
+    const registered = await svc.registerPlate("p_1", "motorbike");
+    expect(registered.vehicles.find((v) => v.kind === "motorbike")?.plate).toMatch(/^29-H1 \d{3}\.\d{2}$/);
+    expect(await svc.registerPlate("p_1", "motorbike")).toEqual(registered);
+    expect(tx.playerVehicle.update).toHaveBeenCalledTimes(1);
     // Mua xe mới không giành xe đang chọn; xe giao đầy bình
     expect(moto.active).toBe("bicycle");
     expect(moto.vehicles.find((v) => v.kind === "motorbike")?.fuelM).toBe(VEHICLES.motorbike.rangeM);

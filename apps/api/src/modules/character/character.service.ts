@@ -12,6 +12,7 @@ import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import {
+  formatPlate,
   DEFAULT_GAMEPLAY_CONFIG,
   basePresetOf,
   getGameDayStart,
@@ -64,7 +65,7 @@ export class CharacterService {
         wallet: true,
         home: true,
         pets: { where: { role: PET_ROLE.GUARD }, select: { id: true } },
-        vehicles: { select: { kind: true, fuelM: true } },
+        vehicles: { select: { kind: true, fuelM: true, platePrefix: true, plateNumber: true, registeredAt: true } },
         locationCheckpoint: { select: { inCity: true } },
       },
     });
@@ -120,7 +121,9 @@ export class CharacterService {
             ? player.restMinutesToday
             : 0,
         activeVehicle: player.activeVehicle,
-        vehicles: player.vehicles,
+        vehicles: player.vehicles.map(({ kind, fuelM, platePrefix, plateNumber, registeredAt }) => ({
+          kind, fuelM, plate: formatPlate(platePrefix, plateNumber), registeredAt: registeredAt?.toISOString(),
+        })),
         hasDog: player.pets.length > 0,
         inCity: !!player.locationCheckpoint?.inCity,
         unlockedEmotes: player.unlockedEmotes,

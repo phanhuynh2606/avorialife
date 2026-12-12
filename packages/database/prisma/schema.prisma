@@ -1289,11 +1289,15 @@ model PlayerVehicle {
   fuelM         Float    @default(0) @map("fuel_m")
   // Đang cắm sạc: chưa tới giờ thì xe chưa đi được
   chargeUntil   DateTime? @map("charge_until")
+  platePrefix   String?   @map("plate_prefix")
+  plateNumber   String?   @map("plate_number")
+  registeredAt  DateTime? @map("registered_at")
   // Để dành cho custom xe sau này
   customization Json?
   createdAt     DateTime @default(now()) @map("created_at")
 
   @@id([playerId, kind])
+  @@unique([platePrefix, plateNumber])
   @@map("player_vehicles")
 }
 

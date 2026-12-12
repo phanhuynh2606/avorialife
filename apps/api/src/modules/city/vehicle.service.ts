@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import {
   BadRequestException,
   ConflictException,
@@ -7,6 +8,12 @@ import {
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   FUEL_CONFIG,
+  formatPlate,
+  plateSeries,
+  PLATE_CAPACITY,
+  EXCLUSIVE_PLATE_ENDING,
+  EXCLUSIVE_PLATE_NUMBERS,
+  isExclusivePlate,
   FUEL_STATIONS,
   getGameDayKey,
   chargeSeconds,
@@ -50,6 +57,8 @@ export class VehicleService {
       vehicles: p.vehicles.map(
         (v): PlayerVehicleView => ({
           kind: v.kind,
+          plate: formatPlate(v.platePrefix, v.plateNumber),
+          registeredAt: v.registeredAt?.toISOString(),
           fuelM: v.fuelM,
           chargeUntil: v.chargeUntil?.toISOString() ?? null,
         }),
@@ -113,6 +122,37 @@ export class VehicleService {
     );
     await this.notify(playerId);
     return result;
+  }
+
+  public async registerPlate(playerId: string, kind: VehicleCode) {
+    const fleet = await this.table();
+    const def = Object.hasOwn(fleet, kind) ? fleet[kind] : undefined;
+    if (!def) throw new NotFoundException("Không có mẫu xe này");
+    const series = plateSeries(def);
+    if (!series.length) throw new BadRequestException("Xe đạp không cần biển số");
+    await assertNearPoi(this.redis, playerId, def.soldAt);
+    // A competing transaction can claim the same plate, even across series.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const state = await this.prisma.$transaction(async (tx) => {
+          await lockPlayerRow(tx, playerId);
+          const where = { playerId_kind: { playerId, kind } };
+          const owned = await tx.playerVehicle.findUnique({ where });
+          if (!owned) throw new NotFoundException("Bạn chưa sở hữu xe này");
+          if (!owned.plateNumber) {
+            const plate = await drawPlate(tx, series);
+            await tx.playerVehicle.update({ where, data: { ...plate, registeredAt: new Date() } });
+          }
+          return this.list(playerId, tx);
+        });
+        await this.notify(playerId);
+        return state;
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"))
+          throw error;
+      }
+    }
+    throw new ConflictException("Biển vừa được cấp cho xe khác. Vui lòng bấm lại.");
   }
 
   private async selectionBlock(tx: Tx, playerId: string, nextVehicle?: VehicleCode | null) {
@@ -315,4 +355,42 @@ export class VehicleService {
     await this.notify(playerId);
     return result;
   }
+}
+
+async function drawPlate(tx: Tx, series: readonly string[]) {
+  // Prefixes are issued in ascending order. The composite index already tracks the latest one.
+  const latest = await tx.playerVehicle.findFirst({
+    where: { platePrefix: { in: [...series] } },
+    orderBy: { platePrefix: "desc" },
+    select: { platePrefix: true },
+  });
+  const start = latest?.platePrefix ? series.indexOf(latest.platePrefix) : 0;
+  for (const platePrefix of series.slice(start)) {
+    const candidates = Array.from({ length: 64 }, () => String(randomInt(PLATE_CAPACITY)).padStart(5, "0"));
+    const exclusive = candidates.filter(isExclusivePlate);
+    const taken = await tx.playerVehicle.findMany({
+      where: {
+        OR: [
+          { platePrefix, plateNumber: { in: candidates } },
+          ...(exclusive.length ? [{ plateNumber: { in: exclusive } }] : []),
+        ],
+      },
+      select: { plateNumber: true },
+    });
+    const used = new Set(taken.map((row) => row.plateNumber));
+    const free = candidates.find((n) => !used.has(n));
+    if (free) return { platePrefix, plateNumber: free };
+
+    // EXCEPT avoids repeated probes for the last few numbers in an almost-full series.
+    const [slot] = await tx.$queryRaw<{ n: string }[]>`
+      SELECT n FROM (
+        SELECT lpad(i::text, 5, '0') AS n FROM generate_series(0, ${PLATE_CAPACITY}::int - 1) i
+        EXCEPT
+        SELECT plate_number FROM player_vehicles
+        WHERE plate_prefix = ${platePrefix} OR plate_number ~ ${EXCLUSIVE_PLATE_ENDING.source}
+          OR plate_number IN (${Prisma.join(EXCLUSIVE_PLATE_NUMBERS)})
+      ) pool ORDER BY random() LIMIT 1`;
+    if (slot) return { platePrefix, plateNumber: slot.n };
+  }
+  throw new ConflictException("Đã hết biển số cho loại xe này");
 }

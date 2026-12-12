@@ -34,6 +34,7 @@ export interface SocketData {
   /** Đang trong phòng nào; door = chỗ cửa ngoài phố (presence/checkpoint dùng chỗ này). */
   interior?: InteriorSocketData["interior"];
   cell?: string;
+  vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   fuelM: number;
   // Epoch ms; tới giờ này xe mới sạc xong (0 = không sạc)

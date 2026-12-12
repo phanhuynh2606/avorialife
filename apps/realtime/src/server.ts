@@ -322,6 +322,7 @@ export function createRealtimeServer(
       ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
     ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
     vehicle: d.riding ? (d.vehicle ?? null) : null,
+    vehiclePlate: d.riding ? d.vehiclePlate : undefined,
     ...(metadata ? { guildTag: d.guildTag, guildBadge: d.guildBadge } : {}),
     ...(metadata && d.look ? { look: d.look } : {}),
     ...(metadata && d.marriage ? d.marriage : {}),
@@ -348,11 +349,11 @@ export function createRealtimeServer(
     return true;
   };
 
-  const { flushFuel, loadVehicle, drainFuel } = createVehicleRuntime(opts.vehicles, (socket, dismounted) => {
+  const { flushFuel, loadVehicle, drainFuel } = createVehicleRuntime(opts.vehicles, (socket, broadcast) => {
     const d = socket.data;
     if (!d.zoneId || !d.pos) return;
     writePresence(d);
-    if (dismounted) {
+    if (broadcast) {
       socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
         ...stateOf(d, false),
         timestamp: Date.now(),

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.13",
     date: "13/12/2026",
     items: [
+      "Đến nơi bán xe để bấm biển miễn phí một lần cho xe mới hoặc xe đã có (trừ xe đạp). Xe chưa đăng ký mang biển tạm. Mở Lán Xe để xem ý nghĩa biển số, kể cả số kép và số gánh.",
       "Xe trên phố Hà Nội biết giữ khoảng cách, nhường đường và xoay bánh khi vào cua. Người đi bộ tránh vật cản và sang đường ở vạch kẻ.",
       "Hai nhân vật nam và nữ đầu tiên đứng nghỉ với lưng thẳng tự nhiên hơn.",
     ],

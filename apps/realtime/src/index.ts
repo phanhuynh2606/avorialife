@@ -6,7 +6,7 @@ import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest, recoverExpiredNpcRides } from "@avoria/database";
 import { petLooks } from "@avoria/domain";
-import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
+import { formatPlate, CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
 import { ANALYTICS_EVENT, MINIGAME_PLAYED_TIMED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, PET_REACTION_EVENT, PetReactionSchema, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
@@ -206,7 +206,7 @@ const rt = createRealtimeServer(server, {
       });
       const v = p?.vehicles.find((x) => x.kind === p.activeVehicle);
       return v
-        ? { kind: v.kind, fuelM: v.fuelM, chargeUntil: v.chargeUntil }
+        ? { kind: v.kind, fuelM: v.fuelM, chargeUntil: v.chargeUntil, plate: formatPlate(v.platePrefix, v.plateNumber) }
         : null;
     },
     burn: (playerId, kind, meters) =>

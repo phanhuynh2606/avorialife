@@ -2,6 +2,7 @@ import { CROPS_CONFIG, type CropConfig } from "./crops";
 import { WEATHER_CONFIG } from "./weather";
 import { VEHICLES } from "./world";
 import { MARRIAGE_CONFIG } from "./marriage";
+export * from "./vehicle-plates";
 export { PARK_POI_CODE } from "./world";
 import { PETS_CONFIG } from "./pets";
 import { CHARACTERS_CONFIG } from "./characters";

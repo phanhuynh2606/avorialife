@@ -15,6 +15,8 @@ import {
   TicketRedeemRequestSchema,
   VehicleActiveRequest,
   VehicleActiveRequestSchema,
+  VehiclePlateRequest,
+  VehiclePlateRequestSchema,
   VehicleBuyRequest,
   VehicleBuyRequestSchema,
   VehicleRefuelRequest,
@@ -142,6 +144,14 @@ export class CityController {
       requireIdempotencyKey(idempotencyKey),
       body.currency,
     );
+  }
+
+  @Post(ApiRoutes.CITY.VEHICLE_PLATE)
+  public registerPlate(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(VehiclePlateRequestSchema)) body: VehiclePlateRequest,
+  ) {
+    return this.vehicles.registerPlate(user.playerId, body.kind);
   }
 
   @Post(ApiRoutes.CITY.VEHICLE_ACTIVE)

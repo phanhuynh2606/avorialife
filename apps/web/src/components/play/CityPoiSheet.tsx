@@ -134,6 +134,10 @@ export function CityPoiSheet({ poi, level, side, vehicleState, vehicleSelectionB
       )}
       {has(POI_SERVICE.VEHICLE_SHOP) && level !== undefined && (
         <VehicleShop
+          onRegistered={({ kind, plate, registeredAt }) => onVehicleState((prev) => ({
+            ...prev,
+            vehicles: prev.vehicles.map((v) => v.kind === kind ? { ...v, plate, registeredAt } : v),
+          }))}
           selectionBlock={vehicleSelectionBlock}
           confirmPurchase={purchase.request}
           shop={poi}

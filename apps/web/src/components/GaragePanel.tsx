@@ -2,9 +2,11 @@
 
 // Bảng Lán Xe tại Nông trại: xem toàn bộ xe đã sở hữu, chọn xe đậu dưới lán và lái ra phố (không sạc miễn phí ở vườn).
 import { useState } from "react";
-import { FUEL_CONFIG, formatDistance, VEHICLES, type VehicleCode, vehicleCategoryLabel } from "@avoria/game-config";
+import type { PlayerVehicleView } from "@avoria/contracts";
+import { plateSeries, FUEL_CONFIG, formatDistance, VEHICLES, type VehicleCode, vehicleCategoryLabel } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { useChargeLeft } from "../hooks/use-charge-left";
+import { PlateDetails } from "./PlateDetails";
 import { GamePanel } from "./ui";
 import { GiCar, VehIcon } from "./icons";
 import type { VehicleState } from "./VehiclePanel";
@@ -12,20 +14,17 @@ import type { VehicleState } from "./VehiclePanel";
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function GarageCard({
-  kind,
-  fuelM,
-  chargeUntil,
+  vehicle,
   active,
   busy,
   onSelect,
 }: {
-  kind: VehicleCode;
-  fuelM: number;
-  chargeUntil: string | null;
+  vehicle: PlayerVehicleView;
   active: boolean;
   busy: boolean;
   onSelect: () => void;
 }) {
+  const { kind, fuelM, chargeUntil } = vehicle;
   const def = VEHICLES[kind];
   const charging = useChargeLeft(chargeUntil);
   if (!def) return null;
@@ -49,6 +48,9 @@ function GarageCard({
               : <>{def.energy === "electric" ? <VehIcon.battery /> : <VehIcon.fuel />} {formatDistance(fuelM)} / {formatDistance(def.rangeM)}</>}
         </span>
       </div>
+      {vehicle.plate ? <PlateDetails vehicle={vehicle} /> : plateSeries(def).length > 0 && (
+        <small>Đến nơi bán xe để bấm biển miễn phí.</small>
+      )}
       {low && charging <= 0 && <small style={{ color: "#c8342b", fontWeight: 700 }}>Sắp cạn — nạp tại phố</small>}
       <button type="button" className="vh-btn vh-btn-go" disabled={busy || active} onClick={onSelect}>
         {active ? "Đang đậu ở lán" : "Đem ra đậu"}
@@ -133,9 +135,7 @@ export function GaragePanel({
               {state.vehicles.map((v) => (
                 <GarageCard
                   key={v.kind}
-                  kind={v.kind}
-                  fuelM={v.fuelM}
-                  chargeUntil={v.chargeUntil ?? null}
+                  vehicle={v}
                   active={state.active === v.kind}
                   busy={busy || !!selectionBlock}
                   onSelect={() => void select(v.kind)}

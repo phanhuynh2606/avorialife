@@ -5,6 +5,7 @@ import * as THREE from "three/webgpu";
 import { VEHICLES, type VehicleCode, type VehicleKind } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
+import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
 import { VehicleLights, type VehicleLampPositions } from "./VehicleLights";
 
 /** Chỗ đặt nhân vật (động tác ngồi "driving", hông cao ~0,92 m): y nâng/hạ, z dời ra sau lên yên. */
@@ -28,6 +29,8 @@ const MODELS: Record<
   {
     url: string;
     wheelRadius: number;
+    /** Measured on the bumper centre strip after grounding the GLB. */
+    plateMount?: PlateMount;
     /** Tâm đèn đo trên GLB sau khi lấy đáy bánh làm y=0, +Z hướng về đầu xe. */
     lamps: VehicleLampPositions;
     logo?: { pos: [number, number, number]; tilt: number; size: number };
@@ -51,7 +54,7 @@ const MODELS: Record<
 > = {
   motorbike: {
     lamps: { front: [0, 0.968, 0.531], rear: [0, 0.643, -0.936] },
-    url: "/models/vehicles/moto_classic.glb",
+    url: "/models/vehicles/moto_classic.glb", plateMount: [[0, 0.54, -0.934]],
     wheelRadius: 0.29,
     logo: { pos: [0, 0.78, 0.512], tilt: -0.45, size: 0.05 },
     // cổ lái nghiêng 24° về sau (đo từ phuộc trên mô hình, scripts/vehicle-split-wheels + tách cụm lái)
@@ -59,25 +62,25 @@ const MODELS: Record<
   },
   // Sketchfab CC-BY-4.0 (ghi công trong Cài đặt), sửa cỡ 0.84x + tay lái + bàn đạp + cổ phốt bằng Blender 5.3
   bicycle: { url: "/models/vehicles/bicycle.glb", wheelRadius: 0.2856, steerAxis: [0, 0.9608, -0.2773], lamps: { front: [0, 0.789, 0.224], rear: [0, 0.51, -0.658] } },
-  ebike: { url: "/models/vehicles/ebike.glb", wheelRadius: 0.271, steerAxis: [0, 0.976, -0.217], lamps: { front: [0, 0.758, 0.53], rear: [0, 0.588, -0.74] } },
+  ebike: { url: "/models/vehicles/ebike.glb", plateMount: [[0, 0.48, -0.893]], wheelRadius: 0.271, steerAxis: [0, 0.976, -0.217], lamps: { front: [0, 0.758, 0.53], rear: [0, 0.588, -0.74] } },
   // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z); chưa đánh lái bánh trước
   // bánh tách thành node wheel_* bằng Blender (tâm trục, quay quanh X); wheelRadius đo từ file
-  scooter_ev: { url: "/models/vehicles/scooter_ev.glb", wheelRadius: 0.268, steerAxis: [0, 0.915, -0.403], lamps: { front: [0, 0.891, 0.582], rear: [0, 0.66, -0.826] } },
-  supercar_ev: { url: "/models/vehicles/supercar_ev.glb", wheelRadius: 0.35, driverDoor: { stand: [1.37, -0.71], seatShift: [0, -0.032, -0.2] }, windshield: [0.391, 1.020, 0.715], lamps: { front: [0.556, 0.753, 1.51], rear: [0.556, 0.802, -2.23] } },
-  adventure: { url: "/models/vehicles/adventure.glb", wheelRadius: 0.32, lamps: { front: [0, 0.916, 0.733], rear: [0, 0.905, -0.922] } },
+  scooter_ev: { url: "/models/vehicles/scooter_ev.glb", plateMount: [[0, 0.54, -0.896]], wheelRadius: 0.268, steerAxis: [0, 0.915, -0.403], lamps: { front: [0, 0.891, 0.582], rear: [0, 0.66, -0.826] } },
+  supercar_ev: { url: "/models/vehicles/supercar_ev.glb", plateMount: [[0, 0.509, -2.35], [0, 0.47, 2.377]], wheelRadius: 0.35, driverDoor: { stand: [1.37, -0.71], seatShift: [0, -0.032, -0.2] }, windshield: [0.391, 1.020, 0.715], lamps: { front: [0.556, 0.753, 1.51], rear: [0.556, 0.802, -2.23] } },
+  adventure: { url: "/models/vehicles/adventure.glb", plateMount: [[0, 0.676, -1.06], undefined, 0.48], wheelRadius: 0.32, lamps: { front: [0, 0.916, 0.733], rear: [0, 0.905, -0.922] } },
   // cửa lái tách bằng scripts/split-hatchback-driver-door.py, clip dựng theo xe này (scripts/build-car-transitions.py)
-  car: { url: "/models/vehicles/car_hatchback.glb", wheelRadius: 0.31, driverDoor: { stand: CAR_CLIP_STAND }, windshield: [0.359, 1.330, 0.289], lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] } },
-  jeep: { url: "/models/vehicles/jeep.glb", wheelRadius: 0.46, driverDoor: { stand: [1.41, -0.61], seatShift: [0, 0.176, -0.024] }, windshield: [0.393, 1.598, 0.786], lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] } },
-  muscle: { url: "/models/vehicles/muscle.glb", wheelRadius: 0.33, driverDoor: { stand: [1.34, -0.6], seatShift: [0, 0.013, -0.163] }, windshield: [0.362, 1.115, 0.389], lamps: { front: [0.56, 0.513, 2.436], rear: [0.545, 0.559, -2.442] } },
-  sedan_ev: { url: "/models/vehicles/sedan_ev.glb", wheelRadius: 0.35, driverDoor: { stand: [1.41, -0.28], seatShift: [0, 0.026, 0.185] }, windshield: [0.396, 1.174, 0.744], lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] } },
-  fullsize_suv: { url: "/models/vehicles/fullsize-suv.glb", wheelRadius: 0.376, driverDoor: { stand: [1.39, -0.3], seatShift: [0, 0.085, 0.185] }, windshield: [0.372, 1.421, 0.838], lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] } },
-  suv: { url: "/models/vehicles/suv.glb", wheelRadius: 0.41, driverDoor: { stand: [1.36, -0.32], seatShift: [0, 0.111, 0.212] }, windshield: [0.372, 1.609, 0.844], lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] } },
-  sport: { url: "/models/vehicles/sport.glb", wheelRadius: 0.34, driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] }, windshield: [0.358, 0.959, 0.954], lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] } },
-  supercar: { url: "/models/vehicles/supercar.glb", wheelRadius: 0.31, driverDoor: { stand: [1.38, -0.66], seatShift: [0, -0.026, -0.155] }, windshield: [0.359, 0.903, 0.946], lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] } },
-  coupe: { url: "/models/vehicles/coupe.glb", wheelRadius: 0.32, driverDoor: { stand: [1.32, -0.92], seatShift: [0, 0.013, -0.535] }, windshield: [0.343, 1.044, 0.231], lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] } },
+  car: { url: "/models/vehicles/car_hatchback.glb", plateMount: [[0, 0.356, -2.006], [0, 0.366, 2.012]], wheelRadius: 0.31, driverDoor: { stand: CAR_CLIP_STAND }, windshield: [0.359, 1.330, 0.289], lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] } },
+  jeep: { url: "/models/vehicles/jeep.glb", plateMount: [[-0.663, 0.671, -1.723], [0, 0.644, 2.328]], wheelRadius: 0.46, driverDoor: { stand: [1.41, -0.61], seatShift: [0, 0.176, -0.024] }, windshield: [0.393, 1.598, 0.786], lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] } },
+  muscle: { url: "/models/vehicles/muscle.glb", plateMount: [[0, 0.383, -2.432], [0, 0.356, 2.438]], wheelRadius: 0.33, driverDoor: { stand: [1.34, -0.6], seatShift: [0, 0.013, -0.163] }, windshield: [0.362, 1.115, 0.389], lamps: { front: [0.56, 0.513, 2.436], rear: [0.545, 0.559, -2.442] } },
+  sedan_ev: { url: "/models/vehicles/sedan_ev.glb", plateMount: [[0, 0.768, -2.47], [0, 0.466, 2.49]], wheelRadius: 0.35, driverDoor: { stand: [1.41, -0.28], seatShift: [0, 0.026, 0.185] }, windshield: [0.396, 1.174, 0.744], lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] } },
+  fullsize_suv: { url: "/models/vehicles/fullsize-suv.glb", plateMount: [[0, 0.85, -2.245], [0, 0.51, 2.316]], wheelRadius: 0.376, driverDoor: { stand: [1.39, -0.3], seatShift: [0, 0.085, 0.185] }, windshield: [0.372, 1.421, 0.838], lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] } },
+  suv: { url: "/models/vehicles/suv.glb", plateMount: [[0, 0.568, -2.012], [0, 0.733, 2.358]], wheelRadius: 0.41, driverDoor: { stand: [1.36, -0.32], seatShift: [0, 0.111, 0.212] }, windshield: [0.372, 1.609, 0.844], lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] } },
+  sport: { url: "/models/vehicles/sport.glb", plateMount: [[0, 0.536, -1.954], [0, 0.47, 2.317]], wheelRadius: 0.34, driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] }, windshield: [0.358, 0.959, 0.954], lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] } },
+  supercar: { url: "/models/vehicles/supercar.glb", plateMount: [[0, 0.561, -2.234], [0, 0.47, 2.205]], wheelRadius: 0.31, driverDoor: { stand: [1.38, -0.66], seatShift: [0, -0.026, -0.155] }, windshield: [0.359, 0.903, 0.946], lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] } },
+  coupe: { url: "/models/vehicles/coupe.glb", plateMount: [[0, 0.793, -2.27], [0, 0.328, 2.313]], wheelRadius: 0.32, driverDoor: { stand: [1.32, -0.92], seatShift: [0, 0.013, -0.535] }, windshield: [0.343, 1.044, 0.231], lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] } },
   classic: {
     lamps: { front: [0.318, 0.657, 1.839], rear: [0.285, 0.47, -1.884] },
-    url: "/models/vehicles/classic.glb",
+    url: "/models/vehicles/classic.glb", plateMount: [[0, 0.52, -1.954], [0, 0.373, 1.918]],
     wheelRadius: 0.35,
     // The shared clip ends with hips at y=0.67 m. Match the classic driving pose at y=0.70 m.
     driverDoor: {
@@ -211,6 +214,7 @@ function displayShadow(wheels: THREE.Object3D[]) {
 
 function GlbVehicle({
   kind,
+  plate,
   speedRef,
   steerRef,
   doorRef,
@@ -222,6 +226,7 @@ function GlbVehicle({
   onReadyChange,
 }: {
   kind: VehicleCode;
+  plate?: string;
   speedRef: React.MutableRefObject<number>;
   steerRef?: React.MutableRefObject<number>;
   doorRef?: React.MutableRefObject<number>;
@@ -324,6 +329,7 @@ function GlbVehicle({
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
         <primitive object={root} />
+        {def.plateMount && <VehiclePlate plate={plate} mount={def.plateMount} />}
         {bulky && <mesh position={[0, roofY + BULKY_BOX[1] / 2, -0.2]} castShadow>
           <boxGeometry args={BULKY_BOX} />
           <meshStandardMaterial color="#b4834d" roughness={0.9} />
@@ -348,6 +354,7 @@ function GlbVehicle({
 
 export const VehicleMesh = memo(function VehicleMesh({
   kind,
+  plate,
   speed = 0,
   speedRef: liveSpeed,
   steerRef,
@@ -366,6 +373,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   hideBodyRef?: React.RefObject<boolean>;
   /** Mã mẫu xe (VEHICLES). */
   kind: VehicleCode;
+  plate?: string;
   speed?: number;
   /** -1..1 (dương = rẽ trái), tay lái/bánh trước xoay theo */
   steerRef?: React.MutableRefObject<number>;
@@ -385,7 +393,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   if (!Object.hasOwn(MODELS, kind)) return null;
   const model = (
     <Suspense fallback={null}>
-      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} doorRef={doorRef} hideBodyRef={hideBodyRef} showroom={showroom} night={night} rain={rain} bulky={bulky} onReadyChange={onReadyChange} />
+      <GlbVehicle plate={plate} kind={kind} speedRef={speedRef} steerRef={steerRef} doorRef={doorRef} hideBodyRef={hideBodyRef} showroom={showroom} night={night} rain={rain} bulky={bulky} onReadyChange={onReadyChange} />
     </Suspense>
   );
   return onLoadError ? (

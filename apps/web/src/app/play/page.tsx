@@ -804,6 +804,7 @@ export default function PlayPage() {
           interiorRoom={interiorRoom}
           citySpawn={citySpawn}
           // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
+          vehiclePlate={activeVehicle?.plate}
           vehicle={activeCharging > 0 ? null : vehicleState.active}
           hasCar={vehicleState.vehicles.some((v) => VEHICLES[v.kind]?.kind === "car")}
           fuelM={activeVehicle?.fuelM}
