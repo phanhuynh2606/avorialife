@@ -301,6 +301,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Sàn câu Hồ Gươm | `hanoi-lake-boardwalk.ts` dùng bờ ngoài của hồ để xác định sàn vòng, lan can, lối phía Bến Sen, đoạn lát đá ở đầu Cầu Thê Húc và đường đi trên vòng. `hanoi-layout.ts` nối hai cầu nhánh vào sàn và dùng đường này trong lớp tìm đường chung. `lake.ts` ghép hình sàn và lan can vào mesh bờ hồ. |
 | Ghế đá Hà Nội | `street-props.ts` dựng mẫu ghế chung. `hanoi-benches.ts` chọn vị trí khô ráo và chừa khoảng cách tới cây, nhà, trụ đèn và đồ trên vỉa hè. |
 | Nhân vật/động tác | skill `avoria-avatar-pipeline` |
+| Giao thông nền Hà Nội | `game-config/src/hanoi-ambient-paths.ts` tạo làn, vỉa hè và lối qua đường theo vạch sơn. Trong `game-client/src/hanoi/`, `ambient-traffic.ts` xử lý di chuyển và nhường đường, `ambient-wheels.ts` gắn trục bánh và tạo chuyển động bằng TSL cho `HanoiAmbient.tsx` và `NpcRideDrivers.tsx`. |
 | NPC dịch vụ ngoài phố | `game-client/src/city.tsx` giữ model và nameplate đã tải trong suốt vòng đời cảnh phố. NPC hiện khi vào trong 60 m và ẩn khi cách từ 72 m. |
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Giám sát job worker | `apps/admin/src/app/monitoring/page.tsx` đọc Admin API `ops/queues`. Allowlist dùng chung với worker nằm trong `packages/contracts/src/ops.ts`. |

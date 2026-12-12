@@ -645,7 +645,7 @@ function appendArrow(out: Point[][], c: Point, ux: number, uy: number) {
   ]);
 }
 
-export function planRoadMarkings(roads: HanoiMap["roads"]) {
+export function planRoadMarkings(roads: HanoiMap["roads"], onCrossing?: (a: Point, b: Point) => void) {
   const { spans, junctions } = markingNetwork(roads);
   const crossings = new Map(junctions.map((node) => [node, {
     p: node.p,
@@ -726,6 +726,10 @@ export function planRoadMarkings(roads: HanoiMap["roads"]) {
       const c = { x: j.p.x + ux * reach, y: j.p.y + uy * reach };
       const step = ROAD_MARKING.zebraStripe + ROAD_MARKING.zebraGap;
       const n = Math.floor((width - 0.6) / step);
+      if (n > 0 && onCrossing) {
+        const curb = width / 2 + 0.9;
+        onCrossing(roadOffset(c, ux, uy, -curb), roadOffset(c, ux, uy, curb));
+      }
       for (let k = 0; k < n; k++) {
         const off = (k - (n - 1) / 2) * step;
         zebras.push(markingQuad(roadOffset(c, ux, uy, off), ux, uy, ROAD_MARKING.zebraLength / 2, ROAD_MARKING.zebraStripe / 2));

@@ -14,7 +14,12 @@ const audit = vi.hoisted(() => ({
   cleanup: [] as (() => void)[],
 }));
 vi.mock("react", () => ({
-  useMemo: (create: () => unknown) => create(),
+  // React StrictMode invokes the memo factory twice and keeps the first result.
+  useMemo: (create: () => unknown) => {
+    const value = create();
+    create();
+    return value;
+  },
   useState: (initial: unknown) => [initial, vi.fn()],
   useEffect: () => {},
 }));

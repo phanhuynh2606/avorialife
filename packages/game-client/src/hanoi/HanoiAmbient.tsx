@@ -4,8 +4,9 @@ import * as THREE from "three/webgpu";
 import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import {
   HANOI_SURFACE,
+  HANOI_WALK,
   type HanoiAmbientPaths,
-  type HanoiAmbientTrack,
+  hanoiFootHeight,
 } from "@avoria/game-config";
 import { setDynamicGroup, type DynamicCollider } from "../dynamic-colliders";
 import { useDispose } from "../hooks/use-dispose";
@@ -14,6 +15,10 @@ import { usePlayerPos } from "../hooks/use-player-pos";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
 import { AMBIENT_COLORS, type AmbientKind } from "./ambient-models";
+import { spawnRoadUser, stepRoadUser, type RoadUser } from "./ambient-traffic";
+import { bodyHitsProp } from "./prop-colliders";
+import { bodyHitsStreetTree } from "./street-tree-trunks";
+import { hitsBench } from "./hanoi-benches";
 
 const TIERS = {
   Trung: { radius: 245, car: 7, motorbike: 12, walker: 18 },
@@ -25,51 +30,13 @@ const VEHICLE_URLS = [
 ];
 const WHITE = new THREE.Color("white");
 type Tier = keyof typeof TIERS;
-type Step = Pick<HanoiAmbientTrack, "a" | "b" | "length" | "yaw">;
-interface Actor {
-  track: HanoiAmbientTrack;
-  leg: Step;
-  offset: number;
-  direction: 1 | -1;
-  yaw: number;
-  traveled: number;
+interface Actor extends RoadUser {
   color: THREE.Color;
   variant: number;
 }
-const SPEED = { car: 9, motorbike: 10, walker: 1.35 };
 const KINDS = ["car", "motorbike", "walker"] as const;
 const SPAWN_DISTANCE = 32;
 const SPAWN_INTERVAL = 0.25;
-const TAU = Math.PI * 2;
-
-function advance(actor: Actor, paths: HanoiAmbientTrack[], distance: number) {
-  actor.traveled += distance;
-  while (distance > 0) {
-    const left =
-      actor.direction > 0 ? actor.leg.length - actor.offset : actor.offset;
-    if (distance < left) {
-      actor.offset += distance * actor.direction;
-      return;
-    }
-    distance -= left;
-    if (actor.leg !== actor.track) {
-      actor.leg = actor.track;
-      actor.offset = 0;
-    } else if (actor.direction > 0 && actor.track.links.length) {
-      const link =
-        actor.track.links[
-          Math.floor(Math.random() * actor.track.links.length)
-        ]!;
-      actor.track = paths[link.to]!;
-      actor.leg = link.turn ?? actor.track;
-      actor.offset = 0;
-    } else {
-      // Người đi bộ quay lại khi vỉa hè ngắt ở ngã tư.
-      actor.offset = actor.direction > 0 ? actor.leg.length : 0;
-      actor.direction = actor.direction > 0 ? -1 : 1;
-    }
-  }
-}
 
 function createBatch(
   kind: AmbientKind,
@@ -89,7 +56,7 @@ function createBatch(
         path.length >= (walking ? 3 : 6) && (walking || path.links.length > 0),
     ),
     actors: [] as Actor[],
-    speed: SPEED[kind],
+
     height: walking ? HANOI_SURFACE.sidewalk : HANOI_SURFACE.road,
   };
 }
@@ -102,30 +69,28 @@ interface HanoiAmbientProps {
 export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
   const player = usePlayerPos();
   const models = useAmbientVehicleModels(VEHICLE_URLS);
-  const batches = useMemo(
-    () =>
-      KINDS.map((kind) =>
-        createBatch(
-          kind,
-          tier,
-          paths,
-          kind === "car"
-            ? models.slice(0, AMBIENT_VEHICLE_MODELS.car.length)
-            : kind === "motorbike"
-              ? models.slice(AMBIENT_VEHICLE_MODELS.car.length)
-              : [],
-        ),
+  // Adding a mesh to a second Group removes it from its original parent.
+  // Build both in one memo so StrictMode cannot steal the first group's meshes.
+  const { batches, group } = useMemo(() => {
+    const batches = KINDS.map((kind) =>
+      createBatch(
+        kind,
+        tier,
+        paths,
+        kind === "car"
+          ? models.slice(0, AMBIENT_VEHICLE_MODELS.car.length)
+          : kind === "motorbike"
+            ? models.slice(AMBIENT_VEHICLE_MODELS.car.length)
+            : [],
       ),
-    [tier, paths, models],
-  );
-  const group = useMemo(() => {
+    );
     const root = new THREE.Group();
     root.name = "hanoi-ambient";
     root.add(
       ...batches.flatMap(({ variants }) => variants.map(({ mesh }) => mesh)),
     );
-    return root;
-  }, [batches]);
+    return { batches, group: root };
+  }, [tier, paths, models]);
   const ready = usePrecompiled(group);
   const world = useMemo(
     () => ({
@@ -164,6 +129,25 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
       );
     }
     const nearby: DynamicCollider[] = [];
+    const traffic = batches.flatMap((batch) => batch.actors);
+    const pedestrianBlocked = (x: number, z: number) => {
+      const wx = x + origin.x,
+        wz = z + origin.z;
+      return (
+        !HANOI_WALK.walkable({ x, y: z }) ||
+        bodyHitsStreetTree(wx, wz, 0.3) ||
+        bodyHitsProp(wx, wz, 0.3) ||
+        hitsBench(wx, wz)
+      );
+    };
+    const playerBody = {
+      x: player.x - origin.x,
+      z: player.z - origin.z,
+      halfWidth: 0.36,
+      halfLength: 0.36,
+      yaw: 0,
+    };
+    const delta = Math.min(dt, 0.05);
     for (const {
       kind,
       actors,
@@ -172,7 +156,6 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
       height,
       variants,
       capacity,
-      speed,
     } of batches) {
       variants.forEach(({ mesh }) => {
         mesh.count = 0;
@@ -199,74 +182,91 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
           )
             continue;
           if (
-            actors.some(({ leg, offset }) => {
-              const t = offset / leg.length;
-              return (
-                Math.hypot(
-                  x - THREE.MathUtils.lerp(leg.a.x, leg.b.x, t),
-                  z - THREE.MathUtils.lerp(leg.a.y, leg.b.y, t),
-                ) < 5
-              );
-            })
+            traffic.some((a) => (a.x - x) ** 2 + (a.z - z) ** 2 < 49) ||
+            (kind === "walker" && pedestrianBlocked(x, z))
           )
             continue;
-          const color =
-            AMBIENT_COLORS[Math.floor(Math.random() * AMBIENT_COLORS.length)]!;
-          actors.push({
-            track,
-            leg: track,
-            offset: track.length * t,
-            direction: 1,
-            yaw: track.yaw,
-            traveled: t,
-            color,
+          const actor = {
+            ...spawnRoadUser(kind, track, t),
+            color:
+              AMBIENT_COLORS[
+                Math.floor(Math.random() * AMBIENT_COLORS.length)
+              ]!,
             variant: Math.floor(Math.random() * variants.length),
-          });
+          };
+          actors.push(actor);
+          traffic.push(actor);
           break;
         }
       }
-      const delta = Math.min(dt, 0.05);
-      const stopDist = kind === "car" ? 3.4 : kind === "motorbike" ? 2.1 : 1.1;
-      const laneHalf = kind === "car" ? 1.15 : kind === "motorbike" ? 0.68 : 0.55;
       let count = 0;
       for (const actor of actors) {
-        // Nhường đường nếu người chơi đang chắn ngay trước mũi trong làn để xe/người NPC không lao xuyên qua người chơi
-        const prevT = actor.offset / actor.leg.length;
-        const curX = THREE.MathUtils.lerp(actor.leg.a.x, actor.leg.b.x, prevT) + origin.x;
-        const curZ = THREE.MathUtils.lerp(actor.leg.a.y, actor.leg.b.y, prevT) + origin.z;
-        const headYaw = actor.leg.yaw + (actor.direction < 0 ? Math.PI : 0);
-        const fx = Math.sin(headYaw), fz = Math.cos(headYaw);
-        const pdx = player.x - curX, pdz = player.z - curZ;
-        const ahead = pdx * fx + pdz * fz;
-        const blockedByPlayer = ahead > 0 && ahead < stopDist && Math.abs(pdx * fz - pdz * fx) < laneHalf;
-        if (!blockedByPlayer) advance(actor, tracks, speed * delta);
-        const { leg, offset, direction } = actor;
-        const t = offset / leg.length;
-        const x = THREE.MathUtils.lerp(leg.a.x, leg.b.x, t);
-        const z = THREE.MathUtils.lerp(leg.a.y, leg.b.y, t);
-        if (Math.hypot(x - eye.x, z - eye.z) > radius) continue;
-        const yaw = leg.yaw + (direction < 0 ? Math.PI : 0);
-        const turn =
-          THREE.MathUtils.euclideanModulo(yaw - actor.yaw + Math.PI, TAU) -
-          Math.PI;
-        actor.yaw = THREE.MathUtils.euclideanModulo(
-          actor.yaw + turn * Math.min(1, delta * 10),
-          TAU,
+        stepRoadUser(
+          actor,
+          tracks,
+          traffic,
+          playerBody,
+          delta,
+          pedestrianBlocked,
         );
-        pose.position.set(x, height, z);
+        const { x, z } = actor;
+        if (Math.hypot(x - eye.x, z - eye.z) > radius) continue;
+        if (
+          spawn &&
+          actor.waiting > 8 &&
+          Math.hypot(x - eye.x, z - eye.z) > SPAWN_DISTANCE
+        ) {
+          spawnBounds.center.set(
+            x + origin.x,
+            height + origin.y + 0.8,
+            z + origin.z,
+          );
+          if (!frustum.intersectsSphere(spawnBounds)) continue;
+        }
+        pose.position.set(
+          x,
+          actor.leg.crossing ? hanoiFootHeight({ x, y: z }) : height,
+          z,
+        );
         pose.rotation.y = actor.yaw;
         pose.updateMatrix();
         const { mesh, motion, textured } = variants[actor.variant]!;
         const index = mesh.count++;
         mesh.setMatrixAt(index, pose.matrix);
         mesh.setColorAt(index, textured ? WHITE : actor.color);
-        motion.setX(index, actor.traveled);
+        motion.setXY(index, actor.traveled, actor.steering);
         // Ghi các actor trong bán kính 25 m quanh người chơi vào bảng va chạm động (toạ độ thế giới)
-        const wx = x + origin.x, wz = z + origin.z;
+        const wx = x + origin.x,
+          wz = z + origin.z;
         if ((wx - player.x) ** 2 + (wz - player.z) ** 2 <= 625) {
-          if (kind === "walker") nearby.push({ kind: "circle", x: wx, z: wz, r: 0.28, height: 1.65 });
-          else if (kind === "car") nearby.push({ kind: "box", x: wx, z: wz, halfL: 0.9, halfD: 2.1, yaw: actor.yaw, height: 1.65 });
-          else nearby.push({ kind: "box", x: wx, z: wz, halfL: 0.36, halfD: 0.92, yaw: actor.yaw, height: 1.35 });
+          if (kind === "walker")
+            nearby.push({
+              kind: "circle",
+              x: wx,
+              z: wz,
+              r: 0.28,
+              height: 1.65,
+            });
+          else if (kind === "car")
+            nearby.push({
+              kind: "box",
+              x: wx,
+              z: wz,
+              halfL: 0.9,
+              halfD: 2.1,
+              yaw: actor.yaw,
+              height: 1.65,
+            });
+          else
+            nearby.push({
+              kind: "box",
+              x: wx,
+              z: wz,
+              halfL: 0.36,
+              halfD: 0.92,
+              yaw: actor.yaw,
+              height: 1.35,
+            });
         }
         actors[count++] = actor;
       }

@@ -1,6 +1,13 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.13",
+    date: "13/12/2026",
+    items: [
+      "Xe trên phố Hà Nội biết giữ khoảng cách, nhường đường và xoay bánh khi vào cua. Người đi bộ tránh vật cản và sang đường ở vạch kẻ.",
+    ],
+  },
+  {
     version: "2026.12.11",
     date: "11/12/2026",
     items: [

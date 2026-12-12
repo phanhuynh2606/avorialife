@@ -83,23 +83,43 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
       const { pose, target } = driver;
       const x = THREE.MathUtils.damp(pose.x, target.x, 20, dt);
       const y = THREE.MathUtils.damp(pose.y, target.y, 20, dt);
-      driver.meters += Math.hypot(x - pose.x, y - pose.y);
+      const distance = Math.hypot(x - pose.x, y - pose.y);
+      driver.meters += distance;
       pose.x = x;
       pose.y = y;
       const turn = target.yaw - pose.yaw;
-      pose.yaw +=
+      const rotation =
         Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-20 * dt));
+      pose.yaw += rotation;
       const model = data.transform;
       model.position.set(x, citySurfaceHeight(x, y), y);
       model.rotation.y = pose.yaw;
       model.updateMatrix();
       batch.mesh.setMatrixAt(count, model.matrix);
       batch.mesh.setColorAt(count, batch.textured ? WHITE : AMBIENT_COLORS[3]!);
-      batch.motion.setX(count, driver.meters);
+      batch.motion.setXY(
+        count,
+        driver.meters,
+        distance > 0.001
+          ? THREE.MathUtils.clamp(
+              Math.atan((1.2 * rotation) / distance),
+              -0.5,
+              0.5,
+            )
+          : 0,
+      );
       // Chặn xe tài xế Crab khác; bỏ qua nếu người chơi đang ngồi sát đúng trên chiếc xe đó
       const d2 = (x - player.x) ** 2 + (y - player.z) ** 2;
       if (d2 > 0.49 && d2 <= 625)
-        list.push({ kind: "box", x, z: y, halfL: 0.36, halfD: 0.92, yaw: pose.yaw, height: 1.35 });
+        list.push({
+          kind: "box",
+          x,
+          z: y,
+          halfL: 0.36,
+          halfD: 0.92,
+          yaw: pose.yaw,
+          height: 1.35,
+        });
       count++;
     }
     setDynamicGroup("ride-drivers", list);

@@ -2,6 +2,8 @@ import * as THREE from "three/webgpu";
 import { attribute, cos, positionLocal, sin, vec3 } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
+import { AmbientMaterial, animateWheels } from "./ambient-wheels";
+
 const TIRE = "#283039";
 const GLASS = "#476371";
 const LIGHT = "#fff4cb";
@@ -31,18 +33,19 @@ export function createAmbientMesh(
     jointY = 0,
     jointZ = 0,
     swing = 0,
+    jointX = 0,
   ) {
     const size = geometry.getAttribute("position").count;
     const c = new THREE.Color(color);
     const colors = new Float32Array(size * 3);
-    const joints = new Float32Array(size * 3);
+    const joints = new Float32Array(size * 4);
     for (let i = 0; i < size; i++) {
       c.toArray(colors, i * 3);
-      joints.set([jointY, jointZ, swing], i * 3);
+      joints.set([jointY, jointZ, swing, jointX], i * 4);
     }
     geometry.deleteAttribute("uv");
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    geometry.setAttribute("ambientJoint", new THREE.BufferAttribute(joints, 3));
+    geometry.setAttribute("ambientJoint", new THREE.BufferAttribute(joints, 4));
     parts.push(geometry);
   }
   function box(
@@ -69,8 +72,8 @@ export function createAmbientMesh(
       new THREE.CylinderGeometry(radius, radius, thickness, 8)
         .rotateZ(Math.PI / 2)
         .translate(x, r, z);
-    part(cylinder(r, width), TIRE, r, z, 1);
-    part(cylinder(r * 0.52, width + 0.015), "#b7bac0", r, z, 1);
+    part(cylinder(r, width), TIRE, r, z, 1 / r, x);
+    part(cylinder(r * 0.52, width + 0.015), "#b7bac0", r, z, 1 / r, x);
   }
 
   if (kind === "car") {
@@ -143,35 +146,34 @@ export function createAmbientMesh(
   const geometry = mergeGeometries(parts)!;
   parts.forEach((piece) => piece.dispose());
   const motion = new THREE.InstancedBufferAttribute(
-    new Float32Array(count),
-    1,
+    new Float32Array(count * 2),
+    2,
   ).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute("ambientMotion", motion);
-  const material = new THREE.MeshStandardNodeMaterial({
+  const material = new AmbientMaterial({
     vertexColors: true,
     roughness: 0.85,
   });
-  const traveled = attribute<"float">("ambientMotion", "float");
-  const joint = attribute<"vec3">("ambientJoint", "vec3");
-  const swing =
-    kind === "walker"
-      ? sin(traveled.mul(5.7)).mul(0.54)
-      : traveled.div(kind === "car" ? 0.29 : 0.24);
-  const angle = joint.z.mul(swing);
-  const y = positionLocal.y.sub(joint.x);
-  const z = positionLocal.z.sub(joint.y);
-  material.positionNode = vec3(
-    positionLocal.x,
-    y
-      .mul(cos(angle))
-      .sub(z.mul(sin(angle)))
-      .add(joint.x),
-    y
-      .mul(sin(angle))
-      .add(z.mul(cos(angle)))
-      .add(joint.y),
-  );
-
+  if (kind !== "walker") animateWheels(material);
+  else {
+    const traveled = attribute<"vec2">("ambientMotion", "vec2").x;
+    const joint = attribute<"vec4">("ambientJoint", "vec4");
+    const swing = sin(traveled.mul(5.7)).mul(0.54);
+    const angle = joint.z.mul(swing);
+    const y = positionLocal.y.sub(joint.x);
+    const z = positionLocal.z.sub(joint.y);
+    material.localPosition = vec3(
+      positionLocal.x,
+      y
+        .mul(cos(angle))
+        .sub(z.mul(sin(angle)))
+        .add(joint.x),
+      y
+        .mul(sin(angle))
+        .add(z.mul(cos(angle)))
+        .add(joint.y),
+    );
+  }
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = `hanoi-ambient-${kind}`;
   mesh.count = 0;

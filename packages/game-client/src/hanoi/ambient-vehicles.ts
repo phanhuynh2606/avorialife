@@ -1,15 +1,11 @@
 import * as THREE from "three/webgpu";
-import {
-  attribute,
-  cos,
-  mix,
-  positionLocal,
-  sin,
-  texture,
-  vec3,
-  vertexColor,
-} from "three/tsl";
+import { attribute, mix, texture, vertexColor } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import {
+  AmbientMaterial,
+  animateWheels,
+  bindCarWheels,
+} from "./ambient-wheels";
 import { createAmbientMesh, type AmbientKind } from "./ambient-models";
 
 // The bicycle is unlit, while the other GLBs use PBR materials.
@@ -69,20 +65,21 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
     const joint = new THREE.Vector3();
     const wheel = object.name.startsWith("wheel_");
     if (wheel) object.getWorldPosition(joint);
-    const joints = new Float32Array(vertices * 3);
+    const joints = new Float32Array(vertices * 4);
     const surface = new Float32Array(vertices * 3);
     const bright = source.name === "Bright" ? 1.8 : 0;
     for (let i = 0; i < vertices; i++) {
       joints.set(
-        [joint.y, joint.z, wheel ? 1 / (bicycle ? 0.2856 : 0.271) : 0],
-        i * 3,
+        [joint.y, joint.z, wheel ? 1 / (bicycle ? 0.2856 : 0.271) : 0, joint.x],
+        i * 4,
       );
       surface.set(
         [0, bright, "roughness" in source ? source.roughness : 0.9],
         i * 3,
       );
     }
-    geometry.setAttribute("ambientJoint", new THREE.BufferAttribute(joints, 3));
+    if (source.name === "Texture") bindCarWheels(geometry, joints);
+    geometry.setAttribute("ambientJoint", new THREE.BufferAttribute(joints, 4));
     geometry.setAttribute(
       "ambientSurface",
       new THREE.BufferAttribute(surface, 3),
@@ -126,11 +123,11 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
       `NPC vehicle has no textured geometry: ${scene.name}, parts=${parts.length}, map=${!!map}`,
     );
   const motion = new THREE.InstancedBufferAttribute(
-    new Float32Array(count),
-    1,
+    new Float32Array(count * 2),
+    2,
   ).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute("ambientMotion", motion);
-  const material = new THREE.MeshStandardNodeMaterial({
+  const material = new AmbientMaterial({
     map,
     side: THREE.DoubleSide,
   });
@@ -139,21 +136,7 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   material.colorNode = mix(color, vertexColor().rgb, surface.x);
   material.roughnessNode = surface.z;
   material.emissiveNode = color.mul(surface.y);
-  const joint = attribute<"vec3">("ambientJoint", "vec3");
-  const angle = attribute<"float">("ambientMotion", "float").mul(joint.z);
-  const y = positionLocal.y.sub(joint.x);
-  const z = positionLocal.z.sub(joint.y);
-  material.positionNode = vec3(
-    positionLocal.x,
-    y
-      .mul(cos(angle))
-      .sub(z.mul(sin(angle)))
-      .add(joint.x),
-    y
-      .mul(sin(angle))
-      .add(z.mul(cos(angle)))
-      .add(joint.y),
-  );
+  animateWheels(material);
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = `hanoi-ambient-${scene.name}`;
   mesh.count = 0;

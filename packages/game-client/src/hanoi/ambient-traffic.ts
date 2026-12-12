@@ -1,0 +1,342 @@
+import type { HanoiAmbientTrack } from "@avoria/game-config";
+import type { AmbientKind } from "./ambient-models";
+
+type Link = HanoiAmbientTrack["links"][number];
+type Leg = Omit<HanoiAmbientTrack, "links">;
+const SPEED = { car: 9, motorbike: 10, walker: 1.35 };
+const LENGTH = { car: 2.8, motorbike: 1.05, walker: 0.3 };
+const WIDTH = { car: 1.12, motorbike: 0.38, walker: 0.3 };
+
+interface Body {
+  x: number;
+  z: number;
+  yaw: number;
+  halfLength: number;
+  halfWidth: number;
+}
+export interface RoadUser extends Body {
+  kind: AmbientKind;
+  track: HanoiAmbientTrack;
+  leg: Leg;
+  next: Link;
+  offset: number;
+  traveled: number;
+  speed: number;
+  steering: number;
+  waiting: number;
+}
+type Obstacle = (x: number, z: number) => boolean;
+const angle = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
+
+function choose(track: HanoiAmbientTrack) {
+  return track.links[Math.floor(Math.random() * track.links.length)]!;
+}
+
+export function spawnRoadUser(
+  kind: AmbientKind,
+  track: HanoiAmbientTrack,
+  t: number,
+): RoadUser {
+  return {
+    kind,
+    track,
+    leg: track,
+    next: choose(track),
+    offset: track.length * t,
+    yaw: track.yaw,
+    x: track.a.x + (track.b.x - track.a.x) * t,
+    z: track.a.y + (track.b.y - track.a.y) * t,
+    halfLength: LENGTH[kind],
+    halfWidth: WIDTH[kind],
+    speed: SPEED[kind],
+    steering: 0,
+    traveled: 0,
+    waiting: 0,
+  };
+}
+
+// Separating axes of both oriented footprints, including rotated cars at junctions.
+export function overlap(a: Body, b: Body) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  if (dx * dx + dz * dz > 40) return false;
+  // Pedestrians and the player have circular footprints. Turning in place
+  // must never trap a walker against the side of a stopped vehicle.
+  if (a.halfWidth === a.halfLength && b.halfWidth === b.halfLength)
+    return dx * dx + dz * dz < (a.halfWidth + b.halfWidth) ** 2;
+  if (a.halfWidth === a.halfLength || b.halfWidth === b.halfLength) {
+    const box = a.halfWidth === a.halfLength ? b : a;
+    const radius = box === a ? b.halfWidth : a.halfWidth;
+    const fx = Math.sin(box.yaw),
+      fz = Math.cos(box.yaw);
+    const side = Math.max(0, Math.abs(dx * fz - dz * fx) - box.halfWidth);
+    const end = Math.max(0, Math.abs(dx * fx + dz * fz) - box.halfLength);
+    return side * side + end * end < radius * radius;
+  }
+  const c = Math.abs(Math.cos(a.yaw - b.yaw)),
+    s = Math.abs(Math.sin(a.yaw - b.yaw));
+  function separated(p: Body, q: Body) {
+    const fx = Math.sin(p.yaw),
+      fz = Math.cos(p.yaw);
+    return (
+      Math.abs(dx * fx + dz * fz) >=
+        p.halfLength + c * q.halfLength + s * q.halfWidth ||
+      Math.abs(dx * fz - dz * fx) >=
+        p.halfWidth + c * q.halfWidth + s * q.halfLength
+    );
+  }
+  return !separated(a, b) && !separated(b, a);
+}
+
+function reverse(a: RoadUser, tracks: HanoiAmbientTrack[]) {
+  if (a.leg !== a.track) {
+    const back = tracks[a.next.to]!.reverse;
+    if (back === undefined) return;
+    const lane = tracks[back]!;
+    const link = lane.links.find((l) => l.to === a.track.reverse);
+    if (!link?.turn) return;
+    a.track = lane;
+    a.next = link;
+    a.leg = link.turn;
+    a.offset = a.leg.length - a.offset;
+    a.speed = 0;
+    return;
+  }
+  if (a.track.reverse === undefined) return;
+  a.track = tracks[a.track.reverse]!;
+  a.leg = a.track;
+  a.offset = a.leg.length - a.offset;
+  a.next = choose(a.track);
+  a.speed = 0;
+}
+
+function advance(a: RoadUser, tracks: HanoiAmbientTrack[], distance: number) {
+  a.traveled += distance;
+  a.offset += distance;
+  while (a.offset >= a.leg.length) {
+    a.offset -= a.leg.length;
+    if (a.leg === a.track && a.next.turn) a.leg = a.next.turn;
+    else {
+      a.track = tracks[a.next.to]!;
+      a.leg = a.track;
+      a.next = choose(a.track);
+    }
+  }
+  const { leg, offset } = a;
+  const t = offset / leg.length;
+  a.x = leg.a.x + (leg.b.x - leg.a.x) * t;
+  a.z = leg.a.y + (leg.b.y - leg.a.y) * t;
+}
+
+function exitYaw(a: RoadUser, tracks: HanoiAmbientTrack[]) {
+  return (
+    (a.leg === a.track ? a.next.turn?.yaw : undefined) ?? tracks[a.next.to]!.yaw
+  );
+}
+
+function desiredSpeed(
+  a: RoadUser,
+  tracks: HanoiAmbientTrack[],
+  traffic: RoadUser[],
+  player: Body,
+) {
+  const walking = a.kind === "walker";
+  const fx = Math.sin(a.leg.yaw),
+    fz = Math.cos(a.leg.yaw);
+  const remaining = a.leg.length - a.offset;
+  let limit = SPEED[a.kind];
+  if (!walking && remaining < 8) {
+    const bend = Math.abs(angle(exitYaw(a, tracks) - a.leg.yaw));
+    limit = Math.min(
+      limit,
+      Math.max(2.5, limit / (1 + 2 * bend)) + remaining * 0.75,
+    );
+  }
+  function yieldTo(b: Body, speed: number) {
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    const along = dx * fx + dz * fz;
+    if (along <= 0) return;
+    const c = Math.abs(Math.cos(b.yaw - a.leg.yaw)),
+      s = Math.abs(Math.sin(b.yaw - a.leg.yaw));
+    if (
+      Math.abs(dx * fz - dz * fx) >
+      a.halfWidth + b.halfWidth * c + b.halfLength * s + 0.12
+    )
+      return;
+    const gap =
+      along -
+      a.halfLength -
+      b.halfLength * c -
+      b.halfWidth * s -
+      (walking ? 0.15 : 0.65);
+    limit = Math.min(limit, Math.max(0, gap * 1.5 + Math.max(0, speed) * 0.8));
+  }
+  yieldTo(player, 0);
+  for (const b of traffic) {
+    if (a === b) continue;
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    if (dx * dx + dz * dz > 625) continue;
+    const bx = Math.sin(b.leg.yaw),
+      bz = Math.cos(b.leg.yaw);
+    const dot = fx * bx + fz * bz;
+    if (
+      !walking &&
+      b.kind !== "walker" &&
+      ((a.track.end !== undefined && a.track.end === b.track.end) ||
+        a.next.to === b.next.to) &&
+      a.track !== b.track
+    ) {
+      // Reserve a junction before entering its short connector. The first
+      // vehicle must be able to finish its turn without a nose-to-nose stop.
+      const otherRemaining = b.leg.length - b.offset;
+      const inside = a.leg !== a.track,
+        otherInside = b.leg !== b.track;
+      if (inside && !otherInside) continue;
+      if (
+        !inside &&
+        (otherInside ||
+          otherRemaining < remaining ||
+          (remaining === otherRemaining &&
+            traffic.indexOf(a) > traffic.indexOf(b)))
+      ) {
+        limit = Math.min(
+          limit,
+          Math.max(0, (remaining - a.halfLength - 3.2) * 1.5),
+        );
+        continue;
+      }
+      if (!inside && !otherInside) continue;
+    }
+    if (a.leg.crossing && b.kind !== "walker" && b.speed < 0.1) continue;
+    yieldTo(b, b.speed * dot);
+    // Compare arrival windows at an upcoming conflict point. A person
+    // already crossing has priority. Equal arrivals use stable fleet order.
+    const det = fx * bz - fz * bx;
+    if (Math.abs(det) < 0.12) continue;
+    const da = (dx * bz - dz * bx) / det,
+      db = (dx * fz - dz * fx) / det;
+    if (
+      da <= 0 ||
+      db <= 0 ||
+      da > remaining + 0.1 ||
+      db > b.leg.length - b.offset + 0.1
+    )
+      continue;
+    const ta = da / SPEED[a.kind],
+      tb = db / SPEED[b.kind];
+    if (
+      Math.abs(ta - tb) >
+      (a.halfLength + b.halfWidth) / SPEED[a.kind] +
+        (b.halfLength + a.halfWidth) / SPEED[b.kind] +
+        0.6
+    )
+      continue;
+    const yields =
+      a.leg.crossing !== b.leg.crossing
+        ? b.leg.crossing
+        : Math.abs(ta - tb) < 0.15
+          ? traffic.indexOf(a) > traffic.indexOf(b)
+          : ta > tb;
+    if (yields)
+      limit = Math.min(
+        limit,
+        Math.max(0, (da - a.halfLength - b.halfWidth - 0.7) * 1.4),
+      );
+  }
+  return limit;
+}
+
+export function stepRoadUser(
+  a: RoadUser,
+  tracks: HanoiAmbientTrack[],
+  traffic: RoadUser[],
+  player: Body,
+  dt: number,
+  blocked: Obstacle,
+) {
+  const walking = a.kind === "walker";
+  const turn = angle(a.leg.yaw - a.yaw);
+  const target = desiredSpeed(a, tracks, traffic, player);
+  const speed = Math.min(target, a.speed + dt * (walking ? 2 : 3.5));
+  // Reject an obstructed connector before leaving the sidewalk. This
+  // includes street furniture registered after the worker planned the path.
+  if (
+    walking &&
+    a.leg === a.track &&
+    a.next.turn &&
+    a.offset + speed * dt >= a.leg.length
+  ) {
+    const turn = a.next.turn;
+    if (turn.crossing) {
+      const busy = traffic.some(
+        (b) =>
+          b !== a &&
+          b.leg.crossing &&
+          (b.leg.a === turn.a || b.leg.b === turn.a),
+      );
+      if (busy) {
+        const straight = a.track.links.find((link) => !link.turn);
+        if (straight) a.next = straight;
+        else reverse(a, tracks);
+        return;
+      }
+    }
+    const n = Math.ceil(turn.length / 0.12);
+    for (let i = 0; i <= n; i++) {
+      if (
+        blocked(
+          turn.a.x + ((turn.b.x - turn.a.x) * i) / n,
+          turn.a.y + ((turn.b.y - turn.a.y) * i) / n,
+        )
+      ) {
+        const straight = a.track.links.find((link) => !link.turn);
+        if (straight) a.next = straight;
+        else reverse(a, tracks);
+        return;
+      }
+    }
+  }
+  const distance = speed * dt;
+  const proposed = { ...a };
+  advance(proposed, tracks, distance);
+  const lead = walking
+    ? 0
+    : Math.max(0, 1 - (proposed.leg.length - proposed.offset) / 2) * 0.5;
+  const heading =
+    proposed.leg.yaw +
+    lead * angle(exitYaw(proposed, tracks) - proposed.leg.yaw);
+  let rotation = angle(heading - a.yaw) * (1 - Math.exp(-dt * 9));
+  proposed.yaw = angle(a.yaw + rotation);
+  const obstacle = walking && blocked(proposed.x, proposed.z);
+  const occupied = () =>
+    overlap(proposed, player) ||
+    traffic.some((b) => b !== a && overlap(proposed, b));
+  let collision = occupied();
+  if (!walking && collision) {
+    // Two long bodies can touch at the rear corners while merging. Move
+    // clear before applying the next yaw change.
+    proposed.yaw = a.yaw;
+    rotation = 0;
+    collision = occupied();
+  }
+  if (obstacle || collision) {
+    a.speed = 0;
+  } else {
+    Object.assign(a, proposed);
+    a.speed = speed;
+  }
+  const steer =
+    distance > 0 && a.speed > 0 && !walking
+      ? Math.atan(((a.kind === "car" ? 2.8 : 1.2) * rotation) / distance)
+      : 0;
+  a.steering +=
+    (Math.max(-0.52, Math.min(0.52, steer)) - a.steering) *
+    (1 - Math.exp(-dt * 12));
+  a.waiting = a.speed < 0.05 ? a.waiting + dt : 0;
+  if (walking && (obstacle || a.waiting > 1.5) && Math.abs(turn) < 1) {
+    reverse(a, tracks);
+    a.waiting = 0;
+  }
+}

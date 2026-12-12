@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { planHanoiAmbientPaths } from "../src/hanoi-ambient-paths";
+import { HANOI_WALK } from "../src/hanoi-world";
 import { planHanoiMapStreets } from "../src/hanoi-layout";
 import { HANOI_MAP, type HanoiMap } from "../src/hanoi-map";
 import { buildRoadGraph } from "../src/hanoi-road-graph";
@@ -45,7 +46,28 @@ it("giữ toàn bộ làn và đoạn nối trên đúng mặt phố của bản
     100,
   );
   expect(walkers.length).toBeGreaterThan(100);
-  for (const { from, end } of vehicles) {
+  const crossings = walkers.flatMap((t) =>
+    t.links.filter((l) => l.turn?.crossing),
+  );
+  expect(crossings.length).toBeGreaterThan(0);
+  for (const lane of walkers) {
+    expect(HANOI_WALK.clear(lane.a, lane.b)).toBe(true);
+    for (const { to, turn } of lane.links) {
+      const next = walkers[to]!;
+      expect(HANOI_WALK.clear(lane.b, next.a)).toBe(true);
+      if (turn?.crossing) {
+        expect(turn.a).toEqual(lane.b);
+        expect(turn.b).toEqual(next.a);
+      }
+    }
+  }
+  for (const { from, end, links, yaw } of vehicles) {
+    for (const { to, turn } of links) {
+      expect(vehicles[to]!.links.length).toBeGreaterThan(0);
+      if (!turn) continue;
+      expect(Math.cos(turn.yaw - yaw)).toBeGreaterThanOrEqual(0);
+      expect(Math.cos(turn.yaw - vehicles[to]!.yaw)).toBeGreaterThanOrEqual(0);
+    }
     expect(
       graph.adj[from]!.some(
         (edge) => edge.to === end && !edge.against && !edge.pedestrian,
@@ -60,7 +82,9 @@ it("giữ toàn bộ làn và đoạn nối trên đúng mặt phố của bản
     for (const path of paths) {
       for (const segment of [
         path,
-        ...path.links.flatMap(({ turn }) => (turn ? [turn] : [])),
+        ...path.links.flatMap(({ turn }) =>
+          turn && !turn.crossing ? [turn] : [],
+        ),
       ]) {
         const [span] = spans(segment.a, segment.b);
         expect(span?.[0]).toBeCloseTo(0, 6);

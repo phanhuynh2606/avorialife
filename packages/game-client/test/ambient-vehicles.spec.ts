@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import * as THREE from "three/webgpu";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import {
   createAmbientFleet,
   createAmbientVehicleMesh,
@@ -52,7 +56,7 @@ it("quay bánh quanh tâm world đã bake, thêm người lái vào cùng geomet
     ...Array.from({ length: 24 }, (_, i) => positions.getY(72 + i)),
   );
   expect(hips).toBeCloseTo(0.84, 2);
-  expect(batch.material.positionNode).toBeTruthy();
+  expect(batch.material.localPosition).toBeTruthy();
   disposeAmbientFleet([batch]);
 });
 
@@ -110,3 +114,39 @@ it("chuyển quantized attributes sang float trước khi bake transform để t
   expect(batch.geometry.getAttribute("position").getX(1)).toBe(5);
   disposeAmbientFleet([batch]);
 });
+
+it.each(AMBIENT_VEHICLE_MODELS.car)(
+  "binds four independent wheels without splitting the draw for %s",
+  async (url) => {
+    const bytes = readFileSync(
+      new URL("../../../apps/web/public" + url, import.meta.url),
+    );
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    // Keep the actual compressed geometry. Node does not decode browser images.
+    const texture = new THREE.Texture();
+    loader.register((parser) => ({
+      name: "test-texture",
+      beforeRoot: async () => {
+        parser.cache.add("texture:0", Promise.resolve(texture));
+      },
+    }));
+    const { scene } = await loader.parseAsync(
+      Uint8Array.from(bytes).buffer,
+      "",
+    );
+    const batch = createAmbientVehicleMesh(scene, 2);
+    const joints = batch.geometry.getAttribute("ambientJoint");
+    const axes = new Map<string, number>();
+    for (let i = 0; i < joints.count; i++) {
+      if (!joints.getZ(i)) continue;
+      const key = [joints.getW(i), joints.getX(i), joints.getY(i)].join(",");
+      axes.set(key, (axes.get(key) ?? 0) + 1);
+    }
+    expect(axes.size).toBe(4);
+    expect(Math.min(...axes.values())).toBeGreaterThan(400);
+    expect(batch.motion.itemSize).toBe(2);
+    expect(batch.geometry.groups).toHaveLength(0);
+    disposeAmbientFleet([batch]);
+    texture.dispose();
+  },
+);
