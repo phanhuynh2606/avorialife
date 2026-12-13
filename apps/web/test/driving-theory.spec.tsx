@@ -43,7 +43,15 @@ it.each(Object.values(DRIVING_LICENSE))(
       retryAt: null,
       result: null,
       course: offer.courses[license],
-      questions: [{ text: "Câu thử", options: ["A", "B"], critical: true }],
+      questions: [
+        { text: "Câu thử", options: ["A", "B"], critical: true },
+        {
+          text: "Biển nào?",
+          options: ["Một", "Hai"],
+          critical: false,
+          image: "/driving-exam/signs/q0314.webp",
+        },
+      ],
     };
     let current: DrivingExamView | undefined;
     vi.mocked(idempotentApi).mockImplementation(async () => {
@@ -157,6 +165,28 @@ it.each(Object.values(DRIVING_LICENSE))(
           .querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!
           .click(),
       );
+      expect(submit.disabled).toBe(true);
+      const jump = (n: number) =>
+        act(() =>
+          document
+            .querySelector<HTMLButtonElement>(`[aria-label^="Câu ${n},"]`)!
+            .click(),
+        );
+      jump(2);
+      const image = document.querySelector<HTMLImageElement>("fieldset img")!;
+      expect(image.getAttribute("src")).toBe(attempt.questions[1]!.image);
+      act(() => image.click());
+      expect(image.parentElement?.getAttribute("aria-pressed")).toBe("true");
+      act(() =>
+        document
+          .querySelector<HTMLInputElement>('input[type="radio"]')!
+          .click(),
+      );
+      jump(1);
+      expect(
+        document.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!
+          .checked,
+      ).toBe(true);
       await act(async () => submit.click());
       const post = [...vi.mocked(api).mock.calls]
         .reverse()
@@ -164,7 +194,7 @@ it.each(Object.values(DRIVING_LICENSE))(
       expect(JSON.parse(String(post?.[1]?.body))).toEqual({
         action: DRIVING_EXAM_ACTION.THEORY,
         attemptId: attempt.id,
-        answers: [1],
+        answers: [1, 0],
       });
       expect(document.querySelector("aside")?.textContent).toContain(
         "Ra sân hạng",

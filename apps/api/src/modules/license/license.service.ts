@@ -36,6 +36,7 @@ import {
   shipperClassForVehicle,
   type VehicleDef,
 } from "@avoria/game-config";
+import { drawDrivingTheory } from "@avoria/game-config/driving-theory";
 import {
   DRIVING_EXAM_ACTION,
   DRIVING_THEORY_RESULT,
@@ -108,7 +109,8 @@ function view(
     course: snapshot.course,
     questions:
       attempt.phase === THEORY
-        ? snapshot.questions.map(({ text, options, critical }) => ({
+        ? snapshot.questions.map(({ text, options, critical, image }) => ({
+            ...(image && { image }),
             text,
             options,
             critical,
@@ -150,6 +152,8 @@ export class LicenseService {
       feeXu,
       questionCount,
       passScore,
+      questionCountB,
+      passScoreB,
       practicalSeconds,
       practicalSecondsB,
       retryCooldown,
@@ -188,6 +192,8 @@ export class LicenseService {
         feeXu,
         questionCount,
         passScore,
+        questionCountB,
+        passScoreB,
         practicalSeconds,
         practicalSecondsB,
         retryCooldown,
@@ -269,15 +275,6 @@ export class LicenseService {
           outdoorsOnly: true,
         });
       }
-      const critical = cfg.questions.find((q) => q.critical)!;
-      const pool = cfg.questions.filter((q) => !q.critical);
-      const questions = [critical];
-      while (questions.length < cfg.questionCount)
-        questions.push(pool.splice(randomInt(pool.length), 1)[0]!);
-      for (let i = questions.length - 1; i > 0; i--) {
-        const j = randomInt(i + 1);
-        [questions[i], questions[j]] = [questions[j]!, questions[i]!];
-      }
       // Cố định đề và sa hình đã trả phí để Admin publish giữa lượt không đổi luật.
       const attempt = await tx.drivingExamAttempt.create({
         data: {
@@ -285,8 +282,7 @@ export class LicenseService {
           license: license.data,
           requestKey: key,
           snapshot: {
-            questions,
-            passScore: cfg.passScore,
+            ...drawDrivingTheory(cfg, license.data, randomInt),
             retryCooldown: cfg.retryCooldown,
             practicalSeconds:
               license.data === DRIVING_LICENSE.B

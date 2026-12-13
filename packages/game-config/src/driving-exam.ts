@@ -196,7 +196,7 @@ const groundCourse = course.refine(
 );
 
 // Câu hỏi trong game dựa trên Luật 36/2024/QH15, điều 9, 10, 11, 15 và 33.
-const questions = [
+const previousQuestions = [
   {
     text: "Sau khi uống rượu bia, khi nào được lái xe?",
     options: [
@@ -254,6 +254,10 @@ const question = z
     options: z.array(z.string().min(1).max(140)).min(2).max(6),
     correct: z.number().int().nonnegative(),
     critical: z.boolean(),
+    image: z
+      .string()
+      .regex(/^\/driving-exam\/(signs|situations)\/q\d{4}\.webp$/)
+      .optional(),
   })
   .strict()
   .refine(
@@ -582,11 +586,14 @@ function previousDefault(value: DrivingCourse, previous: DrivingCourse) {
 }
 
 const fee = z.number().int().nonnegative().max(1_000_000);
+const theoryCount = z.number().int().min(1).max(20);
 export const DrivingExamConfigSchema = z
   .object({
-    questions: z.array(question).min(1).max(40).default(questions),
-    questionCount: z.number().int().min(1).max(20).default(5),
-    passScore: z.number().int().min(1).max(20).default(4),
+    questions: z.array(question).min(1).max(40).optional(),
+    questionCount: theoryCount.optional(),
+    passScore: theoryCount.optional(),
+    questionCountB: theoryCount.optional(),
+    passScoreB: theoryCount.optional(),
     feeXu: z
       .object({ A1: fee.default(100), B: fee.default(200) })
       .strict()
@@ -603,11 +610,41 @@ export const DrivingExamConfigSchema = z
       .default({}),
   })
   .strict()
+  .transform(
+    ({
+      questions,
+      questionCount,
+      passScore,
+      questionCountB,
+      passScoreB,
+      ...cfg
+    }) => {
+      // Chỉ thay bộ mặc định đã publish. Giữ nguyên bộ riêng do Admin chỉnh.
+      const oldDefault =
+        (questionCount ?? 5) === 5 &&
+        (passScore ?? 4) === 4 &&
+        JSON.stringify(questions) === JSON.stringify(previousQuestions);
+      const custom = oldDefault ? undefined : questions;
+      const countA1 = oldDefault ? 7 : (questionCount ?? (custom ? 5 : 7));
+      const scoreA1 = oldDefault ? 6 : (passScore ?? (custom ? 4 : 6));
+      return {
+        ...cfg,
+        ...(custom && { questions: custom }),
+        questionCount: countA1,
+        passScore: scoreA1,
+        questionCountB: questionCountB ?? (custom ? countA1 : 10),
+        passScoreB: passScoreB ?? (custom ? scoreA1 : 8),
+      };
+    },
+  )
   .refine(
     (cfg) =>
       cfg.passScore <= cfg.questionCount &&
-      cfg.questionCount <= cfg.questions.length &&
-      cfg.questions.filter((q) => q.critical).length === 1,
+      cfg.passScoreB <= cfg.questionCountB &&
+      (!cfg.questions ||
+        (Math.max(cfg.questionCount, cfg.questionCountB) <=
+          cfg.questions.length &&
+          cfg.questions.filter((q) => q.critical).length === 1)),
     "Số câu/điểm sàn không hợp lệ hoặc thiếu đúng một câu điểm liệt",
   )
   .refine(
@@ -706,7 +743,11 @@ export const DRIVING_BAY_OFFSET: Partial<Record<string, number>> = {
 };
 
 // Ngã tư và ô đỗ lấy hướng xe đi tới; các bài khác lấy hướng xe rời cọc.
-export function drivingStageAxis(course: DrivingCourse, at: number, kind: string) {
+export function drivingStageAxis(
+  course: DrivingCourse,
+  at: number,
+  kind: string,
+) {
   const p = course.checkpoints[at]!;
   const before = course.checkpoints[at - 1];
   const after = course.checkpoints[at + 1];

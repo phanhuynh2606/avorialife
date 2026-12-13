@@ -53,15 +53,14 @@ export function DrivingExamPanel({
   onEnter,
 }: DrivingExamPanelProps) {
   const { board, error, active, busy, offset, refresh, run } = exam;
-  const [answers, setAnswers] = useState<Record<number, number>>({});
+
   const [confirm, setConfirm] = useState<DrivingLicense | "abandon" | null>(
     null,
   );
   const now = useClock(offset);
-  const theoryId = active?.phase === THEORY ? active.id : null;
+
   const activeVehicleReason =
     active && board?.missingVehicleReasons?.[active.license];
-  useEffect(() => setAnswers({}), [theoryId]);
 
   return (
     <Sheet title="Trung tâm sát hạch" icon={<Icon.orders />} onClose={onClose}>
@@ -107,54 +106,20 @@ export function DrivingExamPanel({
           !activeVehicleReason &&
           ((!exam.precinct && !exam.lobby) ||
             (inGround && exam.stations.theory)) && (
-            <form
-              className="gpn-qlist"
-              onSubmit={(event) => {
-                event.preventDefault();
+            <TheoryPaper
+              key={active.id}
+              attempt={active}
+              busy={busy}
+              onSubmit={(answers) => {
                 void run({
                   action: SUBMIT,
                   attemptId: active.id,
-                  answers: active.questions.map((_, i) => answers[i]!),
+                  answers,
                 }).then((result) => {
                   if (result?.phase === SAFETY) onClose();
                 });
               }}
-            >
-              {active.questions.map((question, i) => (
-                <fieldset key={i} className="gpn-section">
-                  <legend>
-                    {i + 1}. {question.text}
-                    {question.critical && " (câu điểm liệt)"}
-                  </legend>
-                  <div className="gpn-qlist">
-                    {question.options.map((option, j) => (
-                      <label key={j} className="gpn-check-row">
-                        <input
-                          type="radio"
-                          name={`exam-${i}`}
-                          checked={answers[i] === j}
-                          disabled={busy}
-                          onChange={() =>
-                            setAnswers((prior) => ({ ...prior, [i]: j }))
-                          }
-                        />
-                        {option}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
-              <button
-                type="submit"
-                className="gpn-btn"
-                disabled={
-                  busy ||
-                  Object.keys(answers).length !== active.questions.length
-                }
-              >
-                Nộp bài lý thuyết
-              </button>
-            </form>
+            />
           )}
         {(active?.phase === SAFETY || active?.phase === PRACTICE) &&
           !activeVehicleReason && (
@@ -189,9 +154,8 @@ export function DrivingExamPanel({
         {!active && board && exam.stations.checkIn && (
           <>
             <p>
-              {board.offer.questionCount} câu · cần đúng ít nhất{" "}
-              {board.offer.passScore} câu và đúng câu điểm liệt. Thực hành tối
-              đa {board.offer.practicalSeconds} giây với A1 và{" "}
+              Sai câu điểm liệt sẽ trượt dù đủ điểm. Thực hành tối đa{" "}
+              {board.offer.practicalSeconds} giây với A1 và{" "}
               {board.offer.practicalSecondsB ?? board.offer.practicalSeconds}{" "}
               giây với B. Chọn xe đúng hạng trước khi đăng ký thi.
             </p>
@@ -212,6 +176,18 @@ export function DrivingExamPanel({
                   <h3>
                     Bằng {license} · {COURSE_NAMES[license]}
                   </h3>
+                  <p>
+                    Lý thuyết cần đúng ít nhất{" "}
+                    {license === DRIVING_LICENSE.B
+                      ? (board.offer.passScoreB ?? board.offer.passScore)
+                      : board.offer.passScore}
+                    /
+                    {license === DRIVING_LICENSE.B
+                      ? (board.offer.questionCountB ??
+                        board.offer.questionCount)
+                      : board.offer.questionCount}{" "}
+                    câu.
+                  </p>
                   {licensed ? (
                     <p>
                       Đã có bằng. Đến Văn phòng Phường để nâng hạng hồ sơ
@@ -564,4 +540,125 @@ export function drivingExamOutcome(attempt: DrivingExamView) {
   if (attempt.phase === FAILED)
     return FAILURE_TEXT[attempt.result ?? ""] ?? "Lượt thi chưa đạt.";
   return null;
+}
+
+interface TheoryPaperProps {
+  attempt: DrivingExamView;
+  busy: boolean;
+  onSubmit(answers: number[]): void;
+}
+
+function TheoryPaper({ attempt, busy, onSubmit }: TheoryPaperProps) {
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [index, setIndex] = useState(0);
+  const [zoom, setZoom] = useState(false);
+  const { questions } = attempt;
+  const question = questions[index]!;
+  const done = Object.keys(answers).length;
+  function go(next: number) {
+    setZoom(false);
+    setIndex(next);
+  }
+  return (
+    <form
+      className="gpn-qlist"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy && done === questions.length)
+          onSubmit(questions.map((_, i) => answers[i]!));
+      }}
+    >
+      <strong>
+        Hạng {attempt.license} · Đã chọn {done}/{questions.length} câu
+      </strong>
+      <div className="gpn-row-wrap" role="group" aria-label="Chọn câu hỏi">
+        {questions.map((_, i) => (
+          <button
+            key={i}
+            type="button"
+            className={i === index ? "gpn-btn sm" : "gpn-btn sm alt"}
+            aria-current={i === index ? "step" : undefined}
+            aria-label={`Câu ${i + 1}, ${answers[i] === undefined ? "chưa trả lời" : "đã trả lời"}`}
+            onClick={() => go(i)}
+          >
+            {i + 1}
+            {answers[i] !== undefined && " ✓"}
+          </button>
+        ))}
+      </div>
+      <fieldset key={index} className={`gpn-section ${styles.question}`}>
+        <legend aria-live="polite">
+          Câu {index + 1}
+          {question.critical && " (điểm liệt)"} · {question.text}
+        </legend>
+        {question.image && (
+          <div className={styles.figure}>
+            <button
+              type="button"
+              aria-pressed={zoom}
+              onClick={() => setZoom(!zoom)}
+            >
+              <img
+                src={question.image}
+                alt={`Hình minh họa câu ${index + 1}`}
+              />
+              {zoom ? "Thu nhỏ" : "Phóng to hình"}
+            </button>
+          </div>
+        )}
+        <div className="gpn-qlist">
+          {question.options.map((option, j) => (
+            <label key={j} className="gpn-check-row">
+              <input
+                type="radio"
+                name={`exam-${index}`}
+                checked={answers[index] === j}
+                disabled={busy}
+                onChange={() => setAnswers((prev) => ({ ...prev, [index]: j }))}
+              />
+              {option}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="gpn-row-wrap">
+        <button
+          type="button"
+          className="gpn-btn sm alt"
+          disabled={index === 0}
+          onClick={() => go(index - 1)}
+        >
+          Câu trước
+        </button>
+        {index + 1 < questions.length ? (
+          <button
+            type="button"
+            className="gpn-btn sm"
+            onClick={() => go(index + 1)}
+          >
+            Câu tiếp
+          </button>
+        ) : (
+          done < questions.length && (
+            <button
+              type="button"
+              className="gpn-btn sm"
+              onClick={() =>
+                go(questions.findIndex((_, i) => answers[i] === undefined))
+              }
+            >
+              Tới câu chưa làm
+            </button>
+          )
+        )}
+      </div>
+      <button
+        type="submit"
+        className="gpn-btn"
+        disabled={busy || done !== questions.length}
+      >
+        Nộp bài lý thuyết
+      </button>
+    </form>
+  );
 }

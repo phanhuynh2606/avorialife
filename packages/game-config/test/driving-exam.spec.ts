@@ -147,15 +147,15 @@ describe("config trung tâm sát hạch", () => {
       DEFAULT_GAMEPLAY_CONFIG.shipper;
     const exam = ShipperSchema.parse(previous).drivingExam;
     expect(exam).toMatchObject({
-      questionCount: 5,
-      passScore: 4,
+      questionCount: 7,
+      passScore: 6,
+      questionCountB: 10,
+      passScoreB: 8,
       feeXu: { A1: 100, B: 200 },
       retryCooldown: 60,
       practicalSeconds: 120,
     });
-    expect(exam.questions.filter((question) => question.critical)).toHaveLength(
-      1,
-    );
+    expect(exam.questions).toBeUndefined();
   });
 
   it("đọc lại khóa courses đã publish với tọa độ phố", () => {
@@ -196,8 +196,11 @@ describe("config trung tâm sát hạch", () => {
       drivingExam: { ...shipper.drivingExam, courses: { A1: legacy } },
     });
     expect(parsed.drivingExam.courses).toEqual(shipper.drivingExam.courses);
-    const { questions, passScore, retryCooldown, practicalSeconds } =
-      shipper.drivingExam;
+    const { retryCooldown, practicalSeconds } = shipper.drivingExam;
+    const questions = [
+      { text: "Câu cũ", options: ["A", "B"], critical: true, correct: 0 },
+    ];
+    const passScore = 1;
     const snapshot = { questions, passScore, retryCooldown, practicalSeconds };
     expect(
       DrivingExamSnapshotSchema.parse({ ...snapshot, course: legacy }).course,
@@ -209,8 +212,7 @@ describe("config trung tâm sát hạch", () => {
 
   it("lượt mới nâng sa hình Published mặc định, lượt đã trả phí giữ tuyến cũ", () => {
     const { shipper } = DEFAULT_GAMEPLAY_CONFIG;
-    const { questions, passScore, retryCooldown, practicalSeconds, courses } =
-      shipper.drivingExam;
+    const { retryCooldown, practicalSeconds, courses } = shipper.drivingExam;
     const oldB = {
       checkpoints: [
         [14, 50],
@@ -236,6 +238,10 @@ describe("config trung tâm sát hạch", () => {
     expect(published(oldB)).toEqual(courses.B);
     const custom = { ...oldB, laneRadiusM: 2.9 };
     expect(published(custom)).toEqual(custom);
+    const questions = [
+      { text: "Câu cũ", options: ["A", "B"], critical: true, correct: 0 },
+    ];
+    const passScore = 1;
     const snapshot = {
       questions,
       passScore,

@@ -4,6 +4,17 @@
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./driving-theory": "./dist/driving-theory.js"
+  },
+  "typesVersions": {
+    "*": {
+      "driving-theory": [
+        "dist/driving-theory.d.ts"
+      ]
+    }
+  },
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc --noEmit",

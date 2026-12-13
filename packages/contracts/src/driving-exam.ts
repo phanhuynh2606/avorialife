@@ -72,6 +72,10 @@ export const DrivingExamViewSchema = z.object({
       text: z.string(),
       options: z.array(z.string()),
       critical: z.boolean(),
+      image: z
+        .string()
+        .regex(/^\/driving-exam\/(signs|situations)\/q\d{4}\.webp$/)
+        .optional(),
     }),
   ),
 });
@@ -83,6 +87,8 @@ export const DrivingExamBoardSchema = z.object({
     feeXu: z.object({ A1: z.number(), B: z.number() }),
     questionCount: z.number(),
     passScore: z.number(),
+    questionCountB: z.number().optional(),
+    passScoreB: z.number().optional(),
     practicalSeconds: z.number(),
     practicalSecondsB: z.number().optional(),
     retryCooldown: z.number(),

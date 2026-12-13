@@ -302,8 +302,16 @@ it.each([
 ])(
   "cho đăng ký %s bằng xe sở hữu %s khi chưa lên xe",
   async (license, kind) => {
-    const { service, tx } = fixture([kind]);
+    const { service, tx, snapshot } = fixture([kind]);
     const started = await service.start("player", license, "eligible");
+    const { questions } = DrivingExamViewSchema.parse(started);
+    expect(questions).toHaveLength(license === "B" ? 10 : 7);
+    expect(snapshot().passScore).toBe(license === "B" ? 8 : 6);
+    expect(questions.filter((q) => q.critical)).toHaveLength(1);
+    expect(questions.filter((q) => q.image)).toHaveLength(
+      license === "B" ? 5 : 3,
+    );
+    expect(started.questions.every((q) => !("correct" in q))).toBe(true);
     expect(started).toMatchObject({
       license,
       phase: DRIVING_EXAM_PHASE.THEORY,
@@ -318,7 +326,7 @@ it("dùng lại lượt đã thu phí kể cả khi lượt cũ đã đóng; req
   const { now, service, snapshot, tx, goToTheory, leaveExam, goToCheckIn } =
     fixture();
   const initial = await service.start("player", "A1", "same");
-  expect(DrivingExamViewSchema.parse(initial).questions).toHaveLength(5);
+  expect(DrivingExamViewSchema.parse(initial).questions).toHaveLength(7);
   expect(initial.questions.some((question) => "correct" in question)).toBe(
     false,
   );

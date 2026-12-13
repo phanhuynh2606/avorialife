@@ -1,0 +1,1285 @@
+[
+  {
+    "id": "Q0001",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Phần của đường bộ được sử dụng cho phương tiện giao thông đường bộ đi lại là gì?",
+    "options": [
+      "Phần mặt đường và lề đường.",
+      "Phần đường xe chạy.",
+      "Phần đường xe cơ giới."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 5
+  },
+  {
+    "id": "Q0002",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Làn đường là gì?",
+    "options": [
+      "Là một phần của phần đường xe chạy được chia theo chiều dọc của đường, sử dụng cho xe chạy.",
+      "Là một phần của phần đường xe chạy được chia theo chiều dọc của đường, có đủ chiều rộng cho xe chạy an toàn.",
+      "Là đường cho xe ô tô chạy, dừng, đỗ an toàn."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 5
+  },
+  {
+    "id": "Q0005",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Vạch kẻ đường là gì?",
+    "options": [
+      "Là báo hiệu đường bộ để hỗ trợ cảnh báo nguy hiểm cho người tham gia giao thông đường bộ.",
+      "Là vạch chỉ sự phân chia làn đường, vị trí hoặc hướng đi, vị trí dừng lại.",
+      "Là báo hiệu cho người tham gia giao thông đường bộ về các thông tin của đường bộ.",
+      "Cả ba ý trên."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 5
+  },
+  {
+    "id": "Q0006",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người điều khiển phương tiện tham gia giao thông đường bộ được hiểu như thế nào là đúng?",
+    "options": [
+      "Là người điều khiển xe cơ giới, người điều khiển xe thô sơ, người điều khiển xe máy chuyên dùng.",
+      "Là người được giao nhiệm vụ hướng dẫn giao thông trên đường bộ.",
+      "Cả hai ý trên."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 6
+  },
+  {
+    "id": "Q0007",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người lái xe được hiểu như thế nào là đúng?",
+    "options": [
+      "Là người điều khiển xe cơ giới.",
+      "Là người điều khiển xe thô sơ.",
+      "Là người điều khiển xe máy chuyên dùng."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 6
+  },
+  {
+    "id": "Q0010",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Phương tiện giao thông đường bộ gồm những loại nào?",
+    "options": [
+      "Phương tiện giao thông cơ giới đường bộ.",
+      "Phương tiện giao thông thô sơ đường bộ, xe máy chuyên dùng và các loại xe tương tự.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 6
+  },
+  {
+    "id": "Q0011",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người tham gia giao thông đường bộ gồm những đối tượng nào?",
+    "options": [
+      "Người điều khiển, người được chở trên phương tiện tham gia giao thông đường bộ.",
+      "Người điều khiển, dẫn dắt vật nuôi trên đường bộ; người đi bộ trên đường bộ.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 6
+  },
+  {
+    "id": "Q0012",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người điều khiển phương tiện tham gia giao thông đường bộ gồm những đối tượng nào dưới đây?",
+    "options": [
+      "Người điều khiển xe cơ giới, người điều khiển xe thô sơ.",
+      "Người điều khiển xe máy chuyên dùng.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 7
+  },
+  {
+    "id": "Q0013",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người điều khiển giao thông đường bộ được hiểu như thế nào là đúng?",
+    "options": [
+      "Là người điều khiển phương tiện tham gia giao thông đường bộ.",
+      "Là Cảnh sát giao thông và người được giao nhiệm vụ hướng dẫn giao thông trên đường bộ.",
+      "Là người tham gia giao thông đường bộ."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 7
+  },
+  {
+    "id": "Q0019",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Hành vi nào dưới đây bị nghiêm cấm?",
+    "options": [
+      "Sử dụng xe đạp đi trên các tuyến quốc lộ.",
+      "Rải vật sắc nhọn, đổ chất gây trơn trượt trên đường bộ.",
+      "Cả hai ý trên."
+    ],
+    "correct": 1,
+    "critical": true,
+    "sourcePage": 8
+  },
+  {
+    "id": "Q0022",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Hành vi đua xe trái phép bị xử lý như thế nào?",
+    "options": [
+      "Chỉ bị nhắc nhở.",
+      "Tùy theo mức độ của hành vi vi phạm có thể bị xử lý hành chính hoặc xử lý hình sự."
+    ],
+    "correct": 1,
+    "critical": true,
+    "sourcePage": 8
+  },
+  {
+    "id": "Q0023",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Hành vi của người điều khiển xe ô tô và các loại xe tương tự khi tham gia giao thông đường bộ mà trong cơ thể có chất ma túy thì bị áp dụng hình thức xử phạt vi phạm hành chính nào dưới đây?",
+    "options": ["Bị phạt tiền.", "Bị tước giấy phép lái xe.", "Cả hai ý trên."],
+    "correct": 2,
+    "critical": true,
+    "sourcePage": 9
+  },
+  {
+    "id": "Q0024",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người điều khiển phương tiện tham gia giao thông đường bộ mà trong máu hoặc hơi thở có nồng độ cồn có bị nghiêm cấm không?",
+    "options": [
+      "Bị nghiêm cấm.",
+      "Không bị nghiêm cấm.",
+      "Không bị nghiêm cấm, nếu nồng độ cồn trong máu ở mức nhẹ, có thể điều khiển phương tiện tham gia giao thông."
+    ],
+    "correct": 0,
+    "critical": true,
+    "sourcePage": 9
+  },
+  {
+    "id": "Q0025",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Hành vi của người điều khiển xe ô tô và các loại xe tương tự khi tham gia giao thông đường bộ mà trong máu hoặc hơi thở có nồng độ cồn thì bị áp dụng hình thức xử phạt vi phạm hành chính nào dưới đây?",
+    "options": [
+      "Bị phạt tiền.",
+      "Có thể bị tước giấy phép lái xe.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": true,
+    "sourcePage": 9
+  },
+  {
+    "id": "Q0026",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Theo Luật Phòng chống tác hại của rượu, bia, đối tượng nào dưới đây bị cấm sử dụng rượu, bia khi tham gia giao thông?",
+    "options": [
+      "Người điều khiển xe ô tô, xe mô tô, xe đạp, xe gắn máy.",
+      "Người được chở trên xe cơ giới.",
+      "Cả hai ý trên."
+    ],
+    "correct": 0,
+    "critical": true,
+    "sourcePage": 9
+  },
+  {
+    "id": "Q0027",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Hành vi giao xe ô tô, mô tô cho người nào sau đây tham gia giao thông đường bộ bị nghiêm cấm?",
+    "options": [
+      "Người chưa đủ tuổi theo quy định.",
+      "Người không có giấy phép lái xe.",
+      "Người có giấy phép lái xe nhưng đã bị trừ hết 12 điểm.",
+      "Cả ba ý trên."
+    ],
+    "correct": 3,
+    "critical": true,
+    "sourcePage": 9
+  },
+  {
+    "id": "Q0031",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Việc sản xuất, sử dụng, mua, bán trái phép biển số xe có bị nghiêm cấm hay không?",
+    "options": [
+      "Không bị nghiêm cấm.",
+      "Bị nghiêm cấm.",
+      "Bị nghiêm cấm tuỳ trường hợp."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 10
+  },
+  {
+    "id": "Q0033",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Có bao nhiêu nhóm biển báo hiệu đường bộ?",
+    "options": [
+      "Ba nhóm: Biển báo cấm, biển báo nguy hiểm và biển hiệu lệnh.",
+      "Bốn nhóm: Biển báo cấm, biển báo nguy hiểm, biển hiệu lệnh và biển phụ.",
+      "Năm nhóm: Biển báo cấm, biển báo nguy hiểm, biển hiệu lệnh, biển chỉ dẫn, biển phụ."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 10
+  },
+  {
+    "id": "Q0041",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người lái xe trên đường cần chấp hành quy định về tốc độ tối đa như thế nào?",
+    "options": [
+      "Chỉ lớn hơn tốc độ tối đa cho phép khi đường vắng.",
+      "Chỉ lớn hơn tốc độ tối đa cho phép khi vào ban đêm.",
+      "Không vượt quá tốc độ tối đa cho phép."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 13
+  },
+  {
+    "id": "Q0043",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Phương tiện tham gia giao thông đường bộ di chuyển với tốc độ thấp hơn phải đi như thế nào?",
+    "options": [
+      "Đi về bên trái theo chiều đi của mình.",
+      "Đi về bên phải theo chiều đi của mình.",
+      "Đi ở bất cứ bên nào nhưng phải bấm đèn cảnh báo nguy hiểm để báo hiệu cho các phương tiện khác."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 13
+  },
+  {
+    "id": "Q0044",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Trên một chiều đường có vạch kẻ phân làn đường, người lái xe cơ giới, xe máy chuyên dùng phải điều khiển xe đi trên làn đường nào?",
+    "options": [
+      "Đi trên làn đường bên phải trong cùng.",
+      "Đi trên làn đường bên trái.",
+      "Đi ở bất cứ làn nào nhưng phải bảo đảm tốc độ cho phép."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 13
+  },
+  {
+    "id": "Q0047",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người lái xe được phép vượt xe trên cầu hẹp có một làn đường, đường cong có tầm nhìn bị hạn chế hay không?",
+    "options": [
+      "Được phép vượt khi đường vắng.",
+      "Không được phép vượt.",
+      "Được phép vượt khi có việc gấp."
+    ],
+    "correct": 1,
+    "critical": true,
+    "sourcePage": 14
+  },
+  {
+    "id": "Q0048",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Muốn vượt xe phía trước, người lái xe mô tô phải có tín hiệu như thế nào dưới đây để bảo đảm an toàn?",
+    "options": [
+      "Bấm còi liên tục để xe phía trước biết xe mình xin vượt.",
+      "Rú ga liên tục để xe phía trước biết xe mình xin vượt.",
+      "Báo hiệu nhấp nháy bằng đèn chiếu sáng phía trước hoặc còi."
+    ],
+    "correct": 2,
+    "critical": true,
+    "sourcePage": 14
+  },
+  {
+    "id": "Q0049",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Khi lái xe trong khu đông dân cư, khu vực cơ sở khám bệnh, chữa bệnh trừ các khu vực có biển cấm sử dụng còi, người lái xe được sử dụng còi trong thời gian nào?",
+    "options": [
+      "Từ 22 giờ ngày hôm trước đến 05 giờ ngày hôm sau.",
+      "Từ 05 giờ đến 22 giờ.",
+      "Từ 23 giờ ngày hôm trước đến 05 giờ sáng hôm sau."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 14
+  },
+  {
+    "id": "Q0057",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Khi chuyển làn đường, người lái xe phải bật đèn tín hiệu báo rẽ như thế nào là đúng quy tắc giao thông?",
+    "options": [
+      "Khi bắt đầu chuyển làn đường.",
+      "Trước khi thay đổi làn đường.",
+      "Sau khi thay đổi làn đường."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 15
+  },
+  {
+    "id": "Q0058",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Người lái xe không được lùi xe ở những khu vực nào dưới đây?",
+    "options": [
+      "Ở đường một chiều, khu vực cấm dừng, trên phần đường dành cho người đi bộ qua đường.",
+      "Nơi đường bộ giao nhau, đường bộ giao nhau cùng mức với đường sắt.",
+      "Nơi tầm nhìn bị che khuất, trong hầm đường bộ, trên đường cao tốc.",
+      "Cả ba ý trên."
+    ],
+    "correct": 3,
+    "critical": true,
+    "sourcePage": 15
+  },
+  {
+    "id": "Q0059",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người điều khiển phương tiện tham gia giao thông không được dừng xe, đỗ xe ở những vị trí nào sau đây?",
+    "options": [
+      "Trên miệng cống thoát nước, miệng hầm của đường điện thoại, điện cao thế, chỗ dành riêng cho xe chữa cháy lấy nước.",
+      "Trong phạm vi an toàn của đường sắt.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 16
+  },
+  {
+    "id": "Q0061",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Khi dừng, đỗ xe trên đường phố hẹp, người lái xe ô tô phải dừng, đỗ xe ở vị trí cách xe ô tô đang đỗ ngược chiều khoảng cách tối thiểu là bao nhiêu mét trong các trường hợp dưới đây để bảo đảm an toàn?",
+    "options": ["10 mét.", "15 mét.", "20 mét.", "25 mét."],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 16
+  },
+  {
+    "id": "Q0063",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người điều khiển xe mô tô hai bánh, xe mô tô ba bánh, xe gắn máy có được phép sử dụng xe để kéo hoặc đẩy các phương tiện khác khi tham gia giao thông không?",
+    "options": [
+      "Được phép.",
+      "Nếu phương tiện được kéo, đẩy có khối lượng nhỏ hơn phương tiện của mình.",
+      "Tùy trường hợp.",
+      "Không được phép."
+    ],
+    "correct": 3,
+    "critical": true,
+    "sourcePage": 16
+  },
+  {
+    "id": "Q0071",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người lái xe mô tô hai bánh, xe mô tô ba bánh, xe gắn máy không được thực hiện các hành vi nào sau đây?",
+    "options": [
+      "Đi xe dàn hàng ngang; đi xe vào phần đường dành cho người đi bộ và phương tiện khác.",
+      "Sử dụng ô, thiết bị âm thanh, trừ thiết bị trợ thính.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": true,
+    "sourcePage": 18
+  },
+  {
+    "id": "Q0082",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Khi điều khiển xe chạy trên đường, biết có xe sau xin vượt, nếu không đủ điều kiện an toàn người điều khiển phương tiện phải làm gì?",
+    "options": [
+      "Có tín hiệu rẽ trái để báo hiệu cho người điều khiển phương tiện tham gia giao thông đường bộ phía sau biết là chưa được vượt.",
+      "Tiếp tục đi cho đến khi đủ điều kiện an toàn, nếu xe sau vẫn xin vượt thì báo hiệu cho xe sau vượt.",
+      "Tăng tốc độ để báo hiệu cho xe xin vượt biết là chưa được vượt."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 20
+  },
+  {
+    "id": "Q0086",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Khi muốn lùi xe ở nơi có tầm nhìn bị che khuất, người lái xe phải xử lý như thế nào để đảm bảo an toàn?",
+    "options": [
+      "Phải lùi thật chậm.",
+      "Bấm còi 3 lần liên tiếp trước khi lùi.",
+      "Không được lùi xe."
+    ],
+    "correct": 2,
+    "critical": true,
+    "sourcePage": 21
+  },
+  {
+    "id": "Q0089",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Khi đang lái xe xuống dốc gặp một xe đang đi lên dốc, người lái xe phải làm gì?",
+    "options": [
+      "Tiếp tục đi và phát tín hiệu cho xe lên dốc nhường đường cho xe bạn.",
+      "Nhường đường cho xe lên dốc.",
+      "Chỉ nhường đường khi xe lên dốc nháy đèn."
+    ],
+    "correct": 1,
+    "critical": true,
+    "sourcePage": 22
+  },
+  {
+    "id": "Q0095",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Xe ưu tiên (trừ đoàn xe tang) tham gia giao thông đường bộ khi đi làm nhiệm vụ được quyền ưu tiên nào dưới đây?",
+    "options": [
+      "Không bị hạn chế tốc độ.",
+      "Được phép đi không phụ thuộc vào tín hiệu đèn giao thông, đi vào đường ngược chiều, các đường khác có thể đi được.",
+      "Được đi ngược chiều trên làn dừng xe khẩn cấp trên đường cao tốc.",
+      "Cả ba ý trên."
+    ],
+    "correct": 3,
+    "critical": false,
+    "sourcePage": 23
+  },
+  {
+    "id": "Q0108",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Trên đường mà mỗi chiều đường xe chạy chỉ có một làn đường dành cho xe cơ giới, người lái xe không được vượt xe khác trong trường hợp nào dưới đây?",
+    "options": [
+      "Có chướng ngại vật phía trước, xe chạy phía trước có tín hiệu vượt xe khác.",
+      "Xe chạy phía trước đã có tín hiệu rẽ phải và tránh về bên phải.",
+      "Cả hai ý trên."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 26
+  },
+  {
+    "id": "Q0109",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 1,
+    "text": "Người lái xe được phép vượt xe khác về bên phải trong trường hợp nào dưới đây?",
+    "options": [
+      "Xe phía trước có tín hiệu rẽ trái hoặc đang rẽ trái hoặc khi xe chuyên dùng đang làm việc trên đường mà không thể vượt bên trái.",
+      "Xe phía trước đang đi sát lề đường bên trái.",
+      "Cả hai ý trên."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 26
+  },
+  {
+    "id": "Q0112",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Khi tham gia giao thông trên đường cao tốc, xe ưu tiên đi làm nhiệm vụ khẩn cấp được đi ngược chiều trong trường hợp nào dưới đây?",
+    "options": [
+      "Được đi ngược chiều bất cứ làn đường nào của đường cao tốc có thể đi được.",
+      "Chỉ được đi ngược chiều trên làn dừng xe khẩn cấp.",
+      "Chỉ được đi ngược chiều trên làn đường sát dải phân cách của đường cao tốc."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 27
+  },
+  {
+    "id": "Q0113",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Khi tham gia giao thông trên đường cao tốc, người lái xe không được thực hiện hành vi nào sau đây?",
+    "options": [
+      "Dừng, đỗ xe trên phần đường xe chạy, trừ trường hợp xe không thể di chuyển được vào làn đường khẩn cấp.",
+      "Lùi xe, quay đầu xe.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 27
+  },
+  {
+    "id": "Q0115",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Trên đường cao tốc, người lái xe xử lý như thế nào khi đã vượt quá lối ra của đường định rẽ?",
+    "options": [
+      "Quay đầu xe, chạy trên lề đường có lối ra và rẽ khỏi đường cao tốc.",
+      "Lùi xe trên lề đường có lối ra và rẽ khỏi đường cao tốc.",
+      "Tiếp tục lái xe và rẽ ở lối ra tiếp theo."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 27
+  },
+  {
+    "id": "Q0116",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Khi xảy ra ùn tắc trên đường cao tốc có làn dừng xe khẩn cấp, người lái xe có được cho xe chạy ở làn dừng xe khẩn cấp để nhanh chóng thoát khỏi khu vực ùn tắc không (trừ xe ưu tiên)?",
+    "options": ["Có.", "Không."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 27
+  },
+  {
+    "id": "Q0117",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Khi chuẩn bị nhập vào làn đường của đường cao tốc, người lái xe, người điều khiển xe máy chuyên dùng phải thực hiện như thế nào là đúng quy tắc giao thông?",
+    "options": [
+      "Có tín hiệu xin vào và phải nhường đường cho xe đang chạy trên đường.",
+      "Quan sát xe phía sau bảo đảm khoảng cách an toàn mới cho xe nhập vào làn đường sát bên phải.",
+      "Nếu có làn đường tăng tốc thì phải cho xe chạy trên làn đường đó trước khi nhập vào làn đường của đường cao tốc.",
+      "Cả ba ý trên."
+    ],
+    "correct": 3,
+    "critical": true,
+    "sourcePage": 27
+  },
+  {
+    "id": "Q0127",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Người có Giấy phép lái xe ô tô hạng B được phép điều khiển loại xe nào dưới đây?",
+    "options": [
+      "Xe ô tô chở người đến 08 chỗ (không kể chỗ của người lái xe).",
+      "Xe ô tô tải và ô tô chuyên dùng có khối lượng toàn bộ theo thiết kế đến 3.500 kg.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 30
+  },
+  {
+    "id": "Q0136",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Người tập lái xe ô tô khi tham gia giao thông đường bộ phải bảo đảm các điều kiện nào dưới đây?",
+    "options": [
+      "Phải thực hành trên xe tập lái, trên tuyến đường tập lái và có giáo viên dạy lái bảo trợ tay lái.",
+      "Phải mang theo giấy phép xe tập lái.",
+      "Cả hai ý trên."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 32
+  },
+  {
+    "id": "Q0148",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Trên đường bộ (trừ đường cao tốc) trong khu vực đông dân cư, đường đôi hoặc đường một chiều có từ hai làn cơ giới trở lên, loại xe nào dưới đây được tham gia giao thông với tốc độ khai thác tối đa là 60 km/h?",
+    "options": [
+      "Ô tô tải, ô tô chở người trên 28 chỗ không kể chỗ của người lái xe.",
+      "Xe gắn máy, xe máy chuyên dùng.",
+      "Cả hai ý trên."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 34
+  },
+  {
+    "id": "Q0162",
+    "licenseClasses": ["B"],
+    "chapter": 1,
+    "text": "Khi điều khiển xe chạy với tốc độ dưới 60 km/h, để bảo đảm khoảng cách an toàn giữa hai xe, người lái xe phải điều khiển xe như thế nào?",
+    "options": [
+      "Chủ động giữ khoảng cách an toàn phù hợp với xe chạy liền trước xe của mình.",
+      "Bảo đảm khoảng cách an toàn tùy thuộc vào mật độ phương tiện, tình hình giao thông thực tế.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 37
+  },
+  {
+    "id": "Q0182",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 2,
+    "text": "Những hành vi nào sau đây thể hiện là người có văn hóa giao thông?",
+    "options": [
+      "Luôn tuân thủ pháp luật về trật tự, an toàn giao thông đường bộ, nhường nhịn và giúp đỡ người khác.",
+      "Đi nhanh, vượt đèn đỏ nếu không có lực lượng Công an.",
+      "Bấm còi và nháy đèn liên tục để cảnh báo xe khác.",
+      "Tránh nhường đường để đi nhanh hơn."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 43
+  },
+  {
+    "id": "Q0187",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 2,
+    "text": "Người lái xe không điều khiển xe đi đúng làn đường quy định, phóng nhanh, vượt ẩu, vượt đèn đỏ, đi vào đường cấm được coi là hành vi nào trong các hành vi dưới đây?",
+    "options": [
+      "Là thiếu văn hóa giao thông, vi phạm pháp luật về trật tự, an toàn giao thông đường bộ.",
+      "Là thiếu văn hóa giao thông."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 44
+  },
+  {
+    "id": "Q0193",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 2,
+    "text": "Khi tham gia giao thông việc sử dụng còi xe nên dùng như thế nào để thể hiện là người có văn hóa giao thông?",
+    "options": [
+      "Chỉ bấm còi khi thật sự cần thiết, không bấm còi liên tục hoặc kéo dài, sử dụng còi với mức âm lượng theo quy định.",
+      "Bấm còi liên tục để các xe khác nhường đường.",
+      "Bấm còi to khi đi qua khu vực đông dân cư.",
+      "Không cần dùng còi, tránh gây tiếng ồn là văn minh."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 45
+  },
+  {
+    "id": "Q0199",
+    "licenseClasses": ["B"],
+    "chapter": 2,
+    "text": "Khi gặp vụ tai nạn giao thông, người lái xe nên hành động như thế nào?",
+    "options": [
+      "Chạy đi để tránh rắc rối.",
+      "Dừng xe, hỗ trợ nạn nhân và báo cho cơ quan chức năng.",
+      "Chỉ quan sát rồi tiếp tục di chuyển.",
+      "Chỉ giúp đỡ nếu có người thân trong vụ tai nạn."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 46
+  },
+  {
+    "id": "Q0235",
+    "licenseClasses": ["B"],
+    "chapter": 3,
+    "text": "Khi điều khiển xe ô tô qua đường sắt không có rào chắn, không có người điều khiển giao thông, người lái xe phải xử lý như thế nào?",
+    "options": [
+      "Giảm tốc độ, dừng lại trước vạch dừng, quan sát cả hai phía, nếu không có tàu đi tới, tăng ga nhẹ vượt qua đường sắt.",
+      "Nếu thấy có tàu đi tới thì dừng lại trước vạch dừng, chỉ khi tàu đi qua mới được đi.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 55
+  },
+  {
+    "id": "Q0237",
+    "licenseClasses": ["B"],
+    "chapter": 3,
+    "text": "Khi điều khiển xe ô tô có hộp số tự động đi vào đường trơn trượt, lầy lội, người lái xe phải xử lý như thế nào để đảm bảo an toàn?",
+    "options": [
+      "Về số thấp, kết hợp phanh chân để giảm tốc độ.",
+      "Giữ nguyên tay số D, kết hợp phanh đỗ để giảm tốc độ.",
+      "Về số N (số 0), kết hợp phanh chân để giảm tốc độ."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 56
+  },
+  {
+    "id": "Q0240",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 3,
+    "text": "Khi tầm nhìn bị hạn chế bởi sương mù hoặc mưa to, người lái xe phải thực hiện các thao tác nào để bảo đảm an toàn?",
+    "options": [
+      "Tăng tốc độ, chạy gần xe trước, nhìn đèn hậu để định hướng.",
+      "Giảm tốc độ, chạy cách xa xe trước với khoảng cách an toàn, bật đèn sương mù và đèn chiếu gần.",
+      "Tăng tốc độ, bật đèn pha vượt qua xe chạy trước."
+    ],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 56
+  },
+  {
+    "id": "Q0241",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 3,
+    "text": "Khi đèn pha của xe đi ngược chiều gây chói mắt, làm giảm khả năng quan sát trên đường, người lái xe xử lý như thế nào dưới đây để bảo đảm an toàn?",
+    "options": [
+      "Giảm tốc độ, giữ vững tay lái, nhìn chếch sang lề đường bên phải.",
+      "Bật đèn pha chiếu xa và giữ nguyên tốc độ.",
+      "Tăng tốc độ, bật đèn pha đối diện xe phía trước."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 56
+  },
+  {
+    "id": "Q0242",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 3,
+    "text": "Để đạt được hiệu quả phanh cao nhất, người lái xe mô tô phải sử dụng các kỹ năng như thế nào dưới đây?",
+    "options": [
+      "Sử dụng phanh trước.",
+      "Sử dụng phanh sau.",
+      "Giảm hết ga, sử dụng đồng thời cả phanh sau và phanh trước."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 57
+  },
+  {
+    "id": "Q0243",
+    "licenseClasses": ["B"],
+    "chapter": 3,
+    "text": "Khi lái xe ô tô trên mặt đường có nhiều \"ổ gà\", người lái xe phải thực hiện thao tác như thế nào để bảo đảm an toàn?",
+    "options": [
+      "Giảm tốc độ, về số thấp và giữ đều ga.",
+      "Tăng tốc độ cho xe lướt qua nhanh.",
+      "Tăng tốc độ, đánh lái liên tục để tránh \"ổ gà\"."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 57
+  },
+  {
+    "id": "Q0247",
+    "licenseClasses": ["B"],
+    "chapter": 3,
+    "text": "Điều khiển xe ô tô trong khu vực đông dân cư cần lưu ý điều gì dưới đây?",
+    "options": [
+      "Giảm tốc độ đến mức an toàn, quan sát, nhường đường cho người đi bộ, giữ khoảng cách an toàn với các xe phía trước.",
+      "Đi đúng làn đường quy định, chỉ được chuyển làn đường ở nơi cho phép, nhưng phải quan sát.",
+      "Cả hai ý trên."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 57
+  },
+  {
+    "id": "Q0250",
+    "licenseClasses": ["B"],
+    "chapter": 3,
+    "text": "Người lái xe được dừng xe, đỗ xe trên làn dừng khẩn cấp của đường cao tốc trong trường hợp nào dưới đây?",
+    "options": [
+      "Xe gặp sự cố, tai nạn hoặc trường hợp khẩn cấp không thể di chuyển bình thường.",
+      "Để nghỉ ngơi, đi vệ sinh, chụp ảnh, làm việc riêng...",
+      "Cả hai ý trên."
+    ],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 58
+  },
+  {
+    "id": "Q0257",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 3,
+    "text": "Khi điều khiển xe mô tô quay đầu, người lái xe cần thực hiện như thế nào để bảo đảm an toàn?",
+    "options": [
+      "Bật tín hiệu báo rẽ trước khi quay đầu, từ từ giảm tốc độ đến mức có thể dừng lại.",
+      "Chỉ quay đầu xe tại những nơi được phép quay đầu.",
+      "Quan sát an toàn các phương tiện tới từ phía trước, phía sau, hai bên đồng thời nhường đường cho xe từ bên phải và phía trước đi tới.",
+      "Cả ba ý trên."
+    ],
+    "correct": 3,
+    "critical": false,
+    "sourcePage": 59
+  },
+  {
+    "id": "Q0258",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 3,
+    "text": "Tay ga trên xe mô tô hai bánh có tác dụng gì dưới đây?",
+    "options": [
+      "Để điều khiển xe chạy về phía trước.",
+      "Để điều tiết công suất động cơ qua đó điều khiển tốc độ của xe.",
+      "Để điều khiển xe chạy lùi.",
+      "Ý 1 và ý 2."
+    ],
+    "correct": 3,
+    "critical": false,
+    "sourcePage": 60
+  },
+  {
+    "id": "Q0259",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 3,
+    "text": "Gương chiếu hậu của xe mô tô hai bánh có tác dụng gì dưới đây?",
+    "options": [
+      "Để quan sát an toàn phía bên trái khi chuẩn bị rẽ trái.",
+      "Để quan sát an toàn phía bên phải khi chuẩn bị rẽ phải.",
+      "Để quan sát an toàn phía sau của bên trái và bên phải trước khi chuyển hướng.",
+      "Để quan sát an toàn phía trước cả bên trái và bên phải trước khi chuyển hướng."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 60
+  },
+  {
+    "id": "Q0306",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu cấm xe mô tô hai bánh đi vào?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 72,
+    "image": "/driving-exam/signs/q0306.webp"
+  },
+  {
+    "id": "Q0311",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào cấm xe tải vượt?",
+    "options": ["Biển 1.", "Biển 2.", "Cả hai biển."],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 74,
+    "image": "/driving-exam/signs/q0311.webp"
+  },
+  {
+    "id": "Q0312",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào xe ô tô con được phép vượt?",
+    "options": ["Biển 1.", "Biển 2."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 74,
+    "image": "/driving-exam/signs/q0312.webp"
+  },
+  {
+    "id": "Q0313",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào cấm quay đầu xe?",
+    "options": ["Biển 1.", "Biển 2.", "Không biển nào.", "Cả hai biển."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 75,
+    "image": "/driving-exam/signs/q0313.webp"
+  },
+  {
+    "id": "Q0314",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào cấm xe rẽ trái?",
+    "options": ["Biển 1.", "Biển 2.", "Cả hai biển."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 75,
+    "image": "/driving-exam/signs/q0314.webp"
+  },
+  {
+    "id": "Q0316",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào cấm xe ô tô rẽ trái?",
+    "options": ["Biển 1.", "Biển 2.", "Cả hai biển."],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 76,
+    "image": "/driving-exam/signs/q0316.webp"
+  },
+  {
+    "id": "Q0325",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào là biển \"Cấm đi ngược chiều\"?",
+    "options": ["Biển 1.", "Biển 2.", "Cả ba biển."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 79,
+    "image": "/driving-exam/signs/q0325.webp"
+  },
+  {
+    "id": "Q0337",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào hạn chế chiều cao của xe và hàng?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 83,
+    "image": "/driving-exam/signs/q0337.webp"
+  },
+  {
+    "id": "Q0350",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào xe mô tô hai bánh không được đi vào?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 87,
+    "image": "/driving-exam/signs/q0350.webp"
+  },
+  {
+    "id": "Q0369",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu \"Đường dành cho xe thô sơ\"?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 92,
+    "image": "/driving-exam/signs/q0369.webp"
+  },
+  {
+    "id": "Q0376",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu \"Cửa chui\"?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 95,
+    "image": "/driving-exam/signs/q0376.webp"
+  },
+  {
+    "id": "Q0380",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu \"Hết đoạn đường ưu tiên\"?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 96,
+    "image": "/driving-exam/signs/q0380.webp"
+  },
+  {
+    "id": "Q0389",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu \"Đường hai chiều\"?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 99,
+    "image": "/driving-exam/signs/q0389.webp"
+  },
+  {
+    "id": "Q0393",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu \"Đường đôi\"?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 100,
+    "image": "/driving-exam/signs/q0393.webp"
+  },
+  {
+    "id": "Q0400",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu \"Đường hầm\"?",
+    "options": ["Cả ba biển.", "Biển 2.", "Biển 2 và biển 3."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 103,
+    "image": "/driving-exam/signs/q0400.webp"
+  },
+  {
+    "id": "Q0401",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào dưới đây là biển \"Cầu hẹp\"?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 103,
+    "image": "/driving-exam/signs/q0401.webp"
+  },
+  {
+    "id": "Q0406",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào sau đây là biển \"Đường trơn\"?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 105,
+    "image": "/driving-exam/signs/q0406.webp"
+  },
+  {
+    "id": "Q0415",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào sau đây là biển \"Dốc xuống nguy hiểm\"?",
+    "options": ["Biển 1.", "Biển 2."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 108,
+    "image": "/driving-exam/signs/q0415.webp"
+  },
+  {
+    "id": "Q0416",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào sau đây là biển \"Dốc lên nguy hiểm\"?",
+    "options": ["Biển 1.", "Biển 2."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 108,
+    "image": "/driving-exam/signs/q0416.webp"
+  },
+  {
+    "id": "Q0428",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu \"Đường dành cho xe ô tô\"?",
+    "options": ["Biển 1.", "Biển 2."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 112,
+    "image": "/driving-exam/signs/q0428.webp"
+  },
+  {
+    "id": "Q0433",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu \"Hướng đi thẳng phải theo\"?",
+    "options": ["Biển 1.", "Biển 2."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 113,
+    "image": "/driving-exam/signs/q0433.webp"
+  },
+  {
+    "id": "Q0434",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu \"Đường một chiều\"?",
+    "options": ["Biển 1.", "Biển 2.", "Cả hai biển."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 114,
+    "image": "/driving-exam/signs/q0434.webp"
+  },
+  {
+    "id": "Q0443",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào cho phép quay đầu xe?",
+    "options": ["Biển 1.", "Biển 2.", "Cả hai biển."],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 117,
+    "image": "/driving-exam/signs/q0443.webp"
+  },
+  {
+    "id": "Q0464",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào báo hiệu kết thúc đường cao tốc?",
+    "options": ["Biển 1.", "Biển 2.", "Biển 3."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 124,
+    "image": "/driving-exam/signs/q0464.webp"
+  },
+  {
+    "id": "Q0466",
+    "licenseClasses": ["B"],
+    "chapter": 5,
+    "text": "Biển nào chỉ dẫn nhập làn xe?",
+    "options": ["Biển 1.", "Biển 2.", "Cả hai biển."],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 124,
+    "image": "/driving-exam/signs/q0466.webp"
+  },
+  {
+    "id": "Q0491",
+    "licenseClasses": ["B"],
+    "chapter": 6,
+    "text": "Xe nào phải nhường đường trong trường hợp này?",
+    "options": ["Xe con.", "Xe tải."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 133,
+    "image": "/driving-exam/situations/q0491.webp"
+  },
+  {
+    "id": "Q0492",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 6,
+    "text": "Trường hợp này xe nào được quyền đi trước?",
+    "options": ["Xe mô tô.", "Xe con."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 134,
+    "image": "/driving-exam/situations/q0492.webp"
+  },
+  {
+    "id": "Q0499",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 6,
+    "text": "Theo tín hiệu đèn, xe nào được phép đi?",
+    "options": ["Xe con và xe khách.", "Xe mô tô."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 137,
+    "image": "/driving-exam/situations/q0499.webp"
+  },
+  {
+    "id": "Q0509",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 6,
+    "text": "Xe nào đỗ vi phạm quy tắc giao thông?",
+    "options": [
+      "Chỉ xe mô tô.",
+      "Chỉ xe tải.",
+      "Cả ba xe.",
+      "Chỉ xe mô tô và xe tải."
+    ],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 142,
+    "image": "/driving-exam/situations/q0509.webp"
+  },
+  {
+    "id": "Q0517",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 6,
+    "text": "Xe nào được quyền đi trước trong trường hợp này?",
+    "options": ["Xe con.", "Xe mô tô."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 146,
+    "image": "/driving-exam/situations/q0517.webp"
+  },
+  {
+    "id": "Q0522",
+    "licenseClasses": ["B"],
+    "chapter": 6,
+    "text": "Những hướng nào xe tải được phép đi?",
+    "options": ["Cả ba hướng.", "Hướng 2 và 3."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 149,
+    "image": "/driving-exam/situations/q0522.webp"
+  },
+  {
+    "id": "Q0525",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 6,
+    "text": "Xe nào được quyền đi trước trong trường hợp này?",
+    "options": ["Xe mô tô.", "Xe con."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 150,
+    "image": "/driving-exam/situations/q0525.webp"
+  },
+  {
+    "id": "Q0527",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 6,
+    "text": "Xe nào vi phạm quy tắc giao thông?",
+    "options": ["Xe khách.", "Xe mô tô.", "Xe con.", "Xe con và xe mô tô."],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 151,
+    "image": "/driving-exam/situations/q0527.webp"
+  },
+  {
+    "id": "Q0531",
+    "licenseClasses": ["B"],
+    "chapter": 6,
+    "text": "Xe nào vượt đúng quy tắc giao thông?",
+    "options": ["Xe tải.", "Cả hai xe.", "Xe con."],
+    "correct": 2,
+    "critical": false,
+    "sourcePage": 153,
+    "image": "/driving-exam/situations/q0531.webp"
+  },
+  {
+    "id": "Q0541",
+    "licenseClasses": ["B"],
+    "chapter": 6,
+    "text": "Xe nào phải nhường đường là đúng quy tắc giao thông?",
+    "options": ["Xe A.", "Xe B."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 158,
+    "image": "/driving-exam/situations/q0541.webp"
+  },
+  {
+    "id": "Q0549",
+    "licenseClasses": ["B"],
+    "chapter": 6,
+    "text": "Xe nào đi trước là đúng quy tắc giao thông?",
+    "options": ["Xe của bạn.", "Xe tải."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 162,
+    "image": "/driving-exam/situations/q0549.webp"
+  },
+  {
+    "id": "Q0556",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 6,
+    "text": "Bạn có được phép vượt xe mô tô phía trước không?",
+    "options": ["Cho phép.", "Không được vượt."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 166,
+    "image": "/driving-exam/situations/q0556.webp"
+  },
+  {
+    "id": "Q0560",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 6,
+    "text": "Các xe đi theo hướng mũi tên, xe nào vi phạm quy tắc giao thông?",
+    "options": ["Xe con.", "Xe tải.", "Xe con, xe tải."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 168,
+    "image": "/driving-exam/situations/q0560.webp"
+  },
+  {
+    "id": "Q0588",
+    "licenseClasses": ["B"],
+    "chapter": 6,
+    "text": "Xe nào được đi trước trong trường hợp này?",
+    "options": ["Xe con.", "Xe của bạn."],
+    "correct": 1,
+    "critical": false,
+    "sourcePage": 182,
+    "image": "/driving-exam/situations/q0588.webp"
+  },
+  {
+    "id": "Q0592",
+    "licenseClasses": ["A1", "B"],
+    "chapter": 6,
+    "text": "Xe nào dừng đúng theo quy tắc giao thông?",
+    "options": ["Xe con.", "Xe mô tô.", "Cả 2 xe đều đúng."],
+    "correct": 0,
+    "critical": false,
+    "sourcePage": 184,
+    "image": "/driving-exam/situations/q0592.webp"
+  }
+]

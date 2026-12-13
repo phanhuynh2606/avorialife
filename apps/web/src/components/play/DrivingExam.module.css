@@ -207,3 +207,39 @@
 .actions :global(.gpn-btn) {
   flex: 1 1 auto;
 }
+
+.question {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.question legend {
+  max-width: 100%;
+  white-space: normal;
+  font-weight: 700;
+}
+.figure {
+  overflow: auto;
+  max-height: 40dvh;
+  margin-bottom: 8px;
+}
+.figure button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: #ffe6b4;
+  cursor: zoom-in;
+}
+.figure button[aria-pressed="true"] {
+  width: 180%;
+  cursor: zoom-out;
+}
+.figure img {
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+  border-radius: 8px;
+}
