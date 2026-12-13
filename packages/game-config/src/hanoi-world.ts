@@ -31,7 +31,7 @@ import {
 } from "./hanoi-layout";
 import { HANOI_PARK_LANDMARKS } from "./hanoi-landmark-layout";
 import { HANOI_WALK_BOUNDS, insideRing } from "./hanoi-walk";
-import { buildRoadGraph } from "./hanoi-road-graph";
+import { buildRoadGraph, withFountainAccess } from "./hanoi-road-graph";
 import { HANOI_ROAD_CLOSURES, roadClosureClearance, type HanoiRoadClosure } from "./hanoi-road-closures";
 import { hanoiAlleyClearance } from "./hanoi-street-layout";
 import { HANOI_VEHICLE_FOOTPRINTS, type VehiclePose } from "./hanoi-vehicle-collision";
@@ -120,7 +120,7 @@ export function sweepHanoiVehicle(from: VehiclePose, to: VehiclePose, code: Vehi
   return { pose: { ...toHanoiWorld(result.pose), yaw: result.pose.yaw }, hit: result.hit };
 }
 let roadGraph: ReturnType<typeof buildRoadGraph> | undefined;
-const getRoadGraph = () => (roadGraph ??= buildRoadGraph(HANOI_MAP.roads, getWalk().clear));
+const getRoadGraph = () => (roadGraph ??= buildRoadGraph(withFountainAccess(HANOI_MAP.roads), getWalk().clear));
 export const HANOI_ROAD_GRAPH: ReturnType<typeof buildRoadGraph> = {
   get nodes() { return getRoadGraph().nodes; },
   get adj() { return getRoadGraph().adj; },

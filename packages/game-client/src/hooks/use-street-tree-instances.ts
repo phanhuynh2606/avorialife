@@ -5,7 +5,7 @@ import type { StreetTreeInstance } from "../trees";
 import { createInstanceSlots, markInstanceSlot } from "./use-nearby-instances";
 
 // Chừa phần vai nhân vật và mép near plane khi camera lọt sát vào tán.
-const CANOPY_CLEARANCE = 0.55;
+const CANOPY_CLEARANCE = 0.28;
 
 export function createTreeBatchUpdate(
   mesh: THREE.InstancedMesh,
@@ -22,7 +22,10 @@ export function createTreeBatchUpdate(
     dummy.rotation.set(0, rotationY, 0);
     dummy.scale.setScalar(scale);
     dummy.updateMatrix();
-    return canopyBounds.clone().applyMatrix4(dummy.matrix).expandByScalar(CANOPY_CLEARANCE);
+    const bounds = canopyBounds.clone().applyMatrix4(dummy.matrix);
+    // Mép thấp thường chỉ có vài lá rủ. Chừa khe dưới tán để máy nhìn ngang vẫn thấy cành lá.
+    bounds.min.y += Math.min(0.65, (bounds.max.y - bounds.min.y) * 0.2);
+    return bounds.expandByScalar(CANOPY_CLEARANCE);
   });
   const ray = new THREE.Ray();
   const segmentBounds = new THREE.Box3();

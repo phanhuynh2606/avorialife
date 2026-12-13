@@ -300,7 +300,7 @@ export function buildApricotHotel() {
   return k.done();
 }
 
-/** Kem Tràng Tiền (35 Tràng Tiền): nhà phố 2 tầng kem vàng cổ, cửa vòm rộng, mái hiên sọc xanh kem, diềm biển hiệu. */
+/** Kem Tràng Tiền (18 Hàng Bài): nhà phố 2 tầng kem vàng cổ, cửa vòm rộng, mái hiên sọc xanh kem, diềm biển hiệu. */
 export function buildKemTrangTien() {
   const k = kit();
   const W = 12,
@@ -348,7 +348,8 @@ export type ExtraLandmark = {
   rotY: number;
   surface: "ground" | "greenery" | "sidewalk";
   build: () => THREE.BufferGeometry;
-  sign?: { dx: number; dz: number; yaw: number };
+  scaleX?: number;
+  sign?: { dx: number; dz: number; yaw: number; fascia?: boolean };
 };
 
 export const EXTRA_LANDMARKS: readonly ExtraLandmark[] = [
@@ -364,6 +365,6 @@ export const EXTRA_LANDMARKS: readonly ExtraLandmark[] = [
   { id: "bac_bo_phu", name: "Bắc Bộ Phủ", x: 444.4, y: 180.9, rotY: -1.7, surface: "ground", build: buildBacBoPhu, sign: { dx: 0, dz: 14.2, yaw: 0 } },
   { id: "trien_lam_trang_tien", name: "Triển lãm 45 Tràng Tiền", x: 275.0, y: 288.5, rotY: -1.86, surface: "ground", build: buildTrienLamTrangTien, sign: { dx: 0, dz: 24.6, yaw: 0 } },
   { id: "apricot_hotel", name: "Khách sạn Apricot", x: -19.8, y: 14.1, rotY: 1.92, surface: "ground", build: buildApricotHotel, sign: { dx: 0, dz: 17.2, yaw: 0 } },
-  { id: "kem_trang_tien", name: "Kem Tràng Tiền", ...HANOI_LANDMARK_POSE.kemTrangTien, surface: "sidewalk", build: buildKemTrangTien, sign: { dx: 0, dz: 7.4, yaw: 0 } },
+  { id: "kem_trang_tien", name: "Kem Tràng Tiền", ...HANOI_LANDMARK_POSE.kemTrangTien, surface: "sidewalk", build: buildKemTrangTien, scaleX: 0.84, sign: { dx: 0, dz: 6.78, yaw: 0, fascia: true } },
   { id: "rap_cong_nhan", name: "Rạp Công Nhân", x: 392.5, y: 327.5, rotY: -0.31, surface: "ground", build: buildRapCongNhan, sign: { dx: 0, dz: 24.3, yaw: 0 } },
 ];

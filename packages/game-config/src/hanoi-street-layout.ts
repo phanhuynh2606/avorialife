@@ -211,6 +211,46 @@ function disjointFragments(rings: Point[][]) {
 }
 const disjointSurfaces = (rings: Point[][]) => disjointFragments(rings).flat();
 
+// Đảo tròn và vạch phân luồng theo ảnh 31/10. Không tạo tuyến xe NPC qua quảng trường.
+function fountainLoop({ x, y, radius }: Point & { radius: number }) {
+  // Chừa hai quỹ đạo cho xe dài 5 m, giữ khoảng trống trước vùng đón xe ở phía đông.
+  const outerRadius = radius + 7;
+  const pavement: Point[][] = [], paint: Point[][] = [];
+  const point = (i: number, r: number) => ({
+    x: x + r * Math.cos(i * Math.PI / 40),
+    y: y + r * Math.sin(i * Math.PI / 40),
+  });
+  for (let i = 0; i < 80; i++) {
+    for (const [rings, inner, outer] of [[pavement, radius - 0.5, outerRadius], [paint, radius, radius + 0.19]] as const)
+      rings.push([point(i, inner), point(i, outer), point(i + 1, outer), point(i + 1, inner)]);
+  }
+  // Nối tiếp tuyến ở lối vào Đinh Tiên Hoàng và lối ra Lê Thái Tổ.
+  // Bo mũi vỉa hè phía điểm đón. Các tam giác lồi dùng chung cho mặt nhựa và va chạm.
+  const start = point(-4, outerRadius + 0.32);
+  const pivot = { x: x + 12, y: y + 7 };
+  pavement.push([pivot, point(-7, outerRadius), start]);
+  let previous = start;
+  for (let i = 1; i <= 12; i++) {
+    const t = i / 12;
+    const u = 1 - t;
+    const next = {
+      x: u * u * start.x + 2 * u * t * (x + 18.4) + t * t * (x + 25),
+      y: u * u * start.y + 2 * u * t * (y + 3.9) + t * t * (y + 3.45),
+    };
+    pavement.push([pivot, previous, next]);
+    previous = next;
+  }
+  pavement.push(
+    streetStrip({x: x - 11, y: y - 9}, {x: x - 14, y: y - 20}, 6),
+  );
+  // Vạch đứt giữa hai làn, ngắt ở cửa nhập và thoát.
+  for (let i = 35; i < 80; i += 4) {
+    const mid = radius + 3.5;
+    paint.push([point(i, mid), point(i, mid + 0.14), point(i + 2, mid + 0.14), point(i + 2, mid)]);
+  }
+  return { pavement, paint };
+}
+
 function streetAreas(roads: HanoiMap["roads"]) {
   const vehicle: Point[][] = [],
     footpaths: Point[][] = [],
@@ -269,7 +309,21 @@ function streetAreas(roads: HanoiMap["roads"]) {
     surface.push(circle(width / 2));
     if (surface === vehicle) sidewalks.push(circle(pavementWidth / 2 + SIDEWALK_WIDTH));
   }
-  return { vehicle, footpaths, alleys, alleyEdges, sidewalks, curbs, medianEdges };
+  const islands: Area[] = [];
+  for (const { trafficIsland } of roads) {
+    if (!trafficIsland) continue;
+    const { x, y, radius } = trafficIsland;
+    vehicle.push(...fountainLoop(trafficIsland).pavement);
+    // Cắt cả phần vỉa hè lọt vào đảo, tránh sinh cột điện và gốc cây trong bể.
+    islands.push(area(streetStrip({ x: x - radius, y }, { x: x + radius, y }, 2 * radius)));
+  }
+  if (!islands.length) return { vehicle, footpaths, alleys, alleyEdges, sidewalks, curbs, medianEdges };
+  const islandIndex = spatialIndex(islands);
+  return {
+    vehicle, footpaths, alleys, alleyEdges, medianEdges,
+    sidewalks: sidewalks.flatMap(ring => cut(ring, islandIndex)),
+    curbs: curbs.flatMap(ring => cut(ring, islandIndex)),
+  };
 }
 
 function medianHedge(edge: MedianEdge, oppositeEdges: MedianEdge[]) {
@@ -736,5 +790,7 @@ export function planRoadMarkings(roads: HanoiMap["roads"], onCrossing?: (a: Poin
       }
     }
   }
+  for (const { trafficIsland } of roads)
+    if (trafficIsland) dashes.push(...fountainLoop(trafficIsland).paint);
   return { dashes, yellow, zebras };
 }

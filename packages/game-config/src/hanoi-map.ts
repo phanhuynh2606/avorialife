@@ -9,6 +9,8 @@ export interface HanoiPolygon {
   outline: HanoiPoint[];
   holes?: HanoiPoint[][];
   height?: number;
+  /** Kiểu mặt đứng cố định theo bản đồ hoặc ảnh tham chiếu, không tự thêm tầng. */
+  mappedFacade?: "international" | "coffee-club" | "terrace" | "arcade" | "office" | "street";
   minHeight?: number;
   hidden3d?: boolean;
   /** Nhà ống sinh theo mặt phố (scripts/hanoi-frontage.py): cạnh `front` nhìn ra phố, kiểu mặt tiền `style` */
@@ -60,7 +62,7 @@ export interface HanoiMap {
   water: HanoiPolygon[];
   /** name: tên phố từ OSM (transportation_name), có ở các tuyến chính */
   /** oneway: chiều một chiều OSM (1 = theo thứ tự điểm, -1 = ngược lại), do scripts/hanoi-oneway.py gắn */
-  roads: { id: number; line: HanoiPoint[]; kind: string; name?: string; oneway?: 1 | -1 }[];
+  roads: { id: number; line: HanoiPoint[]; kind: string; name?: string; oneway?: 1 | -1; trafficIsland?: HanoiPoint & { radius: number } }[];
   greenery: (HanoiPolygon & { kind: string })[];
   /** Điểm mốc có tên (OSM poi) để đặt công trình/dịch vụ đúng chỗ thật */
   pois?: HanoiPoi[];

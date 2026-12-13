@@ -1,3 +1,5 @@
+import { FOUNTAIN_SCALE } from "./city-prop-placements";
+import { LANDMARK_TRIM } from "./landmark-lighting";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import {
   FISHING_CONFIG,
@@ -46,6 +48,8 @@ import { precompile } from "../hooks/use-precompiled";
 type LandmarkName = keyof typeof HANOI_MODELS | `npc_${(typeof NPC_EXTERIORS)[number]["code"]}`;
 const LANDMARK_MODELS: Readonly<Partial<Record<LandmarkName, string>>> = HANOI_MODELS;
 
+const MONUMENTS = new Set(["tuong_dai_ly_thai_to", "cam_tu_quan", "tuong_duc_me", "dai_vua_le", "dong_kinh_nghia_thuc"]);
+
 /** Tải công trình GLB dựng đúng tỉ lệ 1:1 theo mét (gốc tâm đáy, +Z mặt tiền), tăng nhẹ phát sáng khi đêm. */
 const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   name,
@@ -76,6 +80,7 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   const resources = useMemo(() => {
     const banner = subtitle ? createWelcomeBanner(subtitle) : undefined;
     const clone = scene.clone(true);
+    const trim = LANDMARK_TRIM[name]?.();
     let spray: THREE.MeshBasicNodeMaterial | undefined;
     // Resolve transforms once instead of walking up the hierarchy for each mesh.
     clone.updateMatrixWorld(true);
@@ -84,6 +89,7 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
     const size = new THREE.Vector3();
     const scale = new THREE.Vector3();
     const list: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
+    const facadeWash = new Set<THREE.MeshStandardMaterial>();
     const clonedMats = new Map<THREE.Material, THREE.Material>();
     clone.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -105,6 +111,12 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
         let copy = clonedMats.get(src) as THREE.MeshStandardMaterial | undefined;
         if (!copy) {
           copy = src.clone();
+          // Hắt sáng có màu theo atlas đá, đồng, không làm sáng nền trong suốt.
+          if (!src.transparent && !src.emissiveMap && src.map && (trim || MONUMENTS.has(name))) {
+            copy.emissiveMap = src.map;
+            copy.emissive.set("#ffe0b2");
+            facadeWash.add(copy);
+          }
           if (banner && src.name === WELCOME_BANNER_MATERIAL) {
             copy.map = banner;
             copy.emissiveMap = banner;
@@ -115,11 +127,19 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
         o.material = copy;
       }
     });
-    return { model: clone, meshes: meshList, shadowCasters, emissives: list, banner, spray };
-  }, [scene, subtitle, scaleX]);
+    const edge = trim && new THREE.MeshBasicMaterial({ vertexColors: true });
+    if (trim && edge) {
+      const mesh = new THREE.Mesh(trim, edge);
+      clone.add(mesh);
+      meshList.push(mesh);
+    }
+    return { model: clone, meshes: meshList, shadowCasters, emissives: list, banner, spray, edge, trim, facadeWash };
+  }, [scene, subtitle, scaleX, name]);
   const { model, meshes, shadowCasters, emissives } = resources;
 
-  useDispose(resources, ({ model, banner, emissives, spray }) => {
+  useDispose(resources, ({ model, banner, emissives, spray, edge, trim }) => {
+    edge?.dispose();
+    trim?.dispose();
     spray?.dispose();
     disposeModelObjects(model);
     banner?.dispose();
@@ -148,9 +168,10 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   }, [get, model, onReady]);
 
   useEffect(() => {
+    resources.edge?.color.setScalar(0.72 + night * 0.89);
     const boost = 1 + night * 2.2;
-    for (const { mat, base } of emissives) mat.emissiveIntensity = base * boost;
-  }, [emissives, night]);
+    for (const { mat, base } of emissives) mat.emissiveIntensity = resources.facadeWash.has(mat) ? night * 0.42 : base * boost;
+  }, [emissives, night, resources]);
 
   const render = (
     <group visible={visible}>
@@ -159,7 +180,8 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
         object={model}
         position={position}
         rotation-y={rotationY}
-        scale-x={scaleX}
+        scale-x={name === "dong_kinh_nghia_thuc" ? FOUNTAIN_SCALE : scaleX}
+        scale-z={name === "dong_kinh_nghia_thuc" ? FOUNTAIN_SCALE : 1}
         dispose={null}
       />
     </group>
@@ -360,7 +382,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       const l = byExtra(id);
       if (!l) continue;
       const pose = id === "dinh_nam_huong" ? NAM_HUONG_POSE : l;
-      out.push({ name: id, position: [pose.x, HANOI_SURFACE[l.surface], pose.y], rotationY: pose.rotY });
+      out.push({ name: id, position: [pose.x, HANOI_SURFACE[l.surface], pose.y], rotationY: pose.rotY, scaleX: l.scaleX ?? 1 });
     }
     const ward = WARD_OFFICE_FRAME;
     out.push({

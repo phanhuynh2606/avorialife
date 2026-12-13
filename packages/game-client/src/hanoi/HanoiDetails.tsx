@@ -3,6 +3,7 @@ import { useCitySurfacePixels } from "../hooks/use-city-surface-pixels";
 import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
+import { HanoiSkyline } from "./HanoiSkyline";
 import { HanoiModels } from "./HanoiModels";
 import { ALLEY_BENCHES } from "./city-prop-placements";
 import { GameHall } from "./GameHall";
@@ -375,7 +376,8 @@ export const HanoiDetails = memo(function HanoiDetails({
       <Suspense fallback={null}>
         <NearbyStreetTrees groups={details.treeGroups} onReady={onTreesReady} />
       </Suspense>
-      <HanoiModels />
+      <HanoiSkyline night={night} />
+      <HanoiModels night={night} />
       {HANOI_GATES.map((gate) => (
         <group
           key={gate.id}

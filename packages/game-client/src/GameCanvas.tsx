@@ -711,7 +711,7 @@ export const GameCanvas = memo(function GameCanvas({
       {envEffects && (hangHanh && Q.grade ? <HangHanhPost colorPreset={colorPreset} hour={hour} bloomOn={quality === "Cao"} canRender={canRender} /> : (Q.ao || Q.grade) && <Post colorPreset={colorPreset} aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
       <DirectSceneRender active={!envEffects || (!Q.ao && !Q.grade)} canRender={canRender} />
-      <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} indoor={place === "interior"} onDowngrade={onDowngrade} />
+      <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} indoor={place === "interior"} city={place === "city"} onDowngrade={onDowngrade} />
     </Canvas>
   );
 });

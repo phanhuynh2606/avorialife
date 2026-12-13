@@ -43,7 +43,7 @@ describe("config trung tâm sát hạch", () => {
   it("giữ vùng tương tác của quảng trường ngoài phần đường xe chạy", () => {
     const plaza = POIS.find((poi) => poi.code === "quang_truong")!;
     const [door] = poiDoorAreas(plaza.code)!;
-    expect(door).toMatchObject({ halfWidth: 7, halfDepth: 4.5 });
+    expect(door).toMatchObject({ halfWidth: 4.5, halfDepth: 3.5 });
     expect(nearestCityPoi(plaza.at)?.code).toBe(plaza.code);
     expect(isNearPoi(plaza.at, plaza.code)).toBe(true);
 

@@ -426,7 +426,7 @@ export const serviceLots = {
   // Cung Giải Trí ở lô phía Đông khu Cung Thiếu nhi, chừa trục tượng đài trong vườn hoa.
   khu_tro_choi: [469, 6],
   cong_vien: [171.7, 283],
-  quang_truong: [60, -410],
+  quang_truong: [73, -410],
   quan_an_vat: [
     QUAN_AN_VAT_FRAME.x + Math.sin(diUtYaw) * 2.65,
     QUAN_AN_VAT_FRAME.y + Math.cos(diUtYaw) * 2.65,

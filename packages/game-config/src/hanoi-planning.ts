@@ -2,6 +2,17 @@ import type { HanoiMap, HanoiPoint } from "./hanoi-map";
 import { planHanoiPerimeter } from "./hanoi-perimeter";
 import accessSnapshot from "./hanoi-access.generated.json";
 
+// OpenFreeMap 20261115, tile 14/13009/7212. Bỏ qua các lô bị thay bởi GLB và ngõ xuyên khu.
+const MAPPED_HEIGHTS: Readonly<Partial<Record<number, number>>> = {
+  525: 13, 526: 13, 527: 15, 528: 15, 529: 15, 530: 15, 531: 15, 533: 15, 536: 19, 538: 19, 540: 19, 542: 22,
+  543: 22, 546: 26, 547: 26, 548: 30, 549: 30, 551: 33, 552: 33, 553: 33, 554: 33,
+  567: 15, 674: 15, 2386: 15, 2387: 15,
+};
+
+// Tâm bể theo polygon nước. Bán kính lát đá và chiều rộng làn ước lượng theo ảnh.
+export const DONG_KINH_SQUARE = { x: 49, y: -411.2 };
+export const FOUNTAIN_SCALE = 0.7;
+
 interface HanoiAccess {
   courts: { outline: HanoiPoint[]; holes: HanoiPoint[][] }[];
   alleyHeights: Partial<Record<number, number>>;
@@ -24,13 +35,15 @@ interface HanoiAccess {
 }
 
 const CAM_TU_QUAN_BUILDING_ID = 383;
-const KEM_TRANG_TIEN_NEIGHBOR_ID = 496;
+// Hai lô cuối dãy trước ngách và đường vành đai của map, cách tọa độ 18 Hàng Bài khoảng 17 m.
+export const KEM_ENTRANCE = { x: 205, y: 408 };
+const KEM_LOTS = new Set([938, 939]);
 export const DINH_TRAN_BA_BUILDING_ID = 331;
 export const DEN_NGOC_SON_BUILDING_ID = 524;
 export const DEN_BA_KIEU_BUILDING_ID = 1047;
 export const HANOI_LANDMARK_POSE = {
   dinhTranBa: { x: 148.3, y: -249.4, rotY: 0, base: 0.055 },
-  kemTrangTien: { x: 386.21, y: 373.12, rotY: 2.846 },
+  kemTrangTien: { x: 198.35, y: 406.78, rotY: 1.356 },
   denBaKieu: { x: 291.5, y: -330.1, rotY: -1.45 },
 } as const;
 const NGOC_SON_PATH_JUNCTION = { x: 157.8, y: -282.87 };
@@ -39,19 +52,22 @@ const LAKE_LANDMARK_GLB_BUILDING_IDS = new Set([
   DINH_TRAN_BA_BUILDING_ID,
   DEN_NGOC_SON_BUILDING_ID,
 ]);
-// Remainders of the two surveyed building rings after cutting the placed GLB bounds.
+// Remainders of the surveyed building ring after cutting the placed GLB bounds.
 const LANDMARK_NEIGHBOR_OUTLINES: Partial<Record<number, readonly (readonly [number, number])[]>> = {
-  [KEM_TRANG_TIEN_NEIGHBOR_ID]: [[399.9, 372.32], [393.555, 370.387], [390.646, 379.938], [378.727, 376.308],
-    [381.635, 366.757], [374.26, 364.51], [369.8, 378.45], [395.99, 386.25]],
+  // Lùi theo mép đường đi bộ Nguyễn Xí và tách các cạnh tile làm tròn chồng lô bên cạnh.
+  530: [[481.83, 311.56], [478.49, 322.15], [484.62, 323.83], [498.75, 328.54], [498.75, 317.01]],
+  533: [[484.06, 247.46], [457.31, 336.65], [461.21, 337.76], [465.11, 339.43],
+    [472.36, 341.5], [495.77, 264.74], [498.75, 254.94], [498.75, 251.66]],
+  531: [[377.6, 346.12], [361.5, 341.1], [373.5, 296.8], [392.09, 302.64]],
+  540: [[498.55, 400.75], [467.4, 391.35], [459.72, 417.44], [493.46, 417.44]],
+  542: [[346.26, -17.8], [325.76, -20.64], [324.65, -12.28], [345.1, -9.5]],
   1048: [[298.27, -338.08], [298.2, -334], [298.103, -334.002], [297.748, -336.928],
     [284.195, -335.283], [284.321, -334.243], [283.34, -334.26], [283.41, -338.33]],
 };
 const CAM_TU_QUAN_REAR_LANE_ID = -27045;
 // shortcut: reclassify the memorial's house approach until the access snapshot can be regenerated.
-// The old shop approach ended on the part of lot 496 now occupied by the landmark.
 const {
   [CAM_TU_QUAN_BUILDING_ID]: memorialApproach,
-  [KEM_TRANG_TIEN_NEIGHBOR_ID]: _replacedShopApproach,
   ...rearFronts
 } = accessSnapshot.rearFronts;
 const memorialLaneId = memorialApproach ? CAM_TU_QUAN_REAR_LANE_ID : undefined;
@@ -228,22 +244,44 @@ export function planHanoiMap(map: HanoiMap): HanoiMap {
     if (extension) {
       return { ...road, line: [...road.line, ...extension] };
     }
+    if (road.id === 682) {
+      return { ...extendRoad(road), trafficIsland: { ...DONG_KINH_SQUARE, radius: 13 * FOUNTAIN_SCALE + 0.25 } };
+    }
     return extendRoad(road);
   });
 
   const mouths = new Set(hanoiAccess.mouths);
-  const buildings = [
+  const buildings: HanoiMap["buildings"] = [
     ...map.buildings,
     ...hanoiAccess.courtHouses,
     ...hanoiAccess.networkHouses,
-  ].flatMap((house) => {
+  ].flatMap((source) => {
+    // Cầu Gỗ và đầu Đinh Tiên Hoàng là hai dãy gộp, tile ghi mặc định 5 m.
+    // Ước lượng 4 và 3 tầng theo ảnh, giữ nguyên chu vi thông ngõ của từng dãy.
+    if (source.id === 280 || source.id === 330) {
+      const row: HanoiMap["buildings"][number] = {
+        ...source, height: source.id === 280 ? 13.6 : 10.4, mappedFacade: "arcade",
+      };
+      return [row];
+    }
+    const height = MAPPED_HEIGHTS[source.id];
+    // Các lô trong danh sách đã kiểm tra cả đường, công trình thay thế và ngõ đi bộ.
+    const house: HanoiMap["buildings"][number] = height === undefined ? source : {
+      ...source, height,
+      mappedFacade: source.id === 547 ? "international"
+        : source.id === 536 ? "coffee-club"
+        : source.id === 546 ? "terrace"
+        : source.id === 531 || source.id === 533 ? "arcade"
+        : height >= 19 ? "office" : "street",
+      hidden3d: false,
+    };
     if (mouths.has(house.id)) return [];
     // The landmark GLBs replace the generic meshes; hanoi-layout can override collision.
-    if (LAKE_LANDMARK_GLB_BUILDING_IDS.has(house.id)) return [{ ...house, glb: true }];
+    if (KEM_LOTS.has(house.id) || LAKE_LANDMARK_GLB_BUILDING_IDS.has(house.id)) return [{ ...house, glb: true }];
     const perimeter = LANDMARK_NEIGHBOR_OUTLINES[house.id];
     if (perimeter) {
       const outline = perimeter.map(([x, y]) => ({ x, y }));
-      return [{ ...house, outline: [...outline, outline[0]!], front: 0 }];
+      return [{ ...house, outline: [...outline, outline[0]!], front: house.mappedFacade ? house.front : 0 }];
     }
     if (!house.fill) {
       const entrance = hanoiAccess.rearFronts[house.id];
@@ -265,7 +303,11 @@ export function planHanoiMap(map: HanoiMap): HanoiMap {
 
   return {
     ...map,
+    pois: (map.pois ?? []).map((poi) => poi.name.normalize("NFC") === "Kem Tràng Tiền"
+      ? { ...poi, ...KEM_ENTRANCE } : poi),
     bounds,
+    // Phần khuyết 1,67 m giữa bể là trụ đài phun, không phải đảo đứng được.
+    water: map.water.map(area => area.id === 1 ? { ...area, holes: [] } : area),
     pavedCourts: hanoiAccess.courts,
     alleySignPositions: {
       782: [{ x: 106.4, y: 339.2 }, { x: 113.13, y: 333.65 }],

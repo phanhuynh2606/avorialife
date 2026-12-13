@@ -169,16 +169,49 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
     const edge = l.d / 2 + 2.2;
     plaque(name, { x: l.x + fx * edge + Math.cos(a) * (l.w / 2 - 2.5), y: l.y + fz * edge - Math.sin(a) * (l.w / 2 - 2.5) }, a);
   }
+  const cafe = map.buildings.find(h => h.mappedFacade === "coffee-club");
+  if (cafe && cafe.front !== undefined) {
+    const a = cafe.outline[cafe.front]!, b = cafe.outline[cafe.front + 1]!;
+    const yaw = Math.atan2(a.y - b.y, b.x - a.x);
+    const step = (Math.hypot(b.x - a.x, b.y - a.y) - 0.42) / 10;
+    const board = (text: string, bay: number, y: number, w: number, h: number, bg: string, fg: string) => {
+      const offset = (bay - 4.5) * step;
+      out.push({ text, yaw, y, w, h, bg, fg, shop: true, plaque: false,
+        x: (a.x + b.x) / 2 + offset * Math.cos(yaw) + Math.sin(yaw),
+        z: (a.y + b.y) / 2 - offset * Math.sin(yaw) + Math.cos(yaw) });
+    };
+    board("HSBC", 0.5, 4.34, 6.8, 1.08, "#f6f4ec", "#272727");
+    board("KFC", 2, 4.34, 3.42, 1.12, "#b61920", "#ffffff");
+    board("KFC", 2, 7.38, 2.08, 1.86, "#fff8ee", "#b51920");
+    board("COFFEE CLUB", 3, 7.3, 3.43, 0.98, "#fffce9", "#195133");
+    board("DAO NIU GUO", 3, 5.91, 3.34, 0.93, "#922922", "#fff7dc");
+    board("BÁN TRẢ GÓP", 4, 4.34, 3.31, 0.94, "#fff9e8", "#ac2422");
+    board("di động việt", 5.5, 4.34, 6.96, 1.08, "#fff9e8", "#81221f");
+    board("THU CŨ ĐỔI MỚI", 7, 4.34, 3.34, 0.93, "#fff9e8", "#ac2422");
+    board("COFFEE CLUB", 5, 17.3, 11.2, 1.48, "#f7f2de", "#194930");
+  }
+  // Biển gắn trên diềm, pháp tuyến theo cạnh Ngô Quyền và Tràng Tiền.
+  if (map.buildings.some(h => h.mappedFacade === "international")) {
+    out.push(
+      { text: "INTERNATIONAL CENTRE", x: 457.16, z: 349.05, y: 5.48, yaw: -1.878, w: 7.4, h: 0.72, plaque: false, shop: true, bg: "#302c25", fg: "#fff0cc" },
+      { text: "17 NGÔ QUYỀN", x: 457.17, z: 349.06, y: 6.72, yaw: -1.878, w: 3.2, h: 0.57, plaque: false, shop: true, bg: "#3a342a", fg: "#faeace" },
+    );
+  }
   // tên Tràng Tiền Plaza trên bảng vàng đồng cổng góc (khối dựng riêng, không thuộc landmarks OSM)
   {
     const P = TRANG_TIEN_PLAZA;
     out.push({ text: "TRÀNG TIỀN PLAZA", x: P.x + Math.sin(P.rotY) * P.board.z, z: P.y + Math.cos(P.rotY) * P.board.z,
-      y: HANOI_SURFACE.ground + P.board.y, yaw: P.rotY, w: P.board.w, h: P.board.h, plaque: false, shop: true });
+      y: HANOI_SURFACE.ground + P.board.y, yaw: P.rotY, w: P.board.w, h: P.board.h, plaque: false, shop: true, bg: "#253037", fg: "#ffedbb" });
   }
   for (const l of EXTRA_LANDMARKS) {
     if (!l.sign || (hideNamHuongPlaque && l.id === "dinh_nam_huong")) continue;
     const c = Math.cos(l.rotY),
       s = Math.sin(l.rotY);
+    if (l.sign.fascia) {
+      out.push({ text: l.name.toUpperCase(), x: l.x + l.sign.dz * s, z: l.y + l.sign.dz * c,
+        y: 3.68, yaw: l.rotY, w: 8.4, h: 0.79, plaque: false, shop: true, bg: "#07583f", fg: "#fff4cb" });
+      continue;
+    }
     plaque(
       l.name.toUpperCase(),
       { x: l.x + l.sign.dx * c + l.sign.dz * s, y: l.y - l.sign.dx * s + l.sign.dz * c },
@@ -186,9 +219,9 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
     );
   }
   // Dịch vụ không có công trình riêng chiếm căn nhà mặt phố gần nhất: biển hiệu lớn trên mặt tiền tầng 1
-  const OUTDOOR = new Set(["cong_vien", "quang_truong", "khu_cau_ca", "ben_tau"]);
+  const OUTDOOR = new Set(["cong_vien", "khu_cau_ca", "ben_tau"]);
   // công trình GLB / img2threejs riêng tự mang biển hiệu 3D nên không gắn thêm biển trùng lên mặt tiền
-  const SKIP = new Set<string>(["van_phong_phuong", ...Object.keys(FUEL_STATIONS), ...SERVICE_BUILDINGS.map((b) => b.code)]);
+  const SKIP = new Set<string>(["quang_truong", "van_phong_phuong", ...Object.keys(FUEL_STATIONS), ...SERVICE_BUILDINGS.map((b) => b.code)]);
   plaque("LỐI VÀO SÀN CÂU HỒ GƯƠM", { x: LAKE_BOARDWALK_APPROACH.x - 0.4, y: LAKE_BOARDWALK_APPROACH.y - 2 }, -Math.PI / 2);
   for (const svc of HANOI_SERVICES) {
     if (SKIP.has(svc.code)) continue;

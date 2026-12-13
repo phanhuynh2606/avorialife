@@ -1,7 +1,8 @@
 import * as THREE from "three/webgpu";
 import { HANOI_GATES, type HanoiMap, type HanoiPoint as Point } from "@avoria/game-config";
-import { HANOI_SHOP_SIGNS, HOUSE_PALETTE, OPEN_SHOP, houseHash, houseWallColor, hasSimpleFacade, isOpenShop, frontagePaint, planHouseStyles, isLandmarkReplacedBuilding, isNhaOngLot, planHanoiFacade, facadeIsExposed, indexFacadeNeighbors, isOldQuarterSample } from "./hanoi-houses";
+import { hasFlatRoof, HANOI_SHOP_SIGNS, HOUSE_PALETTE, OPEN_SHOP, houseHash, houseWallColor, hasSimpleFacade, isOpenShop, frontagePaint, planHouseStyles, isLandmarkReplacedBuilding, isNhaOngLot, planHanoiFacade, facadeIsExposed, indexFacadeNeighbors, isOldQuarterSample } from "./hanoi-houses";
 import { merge } from "./geo-utils";
+import { mappedFacade, retailFacade, retailFront } from "./facade-retail";
 import { frenchFacade } from "./facade-french";
 import { villaFacade } from "./facade-villa";
 import { cathedralFacade } from "./facade-cathedral";
@@ -64,7 +65,25 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
   const streetFrontages: (readonly [number, number, boolean])[] = [];
   for (const h of map.buildings) {
     const { id, outline, hidden3d, glb, minHeight, front, back } = h;
-    if (hidden3d || glb || minHeight || back || isLandmarkReplacedBuilding(id) || isNhaOngLot(h)) continue;
+    if (hidden3d || glb || minHeight || isLandmarkReplacedBuilding(id) || isNhaOngLot(h)) continue;
+    if (h.mappedFacade && !compact && !isOpenShop(h)) {
+      // Dựng cả cạnh góc và mặt hông dài của các lô lớn thay vì chọn một cạnh gần đường.
+      for (let e = 0; e + 1 < outline.length; e++) {
+        const a = outline[e]!, b = outline[e + 1]!;
+        if (Math.hypot(a.x - b.x, a.y - b.y) >= 3) streetFrontages.push([id, e, true]);
+      }
+      continue;
+    }
+    if (!compact && !isOpenShop(h)) {
+      const side = Math.sign(signedArea(outline));
+      for (let e = 0; e + 1 < outline.length; e++) {
+        if (retailFront(outline[e]!, outline[e + 1]!, side))
+          streetFrontages.push([id, e, true]);
+      }
+      if (streetFrontages.at(-1)?.[0] === id &&
+          (front === undefined || retailFront(outline[front]!, outline[front + 1]!, side))) continue;
+    }
+    if (back) continue;
     if (hasSimpleFacade(h, alleyNames)) continue;
     // nhà ống sinh theo mặt phố: biết sẵn cạnh nhìn ra phố, dựng chi tiết đủ
     if (front !== undefined) {
@@ -113,6 +132,9 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
   }
   const styles = planHouseStyles(map.buildings, new Map(streetFrontages.map(([id, edge]) => [id, edge])), alleyNames);
   const flatFronts = new Map<number, number>();
+  // Chỉ có sáu cách bỏ mặt khuất. Dùng lại UV và index khi gộp các chi tiết tĩnh.
+  const box = new THREE.BoxGeometry();
+  const indicesByFace = new Map<number, THREE.BufferAttribute>();
   const houses = new Map(map.buildings.map((house) => [house.id, house]));
   const neighborsAt = indexFacadeNeighbors(map.buildings);
   for (const [id, edge, detailed] of streetFrontages) {
@@ -121,7 +143,9 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
     const b = house?.outline[edge + 1];
     if (!house || !a || !b) continue;
     const neighbors = neighborsAt(a, b, 0.72);
-    if (!facadeIsExposed(house, edge, neighbors)) continue;
+    // Phần trên cao của lô sau vẫn lộ ra phía quảng trường.
+    const terrace = house.mappedFacade === "terrace" && b.y - a.y < -15;
+    if (!terrace && !facadeIsExposed(house, edge, neighbors)) continue;
     if (compact && !house.big) {
       flatFronts.set(id, edge);
       continue;
@@ -144,20 +168,25 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
       color: string,
       slot: "solid" | "glass" | "lit" = "solid",
     ) => {
-      const geometry = new THREE.BoxGeometry(w, h, d);
-      const groups = geometry.groups;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", box.getAttribute("position").clone());
+      geometry.setAttribute("normal", box.getAttribute("normal").clone());
+      geometry.setAttribute("uv", box.getAttribute("uv"));
       const partRear = inset >= 0 && inset <= 0.12 && inset - d / 2 <= 0 &&
         (!open || y - h / 2 >= OPEN_SHOP.groundHeight);
       const partBottom = y - h / 2 <= 0.001;
-      if (partRear || partBottom) {
-        const rear = side > 0 ? 5 : 4;
-        const indices = geometry.index!.array;
-        geometry.setIndex(groups.flatMap(({ start, count }, face) =>
-          (partRear && face === rear) || (partBottom && face === 3)
-            ? [] : Array.from(indices.subarray(start, start + count))));
-        geometry.clearGroups();
+      const rear = partRear ? (side > 0 ? 5 : 4) : -1;
+      const key = rear * 2 + Number(partBottom);
+      let index = indicesByFace.get(key);
+      if (!index) {
+        const indices = box.index!.array;
+        index = new THREE.Uint16BufferAttribute(box.groups.flatMap(({ start, count }, face) =>
+          face === rear || (partBottom && face === 3)
+            ? [] : Array.from(indices.subarray(start, start + count))), 1);
+        indicesByFace.set(key, index);
       }
-      geometry.rotateY(angle)
+      geometry.setIndex(index);
+      geometry.scale(w, h, d).rotateY(angle)
         .translate(
           (a.x + b.x) / 2 + dx * offset + dz * side * inset,
           y,
@@ -175,6 +204,24 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
     const wall = houseWallColor(house, base);
     const width = length - 0.42;
     const balconyClear = facadeIsExposed(house, edge, neighbors, 0.72);
+    if (!open && house.mappedFacade && house.mappedFacade !== "street") {
+      mappedFacade(add, width, height, house.mappedFacade, balconyClear);
+      continue;
+    }
+    if (!open && retailFront(a, b, side)) {
+      retailFacade(add, width, height, windows, balconyClear, hasFlatRoof(house) && house.front === edge);
+      // Lô OSM không có biển theo phố. Dùng cùng atlas, đặt giữa diềm trên cửa kính.
+      if (!house.street && width > 3.4) {
+        const signWidth = Math.min(3, width * 0.72);
+        signs.push(signGeometry(
+          Math.floor(houseHash(house, 54 + edge) * HANOI_SHOP_SIGNS.length),
+          signWidth, (a.x + b.x) / 2 + dz * side * 0.21,
+          Math.min(4.1, height * 0.58) - 0.37,
+          (a.y + b.y) / 2 - dx * side * 0.21, Math.atan2(dz * side, -dx * side),
+        ));
+      }
+      continue;
+    }
     const facade = DISTRICT_BUILDERS[kind as keyof typeof DISTRICT_BUILDERS];
     if (facade) {
       if (kind === "tube" && width > 7.5) {

@@ -100,11 +100,11 @@ const PAVING = {
     grain: 17,
   },
   [FINISH.TERRAZZO]: {
-    tiles: [10, 10],
-    base: [163, 157, 144],
-    joint: 0.027,
-    wear: 9,
-    grain: 37,
+    tiles: [8, 12],
+    base: [179, 176, 166],
+    joint: 0.018,
+    wear: 6,
+    grain: 24,
   },
   [FINISH.STONE_CURB]: {
     tiles: [4, 0],

@@ -56,6 +56,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `driving-exam/questions.json` lưu riêng 100 câu thi từ [hoclaixe, bộ CSGT-600-2025](https://github.com/takidang/hoclaixe/tree/e6ee176cbe0d6765cde8695b5bb59fe89a277956/data/question-bank). 60 câu dùng được cho A1, cả 100 câu dùng được cho B. Giữ thứ tự lựa chọn vì có đáp án tham chiếu các ý phía trên. `correct` tính từ 0. Không export đáp án qua entry dùng chung với client. Ảnh WebP theo ID nằm trong `apps/web/public/driving-exam/{signs,situations}/`. API gọi `drawDrivingTheory` qua entry riêng `@avoria/game-config/driving-theory` để lấy đề theo hạng và lưu snapshot lúc đăng ký. Cần xác minh quyền sử dụng trước khi phát hành.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
 - `hanoi-vehicle-collision.ts` lưu footprint theo GLB và quét vị trí, góc xoay của xe. `hanoi-walk.ts` truy vấn vật cản, `hanoi-world.ts` cung cấp cùng một hàm kiểm tra cho client và realtime.
+- `withFountainAccess` trong `hanoi-road-graph.ts` nối cung phía bắc của vòng xuyến vào đồ thị chỉ đường của `hanoi-world.ts`. Tuyến xe NPC vẫn dùng dữ liệu phố gốc.
 - `planHanoiMapStreets` trong `hanoi-layout.ts` cấp cùng polygon dải phân cách cho renderer và bộ va chạm xe, kể cả các khoảng cắt tại giao lộ.
 - `createHanoiRoadCut` trong `hanoi-street-layout.ts` dùng đa giác lòng đường đã dựng để `road-cut.ts` cắt tam giác nhà, nền, cỏ và sân ngay trong worker hình học phố.
 - `hanoi-house-footprints.ts` cấp ranh tầng trệt lùi vào cho cả mesh và va chạm cửa hàng. `hanoi-station-layout.ts` cấp lối xe vào, dốc nối mặt đường với sân và các khối đặc để dựng cảnh và kiểm tra va chạm tại cây xăng, trạm sạc.
@@ -140,6 +141,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `hanoi/hang-hanh/scene-data.ts` đóng gói hình và pixel Hàng Hành cho worker chung; `hooks/use-hang-hanh-data.ts` giữ một gói dữ liệu trong phiên nếu không vượt 24 MiB trên mọi thiết bị, bỏ promise đã hoàn tất để không giữ gián tiếp gói quá trần. Cảnh tự giải phóng tài nguyên GPU khi rời khu.
 - `hooks/use-dispose-meshes.ts` giải phóng bản ghi renderer và buffer riêng của mesh/instance khi cây/đạo cụ dùng geometry chung rời cảnh.
 - `dispose-model-objects.ts` giải phóng bản ghi renderer của model GLTF nhân bản, giữ geometry/material/texture dùng chung trong cache.
+- `precompileSceneMeshes` trong `hooks/use-precompiled.ts` chuẩn bị trước mesh WebGPU và WebGL2 quanh camera thành phố, kể cả phía sau người chơi. Giới hạn theo tầm sương mù và bán kính tối đa trong `SceneWarmup.tsx`.
 - `hooks/use-precompiled.ts` theo dõi shader đang biên dịch và chuẩn bị shader/buffer của từng mesh WebGL trong góc nhìn bằng một lượt compile của cảnh thật; ánh sáng ngoài trời giữ identity/shadow map qua các lần vào phòng.
 - `prepare-environment.ts` chuẩn bị shader của bộ lọc phản chiếu HDR bằng các lượt compile không vẽ, sau đó chạy đúng bộ lọc PMREM và giữ một môi trường đã lọc cho mỗi renderer.
 - `hooks/use-showroom-ready.ts` chờ từng xe báo nhóm hiển thị đã commit; showroom chỉ cho phép warm-up sau khi toàn bộ xe có mặt. Nhánh WebGL trong nhà chuẩn bị cả mesh ngoài frustum để camera chuyển góc không bỏ sót shader.
@@ -368,6 +370,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `preparation-frame.ts` cho bước chuẩn bị chạy tiếp khi rAF ngừng: khung kế tiếp hoặc timeout, dùng MessageChannel khi tab ẩn. `canvas-resize-observer.ts` cho R3F đo kích thước ban đầu khi ResizeObserver chưa báo vì trang chưa vẽ. Khung vẽ ấm vẫn chờ trang hiện và renderer vẽ thật.
 - `hooks/use-city-walk-ready.ts` khởi tạo lần lượt cache cột đèn, mặt phố và collider trước khi gắn detail để phép kiểm tra ghế không gộp cả khởi tạo chỉ mục vào task dựng đạo cụ.
 - `WeatherRain.tsx` vẽ vệt mưa và nước bắn tại điểm chạm. `hanoi/HanoiLandmarks.tsx` gắn material TSL từ `hanoi/lake.ts` vào node `Aerated water` của đài phun Đông Kinh Nghĩa Thục.
+- `hanoi/HanoiSkyline.tsx` dựng nền xa từ các khối OpenFreeMap và cây ven hồ. Chạy `scripts/hanoi-skyline.py` với tile gốc để tạo lại `hanoi/skyline.generated.ts`. `facade-retail.ts` chọn cạnh hướng ra phố và dựng cửa hiệu. `landmark-lighting.ts` bổ sung chi tiết trên GLB theo hệ trục cục bộ. Xem [bảng đối chiếu Hà Nội](hanoi-2026.md).
 - `hanoi/nha-ong-weather.ts` dựng và giữ pixel phong hóa nhà ống, dùng chung giữa worker và material; dữ liệu hình học nhà vẫn ở `nha-ong.ts`.
 - `avatar/asset-progress.ts` nghe ProgressEvent của GLTFLoader để báo byte tải nhân vật mà không tải lại hay giữ thêm bản sao GLB.
 - `hooks/use-precompiled.ts` chuẩn bị cả buffer của các mesh dùng chung shader, giữ tập đèn đang bật và theo dõi promise compile để màn chờ không kết thúc khi còn việc dùng tài nguyên của cảnh.

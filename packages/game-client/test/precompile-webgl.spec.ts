@@ -16,7 +16,7 @@ import {
 } from "three/webgpu";
 import {
   precompile,
-  precompileVisibleWebGl,
+  precompileSceneMeshes,
 } from "../src/hooks/use-precompiled";
 
 afterEach(() => {
@@ -33,6 +33,57 @@ function compiledMeshes(object: Object3D) {
   });
   return meshes;
 }
+
+it("warms nearby streets behind the camera without uploading the entire city", async () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera();
+  camera.position.x = 500;
+  const block = new Group();
+  block.position.set(500, 0, 90);
+  const near = new Mesh(new BoxGeometry());
+  const instances = new InstancedMesh(
+    new BoxGeometry(),
+    new MeshBasicMaterial(),
+    1,
+  );
+  instances.setMatrixAt(0, near.matrix.clone().makeTranslation(0, 0, 180));
+  const far = new Mesh(new BoxGeometry());
+  far.position.z = 300;
+  const hidden = new Mesh(new BoxGeometry());
+  hidden.visible = false;
+  block.add(near, far, hidden, instances);
+  scene.add(block);
+  const prepared: Object3D[][] = [];
+  const compileAsync = vi.fn(async (object: Object3D) => {
+    prepared.push(compiledMeshes(object));
+  });
+  await precompileSceneMeshes(
+    { compileAsync },
+    scene,
+    camera,
+    () => true,
+    vi.fn(),
+    { cityRadius: 100 },
+  );
+  expect(prepared).toEqual([[near, instances]]);
+  expect(hidden.visible).toBe(false);
+  expect(near.frustumCulled).toBe(true);
+  expect(compiledMeshes(scene)).toEqual([near, far, instances]);
+
+  // Vật thể trong khung vẫn cần chuẩn bị dù nằm ngoài bán kính.
+  const ahead = new Mesh(new BoxGeometry());
+  ahead.position.set(500, 0, -180);
+  scene.add(ahead);
+  await precompileSceneMeshes(
+    { compileAsync },
+    scene,
+    camera,
+    () => true,
+    vi.fn(),
+    { cityRadius: 100 },
+  );
+  expect(prepared[1]).toEqual([near, instances, ahead]);
+});
 
 it("prepares separate buffers of late model meshes sharing the same shader", async () => {
   const group = new Group();
@@ -76,7 +127,7 @@ it("prepares every selected mesh, including duplicate shader families, in one sc
     prepared.push(compiledMeshes(object));
   });
   const progress = vi.fn();
-  await precompileVisibleWebGl(
+  await precompileSceneMeshes(
     { compileAsync },
     scene,
     new PerspectiveCamera(),
@@ -108,7 +159,7 @@ it("prepares visible sprites, lines and points alongside meshes", async () => {
         prepared.push(node);
     });
   });
-  await precompileVisibleWebGl(
+  await precompileSceneMeshes(
     { compileAsync },
     scene,
     new PerspectiveCamera(),
@@ -127,7 +178,7 @@ it("prepares hidden zero-count instance pools before walking reveals their pipel
   pool.position.x = 1000;
   scene.add(pool);
   const prepared: Object3D[][] = [];
-  await precompileVisibleWebGl(
+  await precompileSceneMeshes(
     {
       compileAsync: async (object) => {
         prepared.push(compiledMeshes(object));
@@ -149,7 +200,7 @@ it("does not build shaders for empty placeholder pools", async () => {
     new InstancedMesh(new BufferGeometry(), new MeshBasicMaterial(), 0),
   );
   const compileAsync = vi.fn(async () => {});
-  await precompileVisibleWebGl(
+  await precompileSceneMeshes(
     { compileAsync },
     scene,
     new PerspectiveCamera(),
@@ -172,7 +223,7 @@ it("keeps an in-view child of an offscreen mesh without compiling its parent", a
   const compileAsync = vi.fn(async (object: Object3D) => {
     prepared.push(compiledMeshes(object));
   });
-  await precompileVisibleWebGl(
+  await precompileSceneMeshes(
     { compileAsync },
     scene,
     new PerspectiveCamera(),
@@ -198,7 +249,7 @@ it("restores the scene after a failed compile and suppresses retired progress", 
     active = false;
     throw new Error("compile failed");
   });
-  await precompileVisibleWebGl(
+  await precompileSceneMeshes(
     { compileAsync },
     scene,
     new PerspectiveCamera(),
@@ -222,13 +273,13 @@ it("prepares offscreen indoor meshes without changing hidden groups", async () =
   const compileAsync = vi.fn(async (object: Object3D) => {
     prepared.push(compiledMeshes(object));
   });
-  await precompileVisibleWebGl(
+  await precompileSceneMeshes(
     { compileAsync },
     scene,
     new PerspectiveCamera(),
     () => true,
     () => {},
-    true,
+    { includeOffscreen: true },
   );
   expect(compileAsync).toHaveBeenCalledOnce();
   expect(prepared).toEqual([[offscreen]]);

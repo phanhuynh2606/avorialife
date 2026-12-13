@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { HANOI_SURFACE, toHanoiWorld } from "@avoria/game-config";
 import { citySurfaceHeight } from "./city-surface";
-import { DONG_KINH_SQUARE } from "./hanoi/city-prop-placements";
+import { DONG_KINH_SQUARE, FOUNTAIN_SCALE } from "./hanoi/city-prop-placements";
 import type { Quality } from "./world";
 
 const RAIN_COUNT: Record<Quality, number> = {
@@ -19,7 +19,7 @@ const SQUARE = toHanoiWorld(DONG_KINH_SQUARE);
 
 function rainGround(x: number, z: number) {
   // Nền lát và bể trong GLB cao hơn mặt đường đi bộ.
-  const radius = Math.hypot(x - SQUARE.x, z - SQUARE.y);
+  const radius = Math.hypot(x - SQUARE.x, z - SQUARE.y) / FOUNTAIN_SCALE;
   if (radius < 1.25) return HANOI_SURFACE.ground + 4.12;
   if (radius < 2.65) return HANOI_SURFACE.ground + 2.63;
   if (radius < 4.84) return HANOI_SURFACE.ground + 0.56;

@@ -121,6 +121,7 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: reado
   }
 
   // Cột điện dọc phố có tên, mép vỉa hè sát lòng đường; gặp miệng ngõ thì dịch lên vỉa hè cạnh miệng ngõ
+  const islands = map.roads.flatMap(road => road.trafficIsland ? [road.trafficIsland] : []);
   const poles: HanoiStreetPlacement[] = [];
   const wires: { a: Point; b: Point; sag: number }[] = [];
   for (const road of map.roads) {
@@ -139,7 +140,9 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: reado
       while (next <= walked + len) {
         const t = next - walked;
         let placed: Point | null = null;
-        for (const shift of ALLEY_NUDGE_SHIFTS) {
+        // Dời cột dọc phố qua hết miệng vòng xuyến để giữ thứ tự các tủ điện theo cột.
+        const nearIsland = islands.some(p => Math.hypot(a.x + ux * t - p.x, a.y + uy * t - p.y) < p.radius + 12);
+        for (const shift of nearIsland ? [...ALLEY_NUDGE_SHIFTS, 8, -8, 10, -10] : ALLEY_NUDGE_SHIFTS) {
           const ts = t + shift;
           if (ts < 0 || ts > len) continue;
           const p = { x: a.x + ux * ts - uy * off, y: a.y + uy * ts + ux * off };

@@ -159,7 +159,6 @@ const LANDMARK_COLLISION: {
       [s * 3.23 - 0.31, t * 1.27 - 0.30, s * 3.23 + 0.31, t * 1.27 + 0.30],
     ]))),
   ] },
-  { pose: HANOI_LANDMARK_POSE.kemTrangTien, rectangles: [[-6.06, -5.06, 6.06, 5.06]] },
   { pose: HANOI_LANDMARK_POSE.denBaKieu, rectangles: [
     [-5.12, -5.70, 5.12, 0.54], [-5.91, -6.45, -5.64, 5.75],
     [5.64, -6.45, 5.91, 5.75], [-5.55, -6.91, 5.55, -6.66],

@@ -231,7 +231,8 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
       block({ ...house, outline: groundFloorOutline(house) }, base, OPEN_SHOP.groundHeight, wall, top, height);
       block(house, OPEN_SHOP.groundHeight, height, wall, top, height, cameraTop);
     } else block(house, base, height, wall, top, height, cameraTop);
-    if (flat && !simple) buildings.push(...rooftop(house, height, wall, roofSideCovered));
+    if (house.mappedFacade) buildings.push(...alleyParapet(house, height, styles.get(house.id)!.trim));
+    else if (flat && !simple) buildings.push(...rooftop(house, height, wall, roofSideCovered));
     else if (flat && simple) buildings.push(...alleyParapet(house, height, styles.get(house.id)!.trim));
     else if (pitched) buildings.push(pitched);
     else if (!minHeight && !simple) buildings.push(...roofClutter(house, height, wall));

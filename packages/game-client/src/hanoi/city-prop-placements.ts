@@ -1,4 +1,4 @@
-import { HANOI_OFFSET, HANOI_SURFACE, serviceLots } from "@avoria/game-config";
+import { DONG_KINH_SQUARE, HANOI_OFFSET, HANOI_SURFACE, serviceLots } from "@avoria/game-config";
 import type { PropBox } from "./prop-colliders";
 
 export const CITY_PROPS: {
@@ -16,7 +16,7 @@ export const CITY_PROPS: {
   { name: "xe_mia", position: [serviceLots.quan_an_vat[0] - 2.5, HANOI_SURFACE.greenery, serviceLots.quan_an_vat[1] - 1.0], size: 1.75 },
 ];
 
-export const DONG_KINH_SQUARE = { x: 61.5, y: -426.1 };
+export { DONG_KINH_SQUARE, FOUNTAIN_SCALE } from "@avoria/game-config";
 
 // Tỉ lệ sâu/rộng đo từ GLB: sạp 0,89 × 0,45, xe nước mía 0,73 × 0,47. Model được kéo ngang tới `size`.
 const STALL_DEPTH = { sap_hoa_qua: 0.508, xe_mia: 0.637 } as const;
@@ -41,7 +41,6 @@ export const POLYFORK_WALKUPS: readonly PolyforkPlacement[] = [
   [500, HANOI_SURFACE.ground, -95, -0.09],
 ];
 export const POLYFORK_APARTMENTS: readonly PolyforkPlacement[] = [
-  [465, HANOI_SURFACE.ground, 370, -0.29],
   [395, HANOI_SURFACE.ground, 415, 1.46],
   [225, HANOI_SURFACE.ground, 415, -1.78],
   [470, HANOI_SURFACE.ground, 160, 1.32],
@@ -89,8 +88,8 @@ export const POLYFORK_BINS: readonly (readonly [number, number, number, number])
 export const CITY_BENCH_SPOTS = [
   [serviceLots.cong_vien[0] - 4, serviceLots.cong_vien[1] - 3, 0.4],
   [serviceLots.cong_vien[0] + 4, serviceLots.cong_vien[1] - 3, -0.4],
-  [serviceLots.quang_truong[0] - 5, serviceLots.quang_truong[1] - 4, 0.5],
-  [serviceLots.quang_truong[0] + 5, serviceLots.quang_truong[1] - 4, -0.5],
+  [66, -421, -0.5],
+  [80, -413, -0.5],
   [-120.2, 122.2, 0],
   [-96.5, 121.5, Math.PI],
   [148, 252, 0.1],
@@ -100,8 +99,8 @@ export const CITY_BENCH_SPOTS = [
   ...Array.from({ length: 4 }, (_, i) => {
     const angle = (i * Math.PI) / 2 + Math.PI / 4;
     return [
-      DONG_KINH_SQUARE.x + 10.4 * Math.sin(angle),
-      DONG_KINH_SQUARE.y + 10.4 * Math.cos(angle),
+      DONG_KINH_SQUARE.x + 6.6 * Math.sin(angle),
+      DONG_KINH_SQUARE.y + 6.6 * Math.cos(angle),
       angle + Math.PI,
     ] as const;
   }),

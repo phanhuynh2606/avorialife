@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import {
+  EVENT_DEFINITIONS,
   FISHING_CONFIG,
+  HANOI_DISCOVERIES,
   HANOI_WALK,
   LAKE_BOARDWALK_APPROACH,
   POIS,
@@ -39,6 +41,28 @@ function samples(route: Point[]) {
     });
   });
 }
+
+it("bo góc cạnh điểm đón và dẫn xe hai chiều theo cung phía bắc", () => {
+  const north = toHanoiWorld({ x: 51, y: -425 });
+  const east = toHanoiWorld({ x: 73, y: -403 });
+  const pickup = poiDoorAreas(plaza.code)![0]!;
+  expect(hanoiSurfaceAt({ x: 67, y: -409 })).toBe("road");
+  const discovery = HANOI_DISCOVERIES.find(stop => stop.code === "discovery_hanoi_square")!;
+  expect(hanoiSurfaceAt(fromHanoiWorld(discovery.at))).not.toBe("road");
+  expect(isWalkable(discovery.at)).toBe(true);
+  const visit = EVENT_DEFINITIONS.khai_truong.quests.find(quest => quest.code === "visit_square");
+  expect(visit?.detail).toBe(plaza.code);
+  expect(isNearPoi(pickup.at, plaza.code)).toBe(true);
+  expect(isNearPoi(plaza.at, plaza.code)).toBe(true);
+  for (const route of [
+    findCityNavigationRoute(north, pickup.at, true, plaza.code),
+    findCityNavigationRoute(east, north, true),
+  ]) {
+    expect(route.length).toBeGreaterThan(3);
+    expect(routeLength(route)).toBeLessThan(40);
+    expect(samples(route).every(p => hanoiSurfaceAt(fromHanoiWorld(p)) === "road")).toBe(true);
+  }
+});
 
 it("follows the lakeside street when a straight chord leaves the paved surface", () => {
   const from = toHanoiWorld({ x: 39.82, y: -100.91 });

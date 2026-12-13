@@ -33,6 +33,7 @@ interface LandmarkProps {
   rotationY?: number;
   sourceRotationX?: number;
   groundNode?: string;
+  night?: number;
 }
 
 function Landmark(props: LandmarkProps) {
@@ -50,16 +51,36 @@ function LandmarkModel({
   rotationY = 0,
   sourceRotationX = 0,
   groundNode,
+  night,
 }: LandmarkProps) {
   const { scene } = useGLTF(HANOI_MODELS[name], false, true, attachKtx2);
-  const model = useMemo(() => {
+  const lit = night !== undefined;
+  const { model, lamps } = useMemo(() => {
+    const lamps = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
     const clone = scene.clone(true);
     clone.rotateX(sourceRotationX);
     clone.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.userData.camBlock = true;
+      if (!(o instanceof THREE.Mesh)) return;
+      o.userData.camBlock = true;
+      const source = o.material;
+      if (!lit || !(source instanceof THREE.MeshStandardMaterial)) return;
+      let lamp = lamps.get(source);
+      if (!lamp) {
+        lamp = source.clone();
+        lamp.emissiveMap = source.map;
+        lamp.emissive.copy(source.color).multiply(new THREE.Color("#ffb779"));
+        // Sàn cầu phản sáng yếu hơn lan can sơn đỏ. Không phủ sáng toàn bộ ván lát.
+        if (o.name === groundNode) lamp.emissive.multiplyScalar(0.18);
+        lamps.set(source, lamp);
+      }
+      o.material = lamp;
     });
-    return clone;
-  }, [scene, sourceRotationX]);
+    return { model: clone, lamps };
+  }, [scene, sourceRotationX, lit, groundNode]);
+  useLayoutEffect(() => {
+    lamps.forEach((lamp) => lamp.emissiveIntensity = (night ?? 0) * (groundNode ? 0.42 : 0.55));
+  }, [lamps, night, groundNode]);
+  useDispose(lamps, (copies) => copies.forEach((lamp) => lamp.dispose()));
   useDispose(model, disposeModelObjects);
   const bounds = useMemo(() => new THREE.Box3().setFromObject(model), [model]);
   const ground = useMemo(() => {
@@ -235,7 +256,7 @@ const PolyforkCityAccents = memo(function PolyforkCityAccents() {
 });
 
 /** Model trang trí tải độc lập, tránh trì hoãn các lớp dựng bằng code. */
-export const HanoiModels = memo(function HanoiModels() {
+export const HanoiModels = memo(function HanoiModels({ night }: { night: number }) {
   return (
     <>
       {CITY_PROPS.map((prop, index) => (
@@ -253,7 +274,7 @@ export const HanoiModels = memo(function HanoiModels() {
         size={[5.7, 6.5, 6.7]}
       />
       <Landmark
-        name="den_ngoc_son"
+        name="den_ngoc_son" night={night}
         position={[NGOC_SON.x, 0.055, NGOC_SON.y]}
         size={[19, 6.2, 19.2]}
       />
@@ -264,13 +285,13 @@ export const HanoiModels = memo(function HanoiModels() {
         size={[8.4, 6.4, 8.3]}
       />
       <Landmark
-        name="dac_nguyet_lau"
+        name="dac_nguyet_lau" night={night}
         position={[DAC_NGUYET_LAU.x, 0.055, DAC_NGUYET_LAU.y]}
         size={[8.5, 7, 4.8]}
         rotationY={DAC_NGUYET_LAU.rotY}
       />
       <Landmark
-        name="cau_the_huc"
+        name="cau_the_huc" night={night}
         position={[
           (THE_HUC.island.x + THE_HUC.shore.x) / 2,
           0.055,

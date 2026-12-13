@@ -8,12 +8,12 @@ import {
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { type FpsLimit, type GameBridge } from "./bridge";
-import { renderQuality, type Quality } from "./world";
+import { QUALITY, renderQuality, type Quality } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
 import {
   hasPendingSceneCompiles,
-  precompileVisibleWebGl,
+  precompileSceneMeshes,
 } from "./hooks/use-precompiled";
 import { budgetWarmRenders, waitForWarmGpu } from "./warm-render-budget";
 import { useProgress } from "@react-three/drei";
@@ -21,6 +21,9 @@ import {
   avatarLoadProgress,
   subscribeAvatarLoadProgress,
 } from "./avatar/asset-progress";
+
+// Giới hạn ở tầm nhìn landmark mức Cao để tránh tải cả bản đồ khi quay xe.
+const MAX_CITY_WARMUP_RADIUS = QUALITY.Cao.landmarkRange;
 
 /** Nền đang chạy + tên GPU; WebGPU trên Chrome giấu tên card nên có thể rỗng. */
 export function rendererInfo(gl: THREE.WebGPURenderer) {
@@ -61,6 +64,7 @@ export function SceneWarmup({
   mobile,
   cameraFar,
   indoor,
+  city,
   onDowngrade,
 }: {
   bridge: GameBridge;
@@ -77,6 +81,7 @@ export function SceneWarmup({
   mobile: boolean;
   cameraFar: number;
   indoor: boolean;
+  city: boolean;
   onDowngrade: () => void;
 }) {
   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
@@ -132,7 +137,15 @@ export function SceneWarmup({
     let cancelled = false;
     let warming = false;
     let finished = false;
-    let preparedWebGl = false;
+    const webGPU = (gl.backend as { isWebGPUBackend?: boolean })
+      .isWebGPUBackend;
+    const cityRadius = city
+      ? Math.min(
+          MAX_CITY_WARMUP_RADIUS,
+          renderQuality(quality, mobile).cityFog[1],
+        )
+      : 0;
+    let prepared = false;
     let finishFrame = 0;
     const finish = (painted: boolean) => {
       if (cancelled || finished) return;
@@ -151,19 +164,15 @@ export function SceneWarmup({
     };
     const warmFrames = () => {
       if (cancelled || warming) return;
-      if (!preparedWebGl)
-        onProgress(warmupKey, 64, "Đang chuẩn bị đồ họa…");
+      if (!prepared) onProgress(warmupKey, 64, "Đang chuẩn bị đồ họa…");
       if (hasPendingSceneCompiles(gl)) {
         beginWarmup.current = warmFrames;
         return;
       }
       beginWarmup.current = null;
-      if (
-        !preparedWebGl &&
-        !(gl.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend
-      ) {
-        preparedWebGl = true;
-        void precompileVisibleWebGl(
+      if (!prepared && (!webGPU || cityRadius > 0)) {
+        prepared = true;
+        void precompileSceneMeshes(
           gl,
           scene,
           camera,
@@ -172,10 +181,12 @@ export function SceneWarmup({
             onProgress(
               warmupKey,
               64 + ratio * 14,
-              "Đang chuẩn bị đồ họa WebGL…",
+              webGPU
+                ? "Đang chuẩn bị đường phố…"
+                : "Đang chuẩn bị đồ họa WebGL…",
             );
           },
-          indoor,
+          { includeOffscreen: indoor, cityRadius },
         ).then(warmFrames, warmFrames);
         return;
       }
@@ -226,6 +237,9 @@ export function SceneWarmup({
     warmupKey,
     assetsReady,
     indoor,
+    city,
+    mobile,
+    quality,
     onWarmed,
     onWarmFrames,
     onProgress,

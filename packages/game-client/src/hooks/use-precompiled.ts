@@ -5,6 +5,7 @@ import * as THREE from "three/webgpu";
 type CompileProgress = (event: ProgressEvent) => void;
 type Compiler = {
   info?: object;
+  backend?: unknown;
   compileAsync?: (
     object: THREE.Object3D,
     camera: THREE.Camera,
@@ -131,14 +132,20 @@ export async function precompile(
   }
 }
 
-/** Let KHR_parallel_shader_compile finish linking before a first WebGL draw can block. */
-export async function precompileVisibleWebGl(
+/** Prepare nearby city meshes and keep the visible pass and hidden instance pools on both backends. */
+export async function precompileSceneMeshes(
   gl: Compiler,
   scene: THREE.Scene,
   camera: THREE.Camera,
   active: () => boolean,
   onProgress: (ratio: number) => void,
-  includeOffscreen = false,
+  {
+    includeOffscreen = false,
+    cityRadius = 0,
+  }: {
+    includeOffscreen?: boolean;
+    cityRadius?: number;
+  } = {},
 ) {
   const objects: THREE.Object3D[] = [];
   const started = performance.now();
@@ -152,6 +159,18 @@ export async function precompileVisibleWebGl(
     camera.coordinateSystem,
     camera.reversedDepth,
   );
+  // Quay đầu xe có thể đưa cả bờ hồ phía sau camera vào khung trong một lượt.
+  const eye = camera.getWorldPosition(new THREE.Vector3());
+  const sphere = new THREE.Sphere();
+  const nearby = (object: THREE.Object3D) => {
+    if (!(object instanceof THREE.Mesh)) return false;
+    // Instance pools are selected separately, even outside the camera radius.
+    const bounds = object.geometry;
+    if (!bounds.boundingSphere) bounds.computeBoundingSphere();
+    if (!bounds.boundingSphere) return false;
+    sphere.copy(bounds.boundingSphere).applyMatrix4(object.matrixWorld);
+    return !sphere.isEmpty() && sphere.distanceToPoint(eye) <= cityRadius;
+  };
   const visible = new Set<THREE.Object3D>();
   scene.traverseVisible((object) => visible.add(object));
   scene.traverse((object) => {
@@ -181,7 +200,8 @@ export async function precompileVisibleWebGl(
         (visible.has(object) &&
           (includeOffscreen ||
             !object.frustumCulled ||
-            frustum.intersectsObject(object))))
+            frustum.intersectsObject(object) ||
+            (cityRadius > 0 && nearby(object)))))
     )
       objects.push(object);
   });
@@ -216,17 +236,22 @@ export async function precompileVisibleWebGl(
     await pending;
     if (active()) onProgress(1);
   } finally {
-    performance.measure("avoria-webgl-prepare", {
-      start: started,
-      end: performance.now(),
-      detail: {
-        meshes: objects.filter((object) => (object as THREE.Mesh).isMesh)
-          .length,
-        renderables: objects.length,
-        compileCalls,
-        cancelled: !active(),
+    performance.measure(
+      (gl.backend as { isWebGPUBackend?: boolean } | undefined)?.isWebGPUBackend
+        ? "avoria-city-prepare"
+        : "avoria-webgl-prepare",
+      {
+        start: started,
+        end: performance.now(),
+        detail: {
+          meshes: objects.filter((object) => (object as THREE.Mesh).isMesh)
+            .length,
+          renderables: objects.length,
+          compileCalls,
+          cancelled: !active(),
+        },
       },
-    });
+    );
   }
 }
 

@@ -10,7 +10,7 @@ import {
 } from "@avoria/game-config";
 import type { StreetTreeInstance, TreeKind } from "../trees";
 import { BENCH_FRONT } from "../avatar/constants";
-import { CITY_BENCH_SPOTS, DONG_KINH_SQUARE } from "./city-prop-placements";
+import { CITY_BENCH_SPOTS, DONG_KINH_SQUARE, FOUNTAIN_SCALE } from "./city-prop-placements";
 import { STONE_BENCH } from "./street-props";
 import { setVehicleBoxes } from "./prop-colliders";
 
@@ -25,10 +25,10 @@ const BRIDGE_LENGTH = Math.hypot(
   THE_HUC.shore.x - THE_HUC.island.x,
   THE_HUC.shore.y - THE_HUC.island.y,
 );
-const SQUARE_RADIUS = 13;
+const SQUARE_RADIUS = 13 * FOUNTAIN_SCALE;
 // Lòng bồn cây trong GLB bắt đầu ở 11,143 m tính từ tâm đài phun.
-const SQUARE_PLANTER_INNER = 11.143;
-const SQUARE_PLANTER_OUTER = 11.945;
+const SQUARE_PLANTER_INNER = 11.143 * FOUNTAIN_SCALE;
+const SQUARE_PLANTER_OUTER = 11.945 * FOUNTAIN_SCALE;
 const SQUARE_PAVING_HEIGHT = 0.058;
 const BRIDGE_HALF_WIDTH = 3.4;
 
@@ -95,7 +95,7 @@ export function planHanoiBenches(
     position: [number, number, number];
     rotationY: number;
   }[] = [];
-  const occupied = [...obstacles, { ...DONG_KINH_SQUARE, radius: 5.3 }];
+  const occupied = [...obstacles, { ...DONG_KINH_SQUARE, radius: 5.3 * FOUNTAIN_SCALE }];
   const place = (x: number, y: number, yaw: number) => {
     const { along, across } = bridgeCoordinates({ x, y });
     if (

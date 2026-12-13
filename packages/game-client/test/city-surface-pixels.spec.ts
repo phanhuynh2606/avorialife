@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildDistrictSurfacePixels } from "../src/hanoi/district-surfaces";
 import { buildNhaOngWeatherPixels } from "../src/hanoi/nha-ong-weather";
 
-it("generates exactly the same paving and weather pixels as main without Canvas 2D", () => {
+it("matches the reference paving and weather pixel fixtures without Canvas 2D", () => {
   const reference = JSON.parse(
     readFileSync("docs/handoff/scene-stall/surface-pixel-hashes.json", "utf8"),
   ) as { hashes: Record<string, string> };

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  DONG_KINH_SQUARE,
   HANOI_BASE_MAP,
+  HANOI_DISCOVERIES,
   HANOI_MAP,
   HANOI_PARK_LANDMARKS,
   HANOI_PARK_AREAS,
@@ -603,8 +605,17 @@ describe("Hanoi main city", () => {
     expect(hanoiWorldHeight(x, y)).toBeCloseTo(0.685);
     expect(hanoiWorldHeight(x, y + 3.8)).toBeCloseTo(0.215);
   });
+  it("routes to the new ice cream counter and keeps both shop footprints solid", () => {
+    const entrance = HANOI_MAP.pois!.find(p => p.name.normalize("NFC") === "Kem Tràng Tiền")!;
+    const stop = HANOI_DISCOVERIES.find(p => p.name === "Kem Tràng Tiền")!;
+    expect(stop.at).toEqual(toHanoiWorld({ x: entrance.x, y: entrance.y }));
+    expect(stop.description).toContain("18 Hàng Bài");
+    expect(findCityRoute(SPAWN_POINT, stop.at).at(-1)).toEqual(stop.at);
+    expect(HANOI_WALK.walkable({ x: 198, y: 407 })).toBe(false);
+    expect(HANOI_WALK.walkable({ x: 386.14, y: 373.35 })).toBe(false);
+  });
+
   it.each([
-    [496, { x: 386.14, y: 373.35 }, { x: 375.23, y: 374.31 }],
     [1048, { x: 294.41, y: -336.11 }, { x: 287.17, y: -336.11 }],
   ])("cuts only the landmark overlap out of procedural building %i", (id, overlap, remainder) => {
     const building = HANOI_MAP.buildings.find((house) => house.id === id)!;
@@ -646,8 +657,8 @@ describe("Hanoi main city", () => {
       }
     }
     const [plazaX, plazaY] = serviceLots.quang_truong;
-    expect(plazaY).toBeGreaterThan(-426.1);
-    expect(Math.hypot(plazaX - 61.5, plazaY + 426.1)).toBeGreaterThan(10);
+    expect(plazaY).toBeGreaterThan(DONG_KINH_SQUARE.y);
+    expect(Math.hypot(plazaX - DONG_KINH_SQUARE.x, plazaY - DONG_KINH_SQUARE.y)).toBeGreaterThan(14);
     for (const id of [BIKE_SHOP_LOT_ID, SALON_LOT_ID]) {
       const lot = HANOI_MAP.buildings.find((b) => b.id === id);
       expect(lot?.front, `lot ${id}`).toBeDefined();

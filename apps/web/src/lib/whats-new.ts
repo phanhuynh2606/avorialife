@@ -1,9 +1,20 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.14",
+    date: "14/12/2026",
+    items: [
+      "Khi vào thành phố, game chuẩn bị trước cảnh phố xung quanh để giảm khựng lúc quay xe.",
+      "Góc vỉa hè cạnh điểm đón xe đã được bo gọn. Chỉ đường giờ dẫn qua cả hai phía đài phun nước.",
+      "Đường quanh đài phun nước Đông Kinh Nghĩa Thục rộng hơn, dễ ôm cua từ Đinh Tiên Hoàng sang Lê Thái Tổ.",
+      "Khám phá các dãy nhà mới ở Tràng Tiền, Nguyễn Xí và quanh Hồ Gươm. Điểm đón xe tại quảng trường Đông Kinh Nghĩa Thục đã dời sang phía đông vòng xuyến.",
+    ],
+  },
+  {
     version: "2026.12.13",
     date: "13/12/2026",
     items: [
+      "Dạo Tràng Tiền ngắm phố lên đèn, nhìn qua Hồ Gươm thấy những tòa nhà sau hàng cây và tìm Kem Tràng Tiền ở 18 Hàng Bài trong Sổ khám phá.",
       "Sổ khám phá Hà Nội có 28 điểm, từ phố Tràng Tiền tới các đình, đền và tượng đài. Ghé đủ 6 điểm trong nhóm Hồ Gươm để nhận danh hiệu Nhà Thám Hiểm Hà Nội.",
       "Thử bộ lọc Nắng Hà Nội và Phim xưa trong Cài đặt → Đồ họa & Chơi.",
       "Đề lý thuyết có ảnh biển báo và sa hình để phóng to. Hạng A1 cần đúng 6/7 câu, hạng B cần đúng 8/10 câu. Nhớ làm đúng câu điểm liệt!",

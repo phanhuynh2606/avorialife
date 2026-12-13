@@ -20,6 +20,30 @@ export interface Edge {
 
 type SegmentClear = (a: Point, b: Point) => boolean;
 
+// Chỉ thêm đường nối cho chỉ đường. Xe NPC vẫn dùng các tuyến phố gốc.
+export function withFountainAccess(roads: HanoiMap["roads"]): HanoiMap["roads"] {
+  const east = roads.find((road) => road.trafficIsland);
+  const west = roads.find((road) => road.id === 609);
+  if (!east?.trafficIsland || !west) return roads;
+  const { x, y, radius } = east.trafficIsland;
+  const [a, b] = west.line;
+  const exit = east.line[2];
+  if (!a || !b || !exit || a.y === b.y) return roads;
+  const onWest = (z: number) => ({ x: a.x + (b.x - a.x) * (z - a.y) / (b.y - a.y), y: z });
+  const junction = onWest(y);
+  const north = onWest(y - 18);
+  const mid = radius + 3.5;
+  const arc = Array.from({ length: 17 }, (_, i) => ({
+    x: x - mid * Math.cos(i * Math.PI / 16),
+    y: y - mid * Math.sin(i * Math.PI / 16),
+  }));
+  return [
+    ...roads.map((road) => road === west ? { ...west, line: [a, junction, north, ...west.line.slice(1)] } : road),
+    { ...east, line: [junction, ...arc.slice(1), { x: x + 14, y: y + 5 }, exit] },
+    { ...west, line: [north, { x: x - 12, y: y - 10 }, arc[4]!] },
+  ];
+}
+
 /** Đồ thị tim đường Hà Nội từ HANOI_MAP.roads: nút = điểm gãy/giao lộ, cạnh = đoạn thẳng giữa chúng.
  *  `open` loại cạnh xuyên vật cản dựng thêm sau OSM (tường sân cổng, cây…). */
 export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Point) => boolean = () => true) {

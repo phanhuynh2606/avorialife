@@ -1,7 +1,7 @@
 import { THE_HUC } from "./hanoi-bridge";
 import { HANOI_PARK_LANDMARKS, NGOC_SON } from "./hanoi-landmark-layout";
 import { THAP_BUT, TURTLE_TOWER } from "./hanoi-layout";
-import { NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT } from "./hanoi-planning";
+import { KEM_ENTRANCE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT } from "./hanoi-planning";
 import { HANOI_LAKE } from "./hanoi-walk";
 import {
   CITY_MAP_POIS,
@@ -118,13 +118,13 @@ export const HANOI_DISCOVERY_GROUPS: readonly DiscoveryGroup[] = [
         "theatre",
         "Rạp Công Nhân",
         { x: 385, y: 351 },
-        "Ghé mái sảnh rạp trên phố Tràng Tiền. Từ đây chỉ cần qua đường là tới hàng kem.",
+        "Ghé mái sảnh rạp trên phố Tràng Tiền. Đi về phía hồ rồi rẽ trái vào Hàng Bài để tới hàng kem.",
       ),
       stop(
         "ice_cream",
         "Kem Tràng Tiền",
-        { x: 388, y: 365 },
-        "Dừng ở vỉa hè trước hàng kem, đối diện rạp Công Nhân. Từ đây nhìn ngược theo phố về phía hồ.",
+        KEM_ENTRANCE,
+        "Tìm biển xanh Kem Tràng Tiền ở 18 Hàng Bài. Dừng trên vỉa hè trước hàng kem, bên kia phố là Tràng Tiền Plaza.",
       ),
     ],
   },
@@ -198,7 +198,7 @@ export const HANOI_DISCOVERY_GROUPS: readonly DiscoveryGroup[] = [
       stop(
         "square",
         "Quảng trường Đông Kinh Nghĩa Thục",
-        { x: 61.5, y: -418 },
+        { x: 64, y: -418 },
         "Dừng ở rìa đài phun nước phía đầu hồ. Từ đây có thể rẽ lên Hàng Đào hoặc men theo bờ hồ.",
       ),
       stop(

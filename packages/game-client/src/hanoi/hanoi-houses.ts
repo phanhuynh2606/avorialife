@@ -177,7 +177,7 @@ const DISTRICT_PALETTE: Record<HanoiDistrict, readonly string[]> = {
 
 /** Mái bằng có lan can + đồ sân thượng thay cho mái ngói 4 mặt. */
 export function hasFlatRoof(h: Polygon) {
-  return h.front !== undefined && houseHash(h, 2) < 0.45;
+  return !!h.mappedFacade || (h.front !== undefined && houseHash(h, 2) < 0.45);
 }
 
 /** Bộ mặt tiền riêng của từng khu (Tràng Tiền "french" xử lý riêng vì cần nâng chiều cao tối thiểu). */
@@ -192,6 +192,9 @@ const DISTRICT_FACADE: Partial<Record<HanoiDistrict, "villa" | "cathedral" | "la
 const FRENCH_MIN_HEIGHT = 8.8;
 
 export function houseStyle(house: Polygon) {
+  if (house.mappedFacade && house.height) {
+    return { ...profiles[5]!, wall: "#ded8c9", roof: "#979790", height: house.height };
+  }
   const hash = Math.imul(house.id + 1, 2654435761) >>> 0;
   const dist = hanoiDistrict(house);
   const pal = DISTRICT_PALETTE[dist];
@@ -283,7 +286,7 @@ export function planHouseStyles(houses: readonly Polygon[], inferredFronts?: Rea
     let floors = planHanoiFacade(style.height, len, style.kind).floors;
     if (prev?.floors && neighbor) {
       const prevFloors = prev.floors;
-      if ((floors === prevFloors && Math.abs(len - neighbor.len) < 0.3) || (floors <= 2 && prev.lowRun === 2)) {
+      if (!house.mappedFacade && ((floors === prevFloors && Math.abs(len - neighbor.len) < 0.3) || (floors <= 2 && prev.lowRun === 2))) {
         const target = hasSimpleFacade(house, alleyNames) && floors === 3 ? 2 : floors + 1;
         style.height += (target - floors) * 3.1;
         floors = target;
@@ -295,7 +298,7 @@ export function planHouseStyles(houses: readonly Polygon[], inferredFronts?: Rea
       if (style.door === prev.door) style.door = (style.door + 1) % 3;
       if (floors === prevFloors && style.windows === prev.windows && style.balcony === prev.balcony)
         style.windows = (style.windows + 1) % 3;
-      if (style.kind === prev.kind && prev.facadeRun === 3)
+      if (!house.mappedFacade && style.kind === prev.kind && prev.facadeRun === 3)
         style.kind = style.kind === "stucco" ? "shophouse" : "stucco";
     }
     style.floors = floors;

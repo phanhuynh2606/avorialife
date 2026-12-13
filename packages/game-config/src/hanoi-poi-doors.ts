@@ -89,7 +89,7 @@ const LANDINGS = {
 export const HANOI_POI_DOORS: ReadonlyMap<string, readonly PoiDoorArea[]> = new Map([
   // Vùng đón xe nằm phía trong quảng trường, trước mép vỉa hè.
   ["quang_truong", [doorArea({ x: serviceLots.quang_truong[0], y: serviceLots.quang_truong[1] }, 0, {
-    back: -8, front: 1, width: 14,
+    back: -7, front: 0, width: 9,
   })]],
   ["van_phong_phuong", [doorArea({
       x: WARD_OFFICE_FRAME.center.x + nx * WARD_DOOR_OFFSET,

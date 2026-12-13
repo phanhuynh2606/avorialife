@@ -210,11 +210,11 @@ function mergeTreeGroups(list: readonly { kind: TreeKind; instances: StreetTreeI
 }
 
 const planDecorTrees = () => mergeTreeGroups([
-  { kind: "locvung", instances: toTrees(lakeLocVung(), HANOI_SURFACE.greenery, 0.9, 0.08) },
+  { kind: "locvung", instances: toTrees(lakeLocVung(), HANOI_SURFACE.greenery, 1.08, 0.09) },
   // 297 gốc cây thật lọc từ 742 node natural=tree trên OSM quanh Hồ Gươm & Vườn hoa Lý Thái Tổ
   ...OSM_PARK_TREES.map(({ kind, points }) => ({
     kind,
-    instances: toTrees(points, HANOI_SURFACE.greenery, kind === "banyan" ? 0.85 : 0.92, 0.07),
+    instances: toTrees(points, HANOI_SURFACE.greenery, kind === "banyan" ? 0.85 : 1.1, 0.07),
   })),
   // cây đường phố đúng loài từng phố (street-trees-plan.ts) thay cho bàng/hoa sữa xen đều mọi phố
   ...districtTreeGroups(),
@@ -274,8 +274,8 @@ const planDecorTrees = () => mergeTreeGroups([
       [
         [serviceLots.tra_da_ba_tu[0] - 2.2, serviceLots.tra_da_ba_tu[1] - 0.5],
         [serviceLots.tra_da_ba_tu[0] + 2.2, serviceLots.tra_da_ba_tu[1] - 0.5],
-        [serviceLots.quang_truong[0] - 4.0, serviceLots.quang_truong[1] - 1.0],
-        [serviceLots.quang_truong[0] + 4.0, serviceLots.quang_truong[1] - 1.0],
+        [65, -422],
+        [80, -415],
       ],
       HANOI_SURFACE.footway,
       0.82,
