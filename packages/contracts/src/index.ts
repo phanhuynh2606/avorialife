@@ -748,7 +748,7 @@ export type FishingHookResponse =
   | { result: typeof FISHING_RESULT.EARLY | typeof FISHING_RESULT.LATE };
 
 export type FishingReelResponse =
-  | { result: typeof FISHING_RESULT.CATCH; fish: { code: string; name: string; weightKg: number; rare: boolean; trophy: string }; xpGained: number; newLevel: number }
+  | { result: typeof FISHING_RESULT.CATCH; fish: { code: string; name: string; weightKg: number; rare: boolean; trophy: string }; xpGained: number; newLevel: number; personalBest: boolean }
   | { result: typeof FISHING_RESULT.JUNK | typeof FISHING_RESULT.SNAPPED | typeof FISHING_RESULT.ESCAPED };
 
 export type FishingLogResponse = { code: string; name: string; bestWeightKg: number | null }[];

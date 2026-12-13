@@ -16,7 +16,6 @@ export function FishingCastButton({ view, cast }: FishingCastButtonProps) {
   function start(id: number | string) {
     if (charge.current) return;
     charge.current = { id, start: performance.now() };
-    view.landed = false;
     setCharging(true);
     function draw() {
       if (!charge.current) return;

@@ -168,3 +168,27 @@
     font-size: 15px;
   }
 }
+.catchRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.catchRow img {
+  object-fit: contain;
+  max-width: 31%;
+}
+.catchRow div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.catchRow strong {
+  font-size: 17px;
+}
+.catchRow b {
+  color: #ffda78;
+}
+.panel .tools button {
+  flex: 1;
+}

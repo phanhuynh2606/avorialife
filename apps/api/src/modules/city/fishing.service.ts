@@ -149,12 +149,12 @@ export class FishingService {
       await this.quest.track(playerId, "fish_catch", 1, fish.code, tx, now);
       await recordCollection(tx, playerId, fish.code, 1);
       const grams = Math.round(fish.weightKg * 1000);
-      await tx.collectionEntry.updateMany({
+      const best = await tx.collectionEntry.updateMany({
         where: { playerId, itemCode: fish.code, OR: [{ bestFishWeightGrams: null }, { bestFishWeightGrams: { lt: grams } }] },
         data: { bestFishWeightGrams: grams },
       });
       await gainServiceAffinity(tx, playerId, "npc_ong_nam", now);
-      return { result: RESULT.CATCH, fish: { code: fish.code, name: fish.name, weightKg: fish.weightKg, rare: fish.rare, trophy: fish.trophy }, xpGained: xp, newLevel: player.level };
+      return { result: RESULT.CATCH, fish: { code: fish.code, name: fish.name, weightKg: fish.weightKg, rare: fish.rare, trophy: fish.trophy }, xpGained: xp, newLevel: player.level, personalBest: best.count === 1 };
     });
   }
 

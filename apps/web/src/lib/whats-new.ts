@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.13",
     date: "13/12/2026",
     items: [
+      "Câu được cá, bạn sẽ giơ cá lên ngắm và biết ngay mình có lập kỷ lục mới không. Sổ Cá và bảng kết quả có ảnh chân thực hơn cho cả 7 loài.",
       "Đã sửa lỗi biển số mẫu hiện chồng lên biển số của bạn trên một số ô tô và xe máy.",
       "Hạt mưa mảnh hơn và tạo gợn khi chạm đất. Đài phun nước ở quảng trường Đông Kinh Nghĩa Thục đã phun nước qua ba tầng.",
       "Câu cá 3D tại Bến Sen và Chòi Câu Bờ Đông. Giữ để căn lực rồi thả để quăng. Khi phao chìm, giữ Giật cần để kéo cá và nhả tay khi dây đỏ.",

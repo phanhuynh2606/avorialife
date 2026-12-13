@@ -126,7 +126,7 @@ it("giật sớm có kết quả riêng và không xóa lượt quăng mới", a
   expect(keys.get(castKey)).toBe(next);
 });
 
-it("máy chủ kiểm giờ thật và tính lại giằng co trước khi chốt kết quả", async () => {
+it.each([0, 1])("máy chủ tính lại giằng co và xác nhận kỷ lục theo số bản ghi cập nhật (%i)", async (count) => {
   const { at, zoneId } = POIS.find(({ code }) => code === FISHING_CONFIG.poi)!;
   const now = Date.parse("2026-12-06T04:00:00Z");
   const castId = "a2c57c57-8208-446e-9a11-6c4e4bea58be";
@@ -150,7 +150,7 @@ it("máy chủ kiểm giờ thật và tính lại giằng co trước khi chố
   };
   const collectionEntry = {
     upsert: vi.fn(),
-    updateMany: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count }),
     findMany: vi.fn().mockResolvedValue([
       { itemCode: FISHING_CONFIG.common[0]!.code, bestFishWeightGrams: null },
       { itemCode: species.code, bestFishWeightGrams: 2_400 },
@@ -177,7 +177,7 @@ it("máy chủ kiểm giờ thật và tính lại giằng co trước khi chố
   await expect(service.reel("p", proof, new Date(now + 100))).rejects.toThrow("Thời gian giằng co");
   await expect(service.reel("p", { ...proof, switchesMs: [] }, new Date(now + 5_500))).rejects.toThrow("chưa kết thúc");
   const landed = await service.reel("p", proof, new Date(now + 5_500));
-  expect(landed).toMatchObject({ result: FISHING_RESULT.CATCH, fish: { code: species.code, weightKg: 2.1, trophy: "Cỡ lớn" } });
+  expect(landed).toMatchObject({ result: FISHING_RESULT.CATCH, personalBest: count === 1, fish: { code: species.code, weightKg: 2.1, trophy: "Cỡ lớn" } });
   await expect(service.reel("p", proof, new Date(now + 20_000))).resolves.toEqual(landed);
   expect(collectionEntry.upsert).toHaveBeenCalledTimes(1);
   expect(collectionEntry.updateMany).toHaveBeenCalledExactlyOnceWith({

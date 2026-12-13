@@ -12,7 +12,7 @@ export {
 export { playSound, preloadSounds, type SoundName } from "./samples";
 export { setMusic, setAmbience, setRadioAvailable, setRadioChannel, getRadioState, subscribeRadio, type MusicMood, type AmbienceKey } from "./background";
 
-export type SfxName = "plant" | "water" | "harvest" | "coin" | "horn" | "bell" | "rabbit";
+export type SfxName = "plant" | "water" | "harvest" | "coin" | "horn" | "bell" | "rabbit" | "rare_catch";
 let activeEngine: GainNode | undefined;
 
 function tone(
@@ -48,6 +48,11 @@ export function playSfx(name: SfxName) {
   const output = getAudioOutput("sfx");
   if (!output) return;
   switch (name) {
+    case "rare_catch":
+      [784, 988, 1175, 1568, 1976].forEach((pitch, i) =>
+        tone(output, pitch, pitch, 0.5, 0.07, "sine", i * 0.085),
+      );
+      break;
     case "plant":
       tone(output, 380, 125, 0.13, 0.15, "triangle");
       break;

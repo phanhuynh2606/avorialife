@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiRoutes,
   FISHING_MAX_SWITCHES,
@@ -15,10 +15,11 @@ import {
   FISHING_FIGHT,
   simulateFishingFight,
 } from "@avoria/game-config";
-import { playSound } from "@avoria/game-client/audio";
+import { playSound, playSfx } from "@avoria/game-client/audio";
 import { api, idempotentApi, ApiError } from "../lib/api";
 import { loadPlayBag } from "../lib/play-inventory";
 import {
+  FISHING_MODELS,
   FISHING_PHASE as PHASE,
   type FishingView,
   type GameBridge,
@@ -68,14 +69,17 @@ export function FishingPanel({
   const [message, setMessage] = useState("");
   const [windowMs, setWindowMs] = useState(0);
   const pullButton = useRef<HTMLButtonElement>(null);
-  const view = useRef<FishingView>({
-    poi,
-    phase: PHASE.IDLE,
-    power: 0,
-    progress: 0,
-    tension: 0,
-    landed: false,
-  }).current;
+  const view = useMemo<FishingView>(
+    () => ({
+      poi,
+      phase: PHASE.IDLE,
+      power: 0,
+      progress: 0,
+      tension: 0,
+      caught: lastCatch?.fish ?? null,
+    }),
+    [poi, lastCatch],
+  );
   useEscape(onClose, !logOpen);
   useEffect(() => {
     bridge.send({ type: "fishing", view });
@@ -92,9 +96,8 @@ export function FishingPanel({
   }, [bridge, view]);
   useEffect(() => {
     view.phase = phase;
-    view.landed = !!lastCatch;
     if (phase === PHASE.IDLE) view.power = 0;
-  }, [phase, lastCatch, view]);
+  }, [phase, view]);
   const callbacks = useRef({ onChanged, onToast });
 
   useEffect(() => {
@@ -205,11 +208,19 @@ export function FishingPanel({
           switchesMs: switches.current,
         }),
       })
-        .then(async (response) => {
+        .then((response) => {
           if (response.result === RESULT.CATCH) {
+            setLog(null);
             setLastCatch(response);
             playSound("fish_catch");
-            await callbacks.current.onChanged();
+            if (response.fish.rare) playSfx("rare_catch");
+            void callbacks.current
+              .onChanged()
+              .catch(() =>
+                callbacks.current.onToast(
+                  "Đã nhận cá. Chưa làm mới được túi đồ.",
+                ),
+              );
           } else {
             setMessage(
               response.result === RESULT.JUNK
@@ -379,173 +390,207 @@ export function FishingPanel({
         )}
       </header>
       <div className={styles.panel}>
-        <div className={styles.lake} data-phase={phase}>
-          <div className={styles.meta}>
-            <span>
-              {F.bait.name} · {bait ?? "—"}
-            </span>
-            <span>
-              {fight
-                ? `Còn ${seconds} giây`
-                : `1 mồi · ${F.energyCost} thể lực / lượt`}
-            </span>
-          </div>
-
-          <strong
-            role="status"
-            className={styles.hint}
-            data-alert={bite || (fight && danger)}
-          >
-            {hint}
-          </strong>
-          {bite && (
-            <div
-              className={styles.deadline}
-              style={{ animationDuration: `${windowMs}ms` }}
-            />
-          )}
-        </div>
-        <div className={styles.feedback}>
-          {fight ? (
-            <div className={styles.fight} data-danger={danger}>
-              <label>
-                Độ căng
-                <progress ref={tension} max={1} aria-label="Độ căng dây câu" />
-              </label>
-              <label>
-                Kéo cá
-                <progress ref={progress} max={1} aria-label="Tiến độ kéo cá" />
-              </label>
+        {lastCatch ? (
+          <>
+            <div role="status" className={styles.catchRow}>
+              <img
+                src={`${FISHING_MODELS}/${encodeURIComponent(lastCatch.fish.code)}.webp`}
+                alt=""
+                width={105}
+                height={60}
+              />
+              <div>
+                <strong>
+                  {lastCatch.fish.name} ·{" "}
+                  {weight.format(lastCatch.fish.weightKg)} kg
+                </strong>
+                <p>
+                  {lastCatch.fish.rare ? "Cá hiếm" : "Cá thường"} ·{" "}
+                  {lastCatch.fish.trophy} · +{lastCatch.xpGained} XP
+                </p>
+                {lastCatch.personalBest && <b>Kỷ lục cá nhân mới!</b>}
+              </div>
             </div>
-          ) : (
-            <span>
-              {active
-                ? "Nhấn giữ khi cá cắn. Nhả tay khi dây đỏ, rồi kéo tiếp."
-                : `Câu từ cấp ${F.unlockLevel} · Cá hiếm xuất hiện theo giờ từ cấp ${F.rareUnlockLevel}.`}
-            </span>
-          )}
-        </div>
-        {active ? (
-          <button
-            type="button"
-            ref={pullButton}
-            className={`gpn-btn ${styles.pull} ${fight && danger ? "danger" : waiting ? "alt" : ""}`}
-            aria-disabled={waiting || hooking}
-            aria-keyshortcuts="Space Enter"
-            onClick={(event) => {
-              if (bite && event.detail === 0) void hook();
-            }}
-            onPointerDown={(event) => {
-              if (
-                (phase !== PHASE.BITE && phase !== PHASE.FIGHT) ||
-                event.button !== 0 ||
-                input.current !== null
-              )
-                return;
-              event.currentTarget.setPointerCapture(event.pointerId);
-              changePull(event.pointerId);
-            }}
-            onLostPointerCapture={(event) => {
-              if (input.current === event.pointerId) changePull(null);
-            }}
-            onPointerUp={(event) => {
-              if (input.current === event.pointerId) changePull(null);
-            }}
-            onPointerCancel={(event) => {
-              if (input.current === event.pointerId) changePull(null);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== " " && event.key !== "Enter") return;
-              event.preventDefault();
-              event.stopPropagation();
-              if (!event.repeat && input.current === null)
-                changePull(event.key);
-            }}
-            onKeyUp={(event) => {
-              if (event.key !== " " && event.key !== "Enter") return;
-              event.preventDefault();
-              event.stopPropagation();
-              if (input.current === event.key) changePull(null);
-            }}
-            onBlur={() => {
-              changePull(null);
-            }}
-            onContextMenu={(event) => event.preventDefault()}
-          >
-            {waiting
-              ? "Chờ cá cắn…"
-              : bite
-                ? "Giật cần"
-                : hooking
-                  ? "Đang giật…"
-                  : danger
-                    ? "Nhả dây!"
-                    : held
-                      ? "Đang kéo…"
-                      : "Giữ để kéo"}
-          </button>
-        ) : bait === 0 || !idle ? (
-          <button
-            type="button"
-            className="gpn-btn"
-            disabled={!idle}
-            onClick={() => void buyBait()}
-          >
-            {!idle
-              ? "Đang xử lý…"
-              : `Mua ${F.bait.packSize} mồi · ${F.bait.packPriceXu} Xu`}
-          </button>
-        ) : (
-          <FishingCastButton view={view} cast={doCast} />
-        )}
-        {idle && message && <p role="status">{message}</p>}
-        {idle && lastCatch && (
-          <div className="gpn-fcard" role="status">
-            <img
-              src="/icons/food/prod_fish.webp"
-              alt=""
-              width={56}
-              height={56}
-            />
-            <div className="gpn-finfo">
-              <strong>
-                {lastCatch.fish.name} · {weight.format(lastCatch.fish.weightKg)}{" "}
-                kg
-              </strong>
-              <p>
-                {lastCatch.fish.rare && "Cá hiếm · "}
-                {lastCatch.fish.trophy} · +{lastCatch.xpGained} XP
-              </p>
-            </div>
-          </div>
-        )}
-        {active ? (
-          <div className={styles.controls}>
-            Chạm giữ hoặc dùng phím cách / Enter
-          </div>
-        ) : (
-          <div className={styles.tools} inert={!idle}>
-            {bait !== 0 && (
+            <div className={styles.tools}>
               <button
                 type="button"
-                className="gpn-btn sm alt"
+                className="gpn-btn"
+                disabled={!idle}
+                onClick={() => setLastCatch(null)}
+              >
+                Câu tiếp
+              </button>
+              <button
+                type="button"
+                className="gpn-btn alt"
+                onClick={() => {
+                  setLogError(false);
+                  setLogOpen(true);
+                }}
+              >
+                Sổ Cá
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className={styles.lake} data-phase={phase}>
+              <div className={styles.meta}>
+                <span>
+                  {F.bait.name} · {bait ?? "—"}
+                </span>
+                <span>
+                  {fight
+                    ? `Còn ${seconds} giây`
+                    : `1 mồi · ${F.energyCost} thể lực / lượt`}
+                </span>
+              </div>
+
+              <strong
+                role="status"
+                className={styles.hint}
+                data-alert={bite || (fight && danger)}
+              >
+                {hint}
+              </strong>
+              {bite && (
+                <div
+                  className={styles.deadline}
+                  style={{ animationDuration: `${windowMs}ms` }}
+                />
+              )}
+            </div>
+            <div className={styles.feedback}>
+              {fight ? (
+                <div className={styles.fight} data-danger={danger}>
+                  <label>
+                    Độ căng
+                    <progress
+                      ref={tension}
+                      max={1}
+                      aria-label="Độ căng dây câu"
+                    />
+                  </label>
+                  <label>
+                    Kéo cá
+                    <progress
+                      ref={progress}
+                      max={1}
+                      aria-label="Tiến độ kéo cá"
+                    />
+                  </label>
+                </div>
+              ) : (
+                <span>
+                  {active
+                    ? "Nhấn giữ khi cá cắn. Nhả tay khi dây đỏ, rồi kéo tiếp."
+                    : `Câu từ cấp ${F.unlockLevel} · Cá hiếm xuất hiện theo giờ từ cấp ${F.rareUnlockLevel}.`}
+                </span>
+              )}
+            </div>
+            {active ? (
+              <button
+                type="button"
+                ref={pullButton}
+                className={`gpn-btn ${styles.pull} ${fight && danger ? "danger" : waiting ? "alt" : ""}`}
+                aria-disabled={waiting || hooking}
+                aria-keyshortcuts="Space Enter"
+                onClick={(event) => {
+                  if (bite && event.detail === 0) void hook();
+                }}
+                onPointerDown={(event) => {
+                  if (
+                    (phase !== PHASE.BITE && phase !== PHASE.FIGHT) ||
+                    event.button !== 0 ||
+                    input.current !== null
+                  )
+                    return;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  changePull(event.pointerId);
+                }}
+                onLostPointerCapture={(event) => {
+                  if (input.current === event.pointerId) changePull(null);
+                }}
+                onPointerUp={(event) => {
+                  if (input.current === event.pointerId) changePull(null);
+                }}
+                onPointerCancel={(event) => {
+                  if (input.current === event.pointerId) changePull(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== " " && event.key !== "Enter") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (!event.repeat && input.current === null)
+                    changePull(event.key);
+                }}
+                onKeyUp={(event) => {
+                  if (event.key !== " " && event.key !== "Enter") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (input.current === event.key) changePull(null);
+                }}
+                onBlur={() => {
+                  changePull(null);
+                }}
+                onContextMenu={(event) => event.preventDefault()}
+              >
+                {waiting
+                  ? "Chờ cá cắn…"
+                  : bite
+                    ? "Giật cần"
+                    : hooking
+                      ? "Đang giật…"
+                      : danger
+                        ? "Nhả dây!"
+                        : held
+                          ? "Đang kéo…"
+                          : "Giữ để kéo"}
+              </button>
+            ) : bait === 0 || !idle ? (
+              <button
+                type="button"
+                className="gpn-btn"
+                disabled={!idle}
                 onClick={() => void buyBait()}
               >
-                Mua {F.bait.packSize} mồi · {F.bait.packPriceXu} Xu
+                {!idle
+                  ? "Đang xử lý…"
+                  : `Mua ${F.bait.packSize} mồi · ${F.bait.packPriceXu} Xu`}
               </button>
+            ) : (
+              <FishingCastButton view={view} cast={doCast} />
             )}
-            <button
-              type="button"
-              className="gpn-btn sm alt"
-              aria-expanded={logOpen}
-              onClick={() => {
-                setLogError(false);
-                setLogOpen(!logOpen);
-              }}
-            >
-              {logOpen ? "Đóng Sổ Cá" : "Sổ Cá"}
-            </button>
-          </div>
+            {idle && message && <p role="status">{message}</p>}
+            {active ? (
+              <div className={styles.controls}>
+                Chạm giữ hoặc dùng phím cách / Enter
+              </div>
+            ) : (
+              <div className={styles.tools} inert={!idle}>
+                {bait !== 0 && (
+                  <button
+                    type="button"
+                    className="gpn-btn sm alt"
+                    onClick={() => void buyBait()}
+                  >
+                    Mua {F.bait.packSize} mồi · {F.bait.packPriceXu} Xu
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="gpn-btn sm alt"
+                  aria-expanded={logOpen}
+                  onClick={() => {
+                    setLogError(false);
+                    setLogOpen(!logOpen);
+                  }}
+                >
+                  {logOpen ? "Đóng Sổ Cá" : "Sổ Cá"}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
       {logOpen && (
@@ -562,12 +607,22 @@ export function FishingPanel({
             <ul className="gpn-list-clean">
               {log.map(({ code, name, bestWeightKg }) => (
                 <li className="gpn-notif-card" key={code}>
-                  <strong>{name}</strong>
-                  <p>
-                    {bestWeightKg === null
-                      ? "Chưa có cân nặng ghi nhận"
-                      : `Lớn nhất ${weight.format(bestWeightKg)} kg`}
-                  </p>
+                  <div className={styles.catchRow}>
+                    <img
+                      src={`${FISHING_MODELS}/${encodeURIComponent(code)}.webp`}
+                      width={82}
+                      height={46}
+                      alt=""
+                    />
+                    <div>
+                      <strong>{name}</strong>
+                      <p>
+                        {bestWeightKg === null
+                          ? "Chưa có cân nặng ghi nhận"
+                          : `Lớn nhất ${weight.format(bestWeightKg)} kg`}
+                      </p>
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>

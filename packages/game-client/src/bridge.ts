@@ -54,6 +54,8 @@ export function clampCameraFov(value: unknown): number {
     : CAMERA_FOV.default;
 }
 
+export { FISHING_MODELS } from "@avoria/assets-manifest";
+
 export const FISHING_PHASE = {
   IDLE: "idle", WAITING: "waiting", BITE: "bite", HOOKING: "hooking",
   FIGHT: "fight", BUSY: "busy",
@@ -66,7 +68,7 @@ export interface FishingView {
   power: number;
   tension: number;
   progress: number;
-  landed: boolean;
+  caught: { code: string; weightKg: number; rare: boolean } | null;
 }
 
 export type GameCommand =
