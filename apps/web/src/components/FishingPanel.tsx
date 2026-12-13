@@ -10,18 +10,46 @@ import {
   type FishingLogResponse,
   type FishingReelResponse,
 } from "@avoria/contracts";
-import { FISHING_CONFIG as F, FISHING_FIGHT, simulateFishingFight } from "@avoria/game-config";
+import {
+  FISHING_CONFIG as F,
+  FISHING_FIGHT,
+  simulateFishingFight,
+} from "@avoria/game-config";
 import { playSound } from "@avoria/game-client/audio";
 import { api, idempotentApi, ApiError } from "../lib/api";
+import { loadPlayBag } from "../lib/play-inventory";
+import {
+  FISHING_PHASE as PHASE,
+  type FishingView,
+  type GameBridge,
+} from "@avoria/game-client/bridge";
+import { useEscape } from "../hooks/use-escape";
+import { FishingCastButton } from "./FishingCastButton";
+import { Sheet } from "./ui";
 import styles from "./FishingPanel.module.css";
 
-const PHASE = { IDLE: "idle", WAITING: "waiting", BITE: "bite", FIGHT: "fight", BUSY: "busy" } as const;
 type Phase = (typeof PHASE)[keyof typeof PHASE];
 type Catch = Extract<FishingReelResponse, { result: typeof RESULT.CATCH }>;
 const CITY = ApiRoutes.CITY;
 const weight = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
-export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => void; onChanged: () => Promise<void> }) {
+interface FishingPanelProps {
+  bridge: GameBridge;
+  poi: string;
+  onClose: () => void;
+  onServices: () => void;
+  onToast: (s: string) => void;
+  onChanged: () => Promise<void>;
+}
+
+export function FishingPanel({
+  bridge,
+  poi,
+  onClose,
+  onServices,
+  onToast,
+  onChanged,
+}: FishingPanelProps) {
   const [phase, setPhase] = useState<Phase>(PHASE.IDLE);
   const [bait, setBait] = useState<number | null>(null);
   const [lastCatch, setLastCatch] = useState<Catch | null>(null);
@@ -34,9 +62,39 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
   const input = useRef<string | number | null>(null);
   const tension = useRef<HTMLProgressElement>(null);
   const progress = useRef<HTMLProgressElement>(null);
-  const tensionRow = useRef<HTMLDivElement>(null);
-  const hookButton = useRef<HTMLButtonElement>(null);
+  const [danger, setDanger] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [message, setMessage] = useState("");
+  const [windowMs, setWindowMs] = useState(0);
   const pullButton = useRef<HTMLButtonElement>(null);
+  const view = useRef<FishingView>({
+    poi,
+    phase: PHASE.IDLE,
+    power: 0,
+    progress: 0,
+    tension: 0,
+    landed: false,
+  }).current;
+  useEscape(onClose, !logOpen);
+  useEffect(() => {
+    bridge.send({ type: "fishing", view });
+    // Khi nút quăng được thay bằng trạng thái chờ, focus có thể rơi về body.
+    const blockCityKeys = (event: KeyboardEvent) => {
+      if (event.target === document.body && event.key !== "Escape")
+        event.stopPropagation();
+    };
+    document.addEventListener("keydown", blockCityKeys);
+    return () => {
+      document.removeEventListener("keydown", blockCityKeys);
+      bridge.send({ type: "fishing", view: null });
+    };
+  }, [bridge, view]);
+  useEffect(() => {
+    view.phase = phase;
+    view.landed = !!lastCatch;
+    if (phase === PHASE.IDLE) view.power = 0;
+  }, [phase, lastCatch, view]);
   const callbacks = useRef({ onChanged, onToast });
 
   useEffect(() => {
@@ -44,13 +102,41 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
   }, [onChanged, onToast]);
 
   useEffect(() => {
+    let active = true;
+    void loadPlayBag()
+      .then((items) => {
+        const count = items.reduce(
+          (sum, item) =>
+            item.code === F.bait.code ? sum + item.quantity : sum,
+          0,
+        );
+        if (active) setBait((current) => current ?? count);
+      })
+      .catch(() => {
+        /* Vẫn cho phép máy chủ kiểm tra mồi khi quăng. */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!logOpen) return;
     let active = true;
     void api<FishingLogResponse>(`${CITY.BASE}/${CITY.FISHING_LOG}`).then(
-      (rows) => { if (active) { setLog(rows); setLogError(false); } },
-      () => { if (active) setLogError(true); },
+      (rows) => {
+        if (active) {
+          setLog(rows);
+          setLogError(false);
+        }
+      },
+      () => {
+        if (active) setLogError(true);
+      },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [logOpen, lastCatch]);
 
   useEffect(() => {
@@ -64,13 +150,20 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
 
   useEffect(() => {
     if (phase !== PHASE.BITE || !cast.current) return;
-    hookButton.current?.focus({ preventScroll: true });
+    pullButton.current?.focus();
     const timer = window.setTimeout(() => {
       cast.current = null;
       setPhase(PHASE.IDLE);
-      callbacks.current.onToast("Cá sổng mất rồi…");
+      setMessage("Cá đã nhả mồi. Lần tới, giật ngay khi phao chìm nhé!");
     }, cast.current.reelWindowMs);
     return () => clearTimeout(timer);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== PHASE.HOOKING && phase !== PHASE.FIGHT) return;
+    const release = () => changePull(null);
+    window.addEventListener("blur", release);
+    return () => window.removeEventListener("blur", release);
   }, [phase]);
 
   useEffect(() => {
@@ -78,13 +171,24 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
     const { castId } = cast.current;
     pullButton.current?.focus({ preventScroll: true });
     let frame: number;
+    let previousDanger = false;
+    let previousSeconds = 0;
     const draw = () => {
-      const elapsedMs = Math.min(F.fight.durationMs, Math.round(performance.now() - startedAt.current));
+      const elapsedMs = Math.min(
+        F.fight.durationMs,
+        Math.round(performance.now() - startedAt.current),
+      );
       const state = simulateFishingFight(elapsedMs, switches.current);
+      view.tension = state.tension;
+      view.progress = state.progress;
       if (tension.current) tension.current.value = state.tension;
       if (progress.current) progress.current.value = state.progress;
-      const danger = String(state.tension >= F.fight.redTension);
-      if (tensionRow.current && tensionRow.current.dataset.danger !== danger) tensionRow.current.dataset.danger = danger;
+      const remaining = Math.ceil((F.fight.durationMs - elapsedMs) / 1000);
+      const red = state.tension >= F.fight.redTension;
+      if (red !== previousDanger) setDanger(red);
+      if (remaining !== previousSeconds) setSeconds(remaining);
+      previousDanger = red;
+      previousSeconds = remaining;
       if (state.status === FISHING_FIGHT.ACTIVE) {
         frame = requestAnimationFrame(draw);
         return;
@@ -95,45 +199,71 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
       setPhase(PHASE.BUSY);
       void api<FishingReelResponse>(`${CITY.BASE}/${CITY.FISHING_REEL}`, {
         method: "POST",
-        body: JSON.stringify({ castId, elapsedMs, switchesMs: switches.current }),
-      }).then(async (response) => {
-        if (response.result === RESULT.CATCH) {
-          setLastCatch(response);
-          playSound("fish_catch");
-          await callbacks.current.onChanged();
-        } else {
-          callbacks.current.onToast(response.result === RESULT.JUNK ? "Vớt được chiếc dép cũ…"
-            : response.result === RESULT.SNAPPED ? "Dây đứt, cá sổng mất rồi!" : "Hết giờ, cá sổng mất rồi!");
-        }
-      }).catch((error: unknown) => {
-        callbacks.current.onToast(error instanceof ApiError ? error.message : "Chưa nhận được kết quả câu");
-      }).finally(() => setPhase(PHASE.IDLE));
+        body: JSON.stringify({
+          castId,
+          elapsedMs,
+          switchesMs: switches.current,
+        }),
+      })
+        .then(async (response) => {
+          if (response.result === RESULT.CATCH) {
+            setLastCatch(response);
+            playSound("fish_catch");
+            await callbacks.current.onChanged();
+          } else {
+            setMessage(
+              response.result === RESULT.JUNK
+                ? "Vớt được chiếc dép cũ…"
+                : response.result === RESULT.SNAPPED
+                  ? "Dây đứt, cá sổng mất rồi!"
+                  : "Hết giờ, cá sổng mất rồi!",
+            );
+          }
+        })
+        .catch((error: unknown) => {
+          callbacks.current.onToast(
+            error instanceof ApiError
+              ? error.message
+              : "Chưa nhận được kết quả câu",
+          );
+        })
+        .finally(() => setPhase(PHASE.IDLE));
     };
-    // Phím đang giữ không được kẹt khi đổi cửa sổ.
-    const release = () => changePull(null);
-    window.addEventListener("blur", release);
     frame = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("blur", release);
     };
-  }, [phase]);
+  }, [phase, view]);
 
   function changePull(next: string | number | null) {
     if ((input.current === null) === (next === null)) return;
+    if (phase === PHASE.BITE && next !== null) {
+      input.current = next;
+      void hook();
+      return;
+    }
+    if (phase === PHASE.HOOKING && next === null) input.current = null;
+    if (phase !== PHASE.FIGHT) return;
     const elapsed = Math.round(performance.now() - startedAt.current);
     const points = switches.current;
-    if (elapsed >= F.fight.durationMs || (next !== null && points.length >= FISHING_MAX_SWITCHES - 1)) return;
+    if (
+      elapsed >= F.fight.durationMs ||
+      (next !== null && points.length >= FISHING_MAX_SWITCHES - 1)
+    )
+      return;
     if (points.at(-1) === elapsed) points.pop();
     else points.push(elapsed);
     input.current = next;
-    if (pullButton.current) pullButton.current.dataset.held = String(next !== null);
+    setHeld(next !== null);
   }
 
   async function buyBait() {
     setPhase(PHASE.BUSY);
     try {
-      const response = await idempotentApi<{ bait: number }>(`${CITY.BASE}/${CITY.FISHING_BAIT}`, { method: "POST" });
+      const response = await idempotentApi<{ bait: number }>(
+        `${CITY.BASE}/${CITY.FISHING_BAIT}`,
+        { method: "POST" },
+      );
       setBait(response.bait);
       await onChanged();
     } catch (error) {
@@ -144,79 +274,192 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
   }
 
   async function doCast() {
+    view.progress = 0;
+    view.tension = 0;
+    setLogOpen(false);
+    setMessage("");
+    setLastCatch(null);
     setPhase(PHASE.BUSY);
     try {
-      const response = await api<FishingCastResponse>(`${CITY.BASE}/${CITY.FISHING_CAST}`, { method: "POST" });
+      const response = await api<FishingCastResponse>(
+        `${CITY.BASE}/${CITY.FISHING_CAST}`,
+        { method: "POST" },
+      );
       cast.current = response;
+      setWindowMs(response.reelWindowMs);
+      void onChanged().catch(() =>
+        onToast("Chưa cập nhật được túi đồ và thể lực."),
+      );
       setBait(response.bait);
       playSound("fish_cast");
       setPhase(PHASE.WAITING);
     } catch (error) {
-      onToast(error instanceof ApiError ? error.message : "Chưa quăng câu được");
+      onToast(
+        error instanceof ApiError ? error.message : "Chưa quăng câu được",
+      );
       setPhase(PHASE.IDLE);
     }
   }
 
   async function hook() {
     if (!cast.current) return;
-    setPhase(PHASE.BUSY);
+    setPhase(PHASE.HOOKING);
     try {
-      const response = await api<FishingHookResponse>(`${CITY.BASE}/${CITY.FISHING_HOOK}`, {
-        method: "POST",
-        body: JSON.stringify({ castId: cast.current.castId }),
-      });
+      const response = await api<FishingHookResponse>(
+        `${CITY.BASE}/${CITY.FISHING_HOOK}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ castId: cast.current.castId }),
+        },
+      );
       if (response.result === RESULT.HOOKED) {
         startedAt.current = performance.now();
-        switches.current = [];
-        input.current = null;
+        // Nhả trước khi máy chủ xác nhận thì bắt đầu lượt kéo với dây chùng.
+        switches.current = input.current === null ? [] : [0];
+        setHeld(input.current !== null);
+        setDanger(false);
+        setSeconds(Math.ceil(F.fight.durationMs / 1000));
         playSound("fish_reel");
         setPhase(PHASE.FIGHT);
         return;
       }
-      onToast(response.result === RESULT.EARLY ? "Giật cần sớm quá!" : "Chậm tay rồi, cá sổng mất…");
+      setMessage(
+        response.result === RESULT.EARLY
+          ? "Giật cần sớm quá!"
+          : "Chậm tay rồi, cá sổng mất…",
+      );
     } catch (error) {
       onToast(error instanceof ApiError ? error.message : "Chưa giật cần được");
     }
+    input.current = null;
     cast.current = null;
     setPhase(PHASE.IDLE);
   }
 
+  const idle = phase === PHASE.IDLE;
+  const fight = phase === PHASE.FIGHT;
+  const bite = phase === PHASE.BITE;
+  const waiting = phase === PHASE.WAITING;
+  const hooking = phase === PHASE.HOOKING;
+  const active = waiting || bite || hooking || fight;
+  const hint = waiting
+    ? "Đợi phao chìm rồi giật cần"
+    : bite
+      ? "Cá cắn! Giật ngay!"
+      : hooking
+        ? "Đang giật cần…"
+        : fight
+          ? danger
+            ? "Dây quá căng! Nhả tay!"
+            : held
+              ? "Đang kéo • Nhả khi dây đỏ"
+              : "Giữ để kéo cá"
+          : bait === 0
+            ? "Hết mồi • Mua thêm để câu"
+            : "Giữ để căn lực • Thả để quăng";
+
   return (
-    <div className="gpn-qlist">
-      <p>Mỗi lần quăng tốn {F.energyCost} Thể lực và 1 mồi. Cá thường mở từ cấp {F.unlockLevel}, cá hiếm xuất hiện theo giờ từ cấp {F.rareUnlockLevel}.{bait != null && ` Mồi còn ${bait}.`}</p>
-      {phase === PHASE.WAITING ? (
-        <p role="status" className="gpn-hint">Đang chờ cá cắn câu…</p>
-      ) : phase === PHASE.BITE ? (
-        <button type="button" ref={hookButton} className="gpn-btn" onClick={() => void hook()}>Phao giật! Giật cần</button>
-      ) : phase === PHASE.FIGHT ? (
-        <div className={`gpn-section ${styles.fight}`}>
-          <div ref={tensionRow} className={styles.tension}>
-            <span>Dây câu</span>
-            <span className={styles.warning} aria-hidden="true">Nhả dây!</span>
-            <progress ref={tension} max={1} value={F.fight.initialTension} aria-label="Độ căng dây câu" />
+    <div
+      className={styles.mode}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Câu cá"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") e.stopPropagation();
+      }}
+    >
+      <header className={styles.header}>
+        <button className="gpn-btn sm alt" type="button" onClick={onClose}>
+          Rời chòi
+        </button>
+        {idle && (
+          <button className="gpn-btn sm alt" type="button" onClick={onServices}>
+            Dịch vụ
+          </button>
+        )}
+      </header>
+      <div className={styles.panel}>
+        <div className={styles.lake} data-phase={phase}>
+          <div className={styles.meta}>
+            <span>
+              {F.bait.name} · {bait ?? "—"}
+            </span>
+            <span>
+              {fight
+                ? `Còn ${seconds} giây`
+                : `1 mồi · ${F.energyCost} thể lực / lượt`}
+            </span>
           </div>
-          <div>
-            <span>Tiến độ kéo cá</span>
-            <progress ref={progress} max={1} value={0} aria-label="Tiến độ kéo cá" />
-          </div>
-          <p className="gpn-hint">Giữ để kéo cá. Khi dây đỏ, nhả tay để dây chùng rồi kéo tiếp.</p>
+
+          <strong
+            role="status"
+            className={styles.hint}
+            data-alert={bite || (fight && danger)}
+          >
+            {hint}
+          </strong>
+          {bite && (
+            <div
+              className={styles.deadline}
+              style={{ animationDuration: `${windowMs}ms` }}
+            />
+          )}
+        </div>
+        <div className={styles.feedback}>
+          {fight ? (
+            <div className={styles.fight} data-danger={danger}>
+              <label>
+                Độ căng
+                <progress ref={tension} max={1} aria-label="Độ căng dây câu" />
+              </label>
+              <label>
+                Kéo cá
+                <progress ref={progress} max={1} aria-label="Tiến độ kéo cá" />
+              </label>
+            </div>
+          ) : (
+            <span>
+              {active
+                ? "Nhấn giữ khi cá cắn. Nhả tay khi dây đỏ, rồi kéo tiếp."
+                : `Câu từ cấp ${F.unlockLevel} · Cá hiếm xuất hiện theo giờ từ cấp ${F.rareUnlockLevel}.`}
+            </span>
+          )}
+        </div>
+        {active ? (
           <button
             type="button"
             ref={pullButton}
-            className={`gpn-btn ${styles.pull}`}
+            className={`gpn-btn ${styles.pull} ${fight && danger ? "danger" : waiting ? "alt" : ""}`}
+            aria-disabled={waiting || hooking}
+            aria-keyshortcuts="Space Enter"
+            onClick={(event) => {
+              if (bite && event.detail === 0) void hook();
+            }}
             onPointerDown={(event) => {
-              if (event.button !== 0 || input.current !== null) return;
+              if (
+                (phase !== PHASE.BITE && phase !== PHASE.FIGHT) ||
+                event.button !== 0 ||
+                input.current !== null
+              )
+                return;
               event.currentTarget.setPointerCapture(event.pointerId);
               changePull(event.pointerId);
             }}
-            onLostPointerCapture={(event) => { if (input.current === event.pointerId) changePull(null); }}
-            onPointerUp={(event) => { if (input.current === event.pointerId) changePull(null); }}
-            onPointerCancel={(event) => { if (input.current === event.pointerId) changePull(null); }}
+            onLostPointerCapture={(event) => {
+              if (input.current === event.pointerId) changePull(null);
+            }}
+            onPointerUp={(event) => {
+              if (input.current === event.pointerId) changePull(null);
+            }}
+            onPointerCancel={(event) => {
+              if (input.current === event.pointerId) changePull(null);
+            }}
             onKeyDown={(event) => {
               if (event.key !== " " && event.key !== "Enter") return;
               event.preventDefault();
               event.stopPropagation();
-              if (!event.repeat && input.current === null) changePull(event.key);
+              if (!event.repeat && input.current === null)
+                changePull(event.key);
             }}
             onKeyUp={(event) => {
               if (event.key !== " " && event.key !== "Enter") return;
@@ -224,48 +467,112 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
               event.stopPropagation();
               if (input.current === event.key) changePull(null);
             }}
-            onBlur={() => { if (typeof input.current === "string") changePull(null); }}
+            onBlur={() => {
+              changePull(null);
+            }}
             onContextMenu={(event) => event.preventDefault()}
           >
-            Giữ để kéo
+            {waiting
+              ? "Chờ cá cắn…"
+              : bite
+                ? "Giật cần"
+                : hooking
+                  ? "Đang giật…"
+                  : danger
+                    ? "Nhả dây!"
+                    : held
+                      ? "Đang kéo…"
+                      : "Giữ để kéo"}
           </button>
-        </div>
-      ) : (
-        <div className="gpn-row-wrap">
-          <button type="button" className={bait === 0 ? "gpn-btn alt" : "gpn-btn"} disabled={phase === PHASE.BUSY || bait === 0} onClick={() => void doCast()}>Quăng câu</button>
-          <button type="button" className={bait === 0 ? "gpn-btn" : "gpn-btn alt"} disabled={phase === PHASE.BUSY} onClick={() => void buyBait()}>
-            Mua mồi ({`${F.bait.packSize} ${F.bait.name}, ${F.bait.packPriceXu} Xu`})
+        ) : bait === 0 || !idle ? (
+          <button
+            type="button"
+            className="gpn-btn"
+            disabled={!idle}
+            onClick={() => void buyBait()}
+          >
+            {!idle
+              ? "Đang xử lý…"
+              : `Mua ${F.bait.packSize} mồi · ${F.bait.packPriceXu} Xu`}
           </button>
-        </div>
-      )}
-      {lastCatch && (
-        <div className="gpn-fcard" role="status">
-          <img src="/icons/food/prod_fish.webp" alt="" width={56} height={56} />
-          <div className="gpn-finfo">
-            <strong>{lastCatch.fish.name}</strong>
-            <p>{weight.format(lastCatch.fish.weightKg)} kg · {lastCatch.fish.trophy} · +{lastCatch.xpGained} XP</p>
-            {lastCatch.fish.rare && <span>Cá hiếm</span>}
+        ) : (
+          <FishingCastButton view={view} cast={doCast} />
+        )}
+        {idle && message && <p role="status">{message}</p>}
+        {idle && lastCatch && (
+          <div className="gpn-fcard" role="status">
+            <img
+              src="/icons/food/prod_fish.webp"
+              alt=""
+              width={56}
+              height={56}
+            />
+            <div className="gpn-finfo">
+              <strong>
+                {lastCatch.fish.name} · {weight.format(lastCatch.fish.weightKg)}{" "}
+                kg
+              </strong>
+              <p>
+                {lastCatch.fish.rare && "Cá hiếm · "}
+                {lastCatch.fish.trophy} · +{lastCatch.xpGained} XP
+              </p>
+            </div>
           </div>
-        </div>
-      )}
-      <button type="button" className="gpn-btn alt" aria-expanded={logOpen} onClick={() => { setLogError(false); setLogOpen(!logOpen); }}>
-        {logOpen ? "Đóng Sổ Cá" : "Mở Sổ Cá"}
-      </button>
+        )}
+        {active ? (
+          <div className={styles.controls}>
+            Chạm giữ hoặc dùng phím cách / Enter
+          </div>
+        ) : (
+          <div className={styles.tools} inert={!idle}>
+            {bait !== 0 && (
+              <button
+                type="button"
+                className="gpn-btn sm alt"
+                onClick={() => void buyBait()}
+              >
+                Mua {F.bait.packSize} mồi · {F.bait.packPriceXu} Xu
+              </button>
+            )}
+            <button
+              type="button"
+              className="gpn-btn sm alt"
+              aria-expanded={logOpen}
+              onClick={() => {
+                setLogError(false);
+                setLogOpen(!logOpen);
+              }}
+            >
+              {logOpen ? "Đóng Sổ Cá" : "Sổ Cá"}
+            </button>
+          </div>
+        )}
+      </div>
       {logOpen && (
-        <section className="gpn-section" aria-label="Sổ Cá">
-          <h3>Sổ Cá</h3>
-          {logError ? <p className="gpn-err" role="alert">Chưa tải được Sổ Cá. Hãy đóng và mở lại.</p>
-            : log === null ? <p className="gpn-empty">Đang tải…</p>
-            : log.length === 0 ? <p className="gpn-empty">Bạn chưa câu được loài cá nào.</p>
-            : <ul className="gpn-list-clean">
+        <Sheet title="Sổ Cá" onClose={() => setLogOpen(false)}>
+          {logError ? (
+            <p className="gpn-err" role="alert">
+              Chưa tải được Sổ Cá. Hãy đóng và mở lại.
+            </p>
+          ) : log === null ? (
+            <p className="gpn-empty">Đang tải…</p>
+          ) : log.length === 0 ? (
+            <p className="gpn-empty">Bạn chưa câu được loài cá nào.</p>
+          ) : (
+            <ul className="gpn-list-clean">
               {log.map(({ code, name, bestWeightKg }) => (
                 <li className="gpn-notif-card" key={code}>
                   <strong>{name}</strong>
-                  <p>{bestWeightKg === null ? "Chưa có cân nặng ghi nhận" : `Lớn nhất ${weight.format(bestWeightKg)} kg`}</p>
+                  <p>
+                    {bestWeightKg === null
+                      ? "Chưa có cân nặng ghi nhận"
+                      : `Lớn nhất ${weight.format(bestWeightKg)} kg`}
+                  </p>
                 </li>
               ))}
-            </ul>}
-        </section>
+            </ul>
+          )}
+        </Sheet>
       )}
     </div>
   );

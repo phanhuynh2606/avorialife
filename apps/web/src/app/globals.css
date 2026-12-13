@@ -7686,6 +7686,7 @@ button.tp-chip { border: 0; background: #fff; color: var(--tp-ink); border-radiu
   aspect-ratio: 4 / 3;
   object-fit: cover;
 }
+.vh-order-pic img { max-height: min(180px, 25dvh); object-fit: contain; }
 .vh-card.is-locked .vh-pic img { filter: grayscale(0.85) brightness(0.8); }
 .vh-lock, .vh-own {
   position: absolute;

@@ -29,7 +29,6 @@ export function VehiclePlate({
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = car ? "bold 84px Arial" : "bold 68px Arial";
-    // Cover the sample printed on the GLB until registration.
     if (!plate)
       ctx.fillText(
         "TẠM",

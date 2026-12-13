@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { GameBridge } from "@avoria/game-client/bridge";
 import { NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
 import { idempotentApi, ApiError } from "../../lib/api";
 import { AlertDialog, Sheet } from "../ui";
@@ -11,12 +12,14 @@ import { FishingPanel } from "../FishingPanel";
 import { JobPanel } from "../JobPanel";
 import { TailorPanel } from "../TailorPanel";
 import { TicketShopPanel } from "../TicketShopPanel";
-import { FuelStation, VehicleShop, type VehicleState } from "../VehiclePanel";
+import { FuelStation, VehiclePurchaseSheet, VehicleShop, type VehicleOrder, type VehicleState } from "../VehiclePanel";
 import { mapIcon } from "../city-map-view";
 import { WardPanel } from "./WardPanel";
 import type { DailyQuestResponse } from "../QuestPanel";
 
 type Props = {
+  bridge: GameBridge;
+  onFoot: boolean;
   poi: string;
   level: number | undefined;
   side: DailyQuestResponse["side"];
@@ -34,7 +37,8 @@ type Props = {
 };
 
 /** Bảng dịch vụ khi tới 1 điểm ngoài phố (ăn, nghỉ, xe, xăng, câu cá, gội đầu, cờ bàn đá). */
-export function CityPoiSheet({ poi, level, side, vehicleState, vehicleSelectionBlock, onVehicleState, onClose, onOpenDrivingExam, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, rt }: Props) {
+export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, vehicleSelectionBlock, onVehicleState, onClose, onOpenDrivingExam, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, rt }: Props) {
+  const [services, setServices] = useState(false);
   const [busy, setBusy] = useState(false);
   const def = POIS.find((p) => p.code === poi);
   const has = (s: PoiService) => !!def?.services?.includes(s);
@@ -55,14 +59,22 @@ export function CityPoiSheet({ poi, level, side, vehicleState, vehicleSelectionB
   };
 
   const purchase = usePurchaseConfirmation();
+  const [order, setOrder] = useState<VehicleOrder>();
+  const updateVehicles = (next: VehicleState) => {
+    onVehicleState(() => next);
+    refresh();
+  };
   if (def && has(POI_SERVICE.WARD_OFFICE)) {
     return <WardPanel poi={def} level={level ?? 1} onClose={onClose} onChanged={onChanged} onToast={onToast} />;
+  }
+  if (def && has(POI_SERVICE.FISHING) && onFoot && !services) {
+    return <FishingPanel bridge={bridge} poi={poi} onClose={onClose} onServices={() => setServices(true)} onToast={onToast} onChanged={onChanged} />;
   }
 
   return (
     <>
     <Sheet
-      suspended={!!purchase.dialog}
+      suspended={!!purchase.dialog || !!order}
       title={def?.name ?? "Ngoài phố"}
       onClose={onClose}
       icon={<img className="hud-img" src={mapIcon(poi)} alt="" />}
@@ -139,15 +151,13 @@ export function CityPoiSheet({ poi, level, side, vehicleState, vehicleSelectionB
             vehicles: prev.vehicles.map((v) => v.kind === kind ? { ...v, plate, registeredAt } : v),
           }))}
           selectionBlock={vehicleSelectionBlock}
+          onPlatePurchase={setOrder}
           confirmPurchase={purchase.request}
           shop={poi}
           level={level}
           state={vehicleState}
           onToast={onToast}
-          onChanged={(next) => {
-            onVehicleState(() => next);
-            refresh();
-          }}
+          onChanged={updateVehicles}
         />
       )}
       {has(POI_SERVICE.FUEL) && (
@@ -164,7 +174,9 @@ export function CityPoiSheet({ poi, level, side, vehicleState, vehicleSelectionB
           }}
         />
       )}
-      {has(POI_SERVICE.FISHING) && <FishingPanel onToast={onToast} onChanged={onChanged} />}
+      {has(POI_SERVICE.FISHING) && (onFoot
+        ? <button type="button" className="gpn-btn" onClick={() => setServices(false)}>Câu cá</button>
+        : <p>Hãy xuống xe và kết thúc chuyến đi trước khi câu cá.</p>)}
       {has(POI_SERVICE.SALON) && (
         <div className="gpn-qlist">
           <p>Chị Ngân: &quot;Ngồi xuống đây em, gội cái đầu cho mát, sạch sẽ thì làm gì cũng vui!&quot;</p>
@@ -186,6 +198,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, vehicleSelectionB
       )}
       {has(POI_SERVICE.TAILOR) && <TailorPanel onChanged={onChanged} onToast={onToast} />}
     </Sheet>
+    {order && <VehiclePurchaseSheet order={order} onChanged={updateVehicles} onClose={() => setOrder(undefined)} />}
     {purchase.dialog && <AlertDialog {...purchase.dialog} />}
     </>
   );

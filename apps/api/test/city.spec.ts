@@ -249,13 +249,15 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     const moto = await svc.buy("p_1", "motorbike", "k2");
     expect(moto.remainingGold).toBe(10000);
     expect(VehiclePlateRequestSchema.safeParse({ kind: "motorbike", playerId: "p_2", plate: "88888" }).success).toBe(false);
-    expect(moto.vehicles.find((v) => v.kind === "motorbike")?.plate).toBeUndefined();
+    expect(bike.vehicles[0]?.plate).toBeUndefined();
+    expect(moto.vehicles.find((v) => v.kind === "motorbike")?.plate).toMatch(/^29-H1 \d{3}\.\d{2}$/);
     await expect(svc.registerPlate("p_1", "bicycle")).rejects.toThrow(/không cần/);
     await expect(svc.registerPlate("p_1", "ebike")).rejects.toThrow(/chưa sở hữu/);
     const registered = await svc.registerPlate("p_1", "motorbike");
     expect(registered.vehicles.find((v) => v.kind === "motorbike")?.plate).toMatch(/^29-H1 \d{3}\.\d{2}$/);
     expect(await svc.registerPlate("p_1", "motorbike")).toEqual(registered);
-    expect(tx.playerVehicle.update).toHaveBeenCalledTimes(1);
+    expect(registered.vehicles).toEqual(moto.vehicles);
+    expect(tx.playerVehicle.update).not.toHaveBeenCalled();
     // Mua xe mới không giành xe đang chọn; xe giao đầy bình
     expect(moto.active).toBe("bicycle");
     expect(moto.vehicles.find((v) => v.kind === "motorbike")?.fuelM).toBe(VEHICLES.motorbike.rangeM);
@@ -274,6 +276,7 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     const svc = new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, fakeRedis({ zoneId: "z1_xom_cho", x: sr.x, y: sr.y }) as any, cfg);
     // Hatchback 55 Kim cương, không đụng Xu (ví 0 Xu vẫn mua được)
     const res = await svc.buy("p_1", "car", "g1", "GEMS");
+    expect(res.vehicles[0]?.plate).toMatch(/^30A \d{3}\.\d{2}$/);
     expect(res.remainingGems).toBe(945);
     expect(res.remainingGold).toBe(0);
     await expect(svc.buy("p_1", "classic", "g2", "GEMS")).rejects.toThrow(/không bán bằng Kim cương/);

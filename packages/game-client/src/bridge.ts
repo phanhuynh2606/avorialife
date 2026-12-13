@@ -54,7 +54,23 @@ export function clampCameraFov(value: unknown): number {
     : CAMERA_FOV.default;
 }
 
+export const FISHING_PHASE = {
+  IDLE: "idle", WAITING: "waiting", BITE: "bite", HOOKING: "hooking",
+  FIGHT: "fight", BUSY: "busy",
+} as const;
+
+/** Local presentation only. Both sides read the same object between animation frames. */
+export interface FishingView {
+  poi: string;
+  phase: (typeof FISHING_PHASE)[keyof typeof FISHING_PHASE];
+  power: number;
+  tension: number;
+  progress: number;
+  landed: boolean;
+}
+
 export type GameCommand =
+  | { type: "fishing"; view: FishingView | null }
   | { type: "setQuality"; quality: QualityPreference }
   | { type: "setFpsLimit"; limit: FpsLimit }
   | { type: "setEnvironmentEffects"; enabled: boolean }
@@ -345,6 +361,7 @@ export function createGameBridge() {
     send: (cmd: GameCommand) => {
       if (
         cmd.type === "setFarm" ||
+        cmd.type === "fishing" ||
         cmd.type === "setBarns" ||
         cmd.type === "setDecor" ||
         cmd.type === "highlight" ||

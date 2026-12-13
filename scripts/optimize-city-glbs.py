@@ -29,8 +29,8 @@ ALLOWED_EXTENSIONS = {
     "EXT_meshopt_compression", "KHR_texture_basisu",
     "EXT_texture_webp", "KHR_materials_emissive_strength",
 }
-# The client clearance check reads this fountain part by its authored node name.
-PRESERVED_NODES = {"Carved honey-grey stone"}
+# The clearance test and animated fountain material use these authored node names.
+PRESERVED_NODES = {"Carved honey-grey stone", "Aerated water"}
 
 
 def decoder():

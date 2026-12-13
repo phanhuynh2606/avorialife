@@ -1,7 +1,19 @@
 import * as THREE from "three/webgpu";
-import { cameraPosition, cos, dot, float, length, max, mix, mx_noise_float, normalize, oneMinus, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from "three/tsl";
+import { cameraPosition, color, cos, dot, float, length, max, mix, mx_noise_float, normalize, oneMinus, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from "three/tsl";
 import { HANOI_MAP, HANOI_SURFACE, lakeBoardwalkHeight, LAKE_BOARDWALK_ENTRY, LAKE_BOARDWALK_PANELS, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
 import { merge, paintGeometry } from "./geo-utils";
+
+export function fountainWaterMaterial() {
+  // Mọi tia trong GLB đều chảy từ tâm ra ngoài, kể cả khi đổi hướng ở đỉnh.
+  const radius = length(positionLocal.xz);
+  const flow = sin(radius.mul(24).sub(time.mul(23)).add(positionLocal.x.mul(3)));
+  const foam = smoothstep(-0.65, 0.9, flow);
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  material.colorNode = mix(color("#69b8cf"), color("#e3fbff"), foam);
+  material.opacityNode = foam.mul(0.55).add(0.38);
+  return material;
+}
+
 /** Mặt nước Hồ Gươm TSL: sóng 2 tầng + Fresnel phản chiếu trời ngày/đêm, roughness thấp. */
 export function hanoiWaterMaterial() {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.08, metalness: 0.06, transparent: true, opacity: 0.94 });

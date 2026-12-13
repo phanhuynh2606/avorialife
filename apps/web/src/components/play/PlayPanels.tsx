@@ -3,6 +3,11 @@
 import dynamic from "next/dynamic";
 import type { ComponentProps, ComponentType } from "react";
 
+export const GameCanvas = dynamic(
+  () => import("@avoria/game-client").then((m) => m.GameCanvas),
+  { ssr: false },
+);
+
 export const InventoryPanel: ComponentType<
   ComponentProps<typeof import("../InventoryPanel").InventoryPanel>
 > = dynamic(() => import("../InventoryPanel").then((m) => m.InventoryPanel), {

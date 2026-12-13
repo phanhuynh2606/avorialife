@@ -537,7 +537,7 @@ export const GameCanvas = memo(function GameCanvas({
         <>
           <color attach="background" args={[L.fog]} />
           <fog attach="fog" args={["#ffffff"]} color={L.fog} near={place === "city" ? (topDown ? 110 : Q.cityFog[0]) : 65} far={place === "city" ? (topDown ? 380 : Q.cityFog[1]) : 280} />
-          {envEffects && outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} />}
+          {envEffects && outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} city={place === "city"} />}
         </>
       )}
       {/* Keep shadow-map identities across rooms; cached bindings must never reference destroyed depth textures. */}

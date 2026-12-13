@@ -72,6 +72,31 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !isolated)(
       await redis.onModuleDestroy();
     });
 
+    it("lỗi bấm biển hoàn tác cả tiền, sổ giao dịch và xe mới", async () => {
+      const vehicle = VEHICLES.motorbike!;
+      const gold = BigInt(vehicle.priceXu);
+      await db.player.update({
+        where: { id: owner },
+        data: { level: vehicle.unlockLevel, wallet: { create: { gold } } },
+      });
+      vi.spyOn(redis, "set").mockResolvedValue(true);
+      vi.spyOn(redis, "del").mockResolvedValue(undefined);
+      draw.mockImplementationOnce(() => {
+        throw new Error("plate unavailable");
+      });
+      await expect(
+        service.buy(owner, "motorbike", randomUUID()),
+      ).rejects.toThrow("plate unavailable");
+      const player = await db.player.findUniqueOrThrow({
+        where: { id: owner },
+        include: { wallet: true, vehicles: true, ledgerTransactions: true },
+      });
+      expect(player.wallet?.gold).toBe(gold);
+      expect(player.vehicles).toHaveLength(0);
+      expect(player.ledgerTransactions).toHaveLength(0);
+      expect(player.activeVehicle).toBeNull();
+    });
+
     it("bốn lượt đồng thời trên một xe chỉ cấp một lần", async () => {
       await db.playerVehicle.create({
         data: { playerId: owner, kind: "motorbike" },

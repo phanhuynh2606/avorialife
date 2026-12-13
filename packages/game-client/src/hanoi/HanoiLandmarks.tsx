@@ -39,6 +39,7 @@ import type { GameBridge } from "../bridge";
 import { landmarkLookaheadScore } from "./landmark-lookahead";
 import { LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
+import { fountainWaterMaterial } from "./lake";
 import { createWelcomeBanner, WELCOME_BANNER_MATERIAL } from "./hanoi-welcome-banner";
 import { precompile } from "../hooks/use-precompiled";
 
@@ -75,6 +76,7 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   const resources = useMemo(() => {
     const banner = subtitle ? createWelcomeBanner(subtitle) : undefined;
     const clone = scene.clone(true);
+    let spray: THREE.MeshBasicNodeMaterial | undefined;
     // Resolve transforms once instead of walking up the hierarchy for each mesh.
     clone.updateMatrixWorld(true);
     const meshList: THREE.Mesh[] = [];
@@ -87,6 +89,11 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
       if (!(o instanceof THREE.Mesh)) return;
       o.receiveShadow = true;
       meshList.push(o);
+      if (o.userData.name === "Aerated water") {
+        spray ??= fountainWaterMaterial();
+        o.material = spray;
+        return;
+      }
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       scale.setFromMatrixScale(o.matrixWorld);
       o.geometry.boundingBox!.getSize(size).multiply(scale);
@@ -108,11 +115,12 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
         o.material = copy;
       }
     });
-    return { model: clone, meshes: meshList, shadowCasters, emissives: list, banner };
+    return { model: clone, meshes: meshList, shadowCasters, emissives: list, banner, spray };
   }, [scene, subtitle, scaleX]);
   const { model, meshes, shadowCasters, emissives } = resources;
 
-  useDispose(resources, ({ model, banner, emissives }) => {
+  useDispose(resources, ({ model, banner, emissives, spray }) => {
+    spray?.dispose();
     disposeModelObjects(model);
     banner?.dispose();
     emissives.forEach(({ mat }) => mat.dispose());

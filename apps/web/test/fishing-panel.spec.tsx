@@ -1,0 +1,171 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { FISHING_RESULT } from "@avoria/contracts";
+import { FISHING_CONFIG } from "@avoria/game-config";
+import { createGameBridge, FISHING_PHASE } from "@avoria/game-client/bridge";
+import { FishingPanel } from "../src/components/FishingPanel";
+import { api } from "../src/lib/api";
+
+vi.mock("../src/lib/api", () => ({ api: vi.fn() }));
+vi.mock("@avoria/game-client/audio", () => ({ playSound: vi.fn() }));
+
+const container = document.createElement("div");
+document.body.append(container);
+let root: ReturnType<typeof createRoot>;
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
+
+it.each([true, false])(
+  "respects release before hook confirmation: %s",
+  async (release) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const hook = Promise.withResolvers<unknown>();
+    vi.mocked(api)
+      .mockResolvedValueOnce({
+        bag: { items: [{ code: FISHING_CONFIG.bait.code, quantity: 1 }] },
+      })
+      .mockResolvedValueOnce({
+        castId: "cast",
+        biteInMs: 500,
+        reelWindowMs: 1500,
+        bait: 0,
+      })
+      .mockReturnValueOnce(hook.promise)
+      .mockResolvedValueOnce({ result: FISHING_RESULT.SNAPPED });
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <FishingPanel
+          bridge={createGameBridge()}
+          poi={FISHING_CONFIG.poi}
+          onServices={vi.fn()}
+          onClose={vi.fn()}
+          onChanged={refresh}
+          onToast={vi.fn()}
+        />,
+      ),
+    );
+    const cast = container.querySelector("button.gpn-btn:not(.alt)")!;
+    await act(async () => {
+      if (cast instanceof HTMLButtonElement) cast.click();
+    });
+    const button = container.querySelector("[aria-keyshortcuts]")!;
+    expect(refresh).toHaveBeenCalledOnce();
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(button.textContent).toBe("Giật cần");
+    const press = (type: string) => {
+      button.dispatchEvent(
+        new KeyboardEvent(type, { key: " ", bubbles: true }),
+      );
+    };
+    await act(async () => press("keydown"));
+    if (release) await act(async () => press("keyup"));
+    await act(async () => hook.resolve({ result: FISHING_RESULT.HOOKED }));
+    expect(button.textContent).toBe(release ? "Giữ để kéo" : "Đang kéo…");
+    await act(async () => {
+      vi.advanceTimersByTime(1800);
+    });
+    if (release) {
+      expect(api).toHaveBeenCalledTimes(3);
+    } else {
+      expect(container.textContent).toContain("Dây đứt");
+      expect(
+        JSON.parse(String(vi.mocked(api).mock.calls[3]?.[1]?.body)),
+      ).toMatchObject({
+        castId: "cast",
+        switchesMs: [0],
+      });
+    }
+  },
+);
+
+it("charges only the local cast, cancels on blur and clears the 3D mode on exit", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const bridge = createGameBridge();
+  const commands = vi.fn();
+  bridge.onCommand(commands);
+  vi.mocked(api)
+    .mockResolvedValueOnce({
+      bag: { items: [{ code: FISHING_CONFIG.bait.code, quantity: 2 }] },
+    })
+    .mockResolvedValueOnce({
+      castId: "test",
+      biteInMs: 4000,
+      reelWindowMs: 1500,
+      bait: 1,
+    });
+  root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <FishingPanel
+        bridge={bridge}
+        poi={FISHING_CONFIG.eastPoi}
+        onServices={vi.fn()}
+        onClose={vi.fn()}
+        onChanged={async () => {}}
+        onToast={vi.fn()}
+      />,
+    ),
+  );
+  const button = container.querySelector("button.gpn-btn:not(.alt)")!;
+  const key = (type: string) =>
+    act(async () => {
+      button.dispatchEvent(
+        new KeyboardEvent(type, { key: " ", bubbles: true }),
+      );
+    });
+  await key("keydown");
+  await act(async () => {
+    vi.advanceTimersByTime(650);
+  });
+  expect(commands).toHaveBeenLastCalledWith({
+    type: "fishing",
+    view: expect.objectContaining({ power: expect.closeTo(0.54, 1) }),
+  });
+  await act(async () => {
+    window.dispatchEvent(new Event("blur"));
+  });
+  await key("keyup");
+  expect(api).toHaveBeenCalledTimes(1);
+  await key("keydown");
+  await act(async () => {
+    vi.advanceTimersByTime(1600);
+  });
+  await key("keyup");
+  expect(commands).toHaveBeenLastCalledWith({
+    type: "fishing",
+    view: expect.objectContaining({ power: 1, phase: FISHING_PHASE.WAITING }),
+  });
+  expect(api).toHaveBeenLastCalledWith(
+    expect.stringMatching(/fishing\/cast$/),
+    { method: "POST" },
+  );
+  const cityKey = vi.fn();
+  window.addEventListener("keydown", cityKey);
+  const pressE = () =>
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { code: "KeyE", key: "e", bubbles: true }),
+    );
+  try {
+    pressE();
+    expect(cityKey).not.toHaveBeenCalled();
+    await act(async () => root.render(null));
+    pressE();
+    expect(cityKey).toHaveBeenCalledOnce();
+  } finally {
+    window.removeEventListener("keydown", cityKey);
+  }
+  expect(commands).toHaveBeenLastCalledWith({ type: "fishing", view: null });
+});

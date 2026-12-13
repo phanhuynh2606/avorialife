@@ -1,8 +1,20 @@
-import { Component, Suspense, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  Component,
+  Suspense,
+  memo,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
-import { VEHICLES, type VehicleCode, type VehicleKind } from "@avoria/game-config";
+import {
+  VEHICLES,
+  type VehicleCode,
+  type VehicleKind,
+} from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
@@ -54,37 +66,166 @@ const MODELS: Record<
 > = {
   motorbike: {
     lamps: { front: [0, 0.968, 0.531], rear: [0, 0.643, -0.936] },
-    url: "/models/vehicles/moto_classic.glb", plateMount: [[0, 0.54, -0.934]],
+    url: "/models/vehicles/moto_classic.glb",
+    plateMount: [[0, 0.54, -0.934]],
     wheelRadius: 0.29,
     logo: { pos: [0, 0.78, 0.512], tilt: -0.45, size: 0.05 },
     // cổ lái nghiêng 24° về sau (đo từ phuộc trên mô hình, scripts/vehicle-split-wheels + tách cụm lái)
     steerAxis: [0, 0.915, -0.403],
   },
   // Sketchfab CC-BY-4.0 (ghi công trong Cài đặt), sửa cỡ 0.84x + tay lái + bàn đạp + cổ phốt bằng Blender 5.3
-  bicycle: { url: "/models/vehicles/bicycle.glb", wheelRadius: 0.2856, steerAxis: [0, 0.9608, -0.2773], lamps: { front: [0, 0.789, 0.224], rear: [0, 0.51, -0.658] } },
-  ebike: { url: "/models/vehicles/ebike.glb", plateMount: [[0, 0.48, -0.893]], wheelRadius: 0.271, steerAxis: [0, 0.976, -0.217], lamps: { front: [0, 0.758, 0.53], rear: [0, 0.588, -0.74] } },
+  bicycle: {
+    url: "/models/vehicles/bicycle.glb",
+    wheelRadius: 0.2856,
+    steerAxis: [0, 0.9608, -0.2773],
+    lamps: { front: [0, 0.789, 0.224], rear: [0, 0.51, -0.658] },
+  },
+  ebike: {
+    url: "/models/vehicles/ebike.glb",
+    plateMount: [[0, 0.48, -0.893]],
+    wheelRadius: 0.271,
+    steerAxis: [0, 0.976, -0.217],
+    lamps: { front: [0, 0.758, 0.53], rear: [0, 0.588, -0.74] },
+  },
   // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z); chưa đánh lái bánh trước
   // bánh tách thành node wheel_* bằng Blender (tâm trục, quay quanh X); wheelRadius đo từ file
-  scooter_ev: { url: "/models/vehicles/scooter_ev.glb", plateMount: [[0, 0.54, -0.896]], wheelRadius: 0.268, steerAxis: [0, 0.915, -0.403], lamps: { front: [0, 0.891, 0.582], rear: [0, 0.66, -0.826] } },
-  supercar_ev: { url: "/models/vehicles/supercar_ev.glb", plateMount: [[0, 0.509, -2.35], [0, 0.47, 2.377]], wheelRadius: 0.35, driverDoor: { stand: [1.37, -0.71], seatShift: [0, -0.032, -0.2] }, windshield: [0.391, 1.020, 0.715], lamps: { front: [0.556, 0.753, 1.51], rear: [0.556, 0.802, -2.23] } },
-  adventure: { url: "/models/vehicles/adventure.glb", plateMount: [[0, 0.676, -1.06], undefined, 0.48], wheelRadius: 0.32, lamps: { front: [0, 0.916, 0.733], rear: [0, 0.905, -0.922] } },
+  scooter_ev: {
+    url: "/models/vehicles/scooter_ev.glb",
+    plateMount: [[0, 0.54, -0.896]],
+    wheelRadius: 0.268,
+    steerAxis: [0, 0.915, -0.403],
+    lamps: { front: [0, 0.891, 0.582], rear: [0, 0.66, -0.826] },
+  },
+  supercar_ev: {
+    url: "/models/vehicles/supercar_ev.glb",
+    plateMount: [
+      [0, 0.509, -2.35],
+      [0, 0.47, 2.377],
+    ],
+    wheelRadius: 0.35,
+    driverDoor: { stand: [1.37, -0.71], seatShift: [0, -0.032, -0.2] },
+    windshield: [0.391, 1.02, 0.715],
+    lamps: { front: [0.556, 0.753, 1.51], rear: [0.556, 0.802, -2.23] },
+  },
+  adventure: {
+    url: "/models/vehicles/adventure.glb",
+    plateMount: [[0, 0.676, -1.06], undefined, 0.48],
+    wheelRadius: 0.32,
+    lamps: { front: [0, 0.916, 0.733], rear: [0, 0.905, -0.922] },
+  },
   // cửa lái tách bằng scripts/split-hatchback-driver-door.py, clip dựng theo xe này (scripts/build-car-transitions.py)
-  car: { url: "/models/vehicles/car_hatchback.glb", plateMount: [[0, 0.356, -2.006], [0, 0.366, 2.012]], wheelRadius: 0.31, driverDoor: { stand: CAR_CLIP_STAND }, windshield: [0.359, 1.330, 0.289], lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] } },
-  jeep: { url: "/models/vehicles/jeep.glb", plateMount: [[-0.663, 0.671, -1.723], [0, 0.644, 2.328]], wheelRadius: 0.46, driverDoor: { stand: [1.41, -0.61], seatShift: [0, 0.176, -0.024] }, windshield: [0.393, 1.598, 0.786], lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] } },
-  muscle: { url: "/models/vehicles/muscle.glb", plateMount: [[0, 0.383, -2.432], [0, 0.356, 2.438]], wheelRadius: 0.33, driverDoor: { stand: [1.34, -0.6], seatShift: [0, 0.013, -0.163] }, windshield: [0.362, 1.115, 0.389], lamps: { front: [0.56, 0.513, 2.436], rear: [0.545, 0.559, -2.442] } },
-  sedan_ev: { url: "/models/vehicles/sedan_ev.glb", plateMount: [[0, 0.768, -2.47], [0, 0.466, 2.49]], wheelRadius: 0.35, driverDoor: { stand: [1.41, -0.28], seatShift: [0, 0.026, 0.185] }, windshield: [0.396, 1.174, 0.744], lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] } },
-  fullsize_suv: { url: "/models/vehicles/fullsize-suv.glb", plateMount: [[0, 0.85, -2.245], [0, 0.51, 2.316]], wheelRadius: 0.376, driverDoor: { stand: [1.39, -0.3], seatShift: [0, 0.085, 0.185] }, windshield: [0.372, 1.421, 0.838], lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] } },
-  suv: { url: "/models/vehicles/suv.glb", plateMount: [[0, 0.568, -2.012], [0, 0.733, 2.358]], wheelRadius: 0.41, driverDoor: { stand: [1.36, -0.32], seatShift: [0, 0.111, 0.212] }, windshield: [0.372, 1.609, 0.844], lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] } },
-  sport: { url: "/models/vehicles/sport.glb", plateMount: [[0, 0.536, -1.954], [0, 0.47, 2.317]], wheelRadius: 0.34, driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] }, windshield: [0.358, 0.959, 0.954], lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] } },
-  supercar: { url: "/models/vehicles/supercar.glb", plateMount: [[0, 0.561, -2.234], [0, 0.47, 2.205]], wheelRadius: 0.31, driverDoor: { stand: [1.38, -0.66], seatShift: [0, -0.026, -0.155] }, windshield: [0.359, 0.903, 0.946], lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] } },
-  coupe: { url: "/models/vehicles/coupe.glb", plateMount: [[0, 0.793, -2.27], [0, 0.328, 2.313]], wheelRadius: 0.32, driverDoor: { stand: [1.32, -0.92], seatShift: [0, 0.013, -0.535] }, windshield: [0.343, 1.044, 0.231], lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] } },
+  car: {
+    url: "/models/vehicles/car_hatchback.glb",
+    plateMount: [
+      [0, 0.356, -2.006],
+      [0, 0.366, 2.012],
+    ],
+    wheelRadius: 0.31,
+    driverDoor: { stand: CAR_CLIP_STAND },
+    windshield: [0.359, 1.33, 0.289],
+    lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] },
+  },
+  jeep: {
+    url: "/models/vehicles/jeep.glb",
+    plateMount: [
+      [-0.663, 0.671, -1.723],
+      [0, 0.644, 2.328],
+    ],
+    wheelRadius: 0.46,
+    driverDoor: { stand: [1.41, -0.61], seatShift: [0, 0.176, -0.024] },
+    windshield: [0.393, 1.598, 0.786],
+    lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] },
+  },
+  muscle: {
+    url: "/models/vehicles/muscle.glb",
+    plateMount: [
+      [0, 0.383, -2.432],
+      [0, 0.356, 2.438],
+    ],
+    wheelRadius: 0.33,
+    driverDoor: { stand: [1.34, -0.6], seatShift: [0, 0.013, -0.163] },
+    windshield: [0.362, 1.115, 0.389],
+    lamps: { front: [0.56, 0.513, 2.436], rear: [0.545, 0.559, -2.442] },
+  },
+  sedan_ev: {
+    url: "/models/vehicles/sedan_ev.glb",
+    plateMount: [
+      [0, 0.768, -2.47],
+      [0, 0.466, 2.49],
+    ],
+    wheelRadius: 0.35,
+    driverDoor: { stand: [1.41, -0.28], seatShift: [0, 0.026, 0.185] },
+    windshield: [0.396, 1.174, 0.744],
+    lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] },
+  },
+  fullsize_suv: {
+    url: "/models/vehicles/fullsize-suv.glb",
+    plateMount: [
+      [0, 0.85, -2.245],
+      [0, 0.51, 2.316],
+    ],
+    wheelRadius: 0.376,
+    driverDoor: { stand: [1.39, -0.3], seatShift: [0, 0.085, 0.185] },
+    windshield: [0.372, 1.421, 0.838],
+    lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] },
+  },
+  suv: {
+    url: "/models/vehicles/suv.glb",
+    plateMount: [
+      [0, 0.568, -2.012],
+      [0, 0.733, 2.358],
+    ],
+    wheelRadius: 0.41,
+    driverDoor: { stand: [1.36, -0.32], seatShift: [0, 0.111, 0.212] },
+    windshield: [0.372, 1.609, 0.844],
+    lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] },
+  },
+  sport: {
+    url: "/models/vehicles/sport.glb",
+    plateMount: [
+      [0, 0.536, -1.954],
+      [0, 0.47, 2.317],
+    ],
+    wheelRadius: 0.34,
+    driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] },
+    windshield: [0.358, 0.959, 0.954],
+    lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] },
+  },
+  supercar: {
+    url: "/models/vehicles/supercar.glb",
+    plateMount: [
+      [0, 0.561, -2.234],
+      [0, 0.47, 2.205],
+    ],
+    wheelRadius: 0.31,
+    driverDoor: { stand: [1.38, -0.66], seatShift: [0, -0.026, -0.155] },
+    windshield: [0.359, 0.903, 0.946],
+    lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] },
+  },
+  coupe: {
+    url: "/models/vehicles/coupe.glb",
+    plateMount: [
+      [0, 0.793, -2.27],
+      [0, 0.328, 2.313],
+    ],
+    wheelRadius: 0.32,
+    driverDoor: { stand: [1.32, -0.92], seatShift: [0, 0.013, -0.535] },
+    windshield: [0.343, 1.044, 0.231],
+    lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] },
+  },
   classic: {
     lamps: { front: [0.318, 0.657, 1.839], rear: [0.285, 0.47, -1.884] },
-    url: "/models/vehicles/classic.glb", plateMount: [[0, 0.52, -1.954], [0, 0.373, 1.918]],
+    url: "/models/vehicles/classic.glb",
+    plateMount: [
+      [0, 0.52, -1.954],
+      [0, 0.373, 1.918],
+    ],
     wheelRadius: 0.35,
     // The shared clip ends with hips at y=0.67 m. Match the classic driving pose at y=0.70 m.
     driverDoor: {
-      stand: [1.1, -0.66], seatShift: [-0.05, 0.034, -0.21], entryClose: [1.62, 1.79],
+      stand: [1.1, -0.66],
+      seatShift: [-0.05, 0.034, -0.21],
+      entryClose: [1.62, 1.79],
       // The front hinge sits farther back on this short door. Swing clear of the rider's knees.
       openDegrees: -85,
       keepWristClear: true,
@@ -92,12 +233,13 @@ const MODELS: Record<
     // Xe cổ 1936 mui trần (đo từ classic.glb trong Blender: vô-lăng bên trái +x = 0,28, y = 0,86, z = -0,12)
     openSeat: [0.28, -0.18, -0.52],
     wheelGrip: [0.28, 0.16, 0.86, -0.12],
-    windshield: [0.280, 1.059, 0.195],
+    windshield: [0.28, 1.059, 0.195],
   },
 };
 
 /** Loại xe của một mẫu (mã lạ → xe đạp). */
-export const vehicleKindOf = (code: VehicleCode): VehicleKind => VEHICLES[code]?.kind ?? "bicycle";
+export const vehicleKindOf = (code: VehicleCode): VehicleKind =>
+  VEHICLES[code]?.kind ?? "bicycle";
 
 /** Vị trí và trạng thái hiển thị nhân vật khi ngồi xe: ô tô kín mui ẩn người lái, xe mui trần hiện đúng ghế lái. */
 export function vehicleRiderSeat(code: VehicleCode) {
@@ -108,39 +250,56 @@ export function vehicleRiderSeat(code: VehicleCode) {
   return { x: 0, y: r.y, z: r.z, visible: kind !== "car" };
 }
 
-export const vehicleWindshield = (code: VehicleCode) => MODELS[code]?.windshield;
+export const vehicleWindshield = (code: VehicleCode) =>
+  MODELS[code]?.windshield;
 
 /** Chỗ đứng cạnh cửa lái khi lên/xuống ô tô; null = xe chưa tách cửa, lên xe ngay. */
-export const vehicleDriverDoor = (code: VehicleCode) => MODELS[code]?.driverDoor ?? null;
+export const vehicleDriverDoor = (code: VehicleCode) =>
+  MODELS[code]?.driverDoor ?? null;
 
 export function vehicleModelUrl(code: VehicleCode) {
-  const { url, driverDoor } = MODELS[code]!;
-  // The cache-first worker can still hold the fused body under the original URL.
-  return driverDoor ? `${url}?v=driver-door` : url;
+  const { url, plateMount } = MODELS[code]!;
+  // Bypass cached GLBs that still have a sample plate baked into the body.
+  return plateMount ? `${url}?v=dynamic-plate` : url;
 }
 
 const CAR_CLIP_DURATION = 1.8;
 
 /** Blend the placement offsets while the shared clip carries the rider across the sill. */
 export function driverSeatBlend(enter: boolean, seconds: number) {
-  return THREE.MathUtils.smoothstep(enter ? seconds : CAR_CLIP_DURATION - seconds, 0.63, 1.4);
+  return THREE.MathUtils.smoothstep(
+    enter ? seconds : CAR_CLIP_DURATION - seconds,
+    0.63,
+    1.4,
+  );
 }
 
 // Nhịp cửa (giây) khớp đường DOOR trong build-car-transitions.py: [bắt đầu mở, mở hết, bắt đầu đóng, đóng hẳn]
 const DOOR_OPEN_DEGREES = -57;
-const DOOR_TIMES = { enter: [0.233, 0.567, 1.367, 1.7], exit: [0.1, 0.433, 1.233, 1.567] } as const;
+const DOOR_TIMES = {
+  enter: [0.233, 0.567, 1.367, 1.7],
+  exit: [0.1, 0.433, 1.233, 1.567],
+} as const;
 /** Góc cửa lái (rad, quanh Y) ở giây thứ t của clip car_enter / car_exit. */
 export function driverDoorAngle(
-  enter: boolean, t: number, door?: { entryClose?: readonly [number, number]; openDegrees?: number },
+  enter: boolean,
+  t: number,
+  door?: { entryClose?: readonly [number, number]; openDegrees?: number },
 ) {
   const { entryClose, openDegrees = DOOR_OPEN_DEGREES } = door ?? {};
   const [a, b, c, d] = DOOR_TIMES[enter ? "enter" : "exit"];
   const { smoothstep } = THREE.MathUtils;
   // Narrow cabins need the door held open until the trailing shoe is across the sill.
-  const open = !enter && entryClose
-    ? smoothstep(t, CAR_CLIP_DURATION - entryClose[1], CAR_CLIP_DURATION - entryClose[0])
-    : smoothstep(t, a, b);
-  const close = enter && entryClose ? smoothstep(t, ...entryClose) : smoothstep(t, c, d);
+  const open =
+    !enter && entryClose
+      ? smoothstep(
+          t,
+          CAR_CLIP_DURATION - entryClose[1],
+          CAR_CLIP_DURATION - entryClose[0],
+        )
+      : smoothstep(t, a, b);
+  const close =
+    enter && entryClose ? smoothstep(t, ...entryClose) : smoothstep(t, c, d);
   return THREE.MathUtils.degToRad(openDegrees) * open * (1 - close);
 }
 
@@ -154,7 +313,10 @@ const steerAngle = (steer: number, speed: number) =>
  * Xe máy đo từ moto_classic.glb, xe đạp/xe điện/vô lăng ô tô lấy từ dựng hình thủ tục ở trên.
  * pivot: điểm trên cổ lái mà tay nắm xoay quanh khi đánh lái (chỉ xe có node `steer` xoay được).
  */
-const GRIPS: Record<VehicleKind, { grip: [number, number, number]; pivot?: [number, number, number] }> = {
+const GRIPS: Record<
+  VehicleKind,
+  { grip: [number, number, number]; pivot?: [number, number, number] }
+> = {
   bicycle: { grip: [0.185, 0.831, 0.115], pivot: [0, 0.753, 0.249] },
   ebike: { grip: [0.277, 0.978, 0.293], pivot: [0, 0.271, 0.574] },
   motorbike: { grip: [0.36, 1.076, 0.21], pivot: [0, 0.97, 0.361] },
@@ -163,7 +325,13 @@ const GRIPS: Record<VehicleKind, { grip: [number, number, number]; pivot?: [numb
 const steerQ = new THREE.Quaternion();
 const steerAxisV = new THREE.Vector3();
 /** Vị trí tay nắm (side 1 = trái, -1 = phải) theo toạ độ xe, đã xoay theo góc lái hiện tại. */
-export function vehicleGrip(code: VehicleCode, side: 1 | -1, steer: number, speed: number, out: THREE.Vector3) {
+export function vehicleGrip(
+  code: VehicleCode,
+  side: 1 | -1,
+  steer: number,
+  speed: number,
+  out: THREE.Vector3,
+) {
   const wg = MODELS[code]?.wheelGrip;
   if (wg) {
     out.set(wg[0] + wg[1] * side, wg[2], wg[3]);
@@ -174,8 +342,14 @@ export function vehicleGrip(code: VehicleCode, side: 1 | -1, steer: number, spee
   out.set(grip[0] * side, grip[1], grip[2]);
   const axis = MODELS[code]?.steerAxis ?? MODELS[kind]?.steerAxis;
   if (pivot && axis) {
-    steerQ.setFromAxisAngle(steerAxisV.set(...axis).normalize(), steerAngle(steer, speed));
-    out.sub(steerAxisV.set(...pivot)).applyQuaternion(steerQ).add(steerAxisV.set(...pivot));
+    steerQ.setFromAxisAngle(
+      steerAxisV.set(...axis).normalize(),
+      steerAngle(steer, speed),
+    );
+    out
+      .sub(steerAxisV.set(...pivot))
+      .applyQuaternion(steerQ)
+      .add(steerAxisV.set(...pivot));
   }
   return out;
 }
@@ -189,7 +363,13 @@ function displayShadow(wheels: THREE.Object3D[]) {
   const size = (canvas.width = canvas.height = 128);
   const ctx = canvas.getContext("2d")!;
   const [width, length] = DISPLAY_SHADOW_SIZE;
-  const dab = (x: number, z: number, rx: number, rz: number, opacity: number) => {
+  const dab = (
+    x: number,
+    z: number,
+    rx: number,
+    rz: number,
+    opacity: number,
+  ) => {
     ctx.save();
     ctx.translate(size * (0.5 + x / width), size * (0.5 + z / length));
     ctx.scale((size * rx) / width, (size * rz) / length);
@@ -242,7 +422,18 @@ function GlbVehicle({
   const { scene } = useGLTF(vehicleModelUrl(kind));
   const logo = useTexture("/brand/logo.webp");
   logo.colorSpace = THREE.SRGBColorSpace;
-  const { root, wheels, frontSteeringPivots, steer, crank, pedals, door, finishes, shadow, roofY } = useMemo(() => {
+  const {
+    root,
+    wheels,
+    frontSteeringPivots,
+    steer,
+    crank,
+    pedals,
+    door,
+    finishes,
+    shadow,
+    roofY,
+  } = useMemo(() => {
     const root = scene.clone(true);
     const wheels: THREE.Object3D[] = [];
     const frontSteeringPivots: THREE.Object3D[] = [];
@@ -296,11 +487,27 @@ function GlbVehicle({
     // vài mẫu (Jeep) gốc toạ độ cao hơn đáy bánh: kéo đáy xe về y = 0 để bánh không lún xuống mặt đường/bục
     const bounds = new THREE.Box3().setFromObject(root);
     root.position.y -= bounds.min.y;
-    return { root, wheels, frontSteeringPivots, steer, crank, pedals, door, finishes, shadow: showroom ? displayShadow(wheels) : null, roofY: bounds.max.y - bounds.min.y };
+    return {
+      root,
+      wheels,
+      frontSteeringPivots,
+      steer,
+      crank,
+      pedals,
+      door,
+      finishes,
+      shadow: showroom ? displayShadow(wheels) : null,
+      roofY: bounds.max.y - bounds.min.y,
+    };
   }, [scene, showroom]);
-  useDispose(finishes, (mats) => mats.forEach((material) => material.dispose()));
+  useDispose(finishes, (mats) =>
+    mats.forEach((material) => material.dispose()),
+  );
   useDispose(shadow, (texture) => texture?.dispose());
-  const axis = useMemo(() => new THREE.Vector3(...(def.steerAxis ?? [0, 1, 0])).normalize(), [def]);
+  const axis = useMemo(
+    () => new THREE.Vector3(...(def.steerAxis ?? [0, 1, 0])).normalize(),
+    [def],
+  );
   const bodyGroup = useRef<THREE.Group>(null);
   const vehicleGroup = useRef<THREE.Group>(null);
   const ready = usePrecompiled(root, vehicleGroup);
@@ -323,25 +530,41 @@ function GlbVehicle({
     if (steer && def.steerAxis) steer.quaternion.setFromAxisAngle(axis, ang);
     else for (const w of frontSteeringPivots) w.rotation.y = ang;
     if (door) door.rotation.y = doorRef?.current ?? 0;
-    if (bodyGroup.current) bodyGroup.current.visible = ready && !hideBodyRef?.current;
+    if (bodyGroup.current)
+      bodyGroup.current.visible = ready && !hideBodyRef?.current;
   });
   return (
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
         <primitive object={root} />
-        {def.plateMount && <VehiclePlate plate={plate} mount={def.plateMount} />}
-        {bulky && <mesh position={[0, roofY + BULKY_BOX[1] / 2, -0.2]} castShadow>
-          <boxGeometry args={BULKY_BOX} />
-          <meshStandardMaterial color="#b4834d" roughness={0.9} />
-        </mesh>}
+        {def.plateMount && (
+          <VehiclePlate plate={plate} mount={def.plateMount} />
+        )}
+        {bulky && (
+          <mesh position={[0, roofY + BULKY_BOX[1] / 2, -0.2]} castShadow>
+            <boxGeometry args={BULKY_BOX} />
+            <meshStandardMaterial color="#b4834d" roughness={0.9} />
+          </mesh>
+        )}
         {def.logo && (
           <mesh position={def.logo.pos} rotation-x={def.logo.tilt}>
             <circleGeometry args={[def.logo.size, 24]} />
-            <meshStandardMaterial map={logo} roughness={0.4} polygonOffset polygonOffsetFactor={-2} />
+            <meshStandardMaterial
+              map={logo}
+              roughness={0.4}
+              polygonOffset
+              polygonOffsetFactor={-2}
+            />
           </mesh>
         )}
       </group>
-      {!showroom && <VehicleLights lamps={def.lamps} enabled={rain || night > 0.4} speedRef={speedRef} />}
+      {!showroom && (
+        <VehicleLights
+          lamps={def.lamps}
+          enabled={rain || night > 0.4}
+          speedRef={speedRef}
+        />
+      )}
       {shadow && (
         <mesh position-y={0.004} rotation-x={-Math.PI / 2}>
           <planeGeometry args={DISPLAY_SHADOW_SIZE} />
@@ -393,12 +616,28 @@ export const VehicleMesh = memo(function VehicleMesh({
   if (!Object.hasOwn(MODELS, kind)) return null;
   const model = (
     <Suspense fallback={null}>
-      <GlbVehicle plate={plate} kind={kind} speedRef={speedRef} steerRef={steerRef} doorRef={doorRef} hideBodyRef={hideBodyRef} showroom={showroom} night={night} rain={rain} bulky={bulky} onReadyChange={onReadyChange} />
+      <GlbVehicle
+        plate={plate}
+        kind={kind}
+        speedRef={speedRef}
+        steerRef={steerRef}
+        doorRef={doorRef}
+        hideBodyRef={hideBodyRef}
+        showroom={showroom}
+        night={night}
+        rain={rain}
+        bulky={bulky}
+        onReadyChange={onReadyChange}
+      />
     </Suspense>
   );
   return onLoadError ? (
-    <VehicleLoadBoundary key={kind} kind={kind} onLoadError={onLoadError}>{model}</VehicleLoadBoundary>
-  ) : model;
+    <VehicleLoadBoundary key={kind} kind={kind} onLoadError={onLoadError}>
+      {model}
+    </VehicleLoadBoundary>
+  ) : (
+    model
+  );
 });
 
 interface VehicleLoadBoundaryProps {

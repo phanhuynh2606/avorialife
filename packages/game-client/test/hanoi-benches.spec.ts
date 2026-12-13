@@ -205,6 +205,12 @@ describe("Hanoi stone benches", () => {
       meshes: { primitives: { attributes: { POSITION: number } }[] }[];
       accessors: { min: number[]; max: number[] }[];
     };
+    expect(manifest.nodes).toContainEqual(
+      expect.objectContaining({
+        name: "Aerated water",
+        mesh: expect.any(Number),
+      }),
+    );
     const stone = manifest.nodes.find(
       ({ name }) => name === "Carved honey-grey stone",
     )!;

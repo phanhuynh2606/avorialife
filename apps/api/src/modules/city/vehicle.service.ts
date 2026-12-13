@@ -85,7 +85,7 @@ export class VehicleService {
       playerId,
       key,
       (ledgerKey) =>
-        this.prisma.$transaction(async (tx: Tx) => {
+        this.plateTransaction(async (tx: Tx) => {
           const player = await lockPlayer(tx, playerId);
           if (player.level < def.unlockLevel)
             throw new BadRequestException(
@@ -109,8 +109,14 @@ export class VehicleService {
             remainingGold = Number(wallet.gold);
             remainingGems = Number(wallet.gems);
           }
+          const series = plateSeries(def);
+          const plate = series.length ? await drawPlate(tx, series) : undefined;
           await tx.playerVehicle.create({
-            data: { playerId, kind, fuelM: def.rangeM },
+            data: {
+              playerId, kind, fuelM: def.rangeM,
+              ...plate,
+              registeredAt: plate ? new Date() : null,
+            },
           });
           if (!player.activeVehicle && !(await this.selectionBlock(tx, playerId)))
             await tx.player.update({
@@ -131,22 +137,26 @@ export class VehicleService {
     const series = plateSeries(def);
     if (!series.length) throw new BadRequestException("Xe đạp không cần biển số");
     await assertNearPoi(this.redis, playerId, def.soldAt);
+    const state = await this.plateTransaction(async (tx) => {
+      await lockPlayerRow(tx, playerId);
+      const where = { playerId_kind: { playerId, kind } };
+      const owned = await tx.playerVehicle.findUnique({ where });
+      if (!owned) throw new NotFoundException("Bạn chưa sở hữu xe này");
+      if (!owned.plateNumber) {
+        const plate = await drawPlate(tx, series);
+        await tx.playerVehicle.update({ where, data: { ...plate, registeredAt: new Date() } });
+      }
+      return this.list(playerId, tx);
+    });
+    await this.notify(playerId);
+    return state;
+  }
+
+  private async plateTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
     // A competing transaction can claim the same plate, even across series.
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
-        const state = await this.prisma.$transaction(async (tx) => {
-          await lockPlayerRow(tx, playerId);
-          const where = { playerId_kind: { playerId, kind } };
-          const owned = await tx.playerVehicle.findUnique({ where });
-          if (!owned) throw new NotFoundException("Bạn chưa sở hữu xe này");
-          if (!owned.plateNumber) {
-            const plate = await drawPlate(tx, series);
-            await tx.playerVehicle.update({ where, data: { ...plate, registeredAt: new Date() } });
-          }
-          return this.list(playerId, tx);
-        });
-        await this.notify(playerId);
-        return state;
+        return await this.prisma.$transaction(work);
       } catch (error) {
         if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"))
           throw error;

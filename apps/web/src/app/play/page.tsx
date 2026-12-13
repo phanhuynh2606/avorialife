@@ -1,7 +1,6 @@
 "use client";
 
 import { BatchBar } from "../../components/BatchBar";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onPause3d } from "../../lib/pause-3d";
@@ -43,7 +42,7 @@ import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components
 import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
 import { UnlockCard } from "../../components/UnlockCard";
 import {
-  InventoryPanel, NpcShopPanel, GiftPanel, QuestPanel,
+  GameCanvas, InventoryPanel, NpcShopPanel, GiftPanel, QuestPanel,
   FriendsPanel, OrdersPanel, ShipperPanel, BarnPanel,
   KitchenPanel, MarketPanel, MailPanel,
   MinigamePanel, CityPoiSheet, GaragePanel, VetPanel,
@@ -65,11 +64,6 @@ import { AlertDialog } from "../../components/ui";
 import { GiEnvelope } from "../../components/icons";
 import { PlaySessionStatus } from "../../components/play/PlaySessionStatus";
 import { PlayToast } from "../../components/play/PlayToast";
-// WebGL/WebGPU chỉ chạy trên trình duyệt
-const GameCanvas = dynamic(
-  () => import("@avoria/game-client").then((m) => m.GameCanvas),
-  { ssr: false },
-);
 
 export default function PlayPage() {
   const router = useRouter();
@@ -1069,6 +1063,8 @@ export default function PlayPage() {
       )}
       {cityPoi && createPortal(
         <CityPoiSheet
+          bridge={bridge}
+          onFoot={!riding && !npcRide}
           vehicleSelectionBlock={vehicleSelectionBlock}
           poi={cityPoi}
           level={profile?.level}

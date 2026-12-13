@@ -22,6 +22,7 @@ import { api, idempotentApi, ApiError } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { GiWalk, VehIcon } from "./icons";
+import { Sheet } from "./ui";
 import { PlateDetails } from "./PlateDetails";
 import { VehicleRadio } from "./play/VehicleRadio";
 
@@ -59,7 +60,9 @@ export function VehicleShop({
   onToast,
   shop = "tiem_xe_dap",
   confirmPurchase,
+  onPlatePurchase,
 }: {
+  onPlatePurchase: (order: VehicleOrder) => void;
   confirmPurchase: (item: string, total: number, gems: boolean, buy: () => void) => void;
   /** Mã POI bán xe; xe hiện theo VEHICLES[kind].soldAt. */
   shop?: string;
@@ -80,7 +83,7 @@ export function VehicleShop({
       try {
         const [next] = await Promise.all([
           api<VehicleState>("v1/city/vehicles/plate", { method: "POST", body: JSON.stringify({ kind }) }),
-          new Promise((resolve) => setTimeout(resolve, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 3000)),
+          waitForDraw(),
         ]);
         const vehicle = next.vehicles.find((x) => x.kind === kind);
         if (!vehicle?.plate) throw new Error("Thiếu biển số");
@@ -97,10 +100,12 @@ export function VehicleShop({
       const gems = currency === "GEMS";
       const price = gems ? v.priceGems : v.priceXu;
       if (price == null) return;
+      if (plateSeries(v).length) {
+        onPlatePurchase({ kind, currency, price });
+        return;
+      }
       confirmPurchase(v.name, price, gems, () => void run(async () => {
-        const res = await idempotentApi<VehicleState>("v1/city/vehicles/buy", {
-          method: "POST", body: JSON.stringify({ kind, currency }),
-        });
+        const res = await purchaseVehicle(kind, currency);
         onChanged(res);
         onToast(v.priceXu ? `✓ Đã mua ${v.name}!` : `✓ Đã nhận ${v.name}! Bấm B để đạp xe`);
       }, "Chưa mua được xe"));
@@ -515,6 +520,83 @@ export function VehicleGauge({
         </div>
       </div>
     </div>
+  );
+}
+
+export interface VehicleOrder {
+  kind: VehicleCode;
+  currency: "GOLD" | "GEMS";
+  price: number;
+}
+
+function purchaseVehicle(kind: VehicleCode, currency: VehicleOrder["currency"]) {
+  return idempotentApi<VehicleState>("v1/city/vehicles/buy", {
+    method: "POST", body: JSON.stringify({ kind, currency }),
+  });
+}
+
+function waitForDraw() {
+  return new Promise<void>((resolve) =>
+    setTimeout(resolve, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 3000),
+  );
+}
+
+interface VehiclePurchaseSheetProps {
+  order: VehicleOrder;
+  onChanged: (next: VehicleState) => void;
+  onClose: () => void;
+}
+
+export function VehiclePurchaseSheet({ order, onChanged, onClose }: VehiclePurchaseSheetProps) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<PlayerVehicleView>();
+  const [error, setError] = useState("");
+  const { kind, currency, price } = order;
+  const name = VEHICLES[kind]!.name;
+
+  async function buy() {
+    if (busy || result) return;
+    setBusy(true);
+    setError("");
+    try {
+      const [next] = await Promise.all([purchaseVehicle(kind, currency), waitForDraw()]);
+      const vehicle = next.vehicles.find((v) => v.kind === kind);
+      onChanged(next);
+      if (!vehicle?.plate) {
+        onClose();
+        return;
+      }
+      setResult(vehicle);
+      playSound("ui_reward");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Chưa nhận được kết quả. Vui lòng thử lại.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title={result ? "Đã lắp biển số" : "Bấm biển xe mới"} onClose={onClose} closeDisabled={busy}>
+      <div className="gpn-qlist">
+        <div className="vh-pic vh-order-pic"><img src={`/images/vehicles/${kind}.webp`} alt="" /></div>
+        <b>{name}</b>
+        {result ? (
+          <>
+            <PlateDetails vehicle={result} expanded />
+            <button type="button" className="gpn-btn" autoFocus onClick={onClose}>Xong</button>
+          </>
+        ) : busy ? <RollingPlate /> : (
+          <>
+            <p>Giá xe <b>{vnd(price)} {currency === "GEMS" ? "Kim cương" : "Xu"}</b>. Bấm biển để xác nhận mua xe. Mỗi xe chỉ bấm một lần, miễn phí.</p>
+            {error && <p className="gpn-err" role="alert">{error}</p>}
+            <div className="gpn-row-wrap">
+              <button type="button" className="gpn-btn alt" onClick={onClose}>Hủy</button>
+              <button type="button" className="gpn-btn" autoFocus onClick={buy}>Bấm biển &amp; mua xe</button>
+            </div>
+          </>
+        )}
+      </div>
+    </Sheet>
   );
 }
 

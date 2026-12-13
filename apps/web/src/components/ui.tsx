@@ -144,6 +144,7 @@ export function Sheet({
   title,
   onClose,
   trailing,
+  closeDisabled = false,
   icon,
   suspended = false,
   children,
@@ -151,15 +152,16 @@ export function Sheet({
   title: string;
   onClose: () => void;
   trailing?: React.ReactNode;
+  closeDisabled?: boolean;
   icon?: React.ReactNode;
   suspended?: boolean;
   children: React.ReactNode;
 }) {
   const mode = useDialogMode();
-  useEscape(onClose, !suspended);
+  useEscape(onClose, !suspended && !closeDisabled);
   usePanelSound();
   return (
-    <div className="lg-overlay" onClick={onClose} inert={suspended}>
+    <div className="lg-overlay" onClick={closeDisabled ? undefined : onClose} inert={suspended}>
       <section
         className="lg-sheet lg-surface"
         data-mode={mode}
@@ -173,7 +175,7 @@ export function Sheet({
           <h2>{title}</h2>
           <span className="gpn-grabber" aria-hidden />
         </header>
-        <button type="button" className="gpn-x" onClick={onClose} aria-label="Đóng">
+        <button type="button" className="gpn-x" onClick={onClose} disabled={closeDisabled} aria-label="Đóng">
           ✕
           <kbd className="gpn-keycap" aria-hidden>Esc</kbd>
         </button>

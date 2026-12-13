@@ -3,6 +3,8 @@
 // Phố: va chạm theo OBSTACLES của world.ts (cùng nguồn server dùng), toạ độ bản đồ (x, y) = cảnh (x, z); gửi vị trí qua
 // bridge "cityMove" để trang chơi đẩy lên realtime. shortcut: chưa chặn luống ruộng.
 import type { WalkView } from "./bridge";
+import { useCityActivity } from "./hooks/use-city-activity";
+import { FishingRig } from "./hanoi/FishingRig";
 import { garageFoot } from "./garage-shed";
 import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -16,7 +18,7 @@ import { usePlayerPos } from "./hooks/use-player-pos";
 import { useBicycleTransition } from "./hooks/use-bicycle-transition";
 import { useRideRequest } from "./hooks/use-ride-request";
 import { useFootAnimation, VAULT_PLAYBACK_RATE } from "./hooks/use-foot-animation";
-import { RIDE_PHASE, type CharacterLook, type RideState } from "@avoria/contracts";
+import { RIDE_PHASE, type CharacterLook } from "@avoria/contracts";
 import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
 import type { GameBridge } from "./bridge";
 import { PetCompanion, PetHold, type PetReaction } from "./PetCompanion";
@@ -376,17 +378,7 @@ export function PlayerController({
   const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
   const mountedCode = useRef<VehicleCode | null>(null);
   const { sendPosition, syncCam, correctionOffset } = useCityPlayerSync(bridge, city, pos, yaw, rideV, target, setRiding, drivingGround && autoRide);
-  const npcRideRef = useRef<RideState | null>(null);
-  const [npcPassenger, setNpcPassenger] = useState(false);
-  useEffect(() => bridge?.onCommand((command) => {
-    if (command.type !== "npcRide" || !outdoor) return;
-    const ride = command.ride;
-    const passenger = ride?.phase === RIDE_PHASE.RIDING;
-    const active = passenger || ride?.phase === RIDE_PHASE.PICKUP;
-    const previous = npcRideRef.current;
-    npcRideRef.current = active ? ride : null;
-    if (previous?.phase === ride?.phase && active) return;
-    setNpcPassenger(passenger);
+  const { npcRideRef, npcPassenger, fishing } = useCityActivity(bridge, outdoor, () => {
     setMoving(false);
     target.current = null;
     standAt.current = null;
@@ -397,13 +389,15 @@ export function PlayerController({
     }
     benchMove.current = null;
     setBenchPhase(null);
-    if (ride?.pose) {
+  }, (ride) => {
+    if (ride.pose) {
       pos.set(ride.pose.x, 0, ride.pose.y);
       yaw.current = ride.pose.yaw;
       syncCam.current = true;
     }
-    if (passenger) rideView.current = 0;
-  }), [bridge, outdoor, pos, syncCam]);
+    if (ride.phase === RIDE_PHASE.RIDING) rideView.current = 0;
+  });
+  const fishingView = outdoor && !riding && !npcPassenger ? fishing : null;
   const renderPosition = useMemo(() => new THREE.Vector3(), []);
   const cameraSurfaceHeight = useRef(0);
   const cameraRideSpeed = useRef(0);
@@ -464,6 +458,21 @@ export function PlayerController({
 
   useFrame(({ camera, scene }, dt) => {
     scene.userData.streetCanopyTarget = undefined;
+    if (fishingView && !npcRideRef.current) {
+      // Flush the last step onto the deck even if the previous movement was throttled.
+      sendPosition(controls?.azimuthAngle ?? 0, false);
+      held.current.clear();
+      foot.requested.current = false;
+      target.current = null;
+      pad.current = null;
+      walkPad.current = null;
+      if (avatarGroup.current) {
+        avatarGroup.current.visible = true;
+        avatarGroup.current.position.set(0, 0, 0);
+      }
+      if (body.current) body.current.position.set(pos.x, citySurfaceHeight(pos.x, pos.z), pos.z);
+      return;
+    }
     const npcRide = outdoor ? npcRideRef.current : null;
     if (npcRide) {
       held.current.clear();
@@ -846,7 +855,7 @@ export function PlayerController({
       playSound(selectFootstepSound(mode, { x: pos.x, y: pos.z }), { volume: AUDIO_CONFIG.footstepGain });
     }
   };
-  const act: AvatarClip = npcRideRef.current ? (npcPassenger ? SIT_CLIP : "idle")
+  const act: AvatarClip = fishingView ? "idle" : npcRideRef.current ? (npcPassenger ? SIT_CLIP : "idle")
     : rideTransition
     ? carDoor
       ? (rideTransition.mount ? CAR_CLIP.ENTER : CAR_CLIP.EXIT)
@@ -916,6 +925,7 @@ export function PlayerController({
             />
           </Suspense>
         </group>
+        {fishingView && <FishingRig view={fishingView} controls={controls} />}
         {city && <OverheadBubble chat={chatBubble} emote={emote} baseY={2.2} />}
       </group>
     </>
