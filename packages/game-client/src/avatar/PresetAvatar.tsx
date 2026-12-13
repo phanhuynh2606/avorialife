@@ -73,6 +73,7 @@ const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
 const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb";
 const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb(?:\?.*)?$/, "_mask.png");
 interface Play {
+  benchHeight?: number;
   clip?: string;
   nonce?: number;
   timeScale?: number;
@@ -117,6 +118,7 @@ function MaskedPreset({
 
 function Preset({
   preset,
+  benchHeight,
   clip = "idle",
   nonce,
   timeScale,
@@ -214,10 +216,10 @@ function Preset({
   // dựng lại khi mixer đã chạy sẽ lấy nhầm dáng đang diễn làm gốc
   const sitClip = useMemo(
     () =>
-      createNpcPoseClips(model, true).filter(
+      createNpcPoseClips(model, true, benchHeight).filter(
         (c) => c.name === SIT_CLIP || (Object.values(BENCH_CLIP) as string[]).includes(c.name),
       ),
-    [model],
+    [model, benchHeight],
   );
 
   // Gắn động tác thẳng: nhân vật Meshy cùng mẫu xương Mixamo có trục xương gần nhau. Đã thử bù theo tư thế gốc từng xương

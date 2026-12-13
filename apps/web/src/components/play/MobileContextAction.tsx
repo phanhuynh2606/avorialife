@@ -7,6 +7,7 @@ import {
   type GameBridge,
 } from "@avoria/game-client/bridge";
 import type { EmoteCode } from "@avoria/game-config";
+import { useSitShortcut } from "../../hooks/use-sit-shortcut";
 import { useTouchControls } from "../../hooks/use-touch-controls";
 import type { TouchControlMode } from "../../lib/settings";
 import {
@@ -54,12 +55,10 @@ export function MobileContextAction({
   const [action, setAction] = useState<ContextAction | null>(null);
 
   useEffect(() => {
-    if (!enabled) {
-      setAction(null);
-      return;
-    }
     const update = () => {
-      const next = bridge.readContextAction();
+      const nearby = bridge.readContextAction();
+      const next =
+        enabled || nearby?.kind === CONTEXT_ACTION.SIT ? nearby : null;
       setAction((previous) =>
         previous?.id === next?.id && previous?.kind === next?.kind
           ? previous
@@ -79,19 +78,26 @@ export function MobileContextAction({
   }, [bridge, enabled]);
 
   useEffect(() => {
-    if (!enabled || !onEmote) return;
+    if (!onEmote) return;
     return bridge.onEvent((event) => {
       if (event.type === "requestEmote") onEmote(event.code);
     });
-  }, [bridge, enabled, onEmote]);
+  }, [bridge, onEmote]);
 
-  if (!enabled || !action) return null;
+  useSitShortcut(
+    action?.kind === CONTEXT_ACTION.SIT
+      ? () => bridge.activateContextAction(action)
+      : undefined,
+  );
+
+  if (!action) return null;
   const presentation = ACTIONS[action.kind];
   return (
     <button
       type="button"
       className={styles.button}
       data-context-action={action.kind}
+      aria-keyshortcuts={action.kind === CONTEXT_ACTION.SIT ? "E" : undefined}
       onClick={() => bridge.activateContextAction(action)}
     >
       {"Icon" in presentation ? (
@@ -99,7 +105,10 @@ export function MobileContextAction({
       ) : (
         <img src={presentation.asset} alt="" width={26} height={26} />
       )}
-      <span>{presentation.label}</span>
+      <span>
+        {!enabled && <kbd>E </kbd>}
+        {presentation.label}
+      </span>
     </button>
   );
 }

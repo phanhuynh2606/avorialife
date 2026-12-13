@@ -121,6 +121,7 @@ test("sit-down backs the hips onto the bench with both feet planted; stand-up re
   const clips = createNpcPoseClips(model, true);
   const named = (name: string) => clips.find((clip) => clip.name === name)!;
   const down = named(BENCH_CLIP.DOWN);
+  const rest = named(BENCH_CLIP.REST);
   const up = named(BENCH_CLIP.UP);
   expect(down).toBeDefined();
   expect(up).toBeDefined();
@@ -191,6 +192,10 @@ test("sit-down backs the hips onto the bench with both feet planted; stand-up re
   expect(downHips[1]).toBeCloseTo(sitHips[1]!, 6);
   expect(downHips[2]).toBeCloseTo(sitHips[2]! - BENCH_FRONT, 5);
   sameEdge(edge(up, false), edge(down, true));
+  sameEdge(edge(rest, false), edge(down, true));
+  sameEdge(edge(rest, true), edge(up, false));
+  const breath = rest.tracks.at(-1)!;
+  expect(Array.from(breath.values.slice(8, 12))).not.toEqual(Array.from(breath.values.slice(0, 4)));
   sameEdge(edge(up, true), edge(down, false));
   // xương sống (track cuối) ngả tới lúc khuỵu rồi thẳng lại ở hai đầu
   const spine = down.tracks.at(-1)!;

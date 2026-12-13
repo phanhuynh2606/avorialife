@@ -16,6 +16,7 @@ export const SIT_CLIP = "sit";
 // Đặt tên khác NPC_ACTION.STAND_UP để clip này không lọt vào bảng động tác của NPC.
 export const BENCH_CLIP = {
   DOWN: "bench_down",
+  REST: "bench_rest",
   UP: "bench_up",
 } as const;
 // Chỗ đứng trước khi ngồi xuống (tính từ tâm ghế): đúng quãng hông lùi lại trong clip sit_down

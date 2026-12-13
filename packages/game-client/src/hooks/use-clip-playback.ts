@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { crossedFootstepPhase, FOOTSTEP_PHASES } from "@avoria/game-config";
 import { buildToolGroup, type ToolId } from "../tools";
-import { FOOT_CLIP, isMountClip } from "../avatar/constants";
+import { BENCH_CLIP, FOOT_CLIP, isMountClip } from "../avatar/constants";
 import { matchGaitPhase } from "../avatar/gait-phase";
 
 type HandBone = "mixamorigRightHand" | "mixamorigLeftHand";
@@ -25,7 +25,7 @@ const CLIP_TOOLS: Partial<Record<string, { id: ToolId; hand?: HandBone; pos: [nu
   hai_khe: { id: "item_harvest_basket", hand: "mixamorigLeftHand", pos: [-0.02, 0.40, 0.02], rot: [Math.PI, 0, 0], scale: 0.8 },
 };
 
-const LOOPS = new Set<string>(["idle", "walk", "run", "driving"]);
+const LOOPS = new Set<string>(["idle", "walk", "run", "driving", BENCH_CLIP.REST]);
 // Chân trái vừa chạm đất ở cuối clip nhảy, trùng với đầu pha chống của vòng chạy.
 const RUN_LANDING_PHASE = FOOTSTEP_PHASES.run[0];
 

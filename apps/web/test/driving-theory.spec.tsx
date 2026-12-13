@@ -1,0 +1,179 @@
+// @vitest-environment happy-dom
+import { act, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import {
+  DRIVING_EXAM_ACTION,
+  DRIVING_EXAM_PHASE,
+  type DrivingExamView,
+} from "@avoria/contracts";
+import { createGameBridge } from "@avoria/game-client/bridge";
+import {
+  DEFAULT_GAMEPLAY_CONFIG,
+  DRIVING_CHECK_IN,
+  DRIVING_GROUND,
+  DRIVING_LICENSE,
+  DRIVING_STATIONS,
+} from "@avoria/game-config";
+import {
+  DrivingExamHud,
+  DrivingExamPanel,
+} from "../src/components/play/DrivingExam";
+import { useDrivingExam } from "../src/hooks/use-driving-exam";
+import { api, idempotentApi } from "../src/lib/api";
+
+vi.mock("../src/lib/api", () => ({ api: vi.fn(), idempotentApi: vi.fn() }));
+
+it.each(Object.values(DRIVING_LICENSE))(
+  "opens and reopens the correct %s desk without another movement, then submits",
+  async (license) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const bridge = createGameBridge();
+    const seat = vi.fn();
+    bridge.onCommand((command) => {
+      if (command.type === "drivingTheorySeat") seat(command.seat);
+    });
+    const offer = DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam;
+    const attempt = {
+      id: crypto.randomUUID(),
+      license,
+      phase: DRIVING_EXAM_PHASE.THEORY,
+      next: 0,
+      deadlineAt: null,
+      retryAt: null,
+      result: null,
+      course: offer.courses[license],
+      questions: [{ text: "Câu thử", options: ["A", "B"], critical: true }],
+    };
+    let current: DrivingExamView | undefined;
+    vi.mocked(idempotentApi).mockImplementation(async () => {
+      current = attempt;
+      return current;
+    });
+    vi.mocked(api).mockImplementation(async (_, init) => {
+      if (init?.method === "POST") {
+        current = {
+          ...attempt,
+          phase: DRIVING_EXAM_PHASE.SAFETY,
+          questions: [],
+        };
+        return current;
+      }
+      return {
+        attempts: current ? [current] : [],
+        licenses: [],
+        offer,
+        serverNow: new Date().toISOString(),
+      };
+    });
+    function Test() {
+      const [open, setOpen] = useState(false);
+      const exam = useDrivingExam(
+        true,
+        true,
+        DRIVING_GROUND.code,
+        true,
+        open,
+        open,
+        bridge,
+        vi.fn(),
+      );
+      return open ? (
+        <DrivingExamPanel exam={exam} inGround onClose={() => setOpen(false)} />
+      ) : exam.active ? (
+        <DrivingExamHud
+          exam={exam}
+          attempt={exam.active}
+          inGround
+          onEnter={vi.fn()}
+          onAbandon={vi.fn()}
+          onTheory={() => setOpen(true)}
+        />
+      ) : (
+        <button disabled={!exam.stations.checkIn} onClick={() => setOpen(true)}>
+          Check-in
+        </button>
+      );
+    }
+    const root = createRoot(
+      document.body.appendChild(document.createElement("div")),
+    );
+    try {
+      await act(async () => root.render(<Test />));
+      act(() =>
+        bridge.emit({ type: "cityMove", ...DRIVING_CHECK_IN, heading: 0 }),
+      );
+      await act(async () => document.querySelector("button")!.click());
+      const section = Array.from(document.querySelectorAll("section")).find(
+        (item) =>
+          item
+            .querySelector(":scope > h3")
+            ?.textContent?.includes(`Bằng ${license} ·`),
+      );
+      act(() => section!.querySelector("button")!.click());
+      await act(async () =>
+        document
+          .querySelector<HTMLButtonElement>(
+            '[role="alertdialog"] [data-role="default"]',
+          )!
+          .click(),
+      );
+      expect(document.querySelector(".lg-sheet")).toBeNull();
+      expect(document.querySelector("aside")?.textContent).toContain(
+        "Ngồi vào bàn thi",
+      );
+      const wrong =
+        license === DRIVING_LICENSE.A1 ? DRIVING_LICENSE.B : DRIVING_LICENSE.A1;
+      const sit = () =>
+        document.querySelector<HTMLButtonElement>("aside button")!;
+      act(() =>
+        bridge.emit({
+          type: "cityMove",
+          ...DRIVING_STATIONS[wrong].theory,
+          heading: 0,
+        }),
+      );
+      expect(sit().disabled).toBe(true);
+      const { x, y } = DRIVING_STATIONS[license].theory;
+      act(() => bridge.emit({ type: "cityMove", x, y, heading: 0 }));
+      await act(async () => sit().click());
+      expect(seat).toHaveBeenLastCalledWith({ x, z: y, yaw: Math.PI });
+      await act(async () =>
+        document
+          .querySelector<HTMLButtonElement>('[aria-label="Đóng"]')!
+          .click(),
+      );
+      expect(seat).toHaveBeenLastCalledWith(undefined);
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE" }));
+      });
+      expect(seat).toHaveBeenLastCalledWith({ x, z: y, yaw: Math.PI });
+      const submit = document.querySelector<HTMLButtonElement>(
+        'button[type="submit"]',
+      )!;
+      expect(submit.disabled).toBe(true);
+      act(() =>
+        document
+          .querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!
+          .click(),
+      );
+      await act(async () => submit.click());
+      const post = [...vi.mocked(api).mock.calls]
+        .reverse()
+        .find(([, init]) => init?.method === "POST");
+      expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+        action: DRIVING_EXAM_ACTION.THEORY,
+        attemptId: attempt.id,
+        answers: [1],
+      });
+      expect(document.querySelector("aside")?.textContent).toContain(
+        "Ra sân hạng",
+      );
+      expect(seat).toHaveBeenLastCalledWith(undefined);
+    } finally {
+      act(() => root.unmount());
+      document.body.replaceChildren();
+      vi.unstubAllGlobals();
+    }
+  },
+);

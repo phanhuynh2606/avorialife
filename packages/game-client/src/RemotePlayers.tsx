@@ -215,7 +215,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
         setBenchClip(null);
       } else if (next !== b.step) {
         b.step = next;
-        setBenchClip(next.phase === "up" ? BENCH_CLIP.UP : next.phase === "approach" ? null : BENCH_CLIP.DOWN);
+        setBenchClip(next.phase === "up" ? BENCH_CLIP.UP : next.phase === "seated" ? BENCH_CLIP.REST : BENCH_CLIP.DOWN);
       }
     }
     // ngồi bàn Cung Giải Trí: đặt vào ghế, quay vào bàn (presence vẫn là chỗ đứng trước bàn);

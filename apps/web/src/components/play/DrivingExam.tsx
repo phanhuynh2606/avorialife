@@ -14,6 +14,7 @@ import {
   POIS,
   type DrivingLicense,
 } from "@avoria/game-config";
+import { useSitShortcut } from "../../hooks/use-sit-shortcut";
 import type { DrivingExamState } from "../../hooks/use-driving-exam";
 import { pinCityPoi } from "../../lib/city-pin";
 import { Icon } from "../icons";
@@ -98,7 +99,7 @@ export function DrivingExamPanel({
               }}
             >
               {inGround
-                ? `Đi tới bàn lý thuyết ${active.license}`
+                ? `Đóng bảng để tới bàn giữa phòng ${active.license}`
                 : "Vào sảnh check-in"}
             </button>
           )}
@@ -279,7 +280,9 @@ export function DrivingExamPanel({
             if (confirm === "abandon" && active)
               void run({ action: ABANDON, attemptId: active.id });
             if (confirm !== "abandon")
-              void run({ action: START, license: confirm });
+              void run({ action: START, license: confirm }).then((result) => {
+                if (result?.phase === THEORY) onClose();
+              });
             setConfirm(null);
           }}
         />
@@ -337,20 +340,24 @@ export function DrivingExamHud({
     DRIVING_STAGE_NAMES[
       stage?.kind ?? (isA1 ? DRIVING_STAGE.FIGURE_EIGHT : DRIVING_STAGE.S_BEND)
     ];
-  // Ba bước người chơi thấy được; bước hiện tại suy ra từ pha thi và việc đã ở trong bãi.
-  const step = practicing ? 2 : inGround ? 1 : 0;
+  const theory = attempt.phase === THEORY;
+  const canSit = theory && exam.lobby && exam.stations.theory && !vehicleReason;
+  useSitShortcut(canSit ? onTheory : undefined);
+  const step = practicing || returning ? 2 : theory ? 0 : 1;
   const tip = returning
     ? exam.stations.riding
       ? "Lái về ô Trả xe, dừng trong vòng xanh rồi trả xe."
       : exam.lobby
         ? "Ra phố qua cổng chính của sảnh."
         : "Đi bộ qua cổng sân để về sảnh."
-    : attempt.phase === THEORY
-      ? inGround
-        ? `Đi tới bàn lý thuyết ${attempt.license} có biển hướng dẫn.`
-        : "Vào sảnh check-in để làm bài lý thuyết."
-      : vehicleReason
-        ? vehicleReason
+    : vehicleReason
+      ? vehicleReason
+      : theory
+        ? inGround
+          ? exam.stations.theory
+            ? "Nhấn E hoặc chạm “Ngồi vào bàn thi” để mở đề."
+            : `Vào vòng xanh ở ghế giữa phòng ${attempt.license}, bên ${isA1 ? "trái" : "phải"} khi nhìn từ cổng vào.`
+          : "Vào sảnh check-in để làm bài lý thuyết."
         : attempt.phase === SAFETY
           ? inGround
             ? exam.lobby
@@ -369,22 +376,29 @@ export function DrivingExamHud({
             ? "Đang chấm kết quả…"
             : attempt.next === 0
               ? "Xuất phát trong vòng vàng."
-              : ((modern && stage && stageTip(stage.kind, attempt.next - stage.at)) ??
+              : ((modern &&
+                  stage &&
+                  stageTip(stage.kind, attempt.next - stage.at)) ??
                 `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`);
   return (
-    <aside className={`${styles.hud} ${inGround ? styles.center : ""}`} aria-label="Thực hành lái xe">
+    <aside
+      className={`${styles.hud} ${inGround ? styles.center : ""}`}
+      aria-label="Thi bằng lái xe"
+    >
       <header className={styles.head}>
         <span className={styles.badge} aria-hidden>
           <Icon.drivingExam />
         </span>
         <span className={styles.title}>
-          <strong>Sa hình bằng {attempt.license}</strong>
+          <strong>Thi bằng {attempt.license}</strong>
           <small>
             {returning
               ? drivingExamOutcome(attempt)
               : attempt.phase === THEORY
                 ? "Lý thuyết"
-                : (stageName ?? "Trung tâm sát hạch")}
+                : practicing
+                  ? (stageName ?? "Sa hình")
+                  : "Chuẩn bị thực hành"}
           </small>
         </span>
         {practicing && remaining > 0 && (
@@ -396,7 +410,7 @@ export function DrivingExamHud({
         )}
       </header>
       <ol className={styles.steps} aria-label="Các bước thi">
-        {["Tới vòng xanh", "Vào bãi", "Chạy sa hình"].map((label, i) => (
+        {["Lý thuyết", "Chuẩn bị", "Sa hình"].map((label, i) => (
           <li
             key={label}
             className={
@@ -431,11 +445,12 @@ export function DrivingExamHud({
       inGround ||
       vehicleReason ? (
         <div className={styles.actions}>
-          {attempt.phase === THEORY && (modern || exam.lobby) && (
+          {theory && !vehicleReason && (modern || exam.lobby) && (
             <button
               type="button"
               className="gpn-btn sm"
-              disabled={inGround && !exam.stations.theory}
+              disabled={inGround && !canSit}
+              aria-keyshortcuts={canSit ? "E" : undefined}
               onClick={inGround ? onTheory : onEnter}
             >
               {inGround ? "Ngồi vào bàn thi" : "Vào sảnh check-in"}

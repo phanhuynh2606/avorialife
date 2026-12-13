@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { BLOCK } from "./shell";
 
 /** Một ô texture phủ 4 m theo phương ngang và dọc tường. */
 const TILE_METRES = 4;
@@ -118,7 +119,7 @@ export function PlasterMesh({ geometry }: { geometry: THREE.BufferGeometry }) {
   const texture = useMemo(agedPlasterTexture, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <mesh geometry={geometry}>
+    <mesh geometry={geometry} userData={BLOCK}>
       <meshStandardMaterial map={texture} vertexColors roughness={0.96} />
     </mesh>
   );

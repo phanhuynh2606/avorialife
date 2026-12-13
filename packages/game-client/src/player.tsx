@@ -20,7 +20,9 @@ import { useRideRequest } from "./hooks/use-ride-request";
 import { useFootAnimation, VAULT_PLAYBACK_RATE } from "./hooks/use-foot-animation";
 import { RIDE_PHASE, type CharacterLook } from "@avoria/contracts";
 import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
-import type { GameBridge } from "./bridge";
+import { CONTEXT_ACTION, type GameBridge } from "./bridge";
+import { useContextInteraction } from "./hooks/use-context-interaction";
+import { LOBBY_BENCH_BASE, LOBBY_BENCHES, PARK_BENCH_HEIGHT, YARD_BENCHES } from "./interior/constants";
 import { PetCompanion, PetHold, type PetReaction } from "./PetCompanion";
 import { useFrame, useThree } from "@react-three/fiber";
 import CameraControlsImpl from "camera-controls";
@@ -33,8 +35,9 @@ import {
   RIDE_HANDLING,
   vehicleSpeed,
   interiorWalkable,
-  DRIVING_GROUND,
   isDrivingInterior,
+  DRIVING_GROUND,
+  INTERIORS,
   drivingGroundWalkable,
   findInteriorVault,
   sweepHanoiVehicle,
@@ -74,6 +77,7 @@ import {
 import { RiderRig } from "./rider-rig";
 import { LocalRide } from "./LocalRide";
 import { useHallSeat } from "./interior/hall-seats";
+import { useDrivingTheorySeat } from "./hooks/use-driving-theory-seat";
 import { CAM, DRIVER_VIEW_READY, RIDE_VIEW_COUNT, isCameraTooCloseToAvatar, updatePlayerCamera } from "./player-camera";
 import { PlayerGround } from "./PlayerGround";
 import { useMobilePlayerInput } from "./hooks/use-mobile-player-input";
@@ -220,8 +224,6 @@ export function PlayerController({
           }, c.durationMs ?? 3000);
         } else if (c.type === "sitBench" && !cityRef.current && !interior && !ridingRef.current) {
           sitDown(c.seat);
-        } else if (c.type === "drivingTheorySeat" && interior === DRIVING_GROUND.code) {
-          setTheorySeat(c.seat ?? null);
         } else if (c.type === "cycleRideView") {
           if (cityRef.current) rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
         }
@@ -231,7 +233,7 @@ export function PlayerController({
   // Ngồi bàn Cung Giải Trí: nhân vật vào ghế, khoá đi lại, rời bàn thì đứng lại chỗ cũ
   const seat = useHallSeat(indoor ? selfPlayerId : undefined);
   // Ghế đá ngoài phố hoặc trước cổng vườn: đi tới trước ghế → quay lưng vào ghế → ngồi xuống;
-  // trong lúc ngồi giữ clip ngồi xuống (hông đã lùi về ghế), có lệnh đi/nhảy là đứng dậy rồi mới đi
+  // Khi ngồi phát nhịp thở, có lệnh đi/nhảy thì đứng dậy trước.
   const [bench, setBench] = useState<BenchSeat | null>(null);
   const benchRef = useRef(bench);
   benchRef.current = bench;
@@ -250,14 +252,10 @@ export function PlayerController({
     benchMove.current = { seat, front, stage: "walk", seconds: 0 };
     target.current = route[0] ?? front;
   };
-  // Ghế bàn sân sát hạch (trong nhà): vào ghế ngay như cũ, không qua clip ghế đá
-  const [theorySeat, setTheorySeat] = useState<BenchSeat | null>(null);
-  const theoryRef = useRef(theorySeat);
-  theoryRef.current = theorySeat;
+  const theorySeat = useDrivingTheorySeat(bridge, interior);
   useEffect(() => {
     if (!city) {
       setBench(null);
-      setTheorySeat(null);
     }
   }, [city]);
   const seatRef = useRef(seat);
@@ -398,6 +396,23 @@ export function PlayerController({
     if (ride.phase === RIDE_PHASE.RIDING) rideView.current = 0;
   });
   const fishingView = outdoor && !riding && !npcPassenger ? fishing : null;
+  const room = indoor && interior ? INTERIORS[interior] : undefined;
+  const benchHeight = drivingGround
+    ? PARK_BENCH_HEIGHT + (interior === DRIVING_GROUND.code ? LOBBY_BENCH_BASE : 0)
+    : city ? undefined : 0.51;
+  const seats = !city ? GARDEN_BENCH_SEATS : outdoor ? undefined
+    : interior === DRIVING_GROUND.code ? LOBBY_BENCHES
+    : room?.kind === DRIVING_GROUND.kind && room.yard ? YARD_BENCHES[room.yard] : [];
+  useContextInteraction(bridge, () => {
+    if (!bridge || riding || rideTransition || npcPassenger || fishingView || theorySeat || bench || benchMove.current) return null;
+    const near = nearestBenchSeat(pos.x, pos.z, undefined, seats);
+    return near && {
+      id: `bench:${near.x}:${near.z}`,
+      kind: CONTEXT_ACTION.SIT,
+      distance: Math.hypot(pos.x - near.x, pos.z - near.z),
+      activate: () => outdoor ? bridge.emit({ type: "requestEmote", code: "sit" }) : sitDown(near),
+    };
+  });
   const renderPosition = useMemo(() => new THREE.Vector3(), []);
   const cameraSurfaceHeight = useRef(0);
   const cameraRideSpeed = useRef(0);
@@ -511,9 +526,9 @@ export function PlayerController({
     // Có lệnh đi/nhảy/lên xe: đang ngồi ghế thì đứng dậy trước rồi mới làm; đang quay lưng vào ghế thì thôi không ngồi
     const benchInput =
       held.current.size > 0 || !!target.current || foot.requested.current || !!pad.current || !!walkPad.current || ridingRef.current;
-    if (theoryRef.current && benchInput) {
-      theoryRef.current = null;
-      setTheorySeat(null);
+    if (theorySeat) {
+      walkRoute.current.length = 0;
+      walkPad.current = null;
       foot.requested.current = false;
     }
     if (benchRef.current && benchInput) {
@@ -528,7 +543,7 @@ export function PlayerController({
         setBenchPhase("up");
       }
     } else if (benchMove.current?.stage === "turn" && benchInput) benchMove.current = null;
-    const sitting = seatRef.current ?? theoryRef.current;
+    const sitting = seatRef.current ?? theorySeat;
     if (sitting) {
       standAt.current ??= pos.clone();
       pos.set(sitting.x, 0, sitting.z);
@@ -752,7 +767,7 @@ export function PlayerController({
     if (toBench?.stage === "walk") {
       toBench.seconds += dt;
       // đích vừa được gỡ vì chạm đích mà đang đứng ngay trước ghế: quay lưng vào ghế; đích bị lệnh khác thay thì thôi
-      if (target.current !== toBench.front) {
+      if (target.current !== toBench.front && walkRoute.current.at(-1) !== toBench.front) {
         if (Math.hypot(pos.x - toBench.front.x, pos.z - toBench.front.z) < 0.15) {
           toBench.stage = "turn";
           if (ok(toBench.front.x, toBench.front.z)) pos.copy(toBench.front);
@@ -866,7 +881,9 @@ export function PlayerController({
     ? SIT_CLIP
     : benchPhase === "up"
     ? BENCH_CLIP.UP
-    : benchPhase === "down" || bench
+    : bench
+    ? BENCH_CLIP.REST
+    : benchPhase === "down"
     ? BENCH_CLIP.DOWN
     : foot.clip ?? (moving
       ? running
@@ -901,6 +918,7 @@ export function PlayerController({
         >
           <Suspense fallback={null}>
             <PresetAvatar
+              benchHeight={benchHeight}
               preset={character?.preset}
               colors={character?.colors ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors}
               clip={act}

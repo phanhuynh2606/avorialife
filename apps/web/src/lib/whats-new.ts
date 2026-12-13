@@ -4,6 +4,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.13",
     date: "13/12/2026",
     items: [
+      "Tới gần ghế đá hoặc ghế chờ ở trường thi, nhấn E hoặc bấm “Ngồi ghế”. Nhân vật ngồi sâu hơn, thả tay trên đùi và thở nhẹ khi nghỉ.",
+      "Thi bằng A1 và B có vòng xanh đánh dấu ghế thi. Đến đúng ghế rồi nhấn E hoặc chạm “Ngồi vào bàn thi” để mở đề. Đã sửa lỗi đề vừa mở đã biến mất.",
       "Câu được cá, bạn sẽ giơ cá lên ngắm và biết ngay mình có lập kỷ lục mới không. Sổ Cá và bảng kết quả có ảnh chân thực hơn cho cả 7 loài.",
       "Đã sửa lỗi biển số mẫu hiện chồng lên biển số của bạn trên một số ô tô và xe máy.",
       "Hạt mưa mảnh hơn và tạo gợn khi chạm đất. Đài phun nước ở quảng trường Đông Kinh Nghĩa Thục đã phun nước qua ba tầng.",

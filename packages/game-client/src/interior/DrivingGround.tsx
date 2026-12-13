@@ -33,6 +33,7 @@ import {
   type DrivingGroundSign,
 } from "./DrivingGroundSigns";
 import { useRoomDoor } from "./shell";
+import { LOBBY_BENCH_BASE, LOBBY_BENCHES, YARD_BENCHES } from "./constants";
 import { NpcModel } from "../npcs";
 import { useDispose } from "../hooks/use-dispose";
 import { DrivingEnclosure } from "./DrivingEnclosure";
@@ -99,7 +100,7 @@ export function DrivingGround({
           : B_DETAIL
         : undefined;
   const markers = lobby
-    ? [door, DRIVING_CHECK_IN, DRIVING_LOBBY_EXIT]
+    ? [door, DRIVING_CHECK_IN, DRIVING_LOBBY_EXIT, ...Object.values(DRIVING_STATIONS).map(({ theory }) => theory)]
     : def.yard
       ? [
           def.door,
@@ -197,7 +198,9 @@ function YardProps({ yard }: { yard: "A1" | "B" }) {
   return (
     <>
       <Clone object={shelter} position={[gate.x + 9, 0, gate.y - 3.5]} />
-      <Clone object={bench} position={[gate.x + 9, 0, gate.y - 4.7]} />
+      {YARD_BENCHES[yard].map(({ x, z, yaw }) => (
+        <Clone key={x} object={bench} position={[x, 0, z]} rotation-y={yaw} />
+      ))}
       {yard === "B" && <BridgeRamp />}
     </>
   );
@@ -277,12 +280,8 @@ function LobbyRoof({ cutaway }: { cutaway: boolean }) {
         position={[162, 0, 114.6]}
         scale={[1.6, 1, 0.66]}
       />
-      {[-1, 1].map((side) => (
-        <Clone
-          key={side}
-          object={bench}
-          position={[162 + side * 4.3, 0.015, 114.7]}
-        />
+      {LOBBY_BENCHES.map(({ x, z, yaw }) => (
+        <Clone key={x} object={bench} position={[x, LOBBY_BENCH_BASE, z]} rotation-y={yaw} />
       ))}
     </>
   );

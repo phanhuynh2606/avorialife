@@ -157,6 +157,9 @@ export function useDrivingExam(
   const course = active?.course;
   const shownCourse = course ?? (inGround ? completed?.course : undefined);
   const first = shownCourse?.checkpoints[0];
+  const startX = first?.x;
+  const startY = first?.y;
+  const startRadius = shownCourse?.checkpointRadiusM;
   const precinct = first && drivingCoursePrecinct(first);
   const yardCode = first && drivingCourseYard(first, shownCourse?.layout)?.code;
   const theoryStation =
@@ -195,6 +198,7 @@ export function useDrivingExam(
 
   useEffect(() => {
     if (!inGround) setCompleted(undefined);
+    // Đứng yên không phát lại cityMove, nên chỉ reset khi đổi phòng hoặc mốc thi.
     setStations(EMPTY_STATIONS);
     if (!inGround) return;
     const zone = precinct && DRIVING_STATIONS[precinct];
@@ -213,11 +217,13 @@ export function useDrivingExam(
         pickup: !!(yard && zone && atDrivingStation(event, zone.pickup)),
         start: !!(
           yard &&
-          first &&
-          shownCourse &&
+          startX !== undefined &&
+          startY !== undefined &&
+          startRadius !== undefined &&
           atDrivingStation(event, {
-            ...first,
-            r: shownCourse.checkpointRadiusM,
+            x: startX,
+            y: startY,
+            r: startRadius,
           })
         ),
         return: !!(
@@ -241,24 +247,40 @@ export function useDrivingExam(
     });
   }, [
     bridge,
-    first,
+    startX,
+    startY,
+    startRadius,
     inGround,
     interior,
     lobby,
     precinct,
-    shownCourse,
     theoryStation,
     yardCode,
   ]);
 
   useEffect(() => {
-    if (!theoryOpen || !lobby || !stations.theory || phase !== THEORY) return;
+    if (
+      !theoryOpen ||
+      !lobby ||
+      !stations.theory ||
+      missingVehicle ||
+      phase !== THEORY
+    )
+      return;
     const { x, y } = theoryStation;
     bridge.send({ type: "drivingTheorySeat", seat: { x, z: y, yaw: Math.PI } });
     return () => {
       bridge.send({ type: "drivingTheorySeat" });
     };
-  }, [bridge, lobby, phase, stations.theory, theoryOpen, theoryStation]);
+  }, [
+    bridge,
+    lobby,
+    missingVehicle,
+    phase,
+    stations.theory,
+    theoryOpen,
+    theoryStation,
+  ]);
 
   useEffect(() => {
     if (!inCity || phase !== PRACTICE || !attemptId) return;

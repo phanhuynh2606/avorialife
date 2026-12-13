@@ -35,7 +35,6 @@ import {
   type PoiDef,
 } from "@avoria/game-config";
 import { CONTEXT_ACTION, type GameBridge, type GameCommand } from "./bridge";
-import { nearestBenchSeat } from "./hanoi/hanoi-benches";
 import { offsetNavTrail } from "./hanoi/nav-trail-lanes";
 import { useContextInteraction } from "./hooks/use-context-interaction";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
@@ -304,15 +303,6 @@ function PoiKey({ bridge }: { bridge: GameBridge }) {
         ? Math.min(...points.map(({ x, y }) => Math.hypot(pos.x - x, pos.y - y)))
         : Number.MAX_VALUE,
       activate: () => bridge.emit({ type: "openCityPoi", ...action }),
-    };
-  });
-  useContextInteraction(bridge, () => {
-    const seat = nearestBenchSeat(playerPos.x, playerPos.z);
-    return seat && {
-      id: `bench:${seat.x}:${seat.z}`,
-      kind: CONTEXT_ACTION.SIT,
-      distance: Math.hypot(playerPos.x - seat.x, playerPos.z - seat.z),
-      activate: () => bridge.emit({ type: "requestEmote", code: "sit" }),
     };
   });
   useEffect(() => {
