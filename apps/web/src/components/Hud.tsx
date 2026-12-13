@@ -205,17 +205,19 @@ export function Hud({
   useEffect(() => saveSettings({ ...prefs, radioChannel }), [prefs, radioChannel]);
   const { limitFps, envEffects, reduceMotion } = playbackSettings(prefs);
   const [clock, setClock] = useState(vnHour);
+  const [colorGrading, setColorGrading] = useState(false);
   const [renderer, setRenderer] = useState("…");
   // Cảnh 3D báo renderer = đã nghe lệnh: gửi lại cài đặt đã lưu (gửi sớm hơn sẽ bị rơi)
   useEffect(() => {
     if (renderer === "…") return;
+    bridge.send({ type: "setColorPreset", preset: prefs.colorPreset });
     bridge.send({ type: "setQuality", quality: prefs.quality });
     bridge.send({ type: "setFpsLimit", limit: limitFps });
     bridge.send({ type: "setEnvironmentEffects", enabled: envEffects });
     bridge.send({ type: "setCamera", speed: prefs.camSpeed, invertY: prefs.invertY, fovDeg: prefs.fovDeg, walkView: prefs.walkView });
     bridge.send({ type: "setPetNames", show: prefs.petNames });
     bridge.send({ type: "setCropLabels", show: prefs.cropLabels });
-  }, [bridge, renderer, prefs.quality, limitFps, envEffects, prefs.camSpeed, prefs.invertY, prefs.fovDeg, prefs.walkView, prefs.petNames, prefs.cropLabels]);
+  }, [bridge, renderer, prefs.colorPreset, prefs.quality, limitFps, envEffects, prefs.camSpeed, prefs.invertY, prefs.fovDeg, prefs.walkView, prefs.petNames, prefs.cropLabels]);
   useEffect(() => {
     document.documentElement.classList.toggle("reduce-motion", reduceMotion);
   }, [reduceMotion]);
@@ -256,6 +258,7 @@ export function Hud({
       bridge.onEvent((ev) => {
         if (ev.type === "ready")
           setRenderer(ev.gpu ? `${ev.backend} · ${ev.gpu}` : ev.backend);
+        if (ev.type === "colorGrading") setColorGrading(ev.available);
         if (ev.type === "fps") setFps(ev.fps);
         if (ev.type === "cityMove") setRiding(!!ev.riding);
         if (ev.type === "walkViewChanged") setPref({ walkView: ev.walkView });
@@ -613,6 +616,7 @@ export function Hud({
         onProfileChanged={onProfileChanged}
         prefs={prefs}
         setPref={setPref}
+        colorGrading={colorGrading}
         renderer={renderer}
         fps={fps}
         tutorialFinished={tutorialFinished}

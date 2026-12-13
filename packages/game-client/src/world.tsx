@@ -1,20 +1,19 @@
 // Khung cảnh dùng chung cho game và bản thử (ADR-046): ánh sáng theo giờ, mức đồ họa, trời, sân vườn, nhà tạm, hậu kỳ TSL.
 // shortcut: nhà/cây khế là khối tạm, thay bằng .glb khi có asset (task 18).
 import { WEATHER, type SeasonCode, type WeatherCode } from "@avoria/game-config";
+import type { ColorPreset } from "./bridge";
+import { useColorGrade } from "./hooks/use-color-grade";
 import { useDispose } from "./hooks/use-dispose";
 import { registerScenePass, waitForSceneCompiles } from "./hooks/use-precompiled";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import {
   float,
-  length,
   mix,
   pass,
   renderOutput,
   rtt,
-  saturation,
   screenUV,
-  smoothstep,
   vec4,
 } from "three/tsl";
 import { ao } from "three/addons/tsl/display/GTAONode.js";
@@ -192,8 +191,9 @@ export function Sky({ sun, night = 0, weather }: {
 }
 
 /** Hậu kỳ bằng TSL: AO (mức Cao), tăng nhẹ bão hòa và viền tối (mức Trung trở lên). */
-export function Post({ aoOn, grade, canRender }: { aoOn: boolean; grade: boolean; canRender?: () => boolean }) {
+export function Post({ aoOn, grade, colorPreset = "default", canRender }: { colorPreset?: ColorPreset; aoOn: boolean; grade: boolean; canRender?: () => boolean }) {
   const { gl, scene, camera } = useThree();
+  const applyGrade = useColorGrade(colorPreset);
   const { pipeline, scenePass, owned } = useMemo(() => {
     const p = new THREE.RenderPipeline(gl as unknown as THREE.WebGPURenderer);
     // Tắt MSAA trên scenePass khi bật AO để đọc depth 1 lượt vẽ rồi khử răng cưa bằng FXAA, tránh vẽ đôi toàn cảnh và khựng biên dịch shader MRT
@@ -205,11 +205,7 @@ export function Post({ aoOn, grade, canRender }: { aoOn: boolean; grade: boolean
     scenePass.renderTarget.samples = aoOn ? 0 : p.renderer.samples;
     scenePass.renderTarget.texture.type = p.renderer.getOutputBufferType();
     const color = scenePass.getTextureNode("output");
-    const vignette = float(1).sub(
-      smoothstep(0.35, 0.9, length(screenUV.sub(0.5))).mul(0.35),
-    );
-    // Hơi nhạt màu: xanh lá + đỏ ngói bão hòa đều làm cảnh giống đồ chơi nhựa
-    const rgb = grade ? saturation(color, 0.94).mul(vignette) : color.rgb;
+    const rgb = grade ? applyGrade(color.rgb) : color.rgb;
     if (aoOn) {
       // Bỏ normalNode để GTAONode tự dựng pháp tuyến từ depth mà không cần pass normalView MRT
       const aoPass = ao(scenePass.getTextureNode("depth"), null as never, camera);
@@ -226,7 +222,7 @@ export function Post({ aoOn, grade, canRender }: { aoOn: boolean; grade: boolean
       p.outputNode = vec4(rgb, color.a);
     }
     return { pipeline: p, scenePass, owned };
-  }, [gl, scene, camera, aoOn, grade]);
+  }, [gl, scene, camera, aoOn, grade, applyGrade]);
   useLayoutEffect(() => registerScenePass(pipeline.renderer, scenePass.renderTarget), [pipeline, scenePass]);
   useDispose(pipeline, (p) => {
     void waitForSceneCompiles(p.renderer).then(() => {

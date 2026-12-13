@@ -44,6 +44,8 @@ export interface BarnStateView {
 
 export const FPS_LIMITS = [0, 30, 60, 90, 120, 144, 165, 240] as const;
 export type FpsLimit = (typeof FPS_LIMITS)[number];
+export const COLOR_PRESETS = ["default", "sunny", "film"] as const;
+export type ColorPreset = (typeof COLOR_PRESETS)[number];
 export type QualityPreference = "auto" | Quality;
 export type WalkView = "standard" | "close";
 export const CAMERA_FOV = { min: 70, max: 95, default: 75 } as const;
@@ -73,6 +75,7 @@ export interface FishingView {
 
 export type GameCommand =
   | { type: "fishing"; view: FishingView | null }
+  | { type: "setColorPreset"; preset: ColorPreset }
   | { type: "setQuality"; quality: QualityPreference }
   | { type: "setFpsLimit"; limit: FpsLimit }
   | { type: "setEnvironmentEffects"; enabled: boolean }
@@ -249,6 +252,7 @@ export type GameEvent =
   | { type: "notice"; message: string }
   | { type: "walkViewChanged"; walkView: WalkView }
   | { type: "horn" }
+  | { type: "colorGrading"; available: boolean }
   | { type: "ready"; backend: "WebGPU" | "WebGL2"; gpu: string }
   // Cảnh 3D đang nạp/biên dịch shader (lúc mới vào, đổi mức đồ họa, chuyển cảnh…): HUD hiện LoadingScreen
   | { type: "sceneLoading"; active: boolean; label?: string; description?: string; progress?: number }
@@ -362,6 +366,7 @@ export function createGameBridge() {
     },
     send: (cmd: GameCommand) => {
       if (
+        cmd.type === "setColorPreset" ||
         cmd.type === "setFarm" ||
         cmd.type === "fishing" ||
         cmd.type === "setBarns" ||
@@ -393,7 +398,7 @@ export function createGameBridge() {
     },
     emit: (ev: GameEvent) => {
       // HUD đăng ký lại khi đổi tầng, nên cần đọc được trạng thái tải đang diễn ra.
-      if (ev.type === "ready" || ev.type === "fps" || ev.type === "sceneLoading" || ev.type === "rideControls") last.set(ev.type, ev);
+      if (ev.type === "colorGrading" || ev.type === "ready" || ev.type === "fps" || ev.type === "sceneLoading" || ev.type === "rideControls") last.set(ev.type, ev);
       toHud.forEach((fn) => fn(ev));
     },
     onCommand: (fn: Listener<GameCommand>) => {

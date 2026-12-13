@@ -28,6 +28,22 @@
   border-bottom: 0;
 }
 
+.colorPreset {
+  display: grid;
+  width: min(300px, 100%);
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.colorPreset img {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.colorPreset :global(.lg-seg) {
+  justify-content: center;
+}
+
 .info {
   flex: 1 1 220px;
   min-width: 0;

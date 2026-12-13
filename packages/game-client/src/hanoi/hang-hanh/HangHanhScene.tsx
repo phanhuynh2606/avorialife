@@ -7,6 +7,8 @@ import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { HANG_HANH_SHORE } from "@avoria/game-config";
 import { useHangHanhData } from "../../hooks/use-hang-hanh-data";
 import { useDisposeMeshes } from "../../hooks/use-dispose-meshes";
+import type { ColorPreset } from "../../bridge";
+import { useColorGrade } from "../../hooks/use-color-grade";
 import { useDispose } from "../../hooks/use-dispose";
 import { disposeModelObjects } from "../../dispose-model-objects";
 import { registerScenePass, waitForSceneCompiles } from "../../hooks/use-precompiled";
@@ -166,9 +168,10 @@ export function InstancedStreetProp({ id, items }: { id: StreetPropId; items: re
   );
 }
 
-export function HangHanhPost({ hour, bloomOn, paletteLevels = 0, canRender }: { hour: number; bloomOn: boolean; paletteLevels?: number; canRender?: () => boolean }) {
+export function HangHanhPost({ hour, bloomOn, paletteLevels = 0, colorPreset = "default", canRender }: { colorPreset?: ColorPreset; hour: number; bloomOn: boolean; paletteLevels?: number; canRender?: () => boolean }) {
   const { night } = lightForHour(hour);
   const { gl, scene, camera } = useThree();
+  const applyGrade = useColorGrade(colorPreset, true);
   const uNight = useMemo(() => uniform(0), []);
   const uLevels = useMemo(() => uniform(0), []);
   uNight.value = night;
@@ -194,9 +197,9 @@ export function HangHanhPost({ hour, bloomOn, paletteLevels = 0, canRender }: { 
     // Palette reduction (0 = tắt, >0 = nén dải màu về N bậc tạo chất stylized đồng nhất, 0 thêm pass)
     const quant = floor(out.mul(max(uLevels, 1)).add(0.5)).div(max(uLevels, 1));
     out = mix(out, quant, clamp(uLevels, 0, 1));
-    p.outputNode = out;
+    p.outputNode = applyGrade(out);
     return { pipeline: p, scenePass, owned };
-  }, [gl, scene, camera, bloomOn, uNight, uLevels]);
+  }, [gl, scene, camera, bloomOn, uNight, uLevels, applyGrade]);
 
   useDispose(pipeline, (p) => {
     void waitForSceneCompiles(p.renderer).then(() => {

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import type { Quality } from "@avoria/game-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { createGameBridge } from "@avoria/game-client/bridge";
+import { COLOR_PRESETS, createGameBridge, type ColorPreset } from "@avoria/game-client/bridge";
 import { floorArrival,
   DRIVING_GROUND,
   HANOI_GATES,
@@ -83,6 +83,7 @@ export default function CityLab() {
     dynamicScale: 1,
     quality: "Trung" as Quality,
   });
+  const [preset, setPreset] = useState<ColorPreset>("default");
   const [quality, setQuality] = useState<Quality>("Trung");
   const [vehicle, setVehicle] = useState<VehicleCode | null>(null);
   const [place, setPlace] = useState<"farm" | "city" | "interior">("city");
@@ -218,8 +219,9 @@ export default function CityLab() {
   );
 
   useEffect(() => {
+    bridge.send({ type: "setColorPreset", preset });
     bridge.send({ type: "setQuality", quality });
-  }, [bridge, quality, forceWebGL, gate, stats.backend]);
+  }, [bridge, preset, quality, forceWebGL, gate, stats.backend]);
 
   function showRoute(poi: PoiDef | null, driving = vehicle !== null) {
     const points = poi ? findCityNavigationRoute(lastPosition.current, poi.at, driving, poi.code) : [];
@@ -275,6 +277,14 @@ export default function CityLab() {
             <option>Thấp</option>
             <option>Trung</option>
             <option>Cao</option>
+          </select>
+        </label>
+        <label>
+          Bộ lọc ảnh{" "}
+          <select value={preset} onChange={(e) => setPreset(COLOR_PRESETS.find((p) => p === e.target.value) ?? "default")}>
+            <option value="default">Mặc định</option>
+            <option value="sunny">Nắng Hà Nội</option>
+            <option value="film">Phim xưa</option>
           </select>
         </label>
         <label>

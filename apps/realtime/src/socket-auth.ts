@@ -58,6 +58,7 @@ export interface SocketData {
   lifecycle: number;
   joining: boolean;
   eventVisitChecks?: Map<string, number>;
+  discoveries?: Set<string>;
 }
 export type GameSocket = Socket<any, any, any, SocketData>;
 

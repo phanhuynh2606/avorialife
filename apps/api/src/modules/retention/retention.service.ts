@@ -9,6 +9,8 @@ import {
   DAY_MS,
   GameplayConfig,
   getGameDayKey,
+  HANOI_DISCOVERIES,
+  HANOI_EXPLORER_TITLE,
   OPENING_TITLE,
   SHIPPER_TIER_STYLES,
 } from "@avoria/game-config";
@@ -272,6 +274,7 @@ export class RetentionService {
         skipDuplicates: true,
       });
     return {
+      discoveries: HANOI_DISCOVERIES.filter(({ code }) => have.has(code)).map(({ code }) => code),
       pages: Object.fromEntries(
         Object.entries(pages).map(([page, codes]) => [
           page,
@@ -298,7 +301,7 @@ export class RetentionService {
         select: { activeTitle: true },
       }),
     ]);
-    const definitions = [...cfg.titles, ...[OPENING_TITLE, ...SHIPPER_TIER_STYLES.map(({ title }) => title)]
+    const definitions = [...cfg.titles, ...[HANOI_EXPLORER_TITLE, OPENING_TITLE, ...SHIPPER_TIER_STYLES.map(({ title }) => title)]
       .filter((title) => !cfg.titles.some((entry) => entry.code === title.code))];
     return {
       active: player?.activeTitle ?? null,

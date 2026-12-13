@@ -4,6 +4,7 @@ import { z } from "zod";
 export const REALTIME_PROTOCOL_VERSION = 1;
 
 export const RealtimeEvents = {
+  LANDMARK_DISCOVERED: "city:discovered",
   SHIPPER_OFFER: "shipper:offer",
   SHIPPER_SHIFT_END: "shipper:shift:end",
   RIDE_QUOTE: "ride:quote",

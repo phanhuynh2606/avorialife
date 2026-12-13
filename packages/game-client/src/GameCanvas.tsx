@@ -45,7 +45,7 @@ import {
 } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import CameraControlsImpl from "camera-controls";
-import { type FpsLimit, type GameBridge, type QualityPreference, type WalkView } from "./bridge";
+import { type ColorPreset, type FpsLimit, type GameBridge, type QualityPreference, type WalkView } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { preloadPresetAvatar } from "./avatar/PresetAvatar";
 import { initKtx2Loader } from "./gltf-ktx2";
@@ -284,6 +284,7 @@ export const GameCanvas = memo(function GameCanvas({
   );
   const [nextQuality, setQuality] = useState(() => savedQuality(initialQuality, fallbackKey));
   const [limitFps, setLimitFps] = useState(initialLimitFps);
+  const [colorPreset, setColorPreset] = useState<ColorPreset>("default");
   const [envEffects, setEnvEffects] = useState(initialEnvEffects);
   const [cropLabels, setCropLabels] = useState(initialCropLabels);
   const nextScene = useMemo(
@@ -450,6 +451,7 @@ export const GameCanvas = memo(function GameCanvas({
     }
     if (cmd.type === "setFpsLimit") setLimitFps(cmd.limit);
     if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY, fovDeg: cmd.fovDeg, walkView: cmd.walkView });
+    if (cmd.type === "setColorPreset") setColorPreset(cmd.preset);
     if (cmd.type === "setEnvironmentEffects") setEnvEffects(cmd.enabled);
     if (cmd.type === "setCropLabels") setCropLabels(cmd.show);
     if (cmd.type === "setPetNames") setPetNamesShown(cmd.show);
@@ -500,6 +502,9 @@ export const GameCanvas = memo(function GameCanvas({
   // độ tối làm tròn 0,02: ban ngày luôn 0 nên đèn/NPC/ao không vẽ lại; chạng vạng chỉ đổi theo bậc nhỏ
   const night = Math.round(L.night * 50) / 50;
   const Q = renderQuality(quality, mobile);
+  useEffect(() => {
+    bridge.emit({ type: "colorGrading", available: envEffects && Q.grade });
+  }, [bridge, envEffects, Q.grade]);
   const cameraFar = place === "city" && !topDown ? cityCameraFar(quality, mobile) : GAME_CAMERA_FAR;
   const hangHanh = place === "interior" && interior === HANG_HANH;
   useCityPreload(bridge, place === "farm" && warmedKey === rendered.key && quality !== "Thấp" && !mobile && !switchingArea && !paused);
@@ -703,7 +708,7 @@ export const GameCanvas = memo(function GameCanvas({
         maxPolarAngle={Math.PI / 2.15}
       />
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
-      {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} canRender={canRender} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
+      {envEffects && (hangHanh && Q.grade ? <HangHanhPost colorPreset={colorPreset} hour={hour} bloomOn={quality === "Cao"} canRender={canRender} /> : (Q.ao || Q.grade) && <Post colorPreset={colorPreset} aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
       <DirectSceneRender active={!envEffects || (!Q.ao && !Q.grade)} canRender={canRender} />
       <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} indoor={place === "interior"} onDowngrade={onDowngrade} />

@@ -2,6 +2,8 @@ import { ShipperOfferEventSchema, type ShipperOfferEvent } from "@avoria/contrac
 // Kết nối Socket.IO tới apps/realtime: tự gửi zone:join khi nối/nối lại, refresh token khi hết hạn, xử lý SESSION_REPLACED / BAN / chat ack.
 import { io, type Socket } from "socket.io-client";
 import {
+  LandmarkDiscoveredSchema,
+  type LandmarkDiscovered,
   REALTIME_PROTOCOL_VERSION,
   PET_REACTION_EVENT,
   PetReactionSchema,
@@ -66,6 +68,7 @@ export interface RealtimeHandlers {
   onShipperOffer?: (offer: ShipperOfferEvent) => void;
   onRide?: (ride: RideState) => void;
   onRideDriver?: (driver: RideDriver) => void;
+  onDiscovery?: (event: LandmarkDiscovered) => void;
   onJobState?: (e: JobStateEvent) => void;
   onReplaced: (msg: string) => void;
   onReconnecting: (on: boolean) => void;
@@ -217,6 +220,10 @@ export function createRealtimeClient(
     handlers.onReconnecting(false);
     // Đọc lại bàn sau khi server đã khôi phục chỗ đứng trong sảnh.
     if (joined && tableVenue) socket.emit(RealtimeEvents.MINIGAME_LOBBY, { venue: tableVenue }, () => undefined);
+  });
+  socket.on(RealtimeEvents.LANDMARK_DISCOVERED, (data: unknown) => {
+    const event = LandmarkDiscoveredSchema.safeParse(data);
+    if (event.success) handlers.onDiscovery?.(event.data);
   });
   socket.on(RealtimeEvents.PLAYER_SPAWN, handlers.onSpawn);
   socket.on(RealtimeEvents.PLAYER_MOVED, handlers.onMoved);

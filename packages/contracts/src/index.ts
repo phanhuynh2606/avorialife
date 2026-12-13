@@ -326,6 +326,10 @@ export const QuestClaimRequestSchema = z.object({
 });
 export type QuestClaimRequest = z.infer<typeof QuestClaimRequestSchema>;
 
+export const DiscoveryBookSchema = z.object({ discoveries: z.array(z.string()) });
+export const LandmarkDiscoveredSchema = z.object({ code: z.string(), completed: z.boolean() });
+export type LandmarkDiscovered = z.infer<typeof LandmarkDiscoveredSchema>;
+
 export const ActiveTitleSchema = z.object({
   code: z.string().min(1).nullable(),
 });

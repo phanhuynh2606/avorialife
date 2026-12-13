@@ -33,7 +33,6 @@ import {
   VEHICLES,
   POIS,
   PARK_POI_CODE,
-  isNearPoi,
   SHIPPER_PRACTICE_PARK,
   isWalkable,
   zoneAt,
@@ -53,6 +52,7 @@ import type { JobStore } from "./jobs/store";
 import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
 import { authenticateSocket, isCurrentSession, type GameSocket, type SocketData, type WalkingPet } from "./socket-auth";
 import { createVehicleRuntime, type VehicleStore } from "./vehicles/runtime";
+import { createVisitChecks, type VisitStore } from "./zone/visits";
 import { registerMovement } from "./zone/movement";
 import { cellOf, cellRoom, createPositionPublisher, nearbyRooms } from "./zone/area-of-interest";
 import { canResumeZone, createZoneResume } from "./zone/resume";
@@ -91,13 +91,12 @@ export const presenceKey = (playerId: string) => `presence:${playerId}`;
 
 export function createRealtimeServer(
   server: http.Server,
-  opts: {
+  opts: VisitStore & {
     jwtSecret: string;
     origins: string[];
     presence: PresenceStore;
     shipper?: ShipperRuntime;
     npcRide?: RideRuntime;
-    recordEventVisit?(playerId: string, poiCode: string, now: Date): Promise<void>;
     checkpoints: CheckpointStore;
     chat: ChatStore;
     rateLimiter: ChatRateLimiter;
@@ -361,22 +360,8 @@ export function createRealtimeServer(
     }
   });
 
-  const checkEventVisit = (d: SocketData, now: number) => {
-    if (!opts.recordEventVisit || !d.zoneId || !d.pos || d.interior) return;
-    const position = d.pos;
-    for (const poi of POIS) {
-      if (
-        Math.abs(position.x - poi.at.x) > poi.radius ||
-        Math.abs(position.y - poi.at.y) > poi.radius
-      ) continue;
-      const checks = (d.eventVisitChecks ??= new Map());
-      if ((checks.get(poi.code) ?? 0) > now || !isNearPoi(position, poi.code)) continue;
-      checks.set(poi.code, now + PRESENCE_REFRESH_MS);
-      void opts.recordEventVisit(d.playerId, poi.code, new Date(now)).catch(
-        (error) => console.error("[Realtime] Không ghi được lượt ghé sự kiện:", error),
-      );
-    }
-  };
+  const { checkEventVisit, checkDiscovery } = createVisitChecks(opts, PRESENCE_REFRESH_MS,
+    (id, event) => online.get(id)?.emit(RealtimeEvents.LANDMARK_DISCOVERED, event));
 
   const writePresence = (d: SocketData) => {
     d.presenceAt = Date.now();
@@ -636,6 +621,7 @@ export function createRealtimeServer(
         if (!d.pos || !d.zoneId || !socket.connected) return;
         const prev = d.pos;
         d.pos = { x: pose.x, y: pose.y };
+        checkDiscovery(d);
         d.lastMoveAt = Date.now();
         d.moveCredit = 0;
         await publishPosition(prev, d.pos, d.lastMoveAt, d.lifecycle);

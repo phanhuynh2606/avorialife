@@ -2,11 +2,11 @@
 
 import { playSound } from "@avoria/game-client/audio";
 import { loadSettings } from "../lib/settings";
-import { INTERIORS, JOBS_CONFIG, getGameDayKey, interiorOfZone } from "@avoria/game-config";
+import { HANOI_DISCOVERIES, HANOI_EXPLORER_TITLE, INTERIORS, JOBS_CONFIG, getGameDayKey, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, MinigameInvite, RealtimePlayerState, ShipperOfferEvent, TableView, ZoneSnapshotEvent } from "@avoria/contracts";
-import { RIDE_PHASE, type RideState } from "@avoria/contracts";
+import { RealtimeEvents, RIDE_PHASE, type RideState } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
 import { leaveReplacedSession } from "../lib/api";
 import { getJobState, setJobState } from "../lib/job-state";
@@ -214,6 +214,14 @@ export function useCity(input: Input) {
       onShipperShiftEnd: () => {
         setShipperOffer(null);
         setShipperShiftVersion((version) => version + 1);
+      },
+      onDiscovery: ({ code, completed }) => {
+        const stop = HANOI_DISCOVERIES.find((item) => item.code === code);
+        if (!stop) return;
+        cb.current.onToast(completed
+          ? `Đã khám phá ${stop.name}! Mở danh hiệu ${HANOI_EXPLORER_TITLE.name}.`
+          : `Đã ghi dấu ${stop.name} vào Sổ khám phá Hà Nội.`);
+        window.dispatchEvent(new Event(RealtimeEvents.LANDMARK_DISCOVERED));
       },
       onJobState: (e) => {
         const lost = getJobState()?.session;

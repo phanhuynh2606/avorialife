@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RIDE_DESTINATION, type RideDestination } from "@avoria/contracts";
 import {
   CITY_MAP_POIS,
+  CITY_NAVIGATION_POIS,
   SPAWN_POINT,
   ZONES,
   distance,
@@ -26,6 +27,7 @@ import { useCityPin } from "../lib/city-pin";
 import { jobPinStatus } from "../lib/city-discovery";
 import { matchesMapFilter } from "./city-map-view";
 import { PhoneEventsCard } from "./PhoneEventsCard";
+import { DiscoveryBook } from "./play/DiscoveryBook";
 import { PhoneSettings, usePhoneWallpaper, wallpaperUrl } from "./play/PhoneSettings";
 import styles from "./PhonePanel.module.css";
 import type { DailyQuestResponse } from "./QuestPanel";
@@ -33,6 +35,7 @@ import type { DailyQuestResponse } from "./QuestPanel";
 export const PHONE_APP = {
   CRAB: "crab",
   EVENTS: "events",
+  DISCOVERY: "discovery",
   FARM: "home",
   GARAGE: "garage",
   GUILD: "guild",
@@ -72,6 +75,14 @@ const HOME_APPS: AppSpec[] = [
     label: "Sự Kiện",
     brand: "Sự Kiện Xóm",
     tagline: "Lễ hội và nhiệm vụ hôm nay",
+  },
+  {
+    id: PHONE_APP.DISCOVERY,
+    icon: Icon.place,
+    tone: "ph-t-teal",
+    label: "Khám phá",
+    brand: "Sổ khám phá Hà Nội",
+    tagline: "Một vòng Hồ Gươm",
   },
   {
     id: PHONE_APP.FARM,
@@ -161,7 +172,7 @@ interface PhonePanelProps {
   onEventsChanged?: () => void;
   daily: DailyQuestResponse | null;
   apps: Record<
-    Exclude<PhoneApp, HudPhoneApp | typeof PHONE_APP.CRAB | typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.SETTINGS>,
+    Exclude<PhoneApp, HudPhoneApp | typeof PHONE_APP.CRAB | typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.DISCOVERY | typeof PHONE_APP.SETTINGS>,
     React.ReactNode
   > & {
     [PHONE_APP.CRAB]: (onPickMap: () => void) => React.ReactNode;
@@ -247,16 +258,16 @@ export function PhonePanel({
 
   const nearbyList = useMemo(
     () =>
-      CITY_MAP_POIS.filter((poi) =>
+      (pickingRide ? CITY_MAP_POIS : CITY_NAVIGATION_POIS).filter((poi) =>
         matchesMapFilter(
           poi.code,
           screen === PHONE_APP.MAP && jobsOnly ? "jobs" : "all",
         ),
       ).sort((a, b) => distance(pos, a.at) - distance(pos, b.at)),
-    [pos, jobsOnly, screen],
+    [pos, jobsOnly, screen, pickingRide],
   );
   const target = targetCode
-    ? (CITY_MAP_POIS.find((p) => p.code === targetCode) ?? null)
+    ? (CITY_NAVIGATION_POIS.find((p) => p.code === targetCode) ?? null)
     : null;
   const selected =
     nearbyList.find(
@@ -415,6 +426,7 @@ export function PhonePanel({
                         }
                         zoom={mapMode === "near" ? 6 : fitWidthZoom(mapAspect)}
                         aspect={mapAspect}
+                        pois={pickingRide ? CITY_MAP_POIS : CITY_NAVIGATION_POIS}
                         pos={pos}
                         target={target}
                         selected={selected}
@@ -516,6 +528,11 @@ export function PhonePanel({
                         )}
                         <PhoneEventsCard onChanged={onEventsChanged} />
                       </>
+                    ) : screen === PHONE_APP.DISCOVERY ? (
+                      <DiscoveryBook onNavigate={(code) => {
+                        navigate(code);
+                        if (inCity) onClose();
+                      }} />
                     ) : screen === PHONE_APP.SETTINGS ? (
                       <PhoneSettings wallpaper={wallpaper} onWallpaper={setWallpaper} />
                     ) : screen === PHONE_APP.CRAB ? (

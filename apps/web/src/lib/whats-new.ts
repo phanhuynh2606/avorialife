@@ -4,6 +4,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.13",
     date: "13/12/2026",
     items: [
+      "Sổ khám phá Hà Nội có 28 điểm, từ phố Tràng Tiền tới các đình, đền và tượng đài. Ghé đủ 6 điểm trong nhóm Hồ Gươm để nhận danh hiệu Nhà Thám Hiểm Hà Nội.",
+      "Thử bộ lọc Nắng Hà Nội và Phim xưa trong Cài đặt → Đồ họa & Chơi.",
       "Đề lý thuyết có ảnh biển báo và sa hình để phóng to. Hạng A1 cần đúng 6/7 câu, hạng B cần đúng 8/10 câu. Nhớ làm đúng câu điểm liệt!",
       "Tới gần ghế đá hoặc ghế chờ ở trường thi, nhấn E hoặc bấm “Ngồi ghế”. Nhân vật ngồi sâu hơn, thả tay trên đùi và thở nhẹ khi nghỉ.",
       "Thi bằng A1 và B có vòng xanh đánh dấu ghế thi. Đến đúng ghế rồi nhấn E hoặc chạm “Ngồi vào bàn thi” để mở đề. Đã sửa lỗi đề vừa mở đã biến mất.",

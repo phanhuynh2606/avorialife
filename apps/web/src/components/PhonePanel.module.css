@@ -49,6 +49,46 @@
     background: #2a2f38e6;
   }
 }
+.discoveryGroup {
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--phone-paper);
+}
+.discoveryGroup summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.discoveryGroup summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.discoveryGroup[open] summary::before {
+  transform: rotate(45deg);
+}
+.discoveryGroup summary b {
+  margin-left: auto;
+  color: var(--phone-action);
+  font-variant-numeric: tabular-nums;
+}
+.discoveryGroup article {
+  border-top: 1px solid var(--phone-line);
+  padding: 10px 0;
+}
+.discoveryGroup article p {
+  color: var(--phone-muted);
+}
+.discoveryGroup article b {
+  color: var(--phone-action);
+}
+
 .gray {
   background: linear-gradient(160deg, #959ca6, #505963);
 }

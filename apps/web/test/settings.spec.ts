@@ -1,3 +1,4 @@
+import { createGameBridge } from "@avoria/game-client/bridge";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   DEFAULT_SETTINGS,
@@ -7,6 +8,24 @@ import {
 } from "../src/lib/settings";
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("replays the last filter and availability when the scene or HUD remounts", () => {
+  const bridge = createGameBridge();
+  bridge.send({ type: "setColorPreset", preset: "sunny" });
+  bridge.send({ type: "setColorPreset", preset: "film" });
+  bridge.emit({ type: "colorGrading", available: true });
+  const scene = vi.fn();
+  const hud = vi.fn();
+  bridge.onCommand((cmd) => scene(cmd));
+  bridge.onEvent((event) => hud(event));
+  expect(scene).toHaveBeenCalledExactlyOnceWith({ type: "setColorPreset", preset: "film" });
+  expect(hud).toHaveBeenCalledWith({ type: "colorGrading", available: true });
+});
+
+it.each(["default", "sunny", "film", "unknown", null])("loads or repairs color preset %s", (colorPreset) => {
+  vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ colorPreset }) });
+  expect(loadSettings().colorPreset).toBe(colorPreset === "sunny" || colorPreset === "film" ? colorPreset : "default");
+});
 
 it("keeps a configured radio channel and repairs removed or invalid saved channels", () => {
   const storage = { getItem: vi.fn(() => '{"radioChannel":"pho-dem"}') };

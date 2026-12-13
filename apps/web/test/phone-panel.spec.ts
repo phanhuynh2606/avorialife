@@ -40,7 +40,7 @@ function renderPhone(screen: PhoneApp | null = null, crabBadge = false, badges?:
 }
 
 describe("Điện thoại", () => {
-  it("chỉ có 8 app và hiện badge theo từng app cùng với offer Crab", () => {
+  it("có 9 app và hiện badge theo từng app cùng với offer Crab", () => {
     const html = renderPhone(null, true, { [PHONE_APP.EVENTS]: 2, [PHONE_APP.FARM]: 1, [PHONE_APP.GARAGE]: 0 });
     const labels = [
       ...html.matchAll(/class="ph-app(?: dock)?" aria-label="([^"]+)"/g),
@@ -48,6 +48,7 @@ describe("Điện thoại", () => {
     // Lưới màn hình chính trước, rồi dock: Bản Đồ, Crab, Vườn & Thú.
     expect(labels).toEqual([
       "Sự Kiện, có thông báo mới",
+      "Khám phá",
       "Lán Xe",
       "Hợp tác xã",
       "Ví & Chợ",

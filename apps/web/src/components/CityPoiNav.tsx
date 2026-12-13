@@ -4,15 +4,15 @@ import { GiCardboardBox } from "./icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  CITY_MAP_POIS, NPCS, SPAWN_POINT, WORLD_CONFIG, ZONES,
-  distance, formatDistance, findCityNavigationRoute, hasReachedCityNavigationTarget, routeLength, zoneAt,
+  CITY_MAP_POIS, CITY_NAVIGATION_POIS, NPCS, SPAWN_POINT, WORLD_CONFIG, ZONES,
+  distance, formatDistance, hasReachedCityNavigationTarget, routeLength, zoneAt,
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import { playSfx } from "@avoria/game-client/audio";
 import { formatWalkBikeEta } from "../lib/city-navigation";
 import { useSetting } from "../lib/settings";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { advanceMapRotation, clamp, computeViewBox, routeToStop, fitWidthZoom, foldVi, matchesMapFilter, matchesMapSearch, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
+import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, matchesMapFilter, matchesMapSearch, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 import { CityMinimap } from "./CityMinimap";
@@ -20,6 +20,7 @@ import { CityMapControls } from "./CityMapControls";
 import { showCityPinOnce, useCityDiscovery, useCityPin } from "../lib/city-pin";
 import { SHIPPER_PARCEL_STOP_NAMES } from "@avoria/contracts";
 import { jobPinStatus } from "../lib/city-discovery";
+import { closestRouteSegment, useCityRoute } from "../hooks/use-city-route";
 import { useJobPins } from "../hooks/use-job-pins";
 
 export { CityMap2D } from "./CityMap2D";
@@ -34,53 +35,6 @@ const LEGEND = [
 ] as const;
 
 const SCALE_BAR_MAX_PX = 90;
-
-const EMPTY_ROUTE: Point[] = [];
-const REPATH_DISTANCE = 12;
-const REPATH_INTERVAL_MS = 2000;
-
-function closestRouteSegment(pos: Point, route: readonly Point[]) {
-  let distanceSquared = Infinity;
-  let next = 1;
-  for (let i = 1; i < route.length; i++) {
-    const a = route[i - 1]!;
-    const b = route[i]!;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const t = clamp(((pos.x - a.x) * dx + (pos.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-    const squared = (pos.x - a.x - t * dx) ** 2 + (pos.y - a.y - t * dy) ** 2;
-    if (squared <= distanceSquared) {
-      distanceSquared = squared;
-      next = i;
-    }
-  }
-  return { distanceSquared, next };
-}
-
-function useCityRoute(target: PoiDef | null, x: number, y: number, driving: boolean, parking?: Point) {
-  const last = useRef<{ target: PoiDef; driving: boolean; parking?: Point; time: number; route: Point[] } | null>(null);
-  const [result, setResult] = useState<typeof last.current>(null);
-  useEffect(() => {
-    if (!target) {
-      last.current = null;
-      setResult(null);
-      return;
-    }
-    const now = performance.now();
-    const pos = { x, y };
-    const previous = last.current;
-    if (previous?.target === target && previous.driving === driving && previous.parking === parking &&
-        now - previous.time < REPATH_INTERVAL_MS &&
-        (previous.route.length < 2 || closestRouteSegment(pos, previous.route).distanceSquared <= REPATH_DISTANCE ** 2)) return;
-    const route = parking
-      ? routeToStop(pos, parking, driving)
-      : findCityNavigationRoute(pos, target.at, driving, target.code);
-    const next = { target, driving, parking, time: now, route: route.length ? route : EMPTY_ROUTE };
-    last.current = next;
-    setResult(next);
-  }, [target, x, y, driving, parking]);
-  return result?.target === target && result.driving === driving && result.parking === parking ? result.route : EMPTY_ROUTE;
-}
 
 /**
  * Minimap góc phải + Bản đồ Thành phố phong cách bảng gỗ/minh họa Avoria (khác hẳn bố cục xeomvn.online),
@@ -262,7 +216,7 @@ export function CityPoiNav({
   }, [parcelX, parcelY, shipperTarget]);
   const target = parcelPoi?.code === targetCode ? parcelPoi : routedPoi?.code === targetCode
     ? routedPoi
-    : (CITY_MAP_POIS.find((p) => p.code === targetCode) ?? null);
+    : (CITY_NAVIGATION_POIS.find((p) => p.code === targetCode) ?? null);
   const selected = selectedPoi ?? target ?? CITY_MAP_POIS[0]!;
   const selectedIsTarget = target?.code === selected.code &&
     target.at.x === selected.at.x && target.at.y === selected.at.y;

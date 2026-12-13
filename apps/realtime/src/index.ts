@@ -4,7 +4,7 @@ import "./sentry";
 import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
-import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest, recoverExpiredNpcRides } from "@avoria/database";
+import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest, recordHanoiDiscovery, recoverExpiredNpcRides } from "@avoria/database";
 import { petLooks } from "@avoria/domain";
 import { formatPlate, CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
 import { ANALYTICS_EVENT, MINIGAME_PLAYED_TIMED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, PET_REACTION_EVENT, PetReactionSchema, type RealtimeLook } from "@avoria/contracts";
@@ -92,6 +92,7 @@ const rt = createRealtimeServer(server, {
   vehicleConfig,
   shipper: createShipperRuntime(db, redis, shipperConfig, vehicleConfig, createLicenseRuntime(db, redis)),
   npcRide: { db, config: shipperConfig },
+  recordDiscovery: (playerId, code) => recordHanoiDiscovery(db, playerId, code),
   recordEventVisit: (playerId, poiCode, now) =>
     db.$transaction((tx) => recordEventQuest(
       tx, playerId, { metric: EVENT_QUEST_METRIC.VISIT, detail: poiCode }, now,

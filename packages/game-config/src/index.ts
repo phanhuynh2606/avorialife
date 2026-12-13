@@ -27,6 +27,8 @@ import { CHAT_CONFIG } from "./chat";
 import { GUILD_CONFIG } from "./guild";
 import { REFERRAL_CONFIG } from "./referral";
 import { MINIGAME_CONFIG } from "./minigame";
+import { HANOI_EXPLORER_TITLE } from "./hanoi-discovery";
+export { CITY_NAVIGATION_POIS, HANOI_DISCOVERIES, HANOI_DISCOVERY_GROUPS, HANOI_EXPLORER_STOPS, HANOI_EXPLORER_TITLE } from "./hanoi-discovery";
 import { SIDE_TITLES } from "./side-quests";
 import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
 
@@ -672,6 +674,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
       { code: "phu_nong", name: "Phú Nông" },
       { code: "ky_thu_pho", name: "Kỳ Thủ Phố" },
       ...SIDE_TITLES,
+      HANOI_EXPLORER_TITLE,
       OPENING_TITLE,
     ],
     collectionMilestones: [

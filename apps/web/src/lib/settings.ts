@@ -1,6 +1,6 @@
 "use client";
 
-import { CAMERA_FOV, FPS_LIMITS, clampCameraFov, type FpsLimit, type QualityPreference, type WalkView } from "@avoria/game-client/bridge";
+import { CAMERA_FOV, COLOR_PRESETS, FPS_LIMITS, type ColorPreset, clampCameraFov, type FpsLimit, type QualityPreference, type WalkView } from "@avoria/game-client/bridge";
 import { useSyncExternalStore } from "react";
 import { RADIO_CHANNELS } from "@avoria/game-config";
 
@@ -8,6 +8,7 @@ import { RADIO_CHANNELS } from "@avoria/game-config";
 export interface PlayerSettings {
   radioChannel: string | null;
   quality: QualityPreference;
+  colorPreset: ColorPreset;
   limitFps: FpsLimit;
   camSpeed: number;
   fovDeg: number;
@@ -91,6 +92,7 @@ let sessionSettings: PlayerSettings | undefined;
 export const DEFAULT_SETTINGS: PlayerSettings = {
   radioChannel: null,
   quality: "auto",
+  colorPreset: "default",
   limitFps: 0,
   camSpeed: 1,
   fovDeg: CAMERA_FOV.default,
@@ -129,6 +131,7 @@ export function loadSettings(): PlayerSettings {
     const quality = (["Thấp", "Trung", "Cao", "auto"] as const).find((preset) => preset === stored?.quality) ?? DEFAULT_SETTINGS.quality;
     return {
       ...DEFAULT_SETTINGS, ...stored, quality, limitFps,
+      colorPreset: COLOR_PRESETS.find((preset) => preset === stored?.colorPreset) ?? DEFAULT_SETTINGS.colorPreset,
       radioChannel: RADIO_CHANNELS.find((channel) => channel.id === stored?.radioChannel)?.id ?? null,
       fovDeg: clampCameraFov(stored?.fovDeg),
       walkView: stored?.walkView === "close" ? "close" : "standard",

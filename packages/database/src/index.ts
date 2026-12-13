@@ -2,6 +2,7 @@ import { PrismaClient, type Prisma } from "@prisma/client";
 
 // Re-export Prisma Client and all generated types/enums
 export * from "@prisma/client";
+export { recordHanoiDiscovery } from "./hanoi-discovery";
 
 let globalPrisma: PrismaClient | undefined;
 

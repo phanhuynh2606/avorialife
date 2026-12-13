@@ -1,7 +1,7 @@
 "use client";
 
 import { getDefaultAudioVolumes, setAudioVolume, type AudioBus } from "@avoria/game-client/audio";
-import { CAMERA_FOV, FPS_LIMITS, type QualityPreference } from "@avoria/game-client/bridge";
+import { CAMERA_FOV, COLOR_PRESETS, FPS_LIMITS, type QualityPreference } from "@avoria/game-client/bridge";
 import Link from "next/link";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
@@ -55,6 +55,7 @@ interface GameSettingsProps {
   prefs: PlayerSettings;
   setPref: (patch: Partial<PlayerSettings>) => void;
   renderer: string;
+  colorGrading: boolean;
   fps: number;
   tutorialFinished: boolean;
   /** Thông tin người chơi hiện ở tab Tài khoản (ID để bạn bè tìm). */
@@ -71,6 +72,7 @@ export function GameSettings({
   prefs,
   setPref,
   renderer,
+  colorGrading,
   fps,
   tutorialFinished,
   player,
@@ -106,6 +108,7 @@ export function GameSettings({
     if (settingsTab === "play") {
       setPref({
         quality: DEFAULT_SETTINGS.quality,
+        colorPreset: DEFAULT_SETTINGS.colorPreset,
         limitFps: DEFAULT_SETTINGS.limitFps,
         batterySaver: DEFAULT_SETTINGS.batterySaver,
         showFps: DEFAULT_SETTINGS.showFps,
@@ -195,6 +198,25 @@ export function GameSettings({
                   labels={{ auto: "Tự động", Thấp: "Thấp", Trung: "Trung", Cao: "Cao" }}
                   onChange={(q) => setPref({ quality: q })}
                 />
+              </SettingRow>
+              <SettingRow
+                label="Bộ lọc ảnh"
+                desc={colorGrading
+                  ? "Đổi màu cảnh, giữ nguyên màu giao diện."
+                  : "Bật hiệu ứng môi trường, tắt tiết kiệm pin và chọn đồ họa Trung trở lên (Cao trên màn hình cảm ứng)."}
+              >
+                {colorGrading && (
+                  <div className={styles.colorPreset}>
+                    <img src={`/images/color-${prefs.colorPreset}.webp`} width={240} height={80} alt="" />
+                    <Segmented
+                      label="Bộ lọc ảnh"
+                      value={prefs.colorPreset}
+                      options={COLOR_PRESETS}
+                      labels={{ default: "Mặc định", sunny: "Nắng Hà Nội", film: "Phim xưa" }}
+                      onChange={(colorPreset) => setPref({ colorPreset })}
+                    />
+                  </div>
+                )}
               </SettingRow>
               <SettingRow
                 label="Giới hạn khung hình (FPS)"
