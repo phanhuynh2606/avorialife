@@ -7,11 +7,29 @@ const TURN_SETTLED = 0.12;
 // người chơi khác quá lâu mà chưa tới trước ghế thì bỏ lệnh ngồi
 const APPROACH_SECONDS = 5;
 // đi mãi không tới trước ghế (vướng gì đó) thì thôi không ngồi
-export const BENCH_WALK_SECONDS = 8;
+const BENCH_WALK_SECONDS = 8;
 
 export interface BenchMove {
   stage: "walk" | "turn" | "down" | "up";
   seconds: number;
+}
+
+/** Chỉ đếm thời gian bị kẹt. Đi từ sân ra ghế ngoài ngõ có thể mất hơn 8 giây. */
+export function approachBench(
+  move: BenchMove,
+  dt: number,
+  following: boolean,
+  progressed: boolean,
+  distance: number,
+) {
+  if (!following) {
+    if (distance >= 0.15) return false;
+    move.stage = "turn";
+    move.seconds = 0;
+    return true;
+  }
+  move.seconds = progressed ? 0 : move.seconds + dt;
+  return move.seconds <= BENCH_WALK_SECONDS;
 }
 
 /** Tiến một khung sau khi đã tới trước ghế (bước đi "walk" do code di chuyển đảm nhiệm). */

@@ -92,11 +92,15 @@ export function moveCityVehicle(
   // đang kẹt sẵn trong đó thì vẫn cho đi ra
   const stuck = (p: VehiclePose) =>
     vehicleHitsStreetTree(p, code) || vehicleHitsProp(p, code) || vehicleHitsDynamic(p, code);
-  if (stuck(motion.pose) && !stuck(from))
+  const sweep = sweepVehicle(
+    from,
+    motion.pose,
+    HANOI_VEHICLE_FOOTPRINTS[code]!,
+    (p) => (stuck(p) ? { tangent: null } : null),
+  );
+  if (sweep.hit && !stuck(from))
     return {
-      pose: sweepVehicle(from, motion.pose, HANOI_VEHICLE_FOOTPRINTS[code]!, (p) =>
-        stuck(p) ? { tangent: null } : null,
-      ).pose,
+      pose: sweep.pose,
       speedScale: 0,
       blockedBy: VEHICLE_BLOCK.OBSTACLE,
     };

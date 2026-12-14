@@ -10,7 +10,7 @@ import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BENCH_CLIP, BICYCLE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
 import { benchFront, hitsBench, nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
-import { BENCH_WALK_SECONDS, stepBench, type BenchMove } from "./bench-transition";
+import { approachBench, stepBench, type BenchMove } from "./bench-transition";
 import { GARDEN_BENCH_SEATS } from "./surroundings";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { VaultHand } from "./avatar/VaultHand";
@@ -22,7 +22,7 @@ import { RIDE_PHASE, type CharacterLook } from "@avoria/contracts";
 import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
 import { CONTEXT_ACTION, type GameBridge } from "./bridge";
 import { useContextInteraction } from "./hooks/use-context-interaction";
-import { LOBBY_BENCH_BASE, LOBBY_BENCHES, PARK_BENCH_HEIGHT, YARD_BENCHES } from "./interior/constants";
+import { LOBBY_BENCH_BASE, PARK_BENCH_HEIGHT } from "./interior/constants";
 import { PetCompanion, PetHold, type PetReaction } from "./PetCompanion";
 import { useFrame, useThree } from "@react-three/fiber";
 import CameraControlsImpl from "camera-controls";
@@ -37,6 +37,8 @@ import {
   interiorWalkable,
   isDrivingInterior,
   DRIVING_GROUND,
+  LOBBY_BENCHES,
+  YARD_BENCHES,
   INTERIORS,
   drivingGroundWalkable,
   findInteriorVault,
@@ -765,14 +767,26 @@ export function PlayerController({
     if (walk.current && !onRoute(walk.current)) finishWalk(arrived.current);
     const toBench = benchMove.current;
     if (toBench?.stage === "walk") {
-      toBench.seconds += dt;
-      // đích vừa được gỡ vì chạm đích mà đang đứng ngay trước ghế: quay lưng vào ghế; đích bị lệnh khác thay thì thôi
-      if (target.current !== toBench.front && walkRoute.current.at(-1) !== toBench.front) {
-        if (Math.hypot(pos.x - toBench.front.x, pos.z - toBench.front.z) < 0.15) {
-          toBench.stage = "turn";
-          if (ok(toBench.front.x, toBench.front.z)) pos.copy(toBench.front);
-        } else benchMove.current = null;
-      } else if (toBench.seconds > BENCH_WALK_SECONDS) benchMove.current = null;
+      const { front } = toBench;
+      const following =
+        target.current === front ||
+        (!!target.current && walkRoute.current.at(-1) === front);
+      const progressed = Math.hypot(pos.x - px, pos.z - pz) >= step * 0.2;
+      if (
+        !approachBench(
+          toBench,
+          dt,
+          following,
+          progressed,
+          Math.hypot(pos.x - front.x, pos.z - front.z),
+        )
+      ) {
+        benchMove.current = null;
+        if (following) {
+          target.current = null;
+          walkRoute.current = [];
+        }
+      } else if (!following && ok(front.x, front.z)) pos.copy(front);
     } else if (toBench) {
       if (rideTransition) {
         benchMove.current = null;

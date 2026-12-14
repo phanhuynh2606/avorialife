@@ -1,4 +1,5 @@
 import type { Point, Rect } from "./world";
+import { PLAYER_COLLISION_RADIUS } from "./player-vault";
 
 export const DRIVING_GROUND = {
   code: "bai_sat_hach",
@@ -356,6 +357,60 @@ export const DRIVING_A1_ISLANDS = [
 
 export const DRIVING_LOBBY_EXIT = { x: 162, y: 114, r: 1.7 };
 export const DRIVING_CHECK_IN = { x: 159, y: 129, r: 2.4 };
+export const DRIVING_COUNTER = { x: 156.5, y: 127.6, w: 4.59, h: 1.06 };
+export const LOBBY_BENCHES = [-1, 1].map((side) => ({
+  x: 162 + side * 4.3,
+  z: 114.7,
+  yaw: 0,
+}));
+
+function yardBench({
+  gate,
+}: typeof DRIVING_PRECINCTS.A1 | typeof DRIVING_PRECINCTS.B) {
+  return { x: gate.x + 9, z: gate.y - 4.7, yaw: 0 };
+}
+
+export const YARD_BENCHES = {
+  A1: [yardBench(DRIVING_PRECINCTS.A1)],
+  B: [yardBench(DRIVING_PRECINCTS.B)],
+} as const;
+
+// park-bench.glb quay về +Z. Chừa mép trước cho điểm đứng cách tâm ghế 0,5 m.
+export function waitingBenchSolid({ x, z }: { x: number; z: number }): Rect {
+  return {
+    x: x - 0.905,
+    y: z - 0.405,
+    w: 1.81,
+    h: 0.81 - PLAYER_COLLISION_RADIUS,
+  };
+}
+
+export function theoryDesks(theory: Point) {
+  return [-1, 1].flatMap((side) =>
+    [-1, 1].map((row) => ({
+      x: theory.x + side * 3.35,
+      z: theory.y + row * 1.48,
+    })),
+  );
+}
+
+export const DRIVING_LOBBY_FURNITURE: Rect[] = [
+  {
+    x: DRIVING_COUNTER.x - DRIVING_COUNTER.w / 2,
+    y: DRIVING_COUNTER.y - DRIVING_COUNTER.h / 2,
+    w: DRIVING_COUNTER.w,
+    h: DRIVING_COUNTER.h,
+  },
+  ...LOBBY_BENCHES.map(waitingBenchSolid),
+  ...Object.values(DRIVING_STATIONS).flatMap(({ theory }) => [
+    // Tâm ghế chính là đích tương tác để ngồi thi.
+    { x: theory.x - 0.76, y: theory.y - 1.95, w: 1.52, h: 0.8 },
+    ...theoryDesks(theory).flatMap(({ x, z }) => [
+      { x: x - 0.82, y: z - 0.75, w: 1.64, h: 0.8 },
+      { x: x - 0.235, y: z + 0.235, w: 0.47, h: 0.49 },
+    ]),
+  ]),
+];
 export const DRIVING_YARDS = {
   A1: {
     code: "bai_sat_hach_a1",

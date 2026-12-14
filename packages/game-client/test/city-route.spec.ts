@@ -1,7 +1,19 @@
-import { FUEL_STATIONS, HANOI_MAP, HANOI_OFFSET, courtPoint, toHanoiWorld } from "@avoria/game-config";
+import {
+  FISHING_CONFIG,
+  FUEL_STATIONS,
+  HANOI_EAST_FISHING_ACCESS,
+  HANOI_FISHING_ACCESS,
+  HANOI_MAP,
+  HANOI_OFFSET,
+  SERVICE_BUILDINGS,
+  SPAWN_POINT,
+  courtPoint,
+  serviceBuildingFrame,
+  toHanoiWorld,
+} from "@avoria/game-config";
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three/webgpu";
-import { hanoiBenchTreeObstacles } from "../src/hanoi/city-detail-plan";
+import { buildCityDetailPlan } from "../src/hanoi/city-detail-plan";
 import { planHanoiProps, streetPropBoxes } from "../src/hanoi/HanoiPropsLayer";
 import { hitsBench } from "../src/hanoi/hanoi-benches";
 import { setPropBoxes } from "../src/hanoi/prop-colliders";
@@ -176,8 +188,8 @@ describe("cityRoute", () => {
   const ARRIVE = 0.1;
   /** Dựng phố như trong game rồi chạy `run`; gỡ đồ vỉa hè ra khỏi va chạm khi xong. */
   const inStreet = (run: () => void) => {
-    const sidewalk = planSidewalkLife();
-    planHanoiProps({ trees: hanoiBenchTreeObstacles(), sidewalk });
+    const { sidewalk, benchObstacles } = buildCityDetailPlan();
+    planHanoiProps({ trees: benchObstacles, sidewalk });
     setPropBoxes(streetPropBoxes(sidewalk, true));
     try {
       run();
@@ -205,6 +217,58 @@ describe("cityRoute", () => {
       const route = cityRoute(from, to, pedestrian)!;
       expect(route!.at(-1)!.distanceTo(to)).toBeLessThan(1e-6);
       expectSolid(route!, pedestrian, "Hàng Trống");
+    });
+  });
+
+  it("leaves an exit between the cafe and the street vendor in the Old Quarter", () => {
+    inStreet(() => {
+      const from = new Vector3(155.143789, 0, 310.645442);
+      expect(pedestrian(from.x, from.z)).toBe(true);
+      for (const to of [
+        new Vector3(154.98123, 0, 314.890813),
+        new Vector3(159.933943, 0, 311.340542),
+      ]) {
+        const route = cityRoute(from, to, pedestrian)!;
+        expect(route.at(-1)!.distanceTo(to)).toBeLessThan(ARRIVE);
+        expectSolid([from, ...route], pedestrian, "Old Quarter");
+      }
+    });
+  });
+
+  it("reaches both fishing decks and every seat while keeping posts and water blocked", () => {
+    inStreet(() => {
+      for (const code of [FISHING_CONFIG.poi, FISHING_CONFIG.eastPoi]) {
+        const hut = SERVICE_BUILDINGS.find((b) => b.code === code)!;
+        const { at } = serviceBuildingFrame(hut);
+        const east = code === FISHING_CONFIG.eastPoi;
+        const access = east ? HANOI_EAST_FISHING_ACCESS : HANOI_FISHING_ACCESS;
+        const start = toHanoiWorld(at(0, -2.1));
+        const from = new Vector3(start.x, 0, start.y);
+        for (const local of [...access.stations, east ? HANOI_EAST_FISHING_ACCESS.entry : HANOI_FISHING_ACCESS.keeper]) {
+          const p = toHanoiWorld(local);
+          const to = new Vector3(p.x, 0, p.y);
+          expect(pedestrian(p.x, p.y), code).toBe(true);
+          const route = cityRoute(from, to, pedestrian)!;
+          expect(route.at(-1)!.distanceTo(to), code).toBeLessThan(ARRIVE);
+          expectSolid([from, ...route], pedestrian, code);
+        }
+        if (east) {
+          for (const point of [at(1.2, 2.21), at(0, 4.9)]) {
+            const p = toHanoiWorld(point);
+            expect(pedestrian(p.x, p.y)).toBe(false);
+          }
+        }
+      }
+    });
+  });
+
+  it("continues past a blocked rejoin point on the way to the lakeside benches", () => {
+    inStreet(() => {
+      const from = new Vector3(SPAWN_POINT.x, 0, SPAWN_POINT.y);
+      const to = new Vector3(444.420135, 0, 275.661975);
+      const route = cityRoute(from, to, pedestrian)!;
+      expect(route.at(-1)!.distanceTo(to)).toBeLessThan(ARRIVE);
+      expectSolid([from, ...route], pedestrian, "lakeside", 0.05);
     });
   });
 

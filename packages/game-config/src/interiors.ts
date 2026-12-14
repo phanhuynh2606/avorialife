@@ -3,6 +3,7 @@
 import type { MinigameCode } from "./minigame";
 import { DRIVING_GROUND, DRIVING_LICENSE, DRIVING_LOBBY_WALLS, DRIVING_CHECK_IN, DRIVING_PRECINCTS, DRIVING_YARDS, DRIVING_LEGACY, drivingBIslandBlocks, DRIVING_FORMER_B, DRIVING_FORMER_B_ISLANDS, drivingCoursePrecinct, drivingFences, LICENSE_CENTER_POI } from "./driving-exam";
 import { HANOI_VEHICLE_FOOTPRINTS } from "./hanoi-vehicle-collision";
+import { DRIVING_LOBBY_FURNITURE, waitingBenchSolid, YARD_BENCHES } from "./driving-ground-layout";
 import { HANG_HANH, HANG_HANH_NAME, HANG_HANH_SIZE, hangHanhPoint, hangHanhSolids } from "./hang-hanh";
 import { findVault, PLAYER_COLLISION_RADIUS, type VaultObstacle } from "./player-vault";
 import type { PetSpecies } from "./pets";
@@ -354,7 +355,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
     bounds: DRIVING_PRECINCTS.reception,
     counter: DRIVING_CHECK_IN,
     zones: [],
-    solids: [...DRIVING_LOBBY_WALLS, ...drivingFences(DRIVING_PRECINCTS.reception)],
+    solids: [...DRIVING_LOBBY_WALLS, ...DRIVING_LOBBY_FURNITURE, ...drivingFences(DRIVING_PRECINCTS.reception)],
   },
   [DRIVING_LEGACY.code]: {
     ...DRIVING_GROUND,
@@ -375,7 +376,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
     poi: LICENSE_CENTER_POI.code,
     counter: DRIVING_FORMER_B.spawn,
     zones: [],
-    solids: [...drivingFences(DRIVING_PRECINCTS.B), ...DRIVING_FORMER_B_ISLANDS],
+    solids: [...drivingFences(DRIVING_PRECINCTS.B), ...DRIVING_FORMER_B_ISLANDS, ...YARD_BENCHES.B.map(waitingBenchSolid)],
   },
   ...Object.fromEntries(Object.values(DRIVING_LICENSE).map((license) => {
     const yard = DRIVING_YARDS[license];
@@ -384,7 +385,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
       ...DRIVING_GROUND, ...yard, yard: license, bounds,
       loadingBg: DRIVING_LOADING_BG,
       poi: LICENSE_CENTER_POI.code, counter: yard.spawn, zones: [],
-      solids: drivingFences(bounds),
+      solids: [...drivingFences(bounds), ...YARD_BENCHES[license].map(waitingBenchSolid)],
     };
     return [yard.code, def];
   })),

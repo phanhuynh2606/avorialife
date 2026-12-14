@@ -3,7 +3,9 @@ import {
   HANOI_OFFSET,
   HANOI_WALK,
   PLAYER_HEIGHT,
+  sweepHanoiVehicle,
   toHanoiWorld,
+  vehicleSpeed,
 } from "@avoria/game-config";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -15,9 +17,11 @@ import {
 } from "../src/dynamic-colliders";
 import { FARM, houseFootprint } from "../src/farm";
 import { GARDEN_BENCH_SEATS } from "../src/surroundings";
+import { BANYAN, buildSurroundingsGeometry, CITY_GATE } from "../src/farm/surroundings-geometry";
+import { SHOP_POLES } from "../src/shops";
 import { farmPropFeet } from "../src/farm-props";
 import { setBenchSeats } from "../src/hanoi/hanoi-benches";
-import { setPropBoxes } from "../src/hanoi/prop-colliders";
+import { setPropBoxes, vehicleHitsProp } from "../src/hanoi/prop-colliders";
 import { moveCityVehicle, VEHICLE_BLOCK } from "../src/hanoi/vehicle-motion";
 import {
   BARNS,
@@ -40,6 +44,45 @@ afterEach(() => {
 });
 
 describe("dynamic-colliders", () => {
+  it.each(["bicycle", "motorbike", "car"] as const)(
+    "sweeps a %s past a bench even when both endpoints are clear",
+    (code) => {
+      const center = toHanoiWorld({ x: 130, y: 420 });
+      const start = { ...center, y: center.y - 4, yaw: 0 };
+      const end = { ...center, y: center.y + 4, yaw: 0 };
+      expect(
+        moveCityVehicle(start, end, code, false).blockedBy,
+      ).toBeUndefined();
+      setBenchSeats([{ x: center.x, z: center.y, yaw: 0 }]);
+      const hit = moveCityVehicle(start, end, code, false);
+      expect(hit.blockedBy).toBe(VEHICLE_BLOCK.OBSTACLE);
+      expect(hit.pose.y).toBeGreaterThan(start.y);
+      expect(hit.pose.y).toBeLessThan(center.y);
+      expect(vehicleHitsProp(hit.pose, code)).toBe(false);
+      expect(sweepHanoiVehicle(start, hit.pose, code).hit).toBeNull();
+      // Dắt từng bước khi hết nhiên liệu phải dừng cùng mép ghế như khi lái.
+      const step = vehicleSpeed(code, 0) / 60;
+      let pose = start;
+      for (let i = 0; i < Math.ceil(8 / step); i++) {
+        const next = moveCityVehicle(
+          pose,
+          { ...pose, y: pose.y + step },
+          code,
+          false,
+        );
+        pose = next.pose;
+        if (next.blockedBy) break;
+      }
+      expect(pose.y).toBeCloseTo(hit.pose.y, 2);
+      expect(vehicleHitsProp({ ...hit.pose, y: hit.pose.y + 0.01 }, code)).toBe(
+        true,
+      );
+      expect(
+        moveCityVehicle(hit.pose, start, code, false).blockedBy,
+      ).toBeUndefined();
+    },
+  );
+
   it("blocks walkers and vehicles for dynamic circles and rotated boxes", () => {
     setDynamicGroup("city-npcs", [{ kind: "circle", x: OPEN.x, z: OPEN.y, r: 0.32, height: 1.65 }]);
     expect(bodyHitsDynamic(OPEN.x + 0.5, OPEN.y, 0.3)).toBe(true);
@@ -152,6 +195,18 @@ describe("farm obstacles and vaulting", () => {
   const houseLevel = 1;
   const rects = [...houseFootprint(houseLevel), ...farmPropFeet(houseLevel), COOP, ...BARNS];
   const fences = solidFences(houseLevel);
+
+  it("keeps every background tree and shop post out of the playable lane", () => {
+    const { geos, plants } = buildSurroundingsGeometry();
+    for (const [, geometry] of geos) geometry.dispose();
+    const canStand = (x: number, z: number) =>
+      walkable(x, z, rects, fences, false, houseLevel, 6);
+    expect(plants.length).toBeGreaterThan(0);
+    for (const { x, z } of [BANYAN, ...plants])
+      expect(canStand(x, z), `tree at ${x}, ${z}`).toBe(false);
+    for (const [x, z] of SHOP_POLES) expect(canStand(x, z)).toBe(false);
+    expect(canStand(CITY_GATE.x, CITY_GATE.z)).toBe(true);
+  });
 
   it("blocks yard furniture, hay bales, jars, flower beds, bamboo and clothes line while keeping spawn and lanes open", () => {
     // Spawn và lối đi chính vẫn thoáng

@@ -8,6 +8,8 @@ import {
   findCityRoute,
   findCityVault,
   findVault,
+  fromHanoiWorld,
+  isOnHanoiLakeDeck,
   isPathWalkable,
   isWalkable,
   PLAYER_COLLISION_RADIUS,
@@ -318,11 +320,17 @@ export function bodyHitsParkedVehicle(x: number, z: number, parked: ParkedCityVe
   return Math.abs(side) < half + BODY_R && along > -rear - BODY_R && along < front + BODY_R;
 }
 
-const mapWalkableAt = (x: number, z: number) =>
-  isWalkable({ x: x - BODY_R, y: z - BODY_R }) &&
-  isWalkable({ x: x + BODY_R, y: z - BODY_R }) &&
-  isWalkable({ x: x - BODY_R, y: z + BODY_R }) &&
-  isWalkable({ x: x + BODY_R, y: z + BODY_R });
+const mapWalkableAt = (x: number, z: number) => {
+  // Lối lên chòi đã chừa khoảng cách tới lan can trong HANOI_WALK.
+  const point = { x, y: z };
+  if (isOnHanoiLakeDeck(fromHanoiWorld(point))) return isWalkable(point);
+  return (
+    isWalkable({ x: x - BODY_R, y: z - BODY_R }) &&
+    isWalkable({ x: x + BODY_R, y: z - BODY_R }) &&
+    isWalkable({ x: x - BODY_R, y: z + BODY_R }) &&
+    isWalkable({ x: x + BODY_R, y: z + BODY_R })
+  );
+};
 
 // Ngoài phố: thân người (bán kính BODY_R) không chạm vật cản nào của bản đồ, đồ phố client lẫn thực thể động
 export const cityWalkable = (x: number, z: number, excludeDynamic?: ReadonlySet<string>) =>
@@ -609,7 +617,13 @@ export function avoidObstacles(points: THREE.Vector3[], ok: (x: number, z: numbe
           break;
         }
       }
-      const path = detour(k > 0 ? spot(k) : at, join);
+      const start = k > 0 ? spot(k) : at;
+      let path = detour(start, join);
+      // Một điểm gặp lại có thể nằm trong khe kín giữa ghế và tường.
+      if (!path && join !== point) {
+        join = point;
+        path = detour(start, point);
+      }
       if (!path) {
         push(spot(good));
         return out;

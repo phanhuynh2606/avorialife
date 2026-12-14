@@ -73,6 +73,28 @@ import {
 } from "../src";
 import { insideRing } from "../src/hanoi-walk";
 
+it.each(Object.entries(INTERIORS))(
+  "blocks furniture and leaves the entrance open in %s",
+  (code, room) => {
+    for (const { x, y, w, h } of room.solids)
+      expect(interiorWalkable(code, { x: x + w / 2, y: y + h / 2 })).toBe(
+        false,
+      );
+    const { spawn, door } = room;
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.hypot(door.x - spawn.x, door.y - spawn.y) / 0.05),
+    );
+    for (let i = 0; i <= steps; i++)
+      expect(
+        interiorWalkable(code, {
+          x: spawn.x + ((door.x - spawn.x) * i) / steps,
+          y: spawn.y + ((door.y - spawn.y) * i) / steps,
+        }),
+      ).toBe(true);
+  },
+);
+
 it("leaves 1.2 m of walkable clearance between showroom displays and reception", () => {
   const room = Object.values(INTERIORS).find((def) => def.kind === "showroom")!;
   const walk = (x: number, y: number) => interiorWalkable(room.poi, { x, y });

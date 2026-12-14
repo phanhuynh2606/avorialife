@@ -276,6 +276,38 @@ describe("config trung tâm sát hạch", () => {
     expect(interiorWalkable(code, { x: 145, y: 122 })).toBe(false);
   });
 
+  it("chặn quầy, bàn và ghế phụ nhưng vẫn tới được ghế thi hai hạng", () => {
+    const walk = (x: number, y: number) =>
+      interiorWalkable(DRIVING_GROUND.code, { x, y });
+    expect(walk(156.5, 127.6)).toBe(false);
+    for (const { theory } of Object.values(DRIVING_STATIONS)) {
+      expect(walk(theory.x, theory.y - 1.55)).toBe(false);
+      for (const side of [-1, 1]) {
+        for (const row of [-1, 1]) {
+          const x = theory.x + side * 3.35;
+          const y = theory.y + row * 1.48;
+          expect(walk(x, y - 0.35)).toBe(false);
+          expect(walk(x, y + 0.47)).toBe(false);
+        }
+      }
+      for (let i = 0; i <= 70; i++)
+        expect(walk(theory.x, theory.y + i / 10)).toBe(true);
+    }
+  });
+
+  it("chặn ghế chờ nhưng chừa chân để ngồi ở sảnh và các sân", () => {
+    for (const [code, x, y] of [
+      [DRIVING_GROUND.code, 157.7, 114.7],
+      [DRIVING_GROUND.code, 166.3, 114.7],
+      [DRIVING_YARDS.A1.code, 117, 82.3],
+      [DRIVING_YARDS.B.code, 195, 103.3],
+      [DRIVING_FORMER_B.code, 195, 103.3],
+    ] as const) {
+      expect(interiorWalkable(code, { x, y })).toBe(false);
+      expect(interiorWalkable(code, { x, y: y + 0.5 })).toBe(true);
+    }
+  });
+
   it("sân B mới dùng ngã tư ở giữa và giữ collision sân B trước cho lượt cũ", () => {
     expect(
       drivingGroundWalkable({ x: 218, y: 56 }, "car", DRIVING_YARDS.B.code),

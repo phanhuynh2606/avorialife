@@ -10,6 +10,7 @@ import {
   HANOI_MAP,
   HANOI_SURFACE,
   HANOI_WALK,
+  PLAYER_COLLISION_RADIUS,
   SIDEWALK_WIDTH,
   CITY_MAP_POIS,
   HANOI_VEHICLE_FOOTPRINTS,
@@ -41,6 +42,7 @@ import {
 // Dồn vật dụng về một mép để giữ một dải đi bộ liên tục qua mỗi cụm.
 const CURB_GAP = 0.42;
 export const WALK_WIDTH = 1.2;
+export const CAFE_HALF = { tables: 0.36, stools: 0.2 } as const;
 const JUNCTION_GAP = 8;
 const ENTRY_HALF_WIDTH = 0.72;
 const SAMPLE_STEP = 0.2;
@@ -303,7 +305,10 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
     }));
   });
   const reserved = [...entries, ...POI_DOORS];
-  const { poles, lamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
+  const { poles, lamps, tables, stools } = planStreetLife(
+    HANOI_SURFACE.sidewalk,
+    map,
+  );
   const fixtures: Footprint[] = [...poles, ...lamps].map(({ x, z }) => ({
     x,
     y: z,
@@ -312,6 +317,22 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
     length: 0.34,
     depth: 0.34,
   }));
+  // Giữ khe đủ một người giữa bàn ghế và sạp để không bị kẹt sau sạp sát tường.
+  for (const [items, half] of [
+    [tables, CAFE_HALF.tables],
+    [stools, CAFE_HALF.stools],
+  ] as const) {
+    const size = 2 * (half + 2 * PLAYER_COLLISION_RADIUS);
+    for (const { x, z, yaw } of items)
+      fixtures.push({
+        x,
+        y: z,
+        ux: Math.cos(yaw),
+        uy: -Math.sin(yaw),
+        length: size,
+        depth: size,
+      });
+  }
   const occupied: { prop: Footprint; walk: Footprint }[] = [];
   const placements: SidewalkPlacement[] = [];
 

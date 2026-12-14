@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ALLEY_BENCHES, POLYFORK_FRENCH_VILLAS } from "../src/hanoi/city-prop-placements";
 import { hanoiBenchTreeObstacles } from "../src/hanoi/city-detail-plan";
 import { planHanoiProps, streetPropBoxes } from "../src/hanoi/HanoiPropsLayer";
-import { BENCH_HALF_WIDTH, benchFront } from "../src/hanoi/hanoi-benches";
+import { BENCH_HALF_WIDTH, benchFront, hitsBench } from "../src/hanoi/hanoi-benches";
 import {
   bodyHitsProp,
   propOutline,
@@ -158,6 +158,8 @@ describe("planned street props", () => {
     // điểm đứng: sau khi chặn đồ phố vẫn đi được (đã đi được sẵn thì không bị đóng thêm)
     const before = spots.map(({ at }) => cityWalkable(at.x, at.y));
     setPropBoxes(streetPropBoxes(sidewalk, true));
+    for (const { name, at } of spots)
+      expect(hitsBench(at.x, at.y), name).toBe(false);
     const closed = spots.filter((_, i) => before[i] && !cityWalkable(spots[i]!.at.x, spots[i]!.at.y));
     expect(closed.map(({ name }) => name)).toEqual([]);
     expect(before.filter((_, i) => spots[i]!.name.startsWith("bench front")).every(Boolean)).toBe(true);
@@ -178,6 +180,8 @@ describe("planned street props", () => {
     for (const [x, z] of ALLEY_BENCHES) {
       const spot = world({ x, y: z });
       expect(cityWalkable(spot.x, spot.z)).toBe(false);
+      for (const code of ["bicycle", "motorbike", "car"] as const)
+        expect(vehicleHitsProp(at(spot.x, spot.z), code)).toBe(true);
       const hit = propsAt(spot.x, spot.z, 0.3)[0];
       expect(hit?.height).toBeLessThan(PLAYER_HEIGHT);
       expect(propOutline(hit!).length).toBe(5);

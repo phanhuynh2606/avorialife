@@ -6,6 +6,10 @@ import { DRIVING_GROUND_ASSETS } from "@avoria/assets-manifest";
 import {
   DRIVING_B_RAMP,
   DRIVING_CHECK_IN,
+  DRIVING_COUNTER,
+  LOBBY_BENCHES,
+  YARD_BENCHES,
+  theoryDesks,
   drivingRampHeight,
   DRIVING_GROUND,
   DRIVING_LOBBY_BUILDING,
@@ -33,7 +37,7 @@ import {
   type DrivingGroundSign,
 } from "./DrivingGroundSigns";
 import { useRoomDoor } from "./shell";
-import { LOBBY_BENCH_BASE, LOBBY_BENCHES, YARD_BENCHES } from "./constants";
+import { LOBBY_BENCH_BASE } from "./constants";
 import { NpcModel } from "../npcs";
 import { useDispose } from "../hooks/use-dispose";
 import { DrivingEnclosure } from "./DrivingEnclosure";
@@ -419,8 +423,9 @@ function buildPerimeter(yard?: "A1" | "B", formerB = false) {
     sign(162, 117.38, "LỐI RA SÂN", 2.35, 3.35);
     sign(157.7, 115.4, "KHU CHỜ", 2, 2.45);
     sign(DRIVING_CHECK_IN.x - 2.5, 127.65, "QUẦY CHECK-IN", 2.35, 2.2);
-    part(156.5, 0.56, 127.6, 4.4, 1.12, 0.83, "#a18551");
-    part(156.5, 1.155, 127.6, 4.59, 0.09, 1.06, "#59665c");
+    const desk = DRIVING_COUNTER;
+    part(desk.x, 0.56, desk.y, 4.4, 1.12, 0.83, "#a18551");
+    part(desk.x, 1.155, desk.y, desk.w, 0.09, desk.h, "#59665c");
     part(155.4, 1.4, 127.53, 0.63, 0.4, 0.08, "#344a4b");
     // Đồ trên quầy: chồng hồ sơ, khay giấy, bảng số thứ tự.
     part(157.3, 1.23, 127.75, 0.32, 0.06, 0.24, "#f1ead8");
@@ -480,22 +485,18 @@ function buildPerimeter(yard?: "A1" | "B", formerB = false) {
         });
       continue;
     }
-    for (const side of [-1, 1]) {
-      for (const row of [-1, 1]) {
-        const x = theory.x + side * 3.35;
-        const z = theory.y + row * 1.48;
-        part(x, 0.77, z - 0.35, 1.64, 0.12, 0.8, "#a87146");
-        for (const leg of [-1, 1])
-          part(x + leg * 0.68, 0.37, z - 0.35, 0.09, 0.74, 0.65, "#435c5c");
-        part(x, 0.4, z + 0.47, 0.47, 0.13, 0.47, "#6d805f");
-        part(x, 0.22, z + 0.47, 0.34, 0.4, 0.34, "#435c5c");
-        part(x, 0.62, z + 0.68, 0.47, 0.51, 0.09, "#6d805f");
-        part(x, 0.9, z - 0.55, 0.08, 0.2, 0.08, "#30484b");
-        part(x, 0.84, z - 0.55, 0.26, 0.04, 0.17, "#30484b");
-        part(x, 1.12, z - 0.55, 0.64, 0.39, 0.07, "#30484b");
-        part(x, 1.13, z - 0.505, 0.55, 0.3, 0.025, "#759aa5");
-        part(x, 0.855, z - 0.23, 0.44, 0.035, 0.15, "#4e625f");
-      }
+    for (const { x, z } of theoryDesks(theory)) {
+      part(x, 0.77, z - 0.35, 1.64, 0.12, 0.8, "#a87146");
+      for (const leg of [-1, 1])
+        part(x + leg * 0.68, 0.37, z - 0.35, 0.09, 0.74, 0.65, "#435c5c");
+      part(x, 0.4, z + 0.47, 0.47, 0.13, 0.47, "#6d805f");
+      part(x, 0.22, z + 0.47, 0.34, 0.4, 0.34, "#435c5c");
+      part(x, 0.62, z + 0.68, 0.47, 0.51, 0.09, "#6d805f");
+      part(x, 0.9, z - 0.55, 0.08, 0.2, 0.08, "#30484b");
+      part(x, 0.84, z - 0.55, 0.26, 0.04, 0.17, "#30484b");
+      part(x, 1.12, z - 0.55, 0.64, 0.39, 0.07, "#30484b");
+      part(x, 1.13, z - 0.505, 0.55, 0.3, 0.025, "#759aa5");
+      part(x, 0.855, z - 0.23, 0.44, 0.035, 0.15, "#4e625f");
     }
     part(theory.x, 0.78, theory.y - 1.55, 1.52, 0.14, 0.8, "#a87146");
     part(theory.x, 0.38, theory.y - 1.55, 1.38, 0.69, 0.55, "#435c5c");

@@ -17,7 +17,13 @@ import { useDispose } from "../hooks/use-dispose";
 import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
 import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
 import { createInstanceSlots, markInstanceSlot } from "../hooks/use-nearby-instances";
-import { PROP_FEET, PROP_HEIGHT, isVignette, type SidewalkPlacement } from "./sidewalk-plan";
+import {
+  CAFE_HALF,
+  PROP_FEET,
+  PROP_HEIGHT,
+  isVignette,
+  type SidewalkPlacement,
+} from "./sidewalk-plan";
 import { CITY_PROP_BOXES } from "./city-prop-placements";
 import { planHanoiBenches, setBenchSeats, type BenchObstacle } from "./hanoi-benches";
 import { setPropBoxes, type PropBox } from "./prop-colliders";
@@ -151,10 +157,20 @@ export function streetPropBoxes(sidewalk: readonly SidewalkPlacement[], vignette
     ...CITY_PROP_BOXES,
     ...getPropLots().streetProps,
     ...tables.map(({ x, z, yaw }): PropBox => ({
-      x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw, halfL: 0.36, halfD: 0.36, height: 0.45,
+      x: x + HANOI_OFFSET.x,
+      z: z + HANOI_OFFSET.y,
+      yaw,
+      halfL: CAFE_HALF.tables,
+      halfD: CAFE_HALF.tables,
+      height: 0.45,
     })),
     ...stools.map(({ x, z, yaw }): PropBox => ({
-      x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw, halfL: 0.2, halfD: 0.2, height: 0.42,
+      x: x + HANOI_OFFSET.x,
+      z: z + HANOI_OFFSET.y,
+      yaw,
+      halfL: CAFE_HALF.stools,
+      halfD: CAFE_HALF.stools,
+      height: 0.42,
     })),
     ...sidewalk
       .filter((p) => vignettes || !isVignette(p.kind))

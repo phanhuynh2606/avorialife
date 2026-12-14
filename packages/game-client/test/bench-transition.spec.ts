@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { SIT_DOWN_SECONDS, STAND_UP_SECONDS } from "../src/npc-animation";
 import {
+  approachBench,
   stepBench,
   stepRemoteBench,
   type BenchMove,
@@ -8,6 +9,20 @@ import {
 } from "../src/bench-transition";
 
 const DT = 1 / 60;
+test("bench: a long walk through the garden gate keeps the sit request until arrival", () => {
+  const move: BenchMove = { stage: "walk", seconds: 0 };
+  for (let i = 0; i < 600; i++)
+    expect(approachBench(move, DT, true, true, 15 - i * 1.5 * DT)).toBe(true);
+  expect(approachBench(move, DT, false, false, 0.05)).toBe(true);
+  expect(move.stage).toBe("turn");
+});
+
+test("bench: stop waiting when blocked or redirected away from the seat", () => {
+  const move: BenchMove = { stage: "walk", seconds: 0 };
+  expect(approachBench(move, DT, false, true, 2)).toBe(false);
+  expect(approachBench(move, 9, true, false, 2)).toBe(false);
+});
+
 const offBy = (yaw: number, face: number) =>
   Math.abs(Math.atan2(Math.sin(yaw - face), Math.cos(yaw - face)));
 // Xoay tới khi quay xong rồi trả về số giây đã tốn

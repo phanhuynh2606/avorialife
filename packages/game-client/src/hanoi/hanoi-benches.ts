@@ -1,10 +1,14 @@
 import {
   bridgeCoordinates,
+  CITY_MAP_POIS,
+  fromHanoiWorld,
   HANOI_MAP,
   HANOI_SURFACE,
   HANOI_WALK,
   hanoiFootHeight,
   hanoiSurfaceAt,
+  PLAYER_COLLISION_RADIUS,
+  poiDoorAreas,
   THE_HUC,
   type HanoiPoint as Point,
 } from "@avoria/game-config";
@@ -95,7 +99,16 @@ export function planHanoiBenches(
     position: [number, number, number];
     rotationY: number;
   }[] = [];
-  const occupied = [...obstacles, { ...DONG_KINH_SQUARE, radius: 5.3 * FOUNTAIN_SCALE }];
+  const occupied = [
+    ...obstacles,
+    { ...DONG_KINH_SQUARE, radius: 5.3 * FOUNTAIN_SCALE },
+    ...CITY_MAP_POIS.flatMap((poi) =>
+      (poiDoorAreas(poi.code) ?? []).map(({ at }) => ({
+        ...fromHanoiWorld(at),
+        radius: PLAYER_COLLISION_RADIUS,
+      })),
+    ),
+  ];
   const place = (x: number, y: number, yaw: number) => {
     const { along, across } = bridgeCoordinates({ x, y });
     if (
