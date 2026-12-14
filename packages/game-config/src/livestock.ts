@@ -163,7 +163,7 @@ export const LIVESTOCK_CONFIG: Record<Species, LivestockConfig> = {
       { tier: 3, capacity: 8, unlockLevel: 20, costXu: 3500 },
     ],
   },
-  // Ao cá Lv 17 (trang 27 mục 3.1, H): nuôi theo mẻ như heo; số theo mô phỏng docs/handoff/livestock-lifecycle-sim.md (PO chốt 05/12/2026)
+  // Ao cá Lv 17 (trang 27 mục 3.1, H): nuôi theo mẻ như heo; số theo mô phỏng docs/handoff/gameplay/livestock-lifecycle-sim.md (PO chốt 05/12/2026)
   FISH: {
     type: "FISH",
     name: "Cá Đồng",

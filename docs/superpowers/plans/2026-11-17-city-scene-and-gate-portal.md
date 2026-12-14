@@ -1,7 +1,7 @@
 # Kế hoạch thiết kế & triển khai: Khung cảnh ngoài phố (Task 53 + 23) & Luồng sáng cổng
 
-> Trạng thái: **Đã chốt theo handoff** ([2026-11-17-city-scene-handoff-antigravity.md](file:///D:/Projects/avorialife/docs/handoff/2026-11-17-city-scene-handoff-antigravity.md)). Đang hoàn thiện từ bản nháp trong working tree.
-> Nguồn: Notion `28.6` (PD-35), `08` (World Spec), `Driver World (Đà Nẵng)`, `Xóm Nông Trại (xom.farm)`, `Avatar (Teamobi)`, Task `53` & `23`, [world.ts](file:///D:/Projects/avorialife/packages/game-config/src/world.ts).
+> Trạng thái: **Đã chốt theo handoff** ([2026-11-17-city-scene-handoff-antigravity.md](../../handoff/archive/2026-11-17-city-scene-handoff-antigravity.md)). Đang hoàn thiện từ bản nháp trong working tree.
+> Nguồn: Notion `28.6` (PD-35), `08` (World Spec), `Driver World (Đà Nẵng)`, `Xóm Nông Trại (xom.farm)`, `Avatar (Teamobi)`, Task `53` & `23`, [world.ts](../../../packages/game-config/src/world.ts).
 > Phạm vi: `packages/game-config`, `packages/game-client`, `apps/web`. **Không sửa luật kinh tế, không làm thanh toán/nghề P3–P4.**
 
 ---

@@ -1,19 +1,19 @@
 ---
 name: avoria-game-ui
-description: Canonical UI/UX design system and rules for Avoria Life in-game HUD, panels, popups, sheets, dialogs, and controls in apps/web. Use whenever creating or modifying any player-facing UI component or CSS in apps/web/src/components/ or apps/web/src/app/globals.css.
+description: Use for player-facing Web UI and CSS changes or review, including the game, phone, mini-games, public pages and guide.
 ---
 
 # Avoria Life — Game UI/UX System
 
-Follow this system strictly whenever creating or modifying any in-game HUD, panel, popup, sheet, modal, or form in `apps/web`. Every AI agent and contributor MUST produce visually consistent UI that matches the game's warm-wood & slate-glass aesthetic.
+Use the existing visual context in `apps/web`. For the separate dashboard, follow [Admin instructions](../../../apps/admin/AGENTS.md).
 
 ## 1. Styling Stack (CRITICAL)
 
-- `apps/web` uses **pure vanilla CSS** (`apps/web/src/app/globals.css` and optional `*.module.css`).
+- `apps/web` uses **pure vanilla CSS** (global and feature stylesheets in `src/app/` plus `*.module.css`).
 - **Tailwind CSS is NOT installed in `apps/web`.** Never write Tailwind utility classes (`space-y-*`, `flex`, `gap-*`, `font-bold`, `w-16`, `rounded-*`, `px-*`, etc.) — they silently do nothing and leave unstyled browser HTML.
 - Reuse existing classes in `apps/web/src/app/globals.css` before adding new CSS rules.
 
-## 2. Three Visual Surfaces (Do NOT Mix or Invent New Themes)
+## 2. Match the host screen
 
 1. **Wood Game Panels & Popups** (`GamePanel`, `Sheet`, `AlertDialog`, HUD dropdown popups like `.hd-weather-popup`):
    - Surface: `#2c2416`, border `2px solid #5a4528`, frame shadow `0 0 0 3px #1a1208, 0 20px 50px rgba(0, 0, 0, 0.55)`.
@@ -25,23 +25,36 @@ Follow this system strictly whenever creating or modifying any in-game HUD, pane
 3. **World-Anchored Farm Popups** (`.gp` PlotPanel/TreePanel, `.bb-menu` BatchBar):
    - Surface: warm parchment `linear-gradient(#fff6e0, #f5e3bd)`, wood border `3–4px solid #9a6434`, ink `#4a2e14`.
 
+4. **Phone** — Keep the phone shell, wallpaper and app-specific controls from `PhonePanel.tsx` and `PhonePanel.module.css`. Preserve the `.ph-inline-body` overrides in `game-select.css`. Check shared panels both inside and outside the phone.
+5. **Mini-games** — Reuse the existing game board, lobby and control styles in `components/minigame/`. Shared dialogs still use their own primitives.
+6. **Public pages and guide** — Follow the existing site layout and typography in `components/public-site/` and `app/huong-dan/`.
+
+Use Vietnamese for all player-facing text. Use project artwork or generated icons instead of emoji or placeholders. Keep new styles scoped to their screen.
+
 **Forbidden:**
+
 - Never place bright white/icy-blue light boxes (`#fff`, `#f5fbfd`, `rgba(255,255,255,0.35)` with light text) inside dark wood panels or over the HUD.
 - Never use browser-native `window.confirm()`, `window.alert()`, or `window.prompt()` — always use `<AlertDialog>` from `apps/web/src/components/ui.tsx`.
 - Never mix `.gp-big` (parchment farm button) inside dark `.gpn` panels — use `.gpn-btn`.
 
-## 3. Mandatory Shared Primitives (`apps/web/src/components/ui.tsx`)
+## 3. Shared primitives
 
-| Need | Use |
-|---|---|
-| Feature window (Shop, Bag, Quests, Friends, Guild, Shipper, Mail, Settings…) | `<GamePanel size="sm" \| "lg" \| "wide">` |
-| Compact POI / contextual sheet (CityPoiSheet, ExpandPlot, ChatReport) | `<Sheet>` |
-| Confirmation dialog | `<AlertDialog>` |
-| Selectable item tile + bottom detail/qty/action bar | `<ItemCard>` + `<DetailBar>` |
-| Choice pills / toggle / range inside settings | `<Segmented>`, `<Switch>`, `<Slider>` |
-| Scene transition / loading | `<LoadingScreen>` (`components/LoadingScreen.tsx`) |
+Reuse exports from `apps/web/src/components/ui.tsx` unless a separate component file is listed.
+
+| Need                                                                         | Use                                                                                      |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Feature window (Shop, Bag, Quests, Friends, Guild, Shipper, Mail, Settings…) | `<GamePanel size="sm" \| "lg" \| "wide">`                                                |
+| Compact POI / contextual sheet (CityPoiSheet, ExpandPlot, ChatReport)        | `<Sheet>`                                                                                |
+| Confirmation dialog                                                          | `<AlertDialog>`                                                                          |
+| Selectable item tile + bottom detail/qty/action bar                          | `<ItemCard>` + `<DetailBar>`                                                             |
+| Choice pills / toggle / range inside settings                                | `<Segmented>`, `<Switch>`, `<Slider>`                                                    |
+| Tabs, panel loading, numeric entry                                           | `<TabBar>`, `<PanelLoading>`, `<NumpadPopover>`                                          |
+| Dropdown in game or phone                                                    | `<GameSelect>` from `components/GameSelect.tsx`                                          |
+| Context action, walking, driving                                             | `MobileContextAction`, `MobileWalkControls`, `MobileDriveControls` in `components/play/` |
+| Scene transition / loading                                                   | `<LoadingScreen>` (`components/LoadingScreen.tsx`)                                       |
 
 ### Standard Reusable Layout Classes (`globals.css`)
+
 - Stack container: `.gpn-qlist`
 - Grouped card section (`h3` + `p` + controls): `.gpn-section`
 - Flexible row card (optional icon/portrait + text + actions): `.gpn-fcard` with `.gpn-finfo` + `.gpn-factions`
@@ -63,7 +76,7 @@ Vietnamese labels with diacritics are significantly longer than English. Popups 
 
 ## 5. Form Controls Inside Panels & Sheets
 
-- Inputs, selects, checkboxes, radios, sliders, progress bars, and fieldsets inside `.gpn` and `.lg-sheet` inherit dark-wood styling from `globals.css`.
+- Inputs, selects, checkboxes, radios, sliders, progress bars, and fieldsets inside `.gpn` and `.lg-sheet` use the existing panel styles. Check `game-dialogs.css` for sheets and `game-select.css` for dropdowns.
 - Do NOT override them with light/white backgrounds (`#fff`, `#fff8e9`) inside dark wood panels.
 - Wrap raw `<ul><li>` lists with `.gpn-list-clean` + `.gpn-notif-card` or `.gpn-fcard`.
 
@@ -72,6 +85,6 @@ Vietnamese labels with diacritics are significantly longer than English. Popups 
 - [ ] Zero Tailwind classes in `apps/web`.
 - [ ] Zero `window.confirm` / `window.alert` / `window.prompt`.
 - [ ] All Vietnamese headings, cards, tabs, buttons, and hints wrap cleanly without truncation.
-- [ ] Colors, borders, buttons, and form controls match the 3 Avoria surfaces above.
+- [ ] Colors, icons, buttons and form controls match the host screen. Verify keyboard navigation, focus and touch interaction.
 - [ ] No layout overflow on both desktop and narrow mobile (`375px`) viewports.
 - [ ] `pnpm --filter @avoria/web typecheck` passes and relevant tests pass.

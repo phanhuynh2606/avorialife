@@ -12,11 +12,11 @@ const shipper = process.argv.includes("--shipper");
 const output = resolve(
   __dirname,
   livestock
-    ? "../../../docs/handoff/livestock-lifecycle-sim.md"
+    ? "../../../docs/handoff/gameplay/livestock-lifecycle-sim.md"
     : earlyGame
-      ? "../../../docs/handoff/early-game/sim.md"
+      ? "../../../docs/handoff/gameplay/early-game/sim.md"
       : shipper
-        ? "../../../docs/handoff/shipper-economy-sim.md"
+        ? "../../../docs/handoff/gameplay/shipper-economy-sim.md"
         : "../REPORT-v3.md",
 );
 writeFileSync(

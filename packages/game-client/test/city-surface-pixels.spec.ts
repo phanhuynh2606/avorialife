@@ -6,7 +6,7 @@ import { buildNhaOngWeatherPixels } from "../src/hanoi/nha-ong-weather";
 
 it("matches the reference paving and weather pixel fixtures without Canvas 2D", () => {
   const reference = JSON.parse(
-    readFileSync("docs/handoff/scene-stall/surface-pixel-hashes.json", "utf8"),
+    readFileSync("docs/handoff/client/scene-stall/surface-pixel-hashes.json", "utf8"),
   ) as { hashes: Record<string, string> };
   const pixels = {
     ...buildDistrictSurfacePixels(),

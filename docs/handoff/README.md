@@ -1,0 +1,46 @@
+# Bàn giao theo tính năng
+
+[Phiên hiện tại](../../REPORT.md) · [Mục lục docs](../README.md) · [Đối chiếu 109 task ngày 14/12](qa/2026-12-14-notion-audit.md)
+
+## Chọn nơi lưu
+
+**Có thể tạo nhóm mới.** Bảng dưới đây liệt kê các nhóm đang có. Nếu bạn đang viết hướng dẫn, thiết kế hoặc nhật ký ngày, xem [nơi lưu theo loại tài liệu](../README.md#chọn-nơi-lưu-theo-mục-đích) trước.
+
+| Nhóm        | Nội dung                                                 |
+| ----------- | -------------------------------------------------------- |
+| `city/`     | Phố, địa điểm, cửa hàng, NPC và chỉ đường                |
+| `client/`   | Hoạt ảnh, âm thanh, đồ họa, giao diện chung và hiệu năng |
+| `gameplay/` | Nghề nghiệp, nông trại, thú cưng và mô phỏng kinh tế     |
+| `mobile/`   | HUD, cảm ứng và điện thoại trong game                    |
+| `qa/`       | Kiểm thử liên tính năng, Admin, phiên đăng nhập và audit |
+| `vehicles/` | Xe người chơi, lên xuống xe và sát hạch                  |
+| `archive/`  | Biên bản cũ cần giữ để đối chiếu                         |
+
+### Khi có tính năng mới
+
+1. **Đã có nhóm phù hợp** — Tạo thư mục con theo tính năng. Ví dụ, hồ sơ thử câu cá nằm ở `gameplay/fishing/README.md`.
+2. **Chưa có nhóm phù hợp** — Tạo nhóm theo mảng công việc cùng tài liệu đầu tiên. Ví dụ, kiểm thử đồng bộ vùng có thể dùng `realtime/zone-sync/README.md`, còn kiểm tra phân quyền quản trị có thể dùng `admin/rbac/README.md`. Thêm nhóm vào bảng trên, liên kết hồ sơ bên dưới và cập nhật [bản đồ repo](../engineering/STRUCTURE.md).
+3. **Liên quan nhiều nhóm** — Đặt bản gốc ở nhóm chịu trách nhiệm chính và liên kết từ các nhóm liên quan. Dùng `qa/` cho đợt kiểm thử xuyên nhiều tính năng.
+
+Ở cấp đầu của `docs/handoff/`, giữ mục lục và các thư mục nhóm. Lưu ảnh, log đã loại dữ liệu nhạy cảm và tệp đo cạnh tài liệu của tính năng. Các đường dẫn ví dụ chỉ tạo khi cần dùng.
+
+## Giao diện và mobile
+
+- [Phác thảo HUD](mobile/mob-01/README.md) · [Cảm ứng](mobile/mob-02/README.md) · [Nút hành động](mobile/mob-03/README.md)
+- [HUD bốn góc](mobile/mob-04/README.md) · [Ứng dụng](mobile/mob-05/README.md) · [Hiệu năng](mobile/mob-06/README.md)
+- [Điện thoại](mobile/phone-qa-1209/README.md) · [Dropdown](client/select-ui/README.md) · [Chữ trong Crab](gameplay/crab-text/)
+
+## Gameplay
+
+- [Đầu game](gameplay/early-game/rollout.md) · [Vật nuôi](gameplay/livestock-lifecycle-sim.md) · [Thú cưng](gameplay/pet-qa-1209/README.md) · [Đo 48 ô](../engineering/farm-07-benchmark.md)
+- [Shipper](gameplay/shipper-po-1209/README.md) · [Checklist](gameplay/shipper-qa-checklist.md) · [Mô phỏng kinh tế](gameplay/shipper-economy-sim.md) · [Điểm trả khách](gameplay/crab-drop/README.md) · [Mũ](gameplay/shipper-helmet-v2/README.md)
+- [Rà soát các mảng tháng 12](qa/audit-2026-12/) · [Admin](qa/admin-qa-1209/README.md) · [Khôi phục phiên](qa/session-resume-1209/README.md)
+
+## Thành phố, phương tiện và hình ảnh
+
+- [Ô phố](city/2026-11-26-hanoi-block-layout/README.md) · [Camera](city/cam-tree/README.md) · [Chỉ đường](city/lane-arrows/README.md) · [Xe NPC](city/npc-cars/README.md) · [Chuyển cảnh](client/scene-stall/README.md)
+- [Xe điện](vehicles/ev-vehicles-review/REPORT.md) · [Nâng cấp xe](vehicles/vehicles-upgrade-review/REPORT.md) · [Ghế và chuyển động](vehicles/car-transitions-review/vehicle-seats.md) · [Sát hạch](vehicles/driving-ground-glare/README.md)
+- [Chú Bảy](city/chu-bay-shop-review/) · [Showroom](city/showroom-anh-khoa-visual-review/README.md) · [Tiệm may](city/tailor-shop/README.md) · [Cung Giải Trí](city/cung-giai-tri-visual-review/README.md)
+- [Hoạt ảnh nhân vật](client/character-animation-review.md) · [Dáng đi](client/gait-softness/README.md) · [Áo mưa, đèn và biển](client/raincoat-headlight-signs/) · [Âm thanh](client/audio/pixabay-manifest.md)
+
+[Báo cáo tháng 11](archive/) giữ lại lịch sử review, kế hoạch liên quan và các lần bàn giao trước.

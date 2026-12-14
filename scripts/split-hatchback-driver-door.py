@@ -14,7 +14,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 CAR = ROOT / 'apps/web/public/models/vehicles/car_hatchback.glb'
-REVIEW = ROOT / 'docs/handoff/car-transitions-review'
+REVIEW = ROOT / 'docs/handoff/vehicles/car-transitions-review'
 # Pin the original fused model so another build never cuts the generated model twice.
 SOURCE_BLOB = '35d8a7540f6842b3f73da63111671f93f8def91e'
 HINGE = Vector((0.948, -0.836, 0.810))

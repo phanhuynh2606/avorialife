@@ -14,7 +14,7 @@ from mathutils import Quaternion, Vector
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / 'apps/web/public/models'
 CHARACTERS = MODELS / 'characters'
-REVIEW = ROOT / 'docs/handoff/car-transitions-review'
+REVIEW = ROOT / 'docs/handoff/vehicles/car-transitions-review'
 HATCHBACK = MODELS / 'vehicles/car_hatchback.glb'
 PRESETS = ('female_01', 'female_02', 'male_01', 'male_02')
 FPS = 30

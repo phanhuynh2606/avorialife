@@ -18,7 +18,7 @@ Use for initial repository setup or a focused change to the monorepo foundation.
 
 1. Inspect repository state, branch, uncommitted changes, package manager and conventions. Preserve user work.
 2. Read root/scoped agent rules, architecture specification and accepted ADRs. Report Draft/Proposed conflicts before encoding decisions.
-3. Verify compatible stable/LTS versions for Node.js, pnpm, Next.js, NestJS, Phaser, PostgreSQL, Redis, Prisma and test tooling. Record selected versions.
+3. Verify compatible stable/LTS versions for Node.js, pnpm, Next.js, NestJS, Three.js, React Three Fiber, PostgreSQL, Redis, Prisma and test tooling. Record selected versions.
 4. Establish the smallest useful pnpm workspace, strict TypeScript base config, lint/format scripts, environment validation and package scripts.
 5. Scaffold agreed apps: web, api, realtime and worker. Create packages only for real boundaries: contracts, domain, database, game-config, game-client, shared and assets-manifest.
 6. Add local Docker Compose for PostgreSQL (and PostGIS if accepted), Redis and health checks. Commit only safe placeholders in `.env.example`.

@@ -9,7 +9,7 @@ chỉnh sửa, không bắt buộc ghi công. Không phân phối/bán nhạc r�
 [điều khoản đầy đủ](https://pixabay.com/service/terms/).
 
 Tái sử dụng các bản MP3 đã tải và ghi nhận tại
-`docs/handoff/audio/pixabay-manifest.md`, không đổi tên tác giả hoặc nhận là nhạc tự sáng tác.
+`docs/handoff/client/audio/pixabay-manifest.md`, không đổi tên tác giả hoặc nhận là nhạc tự sáng tác.
 Các bản này đã có dung lượng nhỏ, giữ nguyên để tránh nén mất chất lượng thêm.
 
 | Kênh | File | Bài / tác giả / nguồn | Dung lượng |

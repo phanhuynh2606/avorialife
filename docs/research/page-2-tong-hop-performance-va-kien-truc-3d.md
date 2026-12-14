@@ -106,7 +106,7 @@ Mỗi khi thêm landmark GLB, tính năng hoặc lớp cảnh 3D mới vào Avor
 
 ## 6. Tiến Độ Thực Thi 4 Đợt Nâng Cấp (Giao Codex)
 
-Chi tiết kỹ thuật đầy đủ từng đợt nằm ở Phần V của [reverse-engineering-xeomvn-alokhachoi-vs-avoria.md](file:///D:/Projects/avorialife/docs/research/reverse-engineering-xeomvn-alokhachoi-vs-avoria.md):
+Chi tiết kỹ thuật đầy đủ từng đợt nằm ở Phần V của [reverse-engineering-xeomvn-alokhachoi-vs-avoria.md](reverse-engineering-xeomvn-alokhachoi-vs-avoria.md):
 
 - **Đợt 1 (P0 — Diệt LCP 137s, INP 6.5s & ~70% khựng chạy xe):** *Đang giao Codex worker thực thi (`ctx_79cbc091156d`)*.
 - **Đợt 2 (P1 — Tối ưu 40 City GLB từ 475 → <90 KTX2 + SW Cache-First):** Chờ nghiệm thu Đợt 1 → giao Codex.

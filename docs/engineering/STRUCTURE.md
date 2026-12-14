@@ -2,7 +2,7 @@
 
 Tài liệu cho người và AI agent (Claude, Codex, Antigravity…) trước khi viết code. Luật bắt buộc nằm ở [`AGENTS.md`](../../AGENTS.md) (mục 3, 5, 6a); file này là **bản đồ** để biết một thứ nằm ở đâu và có gì sẵn để dùng lại.
 
-> Cập nhật file này trong cùng commit khi thêm/xoá/đổi tên thư mục, package, hoặc helper dùng chung được liệt kê dưới đây.
+> Khi thay đổi cấu trúc, helper, luồng xử lý hoặc đường dẫn, cập nhật mục liên quan trong cùng commit. Đối chiếu các ví dụ với mã nguồn và manifest hiện tại. Báo cáo theo ngày mô tả thời điểm kiểm tra.
 
 ---
 
@@ -12,20 +12,24 @@ Tài liệu cho người và AI agent (Claude, Codex, Antigravity…) trước k
 Trình duyệt ── apps/web (Next.js) ──REST──▶ apps/api (NestJS) ──▶ PostgreSQL (Prisma)
                  │  └ packages/game-client (3D R3F)        │            ▲
                  └──────Socket.IO──────▶ apps/realtime ────┘            │
-apps/admin (Next.js nội bộ) ──REST /admin──▶ apps/api        apps/worker (BullMQ) ┘
+apps/admin (Next.js nội bộ) ──REST /admin/v1──▶ apps/api        apps/worker (BullMQ) ┘
                                    Redis: cache, presence, pub/sub, hàng đợi
 ```
 
-Hướng phụ thuộc giữa package (mũi tên = được import):
+Phụ thuộc nội bộ khai báo trong từng `package.json`. Chỉ dùng API công khai của package.
 
-```
-apps/web ──▶ game-client ──▶ game-config ──▶ (zod)
-   │  └────▶ contracts ◀── apps/api, apps/realtime, apps/admin
-   └────▶ game-config        apps/api, apps/realtime ──▶ domain ──▶ game-config, shared
-                             apps/api, apps/realtime, apps/worker ──▶ database
+```text
+apps/web                    → contracts, domain, game-client, game-config
+apps/admin                  → contracts, game-config
+apps/api                    → contracts, database, domain, game-config, shared
+apps/realtime               → contracts, database, domain, game-config, shared
+apps/worker                 → contracts, database, domain, game-config, shared
+packages/game-client        → assets-manifest, contracts, game-config
+packages/domain             → contracts, game-config, shared
+packages/database           → contracts, game-config
 ```
 
-- `apps/web`, `apps/admin` **không** import `database`, `domain` server, hay code trong `apps/api`.
+- Web chỉ dùng helper domain thuần phù hợp với trình duyệt, ví dụ luật cờ và lịch mini-game. Web và Admin không truy cập database, repository hay mã máy chủ trong API.
 - `domain` không biết NestJS/Prisma/Socket.IO/React.
 - Server là nguồn sự thật: client chỉ gửi *ý định* (intent), server kiểm và tính kết quả.
 
@@ -41,7 +45,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
   - Server dùng index `(plate_prefix, plate_number)` để tìm sê-ri mới nhất trong nhóm, nên các tiền tố phải được cấp theo thứ tự tăng dần. Khi hai lượt chọn cùng một biển, unique index quyết định lượt thắng. Lượt còn lại thử lại trong transaction mới.
   - Test `apps/api/test/vehicle-plates.db.spec.ts` cần PostgreSQL Local riêng tên `plates_review` với bảng xe trống. Đặt `DATABASE_URL` trỏ tới DB này, chạy `pnpm --filter @avoria/database exec prisma migrate deploy` rồi đặt `RUN_DB_TESTS=1` và chạy `pnpm --filter @avoria/api exec vitest run test/vehicle-plates.db.spec.ts`. Fixture tạo gần 100.000 xe để thử ô cuối và chuyển sê-ri. Test đối chiếu số độc quyền dùng bảng tạm sao chép index từ schema thật.
   - Triển khai `20261213090000_vehicle_plates` trước API, realtime và web. Sao lưu trước khi chạy, chọn lúc ít ghi vì tạo hai unique index trên `player_vehicles` sẽ khóa ghi trong lúc quét bảng. Thời gian phụ thuộc số xe. Không seed hay backfill. Khi cần khôi phục, lùi ứng dụng và giữ nguyên ba cột nullable cùng các index để bảo toàn biển đã cấp.
-- 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội, `inParkArea` kiểm tra vùng mini-game ngoài trời theo hai đa giác OSM)…
+- Các tệp cấu hình chính gồm `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội, `inParkArea` kiểm tra vùng mini-game ngoài trời theo hai đa giác OSM)…
 - `hanoi-landmark-layout.ts` chứa vị trí, collider các công trình biểu tượng và hình học sàn, bậc, lan can Nhà Bát Giác dùng chung cho bản đồ đi bộ và renderer.
 - `distance-format.ts` cung cấp `formatDistance` cho bản đồ, Crab, bảng xe và Cẩm Nang. Hàm nhận mét và đổi sang kilômét khi số mét làm tròn đạt 1.000 m.
 - `cityPoiShortcut` trong `hanoi-world.ts` quyết định POI nhận phím E và nhãn phím trên HUD.
@@ -103,18 +107,23 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Migration `20261201120000_weather_seasons` thêm `farm_plots.weather_version` nullable và seed danh mục hạt/nông sản. Với DB đang chạy, migration sao chép cấu hình `crops` sang bản Published mới, giữ giá trị đã tùy chỉnh và giữ bản cũ cho cây đã gieo. Áp dụng migration trước API mới. Khi rollback API, giữ cột/dữ liệu và cấu hình lịch sử để triển khai lại bằng bản đã sửa. Khóa cache Redis `config:published:crops` của bản trước hết hạn sau tối đa 5 phút.
 - Migration `20261201140000_marriage_coop_farm` thêm cột điểm trên `friendships`, hai lý do ledger và bảng hôn nhân. Apply migration trước khi khởi động API/realtime mới. Nếu cần rollback binary, giữ nguyên schema và các bản ghi để bản sửa tiếp theo có thể tiếp tục hoàn phí, phát thưởng và trả vật phẩm.
 - Migration `20261201160000_guild_coop_farming` thêm bảng HTX và một cột cooldown nullable trên `players`. Không cần backfill. Triển khai migration trước API/realtime. Khi quay lại binary cũ, giữ nguyên các bảng và giá trị enum để bảo toàn sổ cái, thư thưởng và dữ liệu HTX, rồi sửa bằng migration tiến nếu cần.
-- Migration `20261205140000_livestock_lifecycle` thêm số lứa đã hoàn thành và biên nhận làm thịt. Migration giữ version livestock của cá đang nuôi để nhận sản phẩm cũ và publish config mới cho lứa sau. Trình tự triển khai và phục hồi ghi trong [handoff vòng đời vật nuôi](../handoff/livestock-lifecycle-sim.md).
+- Migration `20261205140000_livestock_lifecycle` thêm số lứa đã hoàn thành và biên nhận làm thịt. Migration giữ version livestock của cá đang nuôi để nhận sản phẩm cũ và publish config mới cho lứa sau. Trình tự triển khai và phục hồi ghi trong [handoff vòng đời vật nuôi](../handoff/gameplay/livestock-lifecycle-sim.md).
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
 
-### `packages/game-client` — cảnh 3D (Three.js r186 + R3F, WebGPU/TSL)
+### `packages/assets-manifest` — đường dẫn tài sản
+
+- [Danh mục mô hình](../../packages/assets-manifest/src/index.ts) ánh xạ mã tài sản sang URL trong `apps/web/public/`. Tra cứu ở đây trước khi thêm đường dẫn vào client.
+
+### `packages/game-client` — Three.js + React Three Fiber, WebGPU/TSL và WebGL2 dự phòng
+
 - `hanoi/ambient-vehicles.ts` gộp GLB xe nền, người lái và vùng đèn vào một instanced draw mỗi mẫu; `hooks/use-ambient-vehicle-models.ts` tải nền ngoài Suspense, giữ xe khối khi tải lỗi/chưa xong. `scripts/build-npc-vehicles.mjs` tạo bản meshopt dành riêng cho NPC (ô tô tâm đáy, ebike dưới 3.000 tam giác), đường dẫn nằm trong `AMBIENT_VEHICLE_MODELS` của assets manifest.
 - Khi đổi rig hoặc clip đứng, chạy `scripts/bake-idle-feet.py` trong Blender để dựng lại `models/characters/idle-feet.glb`. `PresetAvatar` dùng hai track cổ chân theo từng mẫu trước khi căn độ cao đế giày.
 - `PetCompanion.tsx` dùng `PET_MODELS` trong assets manifest cho Mèo Mướp, Corgi và Thỏ Trắng. `scripts/optimize-pets.py` xuất các GLB tải trong game vào `apps/web/public/models/animals/` từ nguồn Meshy, với texture WebP 1024 px, mesh Draco và clip chuyển động riêng từng rig.
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu); `gltf-ktx2.ts` (`initKtx2Loader`, `attachKtx2`): khởi tạo `KTX2Loader` với `/basis/` cho GLB nén Basis/KTX2.
 - Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
-- `PetCompanion.tsx` nội suy thú cách chủ khoảng 1 m ngoài phố, dùng cùng mesh cho người chơi chính, avatar ở gần và cảnh vườn. Coordinator chuẩn bị bốn GLB thay mesh sau tại `apps/web/public/models/pets/shiba.glb`, `tabby_cat.glb`, `corgi.glb` và `white_rabbit.glb`.
+- [PetCompanion.tsx](../../packages/game-client/src/PetCompanion.tsx) dùng mẫu `DOG` từ `FARM_ANIMAL_MODELS` cho Shiba. Mèo, Corgi và thỏ dùng `PET_MODELS`. Các GLB nằm trong `apps/web/public/models/animals/`.
 - `LocalRide.tsx` đặt khách Crab lên yên sau, dùng chung với `RemotePlayers.tsx`. Realtime lấy trạng thái khách từ đơn, gửi cờ `shipperPassenger` theo vùng lân cận khi trạng thái đổi và kèm snapshot cho người mới vào vùng.
 - `PetHold` gửi ý định vuốt ve từ cảnh 3D. `PetResponse` phát hoạt ảnh và âm thanh sau khi API xác nhận. `PetBowls` trong `kennel.tsx` dùng chung cho cũi chó canh và các thú ở vườn. Trạng thái phụ kiện đi theo snapshot thú, còn hiệu ứng giao lưu và làm trò dùng sự kiện `pet:reaction` trong vùng nhìn.
 - `player.tsx` điều khiển người chơi. `player-camera.ts` lấy vị trí và hướng nhìn từ neo kính trước trên thân ô tô. Tọa độ neo từng mẫu nằm trong `vehicles.tsx`. `player-walk.ts` xử lý va chạm và tìm đường A*. `rider-rig.tsx` đặt tay lên tay lái.
@@ -129,7 +138,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Khi tái hiện xe tụt tốc ở `/play`, ghi DevTools Performance và tìm `avoria:vehicle:server` (lý do, sequence, độ lệch, tốc độ trước/sau) và `avoria:vehicle:client` (bó vỉa hoặc vật cản, vị trí va chạm, tốc độ trước/sau). Console có thể đọc bản ghi gần nhất mỗi nguồn bằng `performance.getEntriesByType("mark").filter(e => e.name.startsWith("avoria:vehicle:"))`.
 - `vehicles.tsx` dùng GLB cho mọi mã xe. Xe tạm ẩn trong lúc tải model. `VehicleLights.tsx` dùng vị trí đèn đo trên từng GLB và vệt sáng cộng màu dài 13 m. Presence gửi hướng xe đã xác thực để client suy ra chuyển động lùi.
 - `raincoat.tsx` gắn khớp áo mưa vào xương Mixamo đang chạy của preset. `scripts/build-raincoats.py` dựng hai dáng đi bộ và đi xe vào cùng một GLB trong `public/models/outfits/`.
-- `hooks/use-bicycle-transition.ts` điều khiển lên/xuống xe đạp với hai clip trong `apps/web/public/models/characters/bicycle-transitions.glb`. `hooks/use-foot-animation.ts` ghi hướng đi/chạy, giữ đà nhảy và quỹ đạo vượt rào gốc. `avatar/PresetAvatar.tsx` lấy đoạn cất/đáp từ `jumping`, căn đế giày, bàn tay và nhịp chạy từng preset; `avatar/gait-phase.ts` chọn cùng chân trụ khi đổi dáng. `scripts/build-anim-library.py` gọi `soften-gaits.mjs` cho walk, `bake-run.py` retarget run.fbx và `replace-run.mjs` ghép run/chuyển sang walk mà giữ byte các clip khác; xem [bằng chứng](../handoff/gait-softness/README.md). Clip `vault` gốc không đổi.
+- `hooks/use-bicycle-transition.ts` điều khiển lên/xuống xe đạp với hai clip trong `apps/web/public/models/characters/bicycle-transitions.glb`. `hooks/use-foot-animation.ts` ghi hướng đi/chạy, giữ đà nhảy và quỹ đạo vượt rào gốc. `avatar/PresetAvatar.tsx` lấy đoạn cất/đáp từ `jumping`, căn đế giày, bàn tay và nhịp chạy từng preset; `avatar/gait-phase.ts` chọn cùng chân trụ khi đổi dáng. `scripts/build-anim-library.py` gọi `soften-gaits.mjs` cho walk, `bake-run.py` retarget run.fbx và `replace-run.mjs` ghép run/chuyển sang walk mà giữ byte các clip khác; xem [bằng chứng](../handoff/client/gait-softness/README.md). Clip `vault` gốc không đổi.
 - `avatar/gait-posture.ts` cân hướng nhìn Neck/Head theo bind pose riêng: giữ góc nhìn ngang của idle/walk/run, bù dần khi chuyển dáng, chỉ nâng rig bị cúi thấp; giữ nguyên độ đổ thân/vai và clip cầm dụng cụ.
 - `packages/game-config/src/player-vault.ts` tìm điểm đáp sau một vật cản thấp hơn nhân vật, chừa thêm 0,5 m sau điểm trống đầu tiên và kiểm tra cả khoảng trống thêm. Client và realtime dùng chung kiểm tra va chạm phố qua `hanoi-walk.ts`. `player-walk.ts` áp dụng cùng điều kiện cho rào trong và đồ trang trí đo được chiều cao ở vườn.
 - `avatar/VaultHand.tsx` căn tay trái lên bề mặt chống tay tính từ viền vật cản, đồng bộ với nhịp chống của clip vượt rào.
@@ -146,7 +155,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `prepare-environment.ts` chuẩn bị shader của bộ lọc phản chiếu HDR bằng các lượt compile không vẽ, sau đó chạy đúng bộ lọc PMREM và giữ một môi trường đã lọc cho mỗi renderer.
 - `hooks/use-showroom-ready.ts` chờ từng xe báo nhóm hiển thị đã commit; showroom chỉ cho phép warm-up sau khi toàn bộ xe có mặt. Nhánh WebGL trong nhà chuẩn bị cả mesh ngoài frustum để camera chuyển góc không bỏ sót shader.
 - `apps/web/public/textures/environments/` chứa HDR môi trường showroom (đúng byte của preset lobby), ghi nguồn/CC0 ở `CREDITS.md`; đường dẫn công khai nằm trong assets-manifest, không tải HDR từ GitHub khi người chơi vào phòng.
-- `docs/handoff/scene-stall/measure.mjs` chạy đo chuyển cảnh trên Chrome thật; `benchmark-cdp.mjs` quản lý kết nối CDP và phân tích mẫu CPU, `probe-runtime.mjs` cài observer và chẩn đoán renderer vào trang thử, tách khỏi mã game phát hành.
+- `docs/handoff/client/scene-stall/measure.mjs` chạy đo chuyển cảnh trên Chrome thật; `benchmark-cdp.mjs` quản lý kết nối CDP và phân tích mẫu CPU, `probe-runtime.mjs` cài observer và chẩn đoán renderer vào trang thử, tách khỏi mã game phát hành.
 - `packages/assets-manifest/src/index.ts` liệt kê `NPC_MODEL_CODES`; phòng chỉ tải mô hình NPC đã có trong bản phát hành.
 - `interior/TailorDecor.tsx` dựng nội thất tiệm may: áo trưng bày từ tiết diện cong, khung vòm, đèn thả và đồ nghề; hình được gộp theo vật liệu và giải phóng khi rời phòng.
 - `apps/web/test/city-lab-transitions.spec.tsx` kiểm tra sự kiện vào/ra cửa hàng trong trang lab không có hook benchmark; các sân sát hạch trở về sảnh trước khi ra phố.
@@ -161,7 +170,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `CityWorkMarkers.tsx` gom biển điểm nhận ca theo loại dấu. Biển tên NPC dùng dữ liệu Chuyện riêng để thêm dấu lên sprite hiện có.
 - `WeatherRain.tsx` dùng một instanced mesh cho mưa ngoài trời, tắt ở preset Thấp. `world.tsx` phối tông mùa/thời tiết với ánh sáng theo giờ Việt Nam. `crops.tsx` dựng hình riêng cho bốn giống mùa bằng geometry gộp theo vật liệu.
 
-### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
+### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/v1/...`)
 - `src/modules/farming/repositories/farm-batch.ts` áp dụng use case cho lô ô đất đã khóa. `farm-batch-storage.ts` đọc dữ liệu lô và ghi kho theo nhóm, còn `plot-mutations.ts` dùng chung dữ liệu cập nhật ô giữa thao tác đơn và thao tác theo lô.
 - `src/modules/world/world-weather.controller.ts` trả lịch dự báo công khai. Đọc ô đất tính mưa tại thời điểm truy vấn. Khi thu hoạch, chăm sóc hoặc bón phân, transaction đối chiếu timestamp gốc của phiên cây trước khi ghi kết quả.
 - `src/modules/guild/`: quản lý thành viên, quỹ và nông trại. Dùng `packages/domain/src/guild.ts` cho mốc kỳ UTC+7 và chia Xu; khóa ô và gửi `sendMail` trong cùng transaction. `guild-benefits.ts` phục vụ thu hoạch cá nhân và phí người bán Chợ Trời. `GET /v1/guild/leaderboard` đọc BXH tuần/tháng, lệnh nhận thưởng khóa kỳ đã kết thúc.
@@ -176,13 +185,15 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Migration `20261207140000_shipper_onboarding` thêm cột tiến độ, chuỗi sao và mã nhiệm vụ trên đơn. Hồ sơ cũ bắt đầu ở M1, đơn cũ có mã nhiệm vụ trống. Chạy migration trước khi bật API và realtime mới. Đơn đã nhận vẫn giao được và biên nhận cũ giữ nguyên. Người từng nhận thưởng Chuyến đầu không nhận lại khoản đó khi làm M1. Nếu cần lùi ứng dụng, giữ các cột, danh hiệu và ledger đã ghi. Ưu tiên xử lý hết các đơn nhiệm vụ đang chạy trước khi dùng bản cũ.
 - `src/modules/license/` quản lý lượt thi và cấp bằng trong `/v1/driving-exam`. API xác nhận xe trong vòng xuất phát trước khi bắt đầu tính giờ. Realtime giữ cả chuyển động trước nhịp lấy mẫu đầu và dùng buffer Redis riêng để chấm thực hành từ chuyển động đã xác thực.
 - Luồng giao đơn kiểm tra xe đã sở hữu, chốt trừ hàng và cộng thưởng trong cùng transaction. Profile giữ uy tín nghề để mở VIP. Mỗi chuyến thành công cộng số điểm đó vào `Player.reputation` và giữ biên nhận trong PostgreSQL để replay cả khi cache hết hạn.
-- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, notifications, orders, quest, retention, shop, social, trees.
+- Tra cứu [các module API](../../apps/api/src/modules/) theo tính năng. Khi kiểm tra một endpoint, đối chiếu controller, service và contract. Xem [quy ước đặt mã](#6-quy-ước-đặt-mã-nguồn) khi thêm module.
 - `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
 - `src/modules/ops/`: trạng thái công khai `GET /v1/ops/status`, cache Redis 60 giây và kiểm tra bảo trì tại player Auth. `src/modules/admin/admin-ops.*` và `admin-event-schedules.service.ts` quản lý thay đổi có audit trong cùng transaction.
 - `src/modules/marriage/`: `/v1/marriage`, cầu hôn và đám cưới, tiến độ `couple_daily`, đổ máng cho bạn đời, Rương Tân Hôn và ly hôn. Các thao tác chung khóa hai Player theo thứ tự ID. Hoàn phí và trả vật phẩm ghi thư có dedupe key trong cùng transaction, giữ đính kèm đến khi nhận. API quét lời cầu hôn hết hạn và gửi sự kiện hôn nhân đang chờ theo lô.
 
-### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
+### `apps/realtime` — Socket.IO và tương tác trực tiếp
+
+- [server.ts](../../apps/realtime/src/server.ts) kết nối các tính năng. [Tên sự kiện](../../packages/contracts/src/realtime-session.ts) nằm trong contracts. [Shipper](../../apps/realtime/src/shipper/) xử lý ca giao hàng, chuyến xe và lượt sát hạch. [zone/visits.ts](../../apps/realtime/src/zone/visits.ts) kiểm vị trí để ghi dấu khám phá.
 
 - `zone/resume.ts` giữ vùng và vị trí ngắn hạn cho tab nối lại cùng phiên. Checkpoint PostgreSQL dùng cho lần vào phố mới.
 - `zone/movement.ts` kiểm di chuyển từ client. `zone/area-of-interest.ts` cập nhật vị trí và nhóm quan sát cho cả di chuyển thường lẫn chuyến Crab do server điều khiển.
@@ -206,6 +217,8 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 - `notification.worker.ts` quét mỗi phút, đọc các lô từ `notification-candidates.ts`, ghi log in-app và gửi Web Push. Xem [runbook thông báo](../runbooks/notifications.md).
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
+
+- [Hướng dẫn Web](../../apps/web/AGENTS.md) và [quy tắc UI](../../.agents/skills/avoria-game-ui/SKILL.md) áp dụng cho giao diện người chơi. Dùng CSS thuần và CSS Modules theo màn hình.
 - `hooks/use-progressive-list.ts` tăng dần số hàng render theo khung hình cho danh sách Kho, cửa hàng và HTX trên 100 mục.
 - `components/play/PlayPlotOverlay.tsx` giữ ô đất đang chọn khi người chơi mở cửa hàng vật tư.
 - `lib/play-loading.ts` dùng chung điều kiện che cảnh cho `PlayLoading` và hộp thoại hướng dẫn.
@@ -238,23 +251,23 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `components/minigame/MinigameInvite.tsx` hiển thị danh sách trò trên thẻ người chơi và lời mời đến trên HUD. `apps/realtime/src/minigame/invites.ts` kiểm tra vị trí, chặn và giới hạn lời mời; `create-table.ts` dùng chung luật tạo bàn cho sảnh và lời mời.
 - `use-driving-exam.ts` đồng bộ lượt thi với `DrivingExam.tsx` và gửi course snapshot tới `game-client/src/interior/DrivingCourseMarks.tsx` qua bridge để vẽ vạch, cọc và biển theo từng bài. `DrivingGround.tsx` dựng nền, kiến trúc và cây từ `StreetTrees`. `DrivingGroundIslands.tsx` dựng đảo cỏ và bó vỉa từ kích thước trong game-config. `DrivingGroundBatch.tsx` và `DrivingGroundSigns.tsx` gộp hình lặp và biển chữ. `plaster-walls.tsx` là vữa tường dùng chung (texture vữa cũ, vệt ẩm ở chân) cho `DrivingLobbyWalls.tsx` (tường Nhà điều hành) và `DrivingEnclosure.tsx` (tường bao ngoài rào, kế hoạch ở `driving-enclosure-plan.ts`). Realtime giới hạn mẫu thi trong vùng riêng của người chơi. `/lab/driving-ground` dùng cùng scene để kiểm tra góc máy và draw call.
 - `play/PlayPhone.tsx` ghép nội dung các app vào `PhonePanel`. Crab, Lán Xe và Hợp tác xã dùng thân `GamePanel` ở chế độ nhúng. Bản Đồ có nút Phóng to. Ví dùng `play/PhoneWallet.tsx` và lịch sử của người chơi từ `apps/api/src/modules/wallet/`.
-- `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với Crab và hiển thị chặng ngoài phố.
 
 `MarriagePanel.tsx` nằm trong tab Kết Hôn của `FriendsPanel`. Icon nhẫn và trái tim nằm tại `apps/web/public/icons/marriage/`.
 
 `ReferralPanel.tsx` nằm trong tab Mời bạn của `FriendsPanel`. Auth lưu quan hệ khi đăng ký. `social/referral.service.ts` đọc tiến độ từng mốc và ghi lượt nhận vào `player_referral_claims` cùng giao dịch sổ cái.
 
 ### `apps/admin` — bảng quản trị nội bộ
-`src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.
+
+- Xem [hướng dẫn Admin](../../apps/admin/AGENTS.md). Dùng Tailwind và [bộ component của dashboard](../../apps/admin/src/components/ui/). Các trang trong `src/app/` gọi `/admin/v1/` qua [admin-api.ts](../../apps/admin/src/lib/admin-api.ts). Server kiểm quyền cho từng thao tác.
 - `src/components/config/` chứa các editor domain, `StructuredConfig` (trình xem/sửa trực quan dùng chung cho các domain config và `/game-config`) và `ConfigEditorial` (sửa nháp patch notes, đăng qua Ops Announcement, tải Markdown wiki Published). `src/constants/config-meta.ts` giữ danh mục 27 domain, từ điển nhãn tiếng Việt và formatter hiển thị.
 - `/ops` ghép các tab lịch sự kiện, thông báo, bảo trì, từ cấm và thư hàng loạt từ `src/components/ops/`. Form lịch dùng giờ Việt Nam (UTC+7) và đổi sang ISO UTC để gọi Admin API.
 - `src/app/analytics/` và `src/components/analytics/` hiển thị 5 KPI cho vận hành game.
 
 ### Khác
-- `tools/economy-sim/`: simulator kinh tế P1 (SIM-003/ADR-041), đọc số liệu từ `@avoria/game-config`. Chạy `pnpm economy:sim` để tái tạo `REPORT-v3.md` cho ba archetype và kịch bản xe đạp PD-16. Sau khi build game-config, chạy `pnpm --filter @avoria/economy-sim sim --early-game` để tái tạo `docs/handoff/early-game/sim.md`.
-- `pnpm economy:sim --shipper` tái tạo `docs/handoff/shipper-economy-sim.md`, đối chiếu ca Crab 4/8 giờ với thu nhập trồng trọt cùng cấp.
+- `tools/economy-sim/`: simulator kinh tế P1 (SIM-003/ADR-041), đọc số liệu từ `@avoria/game-config`. Chạy `pnpm economy:sim` để tái tạo `REPORT-v3.md` cho ba archetype và kịch bản xe đạp PD-16. Sau khi build game-config, chạy `pnpm --filter @avoria/economy-sim sim --early-game` để tái tạo `docs/handoff/gameplay/early-game/sim.md`.
+- `pnpm economy:sim --shipper` tái tạo `docs/handoff/gameplay/shipper-economy-sim.md`, đối chiếu ca Crab 4/8 giờ với thu nhập trồng trọt cùng cấp.
 - `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `compress-glb-ktx2.py` nén texture GLB sang KTX2/Basis có mipmap, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).
-- `scripts/build-crab-helmet.py` và `scripts/build-helmet-hair.mjs` dùng chung số đo sọ và vành từ `scripts/shipper-helmet-fit.json`. `scripts/review-crab-helmet.py` render bộ GLB đã xuất cho [bàn giao mũ Crab](../handoff/shipper-helmet-v2/).
+- `scripts/build-crab-helmet.py` và `scripts/build-helmet-hair.mjs` dùng chung số đo sọ và vành từ `scripts/shipper-helmet-fit.json`. `scripts/review-crab-helmet.py` render bộ GLB đã xuất cho [bàn giao mũ Crab](../handoff/gameplay/shipper-helmet-v2/).
 - `scripts/hanoi-frontage.py` sinh nhà và lô Hà Nội. Chế độ nắn ngõ gọi `scripts/hanoi_alleys.py` để giữ lối vào, rút gọn đường và đặt tên ngõ.
 - `packages/game-config/src/hanoi-map.ts` ghép snapshot gốc và bố cục trong `hanoi-planning.ts` thành `HANOI_MAP`. `/play`, `/lab/hanoi`, minimap và realtime dùng cùng nguồn. `hanoi-perimeter.ts` tính đường ven khu, `game-client/src/hanoi/HanoiPerimeter.tsx` dựng tường, cây và nền bốn cạnh.
 - `hanoi-street-life.ts` tính vị trí và kích thước chân cột ngoài phố. `HanoiStreetLife.tsx` dùng dữ liệu đó để dựng cột, còn `createHanoiMapWalk` dùng cùng dữ liệu để kiểm tra va chạm. `hanoi-layout.ts` cấp vị trí cần chừa cho lối vào dịch vụ.
@@ -267,16 +280,17 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `apps/web/public/models/`: file 3D runtime (`characters/`, `city/`, `crops/`, `npcs/`, `vehicles/`); `apps/web/public/basis/`: `basis_transcoder.{js,wasm}` phục vụ giải mã GLB nén KTX2; `apps/web/src/assests/models/`: file gốc để dựng (FBX…), không tải ở runtime.
 - Sau khi dựng lại landmark nhiều vật liệu, chạy `python scripts/optimize-city-glbs.py <file.glb> --output-dir <staging>` với Pillow, NumPy, libktx của Blender và meshoptimizer của workspace. `scripts/city-glb-meshopt.mjs` giữ Meshopt ở đầu ra. Dùng `python scripts/audit-city-glbs.py [<directory>]` và kiểm mặt tiền trên `/lab/city` trước khi thay asset runtime.
 - `scripts/build-npc-exteriors.py` dựng các nhà NPC ngoài phố từ `NPC_EXTERIORS` trong `hanoi-layout.ts`. Chạy `pnpm --filter @avoria/game-config build`, rồi `blender -b --factory-startup --python-exit-code 1 --python scripts/build-npc-exteriors.py -- --output-dir <raw>`. Có thể dùng `--only nha_van_hoa` để dựng riêng Nhà Văn Hóa hoặc `--preview-dir <dir>` để xuất ảnh mặt tiền. `optimize-city-glbs.py` giữ nét chữ bằng UASTC cho atlas màu chứa biển NPC 2048 × 512 px. `serviceBuildingFrame` dùng cùng dữ liệu để đặt GLB, xác định ngưỡng cửa và tạo va chạm.
-- `scripts/build-tiem-xe-chu-bay.py` dựng riêng Cửa Hàng Xe Chú Bảy bằng Blender 5.3, bake AO trong Cycles và gọi script nén KTX2 trước khi thay `npc_tiem_xe_dap.glb`. Ảnh cùng góc nhìn trong lab Hà Nội nằm ở [handoff cửa hàng xe](../handoff/chu-bay-shop-review/).
+- `scripts/build-tiem-xe-chu-bay.py` dựng riêng Cửa Hàng Xe Chú Bảy bằng Blender 5.3, bake AO trong Cycles và gọi script nén KTX2 trước khi thay `npc_tiem_xe_dap.glb`. Ảnh cùng góc nhìn trong lab Hà Nội nằm ở [handoff cửa hàng xe](../handoff/city/chu-bay-shop-review/).
 - `scripts/build-trung-tam-sat-hach.py` dựng `npc_trung_tam_sat_hach.glb` bằng Blender 5.3 với hai material dùng vertex color. `city-glb-meshopt.mjs` nén GLB và giữ nguyên tọa độ đỉnh để chữ nhỏ không bị méo. Dùng `-- --preview-dir <dir> --icons` để render ba góc QA và hai ảnh WebP cho bản đồ. Lô 3254 phố Hai Bà Trưng dùng chung khung đặt nhà, vòm xe và vùng tương tác trong `hanoi-layout.ts` và `hanoi-poi-doors.ts`. `driving-exam.ts` dùng mốc Quảng Trường Bến Sen cũ để đọc tọa độ sa hình đã lưu.
-- `apps/web/public/models/game-hall/`: GLB kiến trúc từng tầng và texture gỗ, nỉ. `GAME_HALL_ASSETS` nối asset với `game-client/src/interior/game-hall.tsx`. [Nguồn và lệnh dựng lại](../handoff/cung-giai-tri-visual-review/README.md).
+- `apps/web/public/models/game-hall/`: GLB kiến trúc từng tầng và texture gỗ, nỉ. `GAME_HALL_ASSETS` nối asset với `game-client/src/interior/game-hall.tsx`. [Nguồn và lệnh dựng lại](../handoff/city/cung-giai-tri-visual-review/README.md).
 - `apps/web/public/icons/pets/` có bốn chân dung WebP cho `VetPanel.tsx`. `apps/api/src/modules/pets/` quản lý quyền sở hữu và thao tác đi dạo, chăm sóc. Route `v1/dog` vẫn đọc và ghi qua bảng `pets`.
 - Chạy `20261207130000_pet_accessories` và `20261207131000_pet_street_care` trước khi khởi động API/realtime có Thú cưng 2.0. Hai migration chỉ thêm cột có mặc định hoặc nhận null và bảng đếm lượt giao lưu. Nếu cần lùi phiên bản ứng dụng, giữ nguyên các cột và bảng để bảo toàn phụ kiện đã mua và lượt đã dùng trong ngày.
 - `apps/web/public/icons/npc/`: chân dung WebP cho hội thoại và bảng NPC. `apps/web/public/images/shop-signs/`: ảnh WebP biển hiệu cửa hàng. Các bảng ảnh thiết kế cho bộ icon nằm trong `design/icon-redesign/`.
-- Mẫu nhà Bà Tư trong `/lab/hanoi` tải từ `apps/web/public/models/city/npc-house-ba-tu.glb`. File Blender và ảnh render nằm trong `design/`.
+- Ki-ốt Trà Đá Bà Tư dùng mã `npc_tra_da_ba_tu`. Tra URL hiện tại trong [assets-manifest](../../packages/assets-manifest/src/index.ts).
 - `.agents/skills/`: quy trình lặp lại (migration, endpoint, realtime, game client, nhân vật…). Đọc skill phù hợp trước khi làm.
   - Asset Blender dùng [export-pipeline](../../.agents/skills/export-pipeline/SKILL.md) để xuất GLB và [qa-review](../../.agents/skills/qa-review/SKILL.md) để kiểm tra hình ảnh từ camera gameplay. Hai skill có bản tương ứng trong `.claude/skills/`.
-- `docs/`: `STATUS.md`, `engineering/` (tài liệu này), `runbooks/` (hướng dẫn deploy/vận hành), `superpowers/plans/` (kế hoạch), `handoff/`, `references/`.
+- [REPORT.md](../../REPORT.md) ở gốc repo liệt kê báo cáo mới nhất trước. Mỗi ngày dùng một tệp [docs/reports/](../reports/)`YYYY-MM-DD.md` theo giờ Việt Nam, mỗi commit thêm một mục. [Mục lục docs](../README.md) hướng dẫn bàn giao giữa hai máy.
+- [handoff/](../handoff/README.md) lưu hồ sơ theo nhóm và tính năng. Danh sách nhóm có thể mở rộng theo [hướng dẫn chọn nơi lưu](../handoff/README.md#chọn-nơi-lưu).
 - `infra/`: `compose/` (`docker-compose.yml` cho local dev, `docker-compose.prod.yml` cho Dokploy/VPS), `docker/` (`backend.Dockerfile` dùng chung `api`, `realtime`, `worker`).
 - Theo dõi lỗi (Sentry, chỉ bật khi có DSN): `apps/{api,realtime,worker}/src/sentry.ts` import đầu tiên ở entry, đọc `SENTRY_DSN` (project `avoria-server`, nhãn `service`); `console.error` tự gửi lên. API thêm `common/filters/sentry-exception.filter.ts` cho lỗi 500. Web: `components/ErrorReporting.tsx` đọc `NEXT_PUBLIC_SENTRY_DSN` (project `avoria-web`). Không gửi body, cookie, header.
 - `.github/workflows/`: `ci.yml` kiểm chất lượng; `deploy-backend.yml` build & push Docker image backend lên GHCR.
@@ -306,7 +320,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Bản đồ 2D ngoài phố | `CityMinimap.tsx` giữ chế độ của bản đồ nhỏ, `CityPoiNav.tsx` quản lý bản đồ lớn và dẫn đường, `CityMap2D.tsx` vẽ bản đồ dùng chung. `CityMapControls.tsx` giữ các nút xem và phóng to bản đồ lớn. Phép tính góc, khung nhìn, ghim bám viền và tìm kiếm nằm trong `city-map-view.ts`. `CITY_MAP_POIS` trong `game-config/src/hanoi-world.ts` bổ sung điểm chỉ đường như Vườn hoa Lý Thái Tổ. |
 | Tuyến chỉ đường Hà Nội | `findCityNavigationRoute` trong `game-config/src/hanoi-world.ts` nối cửa POI và cầu gỗ với `HANOI_ROAD_GRAPH`. `hanoi-road-closures.ts` khai báo vùng đóng theo tọa độ mét của `HANOI_MAP` để cả đồ thị và tuyến dự phòng tránh vùng đó. `CityPoiNav.tsx` gửi cùng tuyến cho minimap, bản đồ lớn và mũi tên 3D qua `setNavRoute`. `game-client/src/hanoi/nav-trail-lanes.ts` dời riêng mũi tên 3D sang làn phải khi lái xe. `apps/web/src/lib/city-navigation.ts` định dạng ETA đi bộ và xe đạp cho HUD và điện thoại. |
 | Điểm trả khách Crab | `cityCurbStop` trong `game-config/src/hanoi-world.ts` chọn điểm sát lề phía lối vào POI hoặc ghim. API Shipper dùng điểm này cho vòng dừng và xác nhận trả khách. Realtime Gọi xe dùng điểm cuối tuyến để xuống xe và gửi tuyến cho client. |
-| Hình học Phố | `build-hanoi-meshes.ts` dựng nền phố và `geometry-cells.ts` chia các lớp chi tiết thành ô 80 m. `hanoi-geometry-data.ts` đóng gói typed array và bounding sphere cho `hanoi-geometry.worker.ts` chuyển sang `use-hanoi-geometry`. Hook gắn mesh dần trong khi màn tải còn mở. Cùng đường dựng chạy đồng bộ khi Worker không khả dụng. |
+| Hình học Phố | `build-hanoi-meshes.ts` dựng nền phố và `geometry-cells.ts` chia các lớp chi tiết thành ô 80 m. `hanoi-geometry-data.ts` đóng gói typed array và bounding sphere cho `scene-geometry.worker.ts` chuyển sang `use-hanoi-geometry`. Hook gắn mesh dần trong khi màn tải còn mở. Cùng đường dựng chạy đồng bộ khi Worker không khả dụng. |
 | Model GLB của Phố | `GameCanvas.tsx` chờ avatar và geometry phố trước khi mở điều khiển. Sau đó `game-client/src/hanoi/HanoiLandmarks.tsx` nạp và biên dịch một GLB mỗi lần. `landmark-lookahead.ts` ưu tiên hành lang theo hướng xe khi tốc độ trên 5 m/s. Apricot dùng một GLB giữ hình học tầng trệt và giảm tam giác ở các tầng trên, dựng bởi `scripts/build-apricot-hotel.py`. `HanoiModels.tsx` gắn các model trang trí độc lập. |
 | Đắc Nguyệt Lâu và Đền Ngọc Sơn | `scripts/build-dac-nguyet-lau.py` dựng GLB của cổng phía đảo Ngọc. `hanoi-layout.ts` cấp vị trí và góc xoay cổng cho `HanoiModels.tsx` và va chạm của vách, trụ, tường cánh. Vòm giữa nối cầu Thê Húc với đảo. Va chạm của đền bám theo kích thước bệ và bậc đá của GLB. |
 | Cổng chào và trang trí đại lộ | `scripts/build-cong-chao.py` dựng `apps/web/public/models/city/cong_chao_ha_noi.glb` với hai primitive (Blender Meshopt, sau đó chạy `scripts/compress-glb-ktx2.py`). `hanoi-layout.ts` dùng chung vị trí cổng cho cảnh và va chạm chân trụ, đồng thời cung cấp phụ đề cho atlas trong `hanoi-welcome-banner.ts`. `street-flags.tsx` gắn cụm cờ lên đèn. `hanoi-roads.ts` giữ một chiều ở hai nhánh dải phân cách. `hanoi-street-layout.ts` bám mép lòng đường để sơn bó vỉa đỏ trắng đến mũi đảo, còn `hanoi-median-shrubs.ts` dựng bụi cây thấp trên bồn đá. |
@@ -318,7 +332,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | NPC dịch vụ ngoài phố | `game-client/src/city.tsx` giữ model và nameplate đã tải trong suốt vòng đời cảnh phố. NPC hiện khi vào trong 60 m và ẩn khi cách từ 72 m. |
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Giám sát job worker | `apps/admin/src/app/monitoring/page.tsx` đọc Admin API `ops/queues`. Allowlist dùng chung với worker nằm trong `packages/contracts/src/ops.ts`. |
-| Chữ cho người chơi (luật mới) | Cập nhật Notion trang 27 — Cẩm Nang (bắt buộc) |
+| Thay đổi cơ chế hoặc thông số gameplay | Áp dụng [quy tắc Notion 27 và ngoại lệ ADR-026](../../AGENTS.md#9-testing-and-definition-of-done). |
 | Thay đổi người chơi thấy được | Thêm 1 dòng vào `apps/web/src/lib/whats-new.ts` trong cùng commit (bắt buộc, xem AGENTS.md §9) |
 
 ## 4. Dùng lại trước khi viết mới
@@ -354,7 +368,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `useFarmKitchen` (`hooks/`) | Lấy trạng thái lò cho nhãn 3D khi về vườn nhà hoặc đóng bảng Bếp |
 | `components/notifications/`, `public/sw.js` | Feed và cài đặt thông báo trong HUD. Service worker hiển thị Web Push và mở `/play`. `StaticAssetsWorker` đăng ký worker ở production. Nâng phiên bản `STATIC_CACHE` khi phát hành asset công khai có URL giữ nguyên. |
 | `components/notifications/NotificationFeedPanel.tsx` | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở bảng bằng nút chuông. |
-| `components/Hud.tsx` → Có gì mới | Hiển thị nhật ký cập nhật từ `lib/settings.ts`. |
+| Có gì mới | [whats-new.ts](../../apps/web/src/lib/whats-new.ts) cung cấp `WHATS_NEW` cho GameSettings và trang chủ. Hud dùng `LATEST_NEWS`. |
 | `components/play/MobileWalkControls.tsx`, `hooks/use-touch-controls.ts` | Nhận thao tác trên canvas và đổi giữa joystick đi bộ với cụm lái theo trạng thái lên xe. |
 | `hooks/use-compact-hud.ts`, `app/hud-responsive.css` | Media query chung cho bố cục HUD mobile, minimap và thời lượng thông báo trong `components/play/PlayToast.tsx`. |
 | `components/PhonePanel.tsx`, `components/play/PlayPhone.tsx`, `components/play/HudChat.tsx` | Màn hình Điện thoại dùng lại các panel HUD trên mobile. Chat khu vực dùng chung giữa HUD desktop và app Chat. |
@@ -383,16 +397,29 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ## 5. Luồng một thao tác (ví dụ thu hoạch)
 
-1. Cảnh 3D phát `openPlot` qua `bridge` → `play/page.tsx` mở `PlotPanel`.
-2. Bấm "Thu hoạch": `walkThen` gửi `walkTo` cho nhân vật đi tới ô; tới nơi (`walkDone`) mới chạy tiếp.
-3. `PlotPanel` gọi `useFarm.patchPlot` (vẽ trước kết quả) rồi `api("v1/farming/harvest", …)`. Đường dẫn khai báo ở `ApiRoutes` trong `packages/contracts`.
-4. `apps/api` module `farming`: `farming.controller.ts` kiểm input → `repositories/prisma-farming.repository.ts` mở transaction, dùng luật trong `@avoria/domain`, cộng đồ, `grantXp`.
-5. Xong → `refreshAll` tải lại vườn/hồ sơ/huy hiệu, cảnh nhận `setFarm`.
+1. Cảnh gửi `openPlot` qua bridge. [play/page.tsx](../../apps/web/src/app/play/page.tsx) chọn ô và truyền callback cho giao diện luống.
+2. [PlotPanel](../../apps/web/src/components/PlotPanel.tsx) gọi `act("harvest", …)`. Nếu có `onWalk`, trang chơi dùng `walkThen` và đợi `walkDone` trước khi gửi.
+3. `onPatch` cập nhật tạm ô đất qua `useFarm.patchPlot`. Luống nhà gửi POST `v1/farming/harvest`. Khi giúp vườn khác, panel dùng `v1/farms/<username>/help`.
+4. Với luống nhà, [module farming](../../apps/api/src/modules/farming/) kiểm tra yêu cầu và áp dụng luật domain. `repositories/prisma-farming.repository.ts` ghi thay đổi trong transaction.
+5. `finally` gọi `onChanged` kể cả khi API báo lỗi. `refreshAll` đồng bộ vườn, hồ sơ, huy hiệu và lượt thăm từ server.
 
-## 6. Quy ước nhanh (chi tiết: AGENTS.md 6a)
+## 6. Quy ước đặt mã nguồn
 
-- Component `PascalCase.tsx`; còn lại `kebab-case.ts`; hook `use-xxx.ts` trong `src/hooks/`.
-- Hằng 1 file dùng: đầu file đó; ≥2 file: `constants.ts` của tính năng; số gameplay: `game-config`.
-- File ≤ 500 dòng nên; > 800 dòng phải tách khi sửa tới.
-- Thay hệ mới thì xoá hệ cũ cùng lúc (code, schema, asset, test, skill cập nhật theo).
-- Comment tiếng Việt 1–2 dòng, nói *tại sao*; đường tắt ghi `// shortcut: <giới hạn>, <khi nào nâng cấp>`.
+| Loại mã | Vị trí |
+| --- | --- |
+| Thông số gameplay | `packages/game-config`, mỗi mảng một tệp |
+| Hằng riêng một tệp | Đầu tệp, tên `SCREAMING_CASE` |
+| Hằng dùng chung trong tính năng hoặc toàn ứng dụng | `<feature>/constants.ts` hoặc `src/constants/<topic>.ts` |
+| Hook tách riêng hoặc export | `src/hooks/use-xxx.ts`, thêm thư mục theo tính năng khi có hơn 5 hook. Không đặt trong `components/` |
+| Hook riêng một component | Cùng tệp, dưới component, không export |
+| Hàm thuần dùng chung | `<feature>/utils.ts` hoặc `src/lib/<topic>.ts` |
+| Kiểu dùng chung | `<feature>/types.ts` |
+| Mã sinh tự động | `*.generated.ts`, ghi tên trình sinh ở đầu tệp và chỉ sửa qua trình sinh |
+
+- Web và Admin đặt route trong `src/app/` để ghép giao diện, component trong `src/components/<feature>/`. Đặt hook, thư viện và hằng dùng chung ở cấp `src/`.
+- API đặt module, controller, service trong `src/modules/<module>/`, thêm `dto/`, `repositories/`, `guards/` khi cần. Dùng `common/` cho phần dùng chung giữa các module.
+- Realtime chia thư mục theo tính năng trong `src/`. Dùng `server.ts` để kết nối các phần.
+- Game client đặt component, hằng và hàm thuần trong `src/<area>/`, hook trong `src/hooks/`. Export API công khai từ `src/index.ts`.
+- Domain dùng `src/<module>/` khi một module có nhiều tệp.
+- Component React dùng `PascalCase.tsx`, tệp TypeScript khác dùng `kebab-case.ts`. Giữ tên route theo Next.js.
+- Comment tiếng Việt 1–2 dòng, giải thích lý do cho quy tắc khó thấy hoặc liên quan bảo mật. Ghi giới hạn bằng `// shortcut: <giới hạn>, <khi nào nâng cấp>`.

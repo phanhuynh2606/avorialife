@@ -1,7 +1,7 @@
 # Kế hoạch triển khai Task 54: Chat zone + bong bóng, emote, báo cáo, mute (CHAT-002, ADR-042)
 
 > Trạng thái: **Đã cập nhật theo Review Handoff R1–R7 (`2026-11-17`).**
-> Nguồn: `AGENTS.md`, Notion Task `54` (`CHAT-002`, `ADR-042`), `28.1` (`PD-17`, `PD-19`, `PD-42`), `28.5` (§1, §3 M17, §4, §5, §7, §9, §11 M22), `18` (`ADR-026`, `ADR-042`, `ADR-043`, `ADR-044`), [2026-11-17-task-54-review-handoff-antigravity.md](../../handoff/2026-11-17-task-54-review-handoff-antigravity.md).
+> Nguồn: `AGENTS.md`, Notion Task `54` (`CHAT-002`, `ADR-042`), `28.1` (`PD-17`, `PD-19`, `PD-42`), `28.5` (§1, §3 M17, §4, §5, §7, §9, §11 M22), `18` (`ADR-026`, `ADR-042`, `ADR-043`, `ADR-044`), [2026-11-17-task-54-review-handoff-antigravity.md](../../handoff/archive/2026-11-17-task-54-review-handoff-antigravity.md).
 > Phạm vi: `packages/game-config`, `packages/contracts`, `packages/domain`, `packages/database`, `apps/api`, `apps/realtime`, `apps/worker`, `apps/admin`, `apps/web`, `packages/game-client`.
 
 ---

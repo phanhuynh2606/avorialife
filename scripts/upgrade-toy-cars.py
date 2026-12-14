@@ -16,7 +16,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 LIVE = ROOT / "apps/web/public/models/vehicles"
-REVIEW = ROOT / "docs/handoff/vehicles-upgrade-review"
+REVIEW = ROOT / "docs/handoff/vehicles/vehicles-upgrade-review"
 BEFORE, AFTER = REVIEW / "before", REVIEW / "after"
 CARS = {"car_hatchback": .31, "jeep": .46, "muscle": .33}
 WHEELS = {"wheel_f_l", "wheel_f_r", "wheel_r_l", "wheel_r_r"}

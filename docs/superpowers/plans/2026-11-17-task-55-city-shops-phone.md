@@ -1,7 +1,7 @@
 # Kế hoạch triển khai Task 55: Cửa hàng ngoài phố + Điện thoại trong game, kiểm khoảng cách (SHOP-002, ADR-033)
 
-> Trạng thái: **Đã chốt theo review** ([2026-11-17-task-55-review-handoff.md](file:///D:/Projects/avorialife/docs/handoff/2026-11-17-task-55-review-handoff.md)). Sẵn sàng triển khai.
-> Nguồn: Notion Task `55`, `28.6` (§3–§4), `28.1`, [shop.service.ts](file:///D:/Projects/avorialife/apps/api/src/modules/shop/shop.service.ts), [world.ts](file:///D:/Projects/avorialife/packages/game-config/src/world.ts).
+> Trạng thái: **Đã chốt theo review** ([2026-11-17-task-55-review-handoff.md](../../handoff/archive/2026-11-17-task-55-review-handoff.md)). Sẵn sàng triển khai.
+> Nguồn: Notion Task `55`, `28.6` (§3–§4), `28.1`, [shop.service.ts](../../../apps/api/src/modules/shop/shop.service.ts), [world.ts](../../../packages/game-config/src/world.ts).
 > Phạm vi: `packages/game-config`, `packages/contracts`, `packages/database`, `apps/api`, `apps/realtime`, `apps/web`, `packages/game-client`.
 
 ---

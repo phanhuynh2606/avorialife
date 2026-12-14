@@ -15,7 +15,7 @@ from mathutils import Quaternion, Vector
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = ROOT / "docs/handoff/ev-vehicles-review"
+MODELS = ROOT / "docs/handoff/vehicles/ev-vehicles-review"
 REVIEW = MODELS / "renders"
 SOLIDCRAFT = Path(r"C:\Program Files\SolidCraft\solidcraft-cli.exe")
 STEER_PIVOT = (0, .97, .361)

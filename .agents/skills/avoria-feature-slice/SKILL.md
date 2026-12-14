@@ -42,7 +42,7 @@ Step 4: Backend Transport (apps/api or apps/realtime)
   └─ Enforce authentication, caller identity extraction, and input validation.
 
 Step 5: Frontend Presentation (apps/web or packages/game-client)
-  └─ Call API/WebSocket from client UI or Phaser scene.
+  └─ Send intent through the Web API or Socket.IO client. Connect the React Three Fiber scene to the UI via the game bridge.
   └─ Render updated state, play animations, and display error toasts on rejection.
 ```
 

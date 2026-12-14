@@ -1,6 +1,6 @@
 # Mô hình mối đe dọa — Avoria Life
 
-Tài liệu dùng cho review bảo mật (Codex/người). Nguyên tắc gốc nằm ở `AGENTS.md` §1–2.
+Tài liệu dùng cho review bảo mật (Codex/người). Nguyên tắc gốc nằm ở [AGENTS.md](../AGENTS.md) và [hướng dẫn review bảo mật](../SECURITY.md).
 
 ## Tài sản cần bảo vệ
 
@@ -16,12 +16,12 @@ Tài liệu dùng cho review bảo mật (Codex/người). Nguyên tắc gốc n
 | Lối vào | Nơi | Ai gọi |
 |---|---|---|
 | REST API | `apps/api` (NestJS) | Trình duyệt người chơi, không tin cậy |
-| Realtime Socket.IO | `apps/realtime` (zone, chat, interior, minigame) | Trình duyệt người chơi, không tin cậy |
-| Admin API | `apps/api/src/modules/admin` | `apps/admin`, chỉ nhân sự nội bộ |
+| Realtime Socket.IO | `apps/realtime` (khu vực, chat, nội thất, mini-game, Shipper, sát hạch và khám phá) | Trình duyệt người chơi, không tin cậy |
+| Admin API | `/admin/v1/` trong `apps/api/src/modules/admin` | `apps/admin`, chỉ nhân sự nội bộ |
 | Worker/BullMQ | `apps/worker` | Job nội bộ, payload phải validate |
 | Cấu hình game | `packages/game-config` + publish Admin | Admin |
 
-Hạ tầng: Dokploy + Traefik (có thể Cloudflare phía trước); push `main` là deploy production.
+Hạ tầng: Dokploy + Traefik (có thể Cloudflare phía trước); xem [điều kiện chạy workflow backend](../.github/workflows/deploy-backend.yml) và kiểm tra cấu hình triển khai trên môi trường đích trước khi push `main`.
 
 ## Mối đe dọa chính
 
