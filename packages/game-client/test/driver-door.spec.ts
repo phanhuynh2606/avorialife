@@ -3,6 +3,33 @@ import { describe, expect, it } from "vitest";
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
 import { driverDoorAngle, driverSeatBlend, vehicleDriverDoor, vehicleModelUrl } from "../src/vehicles";
 import { doorWristClearance } from "../src/rider-rig";
+import { CAR_CLIP, isMountClip } from "../src/avatar/constants";
+
+it("keeps both low-seat clips continuous with the standing and driving poses", () => {
+  const glb = readFileSync(new URL("../../../apps/web/public/models/characters/vehicle-transitions.glb", import.meta.url));
+  const length = glb.readUInt32LE(12);
+  const data = JSON.parse(glb.toString("utf8", 20, 20 + length)) as {
+    animations: { name: string; samplers: { output: number }[] }[];
+    accessors: { bufferView: number; count: number; type: string }[];
+    bufferViews: { byteOffset: number }[];
+  };
+  function hips(name: string) {
+    expect(isMountClip(name)).toBe(true);
+    const clip = data.animations.find(a => a.name === name)!;
+    const positions = data.accessors[clip.samplers[0]!.output]!;
+    expect(positions.type).toBe("VEC3");
+    return new Float32Array(glb.buffer, glb.byteOffset + 28 + length + data.bufferViews[positions.bufferView]!.byteOffset, positions.count * 3);
+  }
+  const base = hips(CAR_CLIP.ENTER);
+  for (const code of ["sport", "supercar", "supercar_ev", "coupe", "muscle", "sedan_ev"]) {
+    const enter = hips(`${CAR_CLIP.ENTER}_${code}`);
+    const exit = hips(`${CAR_CLIP.EXIT}_${code}`);
+    expect(enter.slice(0, 3)).toEqual(base.slice(0, 3));
+    expect(enter.at(-2)!).toBeLessThan(base.at(-2)!);
+    expect(enter.slice(-3)).toEqual(exit.slice(0, 3));
+    expect(exit.slice(-3)).toEqual(base.slice(0, 3));
+  }
+});
 
 describe("cửa lái ô tô theo clip", () => {
   it("đóng lúc đầu/cuối clip, mở hết 57° ở giữa", () => {
@@ -34,6 +61,11 @@ describe("cửa lái ô tô theo clip", () => {
       expect(doors).toHaveLength(1);
       expect(doors[0]?.mesh).toBeTypeOf("number");
       expect(doors[0]?.translation?.[0]).toBeGreaterThan(0);
+      const opposite = nodes.filter(({ name }) => name === "door_passenger");
+      expect(opposite).toHaveLength(1);
+      expect(opposite[0]?.mesh).toBeTypeOf("number");
+      const [x, y, z] = doors[0]!.translation!;
+      expect(opposite[0]?.translation).toEqual([-x, y, z]);
       const wheels = nodes.map(({ name }) => name).filter((name) => name?.startsWith("wheel_")).sort();
       expect(wheels).toEqual(["wheel_f_l", "wheel_f_r", "wheel_r_l", "wheel_r_r"]);
     },

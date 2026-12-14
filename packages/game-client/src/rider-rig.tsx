@@ -118,13 +118,16 @@ export function RiderRig({
     const b = bones.current;
     const frame = rig.parent;
     if (keepDoorWristClear) {
-      const door = frame?.getObjectByName("door_driver");
+      const passengerDoor = frame?.getObjectByName("door_passenger");
+      const opposite = (passengerDoor?.rotation.y ?? 0) > 0;
+      const door = opposite ? passengerDoor : frame?.getObjectByName("door_driver");
+      const side = opposite ? -1 : 1;
       const { RightArm, RightForeArm, RightHand } = b;
       if (door && RightArm && RightForeArm && RightHand) {
         door.worldToLocal(RightHand.getWorldPosition(_wrist));
-        const clearance = doorWristClearance(door.rotation.y, _wrist.x, _wrist.y, _wrist.z);
+        const clearance = doorWristClearance(door.rotation.y, side * _wrist.x, _wrist.y, _wrist.z);
         if (clearance > 0) {
-          _wrist.x -= clearance;
+          _wrist.x -= side * clearance;
           solveTwoBone(RightArm, RightForeArm, RightHand, door.localToWorld(_wrist));
         }
       }

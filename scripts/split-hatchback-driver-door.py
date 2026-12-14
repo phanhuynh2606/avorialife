@@ -117,7 +117,7 @@ def split_at(corners, distance):
     return inside, outside
 
 
-def cut_door(corners, shell, door, material):
+def cut_door(corners, shell, door, material, side=1):
     def edge_distance(a, b, gap):
         dy, dz = b[0] - a[0], b[1] - a[1]
         return lambda p: (dy * (p.z - a[1]) - dz * (p.y - a[0])) / math.hypot(dy, dz) - gap
@@ -125,7 +125,7 @@ def cut_door(corners, shell, door, material):
     pieces = [corners]
     for outline, join, min_x in ((LOWER, 2, 0.755), (UPPER, 0, 0.602)):
         sides = list(zip(outline, outline[1:] + outline[:1]))
-        planes = [lambda p: p.x - min_x] + [edge_distance(a, b, 0) for a, b in sides]
+        planes = [lambda p: side * p.x - min_x] + [edge_distance(a, b, 0) for a, b in sides]
         retained = []
         for patch in pieces:
             if any(all(distance(p) < 0 for p, _, _ in patch) for distance in planes):
@@ -213,22 +213,23 @@ def box(surface, low, high, material, rake=0):
         surface.flat([corners[i] for i in face], material)
 
 
-def cockpit(surface, trim):
+def cockpit(surface, trim, cushion=0, steering=0, reach=0):
     # Blender coordinates. The wheel rim and seat align with the transition's contact points.
-    box(surface, (0.12, 0.06, 0.32), (0.75, 0.60, 0.424), trim)
-    box(surface, (0.12, 0.43, 0.42), (0.54, 0.53, 1.02), trim, rake=0.15)
-    box(surface, (0.27, -0.62, 0.955), (0.39, -0.06, 1.035), trim)
+    top = .424 - cushion
+    box(surface, (0.12, 0.06, max(.06, top - .104)), (0.75, 0.60, top), trim)
+    box(surface, (0.12, 0.43, top - .004), (0.54, 0.53, 1.02 - cushion), trim, rake=0.15)
+    box(surface, (0.27, -0.62, 0.955 - steering), (0.39, -0.06 - reach, 1.035 - steering), trim)
     ring = []
     for i in range(12):
         angle = i * math.tau / 12
-        ring.append([(0.33 + math.cos(angle) * radius, -0.07 + depth - math.sin(angle) * 0.037,
-                      1.00 + math.sin(angle) * radius)
+        ring.append([(0.33 + math.cos(angle) * radius, -0.07 - reach + depth - math.sin(angle) * 0.037,
+                      1.00 - steering + math.sin(angle) * radius)
                      for radius, depth in ((0.137, -0.008), (0.162, -0.008), (0.162, 0.016), (0.137, 0.016))])
     for previous, current in zip(ring, ring[1:] + ring[:1]):
         for i in range(4):
             j = (i + 1) % 4
             surface.flat((previous[i], current[i], current[j], previous[j]), trim)
-    box(surface, (0.19, -0.08, 0.985), (0.47, -0.055, 1.015), trim)
+    box(surface, (0.19, -0.08 - reach, 0.985 - steering), (0.47, -0.055 - reach, 1.015 - steering), trim)
 
 
 def lining(shell, door, directory, trim):
@@ -281,7 +282,7 @@ def gltf(path):
     return json.loads(data[20:20 + length]), data[28 + length:]
 
 
-def merge_glb(source, split, target):
+def merge_glb(source, split, target, panels=()):
     # Keep existing node transforms, wheels, materials and textures byte-for-byte.
     original, original_data = gltf(source)
     revised, revised_data = gltf(split)
@@ -317,15 +318,31 @@ def merge_glb(source, split, target):
         primitive['indices'] = accessor(primitive['indices'])
 
     new_nodes = {node['name']: node for node in revised['nodes']}
-    new_body = revised['meshes'][new_nodes['Body']['mesh']]
-    new_door = revised['meshes'][new_nodes['door_driver']['mesh']]
-    new_door['name'] = 'SM_driver_door'
+    door_name = 'door_passenger' if panels else 'door_driver'
+    new_door = revised['meshes'][new_nodes[door_name]['mesh']]
+    new_door['name'] = 'SM_' + door_name
     def by_material(primitive):
-        return revised['materials'][primitive['material']]['name'].split('.')[0]
+        name = revised['materials'][primitive['material']]['name']
+        return name if name in materials else name.rsplit('.', 1)[0]
 
-    changed = {by_material(p) for p in new_door['primitives']}
-    updates = {by_material(p): p for p in new_body['primitives'] if by_material(p) in changed}
-    for mesh in original['meshes']:
+    updates = {}
+    replacements = {}
+    if panels:
+        for node in original['nodes']:
+            if node['name'] in panels:
+                replacements[node['mesh']] = revised['meshes'][new_nodes[node['name']]['mesh']]
+        assert len(replacements) == len(panels)
+    else:
+        new_body = revised['meshes'][new_nodes['Body']['mesh']]
+        changed = {by_material(p) for p in new_door['primitives']}
+        updates = {by_material(p): p for p in new_body['primitives'] if by_material(p) in changed}
+    for index, mesh in enumerate(original['meshes']):
+        if index in replacements:
+            mesh['primitives'] = replacements[index]['primitives']
+            for primitive in mesh['primitives']:
+                primitive['material'] = materials[by_material(primitive)]
+                remap(primitive, revised['accessors'], revised['bufferViews'], revised_data)
+            continue
         for primitive in mesh['primitives']:
             material = original['materials'][primitive['material']]['name']
             if mesh['name'] == 'SM_Body' and material in updates:
@@ -339,7 +356,7 @@ def merge_glb(source, split, target):
     for image in original['images']:
         image['bufferView'] = view(image['bufferView'], original_views, original_data)
     original['scenes'][original['scene']]['nodes'].append(len(original['nodes']))
-    original['nodes'].append(dict(new_nodes['door_driver'], mesh=len(original['meshes'])))
+    original['nodes'].append(dict(new_nodes[door_name], mesh=len(original['meshes'])))
     original['meshes'].append(new_door)
     original['buffers'] = [{'byteLength': len(payload)}]
     encoded = json.dumps(original, separators=(',', ':')).encode('utf-8')

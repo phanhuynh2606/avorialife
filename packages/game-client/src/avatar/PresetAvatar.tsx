@@ -5,7 +5,7 @@ import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { dot, mix, texture, uniform, vec3 } from "three/tsl";
-import { CHARACTERS_CONFIG, FOOTSTEP_PHASES, PLAYER_HEIGHT, WORLD_CONFIG, presetModelUrl } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, FOOTSTEP_PHASES, PLAYER_HEIGHT, WORLD_CONFIG, presetModelUrl, type VehicleCode } from "@avoria/game-config";
 import { useClipPlayback } from "../hooks/use-clip-playback";
 import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
@@ -70,9 +70,10 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
 const ANIMATIONS_URL = "/models/characters/anims.glb?v=jog-20261210-2";
 const IDLE_FEET_URL = "/models/characters/idle-feet.glb?v=posture-20261211";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
-const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb";
+const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb?v=low-seats";
 const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb(?:\?.*)?$/, "_mask.png");
 interface Play {
+  transitionVehicle?: VehicleCode;
   benchHeight?: number;
   clip?: string;
   nonce?: number;
@@ -118,6 +119,7 @@ function MaskedPreset({
 
 function Preset({
   preset,
+  transitionVehicle,
   benchHeight,
   clip = "idle",
   nonce,
@@ -283,7 +285,9 @@ function Preset({
   const { actions, mixer } = useAnimations(clips, model);
   // Gaits are matched to controller speeds; the old city-only 0.9 slowdown adds foot sliding.
   const playbackRate = clip === "walk" || clip === "run" || clip === FOOT_CLIP.SLOW ? 1 : timeScale;
-  useClipPlayback(model, actions, mixer, clip, nonce, onFinished, playbackRate, progress, onFootstep);
+  const fitted = transitionVehicle && `${clip}_${transitionVehicle}`;
+  const playbackClip = fitted && carAnimations.some(a => a.name === fitted) ? fitted : clip;
+  useClipPlayback(model, actions, mixer, playbackClip, nonce, onFinished, playbackRate, progress, onFootstep);
   useLayoutEffect(() => {
     model.traverse((object) => {
       const mesh = object as THREE.SkinnedMesh;

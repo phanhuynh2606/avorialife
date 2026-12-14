@@ -15,7 +15,7 @@ import { GARDEN_BENCH_SEATS } from "./surroundings";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { VaultHand } from "./avatar/VaultHand";
 import { usePlayerPos } from "./hooks/use-player-pos";
-import { useBicycleTransition } from "./hooks/use-bicycle-transition";
+import { bicycleClipShift, useBicycleTransition } from "./hooks/use-bicycle-transition";
 import { useRideRequest } from "./hooks/use-ride-request";
 import { useFootAnimation, VAULT_PLAYBACK_RATE } from "./hooks/use-foot-animation";
 import { RIDE_PHASE, type CharacterLook } from "@avoria/contracts";
@@ -264,9 +264,7 @@ export function PlayerController({
   seatRef.current = seat;
   const standAt = useRef<THREE.Vector3 | null>(null);
   const ride = useRideRequest(bridge, city, vehicle, autoRide);
-  const { riding, setRiding } = ride;
-  const ridingRef = useRef(false);
-  ridingRef.current = riding;
+  const { riding, ridingRef, setRiding } = ride;
   const cityRef = useRef(city);
   cityRef.current = city;
   // mã mẫu xe (giá/tốc độ/hình) và loại xe (chỗ ngồi, tay lái, cảm giác lái)
@@ -563,12 +561,13 @@ export function PlayerController({
     if (mount?.instant) setRiding(true);
     else if (mount) bicycle.toggle(ridingRef.current, true);
     const { transition, brakeKeys, started, blocked } = bicycle.advance(pos, oldYaw, ridingRef.current, rideV.current);
-    if (blocked) bridge?.emit({ type: "notice", message: "Hai bên xe bị chắn, hãy đỗ chỗ thoáng hơn" });
+    if (started && transition?.mount) yaw.current = transition.bike.yaw;
+    if (blocked) notifyBlockedExit();
     if (started && transition) bridge?.emit({ type: "vehicleTransition", transition: { vehicle: transition.vehicle, mount: transition.mount, side: transition.side, pose: { x: transition.bike.x, y: transition.bike.z, yaw: vehicleYawDelta(0, transition.bike.yaw) } } });
     if (started) setOneShot(null);
     doorTime.current = started ? 0 : doorTime.current + dt;
     const exitSide = transition?.side ?? 1;
-    doorAngle.current = transition && carDoor && exitSide === 1 ? driverDoorAngle(transition.mount, doorTime.current, carDoor) : 0;
+    doorAngle.current = transition && carDoor ? exitSide * driverDoorAngle(transition.mount, doorTime.current, carDoor) : 0;
     if (avatarGroup.current) {
       // Clip gốc bước về bên trái; đối xứng khi lối xuống nằm bên phải.
       avatarGroup.current.scale.x = exitSide;
@@ -580,6 +579,8 @@ export function PlayerController({
           CAR_CLIP_Y + seatY * blend,
           THREE.MathUtils.lerp(carDoor.stand[1] - CAR_CLIP_STAND[1], seatZ, blend),
         );
+      } else if (transition) {
+        avatarGroup.current.position.set(exitSide * bicycleClipShift(activeCode, transition.mount, doorTime.current), 0, 0);
       } else {
         const seat = ridingRef.current ? riderSeat : null;
         avatarGroup.current.position.set(seat?.x ?? 0, seat?.y ?? 0, seat?.z ?? 0);
@@ -613,7 +614,6 @@ export function PlayerController({
     else if (mountedCode.current !== activeCode) {
       const pose = { x: pos.x, y: pos.z, yaw: oldYaw };
       if (sweepHanoiVehicle(pose, pose, activeCode).hit) {
-        ridingRef.current = false;
         setRiding(false);
       } else {
         mountedCode.current = activeCode;
@@ -866,9 +866,14 @@ export function PlayerController({
     hideBody.current = firstPersonRef.current && closedCar && viewBlend.current < DRIVER_VIEW_READY;
   });
 
+  function notifyBlockedExit() {
+    bridge?.emit({ type: "notice", message: "Đỗ xe chỗ thoáng hơn" });
+  }
+
   const finishAvatarClip = () => {
-    if (rideTransition) bicycle.finish(pos);
-    else if (foot.clip) {
+    if (rideTransition) {
+      if (bicycle.finish(pos) === "blocked") notifyBlockedExit();
+    } else if (foot.clip) {
       const { vault } = foot.action ?? {};
       const clear = (x: number, z: number) => {
         if (city || !vault) return ok(x, z);
@@ -936,6 +941,7 @@ export function PlayerController({
               preset={character?.preset}
               colors={character?.colors ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors}
               clip={act}
+              transitionVehicle={rideTransition?.vehicle}
               nonce={oneShot?.n}
               timeScale={act === FOOT_CLIP.VAULT ? VAULT_PLAYBACK_RATE : city && moving && !riding && !rideTransition ? 0.9 : 1}
               progress={foot.action ? foot.progress : undefined}

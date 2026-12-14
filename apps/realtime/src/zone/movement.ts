@@ -304,6 +304,7 @@ export function registerMovement(
   );
 
   let nextTransitionAt = 0;
+  let nextVehicleCheckAt = 0;
   let transitionPending = false;
   socket.on(RealtimeEvents.VEHICLE_TRANSITION, (data: unknown) => {
     const receivedAt = Date.now();
@@ -316,9 +317,18 @@ export function registerMovement(
     const parsed = VehicleTransitionIntentSchema.safeParse(data);
     if (!parsed.success) return;
     transitionPending = true;
-    void enqueue(() => {
+    void enqueue(async () => {
       const d = socket.data;
       const { vehicle, mount, pose } = parsed.data;
+      // Đổi xe qua API có thể tới trước bản tin Redis. Chỉ phát clip sau khi đối chiếu xe đang chọn.
+      if (mount && !d.riding && vehicle !== d.vehicle) {
+        if (!d.pos || d.interior || deps.blocked() || receivedAt < nextVehicleCheckAt ||
+            Math.hypot(pose.x - d.pos.x, pose.y - d.pos.y) > VEHICLE_TRANSITION_RANGE_M) return;
+        nextVehicleCheckAt = receivedAt + VEHICLE_TRANSITION_INTERVAL_MS;
+        const lifecycle = d.lifecycle;
+        await loadVehicle(socket, false);
+        if (!isCurrent(socket, lifecycle)) return;
+      }
       const now = Date.now();
       if (
         !d.zoneId ||

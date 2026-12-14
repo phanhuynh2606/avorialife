@@ -1,6 +1,8 @@
 """Run in Blender with -- <source-dir> <output-dir> [model ...].
 
 Use the fused models from apps/web/public/models/vehicles at revision a4503832.
+For the second pass use -- <driver-dir> <output-dir> --finish [model ...]
+with the driver-door GLBs from a4f8d200, including car_hatchback.
 """
 import math
 from pathlib import Path
@@ -46,18 +48,51 @@ def partition(corners, planes):
     return corners, outside
 
 
-def split_car(source, output):
+# Shared by the seat geometry and the IK targets in build-car-transitions.py.
+# (hip drop, cushion drop, floor drop, steering wheel drop, ankle advance, forward pitch)
+SEATS = {
+    "sedan_ev": (.13, .13, .015, .12, .055, 7),
+    "muscle": (.22, .21, .055, .20, .085, 16),
+    "coupe": (.26, .24, .075, .23, .125, 18),
+    "supercar_ev": (.27, .25, .065, .24, .125, 18),
+    "sport": (.34, .31, .11, .31, .107, 51),
+    "supercar": (.33, .30, .10, .30, .107, 48),
+}
+
+# Height interval occupied by the old decorative floor or dashboard inside the new footwell.
+INTERIOR = {
+    "sport": (.07, .96),
+    "supercar": (.065, .45),
+    "supercar_ev": (.075, .32),
+    "muscle": (.13, .40),
+    "coupe": (.105, .40),
+    "fullsize-suv": (.55, 1.22),
+}
+
+
+def split_car(source, output, finish=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(source))
     scene = bpy.context.scene
-    names, outline, (sill_x, roof_x, hinge_x) = DOORS[source.stem]
-    if scene.objects.get("door_driver"):
-        raise ValueError("Supply the original fused GLB")
+    hatchback = source.stem == "car_hatchback"
+    driver = scene.objects.get("door_driver")
+    if bool(driver) != finish or scene.objects.get("door_passenger"):
+        raise ValueError("Wrong input pass or door already split")
+    sign = -1 if finish else 1
+    if hatchback:
+        assert finish
+        names, outline = ("Body",), [(-y, z) for y, z in pipeline["LOWER"]]
+        hinge_x = pipeline["HINGE"].x
+    else:
+        names, outline, (sill_x, roof_x, hinge_x) = DOORS[source.stem]
     classic = source.stem == "classic"
     body = [scene.objects[name] for name in names]
     bottom, top = min(y for _, y in outline), max(y for _, y in outline)
     front, rear = max(z for z, _ in outline), min(z for z, _ in outline)
     pivot = Vector((hinge_x, -front, bottom + (top - bottom) * .43))
+    if finish:
+        pivot = driver.location.copy()
+        pivot.x *= -1
     contour = [(-z, y) for z, y in outline]
     edges = []
     for (y, z), (end_y, end_z) in zip(contour, contour[1:] + contour[:1]):
@@ -66,7 +101,7 @@ def split_car(source, output):
         edges.append(lambda p, y=y, z=z, dy=dy/length, dz=dz/length:
                      dy * (p.z - z) - dz * (p.y - y))
     def side(p):
-        return p.x - sill_x - (roof_x - sill_x) * (p.z - bottom) / (top - bottom)
+        return sign * p.x - sill_x - (roof_x - sill_x) * (p.z - bottom) / (top - bottom)
 
     trim = bpy.data.materials.new("Cabin trim")
     trim.diffuse_color = (.028, .025, .023, 1)
@@ -89,11 +124,22 @@ def split_car(source, output):
             corners = [(obj_matrix @ mesh.vertices[mesh.loops[i].vertex_index].co,
                         (normal_matrix @ mesh.corner_normals[i].vector).normalized(),
                         tuple(uv.data[i].uv) if uv else (0, 0)) for i in face.loop_indices]
+            if hatchback:
+                pipeline["cut_door"](corners, shell, door, slot, sign)
+                continue
             panel, remainder = partition(corners, planes)
             outward = (normal_matrix @ face.normal).normalized()
             for patch in remainder:
                 # Clear the solid beltline found inside some closed decorative cabin shells.
-                if source.stem in {"jeep", "muscle", "supercar_ev"} and abs(outward.z) > .85:
+                if finish and source.stem in INTERIOR:
+                    low, high = INTERIOR[source.stem]
+                    _, patches = partition(patch, [
+                        lambda p: sill_x - .055 - p.x, lambda p: p.x + sill_x - .055,
+                        lambda p: .76 - .28 * p.z - p.x, lambda p: p.x + .76 - .28 * p.z,
+                        lambda p: p.y + front - .15, lambda p: -rear + .08 - p.y,
+                        lambda p: p.z - low, lambda p: high - p.z,
+                    ])
+                elif not finish and source.stem in {"jeep", "muscle", "supercar_ev"} and abs(outward.z) > .85:
                     _, patches = partition(patch, [
                         lambda p: p.x + sill_x, lambda p: side(p) * -1 + .008,
                         lambda p: p.y + front - .10, lambda p: -rear - .05 - p.y,
@@ -104,9 +150,9 @@ def split_car(source, output):
                 for part in patches:
                     shell.add(part, slot)
             if panel:
-                if classic and outward.x > .25:
+                if classic and sign * outward.x > .25:
                     # Face the cut edge inward to form the door jamb on the body side.
-                    inset = Vector((-.04, 0, 0))
+                    inset = Vector((-.04 * sign, 0, 0))
                     for i, (a, _, _) in enumerate(panel):
                         b = panel[(i + 1) % len(panel)][0]
                         if any(abs(edge(a)) < .0001 and abs(edge(b)) < .0001 for edge in edges):
@@ -120,14 +166,14 @@ def split_car(source, output):
                     # Give the lower panel an inner face and cap the cut perimeter.
                     belt = top if classic else bottom + (top - bottom) * .44
                     inner, _ = partition(panel, [lambda p: belt - p.z])
-                    if inner and outward.x > .25:
-                        inset = Vector((-.052,0,0))
+                    if inner and sign * outward.x > .25:
+                        inset = Vector((-.052 * sign,0,0))
                         door.flat(tuple(p + inset for p, _, _ in reversed(inner)), trim_slot)
                         for i, (a, _, _) in enumerate(inner):
                             b = inner[(i+1) % len(inner)][0]
                             if any(abs(edge(a)-.003)<.0001 and abs(edge(b)-.003)<.0001 for edge in edges) or (abs(a.z-belt)<.0001 and abs(b.z-belt)<.0001):
                                 door.flat((b,a,a+inset,b+inset), trim_slot)
-        if classic:
+        if classic and not finish:
             # Fixed leaves reach forward into the jamb, moving leaves reach into the door.
             for height, door_edge in ((.50, .201), (.63, .161)):
                 y = pivot.y
@@ -136,28 +182,35 @@ def split_car(source, output):
         obj.data = shell.mesh(mesh.name, materials, Vector())
         obj.matrix_world.identity()
     assert len(door.faces) > 12, source
-    door_obj = bpy.data.objects.new("door_driver", door.mesh("SM_driver_door", materials, pivot))
+    name = "door_passenger" if finish else "door_driver"
+    door_obj = bpy.data.objects.new(name, door.mesh("SM_" + name, materials, pivot))
     scene.collection.objects.link(door_obj)
     door_obj.location = pivot
-    if not classic:
+    if not classic and (not finish or source.stem in SEATS):
+        drop, cushion, footwell, steering, advance, _ = SEATS.get(source.stem, (0,) * 6) if finish else (0,) * 6
         offset_z = (front + rear) / 2 - .23
-        floor = max(.19, bottom - .075)
+        floor = max(.19, bottom - .075) - footwell
         seat_rise = (bottom - .28) * .65
         floor_mesh = Surface()
         box(floor_mesh, (-sill_x+.03,-front+.12,floor-.06),
             (sill_x-.025,-rear+.15,floor), trim_slot)
         interior = Surface()
-        cockpit(interior, trim_slot)
+        cockpit(interior, trim_slot, cushion, steering, .245 if drop > .3 else advance)
         shift = Vector((0, -offset_z, seat_rise))
         for corners, slot in interior.corners:
             floor_mesh.add([(point + shift, normal, uv) for point, normal, uv in corners], slot)
-        cabin = bpy.data.objects.new("driver_cabin", floor_mesh.mesh(
-            "SM_driver_cabin", materials, Vector()))
-        scene.collection.objects.link(cabin)
+        cabin_mesh = floor_mesh.mesh("SM_driver_cabin", materials, Vector())
+        if finish:
+            scene.objects["driver_cabin"].data = cabin_mesh
+        else:
+            scene.collection.objects.link(bpy.data.objects.new("driver_cabin", cabin_mesh))
     bpy.ops.export_scene.gltf(filepath=str(output), export_format="GLB",
         export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
         export_draco_position_quantization=16, export_draco_normal_quantization=12,
         export_draco_texcoord_quantization=14)
+    if finish:
+        panels = [*names, "driver_cabin"] if source.stem in SEATS else names
+        pipeline["merge_glb"](source, output, output, panels)
     print(f"{source.stem}: {len(door.faces)} door faces", flush=True)
 
 
@@ -167,6 +220,9 @@ if __name__ == "__main__":
     if source.resolve() == output.resolve():
         raise ValueError("Use a separate output directory to preserve the fused source files")
     output.mkdir(parents=True, exist_ok=True)
+    finish = models[:1] == ["--finish"]
+    if finish:
+        models = models[1:] or [*DOORS, "car_hatchback"]
     for model in models or DOORS:
-        split_car(source / f"{model}.glb", output / f"{model}.glb")
+        split_car(source / f"{model}.glb", output / f"{model}.glb", finish)
 

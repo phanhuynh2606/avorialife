@@ -91,6 +91,7 @@ const fakeChat: ChatStore = {
 let server: http.Server;
 let url: string;
 let rtHandle: ReturnType<typeof createRealtimeServer>;
+let selectedRide = "bicycle";
 const sockets: Socket[] = [];
 const onZoneJoin = vi.fn();
 const marriages = new Map<string, RealtimeMarriage>();
@@ -124,6 +125,7 @@ beforeAll(async () => {
           await delayedBikeLookup.gate;
         }
         if (id === "jeep-by-lake") return { kind: "jeep", fuelM: 8 };
+        if (id === "switch-before-redis") return { kind: selectedRide, fuelM: 100 };
         if (id === "ride-actor" || id === "resume-rider") return { kind: "bicycle", fuelM: 0 };
         return id === "car-at-post" || id === "si1" ? { kind: "car", fuelM: 100 } : null;
       },
@@ -180,6 +182,23 @@ const move = (s: Socket, x: number, y: number, riding?: boolean, vehicleYaw?: nu
   });
 
 describe("Zone Gateway (task 21)", () => {
+  it("relays a newly selected car before the Redis notification reaches the gateway", async () => {
+    selectedRide = "bicycle";
+    const playerId = "switch-before-redis";
+    saved.set(playerId, SPAWN_POINT);
+    saved.set("switch-witness", SPAWN_POINT);
+    const actor = client({ token: token(playerId) });
+    const observer = client({ token: token("switch-witness") });
+    await join(actor);
+    await join(observer);
+    selectedRide = "fullsize_suv";
+    const event = RealtimeEvents.VEHICLE_TRANSITION;
+    const started = once<VehicleTransitionEvent>(observer, event);
+    const pose = { x: SPAWN_POINT.x, y: SPAWN_POINT.y, yaw: 0 };
+    actor.emit(event, { mount: true, vehicle: selectedRide, pose });
+    expect(await started).toMatchObject({ playerId, vehicle: selectedRide, pose });
+  });
+
   it("broadcasts a vehicle transition only from its owner and only to nearby observers", async () => {
     for (const id of ["ride-actor", "ride-observer"])
       saved.set(id, SPAWN_POINT);

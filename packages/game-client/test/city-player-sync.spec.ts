@@ -7,12 +7,33 @@ import {
 } from "../src/hooks/use-city-player-sync";
 import { MOVEMENT_CORRECTION_REASON } from "@avoria/contracts";
 import { createGameBridge } from "../src/bridge";
+import { useRideRequest } from "../src/hooks/use-ride-request";
 
 vi.mock("react", () => ({
+  useCallback: <T>(fn: T) => fn,
+  useState: <T>(initial: T) => [initial, vi.fn()],
   useEffect: () => undefined,
   useMemo: <T>(create: () => T) => create(),
   useRef: <T>(current: T) => ({ current }),
 }));
+
+it("sends the seat and landing with their new riding state before React rerenders", () => {
+  const bridge = createGameBridge();
+  const listener = vi.fn();
+  bridge.onEvent(listener);
+  const ride = useRideRequest(bridge, true, "sport", false);
+  const pos = new Vector3();
+  const sync = useCityPlayerSync(bridge, true, pos, { current: 0 }, { current: 0 }, { current: null }, ride.setRiding);
+  for (const mounted of [true, false]) {
+    pos.set(mounted ? 0 : 1.37, 0, mounted ? 0 : -0.58);
+    ride.setRiding(mounted);
+    sync.sendPosition(0, ride.ridingRef.current);
+  }
+  expect(listener.mock.calls.map(([event]) => event)).toMatchObject([
+    { x: 0, y: 0, riding: true },
+    { x: 1.37, y: -0.58, riding: false },
+  ]);
+});
 
 it("giữ trạng thái xe khi dựng lại bãi thi và vẫn gửi thao tác xuống xe thật", () => {
   const bridge = createGameBridge();

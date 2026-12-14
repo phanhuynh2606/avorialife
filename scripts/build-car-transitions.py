@@ -2,6 +2,7 @@
 
 import json
 import math
+import runpy
 from pathlib import Path
 import struct
 import tempfile
@@ -172,7 +173,8 @@ class Skeleton:
             rotations[end] = before[end].slerp(parent.inverted() @ foot_rotation, weight)
 
 
-def build_tracks(template, library, original, hinge):
+def build_tracks(template, library, original, hinge, seat=(0,) * 6):
+    drop, _, footwell, steering, advance, pitch = seat
     idle = first_pose(library, original, 'idle')
     driving = first_pose(library, original, 'driving')
     node_names = [node['name'] for node in template['nodes']]
@@ -185,19 +187,26 @@ def build_tracks(template, library, original, hinge):
     finish = {n: quat(driving[PREFIX + n, 'rotation']) for n in names}
     hips_idle = Vector(idle[PREFIX + 'Hips', 'translation'])
     start_hips = hips_idle + authored_point((STAND_X, 0.024, STAND_Z))
-    finish_hips = authored_point(SEATED_HIPS)
+    forward = .085 if drop > .3 else 0
+    finish_hips = authored_point(SEATED_HIPS + Vector((0, -drop, forward)))
     leg_chains = [(s + 'UpLeg', s + 'Leg', s + 'Foot') for s in ('Left', 'Right')]
     idle_feet = [skeleton.world(chain[-1], start, start_hips) for chain in leg_chains]
     toe_up = Quaternion((1, 0, 0), math.radians(-18))
     sole_roll = Quaternion((0, 0, 1), math.radians(21))
     seated_feet = ((authored_point((0.455, 0.4185, 0.26)), sole_roll @ toe_up @ idle_feet[0][1]),
                    (authored_point((0.205, 0.413, 0.30)), toe_up @ idle_feet[1][1]))
-    bow_spine(skeleton, finish, finish_hips, -12)
+    feet_shift = Vector((0, -footwell + (.085 if drop > .3 else 0), advance)) / SCALE
+    seated_feet = [(p + feet_shift, r) for p, r in seated_feet]
+    bow_spine(skeleton, finish, finish_hips, pitch - 12)
+    if drop > .3:
+        parent = skeleton.world(skeleton.parents['Head'], finish, finish_hips)[1]
+        finish['Head'] = Quaternion(parent.inverted() @ Vector((1, 0, 0)), math.radians(-24)) @ finish['Head']
     for i, side in enumerate(('Left', 'Right')):
         sign = 1 if i == 0 else -1
         target, flat = seated_feet[i]
         skeleton.plant(leg_chains[i], target, Vector((0.12 * sign, 0.76, 1)), 1, finish, finish_hips, flat)
-        hand = WHEEL_CENTER + Vector((0.145 * sign, -0.012, -0.062))
+        reach = .245 if drop > .3 else advance
+        hand = WHEEL_CENTER + Vector((0.145 * sign, -0.012 - steering, reach - .062))
         skeleton.plant((side + 'Arm', side + 'ForeArm', side + 'Hand'), authored_point(hand),
                        Vector((sign * 0.65, -1, 0.12)), 1, finish, finish_hips)
     tracks = {name: [] for name in names}
@@ -213,6 +222,10 @@ def build_tracks(template, library, original, hinge):
     for frame in range(LAST_FRAME + 1):
         seat_blend = curve(frame, ((0, 0), (15, 0), (31, 0.58), (46, 0.93), (54, 1)))[0]
         x, y, z, yaw, bow = curve(frame, BODY)
+        y -= drop * curve(frame, ((0, 0), (21, 0), (32, .70), (39, 1), (54, 1)))[0]
+        if drop > .3:
+            x -= curve(frame, ((0, 0), (33, 0), (44, .13), (49, .05), (54, 0)))[0]
+            z += curve(frame, ((0, 0), (40, 0), (51, forward), (54, forward)))[0]
         hips = authored_point((x, y, z))
         rotations = {name: start[name].slerp(finish[name], seat_blend) for name in names}
         turn = Quaternion(UP, math.radians(yaw))
@@ -221,6 +234,9 @@ def build_tracks(template, library, original, hinge):
         clear_pillar = curve(frame, ((0, 0), (30, 0), (34, -20), (38, -20), (43, 0), (54, 0)))[0]
         if clear_pillar:
             bow_spine(skeleton, rotations, hips, clear_pillar)
+        if drop > .3:
+            tuck = curve(frame, ((0, 0), (28, 0), (37, 23), (42, 32), (48, 15), (54, 0)))[0]
+            bow_spine(skeleton, rotations, hips, tuck, turn @ Vector((1, 0, 0)))
 
         for index, chain in enumerate(leg_chains):
             _, flat = idle_feet[index]
@@ -273,7 +289,7 @@ def build_tracks(template, library, original, hinge):
     return [channel('Hips', 'translation', hips_track)] + [channel(n, 'rotation', v) for n, v in tracks.items()]
 
 
-def add_clips(gltf, binary, tracks):
+def add_clips(gltf, binary, tracks, suffix=''):
     nodes = {node['name']: i for i, node in enumerate(gltf['nodes'])}
     payload = bytearray(binary)
     payload.extend(b'\0' * (-len(payload) % 4))
@@ -289,7 +305,7 @@ def add_clips(gltf, binary, tracks):
 
     times = [(frame / FPS,) for frame in range(LAST_FRAME + 1)]
     timeline = add_accessor(times, 'SCALAR', 1, min=[0], max=[LAST_FRAME / FPS])
-    gltf['animations'] = []
+    gltf.setdefault('animations', [])
     for clip in ('car_enter', 'car_exit'):
         samplers, channels = [], []
         for bone, path, samples in tracks:
@@ -298,7 +314,7 @@ def add_clips(gltf, binary, tracks):
             target = {'node': nodes[bone], 'path': path}
             channels.append({'sampler': len(samplers), 'target': target})
             samplers.append({'input': timeline, 'output': add_accessor(values, f'VEC{size}', size), 'interpolation': 'LINEAR'})
-        gltf['animations'].append({'name': clip, 'channels': channels, 'samplers': samplers})
+        gltf['animations'].append({'name': clip + suffix, 'channels': channels, 'samplers': samplers})
     return bytes(payload)
 
 
@@ -496,6 +512,10 @@ def main():
     tracks = build_tracks(template, library, original, hinge)
     output = {key: template[key] for key in ('asset', 'scenes', 'scene', 'nodes')}
     binary = add_clips(output, b'', tracks)
+    seats = runpy.run_path(str(Path(__file__).with_name("split-car-driver-doors.py")))["SEATS"]
+    for model, seat in seats.items():
+        fitted = build_tracks(template, library, original, hinge, seat)
+        binary = add_clips(output, binary, fitted, '_' + model)
     assert all(len(clip['channels']) == 22 for clip in output['animations']) and 'meshes' not in output
     with tempfile.TemporaryDirectory(prefix='avoria-car-transitions-') as directory:
         render_review(Path(directory), tracks)

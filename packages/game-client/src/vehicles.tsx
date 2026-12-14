@@ -103,7 +103,7 @@ const MODELS: Record<
       [0, 0.47, 2.377],
     ],
     wheelRadius: 0.35,
-    driverDoor: { stand: [1.37, -0.71], seatShift: [0, -0.032, -0.2] },
+    driverDoor: { stand: [1.4, -0.71], seatShift: [0, -0.032, -0.2] },
     windshield: [0.391, 1.02, 0.715],
     lamps: { front: [0.556, 0.753, 1.51], rear: [0.556, 0.802, -2.23] },
   },
@@ -258,7 +258,8 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
   MODELS[code]?.driverDoor ?? null;
 
 export function vehicleModelUrl(code: VehicleCode) {
-  const { url, plateMount } = MODELS[code]!;
+  const { url, plateMount, driverDoor } = MODELS[code]!;
+  if (driverDoor) return `${url}?v=low-seats`;
   // Bypass cached GLBs that still have a sample plate baked into the body.
   return plateMount ? `${url}?v=dynamic-plate` : url;
 }
@@ -430,6 +431,7 @@ function GlbVehicle({
     crank,
     pedals,
     door,
+    passengerDoor,
     finishes,
     shadow,
     roofY,
@@ -441,10 +443,22 @@ function GlbVehicle({
     const finish = (material: THREE.Material) => {
       const stock = material as THREE.MeshStandardMaterial;
       if (!stock.isMeshStandardMaterial) return material;
+      const graphite = kind === "fullsize_suv" && stock.name === "Body_7";
+      const orange = kind === "supercar" && stock.name === "SuperCar";
+      if (!showroom && !graphite && !orange) return stock;
       const existing = finishes.get(material);
       if (existing) return existing;
       const tuned = stock.clone();
-      if (tuned.name === "Glass") {
+      if (graphite) {
+        // Sơn gốc gần đen, giữ tương phản các đường dập trên atlas thân xe.
+        tuned.color.setRGB(22, 29, 36);
+        tuned.metalness = 0.16;
+        tuned.roughness = 0.72;
+      } else if (orange) {
+        tuned.metalness = 0.08;
+        tuned.roughness = 0.48;
+        tuned.color.setRGB(1.32, 1.25, 1);
+      } else if (tuned.name === "Glass") {
         tuned.color.multiply(new THREE.Color("#65818a"));
         tuned.roughness = 0.22;
       }
@@ -473,7 +487,7 @@ function GlbVehicle({
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
-      if (showroom) {
+      if (showroom || kind === "fullsize_suv" || kind === "supercar") {
         mesh.material = Array.isArray(mesh.material)
           ? mesh.material.map(finish)
           : finish(mesh.material);
@@ -481,6 +495,7 @@ function GlbVehicle({
     });
     const crank = root.getObjectByName("crank") ?? null;
     const door = root.getObjectByName("door_driver") ?? null;
+    const passengerDoor = root.getObjectByName("door_passenger") ?? null;
     const pedals = ["pedal_l", "pedal_r"]
       .map((n) => root.getObjectByName(n))
       .filter((p): p is THREE.Object3D => !!p);
@@ -495,11 +510,12 @@ function GlbVehicle({
       crank,
       pedals,
       door,
+      passengerDoor,
       finishes,
       shadow: showroom ? displayShadow(wheels) : null,
       roofY: bounds.max.y - bounds.min.y,
     };
-  }, [scene, showroom]);
+  }, [scene, showroom, kind]);
   useDispose(finishes, (mats) =>
     mats.forEach((material) => material.dispose()),
   );
@@ -529,7 +545,9 @@ function GlbVehicle({
     const ang = steerAngle(steerRef?.current ?? 0, v);
     if (steer && def.steerAxis) steer.quaternion.setFromAxisAngle(axis, ang);
     else for (const w of frontSteeringPivots) w.rotation.y = ang;
-    if (door) door.rotation.y = doorRef?.current ?? 0;
+    const angle = doorRef?.current ?? 0;
+    if (door) door.rotation.y = Math.min(0, angle);
+    if (passengerDoor) passengerDoor.rotation.y = Math.max(0, angle);
     if (bodyGroup.current)
       bodyGroup.current.visible = ready && !hideBodyRef?.current;
   });
@@ -590,7 +608,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   onReadyChange,
   onLoadError,
 }: {
-  /** Góc cửa lái (rad) mỗi frame, cho xe có node `door_driver`. */
+  /** Góc mở theo radian, âm cho cửa lái và dương cho cửa đối diện. */
   doorRef?: React.MutableRefObject<number>;
   /** true = ẩn thân xe (góc nhìn thứ nhất trong ô tô), vẫn giữ đèn pha. */
   hideBodyRef?: React.RefObject<boolean>;

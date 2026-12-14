@@ -19,6 +19,7 @@ import type { GameBridge, RemotePlayerView } from "./bridge";
 import { namePlate } from "./npcs";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { CAR_CLIP_STAND, driverDoorAngle, driverSeatBlend, VehicleMesh, vehicleDriverDoor, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
+import { bicycleClipShift } from "./hooks/use-bicycle-transition";
 import { RiderRig } from "./rider-rig";
 import { ShipperCargoBox } from "./ShipperGear";
 import { ShipperPassenger } from "./LocalRide";
@@ -108,6 +109,14 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
   const [transition, setTransition] = useState<RemoteTransition | null>(null);
+  const [vehicleReady, setVehicleReady] = useState(false);
+  const onVehicleReady = useCallback((ready: boolean) => {
+    setVehicleReady(ready);
+    if (ready) {
+      const startedAt = performance.now();
+      setTransition(current => current && current.seconds === 0 ? { ...current, startedAt } : current);
+    }
+  }, []);
   const [npcPassenger, setNpcPassenger] = useState(r.npcRideYaw !== undefined);
   const [shipperOnDuty, setShipperOnDuty] = useState(!!r.shipperOnDuty);
   const [shipperPassenger, setShipperPassenger] = useState(!!r.shipperPassenger);
@@ -167,11 +176,13 @@ const RemoteAvatar = memo(function RemoteAvatar({
     if (pet.id !== r.petId || pet.species !== r.petSpecies || pet.name !== r.petName || pet.scale !== r.petScale || pet.bestie !== r.petBestie || pet.accessory !== r.petAccessory) {
       setPet({ id: r.petId, species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie, accessory: r.petAccessory });
     }
-    if (!!r.riding !== riding) setRiding(!!r.riding);
     const side = transition && r.npcRideYaw === undefined &&
       Math.hypot(r.x - transition.pose.x, r.y - transition.pose.y) <= TELEPORT
       ? activeRemoteVehicleTransitionSide(transition, !!r.riding, performance.now())
       : null;
+    // Giữ tư thế đứng cạnh cửa trong lúc máy người xem nạp GLB và biên dịch vật liệu.
+    if (side !== null && transition?.mount && !vehicleReady) return;
+    if (!!r.riding !== riding) setRiding(!!r.riding);
     if (avatarGroup.current) avatarGroup.current.scale.x = side ?? 1;
     if (transition) {
       const { mount, pose } = transition;
@@ -189,8 +200,8 @@ const RemoteAvatar = memo(function RemoteAvatar({
             CAR_CLIP_Y + seatY * blend,
             THREE.MathUtils.lerp(carDoor.stand[1] - CAR_CLIP_STAND[1], seatZ, blend),
           );
-          doorAngle.current = side === 1 ? driverDoorAngle(mount, transition.seconds, carDoor) : 0;
-        } else avatarGroup.current?.position.set(0, 0, 0);
+          doorAngle.current = side * driverDoorAngle(mount, transition.seconds, carDoor);
+        } else avatarGroup.current?.position.set(side * bicycleClipShift(remoteCode, mount, transition.seconds), 0, 0);
         return;
       }
       // Kết thúc ở vị trí server đã xác nhận, sau khi clip tự dịch nhân vật khỏi gốc xe.
@@ -243,7 +254,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   });
   const wetBike = rain && riding && vehicleKind !== "car";
   const coat = transition ? undefined : wetBike ? vehicleKind : rain && !riding && !seated ? "walk" : undefined;
-  const transitionClip = transition && (carDoor
+  const transitionClip = transition && (!transition.mount || vehicleReady) && (carDoor
     ? transition.mount ? CAR_CLIP.ENTER : CAR_CLIP.EXIT
     : transition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT);
   return (
@@ -273,17 +284,18 @@ const RemoteAvatar = memo(function RemoteAvatar({
             colors={r.look?.colors ?? DEFAULT_COLORS}
             clip={transitionClip || benchClip || (npcPassenger ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle")}
             nonce={transition?.startedAt}
+            transitionVehicle={transition?.vehicle}
             onFinished={transition ? () => { transition.finished = true; } : undefined}
             raincoat={coat}
             shipperOnDuty={shipperOnDuty}
             shipperCareerTier={r.shipperCareerTier}
           />
           {/* cùng chỗ ngồi + IK tay lái như người lái của mình, để máy nào nhìn cũng một dáng */}
-          {showVehicle && <RiderRig hide={showRider} steer={idleSteer} speed={speedRef} vehicle={carDoor && transition?.mount ? null : remoteCode}
+          {showVehicle && vehicleReady && <RiderRig hide={showRider} steer={idleSteer} speed={speedRef} vehicle={carDoor && transition?.mount ? null : remoteCode}
             bicycleTransition={!!transition} keepDoorWristClear={carDoor?.keepWristClear} />}
         </Suspense>
       </group>
-      {showVehicle && <VehicleMesh kind={remoteCode} plate={r.vehiclePlate} speedRef={speedRef} doorRef={doorAngle} rain={rain} night={night} />}
+      {showVehicle && <VehicleMesh key={remoteCode} kind={remoteCode} plate={r.vehiclePlate} speedRef={speedRef} doorRef={doorAngle} rain={rain} night={night} onReadyChange={onVehicleReady} />}
       {showVehicle && shipperOnDuty && !shipperPassenger && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} careerTier={r.shipperCareerTier} />}
       {riding && !transition && shipperPassenger && <ShipperPassenger vehicle={remoteCode} />}
       <primitive object={plate} position={[0, 1.95, 0]} />

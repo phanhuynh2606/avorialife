@@ -19,22 +19,27 @@ export function useRideRequest(
   const [request, setRequest] = useState<RideRequest | null>(null);
   const pending = city && request?.vehicle === vehicle ? request : null;
   const riding = city && !!vehicle && ridingVehicle === vehicle;
+  const ridingRef = useRef(riding);
+  ridingRef.current = riding;
   const queued = useRef(false);
   const ready = useRef(false);
   const dismount = useRef(() => {});
   const requestRide = useRef<(on?: boolean) => void>(() => {});
 
   const setRiding = useCallback((on: boolean) => {
-    setRidingVehicle(on && city ? vehicle ?? null : null);
+    // Clip có thể đổi vị trí trước khi React render lại. Gửi đúng trạng thái ngay trong frame đó.
+    const next = on && city ? vehicle ?? null : null;
+    ridingRef.current = !!next;
+    setRidingVehicle(next);
   }, [city, vehicle]);
   const onReadyChange = useCallback((value: boolean) => {
     ready.current = value;
   }, []);
   const onLoadError = useCallback(() => {
     setRequest(null);
-    setRidingVehicle(null);
+    setRiding(false);
     bridge?.emit({ type: "notice", message: "Không tải được xe. Bạn có thể thử lại." });
-  }, [bridge]);
+  }, [bridge, setRiding]);
 
   requestRide.current = (on) => {
     if (!city) return;
@@ -92,5 +97,5 @@ export function useRideRequest(
     return pending;
   }
 
-  return { riding, setRiding, pending, dismount, onReadyChange, onLoadError, takeReadyRequest };
+  return { riding, ridingRef, setRiding, pending, dismount, onReadyChange, onLoadError, takeReadyRequest };
 }
