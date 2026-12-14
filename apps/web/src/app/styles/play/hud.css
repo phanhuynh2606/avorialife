@@ -1,0 +1,442 @@
+/* ── HUD kiểu web game (đồng bộ xom.farm): kính tối góc màn hình, avatar viền vàng, nút tròn có nhãn + chấm số ── */
+.hud-img {
+  display: block;
+  object-fit: contain;
+  user-select: none;
+}
+.hd2-left {
+  position: absolute;
+  top: var(--safe-top);
+  left: var(--safe-left);
+  pointer-events: auto;
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .hd2-left {
+    top: calc(var(--safe-top) + 48px);
+    right: calc(var(--safe-right) + 80px);
+  }
+}
+.hd2-res {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hd2-res .pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 6px 0 4px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 230, 180, 0.2);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+.hd2-res .pill i {
+  font-style: normal;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.hd2-res .pill .hud-img {
+  width: 24px;
+  height: 24px;
+}
+.hd2-res .pill b {
+  font-size: 14px;
+  font-weight: 800;
+  padding-right: 4px;
+}
+.hd2-res .pill small {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.hd2-res .pill.low b {
+  color: #ff8a6a;
+}
+.hd2-res .plus {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  background: radial-gradient(circle at 40% 30%, #9be35a, #3f9a22);
+  color: #fff;
+  font-weight: 900;
+  font-size: 16px;
+  line-height: 22px;
+  box-shadow: 0 2px 0 #24560f;
+}
+.hd2-me {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 2px;
+}
+.hd2-ava {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 40% 35%, #a8d96e, #4b8a28);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+.hd2-ava-img {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.hd2-ava-frame {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  pointer-events: none;
+}
+.hd2-lv {
+  position: absolute;
+  left: -6px;
+  bottom: -4px;
+  z-index: 2;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 12px;
+  background: linear-gradient(#ffd45a, #e0901a);
+  border: 2px solid #fff4c8;
+  color: #5a3408;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.hd2-meta {
+  display: grid;
+  gap: 5px;
+}
+/* HUD cha chặn chuột (pointer-events: none) nên ô chỉ số phải tự bật lại để hover hiện giải thích */
+.hd2-res .pill, .hd2-me { pointer-events: auto; }
+.hd2-me { position: relative; }
+[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+  width: max-content; max-width: 240px; padding: 6px 9px; border-radius: 8px;
+  background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 12px; line-height: 1.35;
+  white-space: normal; pointer-events: none; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+.hd2-xp {
+  position: relative;
+  width: 154px;
+  height: 17px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 230, 180, 0.2);
+}
+.hd2-xp i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #f3c13a, #ffd966);
+  transition: width 0.4s;
+}
+.hd2-xp span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 15px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.hd2-xp-ic {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.hd2-loc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hd2-loc {
+  justify-self: start;
+  padding: 3px 10px 3px 7px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 230, 180, 0.2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  max-width: min(320px, calc(100vw - 110px));
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.hd2-loc .hud-img {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.hd2-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  border: 1px solid #ffd45a;
+  background: linear-gradient(180deg, #5fa83a, #3d7921);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.hd2-home:hover {
+  filter: brightness(1.08);
+}
+.hd2-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(460px, calc(100vw - 820px));
+  min-height: 32px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 230, 180, 0.18);
+  color: #f5e6c8;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.hd2-tip .tag {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: #3d7fd0;
+  color: #fff;
+  font-weight: 800;
+}
+.hd2-tip .txt {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+  white-space: normal;
+  animation: tip-in 0.5s ease-out;
+}
+.hd2-tip button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #f5e6c8;
+  cursor: pointer;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (max-width: 1080px) {
+  .hd2-tip {
+    display: none;
+  }
+  .gt {
+    top: calc(var(--safe-top) + 6px);
+  }
+}
+.hd2-rcol {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.hd2-right {
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+  pointer-events: auto;
+}
+.hd2-main {
+  pointer-events: auto;
+}
+.hd2-shortcuts {
+  position: relative;
+}
+.hd2-camera-action {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+}
+.hd2-sys {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.hd2-clock {
+  height: 36px;
+  padding: 0 11px 0 8px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 230, 180, 0.18);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+}
+.hd2-clock.night {
+  color: #c9d8ff;
+}
+
+.hd-weather {
+  position: relative;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  pointer-events: auto;
+}
+.hd-weather > summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.82rem;
+  gap: 5px;
+}
+.hd-weather-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.hd-weather-clock > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.hd-weather-sep {
+  opacity: 0.55;
+}
+.hd-weather-info {
+  min-width: 0;
+  white-space: normal;
+}
+.hd-weather.is-heatwave > summary { background: #743219; color: #fff5e3; }
+.hd-weather > summary::-webkit-details-marker { display: none; }
+.hd-weather-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 26;
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(420px, 64dvh);
+  overflow: auto;
+  padding: 13px 15px;
+  border: 2px solid #5a4528;
+  border-radius: 16px;
+  background: rgba(34, 26, 15, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f3e6cc;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow:
+    0 0 0 2px #1a1208,
+    0 14px 32px rgba(0, 0, 0, 0.55);
+}
+.hd-weather-popup strong {
+  display: block;
+  margin-top: 4px;
+  color: #ffd45a;
+  font-size: 13px;
+  font-weight: 900;
+}
+.hd-weather-popup p {
+  margin: 4px 0 8px;
+  color: #e8dac0;
+}
+.hd-weather-popup ul {
+  list-style: none;
+  margin: 6px 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.hd-weather-popup li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 230, 180, 0.06);
+  border: 1px solid rgba(255, 230, 180, 0.08);
+}
+.hd-weather-warning {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(217, 94, 38, 0.22);
+  border: 1px solid #e8834a;
+  color: #ffd7b0;
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .hd2-rcol:has(.hd-weather[open]) {
+    z-index: 26;
+  }
+  .hd2-right .hd2-sys {
+    position: relative;
+    max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+  }
+  .hd2-right .hd2-sys .sq {
+    flex: none;
+  }
+  .hd2-right .hd-weather {
+    position: static;
+    min-width: 0;
+  }
+  .hd-weather > summary {
+    padding-inline: 8px;
+    font-size: 0.75rem;
+    height: auto;
+    min-height: 36px;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+}
+.season-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #f8e6bb;
+  color: #60431f;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.gp-seed:disabled { opacity: 0.55; cursor: not-allowed; }
+.hd2-clock-ic {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}

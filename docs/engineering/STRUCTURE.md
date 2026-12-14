@@ -219,6 +219,8 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 ### `apps/web` — giao diện người chơi (Next.js App Router)
 
 - [Hướng dẫn Web](../../apps/web/AGENTS.md) và [quy tắc UI](../../.agents/skills/avoria-game-ui/SKILL.md) áp dụng cho giao diện người chơi. Dùng CSS thuần và CSS Modules theo màn hình.
+- Đặt CSS riêng của component trong `*.module.css` cạnh component. Với class toàn cục, tìm theo tên class trong [app/styles/](../../apps/web/src/app/styles/). `base.css` giữ biến và kiểu nền, `character-creation.css` dành cho màn tạo nhân vật. `ui/` giữ thành phần chung, `play/` chứa HUD và các bảng trong game, `phone/` chứa giao diện điện thoại và phần ghi đè bảng nhúng, `minigame/` chứa bàn chơi và hiệu ứng, `settings/` chứa cài đặt.
+- [globals.css](../../apps/web/src/app/globals.css) chỉ liệt kê các tệp theo thứ tự áp dụng. Không tự sắp xếp import theo tên. [layout.tsx](../../apps/web/src/app/layout.tsx) tiếp tục nạp `hud-responsive.css`, `game-dialogs.css` và `game-select.css` sau đó.
 - `hooks/use-progressive-list.ts` tăng dần số hàng render theo khung hình cho danh sách Kho, cửa hàng và HTX trên 100 mục.
 - `components/play/PlayPlotOverlay.tsx` giữ ô đất đang chọn khi người chơi mở cửa hàng vật tư.
 - `lib/play-loading.ts` dùng chung điều kiện che cảnh cho `PlayLoading` và hộp thoại hướng dẫn.

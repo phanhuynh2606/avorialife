@@ -1,0 +1,24 @@
+/* Mobile dọc: GamePanel chuyển mượt sang Bottom Sheet bo góc trên + tab cuộn ngang không rớt 1 tab lẻ */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 599px) {
+  .gpn-overlay {
+    align-items: end;
+    padding: 16px 0 0;
+  }
+  .gpn:not(.gpn-wide) {
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: 24px 24px 0 0;
+    border-bottom: 0;
+  }
+  .gpn-head {
+    padding: 14px 52px 8px 56px;
+  }
+  .gpn-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .gpn-tabs::-webkit-scrollbar {
+    display: none;
+  }
+}

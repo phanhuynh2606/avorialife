@@ -1,0 +1,68 @@
+/* Giao diện người chơi theo Liquid Glass của bộ Figma "iOS and iPadOS 27" (Materials, Buttons, Text Fields,
+   Toggles, Segmented Controls, Sliders, Tab Bars, Sheets, Alerts) — chế độ sáng. Số liệu ghi kèm từng khối. */
+:root {
+  /* Nhãn hệ thống: Label / Secondary 60% / Tertiary 30% của (60,60,67) */
+  --text: #000;
+  --text-dim: rgba(60, 60, 67, 0.6);
+  --text-faint: rgba(60, 60, 67, 0.3);
+  /* Fill của ô nhập, nút Cancel, nền segmented: (120,120,128) 16% / (118,118,128) 12% */
+  --fill: rgba(120, 120, 128, 0.16);
+  --fill-2: rgba(118, 118, 128, 0.12);
+  --separator: rgba(60, 60, 67, 0.12);
+  /* Toggle bật (0.204,0.78,0.349) = #34c759 */
+  --tint: #4f9a2a; /* màu nhấn lá vườn của game, không dùng xanh Apple */
+  --green: #34c759;
+  --danger: #ff3b30;
+  --ok: #248a3d;
+  --gold: #b7791f;
+  --energy: #34c759;
+  --xp: #f0a33a;
+  --panel-solid: #232d1f;
+  --safe-top: max(12px, env(safe-area-inset-top));
+  --safe-right: max(12px, env(safe-area-inset-right));
+  --safe-bottom: max(12px, env(safe-area-inset-bottom));
+  --safe-left: max(12px, env(safe-area-inset-left));
+  /* Viền kính: bóng rơi r15 o(0,8) 2%, viền 0.5 px, sáng mép trên/dưới thay cho GLASS + INNER_SHADOW của kit */
+  --glass-edge:
+    0 8px 15px rgba(0, 0, 0, 0.02), 0 0 0 0.5px rgba(0, 0, 0, 0.09),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+  /* thanh cuộn mảnh tông gỗ thay thanh trắng mặc định của trình duyệt, chỉ hiện khi nội dung tràn */
+  scrollbar-width: thin;
+  scrollbar-color: #6a5332 transparent;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #6a5332; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #8a6d42; }
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--panel-solid);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}

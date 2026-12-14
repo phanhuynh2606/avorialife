@@ -1,0 +1,92 @@
+.guest-ic {
+  display: grid;
+  place-items: center;
+}
+.guest-ic svg {
+  width: 22px;
+  height: 22px;
+  color: #ffd86b;
+}
+
+/* Nhiệm vụ cốt truyện ghim dưới avatar: kính tối như .hd2-loc, viền vàng nhấp nháy khi có việc mới/đã xong */
+.story-pin {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(296px, calc(100vw - 32px));
+  padding: 6px 12px 6px 8px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1.5px solid rgba(255, 230, 180, 0.22);
+  color: #fff6e5;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.story-pin:disabled { cursor: default; opacity: 0.7; }
+
+.mg-invite-hud {
+  position: fixed;
+  z-index: 30;
+  inset-block-start: max(108px, calc(env(safe-area-inset-top) + 96px));
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 24px));
+  padding: 12px;
+  border: 1.5px solid rgba(255, 230, 180, 0.22);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(10px);
+  color: #fff6e5;
+}
+.mg-invite-hud p { margin: 0 0 8px; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .mg-invite-hud {
+    inset-block-start: min(320px, 40dvh);
+    left: 12px;
+    width: calc(100vw - 86px);
+    transform: none;
+  }
+}
+.story-pin-txt { display: grid; gap: 1px; min-width: 0; }
+.story-pin-txt b, .story-pin-txt small { white-space: normal; line-height: 1.25; overflow-wrap: break-word; }
+.story-pin-txt b { font-size: 12.5px; }
+.story-pin-txt small { font-size: 11.5px; color: #ffd98a; }
+.story-pin.available, .story-pin.claimable { border-color: #ffc23a; animation: story-pin-glow 1.4s ease-in-out infinite; }
+@keyframes story-pin-glow {
+  50% { box-shadow: 0 0 0 3px rgba(255, 194, 58, 0.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-pin.available, .story-pin.claimable { animation: none; }
+}
+
+/* Nút HUD được cốt truyện chỉ dẫn: vòng vàng nhịp + mũi tên bên trái (cột nút nằm sát mép phải) */
+.hb.guide { position: relative; }
+.hb.guide .hb-ic { box-shadow: 0 0 0 3px #ffc23a; animation: story-pin-glow 1.2s ease-in-out infinite; border-radius: 50%; }
+.hb.guide::before {
+  content: "▶";
+  position: absolute;
+  right: calc(100% + 4px);
+  top: 50%;
+  translate: 0 -50%;
+  color: #ffc23a;
+  font-size: 18px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  animation: hb-guide-nudge 0.9s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes hb-guide-nudge {
+  50% { transform: translateX(-6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb.guide .hb-ic, .hb.guide::before { animation: none; }
+}
+
+/* Danh sách mở khoá trong thẻ lên cấp */
+.unlock-list { margin: 4px 0 6px; padding-left: 18px; display: grid; gap: 2px; font-size: 14px; }
+.unlock-list small { color: #ffd98a; }
+
+/* Tâm trạng vui có viền vàng. */
+.hd2-res .pill.happy { box-shadow: inset 0 0 0 1.5px #ffc23a; }

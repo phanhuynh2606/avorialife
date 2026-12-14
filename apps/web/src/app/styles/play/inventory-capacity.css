@@ -1,0 +1,46 @@
+/* Thanh sức chứa Túi đồ / Nhà kho (InventoryPanel) */
+.gpn-cap {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #523e24;
+  background: rgba(20, 15, 9, 0.58);
+  display: grid;
+  gap: 6px;
+}
+.gpn-cap-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: #e5d5b5;
+}
+.gpn-cap-head b {
+  color: #ffd45a;
+}
+.gpn-cap.warn .gpn-cap-head b {
+  color: #f7b84b;
+}
+.gpn-cap.full .gpn-cap-head b {
+  color: #ff8870;
+}
+.gpn-cap-track {
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.gpn-cap-track i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #5fa83a, #9be35a);
+  transition: width 0.25s ease;
+}
+.gpn-cap.warn .gpn-cap-track i {
+  background: linear-gradient(90deg, #d99126, #ffd45a);
+}
+.gpn-cap.full .gpn-cap-track i {
+  background: linear-gradient(90deg, #c93b2b, #ff7058);
+}

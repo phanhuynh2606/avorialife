@@ -1,0 +1,36 @@
+/* ── Bảng Bếp (KitchenPanel): hàng lò + lưới món ── */
+.kc-stoves { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.kc-stove {
+  position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 72px;
+  border-radius: 14px; background: rgba(20, 15, 9, 0.58); border: 2px dashed #523e24;
+}
+.kc-stove.on { border-style: solid; border-color: #b8642a; background: linear-gradient(90deg, rgba(120, 50, 16, 0.45), rgba(20, 15, 9, 0.6)); }
+.kc-stove.ready { border-color: #ffc23a; box-shadow: 0 0 0 2px rgba(255, 194, 58, 0.35), 0 0 18px rgba(255, 194, 58, 0.35); }
+.kc-fire { width: 40px; height: 40px; object-fit: contain; flex: none; }
+.kc-stove:not(.on) .kc-fire { filter: saturate(0.4) brightness(0.8); }
+.kc-stove.locked { opacity: 0.6; filter: grayscale(0.8); }
+.kc-stove.locked > img { width: 30px; height: 30px; flex: none; }
+.kc-meta { display: inline-flex; align-items: center; gap: 3px; }
+.kc-meta svg, .kc-meta img { width: 14px; height: 14px; }
+.kc-stove.on:not(.ready) .kc-fire { animation: kc-flick 0.9s ease-in-out infinite alternate; }
+@keyframes kc-flick { from { transform: scale(0.92) rotate(-4deg); } to { transform: scale(1.08) rotate(4deg); } }
+.kc-sinfo { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.kc-sinfo b { color: #fff4dc; font-size: 14px; }
+.kc-sinfo small { color: #cbb894; font-size: 12px; }
+.kc-bar { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
+.kc-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f0a040, #ffc23a); transition: width 1s linear; }
+.kc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.kc-card {
+  display: grid; grid-template-rows: auto 1fr auto; gap: 8px; padding: 12px;
+  border-radius: 14px; background: #f3e6cc; color: #3a2614; border: 2px solid #8b6a3c; box-shadow: 0 3px 0 #5a4528;
+}
+.kc-card.locked { filter: grayscale(0.85); opacity: 0.7; }
+.kc-head { display: flex; gap: 10px; align-items: center; }
+.kc-head b { display: block; font-size: 15px; }
+.kc-head small { color: #7a5a35; font-size: 12px; font-weight: 700; }
+.kc-ings { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.kc-ings li { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 700; }
+.kc-ings li span { white-space: normal; line-height: 1.25; overflow-wrap: break-word; }
+.kc-ings em { font-style: normal; color: #2f7f22; }
+.kc-ings li.short em { color: #c0392b; }
+.kc-card .gpn-btn { width: 100%; }

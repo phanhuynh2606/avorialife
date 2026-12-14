@@ -1,0 +1,393 @@
+/* ── Điện thoại trong game ── */
+.gpn-overlay.ph-overlay {
+  place-items: center;
+  padding: 12px;
+}
+.ph-frame {
+  position: relative;
+  container-type: inline-size;
+  width: min(330px, calc(100vw - 24px), calc((100dvh - 48px) * 9 / 19.5));
+  /* Viền đen màn hình + khung titan: lớp nền đen ở padding-box, gradient kim loại ở border-box. */
+  padding: 9px;
+  border: 3px solid transparent;
+  border-radius: 52px;
+  background:
+    linear-gradient(#050608, #050608) padding-box,
+    linear-gradient(150deg, #f3f4f6, #9a9fa7 16%, #4b5058 42%, #7d828a 64%, #d9dbdf 84%, #8a8f97) border-box;
+  box-shadow:
+    0 0 0 1px #0009,
+    inset 0 0 0 1px #ffffff1a,
+    0 34px 70px #000b,
+    0 10px 22px #0007;
+  animation: gp-pop 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.ph-frame.ph-expanded {
+  width: min(692px, calc(100vw - 24px));
+  border-radius: 40px;
+}
+.ph-side-btn {
+  position: absolute;
+  top: 22%;
+  width: 4px;
+  height: 30px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #5d626a, #c5c8cd 55%, #6d727a);
+}
+.ph-volume {
+  left: -7px;
+  box-shadow: 0 42px #8d9299;
+}
+.ph-power {
+  right: -7px;
+  top: 27%;
+  height: 58px;
+}
+.ph-close {
+  position: absolute;
+  right: -10px;
+  top: -16px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-weight: 700;
+  font-size: 20px;
+  cursor: pointer;
+}
+.ph-close::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 7px;
+  border: 1px solid #858b95;
+  border-radius: 50%;
+  background: #272b33;
+}
+.ph-screen {
+  --phone-bg: #eff1f5;
+  --phone-paper: #fff;
+  --phone-ink: #18202b;
+  --phone-muted: #515a68;
+  --phone-line: #d8dee7;
+  --phone-blue: #254c80;
+  --phone-action: #26574f;
+  --phone-scroll-thumb: transparent;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 5px;
+  aspect-ratio: 9 / 19.5;
+  min-height: 0;
+  padding: 0 12px;
+  border-radius: 40px;
+  background: var(--phone-bg);
+  color: var(--phone-ink);
+  font-family: system-ui, sans-serif;
+  overflow: hidden;
+}
+.ph-screen[data-scrolling] {
+  --phone-scroll-thumb: #fff8;
+}
+.ph-screen[data-app][data-scrolling] {
+  --phone-scroll-thumb: #18202b80;
+}
+.ph-screen :where(*) {
+  scrollbar-color: var(--phone-scroll-thumb) transparent;
+}
+@supports selector(::-webkit-scrollbar) {
+  /* Giá trị khác auto khiến Chromium bỏ qua kích thước và nút của scrollbar CSS. */
+  .ph-screen :where(*) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .ph-screen ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  .ph-screen ::-webkit-scrollbar-button {
+    display: none;
+  }
+  .ph-screen ::-webkit-scrollbar-thumb,
+  .ph-screen ::-webkit-scrollbar-thumb:hover {
+    background: var(--phone-scroll-thumb);
+  }
+}
+/* Ánh kính rất nhẹ ở góc trên trái, không làm bẩn nội dung. */
+.ph-screen::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 40px;
+  background: linear-gradient(125deg, #ffffff14, transparent 24%);
+  pointer-events: none;
+}
+.ph-expanded .ph-screen {
+  aspect-ratio: auto;
+  height: min(696px, calc(100dvh - 54px));
+  border-radius: 28px;
+}
+.ph-expanded .ph-screen::after {
+  border-radius: 28px;
+}
+@media (max-width: 420px) {
+  .ph-frame:not(.ph-expanded) {
+    width: min(calc(100vw - 24px), calc((100dvh - 48px) * 9 / 19.5));
+  }
+}
+.ph-top-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 39px;
+  padding: 0 9px;
+  font-weight: 750;
+}
+.ph-top-bar time {
+  font-size: 13px;
+}
+.ph-island {
+  width: 66px;
+  height: 18px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 52px center, #33414d 0 2px, #111217 4px);
+}
+.ph-sig {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 7px;
+}
+.ph-bars {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+}
+.ph-bars b {
+  width: 2px;
+  height: 4px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.ph-bars b:nth-child(2) { height: 6px; }
+.ph-bars b:nth-child(3) { height: 8px; }
+.ph-bars b:nth-child(4) { height: 10px; }
+.ph-wifi {
+  width: 13px;
+  height: 10px;
+  border-top: 1.5px solid currentColor;
+  border-radius: 50%;
+  display: grid;
+  justify-items: center;
+  padding-top: 2px;
+}
+.ph-wifi b {
+  width: 8px;
+  height: 6px;
+  border-top: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: radial-gradient(circle at center 4px, currentColor 0 1px, transparent 1.5px);
+}
+.ph-bat {
+  width: 16px;
+  height: 9px;
+  padding: 1px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: linear-gradient(90deg, currentColor 78%, transparent 78%) content-box;
+}
+.ph-gesture {
+  display: grid;
+  place-items: center;
+  height: 22px;
+}
+.ph-gesture button {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.ph-gesture button::before {
+  content: "";
+  width: 74px;
+  height: 3px;
+  border-radius: 10px;
+  background: currentColor;
+  opacity: 0.72;
+}
+.ph-page {
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: start;
+  min-width: 0;
+  gap: 18px;
+  padding: 12px 4px 5px;
+  overflow-y: auto;
+}
+.ph-wic {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffffff1f;
+  color: #fff2c5;
+}
+.ph-wic svg {
+  width: 18px;
+  height: 18px;
+}
+.ph-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 14px 6px;
+}
+.ph-app {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.12s;
+}
+.ph-app:hover {
+  transform: translateY(-2px);
+}
+.ph-app:active {
+  transform: scale(0.95);
+}
+.ph-app strong {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-shadow: 0 1px 2px #000b, 0 0 6px #0006;
+}
+/* Dock như máy thật: chỉ icon, nhãn vẫn còn cho trình đọc màn hình. */
+.ph-app.dock strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ph-launcher-footer {
+  display: grid;
+  gap: 7px;
+}
+.ph-page-dot {
+  justify-self: center;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+}
+.ph-dock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+  padding: 10px 6px;
+  border: 1px solid #ffffff2e;
+  border-radius: 30px;
+  background: #ffffff2b;
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .ph-dock {
+    background: #262a36e6;
+  }
+}
+.ph-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(38px, 15cqw, 47px);
+  aspect-ratio: 1;
+  border-radius: 23%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.ph-tile :is(.hud-img, svg) {
+  width: 31px;
+  height: 31px;
+}
+.ph-lock {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: auto -3px -3px auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--phone-ink);
+}
+.ph-lock img { width: 15px; height: 15px; }
+.ph-app.dock {
+  text-decoration: none;
+}
+.ph-t-green {
+  background: linear-gradient(160deg, #64c44a, #2f7d22);
+}
+.ph-t-gold {
+  background: linear-gradient(160deg, #f0bc4d, #b87616);
+}
+.ph-t-blue {
+  background: linear-gradient(160deg, #529ce4, #285d99);
+}
+.ph-t-rose {
+  background: linear-gradient(160deg, #df6a61, #96322b);
+}
+.ph-t-teal {
+  background: linear-gradient(160deg, #48b2a8, #206e67);
+}
+.ph-t-purple {
+  background: linear-gradient(160deg, #a272e0, #5e3898);
+}
+.ph-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e13b2f;
+  border: 2px solid #fff4dc;
+}
+.ph-event-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 14px;
+  border-radius: 12px;
+  background: var(--phone-paper);
+  text-align: center;
+}
+.ph-event-card p {
+  margin: 0;
+  font-size: 12.5px;
+  color: inherit;
+  line-height: 1.5;
+}

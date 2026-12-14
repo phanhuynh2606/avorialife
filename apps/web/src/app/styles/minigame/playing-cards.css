@@ -1,0 +1,49 @@
+/* Lá bài Tây dùng chung (PlayingCard): tỉ lệ 5:7, giấy ngà, đủ hoa văn pips 2..10, hình J/Q/K, 2 góc đối xứng */
+.pc-card { --pc-w: 48px; position: relative; flex: none; width: var(--pc-w); aspect-ratio: 5 / 7; border-radius: calc(var(--pc-w) * 0.11); overflow: hidden;
+  background: linear-gradient(160deg, #fffefb 0%, #f8f2e6 100%); border: 1px solid #cbb996;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9); font-family: system-ui, -apple-system, sans-serif; padding: 0; transition: transform 0.14s cubic-bezier(.2, .9, .3, 1), box-shadow 0.14s; }
+button.pc-card { cursor: pointer; }
+button.pc-card:disabled { cursor: default; }
+.pc-card.heo { border-color: #d9a441; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(217, 164, 65, 0.45); }
+.pc-card.picked { transform: translateY(-14px); border-color: #f59e0b; box-shadow: 0 6px 0 #d97706, 0 0 14px rgba(245, 158, 11, 0.55); z-index: 2; }
+.pc-corner { position: absolute; display: grid; justify-items: center; line-height: 0.9; font-weight: 900; pointer-events: none; }
+.pc-corner.tl { top: 4%; left: 6%; }
+.pc-corner.br { bottom: 4%; right: 6%; transform: rotate(180deg); }
+.pc-corner b { font-size: calc(var(--pc-w) * 0.24); letter-spacing: -0.04em; }
+.pc-corner i { font-style: normal; font-size: calc(var(--pc-w) * 0.21); }
+/* Mặt bài 2..10: lưới hoa văn pips chuẩn */
+.pc-pips { position: absolute; inset: 12% 18%; pointer-events: none; }
+.pc-pips span { position: absolute; transform: translate(-50%, -50%); font-size: calc(var(--pc-w) * 0.24); line-height: 1; }
+.pc-pips span.flip { transform: translate(-50%, -50%) rotate(180deg); }
+/* Lá Át: biểu tượng chất lớn ở tâm */
+.pc-ace { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--pc-w) * 0.62); line-height: 1; pointer-events: none; }
+/* Lá hình J / Q / K: khung hoàng gia viền vàng + vương miện + chất */
+.pc-court { position: absolute; inset: 16% 18%; display: grid; place-content: center; justify-items: center; gap: 1px; border-radius: 4px;
+  background: linear-gradient(180deg, rgba(245, 204, 120, 0.22), rgba(217, 164, 65, 0.1)); border: 1px solid rgba(201, 152, 62, 0.55); pointer-events: none; }
+.pc-court em { font-style: normal; font-size: calc(var(--pc-w) * 0.42); line-height: 1; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.7)); }
+.pc-court b { font-size: calc(var(--pc-w) * 0.28); line-height: 1; }
+/* Chế độ thu gọn cho bài rác mini: ẩn pips/góc dưới để số & chất cực rõ không rối mắt */
+.pc-pip-mini { display: none; position: absolute; inset: 0; place-items: center; padding-top: 22%; font-size: calc(var(--pc-w) * 0.58); line-height: 1; pointer-events: none; }
+.ctb-c.mini .pc-corner.br, .ctb-c.mini .pc-pips, .ctb-c.mini .pc-court, .ctb-c.mini .pc-ace { display: none; }
+.ctb-c.mini .pc-corner.tl b { font-size: calc(var(--pc-w) * 0.34); }
+.ctb-c.mini .pc-corner.tl i { font-size: calc(var(--pc-w) * 0.28); }
+.ctb-c.mini .pc-pip-mini { display: grid; }
+.pc-back { display: block; object-fit: cover; }
+.pc-stack { position: relative; display: inline-flex; align-items: center; height: 34px; padding-left: 36px; }
+.pc-stack .pc-back { --pc-w: 24px; position: absolute; top: 0; }
+.pc-stack b { font-size: 12px; margin-left: 4px; }
+@media (min-width: 640px) {
+  .pc-card { --pc-w: 58px; }
+  .mg-hand.mine, .mg-hand.mine .pc-card { --pc-w: 62px; }
+  .mg-hand.mine .pc-card + .pc-card { margin-left: calc(var(--pc-w) * -0.3); }
+}
+.mg-penalties { margin: 0 0 6px; font-size: 13px; }
+.mg-penalties p { margin: 0 0 2px; font-weight: 800; }
+.mg-penalties ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.mg-watching { margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; background: #e8f1ff; color: #1f3d6b; font-weight: 700; font-size: 13px; }
+.mg-rules-tabs { margin-bottom: 8px; }
+.mg-rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
+/* Chạm 2 lần để đi: ô đang chờ xác nhận nhấp nháy viền vàng */
+.mg-cell.pending, .minigame-caro-board > button[data-pending="true"] { outline: 3px solid #e0a800; outline-offset: -3px; animation: mg-pending 0.8s ease-in-out infinite alternate; }
+@keyframes mg-pending { to { outline-color: #e0a80055; } }
+.mg-confirm-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 6px; }

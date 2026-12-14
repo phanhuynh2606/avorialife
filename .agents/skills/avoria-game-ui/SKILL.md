@@ -11,7 +11,7 @@ Use the existing visual context in `apps/web`. For the separate dashboard, follo
 
 - `apps/web` uses **pure vanilla CSS** (global and feature stylesheets in `src/app/` plus `*.module.css`).
 - **Tailwind CSS is NOT installed in `apps/web`.** Never write Tailwind utility classes (`space-y-*`, `flex`, `gap-*`, `font-bold`, `w-16`, `rounded-*`, `px-*`, etc.) — they silently do nothing and leave unstyled browser HTML.
-- Reuse existing classes in `apps/web/src/app/globals.css` before adding new CSS rules.
+- Search `apps/web/src/app/styles/` and the existing app stylesheets for reusable classes. Keep `globals.css` as the ordered import list. Use colocated CSS Modules for styles specific to a single component.
 
 ## 2. Match the host screen
 
@@ -53,7 +53,7 @@ Reuse exports from `apps/web/src/components/ui.tsx` unless a separate component 
 | Context action, walking, driving                                             | `MobileContextAction`, `MobileWalkControls`, `MobileDriveControls` in `components/play/` |
 | Scene transition / loading                                                   | `<LoadingScreen>` (`components/LoadingScreen.tsx`)                                       |
 
-### Standard Reusable Layout Classes (`globals.css`)
+### Standard Reusable Layout Classes (`app/styles/ui/` and `app/styles/play/`)
 
 - Stack container: `.gpn-qlist`
 - Grouped card section (`h3` + `p` + controls): `.gpn-section`

@@ -1,0 +1,21 @@
+/* Bầu Cua: lắc bát + đĩa (0–0.6s) rồi nhấc bát; từng viên lăn ra, nảy 2 nhịp và lắc nhẹ trước khi nằm yên */
+@keyframes bc-plate-shake { 0%, 100% { translate: 0 0; } 15% { translate: -5px 1px; } 30% { translate: 5px -1px; } 45% { translate: -4px 0; } 60% { translate: 4px 1px; } 75% { translate: -2px 0; } }
+@keyframes bc-shake-lift {
+  0% { opacity: 1; transform: none; }
+  10% { opacity: 1; transform: translate(-7%, 1%) rotate(-7deg); }
+  20% { opacity: 1; transform: translate(7%, -2%) rotate(7deg); }
+  30% { opacity: 1; transform: translate(-6%, 0) rotate(-6deg); }
+  40% { opacity: 1; transform: translate(5%, -1%) rotate(5deg); }
+  50% { opacity: 1; transform: translateY(-8%) rotate(0deg); }
+  75% { opacity: 1; transform: translate(40%, -55%) rotate(18deg); }
+  100% { opacity: 0; transform: translate(70%, -60%) rotate(25deg); }
+}
+@keyframes bc-tumble {
+  0% { opacity: 0; translate: 0 -26px; rotate: -300deg; scale: 0.5; animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4); }
+  10% { opacity: 1; }
+  45% { translate: 0 0; rotate: -40deg; scale: 1.12 0.86; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  62% { translate: 0 -9px; rotate: -10deg; scale: 1; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  78% { translate: 0 0; rotate: 6deg; scale: 1.05 0.94; }
+  90% { rotate: -3deg; scale: 1; }
+  100% { opacity: 1; translate: 0 0; rotate: 0deg; scale: 1; }
+}

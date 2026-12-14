@@ -1,0 +1,462 @@
+/* ── Cửa sổ Bản đồ Avoria (toàn vùng vẽ minh họa + thẻ nổi + ngăn kéo tuỳ chọn) ── */
+.cm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: rgba(10, 6, 2, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  pointer-events: auto;
+}
+.cm-dialog {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  width: min(1240px, calc(100vw - 24px));
+  height: min(740px, calc(100dvh - 28px));
+  border-radius: 20px;
+  overflow: hidden;
+  background: #2c2416;
+  color: #f3e6cc;
+  border: 2px solid #5a4528;
+  box-shadow:
+    0 0 0 3px #1a1208,
+    0 24px 60px rgba(0, 0, 0, 0.65);
+  animation: gp-pop 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.cm-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: #231c11;
+  border-bottom: 1.5px solid #4d3b22;
+}
+.cm-head-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  min-width: 0;
+}
+.cm-head-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #382c1a;
+  border: 1px solid #6b5231;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.cm-head-ic .hud-img {
+  width: 24px;
+  height: 24px;
+}
+.cm-head-title h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fff4dc;
+}
+.cm-head-title small {
+  display: block;
+  font-size: 11px;
+  color: #cbb894;
+}
+.cm-head-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 210px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #1a140b;
+  border: 1.5px solid #5a4528;
+  color: #cbb894;
+}
+.cm-head-search svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.cm-head-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #f3e6cc;
+  font-size: 12.5px;
+  outline: none;
+}
+.cm-search-clear {
+  border: 0;
+  background: transparent;
+  color: #cbb894;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+.cm-filters {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex: none;
+}
+.cm-filters button,
+.cm-drawer-tgl {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid #5a4528;
+  background: #1d160c;
+  color: #cbb894;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cm-filters button.active,
+.cm-drawer-tgl.open {
+  background: #4caf3a;
+  border-color: #2f7f22;
+  color: #fff;
+}
+.cm-close {
+  position: static !important;
+  flex: none;
+}
+/* Toàn khu có tỷ lệ 600:160: thu gọn khung để không tạo hai mảng ngoại ô trống quá lớn. */
+.cm-dialog.cm-overview {
+  height: min(480px, calc(100vw * 0.27 + 170px), calc(100dvh - 28px));
+}
+.cm-stage {
+  position: relative;
+  min-height: 0;
+  background: #9eb976;
+}
+.cm-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #9eb976;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.cm-legend .cm-scalebar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.cm-legend .cm-scalebar b {
+  height: 5px;
+  border: 2px solid #f5e6c8;
+  border-top: 0;
+}
+.cm-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 22px;
+  margin: 0;
+  padding: 6px 9px;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+  border-radius: 9px;
+  background: rgba(28, 20, 10, 0.86);
+  border: 1px solid #7d5b2d;
+  color: #fff4dc;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.cm-legend li { display: flex; align-items: center; gap: 6px; }
+.cm-legend i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #1f150a; }
+.cm-canvas-wrap:active {
+  cursor: grabbing;
+}
+.cm-drawer {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  bottom: 92px;
+  width: 300px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(34, 26, 15, 0.95);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #6b5231;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+  z-index: 4;
+}
+.cm-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-bottom: 1px solid #4d3b22;
+  font-size: 13px;
+  color: #fff4dc;
+}
+.cm-drawer-head button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cm-items {
+  min-height: 0;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  align-content: start;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6a5332 #1a1208;
+}
+.cm-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 11px;
+  border: 1.5px solid #493720;
+  background: #2b2215;
+  color: #f3e6cc;
+  text-align: left;
+  cursor: pointer;
+}
+.cm-item:hover {
+  border-color: #8a6a3a;
+  background: #332819;
+}
+.cm-item.active {
+  border-color: #f2c454;
+  background: #3b2d18;
+}
+.cm-item.locked {
+  opacity: 0.72;
+}
+.cm-item-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex: none;
+}
+.cm-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.cm-item-txt {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.cm-item-txt strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.cm-item-txt small {
+  font-size: 11px;
+  line-height: 1.25;
+  color: #bfb090;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.cm-item-dist {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ffd86b;
+  white-space: nowrap;
+}
+.cm-item-dist.routing {
+  color: #7bf088;
+}
+.cm-item-dist svg {
+  width: 12px;
+  height: 12px;
+  color: #cbb894;
+}
+.cm-poi-card {
+  position: absolute;
+  /* giữa phía trên: không che chú thích/ điều khiển góc dưới */
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100% - 24px));
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: rgba(34, 25, 14, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid #7d5b2d;
+  box-shadow:
+    0 0 0 2px #1a1208,
+    0 12px 28px rgba(0, 0, 0, 0.52);
+  z-index: 3;
+}
+.cm-poi-thumb {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
+}
+.cm-poi-meta {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.cm-poi-plaque {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cm-poi-plaque strong {
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff4dc;
+}
+.cm-zone-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(242, 196, 84, 0.16);
+  border: 1px solid rgba(242, 196, 84, 0.4);
+  color: #ffd86b;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.cm-poi-meta small {
+  font-size: 12px;
+  color: #cbb894;
+}
+.cm-poi-act {
+  flex: none;
+}
+.cm-ctrl-pill {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(26, 18, 8, 0.9);
+  border: 1.5px solid #6b5231;
+  color: #fff4dc;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  z-index: 3;
+}
+.cm-ctrl-north {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffd86b;
+  padding: 0 4px;
+}
+.cm-ctrl-pill button {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff4dc;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cm-ctrl-pill button:hover,
+.cm-ctrl-pill button.on {
+  background: #4caf3a;
+  color: #fff;
+}
+.cm-ctrl-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 224, 160, 0.2);
+}
+.cm-ctrl-scale {
+  font-size: 11px;
+  color: #cbb894;
+  padding: 0 6px;
+}
+@media (max-width: 860px) {
+  .cm-hud {
+    width: min(184px, calc(100vw - var(--safe-left) - var(--cm-right)));
+  }
+  .cm-hud-acts .city-nav-btn {
+    padding-inline: 6px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .cm-mini {
+    height: 102px;
+  }
+  .cm-dialog {
+    height: calc(100dvh - 16px);
+  }
+  .cm-head-search {
+    width: 100%;
+    order: 4;
+  }
+  .cm-drawer {
+    width: calc(100% - 24px);
+    bottom: 110px;
+  }
+  .cm-poi-card {
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    transform: none;
+    max-width: none;
+  }
+  .cm-ctrl-pill {
+    right: 8px;
+    bottom: 8px;
+  }
+}
+
+/* Dọc: chừa cụm tài nguyên và nhiệm vụ ghim bên trái, cùng cột nút bên phải. */
+@media (width <= 700px) and (orientation: portrait) {
+  .cm-hud {
+    --cm-top: calc(var(--safe-top) + 204px);
+    --cm-right: calc(var(--safe-right) + 70px);
+  }
+}
+
+/* Ngang thấp: lưới tính năng và nút lái chiếm hai mép, đặt bản đồ vào giữa. */
+@media (height <= 600px) and (orientation: landscape) {
+  .cm-hud {
+    --cm-right: max(calc(var(--safe-right) + 190px), calc(50vw - 92px));
+  }
+  .cm-mini {
+    height: clamp(48px, calc(100dvh - var(--cm-top) - var(--safe-bottom) - 150px), 102px);
+  }
+}

@@ -1,0 +1,167 @@
+/* ── Màn chọn nhân vật (/create) theo phong cách GamePanel gỗ ấm + nền trời đồi ── */
+.cc-page {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 20px 12px 28px;
+  background: linear-gradient(#7cc4f2 0%, #bfe6fb 55%, #e8f6d2 100%);
+  overflow-x: hidden;
+}
+.cc-backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.cc-logo {
+  position: relative;
+  z-index: 1;
+  width: min(260px, 66vw);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 8px 16px rgba(40, 60, 20, 0.3));
+}
+.cc-panel {
+  position: relative;
+  z-index: 1;
+  max-height: none;
+  margin-top: 12px;
+}
+.cc-panel-wide {
+  width: min(840px, 100%);
+}
+.cc-panel .gpn-head {
+  display: grid;
+  gap: 2px;
+  padding: 14px 20px 10px 64px;
+}
+.cc-panel.has-close .gpn-head {
+  padding-right: 52px;
+}
+.cc-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.05fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.cc-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 340px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid #6a5332;
+  background: #e3efda;
+}
+.cc-stage > div {
+  flex: 1;
+  border-radius: 0 !important;
+}
+.cc-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.cc-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.cc-presets .gpn-btn {
+  width: 100%;
+  padding: 8px 14px;
+  white-space: normal;
+}
+.cc-colors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cc-color {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 230, 180, 0.08);
+  border: 1.5px solid #6a5332;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff4dc;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.12s;
+}
+.cc-color:hover {
+  background: rgba(255, 230, 180, 0.15);
+  border-color: #c9a050;
+}
+.cc-color:active {
+  transform: scale(0.98);
+}
+.cc-color:has(input:focus-visible) {
+  outline: 2px solid #ffd45a;
+  outline-offset: 2px;
+}
+.cc-color span {
+  min-width: 0;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+}
+.cc-color input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cc-color input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.cc-color input[type="color"]::-webkit-color-swatch {
+  border: 2px solid #e8dcc0;
+  border-radius: 50%;
+}
+.cc-color input[type="color"]::-moz-color-swatch {
+  border: 2px solid #e8dcc0;
+  border-radius: 50%;
+}
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.cc-actions > .gpn-btn {
+  flex: 1 1 140px;
+}
+@media (max-width: 680px) {
+  .cc-layout {
+    grid-template-columns: 1fr;
+  }
+  .cc-stage {
+    min-height: 0;
+  }
+  .cc-stage > div {
+    height: 250px !important;
+  }
+}

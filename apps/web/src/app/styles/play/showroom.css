@@ -1,0 +1,224 @@
+/* Thẻ xe ở Cửa Hàng Xe / Showroom: giấy kem viền gỗ kiểu game, ảnh lớn, ruy-băng hạng, nút Xu vàng / KC tím */
+.vh-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.vh-card {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 8px 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(#fffaf0, #f3e6c8);
+  border: 3px solid #8a5a2b;
+  box-shadow: inset 0 0 0 2px #f6d48a, 0 4px 0 #5c3a1a;
+  color: #4a2f14;
+}
+.vh-registration {
+  min-width: 0;
+  padding: 6px;
+  background: #2c2416;
+  border: 1px solid #997341;
+  border-radius: 8px;
+  text-align: center;
+  color: #fff4dc;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.vh-registration summary { cursor: pointer; }
+.vh-registration b { display: block; color: #ffd45a; font: bold 16px/1.4 monospace; }
+.vh-card.is-active { border-color: #3f8a3a; box-shadow: inset 0 0 0 2px #b9e6a6, 0 4px 0 #2d5e29; }
+.vh-pic {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 60%, #fff, #eadcbc);
+  border: 2px solid #d8bf8a;
+}
+.vh-c-premium .vh-pic { background: radial-gradient(circle at 50% 60%, #fff4e0, #f0c88a); }
+.vh-c-legend .vh-pic { background: radial-gradient(circle at 50% 60%, #fff8dc, #e6c25a); }
+.vh-c-luxury .vh-pic { background: radial-gradient(circle at 50% 60%, #f8f0ff, #d8c2f0); }
+.vh-pic img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.vh-order-pic img { max-height: min(180px, 25dvh); object-fit: contain; }
+.vh-card.is-locked .vh-pic img { filter: grayscale(0.85) brightness(0.8); }
+.vh-lock, .vh-own {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  translate: -50% 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(40, 24, 10, 0.82);
+}
+.vh-own { background: #3f8a3a; }
+.vh-tier {
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  left: -6px;
+  padding: 2px 10px;
+  border-radius: 4px 10px 10px 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  background: #7a8a6a;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.vh-mid { background: #3f7fb8; }
+.vh-luxury { background: #8a5cc0; }
+.vh-premium { background: #d07a1e; }
+.vh-legend { background: linear-gradient(90deg, #b8862b, #e8c25a); color: #3a2a08; }
+.vh-name { font-size: 15px; font-weight: 800; line-height: 1.2; }
+.vh-stats { display: flex; flex-wrap: wrap; gap: 4px; }
+.vh-stats span {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ead9b2;
+}
+.vh-buy { display: grid; gap: 5px; }
+.vh-btn {
+  border: 2px solid rgba(0, 0, 0, 0.35);
+  border-radius: 10px;
+  padding: 6px 8px;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  transition: transform 0.08s, filter 0.08s;
+}
+.vh-btn:not(:disabled):hover { filter: brightness(1.08); }
+.vh-btn:not(:disabled):active { transform: translateY(2px); box-shadow: none; }
+.vh-btn:disabled { cursor: not-allowed; filter: grayscale(0.7) opacity(0.6); }
+.vh-btn-xu { background: linear-gradient(#f7c948, #d99a1c); color: #3a2405; text-shadow: none; box-shadow: 0 3px 0 #8a5a0c; }
+.vh-btn-gem { background: linear-gradient(#9b7bea, #6a46c8); box-shadow: 0 3px 0 #3e2685; }
+.vh-btn-go { background: linear-gradient(#6cc35e, #3f8a3a); box-shadow: 0 3px 0 #2d5e29; }
+@media (max-width: 380px) {
+  .vh-grid { grid-template-columns: 1fr; }
+}
+
+/* Màn tối chuyển cảnh vào/ra showroom */
+.scene-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: #0b0b0e;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.scene-fade.is-on { opacity: 1; pointer-events: auto; }
+.scene-fade span {
+  color: #f6d48a;
+  font: 700 20px "Be Vietnam Pro", sans-serif;
+  letter-spacing: 1px;
+}
+
+/* Gợi ý phím trong showroom: phím E kiểu bàn phím game */
+.sr-prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 10px;
+  background: rgba(28, 20, 10, 0.88);
+  border: 2px solid #f6d48a;
+  color: #fff3d1;
+  font: 700 14px "Be Vietnam Pro", sans-serif;
+  white-space: nowrap;
+  animation: sr-bob 1.2s ease-in-out infinite;
+}
+.sr-prompt kbd {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: linear-gradient(#fff, #d9cdb4);
+  box-shadow: 0 3px 0 #8a7a5a;
+  color: #3a2405;
+  font: 900 15px sans-serif;
+}
+@keyframes sr-bob { 50% { translate: 0 -4px; } }
+.job-tracker, .stall-panel {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32;
+  width: min(440px, calc(100vw - 24px));
+  max-height: min(86dvh, calc(100dvh - 88px));
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1.5px solid rgba(255, 230, 180, 0.25);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(8px);
+  color: #fff6e5;
+}
+.job-tracker { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 800; }
+.job-tracker > span, .stall-head > span { min-width: 0; overflow-wrap: break-word; }
+.job-tracker small { display: block; font-weight: 500; }
+.job-tracker button, .stall-head button { flex: none; }
+.stall-panel { display: grid; gap: 8px; }
+.stall-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; }
+.stall-order { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255, 230, 180, 0.25); }
+.stall-dish { display: flex; align-items: center; gap: 6px; }
+.stall-panel img { flex: none; object-fit: contain; }
+.stall-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.stall-timer { display: grid; gap: 4px; font-size: .8rem; }
+.stall-timer progress { width: 100%; height: 8px; accent-color: #f2c454; }
+.stall-step { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; font-size: 13px; border: 1px solid rgba(255, 230, 180, 0.25); }
+.stall-step.cur { background: #3a2e1c; border-color: #c9a050; font-weight: 800; }
+.stall-step.done { color: #c5d5c0; text-decoration: line-through; }
+.stall-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.gpn-btn.stall-ing { flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 44px; padding: 6px; overflow-wrap: break-word; white-space: normal; }
+.ticket-cs-box {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(63, 154, 34, 0.16);
+  border: 1.5px solid #5fa83a;
+  color: #f3e6cc;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ticket-cs-box small { color: #d8ffc0; }
+.ticket-shop-list { display: grid; gap: 8px; }
+.ticket-shop-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(20, 15, 9, 0.62);
+  border: 1.5px solid #523e24;
+  color: #fff4dc;
+}
+.ticket-shop-row > span { flex: 1 1 180px; min-width: 0; line-height: 1.35; }
+.ticket-shop-row > span small { color: #cbb894; }
+.lg-sheet > .body .ticket-shop-row .btn-primary,
+.lg-sheet > .body .ticket-shop-row .btn-primary:hover {
+  width: auto;
+  flex: none;
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 13px;
+}

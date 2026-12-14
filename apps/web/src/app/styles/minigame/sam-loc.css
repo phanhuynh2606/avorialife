@@ -1,0 +1,3 @@
+/* Sâm Lốc: nhãn trạng thái cạnh thẻ người chơi; dòng nhắc chuyển đỏ khi bộ chọn không hợp lệ */
+.ctb-tags { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ctb-hint.bad { color: #ff9b8f; }

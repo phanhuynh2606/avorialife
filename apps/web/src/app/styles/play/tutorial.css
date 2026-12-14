@@ -1,0 +1,199 @@
+/* Khung thoại tân thủ: kính tối đồng bộ HUD + nhân vật đứng nhô ra ngoài bên trái; chạm để đi tiếp */
+.tut-wrap {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  pointer-events: auto;
+  animation: tut-in 0.3s ease-out;
+}
+.tut-box {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 14px 18px 14px 14px;
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(255, 230, 180, 0.28);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 240, 200, 0.14);
+  color: #fff6e5;
+  cursor: pointer;
+  user-select: none;
+}
+.tut-box.claim {
+  cursor: default;
+}
+.tut-npc {
+  flex: 0 0 94px;
+  height: 128px;
+  margin: -42px 0 -8px -4px;
+  display: grid;
+  place-items: end center;
+  pointer-events: none;
+}
+.tut-npc img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  display: block;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+}
+.tut-npc:not(.mail) img {
+  height: auto;
+  aspect-ratio: 1;
+}
+.tut-npc img[hidden] {
+  display: none;
+}
+.tut-npc.mail {
+  flex-basis: 80px;
+  height: 80px;
+  margin: -14px 0 4px 2px;
+  place-items: center;
+}
+.tut-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+}
+.tut-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-right: 20px;
+}
+.tut-name {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd866, #e69b18);
+  color: #3f2204;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+.tut-goal {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 230, 180, 0.12);
+  border: 1px solid rgba(255, 230, 180, 0.2);
+  color: #f6dfa8;
+}
+.tut-text {
+  margin: 0;
+  min-height: 2.2em;
+  font-size: 15.5px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: #fff8ea;
+  animation: tut-type 0.25s ease-out;
+}
+.tut-box.letter .tut-text {
+  font-style: italic;
+  color: #fdecc4;
+}
+.tut-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 20px;
+}
+.tut-more {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffd66b;
+  animation: tut-bob 0.9s ease-in-out infinite;
+}
+.tut-claim {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+  background: linear-gradient(180deg, #ffd45a, #e0901a);
+  color: #3f2204;
+  box-shadow: 0 3px 0 #8a520a;
+}
+.tut-claim .hud-img {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.tut-skip {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 230, 180, 0.35);
+  background: rgba(15, 23, 42, 0.92);
+  color: #f5e6c8;
+  font-weight: 900;
+  font-size: 13px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+.tut-skip:hover {
+  background: #334155;
+  color: #fff;
+}
+@keyframes tut-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+}
+@keyframes tut-type {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tut-bob {
+  50% {
+    transform: translateY(3px);
+  }
+}
+@media (max-width: 520px) {
+  .tut-box {
+    padding: 12px 14px 12px 10px;
+    gap: 10px;
+  }
+  .tut-npc {
+    flex-basis: 74px;
+    height: 102px;
+    margin: -28px 0 -6px -4px;
+  }
+  .tut-npc.mail {
+    flex-basis: 64px;
+    height: 64px;
+    margin: -10px 0 2px 0;
+  }
+  .tut-text {
+    font-size: 14.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tut-wrap,
+  .tut-text,
+  .tut-more {
+    animation: none;
+  }
+}

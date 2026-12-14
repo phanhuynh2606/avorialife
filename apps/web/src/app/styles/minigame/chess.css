@@ -1,0 +1,161 @@
+/* Cờ Vua/Tướng: nước vừa đi tô vàng cả ô (dễ thấy hơn viền), gợi ý tô xanh, toạ độ góc ô như bàn giấy */
+.mg-chess .mg-cell.sq.last { background: #f2df74; }
+.mg-chess .mg-cell.sq.dark.last { background: #c9a944; }
+.mg-cell.mg-hintsq { box-shadow: inset 0 0 0 4px #2fb4ff, inset 0 0 18px rgba(47, 180, 255, 0.55); }
+@media (prefers-reduced-motion: no-preference) { .mg-cell.mg-hintsq { animation: mg-hint 0.9s ease-in-out infinite alternate; } }
+@keyframes mg-hint { to { box-shadow: inset 0 0 0 4px #8fd8ff, inset 0 0 26px rgba(47, 180, 255, 0.8); } }
+.mg-cell { position: relative; }
+.mg-coord { position: absolute; z-index: 1; font: 800 clamp(8px, 1.8vw, 12px)/1 system-ui, sans-serif; opacity: 0.9; pointer-events: none; }
+.mg-coord.r { left: 3px; top: 3px; }
+.mg-coord.f { right: 3px; bottom: 2px; }
+.mg-chess .mg-cell.sq .mg-coord { color: #b58863; }
+.mg-chess .mg-cell.sq.dark .mg-coord { color: #f3e6cc; }
+.mg-hintbtn { margin: 6px 0; }
+/* Cờ Tướng v2: bàn giao điểm 9×10 (SVG) + quân gỗ đặt theo %, trượt bằng transition left/top */
+.xq-v2 { display: grid; gap: 6px; justify-items: center; touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent; }
+.xq-player { width: min(100%, 580px); display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 10px; border-radius: 10px; background: #fff8e6; box-shadow: inset 0 0 0 2px #c9a46a; }
+.xq-player.turn { box-shadow: inset 0 0 0 2px #ffc83d, 0 0 12px rgba(255, 200, 61, 0.7); }
+.xq-player b { white-space: nowrap; }
+.xq-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.xq-dot.red { background: #b3261e; } .xq-dot.black { background: #1f2a37; }
+.xq-tray { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; justify-content: flex-end; }
+.mg-piece.xq-mini { width: 22px; font-size: 7px; box-shadow: inset 0 0 0 1px currentColor; letter-spacing: -0.06em; }
+.xq-stage { width: 100%; container-type: inline-size; display: grid; place-items: center; }
+.xq-board { position: relative; width: min(100cqw, 580px); aspect-ratio: 9 / 10; border-radius: 12px; background: linear-gradient(135deg, #f0d39a, #e2bb76); box-shadow: inset 0 0 0 6px #a86f32, 0 10px 18px rgba(60, 35, 10, 0.35); }
+.xq-lines { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #5a3a12; }
+.xq-river text { fill: #6a4416; stroke: none; font: 700 40px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; letter-spacing: 0.1em; }
+.xq-pt { position: absolute; z-index: 1; width: 11.11%; height: 10%; translate: -50% -50%; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.xq-pt.last::after { content: ""; position: absolute; inset: 6%; border: 3px dashed #d9780f; border-radius: 10px; }
+.xq-pt.pending::after { content: ""; position: absolute; inset: 22%; border-radius: 50%; background: rgba(79, 154, 42, 0.5); }
+.xq-pt.mg-hintsq { box-shadow: inset 0 0 0 4px #2fb4ff, inset 0 0 18px rgba(47, 180, 255, 0.55); }
+.mg-piece.xq-pc { position: absolute; z-index: 2; width: 9.8%; translate: -50% -50%; pointer-events: none; font-size: clamp(8px, 2.4cqw, 15px); }
+.mg-piece.xq-pc.han { font: 700 clamp(12px, 4.4cqw, 26px)/1 serif; letter-spacing: 0; }
+.mg-piece.xq-pc.sel { scale: 1.14; z-index: 3; box-shadow: inset 0 0 0 3px #f6e2b8, inset 0 0 0 5px currentColor, 0 0 0 3px #ffd34d, 0 10px 12px rgba(0, 0, 0, 0.4); }
+.mg-piece.xq-pc.chk { box-shadow: inset 0 0 0 3px #f6e2b8, inset 0 0 0 5px currentColor, 0 0 0 4px #ff3b30, 0 0 18px #ff3b30; }
+@media (prefers-reduced-motion: no-preference) {
+  .mg-piece.xq-pc { transition: left 0.22s ease-out, top 0.22s ease-out, scale 0.15s; }
+  .mg-piece.xq-pc.chk { animation: xq-chk 0.8s ease-in-out infinite alternate; }
+}
+@keyframes xq-chk { to { box-shadow: inset 0 0 0 3px #f6e2b8, inset 0 0 0 5px currentColor, 0 0 0 7px rgba(255, 59, 48, 0.5), 0 0 26px #ff3b30; } }
+.xq-3d { width: min(100cqw, 580px); aspect-ratio: 9 / 10; border-radius: 12px; overflow: hidden; touch-action: none; background: #3b2a1a; }
+.xq-loading { display: grid; place-items: center; color: #f3e6cc; font-weight: 700; }
+.xq-tools { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.xq-tool { min-width: 46px; min-height: 46px; padding: 6px 10px; border-radius: 24px; border: 0; display: grid; place-items: center; font-size: 14px; font-weight: 900; color: #fff; background: #3b82f6; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 2px 4px rgba(0, 0, 0, 0.2); cursor: pointer; }
+.xq-legend { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.xq-legend span { display: inline-flex; align-items: center; gap: 3px; }
+.xq-legend .xq-ico { width: 1.25em; height: 1.25em; }
+.xq-tool[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #7c5cff; }
+.xq-tool:active { translate: 0 1px; scale: 0.97; }
+.xq-tool:disabled { opacity: 0.6; }
+.xq-eval { position: relative; width: min(100%, 580px); height: 18px; border-radius: 9px; overflow: hidden; background: #1f2a37; }
+.xq-eval i { position: absolute; inset: 0 auto 0 0; background: #c0392b; transition: width 0.4s; }
+.xq-eval span { position: relative; display: block; text-align: center; font: 800 11px/18px system-ui; color: #fff; text-shadow: 0 1px 2px #000; }
+/* Cả vùng bàn minigame luôn một kiểu con trỏ: rê qua khe giữa ô/quân không bị nháy default ↔ pointer ↔ crosshair */
+[data-mg-board], [data-mg-board] * { cursor: pointer !important; }
+/* Cờ Vua dùng chung khung thanh kỳ thủ/nút tròn với Cờ Tướng */
+.xq-dot.white { background: #f1e6d0; box-shadow: inset 0 0 0 1px #8a7a5a; }
+.cv-mini { width: 20px; height: 20px; object-fit: contain; }
+.cv-3d { aspect-ratio: 1; }
+.mg-chess.xq-v2 > .mg-grid { width: min(100%, 560px); }
+/* Ô/giao điểm đi được khi đã chọn quân: chấm tròn ô trống, vòng tròn ô ăn được */
+.mg-cell.dot::after, .xq-pt.dot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; translate: -50% -50%; border-radius: 50%; background: rgba(40, 30, 20, 0.35); pointer-events: none; z-index: 2; }
+.mg-cell.cap::after, .xq-pt.cap::after { content: ""; position: absolute; inset: 4%; border-radius: 50%; box-shadow: inset 0 0 0 5px rgba(40, 30, 20, 0.35); pointer-events: none; z-index: 2; }
+.xq-pt.cap { z-index: 3; }
+
+/* Cờ Tướng: chất liệu đổi qua biến CSS (gắn inline trên .xq-v2 từ PALETTE) */
+.xq-v2 .xq-board { background: linear-gradient(135deg, var(--xq-b1, #f0d39a), var(--xq-b2, #e2bb76)); box-shadow: inset 0 0 0 6px var(--xq-edge, #a86f32), 0 10px 18px rgba(60, 35, 10, 0.35); }
+.xq-v2 .xq-lines { stroke: var(--xq-line, #5a3a12); }
+.xq-v2 .xq-river text { fill: var(--xq-line, #6a4416); opacity: 0.85; }
+.xq-v2 .mg-piece { background: radial-gradient(circle at 35% 30%, var(--pc-hi, #fff3d6) 0%, transparent 50%), var(--pc-bg, #e2bd7d); box-shadow: inset 0 0 0 3px var(--pc-hi, #f6e2b8), inset 0 0 0 5px currentColor, inset 0 -3px 4px rgba(0, 0, 0, 0.25), 0 3px 0 rgba(0, 0, 0, 0.35), 0 5px 6px rgba(0, 0, 0, 0.35); text-shadow: none; }
+.xq-v2 .mg-piece.red { color: var(--pc-red, #b3261e); }
+.xq-v2 .mg-piece.black { color: var(--pc-black, #1f2a37); }
+.xq-ico { width: 64%; height: 64%; display: block; }
+.mg-piece.xq-mini .xq-ico { width: 70%; height: 70%; }
+/* Quân bị ăn: mờ dần + thu nhỏ rồi được gỡ sau 220ms */
+.mg-piece.xq-pc.gone { z-index: 1; animation: xq-gone 0.22s ease-in forwards; }
+@keyframes xq-gone { to { opacity: 0; scale: 0.4; } }
+.xq-note { margin: 0; padding: 6px 12px; border-radius: 999px; background: #3a2a12; color: #fff3d6; font-weight: 700; font-size: 0.85rem; }
+@media (prefers-reduced-motion: no-preference) { .xq-note { animation: mg-banner 0.25s ease-out; } }
+
+/* Cờ Tướng: chữ Hán theo kiểu chữ chọn trong bảng giao diện */
+.xq-v2 .mg-piece.han { font-family: var(--xq-han-font, serif); font-weight: var(--xq-han-weight, 700); }
+/* Bảng chọn giao diện bàn cờ (khung giấy kem, nút bo tròn như game) */
+.xq-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(30, 20, 30, 0.55); backdrop-filter: blur(3px); }
+.xq-sheet { width: min(100%, 500px); max-height: 92dvh; overflow: auto; padding: 18px 18px 14px; border-radius: 22px; background: #fffaf2; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); }
+.xq-sheet h3 { margin: 0 0 12px; text-align: center; font-size: 1.25rem; }
+.xq-sheet h4 { margin: 14px 0 8px; font-size: 0.95rem; }
+.xq-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.xq-theme { display: grid; gap: 6px; padding: 8px; border-radius: 14px; border: 2px solid #ead8bd; background: #fff; cursor: pointer; font: inherit; }
+.xq-theme[aria-pressed="true"] { border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.2); }
+.xq-swatch { position: relative; display: flex; justify-content: center; align-items: center; gap: 8%; height: 64px; border-radius: 8px; border: 2px solid; overflow: hidden; }
+.xq-swatch > i { position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; }
+.xq-swatch > i.v { left: 50%; right: auto; top: 0; bottom: 0; width: 1.5px; height: auto; }
+.mg-piece.xq-sw-pc { position: relative; width: 36px; font-size: 16px; }
+.xq-theme b { font-size: 0.85rem; }
+.xq-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.xq-seg button, .xq-fonts button { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 2px solid #ead8bd; background: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.xq-seg button[aria-pressed="true"] { background: #2b2238; border-color: #2b2238; color: #fff; }
+.xq-legend { margin: 8px 0 0; font-size: 0.75rem; color: #7a6a5a; }
+.xq-fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.xq-fonts button { display: grid; justify-items: center; gap: 2px; border-radius: 12px; padding: 8px 4px; }
+.xq-fonts button span { font-size: 28px; line-height: 1; color: #c0392b; }
+.xq-fonts button small { font-size: 0.75rem; }
+.xq-fonts button[aria-pressed="true"] { border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.2); }
+.xq-done { width: 100%; min-height: 48px; margin-top: 16px; border-radius: 999px; border: 2px solid #ead8bd; background: #fff; font: inherit; font-weight: 900; cursor: pointer; }
+@media (max-width: 380px) { .xq-themes { grid-template-columns: repeat(2, 1fr); } }
+
+/* Cờ Thú v2: HUD 2 thanh kỳ thủ + bàn 2.5D/3D */
+.ct-v2 { display: grid; gap: 8px; width: 100%; max-width: 26rem; margin-inline: auto; }
+.ct-player { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; border: 2px solid; background: #fffaf0; transition: box-shadow 0.2s; }
+.ct-player.blue { border-color: #2f7de1; }
+.ct-player.red { border-color: #e2483d; }
+.ct-player.blue.turn { box-shadow: 0 0 0 3px rgba(47, 125, 225, 0.35), 0 0 14px rgba(47, 125, 225, 0.5); }
+.ct-player.red.turn { box-shadow: 0 0 0 3px rgba(226, 72, 61, 0.35), 0 0 14px rgba(226, 72, 61, 0.5); }
+.ct-who { display: grid; min-width: 0; flex: 0 1 auto; }
+.ct-who b { font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-who small { font-size: 0.7rem; color: #6a5a48; }
+.ct-zoo { display: flex; gap: 2px; margin-left: auto; }
+.ct-zoo span { position: relative; width: 24px; height: 24px; }
+.ct-zoo img { width: 100%; height: 100%; object-fit: contain; }
+.ct-zoo i { position: absolute; right: -2px; bottom: -2px; font: 800 9px/1 system-ui; font-style: normal; background: #fff; border-radius: 6px; padding: 1px 2px; }
+.ct-zoo .dead { filter: grayscale(1); opacity: 0.42; }
+.ct-zoo .dead::after { content: ""; position: absolute; inset: 45% -2px auto; height: 2px; background: #c0392b; transform: rotate(-35deg); }
+.ct-stage { position: relative; }
+.ct-tools { justify-content: center; }
+.ct-25d > button { aspect-ratio: 1; padding: 0; display: grid; place-items: center; border: 2px solid transparent; border-radius: 5px; color: #18303b; font-size: clamp(0.85rem, 4vw, 1.55rem); }
+.ct-25d > button.last { box-shadow: inset 0 0 0 3px rgba(255, 210, 60, 0.85); }
+.ct-25d > button[aria-pressed="true"] { border-color: #ffd23a; }
+.ct-25d > button.can .ct-fig::before { box-shadow: 0 0 8px 2px rgba(255, 240, 160, 0.9); }
+/* Huy hiệu bậc góc chân đế; mắc bẫy thành 0 nền xám */
+.ct-rk { position: absolute; right: -4%; bottom: 4%; z-index: 3; translate: 0 0 2px; min-width: 1.35em; height: 1.35em; border-radius: 50%; display: grid; place-items: center; font: 900 clamp(9px, 2.8vw, 13px)/1 system-ui; font-style: normal; color: #fff; border: 1.5px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.ct-fig.blue .ct-rk { background: #2f7de1; }
+.ct-fig.red .ct-rk { background: #e2483d; }
+.ct-fig.weak img { filter: grayscale(0.8) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); }
+.ct-fig.weak .ct-rk { background: #8a8a8a; }
+.ct-fig.swim::before { border-color: rgba(255, 255, 255, 0.85) !important; border-style: dashed; background: rgba(255, 255, 255, 0.25) !important; }
+/* Cờ tam giác vẫy ở hang */
+.ct-flag { position: absolute; left: 42%; top: 20%; width: 3px; height: 60%; border-radius: 2px; background: #6a4a18; pointer-events: none; }
+.ct-flag::after { content: ""; position: absolute; left: 2px; top: 0; border-left: 20px solid; border-top: 8px solid transparent; border-bottom: 8px solid transparent; transform-origin: left; }
+.den.blue .ct-flag::after { border-left-color: #2f7de1; }
+.den.red .ct-flag::after { border-left-color: #e2483d; }
+.ct-3d { width: 100%; aspect-ratio: 7 / 9; border-radius: 12px; overflow: hidden; background: #a9d8f0; }
+.ct-loading { display: grid; place-items: center; font-weight: 700; color: #2a4a5a; }
+@media (prefers-reduced-motion: no-preference) {
+  .ct-fig.sel img { animation: ct-bob 0.6s ease-in-out infinite alternate; }
+  .ct-flag::after { animation: ct-wave 1.2s ease-in-out infinite alternate; }
+}
+@keyframes ct-bob { to { translate: 0 -10%; } }
+@keyframes ct-wave { to { transform: scaleX(0.7) skewY(8deg); } }
+/* Điện thoại xoay ngang: bàn ở giữa, 2 thanh kỳ thủ 2 bên */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ct-v2 { max-width: none; grid-template-columns: minmax(0, 1fr) min(62dvh, 22rem) minmax(0, 1fr); align-items: center; }
+  .ct-v2 > .ct-player { flex-direction: column; align-items: stretch; }
+  .ct-v2 > .ct-player:first-child { grid-column: 1; grid-row: 1; }
+  .ct-v2 > .ct-stage { grid-column: 2; grid-row: 1 / span 2; }
+  .ct-v2 > .ct-player:nth-child(3) { grid-column: 3; grid-row: 1; }
+  .ct-v2 > .ct-tools { grid-column: 3; grid-row: 2; }
+  .ct-zoo { flex-wrap: wrap; margin-left: 0; }
+}
+.ct-stage { isolation: isolate; z-index: 0; }
+
+.ct-25d > button { min-width: 0; min-height: 0; }

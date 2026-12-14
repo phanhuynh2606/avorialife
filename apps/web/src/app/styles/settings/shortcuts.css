@@ -1,0 +1,7 @@
+/* Cài đặt: bảng phím tắt + nhật ký "Có gì mới" */
+.set-keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 0; font-size: 13px; }
+.set-keys dt { white-space: nowrap; }
+.set-keys dd { margin: 0; opacity: 0.9; }
+.set-keys kbd { padding: 2px 7px; border-radius: 6px; border: 1px solid #5a4528; background: #1d160c; color: #f5ecd2; font-size: 12px; }
+.set-news { display: grid; gap: 12px; max-height: 50vh; overflow-y: auto; }
+.set-news ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }

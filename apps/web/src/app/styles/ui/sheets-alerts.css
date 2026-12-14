@@ -1,0 +1,167 @@
+/* ── Sheet & Alert đồng bộ phong cách bảng gỗ ấm của GamePanel (.gpn) ── */
+.lg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: auto;
+  background: rgba(10, 6, 2, 0.5);
+  animation: lg-fade 0.2s ease-out;
+}
+.lg-sheet.lg-surface,
+.lg-pop.lg-surface {
+  background: #2c2416;
+  color: #f3e6cc;
+  border: 2px solid #5a4528;
+  box-shadow:
+    0 0 0 3px #1a1208,
+    0 20px 50px rgba(0, 0, 0, 0.55);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* Bảng nổi cạnh vật được bấm (ô đất): toạ độ màn hình do cảnh 3D gửi lên */
+.lg-pop {
+  position: fixed;
+  width: 260px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  display: grid;
+  gap: 8px;
+  animation: lg-fade 0.15s ease-out;
+}
+.lg-pop p {
+  margin: 0;
+  font-size: 14px;
+}
+.lg-pop .btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 15px;
+}
+.npc-affinity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(20, 15, 9, 0.62);
+  border: 1.5px solid #523e24;
+  color: #f3e6cc;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.npc-affinity small {
+  color: #cbb894;
+}
+.side-quest.locked {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(20, 15, 9, 0.45);
+  border: 1px dashed #6a5332;
+  color: #cbb894;
+  font-size: 13px;
+}
+
+/* ── Alert xác nhận đồng bộ GamePanel ── */
+.lg-alert-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 6, 2, 0.55);
+  pointer-events: auto;
+  animation: lg-fade 0.15s ease-out;
+}
+.lg-alert.lg-surface {
+  background: #2c2416;
+  color: #f3e6cc;
+  border: 2px solid #5a4528;
+  box-shadow:
+    0 0 0 3px #1a1208,
+    0 20px 50px rgba(0, 0, 0, 0.55);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.lg-alert {
+  width: min(340px, calc(100vw - 32px));
+  padding: 18px;
+  border-radius: 20px;
+  animation: lg-pop 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.lg-alert h2,
+.lg-alert p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+.lg-alert h2 {
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff4dc;
+}
+.lg-alert p {
+  margin-top: 8px;
+  padding-bottom: 18px;
+  color: #dfd0b0;
+}
+.lg-alert .actions {
+  display: flex;
+  gap: 10px;
+}
+.lg-alert .actions button {
+  flex: 1;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1.5px solid #6a5332;
+  border-radius: 12px;
+  background: #3a2e1c;
+  color: #f3e6cc;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.lg-alert .actions button[data-role="default"] {
+  border: 0;
+  background: linear-gradient(#4caf3a, #2f7f22);
+  box-shadow: 0 3px 0 #1f5a14;
+  color: #fff;
+}
+.lg-alert .actions button[data-role="destructive"] {
+  border: 0;
+  background: linear-gradient(#d0503a, #9a2a1a);
+  box-shadow: 0 3px 0 #5a1408;
+  color: #fff;
+}
+
+@keyframes lg-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lg-rise {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@keyframes lg-pop {
+  from {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-overlay,
+  .lg-sheet,
+  .lg-alert-overlay,
+  .lg-alert {
+    animation: none;
+  }
+}
+
+a {
+  color: var(--tint);
+}

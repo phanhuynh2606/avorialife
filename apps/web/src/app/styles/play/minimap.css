@@ -1,0 +1,214 @@
+/* ── Minimap góc phải ("Bản đồ nhỏ") & Bản đồ 2D Avoria (CityPoiNav) ── */
+.cm-hud {
+  --cm-right: calc(var(--safe-right) + 84px);
+  --cm-top: calc(var(--safe-top) + 96px);
+  position: fixed;
+  top: var(--cm-top);
+  right: var(--cm-right);
+  width: min(230px, calc(100vw - var(--safe-left) - var(--cm-right)));
+  z-index: 25;
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+}
+.cm-mini-card {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(28, 20, 10, 0.94);
+  border: 2px solid #7d5b2d;
+  box-shadow:
+    0 0 0 2px #191107,
+    0 10px 24px rgba(0, 0, 0, 0.5);
+  color: #fff4dc;
+}
+.cm-mini-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(255, 224, 160, 0.14);
+}
+.cm-mini-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: #49db5c;
+  box-shadow: 0 0 8px rgba(73, 219, 92, 0.7);
+}
+.cm-mini-title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.15;
+}
+.cm-mini-title b {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+.cm-mini-title small {
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: #cbb894;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.cm-mini-ic {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 224, 160, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff4dc;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.cm-mini-ic:hover {
+  background: #4caf3a;
+  border-color: #2f7f22;
+}
+.cm-mini {
+  position: relative;
+  width: 100%;
+  height: 132px;
+  overflow: hidden;
+  cursor: pointer;
+  background: #cfc49f;
+}
+.cm-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cm-mini-mode {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(26, 18, 8, 0.84);
+  color: #fff4dc;
+  border: 1px solid rgba(255, 224, 160, 0.28);
+  cursor: pointer;
+}
+.cm-mini-mode:hover {
+  background: #4caf3a;
+}
+.cm-mini-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #bfb090;
+  border-top: 1px solid rgba(255, 224, 160, 0.1);
+}
+.cm-mini-foot button[aria-pressed="true"] {
+  background: #64451d;
+  color: #fff4dc;
+}
+.cm-mini-foot .gpn-btn {
+  min-width: 0;
+  padding: 4px 8px;
+}
+/* tên đường đang đi: chữ to, sáng để liếc là đọc được khi lái */
+.cm-mini-foot b {
+  color: #fff4dc;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-compass {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.cm-compass i {
+  display: inline-block;
+  font-style: normal;
+  color: #ff6b5a;
+  font-weight: 900;
+}
+.cm-hud-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.city-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+.city-nav-btn .hud-img,
+.city-nav-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.cm-route-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(28, 20, 10, 0.94);
+  border: 1.5px solid #59b348;
+  color: #fff4dc;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+.cm-route-txt {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.cm-route-txt b {
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.cm-route-txt small {
+  font-size: 11px;
+  color: #7bf088;
+}
+.cm-route-x {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.cm-route-x:hover {
+  background: #c94435;
+}
+.city-nav-arrow {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: #4caf3a;
+  color: #fff;
+  transition: transform 80ms linear;
+}

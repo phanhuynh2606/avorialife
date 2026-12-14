@@ -1,6 +1,6 @@
 "use client";
 
-// Thành phần Liquid Glass theo bộ Figma iOS 27; kiểu nằm ở globals.css (.lg-*), ở đây chỉ hành vi và trợ năng.
+// Thành phần Liquid Glass theo bộ Figma iOS 27. Kiểu .lg-* nằm trong app/styles/ui/.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { GiPadlock } from "./icons";
 import { useEscape } from "../hooks/use-escape";

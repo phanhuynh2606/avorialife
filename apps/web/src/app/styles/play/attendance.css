@@ -1,0 +1,82 @@
+.gpn-att {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1.5px solid #5a4528;
+}
+.gpn-att-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #fff4dc;
+}
+.gpn-att-ticket {
+  font-size: 12px;
+  color: #f3c460;
+  font-weight: 800;
+}
+.gpn-att-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.gpn-att-dot {
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.35);
+  color: #a89678;
+  border: 1px solid rgba(255, 230, 180, 0.12);
+}
+.gpn-att-dot.done {
+  background: #3f9a22;
+  color: #fff;
+  border-color: #9be35a;
+}
+.gpn-att-dot.rest {
+  background: #b87a1a;
+  color: #fff;
+  border-color: #ffd45a;
+}
+.gpn-att-miles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.gpn-mile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(20, 15, 9, 0.58);
+  border: 1.5px solid #523e24;
+}
+.gpn-mile.done {
+  border-color: #6cc23a;
+  background: rgba(44, 72, 24, 0.42);
+}
+.gpn-mile.claimed {
+  opacity: 0.6;
+}
+.gpn-mile-pts {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffd45a;
+  flex: none;
+}
+.gpn-mile-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}

@@ -1,0 +1,17 @@
+.gpn-qty input::-webkit-outer-spin-button,
+.gpn-qty input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ── Quà (Điểm danh 7 ngày + Giftcode) & Nhiệm vụ ── */
+.gpn-btn.sm {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 13px;
+  line-height: 1.2;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

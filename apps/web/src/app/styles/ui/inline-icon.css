@@ -1,0 +1,8 @@
+/* Ảnh icon nhỏ chen trong chữ/nút (thay react-icons) */
+.li-img {
+  width: 1.25em;
+  height: 1.25em;
+  object-fit: contain;
+  vertical-align: -0.28em;
+  display: inline-block;
+}

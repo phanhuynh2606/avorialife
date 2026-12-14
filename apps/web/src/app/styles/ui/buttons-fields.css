@@ -1,0 +1,160 @@
+/* ── Vật liệu */
+/* Regular (Light): trắng 25% cộng sáng + 60% color-dodge, Background Blur 100 (Figma) ≈ blur 50px CSS */
+.panel {
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(50px) saturate(1.8);
+  -webkit-backdrop-filter: blur(50px) saturate(1.8);
+  border-radius: 20px;
+  box-shadow: var(--glass-edge);
+  color: var(--text);
+}
+/* Sheet/Alert: trắng 70% (Lighten) + xám 10% (Darken), bóng r48 o(0,8) 25% */
+.lg-surface {
+  background: rgba(250, 250, 250, 0.78);
+  backdrop-filter: blur(24px) saturate(1.8);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow:
+    0 8px 48px rgba(0, 0, 0, 0.25),
+    0 0 0 0.5px rgba(0, 0, 0, 0.14),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.8);
+  color: var(--text);
+}
+
+/* ── Button - Liquid Glass - Text: Large 50 px, đệm 16/20, bo 1000, chữ 17/510 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 1000px;
+  /* Style=Glass: đen 25% + trắng 25% + #444 60% cộng sáng + #f8f8f8 20% luminosity → xám sáng trong */
+  background: rgba(247, 247, 247, 0.6);
+  backdrop-filter: blur(4px) saturate(1.6);
+  -webkit-backdrop-filter: blur(4px) saturate(1.6);
+  box-shadow: var(--glass-edge);
+  color: #1a1a1a;
+  font-size: 17px;
+  font-weight: 510;
+  line-height: 18px;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform 0.12s,
+    background 0.15s;
+}
+.btn:hover {
+  background: rgba(255, 255, 255, 0.75);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+/* Style=Glass Prominent: nền trắng 94% + Tint (Linear Burn) → tint đặc, chữ trắng */
+.btn-primary,
+.btn-primary:hover {
+  background: var(--tint);
+  color: #fff;
+}
+.btn-primary:hover {
+  filter: brightness(1.08);
+}
+/* Size=Medium: 34 px, đệm 8/12 */
+.btn-sm {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+/* Nút tròn 44 px trên thanh công cụ Sheet */
+.btn-icon {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.btn:focus-visible,
+.field input:focus-visible,
+.lg-switch:focus-visible,
+.lg-seg button:focus-visible,
+.lg-tab:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+/* ── Text Field: hàng 52 px, đệm ngang 16, chữ 17/510 ls −0.43, nền Fill 16% bo 26, con trỏ Tint */
+.field {
+  display: grid;
+  gap: 6px;
+}
+.field label {
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 590;
+  color: var(--text-dim);
+}
+.field input:not([type="color"]) {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 510;
+  letter-spacing: -0.43px;
+  caret-color: var(--tint);
+}
+.field input:not([type="color"])::placeholder {
+  color: var(--text-faint);
+}
+.field input:not([type="color"]):disabled {
+  opacity: 0.5;
+}
+.field input:not([type="color"])[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+.rules {
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-dim);
+  display: grid;
+  gap: 2px;
+}
+.rules li::before {
+  content: "○ ";
+}
+.rules li[data-ok="true"] {
+  color: var(--ok);
+}
+.rules li[data-ok="true"]::before {
+  content: "✓ ";
+}
+.hint {
+  padding: 0 16px;
+  font-size: 13px;
+  min-height: 18px;
+}
+/* Dòng gợi ý rỗng không chiếm chỗ để khoảng cách giữa các ô đều như trang đăng nhập */
+.hint:empty {
+  display: none;
+}
+.hint[data-tone="ok"] {
+  color: var(--ok);
+}
+.hint[data-tone="bad"] {
+  color: var(--danger);
+}
+.alert {
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: rgba(255, 59, 48, 0.12);
+  font-size: 15px;
+}

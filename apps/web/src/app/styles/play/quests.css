@@ -1,0 +1,323 @@
+.gpn-qlist {
+  display: grid;
+  gap: 10px;
+}
+/* Dải lộ trình tiến độ nhiệm vụ ngày (Milestone Track) */
+.gpn-mtrack {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 2px solid #4c9a2a;
+  background: linear-gradient(180deg, #56b534 0%, #3a8322 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 10px rgba(0, 0, 0, 0.35);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gpn-mtrack::-webkit-scrollbar {
+  display: none;
+}
+.gpn-mtrack-pill {
+  flex: none;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 2px solid #9bd0ff;
+  background: linear-gradient(180deg, #4b9cf5 0%, #2468c7 100%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 3px 0 #173f80;
+}
+.gpn-mtrack-nodes {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.gpn-mtrack-line {
+  flex: 1 1 18px;
+  min-width: 14px;
+  height: 5px;
+  background: rgba(16, 40, 12, 0.45);
+}
+.gpn-mtrack-line.on {
+  background: linear-gradient(90deg, #ffd45a, #ffe999);
+}
+.gpn-mtrack-node {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(20, 42, 16, 0.7);
+  background: rgba(24, 18, 10, 0.72);
+  color: #cbb894;
+  font-size: 18px;
+}
+.gpn-mtrack-node.done {
+  border-color: #9be35a;
+  background: #2f2314;
+  color: #ffd45a;
+}
+.gpn-mtrack-node.cur {
+  border-color: #ffd45a;
+  background: #3a2b16;
+  color: #fff4dc;
+  box-shadow: 0 0 0 3px rgba(255, 212, 90, 0.35);
+}
+.gpn-mtrack-ok {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #4caf3a;
+  border: 2px solid #1a1208;
+  color: #fff;
+  font-size: 10px;
+}
+.gpn-qhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+}
+.gpn-qhead strong {
+  font-size: 14.5px;
+  color: #fff4dc;
+}
+.gpn-qhead span {
+  font-size: 12.5px;
+  color: #cbb894;
+}
+.gpn-qcard {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(20, 15, 9, 0.62);
+  border: 2px solid #523e24;
+}
+.gpn-qcard.done {
+  border-color: #5bc934;
+  background: linear-gradient(180deg, rgba(40, 74, 24, 0.56), rgba(24, 46, 15, 0.68));
+  box-shadow: 0 0 0 1px rgba(108, 212, 64, 0.25), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.gpn-qcard.claimed {
+  opacity: 0.55;
+}
+.gpn-qcard.locked {
+  opacity: 0.72;
+  background: rgba(24, 18, 12, 0.52);
+  border-color: #42331f;
+}
+.gpn-qtop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 232, 188, 0.12);
+}
+.gpn-qic {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 18px;
+  color: #f3c460;
+}
+.gpn-qname {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff4dc;
+  overflow-wrap: break-word;
+}
+.gpn-qstat {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.gpn-qprog {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #cbb894;
+}
+.gpn-qprog.ok {
+  color: #7ee354;
+}
+.gpn-qlock-ic {
+  color: #cbb894;
+  font-size: 15px;
+  opacity: 0.8;
+}
+.gpn-qbody {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.gpn-qmid {
+  flex: 1 1 200px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.gpn-qdesc {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #d8c7a8;
+  overflow-wrap: break-word;
+}
+.gpn-rw-chip {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(16, 11, 6, 0.72);
+  border: 2px solid #8c6a36;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.gpn-rw-chip.coin {
+  border-color: #d9a738;
+}
+.gpn-rw-chip.xp {
+  border-color: #4f9cf0;
+}
+.gpn-rw-chip .hud-img,
+.gpn-rw-chip .li-img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.gpn-rw-chip b {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  text-shadow:
+    -1px -1px 0 #1a1208,
+    1px -1px 0 #1a1208,
+    -1px 1px 0 #1a1208,
+    1px 1px 0 #1a1208,
+    0 2px 3px rgba(0, 0, 0, 0.8);
+}
+.gpn-qtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.gpn-qtitle strong {
+  font-size: 15px;
+  color: #fff4dc;
+}
+.gpn-qtitle small {
+  font-size: 12px;
+  color: #c9b896;
+}
+.gpn-qplace {
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #ffd98a;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.gpn-qbar {
+  position: relative;
+  height: 18px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  border: 1px solid rgba(255, 230, 180, 0.14);
+}
+.gpn-qbar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #5fa83a, #9be35a);
+  transition: width 0.3s;
+}
+/* Thanh thân mật trong thẻ bạn: mảnh hơn thanh nhiệm vụ, màu hồng theo trái tim */
+.gpn-qbar.gpn-fbond {
+  height: 14px;
+  max-width: 180px;
+  margin-top: 3px;
+}
+.gpn-qbar.gpn-fbond i {
+  background: linear-gradient(90deg, #d8577e, #f39ab5);
+}
+.gpn-qbar.gpn-fbond span {
+  line-height: 12px;
+  font-size: 10px;
+}
+.gpn-qbar span {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+/* Mục tiêu cốt truyện: mỗi mục một dòng, mục xong gạch đi */
+.gpn-qsteps {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 2px;
+}
+.gpn-qsteps .done {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.gpn-qrewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gpn-qact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.gpn-qbadge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.gpn-qbadge.claimed {
+  background: rgba(95, 168, 58, 0.25);
+  color: #b8f08a;
+}
+.gpn-qbadge.lock {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbb894;
+}

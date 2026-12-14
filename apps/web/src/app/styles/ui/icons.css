@@ -1,0 +1,51 @@
+/* ── Icon ảnh & react-icons trong HUD / bảng ── */
+.hd2-res .pill .ic {
+  display: grid;
+  place-items: center;
+}
+.hd2-sys .sq {
+  display: grid;
+  place-items: center;
+  color: #f5dfae;
+}
+.hd2-clock {
+  gap: 6px;
+}
+.hd2-clock .sun {
+  color: #ffc93a;
+}
+.hd2-clock .moon {
+  color: #c9d8ff;
+}
+.hd2-loc,
+.hd2-chat .line,
+.hd2-tip .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.hd2-tip .tag svg {
+  color: #ffe27a;
+}
+.gpn-icon {
+  color: #f5dfae;
+}
+.gpn-icon .hud-img {
+  width: 54px;
+  height: 54px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6));
+}
+.gpn-icon svg {
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 3px 0 #1a1208);
+}
+.gpn-soon .big .hud-img {
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+.hd2-res .plus {
+  display: grid;
+  place-items: center;
+}

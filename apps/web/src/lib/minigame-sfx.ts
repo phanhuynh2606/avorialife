@@ -101,7 +101,7 @@ function strike(m: (typeof MATERIAL)[PieceMaterial], delay: number, pitch: numbe
   m.modes.forEach((f, i) => tone(f * pitch, f * pitch * 0.98, m.ring, "sine", (0.1 * vol) / (i + 1), delay));
 }
 
-// Khớp transition .d3-cube 0.9s trong globals.css: xúc xắc dừng là tiếng dừng
+// Thời lượng âm thanh xúc xắc. Chuyển động .d3-cube nằm trong app/styles/minigame/effects.css.
 const DICE_SEC = 0.9;
 
 export const sfx = {

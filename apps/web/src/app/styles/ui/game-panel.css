@@ -1,0 +1,479 @@
+/* ── Khung bảng dùng chung (GamePanel) ── */
+.gpn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 28px 12px 12px;
+  background: rgba(10, 6, 2, 0.45);
+  pointer-events: auto;
+}
+.gpn {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  width: min(1000px, 100%);
+  max-height: calc(100dvh - 40px);
+  border-radius: 20px;
+  background: #2c2416;
+  color: #f3e6cc;
+  border: 2px solid #5a4528;
+  box-shadow:
+    0 0 0 3px #1a1208,
+    0 20px 50px rgba(0, 0, 0, 0.55);
+  animation: gp-pop 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.gpn-sm {
+  width: min(460px, 100%);
+}
+.gpn-wide {
+  width: min(1440px, calc(100vw - 24px));
+  height: calc(100dvh - 28px);
+}
+/* sảnh minigame chỉ cần rộng, cao theo nội dung (khổ rộng mặc định cao cả màn hình cho bàn Tỷ Phú) */
+.gpn-wide:has(.lb) { height: auto; }
+.gpn-wide .gpn-body,
+.gpn-wide .mg-room,
+.gpn-wide [data-mg-board] {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.gpn-icon {
+  position: absolute;
+  left: -10px;
+  top: -22px;
+  font-size: 56px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+.npc-portrait,
+.tut-npc:not(.mail) img {
+  border-radius: 12px;
+  background: #523e24;
+  object-fit: cover;
+  object-position: top;
+}
+.npc-portrait {
+  width: 40px;
+  height: 40px;
+  vertical-align: middle;
+}
+.gpn-icon .npc-portrait {
+  width: 54px;
+  height: 54px;
+}
+.gpn-head {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 14px 58px 10px 64px;
+}
+.gpn-head h2 {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 16px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 12px;
+  border: 1.5px solid #8c6434;
+  background: linear-gradient(180deg, #6e4822 0%, #4b2f14 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 160, 0.35),
+    0 3px 0 #261608,
+    0 6px 14px rgba(0, 0, 0, 0.35);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #fff4dc;
+  overflow-wrap: break-word;
+}
+.gpn-head h2::before,
+.gpn-head h2::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: radial-gradient(circle at 35% 35%, #ffe6a3, #9e6b28);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+}
+.gpn-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  max-width: 100%;
+  background: rgba(0, 0, 0, 0.32);
+}
+.gpn-tabs button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 13px;
+  border-radius: 12px;
+  border: 1.5px solid #5c4628;
+  border-bottom-width: 3px;
+  background: linear-gradient(180deg, #3c2f1d, #2b2013);
+  color: #e5d5b5;
+  font-weight: 800;
+  font-size: 13.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.gpn-tabs button:hover {
+  filter: brightness(1.08);
+}
+.gpn-tabs button[aria-selected="true"] {
+  border-color: #f3c864;
+  border-bottom-color: #8f5c14;
+  background: linear-gradient(180deg, #f0c154 0%, #c98c24 100%);
+  color: #241505;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 214, 0.65),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.gpn-tabs b {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #d93829;
+  border: 1.5px solid #fff4dc;
+  color: #fff;
+  font-size: 11px;
+  line-height: 15px;
+}
+.gpn-x {
+  position: absolute;
+  right: -8px;
+  top: -12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  background: #2c2416;
+  border: 2px solid #5a9a3a;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 900;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+}
+.gpn-keycap {
+  display: none;
+  position: absolute;
+  right: -4px;
+  bottom: -6px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  border: 1px solid #6b5230;
+  background: #1a1208;
+  color: #e5d5b5;
+  font: 800 9.5px/1.2 system-ui, sans-serif;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .gpn-keycap {
+    display: inline-block;
+  }
+}
+.gpn-body {
+  overflow: auto;
+  padding: 4px 20px 20px;
+  min-height: 0;
+}
+.gpn-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid rgba(255, 230, 180, 0.12);
+}
+.gpn-label {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff4dc;
+}
+.gpn .lg-seg {
+  background: rgba(0, 0, 0, 0.32);
+  flex-wrap: wrap;
+  border-radius: 16px;
+}
+.gpn .lg-seg button {
+  color: #e8dcc0;
+  white-space: nowrap;
+  padding: 4px 10px;
+}
+.gpn .lg-seg button[aria-pressed="true"] {
+  background: #fff;
+  color: #1a1208;
+}
+/* Đồng bộ control biểu mẫu trong GamePanel với nền gỗ tối, tránh giao diện HTML mặc định */
+.gpn input[type="text"],
+.gpn input[type="password"],
+.gpn input[type="number"],
+.gpn input:not([type]) {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #5a4528;
+  background: #1c160c;
+  color: #f3e6cc;
+  font-size: 13.5px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.gpn input[type="checkbox"],
+.gpn input[type="radio"] {
+  accent-color: #6bc23a;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+.gpn input[type="range"] {
+  accent-color: #ffd45a;
+  width: 100%;
+  cursor: pointer;
+}
+.gpn progress {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  border: 1px solid rgba(255, 230, 180, 0.18);
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.45);
+}
+.gpn progress::-webkit-progress-bar {
+  background: rgba(0, 0, 0, 0.45);
+}
+.gpn progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #5fa83a, #ffd45a);
+  border-radius: 999px;
+}
+.gpn progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #5fa83a, #ffd45a);
+  border-radius: 999px;
+}
+.gpn fieldset {
+  margin: 0;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid #523e24;
+  background: rgba(20, 15, 9, 0.55);
+  display: grid;
+  gap: 8px;
+}
+.gpn fieldset legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffd45a;
+}
+.gpn-section {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(20, 15, 9, 0.58);
+  border: 1.5px solid #523e24;
+}
+.gpn-section h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff4dc;
+}
+
+.gpn-btn.discovery-row {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.discovery-row small {
+  color: #e0caa5;
+}
+
+.gpn-section p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #e2d2b4;
+}
+.gpn-row-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.gpn-row-wrap label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f3e6cc;
+}
+.gpn-ring-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+.gpn-ring-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 230, 180, 0.06);
+  border: 1.5px solid #523e24;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff4dc;
+}
+.gpn-ring-opt:has(input:checked) {
+  border-color: #ffd45a;
+  background: rgba(255, 212, 90, 0.14);
+}
+.gpn-list-clean {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.gpn-notif-card {
+  display: grid;
+  gap: 6px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: rgba(20, 15, 9, 0.62);
+  border: 1.5px solid #523e24;
+}
+.gpn-notif-card.unread {
+  border-color: #d9a441;
+  background: rgba(58, 42, 18, 0.68);
+}
+.gpn-notif-card.ann {
+  border-color: #5fa83a;
+  background: rgba(34, 62, 22, 0.45);
+}
+.gpn-notif-card h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #fff4dc;
+  line-height: 1.3;
+}
+.gpn-notif-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #dfd0b0;
+  overflow-wrap: anywhere;
+}
+.gpn-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 230, 180, 0.05);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f3e6cc;
+  cursor: pointer;
+}
+.shipper-profile-stamp {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 12px;
+  border: 2px solid currentColor;
+  border-radius: 5px;
+  color: #ff8d7c;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.shipper-practice input[type="checkbox"] { accent-color: #65e39a; }
+@media (prefers-reduced-motion: no-preference) {
+  .shipper-profile-stamp { animation: mg-stamp 240ms ease-out; }
+}
+.gpn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 20px;
+  border-radius: 12px;
+  border: 0;
+  cursor: pointer;
+  font-weight: 900;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(#4caf3a, #2f7f22);
+  box-shadow: 0 3px 0 #1f5a14;
+}
+.gpn-btn.alt {
+  background: linear-gradient(#3a2e1c, #241a0e);
+  border: 2px solid #c9a050;
+  box-shadow: 0 3px 0 #6a4a18;
+}
+.gpn-btn.danger {
+  background: linear-gradient(#d0503a, #9a2a1a);
+  box-shadow: 0 3px 0 #5a1408;
+}
+.gpn-btn:disabled {
+  background: #4a4030;
+  color: #9a8a6a;
+  box-shadow: none;
+  cursor: default;
+}
+.gpn-soon {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 20px 0 8px;
+  text-align: center;
+}
+.gpn-soon .big {
+  font-size: 64px;
+}
+.gpn-soon b {
+  font-size: 18px;
+  color: #fff4dc;
+}
+.gpn-soon p {
+  margin: 0;
+  opacity: 0.75;
+}

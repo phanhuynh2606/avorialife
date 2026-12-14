@@ -1,0 +1,98 @@
+/* ===== Khu Trò Chơi: sảnh, bàn chơi và các bàn 2D (nền gỗ sẫm của .gpn, giấy kem cho mặt bàn) ===== */
+.mg-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hall-pick { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; padding: 12px 26px; border-radius: 14px; border: 3px solid #5a4528; background: linear-gradient(#f6e7c4, #e8cf9a); color: #3a2a12; font-size: 17px; font-weight: 900; box-shadow: 0 4px 0 #5a4528, 0 8px 18px rgba(0,0,0,.35); cursor: pointer; }
+.hall-pick:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 1px 0 #5a4528; }
+.mg-rooms { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.mg-rooms button { padding: 6px 12px; border-radius: 999px; border: 2px solid #5a4528; background: #f3e6cc; color: #3a2a12; font-weight: 800; cursor: pointer; }
+.mg-rooms button.is-on { background: #5a4528; color: #f3e6cc; cursor: default; }
+.mg-empty { opacity: 0.75; text-align: center; padding: 18px 0; }
+.mg-alert { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: #4a3416; border: 1px solid #c99a4e; color: #ffe2a0; font-weight: 800; text-align: center; }
+.mg-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #f3e6cc; color: #3a2a12; font-size: 12px; font-weight: 800; }
+.mg-badge.eco-xu_reward { background: #ffd45a; }
+.mg-badge.eco-xu_wager { background: #e8743b; color: #fff; }
+.mg-code { width: 96px; height: 44px; padding: 0 10px; border-radius: 12px; border: 2px solid #5a4528; background: #1a130a; color: #f3e6cc; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; }
+.mg-lobby { display: grid; gap: 14px; }
+.mg-tables { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.mg-tbl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 12px; border-radius: 14px; background: #3a2e1c; border: 2px solid #5a4528; }
+.mg-tbl small { flex: 1 1 100%; opacity: 0.75; }
+
+.mg-form { display: grid; gap: 12px; max-width: 520px; }
+.mg-form label, .mg-presets { display: grid; gap: 6px; font-weight: 800; }
+.gpn-body:has(.mg-room) { min-width: 0; }
+.mg-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.mg-room-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mg-room-head b { font-size: 18px; }
+.mg-clock { margin-left: auto; font-weight: 900; }
+.mg-clock.low { color: #ff8a6a; }
+.mg-seats { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.mg-seats li { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: 12px; background: #3a2e1c; border: 2px solid #5a4528; }
+.mg-seats li.me { border-color: #8bc34a; }
+.mg-seats li.turn { border-color: #ffd45a; box-shadow: 0 0 0 2px rgba(255, 212, 90, 0.3); }
+.mg-seats-line { opacity: 0.8; font-size: 13px; }
+
+/* Bàn cờ lưới (Cờ Tướng, Cờ Vua) */
+.mg-grid { display: grid; width: min(100%, 460px); margin-inline: auto; background: #e9c98f; border: 4px solid #6a4a18; border-radius: 6px; }
+.mg-cell { min-width: 0; aspect-ratio: 1; padding: 0; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; position: relative; }
+.mg-xq .mg-cell { border: 1px solid rgba(90, 60, 20, 0.35); }
+.mg-xq .mg-cell.river { background: rgba(120, 170, 220, 0.25); }
+.mg-chess .mg-cell.sq { background: #f3e6cc; }
+.mg-chess .mg-cell.sq.dark { background: #b58863; }
+.mg-cell.last { box-shadow: inset 0 0 0 3px rgba(255, 200, 60, 0.7); }
+.mg-cell.sel { box-shadow: inset 0 0 0 3px #4f9a2a; }
+/* Quân gỗ tròn: vân gỗ + vành khắc + bóng đổ, chữ ấn chìm; tên quân tiếng Việt dài nên chữ nhỏ, không cho đẩy rộng ô */
+.mg-piece { width: 88%; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: 50%; font-family: inherit; font-weight: 900; letter-spacing: -0.04em; font-size: clamp(8px, 1.9vw, 12px);
+  background: radial-gradient(circle at 35% 30%, #fff3d6 0%, transparent 45%), repeating-radial-gradient(circle at 60% 120%, #e8c88f 0 3px, #dcb676 3px 5px), #e2bd7d;
+  box-shadow: inset 0 0 0 3px #f6e2b8, inset 0 0 0 5px currentColor, inset 0 -3px 4px rgba(90, 55, 15, 0.35), 0 3px 0 #8a6128, 0 5px 6px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 0 rgba(255, 240, 210, 0.8); }
+.mg-piece.red { color: #b3261e; }
+.mg-piece.black { color: #1f2a37; }
+/* 2.5D: nghiêng mặt bàn, quân đứng dựng ngược góc nghiêng để vẫn nhìn thẳng; không cần dựng 3D */
+.mg-25d { --tilt: 26deg; perspective: 1000px; padding-top: 8px; }
+.mg-25d > .mg-grid { transform: rotateX(var(--tilt)); transform-style: preserve-3d; transform-origin: 50% 60%; box-shadow: 0 22px 26px -8px rgba(40, 25, 5, 0.45), inset 0 0 0 2px rgba(255, 240, 200, 0.3); }
+.mg-25d .mg-cell { transform-style: preserve-3d; }
+.mg-25d .mg-chesspc { transform-origin: 50% 88%; transform: rotateX(calc(-1 * var(--tilt))) translateY(-14%) scale(1.3); }
+.mg-25d .mg-piece { box-shadow: inset 0 0 0 3px #f6e2b8, inset 0 0 0 5px currentColor, inset 0 -3px 4px rgba(90, 55, 15, 0.35), 0 4px 0 #8a6128, 0 8px 8px rgba(0, 0, 0, 0.35); }
+@media (prefers-reduced-motion: no-preference) { .mg-25d .mg-chesspc, .mg-25d .mg-piece { transition: transform 0.15s; } }
+/* Ô Ăn Quan: sân hình viên thuốc mặt gỗ, vạch kem như kẻ phấn; 2 đầu bán nguyệt là ô quan */
+.oq-wrap { display: grid; gap: 10px; max-width: 760px; margin: 0 auto; }
+.oq-player { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 14px; background: #fffaf0; border: 1px solid #ead9b8; box-shadow: 0 2px 0 #e2cfa8; }
+.oq-player.turn { border-color: #e0a040; box-shadow: 0 0 0 2px #f5c46a, 0 2px 0 #e2cfa8; }
+.oq-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 900; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2); }
+.oq-pname { display: grid; line-height: 1.2; }
+.oq-pname small { color: #8a7a5c; font-size: 12px; }
+.oq-score { margin-left: auto; font-size: 22px; color: #b0562a; }
+.oq-stadium { display: grid; grid-template-columns: 1.25fr 5fr 1.25fr; aspect-ratio: 3.1 / 1; padding: 10px; border-radius: 999px;
+  background: #b5653a url("/minigames/oanquan/board.webp") center / cover; box-shadow: inset 0 0 0 3px rgba(255, 240, 210, 0.9), inset 0 0 0 10px #a5552d, inset 0 0 0 12px rgba(255, 240, 210, 0.55), 0 8px 0 #7a3a1a, 0 16px 24px rgba(60, 25, 5, 0.35); }
+.oq-rows { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: 1fr 1fr; border-left: 3px solid #fdf1d8; border-right: 3px solid #fdf1d8; }
+.oq-cell, .oq-end { position: relative; min-width: 0; }
+.oq-cell { border: 1.5px solid rgba(253, 241, 216, 0.9); background: rgba(120, 50, 15, 0.18); }
+.oq-cell:nth-child(n + 6) { background: rgba(255, 230, 190, 0.08); }
+.oq-cell.can { cursor: pointer; background: rgba(255, 220, 120, 0.22); box-shadow: inset 0 0 0 2px #ffd479; }
+.oq-end.l { border-radius: 999px 0 0 999px; }
+.oq-end.r { border-radius: 0 999px 999px 0; }
+.oq-count { position: absolute; right: 6px; bottom: 4px; color: #fff; font-weight: 900; font-size: 13px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+.oq-end .oq-count { right: auto; left: 50%; translate: -50% 0; bottom: 10%; }
+.oq-soi { position: absolute; width: 26px; height: 20px; object-fit: contain; translate: -50% -50%; filter: brightness(1.6) saturate(0.3) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); pointer-events: none; }
+.oq-soi.tan { filter: sepia(0.9) brightness(1.5) saturate(1.3) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+.oq-soi.grey { filter: brightness(1.25) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+.oq-quanstone { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 46%; aspect-ratio: 1; object-fit: contain; filter: saturate(1.4) brightness(1.1) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45)); z-index: 1; }
+/* Nút ◀ ▶ nằm 2 bên mép ô, to để bấm trên điện thoại */
+.oq-dirs { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.oq-dir { position: absolute; top: 50%; translate: 0 -50%; width: 32px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: #fff3d6; color: #7a3a1a; font-size: 16px; font-weight: 900; box-shadow: 0 3px 0 #b07a3a; cursor: pointer; pointer-events: auto; }
+.oq-dir.l { left: 3px; }
+.oq-dir.r { right: 3px; }
+.oq-dir:hover { background: #ffe0a0; }
+.oq-status { margin: 0; text-align: center; color: #6a5636; font-size: 13px; }
+@media (max-width: 520px) { .oq-stadium { aspect-ratio: 2.2 / 1; padding: 6px; } .oq-soi { width: 13px; height: 10px; } .oq-dir { width: 26px; height: 38px; font-size: 13px; } }
+/* Cờ Thú 2.5D: nghiêng bàn, tượng dựng đứng; vòng elip dưới chân = màu phe */
+.ct-25d { padding: 4px; background: #6a4a18; border-radius: 8px; box-shadow: 0 20px 24px -10px rgba(40, 25, 5, 0.5); }
+.ct-25d > button { overflow: visible; }
+.ct-fig { position: absolute; inset: 0; display: grid; place-items: center; }
+.ct-fig::before { content: ""; position: absolute; left: 14%; right: 14%; bottom: 10%; height: 26%; border-radius: 50%; border: 3px solid; }
+.ct-fig.blue::before { border-color: #2f8f5a; background: rgba(47, 143, 90, 0.25); }
+.ct-fig.red::before { border-color: #c0432e; background: rgba(192, 67, 46, 0.25); }
+.ct-fig img { position: relative; width: 84%; max-width: none; margin: 0 0 6%; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); pointer-events: none; }
+.mg-chesspc { width: 92%; height: 92%; object-fit: contain; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); pointer-events: none; }
+.mg-glyph { font-size: clamp(22px, 6vw, 40px); line-height: 1; color: #1f1a12; }
+.mg-promo { display: block; margin-top: 8px; text-align: center; }
+.mg-promo .game-select { margin-left: 6px; }

@@ -1,0 +1,69 @@
+/* Thông báo trong game: biển gỗ nhỏ rơi xuống giữa trên màn hình, rung nhẹ để gây chú ý rồi tự ẩn */
+.gt {
+  position: fixed;
+  top: calc(var(--safe-top) + 46px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 8px 16px 8px 8px;
+  border-radius: 14px;
+  background: linear-gradient(#fff6e0, #f5e3bd);
+  border: 3px solid #9a6434;
+  box-shadow:
+    0 0 0 2px #5e3a1c,
+    0 6px 16px rgba(40, 24, 8, 0.4);
+  color: #4a2e14;
+  font-weight: 800;
+  font-size: 14px;
+  pointer-events: none;
+  animation:
+    gt-drop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1),
+    gt-out 0.3s ease-in 3.2s forwards;
+}
+.gt-ic {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: linear-gradient(#ffd98a, #e8a23a);
+  border: 2px solid #9a5a1a;
+  color: #5e3208;
+  font-size: 15px;
+}
+.gt-ic.ok {
+  background: linear-gradient(#5ac96a, #2f9240);
+  border-color: #21682d;
+  color: #fff;
+}
+.gt-ic .hud-img {
+  width: 22px;
+  height: 22px;
+}
+/* Icon trạng thái đã tự có khung tròn nên bỏ khung CSS */
+.gt-ic:has(.li-img) { background: none; border: 0; }
+.gt-ic .li-img { width: 30px; height: 30px; vertical-align: 0; }
+.gt-ic svg {
+  width: 17px;
+  height: 17px;
+}
+@keyframes gt-drop {
+  from {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(3px) rotate(-1deg);
+  }
+}
+@keyframes gt-out {
+  to {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+}

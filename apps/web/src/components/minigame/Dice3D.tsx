@@ -18,7 +18,7 @@ const FACES = [
 ] as const;
 const CORES = ["rotateX(90deg)", "rotateY(90deg)", "none"];
 const DUR = 1300;
-// Nhịp chạm đất (tỉ lệ thời gian) khớp keyframes d3-toss trong globals.css
+// Nhịp chạm đất (tỉ lệ thời gian) khớp keyframes d3-toss trong app/styles/minigame/effects.css
 const HITS = [0.46, 0.7, 0.86];
 
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;

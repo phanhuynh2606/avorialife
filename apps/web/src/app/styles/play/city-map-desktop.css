@@ -1,0 +1,38 @@
+/* Bản đồ lớn trên màn rộng: danh sách nơi chốn thành cột cố định bên phải thay vì ngăn kéo đè lên bản đồ */
+@media (min-width: 900px) {
+  .cm-stage {
+    --cm-drawer-width: 300px;
+    display: flex;
+  }
+  .cm-stage > .cm-canvas-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .cm-stage > .cm-drawer {
+    position: relative;
+    inset: auto;
+    flex: 0 0 var(--cm-drawer-width);
+    width: var(--cm-drawer-width);
+    border-radius: 0;
+    border-width: 0 0 0 1.5px;
+    box-shadow: none;
+  }
+  .cm-stage:has(> .cm-drawer) .cm-poi-card {
+    left: calc((100% - var(--cm-drawer-width)) / 2);
+  }
+  .cm-stage:has(> .cm-drawer) .cm-ctrl-pill {
+    right: calc(var(--cm-drawer-width) + 12px);
+  }
+}
+.cm-mark {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #e0452f;
+  color: #fff;
+  font-size: 10px;
+  vertical-align: 1px;
+}

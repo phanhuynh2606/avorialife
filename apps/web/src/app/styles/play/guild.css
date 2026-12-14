@@ -1,0 +1,61 @@
+/* Podium Top 3 cho BXH HTX (GuildPanel) */
+.gpn-podium {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+  margin: 4px 0 8px;
+}
+.gpn-podium-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border-radius: 14px;
+  border: 2px solid #5a4528;
+  background: rgba(20, 15, 9, 0.65);
+  min-width: 0;
+}
+.gpn-podium-card.r1 {
+  padding-top: 16px;
+  border-color: #f0c154;
+  background: linear-gradient(180deg, rgba(120, 84, 24, 0.45), rgba(24, 18, 10, 0.78));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.gpn-podium-card.r2 {
+  border-color: #b7c4d1;
+}
+.gpn-podium-card.r3 {
+  border-color: #c88952;
+}
+.gpn-podium-rank {
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 900;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff4dc;
+}
+.gpn-podium-card.r1 .gpn-podium-rank {
+  background: #f0c154;
+  color: #241505;
+}
+.gpn-podium-name {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #fff4dc;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+.gpn-podium-card small {
+  font-size: 11.5px;
+  color: #ffd45a;
+}
+@media (max-width: 460px) {
+  .gpn-podium {
+    grid-template-columns: 1fr;
+  }
+}

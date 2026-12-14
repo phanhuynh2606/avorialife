@@ -1,0 +1,170 @@
+/* ── Hiệu ứng Khu Trò Chơi: chạy khi phần tử mới mount (quân vừa đặt, sỏi vừa rơi, bài vừa đánh…)
+   nên không cần state animation; dùng translate/scale riêng để không đè transform 2.5D của quân ── */
+@media (prefers-reduced-motion: no-preference) {
+  .minigame-caro-board > button img { animation: mg-stamp 0.28s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .mg-25d .mg-chesspc, .mg-25d .mg-piece, .ct-fig img { animation: mg-drop 0.32s ease-out; }
+  .mg-cell.last .mg-chesspc, .mg-cell.last .mg-piece { animation: mg-drop 0.32s ease-out; }
+  .oq-soi { animation: mg-pebble 0.35s ease-out both; }
+  .oq-cell.can:hover { filter: brightness(1.12); }
+  .bt-fx { animation: mg-boom 0.45s ease-out; }
+  .cn-horse { animation: mg-hop 0.4s ease-out; }
+  .mg-roll { animation: mg-shake 0.45s ease-out; }
+  .mg-tienlen .mg-table .fan .pc-card { animation: mg-deal 0.3s ease-out backwards; }
+  .mg-tienlen .mg-table .pc-card:nth-child(2) { animation-delay: 0.04s; }
+  .mg-tienlen .mg-table .pc-card:nth-child(3) { animation-delay: 0.08s; }
+  .mg-tienlen .mg-table .pc-card:nth-child(n + 4) { animation-delay: 0.12s; }
+  .bc-die { animation: bc-tumble 0.75s linear calc(0.65s + var(--i, 0) * 0.14s) backwards; }
+  .bc-plate.wait .bc-bat { animation: bc-wiggle 1.6s ease-in-out infinite; }
+  .bc-chip { animation: mg-stamp 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .bc-face.hit { animation: mg-glow 1s ease-in-out 2; }
+  .tp-tile.landed { animation: mg-glow 1s ease-in-out 2; }
+  .tp-tokens i, .tp-houses img { animation: mg-stamp 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+}
+@keyframes mg-stamp { from { scale: 1.8; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes mg-drop { from { translate: 0 -40%; opacity: 0; } 70% { translate: 0 4%; opacity: 1; } to { translate: 0 0; } }
+@keyframes mg-pebble { from { opacity: 0; translate: -50% -160%; } to { opacity: 1; translate: -50% -50%; } }
+@keyframes mg-boom { from { scale: 0.2; opacity: 0; } 50% { scale: 1.25; opacity: 1; } to { scale: 1; } }
+@keyframes mg-hop { from { translate: 0 0; } 40% { translate: 0 -60%; } to { translate: 0 0; } }
+@keyframes mg-shake { 0% { rotate: -25deg; scale: 0.6; } 30% { rotate: 20deg; scale: 1.15; } 55% { rotate: -10deg; } 80% { rotate: 5deg; } 100% { rotate: 0; scale: 1; } }
+@keyframes mg-deal { from { transform: translateY(120%) rotate(12deg); opacity: 0; } }
+@keyframes mg-glow { 50% { box-shadow: inset 0 0 0 3px #ffd34d, 0 0 18px 4px rgba(255, 210, 60, 0.9); } }
+
+/* Pháo giấy (canvas) phủ cả màn, không chặn chuột */
+.mg-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 95; }
+
+/* Lớp hiệu ứng chung: banner giữa màn, chữ bay, thẻ lật */
+.mg-fx { position: fixed; inset: 0; pointer-events: none; z-index: 90; }
+.mg-fx-banners { position: absolute; left: 50%; top: 38%; translate: -50% -50%; display: grid; gap: 8px; justify-items: center; }
+.mg-fx-banner { padding: 10px 26px; border-radius: 999px; font: 900 clamp(18px, 4vw, 30px)/1.2 inherit; color: #fff; letter-spacing: 0.02em; white-space: nowrap;
+  background: linear-gradient(#ffb627, #e07a10); box-shadow: 0 6px 0 #9a4a06, 0 14px 30px rgba(0, 0, 0, 0.35); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+.mg-fx-banner.red { background: linear-gradient(#ff5a4a, #c01e14); box-shadow: 0 6px 0 #6e0c06, 0 14px 30px rgba(0, 0, 0, 0.35); }
+.mg-fx-float { position: absolute; translate: -50% -50%; font: 900 20px/1 inherit; color: #2f9a3a; text-shadow: 0 2px 0 #fff, 0 0 6px #fff; white-space: nowrap; }
+.mg-fx-float.bad { color: #d6332a; }
+.mg-fx-card-ov { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(20, 28, 52, 0.45); backdrop-filter: blur(2px); pointer-events: auto; cursor: pointer; perspective: 1000px; }
+.mg-fx-card { width: min(86vw, 360px); aspect-ratio: 1.48; padding: 0; border: 0; background: none; cursor: pointer; }
+.mg-fx-card-in { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateY(180deg); }
+.mg-fx-card .front, .mg-fx-card .back { position: absolute; inset: 0; border-radius: 22px; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 6px solid #fff; box-shadow: 0 26px 48px -16px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px 22px; }
+.mg-fx-card.tin .front { background: repeating-linear-gradient(45deg, #e53935 0 14px, #ef5350 14px 28px); color: #fff; }
+.mg-fx-card.quy .front { background: repeating-linear-gradient(45deg, #ffc928 0 14px, #ffd95a 14px 28px); color: #5a3d00; }
+.mg-fx-card-em { font-size: 56px; font-weight: 900; line-height: 1; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.18); }
+.mg-fx-card .front b { font-size: 24px; font-weight: 900; letter-spacing: 2px; margin-top: 4px; }
+.mg-fx-card .back { transform: rotateY(180deg); gap: 12px; color: #24314d; }
+.mg-fx-card.tin .back { background: radial-gradient(circle at 50% 0, #ffeceb, #fff 68%); border-color: #ffd0cc; }
+.mg-fx-card.quy .back { background: radial-gradient(circle at 50% 0, #fff4cc, #fff 68%); border-color: #ffe08a; }
+.mg-fx-card-dk { display: inline-block; font-size: 13px; font-weight: 900; letter-spacing: 2px; color: #fff; padding: 3px 14px; border-radius: 999px; }
+.mg-fx-card.tin .mg-fx-card-dk { background: #e53935; }
+.mg-fx-card.quy .mg-fx-card-dk { background: #d49600; }
+.mg-fx-card .back p { margin: 0; font-size: clamp(18px, 4.5vw, 22px); font-weight: 800; line-height: 1.3; color: #24314d; }
+.mg-fx-card-tap { color: #fff; font-size: 13px; font-weight: 700; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); opacity: 0.9; }
+
+/* Khung bàn: tới lượt mình thì viền vàng nhịp nhẹ + nhãn nổi */
+[data-mg-board] { position: relative; border-radius: 16px; transition: box-shadow 0.3s; }
+[data-mg-board].my-turn { box-shadow: 0 0 0 3px #ffc83d, 0 10px 24px -8px #ff9f1caa; }
+[data-mg-board].my-turn::before { content: "Tới lượt bạn!"; position: absolute; left: 10px; top: -12px; z-index: 5; padding: 2px 10px; border-radius: 999px; background: #ffc83d; color: #4a2a00; font: 800 12px/1.6 inherit; box-shadow: 0 2px 0 #c98a10; }
+/* Tỷ Phú đã có pill lượt ngay trong .tp-topbar nên không lặp thêm nhãn nổi đè lên thanh trên. */
+[data-mg-board]:has(> .tp-wrap).my-turn::before { content: none; }
+
+/* Nút lún khi bấm */
+.gpn-btn { transition: translate 0.12s, filter 0.12s, box-shadow 0.12s; }
+.gpn-btn:hover:not(:disabled) { translate: 0 -1px; filter: brightness(1.05); }
+.gpn-btn:active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+
+/* Xúc xắc 3D CSS */
+.d3-row { display: inline-flex; align-items: flex-end; gap: 12px; --d3: 40px; padding-top: calc(var(--d3) * 0.9); }
+.d3-slot { position: relative; display: grid; place-items: center; }
+.d3-scene { width: var(--d3); height: var(--d3); perspective: 320px; }
+.d3-cube { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 1.3s cubic-bezier(0.15, 0.75, 0.25, 1); transition-delay: var(--d3-delay, 0ms); }
+/* Lõi đặc xuyên tâm: lấp khoảng hở ở góc khối do mặt bo tròn, nhìn như khối bo cạnh liền */
+.d3-core { position: absolute; inset: 6%; border-radius: 30%; background: #e9dcbd; backface-visibility: visible; }
+.d3-face { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 15%; border-radius: 24%; backface-visibility: hidden;
+  background: radial-gradient(circle at 32% 26%, #ffffff 0%, #fbf5e8 45%, #ecdfc2 100%);
+  box-shadow: inset 0 0 0 1px rgba(170, 135, 70, 0.35), inset 0 0 calc(var(--d3) * 0.14) calc(var(--d3) * 0.02) rgba(150, 110, 40, 0.38), inset calc(var(--d3) * -0.04) calc(var(--d3) * -0.05) calc(var(--d3) * 0.08) rgba(120, 80, 20, 0.22); }
+.d3-face i { width: 72%; aspect-ratio: 1; margin: auto; border-radius: 50%; }
+/* Chấm lõm: bóng tối phía trên, viền sáng phía dưới */
+.d3-face i.on { background: radial-gradient(circle at 40% 35%, #4a4a4a, #0e0e0e 70%); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.85); }
+.d3-face:nth-child(4) i.on { background: radial-gradient(circle at 40% 35%, #ff6b5b, #a3120a 70%); }
+.d3-shadow { position: absolute; bottom: calc(var(--d3) * -0.12); width: 90%; height: 22%; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 24, 8, 0.45), transparent); pointer-events: none; }
+.d3-sum { align-self: center; padding: 2px 10px; border-radius: 999px; background: #1f1a12; color: #ffd479; font-size: 15px; }
+.d3-row.dbl .d3-sum { background: #ffcf3a; color: #5a3200; box-shadow: 0 0 0 3px rgba(255, 207, 58, 0.35), 0 0 14px rgba(255, 190, 40, 0.8); }
+.d3-row.dbl .d3-face { box-shadow: inset 0 0 0 2px rgba(255, 190, 40, 0.9), inset 0 0 calc(var(--d3) * 0.14) rgba(150, 110, 40, 0.38); }
+@media (prefers-reduced-motion: no-preference) {
+  .d3-row.tossed .d3-scene.ka { animation: d3-toss-a 1.3s linear var(--d3-delay, 0ms) both; }
+  .d3-row.tossed .d3-scene.kb { animation: d3-toss-b 1.3s linear var(--d3-delay, 0ms) both; }
+  .d3-row.tossed .d3-shadow.ka { animation: d3-shadow-a 1.3s linear var(--d3-delay, 0ms) both; }
+  .d3-row.tossed .d3-shadow.kb { animation: d3-shadow-b 1.3s linear var(--d3-delay, 0ms) both; }
+  .d3-row.tossed .d3-sum { animation: d3-sum 0.45s cubic-bezier(0.3, 1.7, 0.5, 1) 1.15s both; }
+}
+@media (prefers-reduced-motion: reduce) { .d3-cube { transition: none; } }
+/* Ném lên vòng cung rồi nảy 3 nhịp giảm dần (chạm đất ở 46%, 70%, 86%), có nhún khi chạm */
+@keyframes d3-toss-a {
+  0% { translate: calc(var(--d3) * -0.6) 0; scale: 0.9; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  22% { translate: calc(var(--d3) * -0.25) calc(var(--d3) * -1.6); scale: 1.08; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  46% { translate: 0 0; scale: 1.1 0.86; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  58% { translate: 0 calc(var(--d3) * -0.45); scale: 1; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  70% { translate: 0 0; scale: 1.06 0.92; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  78% { translate: 0 calc(var(--d3) * -0.14); scale: 1; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  86% { translate: 0 0; scale: 1.03 0.96; }
+  93% { rotate: -4deg; scale: 1; }
+  100% { translate: 0 0; rotate: 0deg; scale: 1; }
+}
+@keyframes d3-toss-b {
+  0% { translate: calc(var(--d3) * -0.6) 0; scale: 0.9; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  22% { translate: calc(var(--d3) * -0.25) calc(var(--d3) * -1.6); scale: 1.08; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  46% { translate: 0 0; scale: 1.1 0.86; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  58% { translate: 0 calc(var(--d3) * -0.45); scale: 1; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  70% { translate: 0 0; scale: 1.06 0.92; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  78% { translate: 0 calc(var(--d3) * -0.14); scale: 1; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  86% { translate: 0 0; scale: 1.03 0.96; }
+  93% { rotate: -4deg; scale: 1; }
+  100% { translate: 0 0; rotate: 0deg; scale: 1; }
+}
+/* Bóng nhỏ và mờ khi xúc xắc bay cao, đậm lại khi chạm đất */
+@keyframes d3-shadow-a { 0% { scale: 0.9; opacity: 1; } 22% { scale: 0.45; opacity: 0.35; } 46% { scale: 1.05; opacity: 1; } 58% { scale: 0.8; opacity: 0.7; } 70%, 100% { scale: 1; opacity: 1; } }
+@keyframes d3-shadow-b { 0% { scale: 0.9; opacity: 1; } 22% { scale: 0.45; opacity: 0.35; } 46% { scale: 1.05; opacity: 1; } 58% { scale: 0.8; opacity: 0.7; } 70%, 100% { scale: 1; opacity: 1; } }
+@keyframes d3-sum { from { scale: 0.3; opacity: 0; } }
+/* Hiệu ứng rải Ô Ăn Quan: ô tay đang ở sáng vàng + bong bóng số viên trên tay; ô bị ăn loé đỏ */
+.oq-cell.hand, .oq-end.hand { box-shadow: inset 0 0 0 3px #ffd479, inset 0 0 18px rgba(255, 210, 100, 0.55); }
+.oq-cell.eat, .oq-end.eat { background: rgba(230, 70, 50, 0.45); }
+.oq-hand { position: absolute; left: 50%; top: -6px; translate: -50% -100%; padding: 2px 8px; border-radius: 999px; background: #fff3d6; color: #7a3a1a; font: 800 12px/1.4 system-ui; box-shadow: 0 2px 0 #b07a3a; white-space: nowrap; z-index: 3; }
+.oq-cell, .oq-end { transition: background 0.2s, box-shadow 0.2s; }
+@media (prefers-reduced-motion: no-preference) {
+  .mg-fx-card-in { animation: mg-flip 1.05s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards; }
+  .mg-fx-banner { animation: mg-banner 1.3s ease-out both; }
+  .mg-fx-float { animation: mg-float 1.4s ease-out both; }
+}
+@keyframes mg-flip {
+  0% { transform: translateY(36vh) rotateY(0deg) scale(0.45); }
+  45% { transform: translateY(0) rotateY(0deg) scale(1.06); }
+  100% { transform: rotateY(180deg) scale(1); }
+}
+@keyframes mg-banner { 0% { scale: 0.4; opacity: 0; } 15% { scale: 1.08; opacity: 1; } 25% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -16px; } }
+@keyframes mg-float { 0% { opacity: 0; translate: -50% -30%; } 15% { opacity: 1; } 100% { opacity: 0; translate: -50% calc(-50% - 46px); } }
+/* Vua/Tướng đang bị chiếu: quầng đỏ nhấp nháy dưới quân */
+.mg-cell.chk { background: radial-gradient(circle, #ff6b6b 0, #e01b24 55%, transparent 78%) !important; }
+@media (prefers-reduced-motion: no-preference) { .mg-cell.chk { animation: mg-chk 0.9s ease-in-out infinite alternate; } }
+@keyframes mg-chk { to { filter: brightness(1.25); } }
+/* Cờ Thú: ô đi được chấm trắng nhấp nháy, ô ăn được vòng đỏ */
+.ct-25d > button.ct-go::after, .ct-25d > button.ct-hit::after { content: ""; position: absolute; inset: 0; margin: auto; border-radius: 50%; pointer-events: none; }
+.ct-25d > button { position: relative; }
+.ct-25d > button.ct-go::after { width: 28%; height: 28%; background: rgba(255, 255, 255, 0.9); box-shadow: 0 0 6px rgba(0, 0, 0, 0.3); }
+.ct-25d > button.ct-hit::after { width: 86%; height: 86%; border: 3px solid #e0432f; box-shadow: 0 0 10px #e0432f; }
+@media (prefers-reduced-motion: no-preference) { .ct-25d > button.ct-go::after, .ct-25d > button.ct-hit::after { animation: ct-blink 0.9s ease-in-out infinite alternate; } }
+@keyframes ct-blink { to { opacity: 0.45; scale: 0.9; } }
+/* Ô dừng rải mà không ăn được loé đỏ nhạt */
+.oq-cell.stop, .oq-end.stop { box-shadow: inset 0 0 0 3px #ff8a7a, inset 0 0 16px rgba(255, 90, 70, 0.6); }
+/* Tiến Lên: bài trên bàn xoè quạt; lượt trước mờ nghiêng phía sau; hàng thì toả đỏ; chặt có vệt dao */
+.mg-pile { position: relative; display: grid; place-items: center; min-height: 110px; padding: 10px 24px; border-radius: 50%; }
+.mg-pile > .mg-hand { grid-area: 1 / 1; flex-wrap: nowrap; padding: 0; }
+.mg-pile .under { opacity: 0.45; rotate: -5deg; translate: -14px -6px; filter: saturate(0.6); }
+.mg-pile .fan .pc-card { rotate: calc(var(--d) * 6deg); translate: 0 calc(var(--d) * var(--d) * 2px); }
+.mg-pile .fan .pc-card + .pc-card { margin-left: calc(var(--pc-w) * -0.3); }
+.mg-pile.hang { background: radial-gradient(ellipse, rgba(255, 90, 40, 0.45), transparent 70%); }
+.mg-slash { position: absolute; left: -10%; top: 50%; width: 120%; height: 6px; border-radius: 3px; background: linear-gradient(90deg, transparent, #fff 30%, #ffd0c0 60%, transparent); box-shadow: 0 0 12px #ff5a3a; rotate: -18deg; pointer-events: none; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .mg-slash { animation: mg-slash 0.5s ease-out; } }
+@keyframes mg-slash { 0% { opacity: 1; clip-path: inset(0 100% 0 0); } 60% { opacity: 1; clip-path: inset(0 0 0 0); } 100% { opacity: 0; } }
+
+/* Bầu Cua: ô trượt mờ đi để mắt bật vào ô trúng; badge ×n góc trái */
+.bc-face.miss { filter: saturate(0.4) brightness(0.8); }
+.bc-x { position: absolute; left: 6%; top: 8%; padding: 1px 8px; border-radius: 999px; background: #ffd34d; color: #5a3200; font: 900 14px/1.4 system-ui; box-shadow: 0 2px 0 #b07a10; }
+@keyframes bc-pop { from { scale: 0.3; rotate: -40deg; opacity: 0; } }
+@keyframes bc-wiggle { 0%, 70%, 100% { rotate: 0deg; } 76% { rotate: -6deg; } 82% { rotate: 5deg; } 88% { rotate: -3deg; } 94% { rotate: 2deg; } }
