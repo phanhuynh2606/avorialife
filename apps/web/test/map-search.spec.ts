@@ -1,7 +1,17 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { CITY_MAP_POIS, SPAWN_POINT, findCityNavigationRoute, inParkArea, isCityPoiInteractive, isWalkable } from "@avoria/game-config";
+import {
+  CITY_MAP_POIS,
+  SPAWN_POINT,
+  findCityNavigationRoute,
+  fromHanoiWorld,
+  inParkArea,
+  isCityPoiInteractive,
+  isWalkable,
+  routeLength,
+  toHanoiWorld,
+} from "@avoria/game-config";
 import { CityMap2D } from "../src/components/CityMap2D";
 import { computeDestinationPin, foldVi, matchesMapFilter, matchesMapSearch, scaleBar } from "../src/components/city-map-view";
 import { useJobPins } from "../src/hooks/use-job-pins";
@@ -70,6 +80,23 @@ it("ghim điểm ngoài khung theo tia từ người chơi sau khi xoay bản đ
   expect(computeDestinationPin(view, player, { x: 380, y: 300 }, 90, inset)).toEqual({
     at: { x: 185, y: 290 }, edge: true,
   });
+});
+
+it.each([false, true])("giữ hướng ghim khi xoay và tránh đường đóng (lái xe %s)", (driving) => {
+  const from = toHanoiWorld({ x: 39.82, y: -100.91 });
+  const to = toHanoiWorld({ x: 16.97, y: 39.55 });
+  const direct = findCityNavigationRoute(from, to, driving);
+  const mid = fromHanoiWorld(direct[Math.floor(direct.length / 2)]!);
+  const detour = findCityNavigationRoute(from, to, driving, undefined, [
+    { west: mid.x - 3, east: mid.x + 3, north: mid.y - 3, south: mid.y + 3 },
+  ]);
+  expect(detour.at(-1)).toEqual(to);
+  expect(routeLength(detour)).not.toBeCloseTo(routeLength(direct));
+  const view = { x: from.x - 50, y: from.y - 30, vw: 100, vh: 60 };
+  const pin = computeDestinationPin(view, from, detour.at(-1)!, 90, { x: 5, y: 5 });
+  expect(pin.edge).toBe(true);
+  expect(pin.at.x).toBeCloseTo(from.x - 45);
+  expect(pin.at.y).toBeCloseTo(from.y + 45 * (to.x - from.x) / (to.y - from.y));
 });
 
 it("vẽ ghim và khoảng cách ở mép khi minimap xoay", () => {

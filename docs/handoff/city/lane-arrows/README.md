@@ -37,6 +37,14 @@ Camera mặc định TopDownCamera đặt ở (x, 85, z + 38), nhìn về (x, 0,
 - `git diff --check` qua.
 - Đã generate Prisma Client và build package dependencies để chuẩn bị root typecheck sau lỗi thiếu exports ở checkout mới.
 
-## Giới hạn
+## Kiểm tra bổ sung ngày 14/12/2026
+
+Chrome WebGL2 chạy `/lab/city` với đoạn Phố Hàng Dầu từ (305,14 m, −351,18 m) tới (300,79 m, −387,08 m) trong HANOI_MAP. Chọn từng xe trong lab, đợi `rideControls.riding` bật rồi gửi cùng tuyến qua bridge. Mũi tên ở bên phải vạch vàng, vòng đích giữ nguyên. Ảnh chụp xe tại đầu tuyến.
+
+[Xe đạp](hang-dau-bike.jpg) · [Xe cub cổ](hang-dau-motorbike.jpg) · [Ô tô Hatchback](hang-dau-car.jpg)
+
+Vitest kiểm tra thêm khi đường hai chiều thu từ 12 m xuống 5 m. Độ dời giảm từ 3 m xuống 1,25 m, các điểm trên cung tiến về phía trước và tuyến gốc giữ nguyên.
+
+## Giới hạn của lượt kiểm tra ban đầu
 
 Chưa kiểm chứng trực quan WebGPU, GPU tích hợp, mobile hoặc Production. Chưa chạy full production build. Tuyến ảnh là fixture theo các cạnh đồ thị thật, chưa playtest chặng Shipper end-to-end. Chỉ sửa hiển thị mũi tên, nên trang Notion 27 về luật gameplay không cần đồng bộ trong task này.

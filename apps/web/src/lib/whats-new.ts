@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.14",
     date: "14/12/2026",
     items: [
+      "Bản đồ cập nhật quãng đường còn lại ngay khi bạn di chuyển, kể cả giữa hai lần tìm đường.",
       "Đã thông lối vào Chợ Trời và hai chòi câu cá bên hồ. Nhân vật không còn đi xuyên quầy, bàn thi và ghế chờ ở Trung tâm sát hạch.",
       "Bấm ghế đá từ trong vườn, nhân vật sẽ đi tới và ngồi xuống dù đường đi hơi xa.",
       "Đã chừa lối đi sau sạp hàng cạnh quán cóc và sửa lỗi xe đi xuyên ghế đá khi di chuyển nhanh.",

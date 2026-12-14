@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CITY_MAP_POIS, CITY_NAVIGATION_POIS, NPCS, SPAWN_POINT, WORLD_CONFIG, ZONES,
-  distance, formatDistance, hasReachedCityNavigationTarget, routeLength, zoneAt,
+  distance, formatDistance, hasReachedCityNavigationTarget, zoneAt,
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import { playSfx } from "@avoria/game-client/audio";
@@ -20,7 +20,7 @@ import { CityMapControls } from "./CityMapControls";
 import { showCityPinOnce, useCityDiscovery, useCityPin } from "../lib/city-pin";
 import { SHIPPER_PARCEL_STOP_NAMES } from "@avoria/contracts";
 import { jobPinStatus } from "../lib/city-discovery";
-import { closestRouteSegment, useCityRoute } from "../hooks/use-city-route";
+import { closestRouteSegment, remainingRouteMeters, useCityRoute } from "../hooks/use-city-route";
 import { useJobPins } from "../hooks/use-job-pins";
 
 export { CityMap2D } from "./CityMap2D";
@@ -238,7 +238,6 @@ export function CityPoiNav({
   const routeTarget = npcRideRoute ? null : parking && target ? { ...target, at: parking } : target;
   const previewTarget = mapOpen && !selectedIsTarget && !pinnedSelection ? selected : null;
   const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
-  const selectedRoute = selectedIsTarget ? activeRoute : previewRoute;
 
   useEffect(() => {
     if (!inCity || !target || parking || npcRideRoute || target === parcelPoi) return;
@@ -285,13 +284,14 @@ export function CityPoiNav({
 
   const routeDist =
     activeRoute.length >= 2
-      ? routeLength(activeRoute)
+      ? remainingRouteMeters(pos, activeRoute, nextSegment)
       : routeTarget
         ? distance(pos, routeTarget.at)
         : 0;
-  const selectedDist =
-    selectedRoute.length >= 2
-      ? routeLength(selectedRoute)
+  const selectedDist = selectedIsTarget
+    ? routeDist
+    : previewRoute.length >= 2
+      ? remainingRouteMeters(pos, previewRoute)
       : distance(pos, selected.at);
 
   const nextWaypoint = activeRoute[nextSegment] ?? routeTarget?.at ?? pos;

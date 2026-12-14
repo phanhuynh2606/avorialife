@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  distance,
   findCityNavigationRoute,
   type PoiDef,
   type Point,
@@ -32,6 +33,18 @@ export function closestRouteSegment(pos: Point, route: readonly Point[]) {
   return { distanceSquared, next };
 }
 
+// Tuyến có thể được giữ lại trong hai giây, nhưng người chơi vẫn di chuyển.
+export function remainingRouteMeters(
+  pos: Point,
+  route: readonly Point[],
+  next = closestRouteSegment(pos, route).next,
+) {
+  let meters = 0;
+  for (let i = next; i < route.length; i++)
+    meters += distance(i === next ? pos : route[i - 1]!, route[i]!);
+  return meters;
+}
+
 export function useCityRoute(
   target: PoiDef | null,
   x: number,
@@ -43,6 +56,7 @@ export function useCityRoute(
     target: PoiDef;
     driving: boolean;
     parking?: Point;
+    origin: Point;
     time: number;
     route: Point[];
   } | null>(null);
@@ -61,8 +75,9 @@ export function useCityRoute(
       previous.driving === driving &&
       previous.parking === parking &&
       now - previous.time < REPATH_INTERVAL_MS &&
-      (previous.route.length < 2 ||
-        closestRouteSegment(pos, previous.route).distanceSquared <=
+      (previous.route.length < 2
+        ? distance(pos, previous.origin) <= REPATH_DISTANCE
+        : closestRouteSegment(pos, previous.route).distanceSquared <=
           REPATH_DISTANCE ** 2)
     )
       return;
@@ -73,6 +88,7 @@ export function useCityRoute(
       target,
       driving,
       parking,
+      origin: pos,
       time: now,
       route: route.length ? route : EMPTY_ROUTE,
     };

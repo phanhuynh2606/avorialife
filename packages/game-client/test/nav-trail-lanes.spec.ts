@@ -68,6 +68,22 @@ describe("làn mũi tên chỉ đường 3D", () => {
     }
   });
 
+  it("nối mượt khi đường hai chiều thu hẹp mà không sửa tuyến gốc", () => {
+    const narrow = roadWidth("residential") / 4;
+    const route = [...east, { x: 20, y: 0 }];
+    const points = offsetNavTrail(route, true, (a) =>
+      a.x < 0 ? lane : narrow,
+    );
+    expect(points[0]!.y).toBe(lane);
+    expect(points.at(-1)!.y).toBe(narrow);
+    expect(points.some((p) => p.y > narrow && p.y < lane)).toBe(true);
+    for (let i = 1; i < points.length; i++) {
+      expect(points[i]!.x).toBeGreaterThan(points[i - 1]!.x);
+      expect(points[i]!.y).toBeLessThanOrEqual(points[i - 1]!.y);
+    }
+    expect(route.map((p) => p.y)).toEqual([0, 0, 0]);
+  });
+
   it("giữ nguyên đoạn nối chưa thuộc tim đường", () => {
     const start = { x: -20, y: 4 };
     const end = { x: 0, y: 4 };
