@@ -51,7 +51,7 @@ import {
   type VehicleCode,
   VEHICLES,
 } from "@avoria/game-config";
-import { BicycleMesh, CAR_CLIP_STAND, vehicleWindshield, driverDoorAngle, driverSeatBlend, vehicleDriverDoor, vehicleRiderSeat } from "./vehicles";
+import { BicycleMesh, CAR_CLIP_DURATION, CAR_CLIP_STAND, vehicleWindshield, driverDoorAngle, driverDoorSounds, driverSeatBlend, vehicleDriverDoor, vehicleRiderSeat } from "./vehicles";
 import { ParkedVehicle } from "./vehicles/ParkedVehicle";
 import { useContactShadow } from "./ContactShadows";
 export { BicycleMesh };
@@ -293,7 +293,7 @@ export function PlayerController({
   const lastBrakeSound = useRef(-Infinity);
   const footstepMoving = useRef(false);
   useEffect(() => {
-    preloadSounds(["step_dirt", "step_road", "step_wood", "veh_start", "veh_brake"]);
+    preloadSounds(["step_dirt", "step_road", "step_wood", "veh_start", "veh_brake", "door_open", "door_close"]);
   }, []);
   useEffect(() => {
     if (!city || !riding) return;
@@ -307,6 +307,7 @@ export function PlayerController({
   const bicycle = useBicycleTransition(bicycleMode, activeCode, setRiding, carDoor?.stand);
   const doorAngle = useRef(0);
   const doorTime = useRef(0);
+  const doorSoundTime = useRef(0);
   const avatarGroup = useRef<THREE.Group>(null);
   const { transition: rideTransition, parked: parkedBicycle } = bicycle;
   const foot = useFootAnimation(mode);
@@ -566,6 +567,11 @@ export function PlayerController({
     if (started && transition) bridge?.emit({ type: "vehicleTransition", transition: { vehicle: transition.vehicle, mount: transition.mount, side: transition.side, pose: { x: transition.bike.x, y: transition.bike.z, yaw: vehicleYawDelta(0, transition.bike.yaw) } } });
     if (started) setOneShot(null);
     doorTime.current = started ? 0 : doorTime.current + dt;
+    // Tiếng cửa theo nhịp clip, mỗi mốc một tiếng; frame bắt đầu lên/xuống đếm từ 0
+    if (transition && carDoor)
+      for (const sound of driverDoorSounds(transition.mount, started ? 0 : doorSoundTime.current, doorTime.current, carDoor))
+        playSound(sound);
+    doorSoundTime.current = doorTime.current;
     const exitSide = transition?.side ?? 1;
     doorAngle.current = transition && carDoor ? exitSide * driverDoorAngle(transition.mount, doorTime.current, carDoor) : 0;
     if (avatarGroup.current) {
@@ -872,6 +878,11 @@ export function PlayerController({
 
   const finishAvatarClip = () => {
     if (rideTransition) {
+      // Clip xong giữa hai frame: phát nốt tiếng cửa chưa qua mốc rồi chốt mốc để frame sau không phát lại
+      if (carDoor)
+        for (const sound of driverDoorSounds(rideTransition.mount, doorSoundTime.current, CAR_CLIP_DURATION, carDoor))
+          playSound(sound);
+      doorSoundTime.current = CAR_CLIP_DURATION;
       if (bicycle.finish(pos) === "blocked") notifyBlockedExit();
     } else if (foot.clip) {
       const { vault } = foot.action ?? {};

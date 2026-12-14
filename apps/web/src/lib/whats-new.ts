@@ -4,9 +4,11 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.14",
     date: "14/12/2026",
     items: [
+      "Trên điện thoại, kéo cần lái khi giữ Phanh không còn làm xe tăng ga. Xoay vô lăng quá nửa vòng cũng không còn làm xe rẽ ngược.",
       "Xe gầm thấp có tư thế ngồi lái riêng. Màu sơn SUV cỡ lớn và siêu xe cam rõ hơn khi vào phố.",
       "Khi xuống xe, nhân vật tránh ghế đá và vật cản trên lối ra, tự đổi bên nếu còn chỗ.",
       "Ô tô mở đúng cửa bên nhân vật bước xuống. Người chơi gần đó cũng thấy cửa mở và đóng.",
+      "Cửa ô tô của bạn có tiếng mở và đóng, khớp với động tác lên/xuống xe, kể cả xe cổ.",
       "Bản đồ cập nhật quãng đường còn lại ngay khi bạn di chuyển, kể cả giữa hai lần tìm đường.",
       "Đã thông lối vào Chợ Trời và hai chòi câu cá bên hồ. Nhân vật không còn đi xuyên quầy, bàn thi và ghế chờ ở Trung tâm sát hạch.",
       "Bấm ghế đá từ trong vườn, nhân vật sẽ đi tới và ngồi xuống dù đường đi hơi xa.",

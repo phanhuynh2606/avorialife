@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
-import { driverDoorAngle, driverSeatBlend, vehicleDriverDoor, vehicleModelUrl } from "../src/vehicles";
+import { CAR_CLIP_DURATION, driverDoorAngle, driverDoorSounds, driverSeatBlend, vehicleDriverDoor, vehicleModelUrl } from "../src/vehicles";
 import { doorWristClearance } from "../src/rider-rig";
 import { CAR_CLIP, isMountClip } from "../src/avatar/constants";
 
@@ -83,6 +83,35 @@ describe("cửa lái ô tô theo clip", () => {
     expect(driverDoorAngle(true, 1.6, door)).toBeCloseTo(-85 * Math.PI / 180);
     expect(driverDoorAngle(false, 0.2, door)).toBeCloseTo(-85 * Math.PI / 180);
     expect(driverDoorAngle(true, 1.8, door)).toBeCloseTo(0);
+  });
+
+  describe("tiếng cửa lái", () => {
+    const car = vehicleDriverDoor("car")!;
+    it("một tiếng lúc cửa bắt đầu mở, một tiếng lúc đóng hẳn, hai chiều lên/xuống", () => {
+      expect(driverDoorSounds(true, 0, 0.2, car)).toEqual([]);
+      expect(driverDoorSounds(true, 0.2, 0.25, car)).toEqual(["door_open"]);
+      expect(driverDoorSounds(true, 0.25, 0.4, car)).toEqual([]);
+      expect(driverDoorSounds(true, 1.6, 1.72, car)).toEqual(["door_close"]);
+      expect(driverDoorSounds(true, 1.72, CAR_CLIP_DURATION, car)).toEqual([]);
+      expect(driverDoorSounds(false, 0, 0.12, car)).toEqual(["door_open"]);
+      expect(driverDoorSounds(false, 0.12, 0.3, car)).toEqual([]);
+      expect(driverDoorSounds(false, 1.5, 1.6, car)).toEqual(["door_close"]);
+    });
+    it("mốc nằm đúng biên: đã qua rồi thì frame sau không phát lại", () => {
+      expect(driverDoorSounds(true, 0.233, 0.4, car)).toEqual([]);
+      expect(driverDoorSounds(false, 1.567, CAR_CLIP_DURATION, car)).toEqual([]);
+      expect(driverDoorSounds(true, 0, CAR_CLIP_DURATION, car)).toEqual(["door_open", "door_close"]);
+    });
+    it("frame bị nhảy qua cả hai mốc vẫn nghe đủ hai tiếng, không mất tiếng", () => {
+      expect(driverDoorSounds(false, 0.05, 1.6, car)).toEqual(["door_open", "door_close"]);
+    });
+    it("xe cổ: cửa nín đến cuối clip khi lên xe, mở ngay đầu clip khi xuống xe", () => {
+      const classic = vehicleDriverDoor("classic")!;
+      expect(driverDoorSounds(true, 1.6, 1.7, classic)).toEqual([]);
+      expect(driverDoorSounds(true, 1.7, CAR_CLIP_DURATION, classic)).toEqual(["door_close"]);
+      expect(driverDoorSounds(false, 0, 0.02, classic)).toEqual(["door_open"]);
+      expect(driverDoorSounds(false, 0.1, CAR_CLIP_DURATION, classic)).toEqual(["door_close"]);
+    });
   });
 
   it("keeps the wrist on the cabin side only near the open panel", () => {

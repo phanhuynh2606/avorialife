@@ -73,6 +73,8 @@ Nguồn: Pixabay (Pixabay Content License — dùng thương mại, không bắt
 | event_firework.mp3 | [j1987 (Freesound)](https://pixabay.com/vi/sound-effects/phim-hi%E1%BB%87u-%E1%BB%A9ng-%C4%91%E1%BA%B7c-bi%E1%BB%87t-firework-cluster-90480/) |
 | temple_bell.mp3 | [kalsstockmedia](https://pixabay.com/vi/sound-effects/phim-hi%E1%BB%87u-%E1%BB%A9ng-%C4%91%E1%BA%B7c-bi%E1%BB%87t-temple-bells-277268/) |
 
+Ghi chú: `door_open.mp3` và `door_close.mp3` đã được dùng cho tiếng mở/đóng cửa lái ô tô khi người chơi lên/xuống xe của mình (chỉ phát ở máy người chơi đó). Tiếng cửa vào/ra nhà và nội thất vẫn còn chờ.
+
 ## Chưa dùng trong code (cập nhật 05/12/2026)
 
 Có file nhưng chưa gắn vào thao tác nào. Gắn xong thì xoá dòng tương ứng; còn danh sách này là còn việc trong task âm thanh trên Notion.
@@ -86,7 +88,6 @@ Có file nhưng chưa gắn vào thao tác nào. Gắn xong thì xoá dòng tư�
 | game_lose | Thua ván Cung Giải Trí | Chưa có hàm "thua" trong minigame-sfx |
 | cook_boil | Món luộc/nấu nước | Bếp chưa phân loại món |
 | farm_ripe | Cây vừa chín | Cần sự kiện cây chín phía client |
-| door_open, door_close | Vào/ra nhà, nội thất | Chưa làm |
 | ui_click, ui_toggle | Bấm nút, bật/tắt trong Cài đặt | Chưa làm (cân nhắc kẻo ồn) |
 | ui_notify | Thư/thông báo mới | Chưa làm |
 | veh_blinker | Xi nhan | Game chưa có xi nhan |

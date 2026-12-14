@@ -38,12 +38,18 @@ export function MobileDriveControls({
 }) {
   const visible = useTouchControls(touchMode);
   const axes = useRef({ throttle: 0, turn: 0 });
+  const braking = useRef(false);
   const send = (patch: Partial<typeof axes.current>) => {
     axes.current = { ...axes.current, ...patch };
+    if (braking.current) axes.current.throttle = -1;
     bridge.send({ type: "drivePad", ...axes.current });
   };
   // rời phố hoặc đổi kiểu lái giữa chừng thì nhả hết, tránh xe tự chạy
-  useEffect(() => () => bridge.send({ type: "drivePad", throttle: 0, turn: 0 }), [bridge, mode, visible]);
+  useEffect(() => () => {
+    braking.current = false;
+    axes.current = { throttle: 0, turn: 0 };
+    bridge.send({ type: "drivePad", ...axes.current });
+  }, [bridge, mode, visible]);
   if (!visible) return null;
 
   const steer = mode === "wheel" ? <Wheel onTurn={(t) => send({ turn: t * sens })} />
@@ -73,7 +79,10 @@ export function MobileDriveControls({
           <Hold className={styles.gas} label="Ga" haptic={haptic} onChange={(on) => send({ throttle: on ? 1 : 0 })} />
         )}
         {/* Luôn giữ nút Phanh riêng cả khi dùng Joystick để phanh gấp hoặc giữ lùi dễ hơn */}
-        <Hold className={styles.brake} label="Phanh" haptic={haptic} onChange={(on) => send({ throttle: on ? -1 : 0 })} />
+        <Hold className={styles.brake} label="Phanh" haptic={haptic} onChange={(on) => {
+          braking.current = on;
+          send({ throttle: 0 });
+        }} />
       </div>
     </div>
   );
@@ -117,27 +126,33 @@ function TurnButtons({ haptic, onTurn }: { haptic: boolean; onTurn(turn: number)
 /** Vô lăng: góc giữa tâm và ngón tay so với lúc chạm → đánh lái; thả tay tự trả về giữa. */
 function Wheel({ onTurn }: { onTurn(turn: number): void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const start = useRef<number | null>(null);
+  const drag = useRef<{ previous: number; degrees: number } | null>(null);
   const angleAt = (e: PointerEvent) => {
     const r = ref.current!.getBoundingClientRect();
     return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
-    if (start.current === null) return;
-    let deg = angleAt(e) - start.current;
-    deg = ((deg + 540) % 360) - 180;
-    deg = Math.max(-WHEEL_MAX_DEG, Math.min(WHEEL_MAX_DEG, deg));
+    if (!drag.current) return;
+    // Cộng từng bước để không đảo hướng khi ngón tay đi qua nửa vòng.
+    const angle = angleAt(e);
+    const delta = ((angle - drag.current.previous + 540) % 360) - 180;
+    drag.current.previous = angle;
+    const deg = Math.max(-WHEEL_MAX_DEG, Math.min(WHEEL_MAX_DEG, drag.current.degrees + delta));
+    drag.current.degrees = deg;
     ref.current!.style.transform = `rotate(${deg}deg)`;
     onTurn(-deg / WHEEL_MAX_DEG); // xoay theo chiều kim đồng hồ = rẽ phải
   };
   const end = () => {
-    start.current = null;
+    drag.current = null;
     ref.current!.style.transform = "";
     onTurn(0);
   };
   return (
     <div ref={ref} className={styles.wheel} role="slider" aria-label="Vô lăng" aria-valuenow={0}
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); start.current = angleAt(e); }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { previous: angleAt(e), degrees: 0 };
+      }}
       onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
   );
 }

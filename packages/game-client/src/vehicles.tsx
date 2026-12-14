@@ -264,7 +264,7 @@ export function vehicleModelUrl(code: VehicleCode) {
   return plateMount ? `${url}?v=dynamic-plate` : url;
 }
 
-const CAR_CLIP_DURATION = 1.8;
+export const CAR_CLIP_DURATION = 1.8;
 
 /** Blend the placement offsets while the shared clip carries the rider across the sill. */
 export function driverSeatBlend(enter: boolean, seconds: number) {
@@ -302,6 +302,33 @@ export function driverDoorAngle(
   const close =
     enter && entryClose ? smoothstep(t, ...entryClose) : smoothstep(t, c, d);
   return THREE.MathUtils.degToRad(openDegrees) * open * (1 - close);
+}
+
+/** Mốc cửa bắt đầu mở và đóng hẳn (giây trong clip), cùng nhịp với driverDoorAngle. */
+export function driverDoorMarks(
+  enter: boolean,
+  door?: { entryClose?: readonly [number, number] },
+): readonly [number, number] {
+  const { entryClose } = door ?? {};
+  const [a, , , d] = DOOR_TIMES[enter ? "enter" : "exit"];
+  return [
+    !enter && entryClose ? CAR_CLIP_DURATION - entryClose[1] : a,
+    enter && entryClose ? entryClose[1] : d,
+  ];
+}
+
+/** Tiếng cửa phát trong khoảng giây (from, to] của clip: door_open lúc cửa bắt đầu mở, door_close lúc đóng hẳn. */
+export function driverDoorSounds(
+  enter: boolean,
+  from: number,
+  to: number,
+  door?: { entryClose?: readonly [number, number] },
+): ("door_open" | "door_close")[] {
+  const [openAt, shutAt] = driverDoorMarks(enter, door);
+  const sounds: ("door_open" | "door_close")[] = [];
+  if (from < openAt && openAt <= to) sounds.push("door_open");
+  if (from < shutAt && shutAt <= to) sounds.push("door_close");
+  return sounds;
 }
 
 // Đánh lái tối đa ~29°, giảm dần khi chạy nhanh (xe chạy nhanh chỉ cần lái nhẹ)

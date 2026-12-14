@@ -227,7 +227,11 @@ describe("Khôi phục realtime khi mở lại /play", () => {
         target.dispatchEvent(signal);
         target.dispatchEvent(signal);
         expect(ping).toHaveBeenCalledExactlyOnceWith(RealtimeEvents.SESSION_PING);
-        await vi.advanceTimersByTimeAsync(1_200);
+        // Đang chờ ack: chưa coi là rớt mạng, banner không được nhấp nháy
+        await vi.advanceTimersByTimeAsync(1_199);
+        expect(sock.disconnect).not.toHaveBeenCalled();
+        expect(onReconnecting).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
         expect(sock.disconnect).toHaveBeenCalledTimes(1);
         expect(sock.connect).toHaveBeenCalledTimes(1);
         expect(onReconnecting.mock.calls).toEqual([[true]]);
@@ -261,6 +265,50 @@ describe("Khôi phục realtime khi mở lại /play", () => {
       browser.dispatchEvent(new Event("online"));
       expect(ping).toHaveBeenCalledTimes(2);
       expect(sock.connect).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each(["resume", "visibilitychange", "pageshow"])(
+    "%s giữ nguyên socket khi ping còn ack, không hiện banner",
+    async (event) => {
+      vi.useFakeTimers();
+      const browser = Object.assign(new EventTarget(), { navigator: { onLine: true } });
+      const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+      vi.stubGlobal("window", browser);
+      vi.stubGlobal("document", page);
+
+      let ack!: (error: Error | null) => void;
+      const ping = vi.fn((_ev: string, cb: typeof ack) => { ack = cb; });
+      const sock = Object.assign(makeFakeSocket(), {
+        timeout: () => ({ emit: ping }),
+      });
+      const onSnapshot = vi.fn();
+      const onReconnecting = vi.fn();
+      const rt = createRealtimeClient({
+        onSnapshot, onReconnecting,
+        onSpawn: vi.fn(), onMoved: vi.fn(), onDespawn: vi.fn(),
+        onCorrection: vi.fn(), onReplaced: vi.fn(), onError: vi.fn(),
+      }, () => sock as unknown as ReturnType<NonNullable<Parameters<typeof createRealtimeClient>[1]>>);
+      try {
+        rt.joinZone();
+        sock.emit(RealtimeEvents.ZONE_SNAPSHOT, { zoneId: "in:showroom_oto", self: { x: 2, y: 3 }, players: [] });
+
+        const target = event === "pageshow" ? browser : page;
+        const signal = Object.assign(new Event(event), { persisted: true });
+        target.dispatchEvent(signal);
+        target.dispatchEvent(signal);
+        // Đang chờ ack thì tín hiệu kế tiếp không gửi thêm ping
+        expect(ping).toHaveBeenCalledTimes(1);
+        ack(null);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(sock.disconnect).not.toHaveBeenCalled();
+        expect(sock.connect).not.toHaveBeenCalled();
+        expect(onReconnecting).not.toHaveBeenCalledWith(true);
+        expect(sock.emitted.filter((packet) => packet.ev === RealtimeEvents.ZONE_JOIN)).toHaveLength(1);
+        expect(onSnapshot).toHaveBeenCalledTimes(1);
+      } finally {
+        rt.dispose();
+      }
     },
   );
 });
