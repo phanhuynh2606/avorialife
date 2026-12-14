@@ -40,9 +40,9 @@ export const DRIVING_GROUND_ASSETS = {
 
 export const GAME_HALL_ASSETS = {
   floors: [
-    "/models/game-hall/floor-1.glb",
-    "/models/game-hall/floor-2.glb",
-    "/models/game-hall/floor-3.glb",
+    "/models/game-hall/floor-1.glb?v=bf5092a3",
+    "/models/game-hall/floor-2.glb?v=bf5092a3",
+    "/models/game-hall/floor-3.glb?v=bf5092a3",
   ],
   wood: "/models/game-hall/wood.webp",
   felt: "/models/game-hall/felt.webp",
