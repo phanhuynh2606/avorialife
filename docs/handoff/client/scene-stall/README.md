@@ -1,5 +1,91 @@
 # Khựng khi chuyển khu
 
+## Vào phố và tiếp đất ngày 15/12/2026
+
+### Production trước bản sửa avatar
+
+Chrome WebGPU 1280 × 900 tại `xomvuon.online/play`, bản `8cea1b08`, nhân vật xuất hiện trước showroom. Xóa HTTP cache, bấm đăng nhập rồi giữ D khi màn chờ tắt. Mất 11.635 ms đến khi minimap cho thấy nhân vật di chuyển, khoảng frame lớn nhất 1.091 ms. Ba lần tải lại đã đăng nhập lần lượt mất 15.851 / 11.346 / 10.904 ms, khoảng frame 1.276 / 1.249 / 1.143 ms. Các lượt này có thời tiết, cache và tài khoản khác local.
+
+Một lần chạy riêng có CPU profiler ghi nhận task 1.189 ms, 502/905 mẫu trong cửa sổ ước lượng đi qua `getVertexPosition` của thao tác đo chân. Không dùng lần đó để so thời gian. Mỗi clip từng nhân lại ma trận cho từng đỉnh giày ở mỗi mẫu. Hiện tính trước tọa độ theo từng xương, chỉ chiếu lên trục Y khi đo và dùng lại danh sách đỉnh theo geometry. Không giảm tần suất mẫu hoặc bỏ bớt đỉnh. Dùng lại cách tính Three.js nếu trọng số morph thay đổi.
+
+### Local WebGPU
+
+Trên `localhost:3000/play`, đăng nhập sẵn, cùng Chrome 1280 × 900 và checkpoint (166,3 / 887,39), không pet, rời trang trước mỗi lượt. Không xóa cache giữa ba lượt. Dùng phím D trong 300 ms khi màn chờ biến mất. Mốc cuối là frame đầu tiên tọa độ trên minimap thay đổi. Các giá trị tính bằng ms, không bật CPU profiler.
+
+| Chỉ số | 8cea1b08 | Sau sửa |
+| --- | --- | --- |
+| Màn chờ | 8978 / 8865 / 8802 | 8166 / 7952 / 7985 |
+| Mở trang tới di chuyển | 9056 / 8923 / 8854 | 8286 / 8007 / 8040 |
+| Khoảng frame lớn nhất khi tải | 1272 / 1217 / 1230 | 272 / 233 / 242 |
+| Long task lớn nhất khi tải | 1253 / 1213 / 1226 | 253 / 228 / 224 |
+| JS heap sau khi di chuyển (MiB) | 418 / 756 / 453 | 401 / 392 / 383 |
+
+Trong 3 giây sau cả sáu lượt không có long task. JS heap không ép GC, số mẫu chưa đủ để đánh giá rò rỉ. Bản đo sau đã bao gồm sửa mặt tiền, trước thay đổi WebGL2 và mép cổng Đông Hồ.
+
+### Nền cửa hàng
+
+[Nhân vật và mèo trước showroom trên /play local](showroom-2026-12-15.png). Sân thật cao 220 mm, nền lối đi bên dưới 75 mm. Đối chiếu GLB ngoại thất bằng ray từ trên xuống trên lưới 10 cm, lọc điểm đi được, so với cao độ chân (ngưỡng 12 mm). Sửa nền thú y, tiệm may, chợ trời, nhà văn hóa, quán ăn vặt, tiệm gội đầu, tiệm xe đạp và trung tâm sát hạch. Hai chòi câu không bị thấp trong mẫu. Ghế, chậu và xe trưng bày trước tiệm xe đạp không tính là nền. Quét đường theo tâm các polygon đi được phát hiện chỗ lối vào cổng Đông Hồ đè lên vỉa hè cao hơn 70 mm. Các phép quét không bao quát toàn bộ lưới tam giác hoặc mọi động tác.
+
+Quét lại tâm 879 đoạn đường, 3.109 vỉa hè, 2.192 lối đi và 1.004 ngõ đi được, không còn điểm hụt trong mẫu.
+
+### Local WebGL2
+
+[Dữ liệu 6 lần mở trang WebGPU và 28 lần chuyển khu WebGL2](play-2026-12-15.csv). Cùng cách đi và cách đo như ngày 14, Chrome 1280 × 900, ép fallback. Khi có KHR_parallel_shader_compile, chia phần biên dịch phố thành bốn nhóm chạy đồng thời. Giới hạn lượt vẽ mới ở 4 ms mỗi frame, không thể ngắt một lệnh WebGL đang chạy. So với nhóm fallback-play ngày 14, khác phiên và không kiểm soát được cache shader. Bảng ghi ms hiện màn chờ lần đầu / lặp lại.
+
+| Khu | Ra phố trước | Ra phố sau | Vào khu trước | Vào khu sau |
+| --- | --- | --- | --- | --- |
+| Showroom | 17535 / 13479 | 7138 / 8160 | 2317 / 1534 | 2296 / 1432 |
+| Cung Giải Trí | 15061 / 13266 | 6837 / 6850 | 930 / 437 | 2856 / 575 |
+| Vườn | 17749 / 16215 | 7640 / 7563 | 3686 / 1754 | 4210 / 2051 |
+| Thú y | 16944 / 17024 | 6884 / 6716 | 1162 / 1736 | 1267 / 1130 |
+| Tiệm may | 14609 / 15615 | 7265 / 6780 | 558 / 492 | 2313 / 574 |
+| Tiệm gội đầu | 15905 / 14302 | 6694 / 6766 | 453 / 489 | 522 / 524 |
+| Chợ trời | 15208 / 17018 | 6469 / 6505 | 609 / 539 | 666 / 610 |
+
+Trong 12 lượt từ phòng ra phố có đo phím, trung bình từ giữ S tới minimap đổi sau phím đi ngang giảm 16.557 → 8.006 ms. Không thu input hay heap cho vườn. Cả 28 lượt không có long task trong 3 giây sau tải, khoảng frame sau tải tối đa 42 ms. JS heap tối đa 944 MiB, chưa ép GC hoặc đo GPU. Chiều vào Cung, tiệm may và vườn chậm hơn trong mẫu. Vào thú y vẫn có khoảng frame 322 / 369 ms trong lúc tải. Một lần trace riêng ghi nhận getProgramParameter chờ 177 ms ngay sau linkProgram.
+
+### Kiểm tra bổ sung sau khi sửa Shiba
+
+Gắn bộ đếm riêng trong phiên chẩn đoán WebGL2 xác định lệnh chờ shader đồng bộ thuộc SkinnedMesh 7.559 đỉnh trong dog.glb. Shiba dùng FarmAnimal còn ba loài khác trong phòng dùng AnimatedPet. Cho Shiba gọi usePrecompiled như các loài còn lại. Những lượt có gắn bộ đếm hoặc profiler không nằm trong CSV.
+
+- Thú y WebGL2 sau sửa (webgl2-shiba) có đủ thú tại khu trưng bày. Chiều vào chờ 1.350 / 1.000 ms, khoảng frame 304 / 358 ms. Chiều về 7.013 / 6.823 ms. Một lần đo CPU riêng khi quay lại vẫn có khoảng frame 359 ms nhưng long task lớn nhất chỉ 58 ms. Chưa xác định hết nguyên nhân chờ frame.
+- Cổng Bắc, Đông Hồ và Nam (webgl2-gates) đều qua đủ hai vòng. Lần đầu từ vườn ra phố ghi nhận long task sau tải lần lượt 90 / 97 / 77 ms, lần sau không có. Lúc mở trang riêng để đặt checkpoint có khoảng frame tới 416 ms trong nhóm đo sảnh WebGL2 và 401 ms trên WebGPU ở lượt B cũ. Các lần mở trang này xóa HTTP cache, tách khỏi thời gian chuyển khu.
+
+### Sân sát hạch trên /play local
+
+Tài khoản QA cách ly có xe đúng hạng và snapshot ở bước SAFETY, tạo từ cấu hình trong repo. Mở trang trước cổng, bấm Vào sảnh, giữ W tới khi nút Ra sân bật, bấm vào sân, đi S về sảnh. Mỗi sân hai vòng liên tục. Xác minh nút hoạt động, đổi khu và quay lại. Sảnh và sân không có minimap như phố nên không suy ra thời gian tới khi di chuyển từ bảng. Đơn vị ms màn chờ lần đầu / lặp lại.
+
+| Sân | WebGPU vào | WebGPU về | WebGL2 vào | WebGL2 về |
+| --- | --- | --- | --- | --- |
+| A1 | 419 / 385 | 362 / 367 | 2443 / 2459 | 699 / 685 |
+| B | 505 / 435 | 368 / 366 | 1028 / 951 | 648 / 647 |
+| B đời trước | 470 / 422 | 366 / 368 | 975 / 940 | 647 / 610 |
+
+Không có long task trong 3 giây sau 24 lượt sảnh ↔ sân. WebGL2 riêng A1 tốn 2.128 / 2.110 ms ở bước chuẩn bị shader. Chưa có đối chứng cho sân, chưa kiểm tra bài thi từ đăng ký đến nhận bằng.
+
+### Sân cũ đi trực tiếp từ phố
+
+Snapshot A1 lịch sử dùng sharedCourseA1, xe máy đã lên ở vòng trước cổng. Trước khi sửa, bấm Bỏ lượt thi trong sân cũ khiến server chuyển sang FAILED nhưng người chơi còn ở bãi trống. Hook useDrivingExam đã bỏ đường thi khi hết lượt mà không yêu cầu rời sân. Sân này không có trạm trả xe như sân mới. Giữ đường thi tới lúc rời sân và phát leaveInterior sau khi có kết quả cuối ở DRIVING_LEGACY.
+
+Sau sửa, hai lượt độc lập mỗi backend, mỗi lượt tạo lại trạng thái chuẩn bị thi vì bỏ thi kết thúc lượt. WebGPU vào sân 487 / 468 ms, về phố 6.006 / 5.887 ms. WebGL2 vào 613 / 468 ms, về 7.615 / 7.455 ms. Bốn lần đều trở về đúng (125,15 / 898,21), không có long task trong ba giây sau tải. Chưa chạy đến đích để kiểm chứng trường hợp thi đỗ.
+
+### Đối chiếu phạm vi hai ngày
+
+[Ngày 14](play-2026-12-14.csv) có 152 lượt và [ngày 15](play-2026-12-15.csv) có 89 lượt, gồm cả mẫu trước sửa. Đối chiếu INTERIORS với tuyến /play gồm showroom, Cung Giải Trí và hai cầu thang, thú y, tiệm may, tiệm gội đầu, chợ trời, sảnh sát hạch, ba sân qua sảnh và sân cũ trực tiếp. Hàng Hành nằm ngay trong phố. Bốn cổng vườn được đo riêng. WebGL2 vào sảnh có số nhưng chiều từ sảnh thẳng ra phố chỉ có WebGPU trong hai CSV. Không gộp các bản để tính một tốc độ chung.
+
+Ngày 15, khoảng frame sau tải lớn nhất 99 ms, long task lớn nhất 97 ms, cửa sổ 3 giây. Chấp nhận còn khựng trong lúc tải theo trao đổi với chủ dự án. Chưa đo bộ nhớ GPU, chơi dài trên thiết bị yếu hay xác nhận bản mới trên Production.
+
+### Bổ sung chiều sảnh → phố và kiểm tra bộ nhớ
+
+[20 lượt bổ sung](lobby-heap-2026-12-15.csv) trên bản local cuối, Chrome 1280 × 900, WebGL2 ép fallback trước, sau đó WebGPU (NVIDIA Ampere). Mỗi backend dùng một context, năm vòng liên tục không tải lại trang. Bấm E, chọn Trung tâm sát hạch, bấm Vào sảnh check-in rồi giữ S để ra phố. Đo sau khi màn chờ tắt 3 giây, sau đó mới gọi HeapProfiler.collectGarbage và Runtime.getHeapUsage. Hai vòng WebGL2 đầu còn có hướng dẫn tân thủ. Kiểm tra ảnh sau vòng cuối thấy đúng nhân vật ở cửa, có minimap và lời nhắc E.
+
+| Backend | Vào sảnh, trung vị ms | Về phố, trung vị ms | Khoảng frame sau tải lớn nhất, ms | JS heap ở phố sau GC từng vòng, MiB |
+| --- | --- | --- | --- | --- |
+| WebGL2 | 731 | 6646 | 38 | 71,8 / 73,4 / 74,5 / 75,8 / 76,8 |
+| WebGPU | 1064 | 9530 | 73 | 64,2 / 65,0 / 65,6 / 66,2 / 66,6 |
+
+JS heap tăng 5,0 MiB trên WebGL2 và 2,4 MiB trên WebGPU từ vòng 1 đến vòng 5. Chưa thấy mức ổn định, chưa phân biệt được cache và rò rỉ. Màn chờ WebGPU khi về phố dài hơn loạt ngày 14 (4.074 / 3.694 ms), riêng bước avoria-city-prepare mất 2.003–2.217 ms ở năm lần về. Chưa xác định nguyên nhân, hai phiên khác điều kiện GC và cache. Không dùng loạt kiểm tra bộ nhớ để tính mức cải thiện trước/sau.
+
 ## Nghiệm thu tại localhost:3000/play ngày 14/12/2026
 
 Đo trên trang chơi đăng nhập, với API, realtime, PostgreSQL và Redis riêng ở máy local. Chrome 1280 × 900, cùng tài khoản cấp 50. Cả hai lần dùng bản xuất Next.js không gắn probe lab. Cùng server web lần lượt phục vụ `5af7e874` và bản sửa 8 nhóm WebGPU, ngân sách vẽ ấm mới 4 ms khi ra phố. [Dữ liệu từng lượt /play](play-2026-12-14.csv) tách khỏi mọi lượt lab. Không suy ra tốc độ Production từ bảng này.

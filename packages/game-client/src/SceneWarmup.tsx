@@ -25,7 +25,7 @@ import {
 // Giới hạn ở tầm nhìn landmark mức Cao để tránh tải cả bản đồ khi quay xe.
 const MAX_CITY_WARMUP_RADIUS = QUALITY.Cao.landmarkRange;
 // Các lượt vẽ bóng đồng bộ còn chiếm GPU sau khi renderObject trả về.
-const CITY_WEBGPU_WARM_BUDGET_MS = 4;
+const WARM_BUDGET_MS = 4;
 
 /** Nền đang chạy + tên GPU; WebGPU trên Chrome giấu tên card nên có thể rỗng. */
 export function rendererInfo(gl: THREE.WebGPURenderer) {
@@ -197,7 +197,7 @@ export function SceneWarmup({
       onProgress(warmupKey, 78, "Đang chuẩn bị cảnh…");
       budget.current = budgetWarmRenders(
         gl,
-        webGPU && city ? CITY_WEBGPU_WARM_BUDGET_MS : undefined,
+        city || !webGPU ? WARM_BUDGET_MS : undefined,
       );
       completeFrame.current = false;
       waitFrames.current = 4;

@@ -17,6 +17,7 @@ import {
   DRIVING_CHECK_IN,
   DRIVING_LICENSE,
   DRIVING_GROUND,
+  DRIVING_LEGACY,
   DRIVING_LOBBY_EXIT,
   DRIVING_STATIONS,
   drivingCourseYard,
@@ -169,12 +170,18 @@ export function useDrivingExam(
   const checkpoint = active?.next ?? 0;
   const deadlineAt = active?.deadlineAt;
   useEffect(() => {
+    // Legacy attempts enter from the street and have no return station.
+    if (interior === DRIVING_LEGACY.code && completed && !active)
+      bridge.emit({ type: "leaveInterior" });
+  }, [bridge, interior, completed, active]);
+
+  useEffect(() => {
     bridge.send({
       type: "drivingCourse",
       course:
         inGround &&
         !lobby &&
-        (phase === SAFETY || phase === PRACTICE || precinct)
+        (phase === SAFETY || phase === PRACTICE || precinct || completed)
           ? shownCourse
           : undefined,
       checkpoint,
@@ -184,6 +191,7 @@ export function useDrivingExam(
     bridge,
     checkpoint,
     shownCourse,
+    completed,
     inGround,
     lobby,
     phase,

@@ -3,6 +3,7 @@ import { useLayoutEffect, useState, type RefObject } from "react";
 import * as THREE from "three/webgpu";
 
 const CITY_WEBGPU_PASSES = 8;
+const CITY_WEBGL_PASSES = 4;
 
 type CompileProgress = (event: Pick<ProgressEvent, "loaded" | "total">) => void;
 type Compiler = {
@@ -207,16 +208,25 @@ export async function precompileSceneMeshes(
     )
       objects.push(object);
   });
-  const webGPU = (gl.backend as { isWebGPUBackend?: boolean } | undefined)
-    ?.isWebGPUBackend;
+  const backend = gl.backend as
+    | {
+        isWebGPUBackend?: boolean;
+        isWebGLBackend?: boolean;
+        parallel?: unknown;
+      }
+    | undefined;
+  const webGPU = backend?.isWebGPUBackend;
   let compileCalls = 0;
   try {
     if (!active() || objects.length === 0) return;
     // Three r186 awaits each pipeline in a pass. Overlap a bounded number of city passes.
-    const passes =
-      webGPU && cityRadius > 0
-        ? Math.min(CITY_WEBGPU_PASSES, objects.length)
+    // WebGLBackend.parallel holds KHR_parallel_shader_compile after initialization.
+    const limit = webGPU
+      ? CITY_WEBGPU_PASSES
+      : backend?.isWebGLBackend && backend.parallel
+        ? CITY_WEBGL_PASSES
         : 1;
+    const passes = cityRadius > 0 ? Math.min(limit, objects.length) : 1;
     const selected = new Map(objects.map((object, i) => [object, i % passes]));
     type Drawable = THREE.Object3D & {
       material: THREE.Material | THREE.Material[];
@@ -273,12 +283,13 @@ export async function precompileSceneMeshes(
 
 /** Mô hình nạp muộn (NPC, người chơi khác, xe): giữ ẩn tới khi shader đã biên dịch xong rồi mới hiện. */
 export function usePrecompiled(
-  object: THREE.Object3D,
+  object: THREE.Object3D | null,
   group?: RefObject<THREE.Group | null>,
 ) {
   const get = useThree((s) => s.get);
   const [ready, setReady] = useState<THREE.Object3D | null>(null);
   useLayoutEffect(() => {
+    if (!object) return;
     let active = true;
     const { gl, camera, scene } = get();
     void precompile(
@@ -293,5 +304,5 @@ export function usePrecompiled(
       active = false;
     };
   }, [get, object, group]);
-  return ready === object;
+  return !object || ready === object;
 }

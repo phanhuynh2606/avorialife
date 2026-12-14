@@ -1,6 +1,16 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.15",
+    date: "15/12/2026",
+    items: [
+      "Sửa lỗi mắc kẹt ở sân sát hạch cũ khi kết thúc hoặc bỏ lượt thi.",
+      "Sửa lỗi nhân vật và thú cưng bị chìm chân ở sân showroom và trước một số cửa hàng.",
+      "Rút ngắn thời gian chờ khi trở lại phố trên thiết bị WebGL2 hỗ trợ biên dịch song song.",
+      "Giảm khựng hình khi nhân vật xuất hiện lần đầu lúc vào game.",
+    ],
+  },
+  {
     version: "2026.12.14",
     date: "14/12/2026",
     items: [

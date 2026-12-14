@@ -62,6 +62,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `hanoi-vehicle-collision.ts` lưu footprint theo GLB và quét vị trí, góc xoay của xe. `hanoi-walk.ts` truy vấn vật cản, `hanoi-world.ts` cung cấp cùng một hàm kiểm tra cho client và realtime.
 - `withFountainAccess` trong `hanoi-road-graph.ts` nối cung phía bắc của vòng xuyến vào đồ thị chỉ đường của `hanoi-world.ts`. Tuyến xe NPC vẫn dùng dữ liệu phố gốc.
 - `planHanoiMapStreets` trong `hanoi-layout.ts` cấp cùng polygon dải phân cách cho renderer và bộ va chạm xe, kể cả các khoảng cắt tại giao lộ.
+- `hanoi-frontage-height.ts` tính cao độ sân và bậc cửa theo hệ trục công trình. `hanoiFootHeight` dùng kết quả này cùng với mặt đường bên dưới.
 - `createHanoiRoadCut` trong `hanoi-street-layout.ts` dùng đa giác lòng đường đã dựng để `road-cut.ts` cắt tam giác nhà, nền, cỏ và sân ngay trong worker hình học phố.
 - `hanoi-house-footprints.ts` cấp ranh tầng trệt lùi vào cho cả mesh và va chạm cửa hàng. `hanoi-station-layout.ts` cấp lối xe vào, dốc nối mặt đường với sân và các khối đặc để dựng cảnh và kiểm tra va chạm tại cây xăng, trạm sạc.
 - `weather.ts`: mốc UTC+7, trọng số khung thời tiết, chu kỳ mùa, hệ số nắng gắt và số liệu bốn giống mùa. `crops.ts` ghép chúng vào danh mục cây dùng chung và giữ thuộc tính `season`.
@@ -120,6 +121,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 - `hanoi/ambient-vehicles.ts` gộp GLB xe nền, người lái và vùng đèn vào một instanced draw mỗi mẫu; `hooks/use-ambient-vehicle-models.ts` tải nền ngoài Suspense, giữ xe khối khi tải lỗi/chưa xong. `scripts/build-npc-vehicles.mjs` tạo bản meshopt dành riêng cho NPC (ô tô tâm đáy, ebike dưới 3.000 tam giác), đường dẫn nằm trong `AMBIENT_VEHICLE_MODELS` của assets manifest.
 - Khi đổi rig hoặc clip đứng, chạy `scripts/bake-idle-feet.py` trong Blender để dựng lại `models/characters/idle-feet.glb`. `PresetAvatar` dùng hai track cổ chân theo từng mẫu trước khi căn độ cao đế giày.
+- `avatar/sole-height.ts` dùng lại danh sách đỉnh giày theo geometry và tính cao độ từng tư thế từ ma trận xương. `gait-lanes.spec.ts` đối chiếu với Three.js trên bốn preset.
 - `PetCompanion.tsx` dùng `PET_MODELS` trong assets manifest cho Mèo Mướp, Corgi và Thỏ Trắng. `scripts/optimize-pets.py` xuất các GLB tải trong game vào `apps/web/public/models/animals/` từ nguồn Meshy, với texture WebP 1024 px, mesh Draco và clip chuyển động riêng từng rig.
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu); `gltf-ktx2.ts` (`initKtx2Loader`, `attachKtx2`): khởi tạo `KTX2Loader` với `/basis/` cho GLB nén Basis/KTX2.
 - Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).

@@ -145,48 +145,55 @@ it("prepares every selected mesh, including duplicate shader families, in one sc
   expect(far.material).toBe(farMaterial);
 });
 
-it("warms WebGPU city objects once across bounded passes and restores materials before yielding", async () => {
-  const scene = new Scene();
-  const camera = new PerspectiveCamera();
-  const meshes = Array.from({ length: 9 }, () => new Mesh(new BoxGeometry()));
-  const hidden = new Mesh(new BoxGeometry());
-  hidden.visible = false;
-  scene.add(hidden, ...meshes);
-  const materials = [...meshes, hidden].map((mesh) => mesh.material);
-  const passes: Object3D[][] = [];
-  const release: (() => void)[] = [];
-  const progress = vi.fn();
-  const pending = precompileSceneMeshes(
-    {
-      backend: { isWebGPUBackend: true },
-      compileAsync: (object, _camera, _scene, report) => {
-        passes.push(compiledMeshes(object));
-        return new Promise<void>((resolve) => {
-          release.push(() => {
-            report?.({ loaded: 1, total: 1 });
-            resolve();
+it.each([
+  { backend: { isWebGPUBackend: true }, expected: 8 },
+  { backend: { isWebGLBackend: true, parallel: {} }, expected: 4 },
+  { backend: { isWebGLBackend: true, parallel: null }, expected: 1 },
+])(
+  "warms each city object once across $expected passes and restores materials before yielding",
+  async ({ backend, expected }) => {
+    const scene = new Scene();
+    const camera = new PerspectiveCamera();
+    const meshes = Array.from({ length: 9 }, () => new Mesh(new BoxGeometry()));
+    const hidden = new Mesh(new BoxGeometry());
+    hidden.visible = false;
+    scene.add(hidden, ...meshes);
+    const materials = [...meshes, hidden].map((mesh) => mesh.material);
+    const passes: Object3D[][] = [];
+    const release: (() => void)[] = [];
+    const progress = vi.fn();
+    const pending = precompileSceneMeshes(
+      {
+        backend,
+        compileAsync: (object, _camera, _scene, report) => {
+          passes.push(compiledMeshes(object));
+          return new Promise<void>((resolve) => {
+            release.push(() => {
+              report?.({ loaded: 1, total: 1 });
+              resolve();
+            });
           });
-        });
+        },
       },
-    },
-    scene,
-    camera,
-    () => true,
-    progress,
-    { cityRadius: 100 },
-  );
-  expect(passes).toHaveLength(8);
-  expect(passes.flat()).toHaveLength(meshes.length);
-  expect(new Set(passes.flat())).toEqual(new Set(meshes));
-  [...meshes, hidden].forEach((mesh, index) =>
-    expect(mesh.material).toBe(materials[index]),
-  );
-  expect(hidden.visible).toBe(false);
-  for (const finish of release.reverse()) finish();
-  await pending;
-  expect(progress).toHaveBeenNthCalledWith(1, 1 / passes.length);
-  expect(progress).toHaveBeenLastCalledWith(1);
-});
+      scene,
+      camera,
+      () => true,
+      progress,
+      { cityRadius: 100 },
+    );
+    expect(passes).toHaveLength(expected);
+    expect(passes.flat()).toHaveLength(meshes.length);
+    expect(new Set(passes.flat())).toEqual(new Set(meshes));
+    [...meshes, hidden].forEach((mesh, index) =>
+      expect(mesh.material).toBe(materials[index]),
+    );
+    expect(hidden.visible).toBe(false);
+    for (const finish of release.reverse()) finish();
+    await pending;
+    expect(progress).toHaveBeenNthCalledWith(1, 1 / passes.length);
+    expect(progress).toHaveBeenLastCalledWith(1);
+  },
+);
 
 it("keeps the target alive until the last WebGPU pass settles after leaving the city", async () => {
   const scene = new Scene();

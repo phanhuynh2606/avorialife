@@ -15,6 +15,7 @@ import {
 } from "../src/avatar/PresetAvatar";
 import { loadGaitGlb, MODELS, shoeVertices } from "./gait-mesh";
 import { matchGaitPhase } from "../src/avatar/gait-phase";
+import { soleHeight } from "../src/avatar/sole-height";
 import { FOOTSTEP_PHASES } from "@avoria/game-config";
 import { alignGaitHead } from "../src/avatar/gait-posture";
 
@@ -36,6 +37,9 @@ describe("vệt chân đo bằng mesh giày đã skin", () => {
         shoeVertices(mesh, side),
       );
       expect(vertices.every((indices) => indices.length > 20)).toBe(true);
+      const heights = vertices.map((indices) =>
+        soleHeight(mesh, indices.map((index) => ({ index }))),
+      );
       const result = [];
       const prepared = new Map<string, AnimationClip>();
       for (const name of ["walk", "run", "run_to_walk"]) {
@@ -99,6 +103,9 @@ describe("vệt chân đo bằng mesh giày đã skin", () => {
                 .applyMatrix4(mesh.matrixWorld),
             ),
           );
+          shoes.forEach((points, side) => {
+            expect(heights[side]!()).toBeCloseTo(Math.min(...points.map((p) => p.y)), 6);
+          });
           const bounds = shoes.map((points) => ({
             minX: Math.min(...points.map((p) => p.x)),
             maxX: Math.max(...points.map((p) => p.x)),
