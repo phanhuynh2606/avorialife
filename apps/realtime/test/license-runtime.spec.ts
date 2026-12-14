@@ -6,12 +6,14 @@ import {
 } from "@avoria/domain";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  DRIVING_LICENSE,
   DRIVING_YARDS,
   DRIVING_STATIONS,
   DRIVING_FORMER_B,
   DRIVING_FORMER_B_COURSE,
   DRIVING_FORMER_B_RETURN,
 } from "@avoria/game-config";
+import { drawDrivingTheory } from "@avoria/game-config/driving-theory";
 import type Redis from "ioredis";
 import { afterEach, expect, it, vi } from "vitest";
 import { createLicenseRuntime } from "../src/shipper/license-runtime";
@@ -91,11 +93,20 @@ it.each([
       vehicles,
       shipper: { drivingExam },
     } = DEFAULT_GAMEPLAY_CONFIG;
+    // Dựng snapshot giống API ghi khi đăng ký: đề thi do drawDrivingTheory sinh.
     const row = {
       id: "attempt",
       license,
       phase: "THEORY",
-      snapshot: { ...drivingExam, course: drivingExam.courses[license] },
+      snapshot: {
+        ...drawDrivingTheory(drivingExam, license, () => 0),
+        retryCooldown: drivingExam.retryCooldown,
+        practicalSeconds:
+          license === DRIVING_LICENSE.B
+            ? drivingExam.practicalSecondsB
+            : drivingExam.practicalSeconds,
+        course: drivingExam.courses[license],
+      },
     };
     const findFirst = vi.fn().mockResolvedValue(row);
     const runtime = createLicenseRuntime(
@@ -142,7 +153,12 @@ it("giữ lượt B đã trả phí trên mặt bằng B trước đây", async 
           id: "attempt",
           license: "B",
           phase: "SAFETY",
-          snapshot: { ...drivingExam, course: DRIVING_FORMER_B_COURSE },
+          snapshot: {
+            ...drawDrivingTheory(drivingExam, DRIVING_LICENSE.B, () => 0),
+            retryCooldown: drivingExam.retryCooldown,
+            practicalSeconds: drivingExam.practicalSecondsB,
+            course: DRIVING_FORMER_B_COURSE,
+          },
         }),
       },
     } as unknown as PrismaClient,
