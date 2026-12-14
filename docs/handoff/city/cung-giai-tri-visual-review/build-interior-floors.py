@@ -89,21 +89,23 @@ def upper_landing(end, left, right, rise, accent, target_floor):
         (width, landing_depth, 0.24), wood)
     box("Sàn hành lang tầng trên", (mid, (opening_y + far_y) / 2, rise - 0.12),
         (width, passage_depth, 0.24), wood)
-    box("Dầm đỡ chiếu tới và hành lang", (right - 0.20, (end + far_y) / 2, rise - 0.32),
-        (0.40, far_y - end, 0.39), wood)
-    box("Dầm biên dưới sàn", (left + 0.12, (end + far_y) / 2, rise - 0.24),
-        (0.24, far_y - end, 0.24), wood)
+    box("Dầm đỡ chiếu tới và hành lang", (right - 0.20, (end + far_y) / 2, rise - 0.38),
+        (0.40, far_y - end, 0.28), wood)
+    box("Dầm biên dưới sàn", (left + 0.12, (end + far_y) / 2, rise - 0.30),
+        (0.24, far_y - end, 0.12), wood)
     for offset in (0.45, 1.32, 2.45, 3.58, 4.70):
         box("Tay chống đỡ sàn trên tường", (right - width / 2, end + offset, rise - 0.37),
-            (width, 0.19, 0.28), wood)
+            (width - 0.04, 0.19, 0.28), wood)
 
-    for offset in (0, 0.58, 1.16, landing_depth):
+    # The sloping rail already has a post at the landing.
+    rail_length = landing_depth - wall_depth / 2 - 0.09
+    for offset in (0.52, 1.04, rail_length - 0.04):
         box("Cột lan can chiếu tới", (left + 0.07, end + offset, rise + 0.50),
             (0.064, 0.064, 1.0), brass)
-    box("Lan can ngang nối tay vịn thang", (left + 0.07, end + landing_depth / 2, rise + 0.98),
-        (0.11, landing_depth, 0.10), wood)
-    box("Thanh dưới lan can chiếu tới", (left + 0.07, end + landing_depth / 2, rise + 0.40),
-        (0.055, landing_depth, 0.055), brass)
+    box("Lan can ngang nối tay vịn thang", (left + 0.07, end + rail_length / 2, rise + 0.98),
+        (0.12, rail_length, 0.10), wood)
+    box("Thanh dưới lan can chiếu tới", (left + 0.07, end + rail_length / 2, rise + 0.40),
+        (0.055, rail_length, 0.055), brass)
 
     wall = box("Vách ngang lối vào hành lang", (mid, opening_y, rise + 1.29),
                (width, wall_depth, 2.58), accent)
@@ -118,10 +120,11 @@ def upper_landing(end, left, right, rise, accent, target_floor):
     bpy.data.objects.remove(cutter, do_unlink=True)
     assert abs(before - volume(wall) - opening_width * opening_height * wall_depth) < 0.002
 
+    # Mount the trim on the wall face, clear of the door reveal and handrails.
     for side in (-1, 1):
-        box("Nẹp đứng cửa hành lang", (mid + side * (opening_width / 2 + 0.031), opening_y - 0.12, rise + opening_height / 2),
+        box("Nẹp đứng cửa hành lang", (mid + side * (opening_width / 2 + 0.031), opening_y - 0.145, rise + opening_height / 2),
             (0.062, 0.09, opening_height), brass)
-    box("Nẹp ngang cửa hành lang", (mid, opening_y - 0.12, rise + opening_height + 0.035),
+    box("Nẹp ngang cửa hành lang", (mid, opening_y - 0.145, rise + opening_height + 0.035),
         (opening_width + 0.124, 0.09, 0.07), brass)
 
     turn_width = 1.65
@@ -139,15 +142,15 @@ def upper_landing(end, left, right, rise, accent, target_floor):
     arrow.from_pydata([(mid + x, far_y - 0.178, rise + 1.73 + z) for x, z in points], [], [tuple(range(7))])
     arrow.materials.append(gold)
     bpy.context.scene.collection.objects.link(bpy.data.objects.new("Mũi tên rẽ trái", arrow))
-    box("Tay vịn hành lang rẽ", (left - 0.88, far_y - turn_width + 0.06, rise + 0.98),
-        (1.75, 0.10, 0.10), wood)
+    box("Tay vịn hành lang rẽ", (left - 0.90, far_y - turn_width + 0.06, rise + 0.98),
+        (1.80, 0.10, 0.10), wood)
     for x in (left - 1.72, left - 1.15, left - 0.58, left - 0.04):
         box("Cột bảo vệ hành lang rẽ", (x, far_y - turn_width + 0.06, rise + 0.5),
             (0.064, 0.064, 1.0), brass)
-    box("Sảnh tầng trên sau lối rẽ", (left - 2.99, far_y - 0.9, rise - 0.12),
-        (2.4, 3.0, 0.24), wood)
+    box("Sảnh tầng trên sau lối rẽ", (left - 2.995, far_y - 0.9, rise - 0.12),
+        (2.39, 3.0, 0.24), wood)
     for x, y, span_x, span_y in (
-        (left - 4.16, far_y - 0.9, 0.10, 3.0),
+        (left - 4.14, far_y - 0.9, 0.10, 3.0),
         (left - 2.99, far_y - 2.35, 2.4, 0.10),
         (left - 2.99, far_y + 0.55, 2.4, 0.10),
     ):
@@ -201,8 +204,9 @@ def flight(index, up, accent):
         bpy.data.objects.remove(cut, do_unlink=True)
         assert abs(before - volume(floor) - (width + 0.20) * length * 0.22) < 0.002
         for x in (left - 0.06, right + 0.06):
-            box("Vách giếng thang", (x, (start + end) / 2, bottom / 2),
-                (0.12, length, -bottom), accent)
+            ceiling = -0.22 if x < left else 0
+            box("Vách giếng thang", (x, (start + end) / 2, (bottom + ceiling) / 2),
+                (0.12, length, ceiling - bottom), accent)
     for i in range(steps):
         a, b = i / steps, (i + 1) / steps
         top = rise * (b if up else b - 1)

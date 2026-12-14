@@ -4,6 +4,10 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.14",
     date: "14/12/2026",
     items: [
+      "Giảm nhấp nháy ở tay vịn cầu thang, khung cửa và các chi tiết gỗ trong Cung Giải Trí.",
+      "Rút ngắn thời gian chờ khi ra phố từ vườn, showroom và các khu trong nhà trên thiết bị dùng WebGPU.",
+      "Giảm khựng hình khi bước từ cửa hàng ra phố trên thiết bị dùng WebGL2.",
+      "Sửa lỗi cảnh sân sát hạch cũ còn hiện và nhân vật bị đưa ra phố khi đổi sân nhiều lần.",
       "Trên điện thoại, kéo cần lái khi giữ Phanh không còn làm xe tăng ga. Xoay vô lăng quá nửa vòng cũng không còn làm xe rẽ ngược.",
       "Xe gầm thấp có tư thế ngồi lái riêng. Màu sơn SUV cỡ lớn và siêu xe cam rõ hơn khi vào phố.",
       "Khi xuống xe, nhân vật tránh ghế đá và vật cản trên lối ra, tự đổi bên nếu còn chỗ.",

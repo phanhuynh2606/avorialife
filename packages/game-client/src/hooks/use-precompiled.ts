@@ -2,7 +2,9 @@ import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useState, type RefObject } from "react";
 import * as THREE from "three/webgpu";
 
-type CompileProgress = (event: ProgressEvent) => void;
+const CITY_WEBGPU_PASSES = 8;
+
+type CompileProgress = (event: Pick<ProgressEvent, "loaded" | "total">) => void;
 type Compiler = {
   info?: object;
   backend?: unknown;
@@ -205,41 +207,55 @@ export async function precompileSceneMeshes(
     )
       objects.push(object);
   });
+  const webGPU = (gl.backend as { isWebGPUBackend?: boolean } | undefined)
+    ?.isWebGPUBackend;
   let compileCalls = 0;
   try {
     if (!active() || objects.length === 0) return;
-    const selected = new Set(objects);
+    // Three r186 awaits each pipeline in a pass. Overlap a bounded number of city passes.
+    const passes =
+      webGPU && cityRadius > 0
+        ? Math.min(CITY_WEBGPU_PASSES, objects.length)
+        : 1;
+    const selected = new Map(objects.map((object, i) => [object, i % passes]));
     type Drawable = THREE.Object3D & {
       material: THREE.Material | THREE.Material[];
     };
-    const masked: [Drawable, Drawable["material"]][] = [];
+    const masked: [Drawable, Drawable["material"], number | undefined][] = [];
     const omitted: THREE.Material[] = [];
     scene.traverse((object) => {
-      if ("material" in object && !selected.has(object)) {
+      if ("material" in object && (passes > 1 || !selected.has(object))) {
         const drawable = object as Drawable;
-        masked.push([drawable, drawable.material]);
-        drawable.material = omitted;
+        masked.push([drawable, drawable.material, selected.get(object)]);
       }
     });
-    let pending: Promise<boolean>;
+    const pending: Promise<boolean>[] = [];
+    const progress = Array<number>(passes).fill(0);
     try {
-      compileCalls++;
-      // Keep the real scene/lights and original objects, including selected children of masked meshes.
-      // Prepare every selected mesh's buffers too; shader-only representatives defer uploads to the first draw.
-      pending = precompile(gl, scene, camera, scene, (event) => {
-        if (active() && event.total > 0) onProgress(event.loaded / event.total);
-      });
+      for (let i = 0; i < passes; i++) {
+        // Mask materials instead of hiding parents so selected children and lights survive.
+        for (const [object, material, pass] of masked)
+          object.material = pass === i ? material : omitted;
+        compileCalls++;
+        pending.push(
+          precompile(gl, scene, camera, scene, (event) => {
+            if (!active() || !event.total) return;
+            progress[i] = event.loaded / event.total;
+            onProgress(
+              progress.reduce((sum, value) => sum + value, 0) / passes,
+            );
+          }),
+        );
+      }
     } finally {
       // compileAsync captures its render list synchronously; never keep a mask across frames.
       for (const [object, material] of masked) object.material = material;
     }
-    await pending;
+    await Promise.all(pending);
     if (active()) onProgress(1);
   } finally {
     performance.measure(
-      (gl.backend as { isWebGPUBackend?: boolean } | undefined)?.isWebGPUBackend
-        ? "avoria-city-prepare"
-        : "avoria-webgl-prepare",
+      webGPU ? "avoria-city-prepare" : "avoria-webgl-prepare",
       {
         start: started,
         end: performance.now(),

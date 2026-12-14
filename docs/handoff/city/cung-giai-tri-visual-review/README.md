@@ -4,7 +4,9 @@
 
 Cả `/play` và City Lab dùng cùng cảnh `GameHallRoom`. [Asset runtime](../../../../apps/web/public/models/game-hall/) gồm một GLB Meshopt cho mỗi tầng và hai bản đồ màu WebP dùng chung cho bàn. GLB chứa kiến trúc, tường vôi có vân, ốp gỗ, sàn gạch, quầy, ghế chờ, chụp đèn, biển và cầu thang. Các bàn tương tác, NPC và ghế người chơi được dựng tại runtime từ dữ liệu game.
 
-Khi làm lại asset, chạy `python make-runtime-textures.py` trong thư mục hồ sơ rồi mở `cung-giai-tri-3-tang.blend` bằng Blender nền và chạy `export-hall-runtime.py`. [Số liệu xuất GLB](runtime/export-report.json).
+Khi làm lại hình học, dùng Blender 5.3 chạy `build-review.py`, mở `cung-giai-tri-review.blend` và chạy `build-interior-floors.py`. Mở bản `cung-giai-tri-3-tang.blend` vừa tạo và chạy `export-hall-runtime.py`. Dùng lại texture trong `runtime/texture-source` hoặc tạo lại bằng `python make-runtime-textures.py`. [Số liệu xuất GLB](runtime/export-report.json).
+
+Ngày 14/12/2026, GLB cũ tại đầu thang tầng 2 cho cùng tọa độ x = 38,3125 m ở mặt bên cột đồng và tay vịn gỗ. Bộ lọc Meshopt mặc định 12 bit làm tròn theo bước 31,25 mm ở vị trí này. Bản mới dùng 18 bit trong phạm vi xuất ba tầng, bỏ cột trùng đầu thang, tách nẹp, dầm và khung cửa. Mặt cột ở x ≈ 38,303 m, mặt gỗ ở x ≈ 38,325 m. Kiểm tra lại bằng `vitest run hall-rails` khi đổi Blender hoặc nén lại GLB. Ba file tăng tổng cộng 266.148 byte, giữ 10 vật liệu mỗi tầng.
 
 City Lab đã tải đủ ba tầng trên WebGPU và WebGL2. Ở góc xuất hiện, mức Trung ghi 91 draw calls và 141–144 nghìn tam giác mỗi tầng. Số lượt vẽ ở ảnh hiện trạng cũ là 166. Đây là ảnh và đếm lượt vẽ tại một góc đứng yên, chưa phải phép đo FPS khi đi bộ. [Tầng 1 trong game](runtime/tang-1-gpu.png) · [Tầng 2 trong game](runtime/tang-2-gpu.png) · [Tầng 3 trong game](runtime/tang-3-gpu.png)
 

@@ -27,6 +27,7 @@ const width = Number(process.env.SCENE_BENCH_WIDTH ?? 1280);
 const height = Number(process.env.SCENE_BENCH_HEIGHT ?? 900);
 const captureProgress = process.env.SCENE_BENCH_CAPTURE_PROGRESS === "1";
 const stillScreenshots = process.env.SCENE_BENCH_STILL === "1";
+const testInput = process.env.SCENE_BENCH_INPUT === "1";
 const portalMode = process.env.SCENE_BENCH_PORTAL;
 const profileCpu = process.env.SCENE_BENCH_NO_CPU_PROFILE !== "1";
 const hideDuringLoad = process.env.SCENE_BENCH_HIDE_ON_LOAD === "1";
@@ -58,6 +59,46 @@ if (process.env.SCENE_BENCH_ROOM) {
   );
 }
 assert(!only || only in scenarios);
+if (testInput)
+  assert(
+    portalMode && !stillScreenshots && recordAll,
+    "Input requires portal mode, RECORD_ALL and live frames",
+  );
+
+// Start at the DOM keydown, not when CDP returns. Stop at the first measurable player step.
+async function measureInput(page, evaluate) {
+  await evaluate(`(() => {
+    sceneBench.step = new Promise(resolve => {
+      const timeout = setTimeout(() => resolve(null), 3000);
+      window.addEventListener("keydown", event => {
+        if (event.code !== "KeyW") return;
+        const pressed = performance.now();
+        const [x, z] = sceneBenchPosition();
+        function frame() {
+          const [px, pz] = sceneBenchPosition();
+          const moved = performance.now();
+          if (Math.hypot(px - x, pz - z) > 0.02) {
+            clearTimeout(timeout);
+            resolve({ pressed, moved });
+          } else if (moved - pressed < 3000) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }, { capture: true, once: true });
+    });
+  })()`);
+  const key = { code: "KeyW", key: "w" };
+  try {
+    await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
+    const input = await evaluate("sceneBench.step");
+    assert(
+      input,
+      "No movement within 3 seconds of W. Check spawn and obstacles.",
+    );
+    return input;
+  } finally {
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+  }
+}
 
 async function measure(name, places, run) {
   const cpuTime = (cpu) =>
@@ -181,7 +222,7 @@ async function measure(name, places, run) {
         maxTouchPoints: 5,
       });
     await page.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `(${installProbe})(${compileDelayMs}, ${name !== "bo-nho"})`,
+      source: `(${installProbe})(${compileDelayMs}, ${name !== "bo-nho"}, ${process.env.SCENE_BENCH_PIPELINE === "1"})`,
     });
     if (process.env.SCENE_BENCH_SAVE_DATA === "1")
       await page.send("Page.addScriptToEvaluateOnNewDocument", {
@@ -525,13 +566,22 @@ async function measure(name, places, run) {
         previousScene = room ? `room:${room}` : place;
         continue;
       }
+      const input = testInput ? await measureInput(page, evaluate) : null;
       const recovery =
-        portalMode && !roomSuite && !room && !stillScreenshots
+        !testInput && portalMode && !roomSuite && !room && !stillScreenshots
           ? await evaluate("sceneBenchWalkAfter()")
           : null;
-      if (portalMode && !roomSuite && !room && !stillScreenshots)
+      if (!testInput && portalMode && !roomSuite && !room && !stillScreenshots)
         assert(recovery, "Không có đường đi phục hồi tránh cổng");
-      await delay(3000);
+      await delay(
+        input
+          ? Math.max(0, ended + 3000 - (await evaluate("performance.now()")))
+          : 3000,
+      );
+      if (input) {
+        assert(input.pressed >= ended && input.moved >= input.pressed);
+        assert.equal(await evaluate("sceneBenchScene()"), place);
+      }
       if (recovery) {
         recovery.end = await evaluate("sceneBenchPosition()");
         recovery.distance = Math.hypot(
@@ -591,12 +641,13 @@ async function measure(name, places, run) {
       const result = await evaluate(`(() => {
         const { adapter, events, builds, tasks, compiles, memory, errors, workers, painted, frames, frameCount, visibility } = sceneBench;
         const geometry = [...performance.getEntriesByType("measure"), ...performance.getEntriesByType("mark")]
-          .filter((entry) => entry.name.startsWith("hanoi-geometry") || ["avoria-scene-compile-timeout", "avoria-webgl-prepare"].includes(entry.name))
+          .filter((entry) => entry.name.startsWith("hanoi-geometry") || ["avoria-scene-compile-timeout", "avoria-webgl-prepare", "avoria-city-prepare"].includes(entry.name))
           .map(({ name, startTime, duration, detail }) => ({ name, startTime, duration, detail }));
         const resources = performance.getEntriesByType("resource").filter((entry) => entry.startTime >= ${started})
           .map(({ name, startTime, responseEnd, transferSize }) => ({ path: new URL(name).pathname, startTime, responseEnd, transferSize }));
         const view = { camera: sceneBench.camera?.position.toArray(), quaternion: sceneBench.camera?.quaternion.toArray(), fov: sceneBench.camera?.fov, player: sceneBenchPosition(), dpr: sceneBench.gl.getPixelRatio() };
-        return { adapter, events, builds, tasks, compiles, memory, errors, workers, painted, frames, frameCount, visibility, geometry, resources, view, visible: !document.hidden, refresh: performance.timeOrigin };
+        const pipelineWaits = sceneBench.pipelineWaits?.filter(w => w.start >= ${started} && w.start <= ${ended});
+        return { adapter, events, builds, tasks, compiles, pipelineWaits, memory, errors, workers, painted, frames, frameCount, visibility, geometry, resources, view, visible: !document.hidden, refresh: performance.timeOrigin };
       })()`);
       if (portalMode && place !== "interior")
         assert(
@@ -609,6 +660,16 @@ async function measure(name, places, run) {
           "Đường phục hồi đã đi vào cổng lần nữa",
         );
       assert(result.visible);
+      if (entryMethod === "room-door") {
+        const exits = result.events.filter(
+          (event) => event.type === "leaveInterior" && event.at >= started,
+        );
+        assert.equal(
+          exits.length,
+          1,
+          `${previousScene} emitted ${exits.length} exits`,
+        );
+      }
       if (result.errors.length)
         await writeFile(
           join(output, `${tag}.gpu-error.json`),
@@ -719,6 +780,7 @@ async function measure(name, places, run) {
             cpuClock,
             memorySamples,
             recovery,
+            input,
             shaderVariants: identities("key"),
             materialsBuilt: identities("materialId"),
             ...result,

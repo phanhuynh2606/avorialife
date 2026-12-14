@@ -55,6 +55,7 @@ export function createTreeBatchUpdate(
       segmentBounds.set(ray.origin, ray.origin).expandByPoint(avatar);
     }
     changed = false;
+    const previousCount = mesh.count;
     mesh.count = update((index, visible) => {
       const [tx, ty, tz] = trees[index]!.position;
       const planar = (tx - x) ** 2 + (tz - z) ** 2;
@@ -66,6 +67,9 @@ export function createTreeBatchUpdate(
       return !ray.intersectBox(canopy, hit) || hit.distanceToSquared(ray.origin) > sightLengthSq;
     });
     mesh.visible = mesh.count > 0;
+    // Keep distant tree batches out of the shadow pass when a camera movement reveals them.
+    if (!cards && maxDistance !== undefined && mesh.visible && (changed || mesh.count !== previousCount))
+      mesh.computeBoundingSphere();
     if (changed) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -97,7 +101,7 @@ export function useStreetTreeInstances(
     const lastAvatar = new THREE.Vector3();
     let hadAvatar = false;
     const update = createTreeBatchUpdate(target, trees, cards, maxDistance, canopyBounds);
-    target.frustumCulled = !dynamic;
+    target.frustumCulled = !dynamic || (!cards && maxDistance !== undefined);
     refresh.current = () => {
       target.worldToLocal(camera.getWorldPosition(local));
       const avatar: unknown = canopyBounds && scene.userData.streetCanopyTarget;

@@ -1,5 +1,168 @@
 # Khựng khi chuyển khu
 
+## Nghiệm thu tại localhost:3000/play ngày 14/12/2026
+
+Đo trên trang chơi đăng nhập, với API, realtime, PostgreSQL và Redis riêng ở máy local. Chrome 1280 × 900, cùng tài khoản cấp 50. Cả hai lần dùng bản xuất Next.js không gắn probe lab. Cùng server web lần lượt phục vụ `5af7e874` và bản sửa 8 nhóm WebGPU, ngân sách vẽ ấm mới 4 ms khi ra phố. [Dữ liệu từng lượt /play](play-2026-12-14.csv) tách khỏi mọi lượt lab. Không suy ra tốc độ Production từ bảng này.
+
+Trước mỗi cặp khứ hồi, rời trang, đặt checkpoint nhân vật thử ở vị trí hợp lệ trước cửa, xóa HTTP cache trong phiên test và tải lại /play. Không xóa cache giữa hai vòng. Tại phố bấm E, trong phòng đi W rồi S qua cửa ra. Tại cổng Hàng Trống dùng Về vườn rồi đi S qua cổng. Không tính khởi động trang. Thời gian dưới đây là ms giữa hai frame đầu quan sát thấy và hết màn chờ `.ls`.
+
+| Tuyến WebGPU | Gốc lần 1 | Gốc lần 2 | Sửa lần 1 | Sửa lần 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Phố → vườn | 2400 | 1846 | 2450 | 1776 |
+| Vườn → phố | 8671 | 8406 | 4639 | 4480 |
+| Phố → showroom | 1272 | 902 | 2473 | 1075 |
+| Showroom → phố | 8287 | 15256 | 8367 | 4183 |
+| Phố → Cung Giải Trí | 834 | 304 | 837 | 304 |
+| Cung Giải Trí → phố | 7302 | 7247 | 4090 | 4050 |
+| Phố → thú y | 771 | 597 | 675 | 566 |
+| Thú y → phố | 10118 | 14573 | 4065 | 4078 |
+| Phố → tiệm may | 663 | 485 | 601 | 477 |
+| Tiệm may → phố | 10941 | 14598 | 4177 | 4001 |
+| Phố → tiệm gội đầu | 461 | 416 | 436 | 407 |
+| Tiệm gội đầu → phố | 10733 | 15139 | 4589 | 4173 |
+| Phố → chợ trời | 642 | 423 | 563 | 435 |
+| Chợ trời → phố | 9990 | 12986 | 4784 | 4349 |
+
+Màn chờ 14 lần về phố giảm trung bình từ 11.018 xuống 4.573 ms. Chiều còn lại tăng từ 858 lên 934 ms, chủ yếu ở showroom. Lần đầu rời showroom vẫn mất 8.367 ms, riêng chuẩn bị phố 5.342 ms. Khoảng frame lớn nhất khi tải của 28 lượt giảm từ 365 xuống 246 ms. Ngoài bảng còn một lần về vườn đầu phiên sau tạo nhân vật có khoảng frame 320 ms. Không kết luận hết khựng khi tải.
+
+Trong 12 lượt từ phòng ra phố mỗi bản, từ trước khi giữ S đến lúc minimap đổi vị trí sau phím A hoặc D trung bình 12.482 → 5.630 ms. Mốc này gồm cả đi bộ tới cửa, chuyển tối, màn chờ và độ trễ gửi phím. `keyToMapMs` đo từ keydown tới frame thấy tọa độ minimap thay đổi. Không có phép đo này cho tuyến vườn. `loadingGapMs` và `afterGapMs` lấy khoảng frame trên 30 ms kết thúc trong màn chờ và trong 3 giây sau đó. `afterTaskMs` lấy long task giao cửa sổ sau tải. 0 nghĩa là không ghi nhận vượt ngưỡng. `heapMiB` là JS heap chưa ép GC. Hai vòng mỗi tuyến chưa đủ để kết luận về rò rỉ hoặc p95. Không kiểm soát cache shader, CPU nền hoặc thời tiết game.
+
+### Đối chứng WebGL2 trong /play
+
+Chrome tắt WebGPU trong phiên QA, xác nhận `avoria-webgl-prepare` khi tải phố. Đo 28 lượt mỗi bản, cùng checkpoint và thao tác như WebGPU. Đã thay 8 lượt đối chứng showroom và vườn trùng lúc Blender chạy bằng hai vòng mới cho từng địa điểm. Thứ tự chạy khác nhau, bản sửa đo trước bản gốc. Không gộp số liệu hai backend.
+
+| Chỉ số WebGL2 (ms) | 5af7e874 | Bản sửa |
+| --- | ---: | ---: |
+| Màn chờ về phố, trung bình 14 lượt | 19.382 | 15.709 |
+| Màn chờ rời phố, trung bình 14 lượt | 1.641 | 1.193 |
+| Giữ S tới minimap di chuyển ở phố, trung bình 12 lượt | 19.996 | 16.557 |
+| Khoảng frame lớn nhất khi tải | 489 | 437 |
+| Khoảng frame lớn nhất trong 3 giây sau tải | 96 | 65 |
+
+Ở cả hai bản, khoảng frame tệ nhất là lần đầu vào thú y. Không có long task trong cửa sổ 3 giây sau tải ở 56 lượt WebGL2. JS heap lớn nhất khi rời phòng là 532 → 951 MiB, sau đó giảm về 417 MiB ở cuối chuỗi bản sửa. Chưa tách GC và bộ nhớ GPU, chưa loại trừ hồi quy bộ nhớ. Hai bảng so sánh chuyển khu dùng GLB Cung Giải Trí trước khi sửa lan can.
+
+### Cầu thang trong Cung Giải Trí
+
+Đi bằng phím theo thứ tự 1 → 2 → 3 → 2 → 1 hai vòng trong cùng phiên. Cả ba nhóm dùng mã chuyển cảnh mới. Thời gian trước khi thấy màn chờ phụ thuộc đoạn đi bộ và vị trí dừng chụp ảnh, chỉ so thời gian màn chờ.
+
+| GLB và backend | Lượt đầu theo thứ tự trên (ms) | Lặp lại (ms) | Trung bình (ms) |
+| --- | --- | --- | ---: |
+| Cũ, WebGPU (`stairs-play`) | 444 / 379 / 75 / 75 | 74 / 74 / 81 / 82 | 161 |
+| Mới, WebGPU (`stairs-final`) | 469 / 417 / 76 / 136 | 122 / 118 / 124 / 236 | 212 |
+| Mới, WebGL2 (`stairs-gl`) | 382 / 354 / 77 / 77 | 76 / 84 / 77 / 75 | 150 |
+
+Chưa xác định nguyên nhân tăng 51 ms trên WebGPU. Trong 24 lượt, không ghi nhận khoảng frame trên 30 ms khi màn chờ hiện, sau đó có một lượt 62 ms. [Ảnh WebGPU](../../city/cung-giai-tri-visual-review/runtime/lan-can-play-webgpu.png) và [ảnh WebGL2](../../city/cung-giai-tri-visual-review/runtime/lan-can-play-webgl2.png) trích vùng tay vịn tầng 2. Kiểm tra bốn vị trí mỗi backend khi đi lên, không thấy mặt đồng xuyên mặt gỗ như bản cũ. Chưa kiểm tra mọi góc trong game.
+
+### Các tuyến bổ sung trên bản sửa WebGPU
+
+Hai vòng tại từng cổng, bấm Về vườn rồi đi qua cổng vườn. Tại Trung tâm sát hạch, bấm E, chọn Trung tâm sát hạch, tính từ lúc bấm Vào sảnh check-in, sau đó giữ S để ra phố. Đơn vị ms màn chờ.
+
+| Điểm | Rời phố lần 1 / 2 | Về phố lần 1 / 2 |
+| --- | ---: | ---: |
+| Bắc | 2.554 / 1.859 | 5.596 / 7.067 |
+| Đông Hồ | 2.551 / 1.827 | 4.209 / 4.111 |
+| Nam | 2.415 / 1.853 | 3.962 / 3.977 |
+| Sảnh sát hạch | 916 / 591 | 4.074 / 3.694 |
+
+Chưa đo đối chứng hoặc WebGL2 cho 16 lượt này. Cổng Bắc có khoảng frame 134 ms sau khi về phố. Chưa đo chuyển vào sân khi có lượt thi đang hoạt động trong /play. Dữ liệu CSV gồm 112 lượt đối chứng bảy tuyến, 24 lượt đổi tầng và 16 lượt bổ sung. Chưa triển khai lên Production.
+
+## Chẩn đoán lab ngày 14/12/2026
+
+Các bảng local bên dưới dùng môi trường lab để phân tích render và sàng lọc thay đổi. Chỉ dùng bảng /play trên để đánh giá trải nghiệm người chơi local.
+
+Trong lượt chẩn đoán ngay sau khi rời showroom, 516 đối tượng mất 5.854 ms chuẩn bị, trong đó khoảng 4.676 ms chờ `GPUDevice.createRenderPipelineAsync`. Three r186 đợi pipeline của từng đối tượng trong một lần `compileAsync`. Chia các đối tượng thành bốn nhóm cho phép GPU xử lý nhiều yêu cầu cùng lúc. Vẫn chờ tất cả các nhóm, dùng cùng camera, đèn và render target. Khi chạy song song, thời gian chờ từng pipeline có thể chồng lấn.
+
+### So sánh Local
+
+Chrome, RTX 3060, 1280 × 900, DPR 0,977, Trung, WebGPU. Dùng `cac-tuyen` với `SCENE_BENCH_PORTAL=walk`, hai vòng qua showroom và Cung Giải Trí, `SCENE_BENCH_NO_CPU_PROFILE=1`. Trước là `5af7e874`, sau là thay đổi trong `use-precompiled.ts`. Cả hai dùng probe. Đơn vị ms từ sự kiện ra cửa đến tắt màn chờ.
+
+| Về phố từ | Vòng | Trước | Sau | Riêng chuẩn bị phố sau sửa |
+| --- | ---: | ---: | ---: | ---: |
+| Showroom | 1 | 12.250 | 9.661 | 6.738 |
+| Cung Giải Trí tầng 1 | 1 | 13.141 | 6.779 | 3.430 |
+| Cung Giải Trí tầng 2 | 1 | 13.687 | 6.409 | 3.085 |
+| Showroom | 2 | 13.036 | 6.854 | 3.497 |
+| Cung Giải Trí tầng 1 | 2 | 13.403 | 6.424 | 3.065 |
+
+Năm lượt về phố giảm trung bình 44,9% theo tổng thời gian. Tất cả năm cặp đạt điều kiện CPU nền và visibility. Điều kiện môi trường và số đối tượng nhìn thấy có thể thay đổi giữa hai lần chạy. Vòng thứ hai kết thúc ở tầng 2. Trong 21 lượt sau sửa gồm cả chiều vào và cầu thang, không có lỗi GPU được probe ghi nhận hoặc long task trên 100 ms trong 3 giây sau tắt màn chờ. Khoảng frame sau tải lớn nhất 55,5 ms. **Trong** màn chờ vẫn có khoảng frame tới 382 ms khi vẽ ấm, cần đo riêng bước này. Bộ đếm GPU sau lần thứ hai từ showroom ra phố là 447 MiB ở cả hai bản. Đây chưa phải phép kiểm tra rò rỉ dài hạn.
+
+### Các tuyến và giới hạn phép đo
+
+[Số liệu từng lượt](measurements-2026-12-14.csv) dùng tên thư mục trong cột `set`. Hai nhóm `5af-first` và `5af-final` tương ứng trước và sau thay đổi WebGPU. Nhóm `qa-gl-rooms` đo showroom và ba tầng Cung Giải Trí bằng WebGL2. Các nhóm còn lại dùng cùng bản sau, trừ trường hợp ghi riêng bên dưới. Mỗi nhóm chạy trong phiên Chrome riêng. Lượt đầu của một tuyến có thể dùng lại tài nguyên từ tuyến trước.
+
+- `gate0` (WebGPU), `gl-gate0` (WebGL2) và gate1–3 lần lượt qua Hàng Trống, Bắc, Đông Hồ và Nam. Mỗi cổng đi phố → vườn → phố → vườn. Trên WebGPU cả 12 lượt đều ghi nhận nhân vật di chuyển sau tải. Vườn → phố mất 4,27–5,72 giây. Trên WebGL2 tại cổng Bắc, sau khi tắt màn chờ 1,4 giây, một task 879 ms trùng với bốn lần dựng ShadowMaterial cho cụm cây đào. Các mesh này đã được chuẩn bị cho màu, chưa có trong lượt vẽ bóng.
+- `shops` đi hai vòng qua thú y, tiệm may, tiệm gội đầu và chợ trời. WebGPU từ bốn cửa hàng về phố mất 3,82–4,25 giây. Một số frame khi tải vượt 400 ms. Trên WebGL2, tiệm gội đầu và chợ trời có task 364 và 362 ms sau màn chờ khi dựng bóng mặt tiền. Hàng Hành trong bài này là cảnh riêng mở bằng lab. Trên bản chơi, khu này nằm trong phố.
+- `WebGPU-exams` là lần **lỗi** trước khi sửa key. Khi trở lại sảnh liên tiếp từ các sân, số sự kiện thoát trong một lượt tăng tới 6. Lần vào sân cũ ở vòng hai lại ra phố, nên chỉ có 14 mẫu. Trong `GameCanvas.tsx`, DrivingGround và MPlayer dùng trùng key. Tách key của sân để React gỡ đúng cảnh cũ. `WebGL2-exams` sau sửa đi hết 23 lượt qua sảnh, sân cũ, B, A1 và B v2. Mỗi lượt qua cửa ra có đúng một sự kiện. Chỉ 6/23 mẫu đủ điều kiện so tốc độ.
+- `WebGPU-memory` đi 5 vòng phố ↔ vườn. Từ lần về phố đầu đến cuối, bộ đếm GPU 384 → 388 MiB, JS heap sau GC 70 → 76 MiB. Ba mẫu cuối vượt ngưỡng CPU nền. Chưa thể kết luận về rò rỉ dài hạn.
+
+`via` phân biệt đi qua cổng, cửa và chọn trực tiếp trong lab. `exits` đếm leaveInterior. `loadMs` kết thúc khi màn chờ tắt, `prepareMs` chỉ tính bước precompile. `loadingFrameMs` lấy khoảng frame lớn nhất kết thúc trong màn chờ. `afterFrameMs` lấy frame nằm trọn trong 3 giây kế tiếp. `afterTaskMs` chỉ tính task do probe ghi nhận bắt đầu sau màn chờ. Số 0 không có nghĩa là mọi frame đều mượt. `moved` là quãng đường trong phép thử điều khiển qua cổng, để trống khi chưa thử. Các cột bộ nhớ lấy mẫu cuối mỗi lượt, chỉ nhóm memory chủ động GC. Loại `eligible=false` khỏi so sánh tốc độ vì CPU nền, visibility hoặc cấu hình đo. Không gộp số liệu lab với Production.
+
+### Đo điều khiển và bóng cửa hàng
+
+Đặt `SCENE_BENCH_INPUT=1` cùng `SCENE_BENCH_PORTAL=walk`, `SCENE_BENCH_RECORD_ALL=1`, không bật ảnh tĩnh. Sau khi nhận sự kiện tắt màn chờ, CDP nhấn W và nhả khi vị trí đổi trên 2 cm. Probe kiểm tra vẫn ở đúng khu sau 3 giây. Lượt thử thất bại nếu W bị chặn, cần xem lại hướng đứng và vật cản. Cột `dispatchMs` đo từ lúc tắt màn chờ đến sự kiện keydown, gồm độ trễ quan sát của script. `keyStepMs` tính từ keydown tới frame quan sát được bước di chuyển. `firstStepMs` đo từ sự kiện chuyển khu đến bước đầu tiên, bao gồm cả độ trễ công cụ. Đây là mốc đã quan sát được phản hồi, không xác định chính xác frame sớm nhất có thể nhận phím.
+
+Các nhóm `qa-input-<backend>-tree` và `qa-input-<backend>-door` cùng có thay đổi cho cây. Nhóm door bổ sung tải sớm các mặt tiền có cửa hoặc cho phép đi vào trong bán kính 40 m. Mỗi nhóm đi hai vòng qua thú y, tiệm may, tiệm gội đầu và chợ trời theo thứ tự đó. 64 lượt đủ điều kiện. Bảng chỉ tính 8 lượt về phố mỗi nhóm, thời gian trung bình tính bằng ms. Cột cuối đếm lượt có task trên 300 ms bắt đầu sau tắt màn chờ.
+
+| Backend | Bản | Đến tắt màn chờ | Đến bước đầu | Frame dài nhất sau tải | Lượt khựng |
+| --- | --- | ---: | ---: | ---: | ---: |
+| WebGL2 | tree | 16.994 | 17.053 | 479 | 7/8 |
+| WebGL2 | door | 16.753 | 16.803 | 56 | 0/8 |
+| WebGPU | tree | 3.848 | 3.908 | 28 | 0/8 |
+| WebGPU | door | 3.918 | 3.990 | 28 | 0/8 |
+
+Chỉ bật tải sớm cho WebGL2. Giữ nguyên cơ chế ưu tiên cổng sát hạch ở cả hai backend. Đây là so sánh theo thứ tự tree rồi door. Chênh lệch nhỏ về thời gian trung bình có thể do cache và tải máy. Ảnh tiệm gội đầu và chợ trời sau khi ra cửa ở hai bản giống nhau. Góc nhìn ở chợ trời vẫn sát sau đầu nhân vật. Nhóm `qa-input-WebGPU` đo thêm 21 lượt showroom và Cung Giải Trí, chỉ 7 lượt cuối đủ điều kiện tốc độ. Nhóm `qa-input-gates` đi 3 lượt qua cổng Hàng Trống. Cả 24 lần đều ghi nhận chuyển động.
+
+### Xác nhận bản có điều kiện WebGL2
+
+61/61 lượt `qa-verify-*` đủ điều kiện, không có lỗi GPU được ghi nhận. Trong 3 giây sau tải, không có task bắt đầu sau màn chờ dài hơn 300 ms. Trong màn chờ còn khoảng frame tới 382 ms. Các lần đổi sân bắt đầu bằng chọn cảnh trong lab, kiểm tra cửa ra thật.
+
+| Nhóm | Lượt | Frame dài nhất sau tải (ms) | Từ W tới bước đầu, lớn nhất (ms) |
+| --- | ---: | ---: | ---: |
+| Cửa hàng WebGL2 | 16 | 49 | 131 |
+| Cửa hàng WebGPU | 16 | 90 | 55 |
+| Sát hạch WebGPU | 23 | 56 | 30 |
+| Cổng Bắc WebGL2 | 3 | 257 | Đi theo đích |
+| Cổng Bắc WebGPU | 3 | 83 | Đi theo đích |
+
+11 lần ra cửa sát hạch đều phát một sự kiện. WebGL2 ở cổng Bắc không ghi nhận dựng bóng cây đào sau khi tắt màn chờ. Ở cửa hàng, bóng mặt tiền được dựng trước khi tắt màn chờ trên WebGL2 và dựng sau đó trên WebGPU. Thời gian từ cửa về phố còn 15,40–18,21 giây trên WebGL2 và 3,95–9,15 giây trên WebGPU. Chẳng hạn ở thú y, lần đầu về phố trên WebGPU có cùng 528 đối tượng và 4 lượt compile với nhóm input-WebGPU-tree nhưng bước chuẩn bị mất 6.480 thay vì 1.778 ms. Chưa xác định nguyên nhân dao động. Kết quả này giới hạn khả năng khái quát từ một cặp đo.
+
+### Đo riêng thời gian chờ WebGPU
+
+Bật `SCENE_BENCH_PIPELINE=1` để ghi thời điểm gọi và hoàn tất `createRenderPipelineAsync` và `popErrorScope` ngoài bài bộ nhớ. `summarize.mjs` tính `webGpuPreparation.pipelinePendingMs` bằng độ dài hợp các khoảng chờ trong bước chuẩn bị. JavaScript có thể làm việc khác cùng lúc, vì vậy số này không phải thời gian CPU bị chặn hay thời gian thực thi trên GPU.
+
+Các nhóm `qa-pipeline-4a`, `8a`, `8b`, `4b` chạy lần lượt 4, 8, 8, 4 nhóm biên dịch. Mỗi lần mở phiên mới, đi một vòng qua showroom, thú y, tầng 1 Cung Giải Trí và tiệm gội đầu, có thử W. Cả 32 lượt đủ điều kiện. Bảng tính trên 8 lượt về phố mỗi cấu hình, đơn vị ms.
+
+| Số nhóm | Chuẩn bị TB | Có yêu cầu đang chờ TB | Tắt màn chờ TB | Bước đầu TB | Frame dài nhất trong bước chuẩn bị |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 1.747 | 1.655 | 4.024 | 4.106 | 63 |
+| 8 | 1.463 | 1.357 | 3.738 | 3.825 | 77 |
+
+Không tái hiện lượt chuẩn bị trên 6 giây trong phép đo này. Frame dài nhất của cả màn chờ vẫn lên tới 347 ms, nằm ngoài bước precompile. Ở lần đầu rời thú y của 4a, sau precompile có một loạt ShadowMaterial được dựng trong lượt vẽ ấm và khoảng frame 312 ms, không có task trên 100 ms tương ứng.
+
+### Các lượt chẩn đoán
+
+- `tree1` kiểm tra lại cổng Bắc sau khi bật frustum culling cho cụm thân và cành có giới hạn khoảng cách. Tính lại vùng bao khi tập instance đổi, kể cả khi dùng lại slot cũ. WebGL2 không còn dựng bóng cây đào trong trace sau tải. Cả hai backend đều đi được qua cổng và trở lại. Cả 6 mẫu có CPU nền cao, không dùng để so thời gian. Chưa kiểm tra khi tiến sát cây đào.
+- `WebGPU-key-exams` sau tách key hoàn thành 23 lượt, 11 lần qua cửa ra đều có duy nhất một sự kiện thoát. Bộ đếm renderObjects ở sảnh nằm trong khoảng 34–48. Ảnh sảnh sau sân B v2 khớp WebGL2. Chỉ 2 mẫu đạt điều kiện đo tốc độ. Bản này cũng có thử nghiệm nạp sớm mặt tiền gần cửa.
+- Hai nhóm `qa-WebGL2-door` và `qa-WebGPU-door` thử đặt `streetEntrance: exterior.doorWidth !== undefined || !!exterior.walkIn` trong HanoiLandmarks, sau thay đổi tree1. Cả 8 lượt về phố từ bốn cửa hàng WebGL2 đều dựng bóng mặt tiền trước khi tắt màn chờ, sớm hơn mốc tắt 656–1.400 ms. Trên bản trước, bóng xuất hiện sau mốc tắt 612–1.078 ms. Cả 40 mẫu của hai backend đều vượt ngưỡng CPU nền nên đã đo lại riêng bằng phím W như bảng trên.
+- `WebGL2-memory` trên cùng bản thử door đi 5 vòng. Qua 5 lần về phố, GPU lần lượt 381, 385, 380, 385, 385 MiB, JS heap sau GC 71, 73, 74, 75, 76 MiB. Không có detached instance. Probe tích luỹ dữ liệu nên chưa tách được phần tăng heap của game. Ba lượt đầu về phố có task sau tải 449, 357 và 408 ms, không trùng lần dựng shader nào trong trace. Cả 10 lượt đều vượt ngưỡng CPU nền.
+
+## Đo lại ngày 14/12/2026
+
+Production [trang chơi](https://xomvuon.online/play), phiên đã đăng nhập, Chrome 1280 × 900, WebGPU. Đo từ frame đầu thấy `.ls` đến frame đầu hết màn chờ bằng requestAnimationFrame. Cột chuẩn bị phố lấy từ `performance.measure("avoria-city-prepare")` trong `use-precompiled.ts`. Mỗi dòng là một lượt, đơn vị ms. Chưa xác minh SHA của bản deploy.
+
+| Chuyển khu | Màn chờ | Chuẩn bị phố | Số đối tượng | Khoảng frame dài nhất từ lúc bắt đầu thao tác đến hết màn chờ |
+| --- | ---: | ---: | ---: | ---: |
+| Phố → vườn | 5.215 | — | — | 284 |
+| Vườn → phố | 12.331 | 9.251 | 557 | 307 |
+| Phố → showroom qua cửa | 5.557 | — | — | 188 |
+| Showroom → phố qua cửa | 10.901 | 8.501 | 532 | 325 |
+| Phố → showroom bằng E | 1.101 | — | — | 137 |
+| Showroom → phố qua cửa lần 2 | 12.089 | 9.710 | 532 | 328 |
+
+Trong 3 giây sau mỗi lần tắt màn chờ, PerformanceObserver không ghi nhận long task trên 50 ms. Khoảng frame dài nhất trên 50 ms là 98 ms khi ra phố từ vườn. Khoảng cách giữa frame có thể bao gồm thời gian chờ GPU hoặc trình duyệt. Chưa phân bổ toàn bộ thời gian chuẩn bị phố cho shader. Sau lần thứ hai từ showroom về phố, phím di chuyển làm thay đổi vị trí trên bản đồ.
+
+Local lab tại `5af7e874`, WebGPU Trung, đi qua cửa và cầu thang. 18/21 mẫu đạt điều kiện CPU nền và visibility của script. Từ sự kiện vào cửa đến hết màn chờ, showroom → phố mất 12.250 và 13.036 ms, Cung Giải Trí tầng 1 → phố mất 13.141 và 13.403 ms. Mốc đầu khác Production. [Bảng Claude Code đã đối chiếu](claude-route-samples.md) là số liệu lịch sử riêng.
+
 Rà soát lifecycle ngày 11/12: hai effect `registerScenePass` ở Post/HangHanhPost đã trả cleanup ngầm; `scene-pass-lifecycle.spec.ts` xác nhận bỏ target sau unregister và cleanup cũ không xoá đăng ký thay thế. HangHanhPost đã chuyển sang `useDispose`; `dispose-lifecycle.spec.ts` chạy lại setup–cleanup–setup như StrictMode và kiểm tra thay pipeline. Nhật ký người chơi được viết lại theo hành vi cụ thể, không khẳng định giảm bộ nhớ khi heap còn là mục mở. `player.tsx` đã khôi phục BOM, không còn diff riêng ở file này.
 
 Gói Hàng Hành hiện tại: **10.219.564 byte buffer (~9,746 MiB)**. Hook nay áp trần **24 MiB lúc chạy trên mọi thiết bị**, bằng ngân sách thấp nhất của cache phố, và xoá promise đã hoàn tất để không giữ gián tiếp gói vượt trần. Gói hiện tại vẫn được giữ trong phiên. Bốn test cache kiểm tra dùng chung worker, fallback, đúng ngưỡng và vượt ngưỡng; không khẳng định sửa cache này đã giải quyết heap tăng trong vòng cũ.
@@ -216,8 +379,7 @@ Chrome **158.0.8127.108** cửa sổ thật, Windows build **26300**, Intel Core
 
 ```powershell
 git apply docs/handoff/client/scene-stall/probe.patch
-pnpm --filter @avoria/game-client build
-pnpm --filter @avoria/web build
+pnpm --filter "@avoria/web..." build
 python -m http.server 39817 --bind 127.0.0.1 --directory apps/web/out
 ```
 
@@ -232,7 +394,15 @@ node docs/handoff/client/scene-stall/measure.mjs http://127.0.0.1:39817/lab/city
 
 Để lưu ảnh theo các khoảng phần trăm thật, đặt `SCENE_BENCH_CAPTURE_PROGRESS=1`. Đặt `SCENE_BENCH_WIDTH=375` và `SCENE_BENCH_HEIGHT=812` cho khung hẹp. Từng lượt xuất JSON chứa cả lần đổi trạng thái và lần ảnh nền được đánh dấu đã giải mã. Các mốc nhảy nhanh hơn vòng lấy mẫu có thể không có ảnh. Đo ảnh riêng với lượt lấy số hiệu năng để CDP chụp ảnh không ảnh hưởng thời gian chuyển cảnh.
 
-Để đo thêm cơ chế chuẩn bị ảnh nền hiện tại, áp `background-probe.patch` sau `probe.patch`, rồi build lại web. Patch bổ sung cho lab gọi cùng hàm giải mã và chờ ảnh của `/play`, phục vụ đo hình ảnh trên bản sau.
+`probe.patch` đã gọi hàm chuẩn bị ảnh nền của `/play`. Áp thêm `background-probe.patch` sẽ trùng import.
+
+Để đo cả chiều ra phố và cầu thang, chạy trong một terminal riêng. Bỏ dòng `SCENE_BENCH_SCENES` để lấy toàn bộ danh sách phòng. Đối chiếu `entryMethod` vì `lab-selection` chỉ chuyển cảnh trực tiếp trong lab.
+
+```powershell
+$env:SCENE_BENCH_PORTAL = "walk"
+$env:SCENE_BENCH_SCENES = "showroom_oto,khu_tro_choi@1,khu_tro_choi@2,khu_tro_choi@3"
+node docs/handoff/client/scene-stall/measure.mjs http://127.0.0.1:39817/lab/city.html "$env:TEMP/avoria-rooms" 1 Trung WebGPU cac-tuyen
+```
 
 Đặt `SCENE_BENCH_PORTAL=walk` để dùng vòng chuyển cảnh thật hoặc `SCENE_BENCH_PORTAL=run` để giữ Shift khi ra phố. Probe đặt nhân vật ở điểm tiếp cận cách vòng 4,4 m, sau đó đặt đích để bộ điều khiển trong game đi bộ hoặc chạy. Mốc 0 lấy từ chính sự kiện `enterCity` hoặc `returnFarm`. Mốc màn chờ dùng khung rAF sau khi lớp phủ được gắn vào DOM, có ít nhất một cơ hội vẽ ở giữa. Sau khi tắt màn, probe điều khiển nhân vật đi tiếp và lấy khoảng cách giữa các rAF trong ba giây. Đặt `SCENE_BENCH_NO_CPU_PROFILE=1` để đo đối chứng chỉ với long-task observer và rAF.
 
