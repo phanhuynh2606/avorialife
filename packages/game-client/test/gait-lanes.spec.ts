@@ -371,5 +371,7 @@ describe("vệt chân đo bằng mesh giày đã skin", () => {
         }
       }
     },
+    // Đo 3 clip × 241 khung bằng đỉnh giày đã skin nên mất 5–7 s mỗi preset, vượt mức 5 s mặc định.
+    30_000,
   );
 });
