@@ -4,6 +4,11 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.15",
     date: "15/12/2026",
     items: [
+      "Sửa lỗi khi bấm Về vườn từ phố.",
+      "Bạn có thể chỉnh riêng âm lượng báo tin nhắn khu vực trong Cài đặt → Âm thanh.",
+      "Nút đóng bảng ô đất và cây ăn quả lớn hơn, dễ chạm hơn trên điện thoại.",
+      "Biển Nhà Văn Hóa Phường dễ đọc hơn từ bên kia đường, với tên Tràng Thi ngay trên cửa.",
+      "Mèo, thỏ và Shiba bước theo bạn sát nhịp hơn khi đi bộ, chạy và đạp xe.",
       "Thẻ địa điểm trên điện thoại có nút Chỉ đường màu vàng gọn hơn. Chạm ⓘ để xem chú thích bản đồ.",
       "Xoay điện thoại vẫn xem được toàn khu trên bản đồ. Thẻ chỉ đường, dự báo, bảng gọi xe và bàn phím số mua bán gọn hơn.",
       "Nhãn hạt giống và chữ trong Túi đồ trên điện thoại dễ đọc hơn.",

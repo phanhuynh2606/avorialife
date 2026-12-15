@@ -28,7 +28,7 @@
   top: -16px;
   left: 50%;
   translate: -50% 0;
-  max-width: calc(100% - 44px);
+  max-width: calc(100% - 80px);
   padding: 5px 16px;
   border-radius: 10px;
   background: linear-gradient(#7fbf3a, #4f8f2a);
@@ -42,10 +42,10 @@
 }
 .gp-x {
   position: absolute;
-  top: -12px;
-  right: -12px;
-  width: 30px;
-  height: 30px;
+  top: -16px;
+  right: -8px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 3px solid #7a2a1a;
   background: linear-gradient(#f0705a, #c8402a);

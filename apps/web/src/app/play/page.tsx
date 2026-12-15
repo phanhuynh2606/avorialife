@@ -225,6 +225,7 @@ export default function PlayPage() {
     onJobFinished: () => void load(),
     onRideBalance: () => void load(),
   });
+  const returnToFarm = () => leaveCity();
   const visitFarm = (visit: VisitFarmData) => {
     if (place === "farm") enterVisit(visit);
     else leaveCity(() => enterVisit(visit));
@@ -935,7 +936,7 @@ export default function PlayPage() {
           onMapOpenChange={setMapOpen}
           targetCode={navTarget}
           onTargetCodeChange={setNavTarget}
-          onReturnFarm={leaveCity}
+          onReturnFarm={returnToFarm}
           onNotice={setToast}
           marks={mapMarks}
           shipperTarget={shipper.target}
@@ -1179,7 +1180,7 @@ export default function PlayPage() {
         cityError={cityErr}
         onRetry={load}
         onJoinCity={joinCity}
-        onLeaveCity={leaveCity}
+        onLeaveCity={returnToFarm}
       />
     </main>
   );

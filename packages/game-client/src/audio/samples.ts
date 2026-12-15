@@ -117,16 +117,17 @@ export function playSound(
   opts?: { volume?: number; rate?: number },
 ): void {
   const volume = opts?.volume ?? 1;
+  const bus = name === "ui_notify" ? "chat" : "sfx";
   const rate = opts?.rate ?? 1 + (Math.random() * 2 - 1) * PITCH_VARIATION;
   if (
-    !getAudioVolumes().sfx ||
+    !getAudioVolumes()[bus] ||
     !Number.isFinite(volume) ||
     volume <= 0 ||
     !Number.isFinite(rate) ||
     rate <= 0
   )
     return;
-  const output = getAudioOutput("sfx");
+  const output = getAudioOutput(bus);
   if (!output) return;
 
   const { context, gain } = output;
@@ -135,7 +136,7 @@ export function playSound(
     .then((buffer) => {
       if (
         !buffer ||
-        !getAudioVolumes().sfx ||
+        !getAudioVolumes()[bus] ||
         document.hidden ||
         context.state !== "running"
       )

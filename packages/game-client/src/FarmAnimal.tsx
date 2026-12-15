@@ -19,6 +19,7 @@ import {
 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { useDispose } from "./hooks/use-dispose";
+import { petStrideClip } from "./pet-stride";
 import { usePrecompiled } from "./hooks/use-precompiled";
 import { PetAccessoryMesh } from "./PetAccessoryMesh";
 
@@ -151,7 +152,7 @@ export function FarmAnimal({
     const name = clips[mode];
     const clip = animations.find((candidate) => candidate.name === name);
     if (!clip) return;
-    const playback = mixer.clipAction(clip).reset().play();
+    const playback = mixer.clipAction(playbackRate ? petStrideClip(clip) : clip).reset().play();
     activeClip.current = playback;
     if (mode === "sleep" || mode === "eat") {
       playback.setLoop(LoopOnce, 1);
@@ -166,7 +167,7 @@ export function FarmAnimal({
       mixer.stopAllAction();
       mixer.uncacheRoot(model);
     };
-  }, [action, animations, clips, mixer, model, pace, phase]);
+  }, [action, animations, clips, mixer, model, pace, phase, playbackRate]);
 
   useFrame(({ camera }, dt) => {
     if (

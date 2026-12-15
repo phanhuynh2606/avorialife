@@ -43,22 +43,33 @@ def material(name, color, roughness, metallic=0, alpha=1):
     return mat
 
 
-def make_sign(mat, title, subtitle, background, path):
+def make_sign(mat, title, subtitle, background, path, *, split=False):
     # Pillow runs in the Python used by the city optimizer. Blender needs no extra packages.
     subprocess.run(["python", "-c", """
 from PIL import Image, ImageDraw, ImageFont
 import sys
-path, font, title, subtitle, background = sys.argv[1:]
+path, font, title, subtitle, background, split = sys.argv[1:]
 im = Image.new("RGB", (2048, 512), "#" + background)
 d = ImageDraw.Draw(im)
-d.rounded_rectangle((32, 32, 2012, 476), radius=52, outline="#d4ad72", width=10)
-d.line((400, 316, 1648, 316), fill="#d4ad72", width=5)
-for line, y, size, width, fill in [(title, 188, 156, 1864, "#fff3d5"), (subtitle, 392, 84, 1600, "#f0cb94")]:
+if split == "1":
+    # Top half for the canopy, bottom centre for the smaller doorway plaque.
+    for left, top, right in [(12, 12, 2036), (524, 268, 1524)]:
+        d.rectangle((left, top, right, top + 232), outline="#e8bd77", width=7)
+    lines = [(title, 128, 180, 1960, "#fffbea"), (subtitle, 384, 150, 920, "#ffdf99")]
+else:
+    d.rounded_rectangle((32, 32, 2012, 476), radius=52, outline="#d4ad72", width=10)
+    d.line((400, 316, 1648, 316), fill="#d4ad72", width=5)
+    lines = [(title, 188, 156, 1864, "#fff3d5"), (subtitle, 392, 84, 1600, "#f0cb94")]
+for line, y, size, width, fill in lines:
     while d.textlength(line, font=(f := ImageFont.truetype(font, size))) > width:
         size -= 1
+    if split == "1":
+        _, top, _, bottom = d.textbbox((0, 0), line, font=f, anchor="mm")
+        assert bottom - top <= 218, "Vietnamese accents must fit inside the plaque border"
+        y -= (top + bottom) // 2
     d.text((1024, y), line, font=f, fill=fill, anchor="mm")
 im.save(path)
-""", str(path), str(SIGN_FONT), title, subtitle, background], check=True)
+""", str(path), str(SIGN_FONT), title, subtitle, background, str(int(split))], check=True)
     tree = mat.node_tree
     tex = tree.nodes.new("ShaderNodeTexImage")
     tex.image = bpy.data.images.load(str(path))
@@ -121,7 +132,7 @@ class Exterior:
             "yellow": material("Ochre", "e3a948", .71),
             "sign": material("Sign_Atlas", "ffffff", .68),
         }
-        make_sign(self.mats["sign"], title, subtitle, accent, sign_path)
+        make_sign(self.mats["sign"], title, subtitle, accent, sign_path, split=spec["code"] == "nha_van_hoa")
         stucco_texture(self.mats["wall"], wall)
         if spec["code"] == "thu_y":
             frost_texture(self.mats["frost"])
@@ -145,17 +156,18 @@ class Exterior:
         t @= Matrix.Diagonal((width, width, (a - b).length, 1))
         bmesh.ops.create_cube(self.meshes[key], size=1, matrix=t)
 
-    def sign(self, width, y, z, height=.7):
+    def sign(self, width, y, z, height=.7, *, region=None):
         self.box("trim", 0, y + .03, z, width + .10, .12, height + .11)
         self.box("accent", 0, y - .016, z, width + .04, .06, height + .04)
-        self.panel("sign", 0, y - .05, z, width, height)
+        self.panel("sign", 0, y - .05, z, width, height, region=region)
 
-    def panel(self, key, x, y, z, width, height):
+    def panel(self, key, x, y, z, width, height, *, region=None):
         mesh = self.meshes[key]
         face = mesh.faces.new([mesh.verts.new((x + u * width, y, z + v * height))
                                for u, v in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))])
         uv = mesh.loops.layers.uv.verify()
-        for loop, coords in zip(face.loops, ((.002, .002), (.998, .002), (.998, .998), (.002, .998))):
+        u0, v0, u1, v1 = region or (.002, .002, .998, .998)
+        for loop, coords in zip(face.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
             loop[uv].uv = coords
 
     def floor(self):
@@ -409,9 +421,10 @@ def public_hall(b):
     b.ledge("trim", 5.94, .22)
     b.ledge("tile", 6.15, .14)
     b.box("stone", 0, 3.03, 4.98, 7.19, 2.5, .22)
-    b.box("trim", 0, 2.16, 5.34, 7.01, .22, .62)
-    b.box("tile", 0, 3.07, 5.76, 7.31, 2.52, .12, .12)
-    b.sign(6.37, 2.02, 5.34, .55)
+    b.box("trim", 0, 2.16, 5.52, 7.01, .22, 1.04)
+    b.box("tile", 0, 3.07, 6.22, 7.31, 2.52, .12, .12)
+    b.sign(6.88, 2.02, 5.52, .95, region=(.002, .502, .998, .998))
+    b.sign(2.36, f - .11, 4.29, .59, region=(.252, .002, .748, .498))
     b.ledge("trim", eave - .19, .25)
     b.roof(f - .22, eave, roof_rise)
     for y in (5.0, 7.6, 10.2, 12.8, 15.4):

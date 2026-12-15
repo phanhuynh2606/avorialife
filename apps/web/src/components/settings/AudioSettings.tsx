@@ -16,6 +16,7 @@ const CONTROLS: readonly { bus: AudioBus; label: string; desc: string }[] = [
   { bus: "music", label: "Nhạc nền", desc: "Nhạc theo 4 buổi trong ngày tại vườn và phố." },
   { bus: "sfx", label: "Hiệu ứng", desc: "Tiếng bước chân, còi và thao tác giao diện." },
   { bus: "engine", label: "Động cơ xe", desc: "Tiếng máy khi lái xe." },
+  { bus: "chat", label: "Âm lượng chat", desc: "Độ lớn của tiếng báo tin nhắn khu vực." },
   { bus: "voice", label: "Giọng nói", desc: "Âm báo tương tác và thoại nhân vật." },
 ];
 

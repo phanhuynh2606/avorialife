@@ -69,22 +69,23 @@ export type PetSpecies = keyof typeof PET_SPECIES;
 
 export type PetGait = "idle" | "walk" | "run";
 
-// Tốc độ khớp bước chân của clip ở scale 1 (m/s), ngưỡng chuyển dáng và nhịp chạy tối đa.
+// m/s ở scale 1. Tách tốc độ bám chủ khỏi tốc độ bàn chân của clip để khi
+// hiệu chỉnh nhịp theo GLB không đổi khoảng cách thú tụt lại sau xe.
 export const PET_LOCOMOTION = {
-  [SHIBA_PET_SPECIES]: { walkSpeed: 0.9, runSpeed: 3.2, runFrom: 2.2, maxRate: 2 },
-  tabby_cat: { walkSpeed: 0.8, runSpeed: 3, runFrom: 2.1, maxRate: 2 },
-  corgi: { walkSpeed: 0.9, runSpeed: 3.2, runFrom: 2.2, maxRate: 2 },
-  white_rabbit: { walkSpeed: 1.6, runSpeed: 1.6, runFrom: 2.1, maxRate: 3 },
-} satisfies Record<PetSpecies, { walkSpeed: number; runSpeed: number; runFrom: number; maxRate: number }>;
+  [SHIBA_PET_SPECIES]: { walkSpeed: 0.56, runSpeed: 2.45, runFrom: 2.2, maxFollowSpeed: 6.4 },
+  tabby_cat: { walkSpeed: 0.37, runSpeed: 1.56, runFrom: 2.1, maxFollowSpeed: 6 },
+  corgi: { walkSpeed: 0.9, runSpeed: 3.2, runFrom: 2.2, maxFollowSpeed: 6.4 },
+  white_rabbit: { walkSpeed: 2.73, runSpeed: 2.73, runFrom: 2.1, maxFollowSpeed: 4.8 },
+} satisfies Record<PetSpecies, { walkSpeed: number; runSpeed: number; runFrom: number; maxFollowSpeed: number }>;
 
 export function getPetGait(species: PetSpecies, speed: number, scale: number, previous: PetGait, gaitSpeed = speed, ownerRunning?: boolean) {
-  const { walkSpeed, runSpeed, runFrom, maxRate } = PET_LOCOMOTION[species];
+  const { walkSpeed, runSpeed, runFrom, maxFollowSpeed } = PET_LOCOMOTION[species];
   const idle = gaitSpeed < (previous === "idle" ? 0.25 : 0.12);
   const run = ownerRunning ?? (gaitSpeed >= runFrom - (previous === "run" ? 0.35 : 0));
   const gait: PetGait = idle ? "idle" : run ? "run" : "walk";
   return {
     gait,
-    timeScale: idle ? 1 : run ? Math.min(maxRate, speed / (runSpeed * scale)) : speed / (walkSpeed * scale),
+    timeScale: idle ? 1 : run ? Math.min(maxFollowSpeed, speed / scale) / runSpeed : speed / (walkSpeed * scale),
   };
 }
 

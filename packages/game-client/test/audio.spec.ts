@@ -67,11 +67,17 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   expect(listener).toHaveBeenCalledTimes(1);
   expect(storage.setItem).toHaveBeenCalledWith(
     "avoria.audio.volumes",
-    '{"music":1,"sfx":1,"voice":1,"engine":0.4}',
+    '{"music":1,"sfx":1,"voice":1,"engine":0.4,"chat":0.4}',
   );
   unsubscribe();
   audio.setAudioVolume("sfx", 0);
   expect(audio.getAudioVolumes().engine).toBe(0.4);
+  const chat = audio.getAudioOutput("chat");
+  expect(chat?.gain).not.toBe(sfx?.gain);
+  expect(chat?.gain.gain.value).toBe(0.4);
+  audio.setAudioVolume("chat", 0.25);
+  expect(chat?.gain.gain.setTargetAtTime).toHaveBeenCalledWith(0.25, 0, 0.02);
+  expect(audio.getAudioVolumes().sfx).toBe(0);
 
   const bike = audio.createEngine("bicycle");
   const motorbike = audio.createEngine("motorbike");

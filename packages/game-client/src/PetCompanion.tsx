@@ -34,6 +34,7 @@ import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
 import { namePlate } from "./npcs";
 import { PetAccessoryMesh } from "./PetAccessoryMesh";
+import { petStrideClip } from "./pet-stride";
 
 // Cài đặt "Hiện tên thú cưng" (Hud gửi qua bridge → GameCanvas gọi setPetNamesShown)
 let petNamesShown = true;
@@ -298,7 +299,11 @@ function AnimatedPet({ species, motion, playbackRate, hungry, accessory }: Anima
     });
     return copy;
   }, [scene]);
-  const { actions } = useAnimations(animations, model);
+  const clips = useMemo(
+    () => playbackRate && species !== "corgi" ? animations.map(petStrideClip) : animations,
+    [animations, playbackRate, species],
+  );
+  const { actions } = useAnimations(clips, model);
   const clip = PET_CLIPS[species][motion];
 
   useDispose(model, (copy) => {
@@ -316,10 +321,11 @@ function AnimatedPet({ species, motion, playbackRate, hungry, accessory }: Anima
     };
   }, [actions, clip]);
 
+  // Áp nhịp mới sau bước bám chủ (-2), trước mixer của useAnimations (0).
   useFrame(() => {
     const action = actions[clip];
     if (action) action.timeScale = hungry ? 0 : motion === "idle" ? 1 : playbackRate?.current ?? 1;
-  });
+  }, -1);
 
   const ready = usePrecompiled(model);
   return (
@@ -474,7 +480,7 @@ export function PetCompanion({ species, name, owner, ownerRunning, scale, bestie
     const step = Math.min(dt, 0.05);
     mesh.scale.setScalar(THREE.MathUtils.damp(mesh.scale.x, growthScale, 4, step));
     const config = PET_LOCOMOTION[species];
-    const maxSpeed = config.runSpeed * mesh.scale.x * config.maxRate;
+    const maxSpeed = config.maxFollowSpeed * mesh.scale.x;
     ownerSpeed.current = THREE.MathUtils.damp(ownerSpeed.current, Math.hypot(target.x - oldX, target.z - oldZ) / dt, 8, step);
 
     if (hidden.current) {
@@ -538,7 +544,7 @@ export function PetCompanion({ species, name, owner, ownerRunning, scale, bestie
     const next = getPetGait(species, speed, mesh.scale.x, motion, petSpeed.current, ownerRunning);
     playbackRate.current = next.timeScale;
     if (next.gait !== motion) setMotion(next.gait);
-  });
+  }, -2);
   if (!isPetSpecies(species)) return null;
   const activeReaction = reaction ?? (remoteReaction?.petId === remotePetId ? remoteReaction : undefined);
   return (

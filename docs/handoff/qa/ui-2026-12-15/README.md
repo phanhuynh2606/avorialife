@@ -112,3 +112,99 @@ Chưa kiểm Android/iOS thật, bàn phím hệ điều hành, tai thỏ, WebGP
 - Dự báo [trước](mobile-weather.jpg) và [sau](mobile-doneweather.jpg). Khung không tràn ngang ở 320, 375, 568 và 812 px. [Gọi xe ngang 568×320](mobile-donequick.jpg) cuộn danh sách riêng, nút đóng 44×44.
 - Bản đồ [trước](mobile-mapP.jpg) và [sau](mobile-overview375.jpg). Chọn Toàn khu rồi đổi lần lượt 375×812, 568×320, 812×375, 320×568, 375×812. Khung, nút đóng và thanh điều khiển nằm trong màn hình, Toàn khu giữ 1,0×. Trước sửa có lượt xoay về dọc tự tăng lên 4,0×.
 - Mở danh sách và chọn địa điểm. Sau lần build cuối, nạp lại CSS bản đồ trực tiếp trên trang để kiểm tra thay đổi tách hai nút. Khoảng cách giữa nút đóng thẻ và Chỉ đường là 4 px tại [568×320](mobile-safe568.jpg), [320×568](mobile-safe320.jpg) và 375×812. Chạm đóng thẻ rồi đóng bản đồ thành công.
+
+## Nhịp chân thú cưng
+
+[Bug P1](https://app.notion.com/p/42cc4975382581bdb938f693a92cf762) · Local từ 6ee9fa47. Trước đây nhịp clip dựa trên tốc độ ước lượng và còn quyết định tốc độ tối đa khi đuổi theo xe. Giờ hai giá trị độc lập. Giữ trần bám chủ cũ, chỉnh tốc độ clip theo cỡ thú và quãng đường thực đi được trong frame. Phân bổ lại thời gian từng khoảng keyframe ở clip chạy của Shiba, mèo và clip nhảy của thỏ để chân trước và sau cùng khớp bước. Giữ nguyên thời lượng, pose và GLB dùng chung.
+
+### Độ lệch dọc theo hướng chạy
+
+[Vitest](../../../../packages/game-client/test/pet-stride.spec.ts) lấy 120 mẫu mỗi vòng, đo dịch chuyển đỉnh đã skin dưới mỗi bàn chân ở cỡ chuẩn. Lấy trung vị của các đỉnh trong 6 mm từ đáy bàn chân. Tính pha chịu lực khi chân ở sát mức thấp nhất của chính nó (10 mm), nằm trong 6 mm từ chân thấp nhất và chuyển động về sau liên tục ít nhất 4 mẫu. Mỗi pha cộng độ lệch có dấu giữa quãng đường thân tiến và đế chân lùi. Bảng ghi trị tuyệt đối lớn nhất trong các pha, làm tròn mm, đo bằng script Chrome tạm trên cùng GLB.
+
+| Clip | Trước | Sau |
+| --- | ---: | ---: |
+| Shiba đi | 84 mm | 13 mm |
+| Shiba chạy | 47 mm | 3 mm |
+| Mèo đi | 139 mm | 10 mm |
+| Mèo chạy | 132 mm | 2 mm |
+| Thỏ nhảy khi đi và chạy | 64 mm | 5 mm |
+
+Chọn 15 mm làm ngưỡng regression cho cỡ chuẩn từ kết quả trên. Đây là giới hạn kỹ thuật nội bộ. Phép đo không bao gồm trượt ngang, chuyển clip, đổi hướng gấp hay đoạn nối cuối vòng về đầu vòng. Các pha không trùng hoàn toàn sau khi đổi nhịp.
+
+### Chạy component
+
+Cảnh thử tạm dùng PetCompanion với GLB thật trên Chrome, WebGPU và WebGL2. Mô phỏng chủ đi thẳng ở 1,5 m/s, chạy 2,88 m/s và theo xe 4 m/s. Ba cỡ lần lượt là 0,7 / 1 / 1,4 cho Shiba và 0,7 / 1 / 1,25 cho mèo và thỏ. 54/54 trường hợp ghi nhận 20 góc xoay khác nhau của xương rearToeL qua 20 frame cuối. Thỏ nhỏ dừng tăng tốc ở 3,36 m/s theo trần cũ. Các ảnh lần lượt là [đi](pets-gl-walk.jpg), [chạy](pets-gpu-run.jpg), [theo xe](pets-gpu-bike.jpg). Chưa thử trên điện thoại thật, hai người chơi hay Production.
+
+## Bếp củi nhà cấp 1
+
+Trên /play local, tài khoản thử cấp 2, nhà cấp 1 trong PostgreSQL riêng. Đi từ cổng dọc lối vườn, xoay camera về nhà, thấy [bếp củi cạnh nhà](kitchen-yard.jpg). Bấm Bếp trên HUD, GET /v1/kitchen trả 200. [Lò 1 trống và Lò 2 khóa tới nhà cấp 3](kitchen-play.jpg). [Màn 375 px](kitchen-mobile.jpg). Bảy ảnh món ăn có naturalWidth 128 px gồm bánh mì nướng, cà rốt luộc, canh cà chua, sinh tố dâu, khoai tây chiên, nước ép dưa hấu và kẹo lạc.
+
+DB thử chưa có đầy đủ itemDefinition nên bảng hiện mã một số nguyên liệu. Chưa thử nấu, nhận món hoặc bấm trực tiếp mô hình 3D. Đã đối chiếu S01, S04 trong quest.ts với [trang 28.2](https://app.notion.com/p/415c49753825810dba4bfee029e07aac). [Task đầu game](https://app.notion.com/p/42cc4975382581999ee2ddecc795e6e9) còn telemetry Production.
+
+Đối chiếu Git ngày 15/12 cho thấy [commit 32a6185d ngày 06/12](https://github.com/phanhuynh2606/avorialife/commit/32a6185d5ed51319d9a7fa51579570fa504804b7) đã sửa ba icon. Giữ nguyên cả ba WebP của commit đó.
+
+## Đối chiếu sảnh và Nhà Văn Hóa
+
+### Sảnh sát hạch nhìn từ cửa vào
+
+Dựng lại bằng Chrome WebGL2 1024 × 640. Giữ lab driving-ground trên main, license B, view lobby-driver, camera (161.5, 1.65, 131.2) nhìn về (156.8, 1.55, 124), FOV 48°. Chỉ thay DrivingGround.tsx giữa e28a8db6 và 6ee9fa47 để cô lập thay đổi của 186d5039.
+
+| Giờ Việt Nam | Trước sửa | Sau sửa |
+| --- | --- | --- |
+| 12h | [Quầy cũ](entry-old-day.jpg) | [Quầy mới](entry-new-day.jpg) |
+| 21h | [Quầy cũ](entry-old-night.jpg) | [Quầy mới](entry-new-night.jpg) |
+
+Đặt đồng hồ trình duyệt trước khi tải cảnh. Hai ảnh của mỗi phiên bản có cùng SHA-256 vì sảnh dùng đèn cố định. Ảnh sau cho thấy biển ở vách sau, nhân viên lộ phần thân trên, tài liệu trên quầy và biển KHU CHỜ đủ dấu bên phải. Xem thêm [camera tại vòng check-in](#sảnh-sát-hạch). Lượt này bổ sung ảnh trước sửa lúc 21h còn thiếu ở lượt đầu.
+
+### Nhà Văn Hóa Phường
+
+[Trước nâng tầng](old-culture.jpg) · [Sau nâng tầng](new-culture.jpg) · [Trong game](culture-elevation.jpg)
+
+So GLB từ 32d189ee và 6ee9fa47 dưới cùng ánh sáng WebGL2, camera (9, 7, 30) nhìn về (0, 5, 0), FOV 42°. Chiều cao tăng từ 8,74 lên 12,79 m, hai tầng, cùng mặt bằng 15 × 18 m. Có biển, sân và bậc thềm.
+
+- Dùng serviceBuildingFrame của lô 915, đường từ HANOI_MAP với roadWidth, các nhà procedural và công trình SERVICE_BUILDINGS xung quanh. Shapely không tìm thấy phần chồng lấn. Mép đường gần nhất cách 1,856 m, nhà 1338 cách 0,477 m. Khe này hẹp hơn đường kính nhân vật 0,60 m nên không thể đi xuyên.
+- Kiểm lưới 0,1 m theo chiều ngang từ −10 đến 10 m và chiều sâu từ −2 đến 20 m tính từ mặt tiền. Từ điểm (0, 1.2) duyệt bốn hướng qua isWalkable và isPathWalkable. Cả 14.663 điểm đi được đều nối về sân. Cả 282 mẫu trong hai vách đều bị chặn.
+- Claude Code GLM chạy `pnpm exec vitest run packages/game-config/test/hanoi-world.spec.ts apps/web/test/hanoi-building-overlap.spec.ts packages/game-client/test/bicycle-dismount.test.ts --maxWorkers=2 --testTimeout=30000` đạt 109/109, có cảnh báo Three.js CJS. Còn thử tay tại Bà Tư và xuống xe trong hẻm.
+
+### Xuống xe trong ngách
+
+Harness tạm dùng xe Sport, chia đều từng đoạn tim ngách thành các phần dài tối đa 1 m, thử trung điểm theo hai chiều. Loại vị trí không đi được hoặc sweepHanoiVehicle báo va chạm. Với 6.455 tư thế hợp lệ trên 174 ngách, pickDismountSpot chọn cửa ưu tiên 5.815 lần, đổi bên 530 lần và từ chối 110 lần. Cả 6.345 điểm đáp đều đạt isWalkable và isPathWalkable. Ngách 750 có cả ca đổi bên và từ chối. Phép kiểm dùng bản đồ tĩnh, chưa thử tay sau tải lại trong /play.
+
+### Độ rõ biển Nhà Văn Hóa
+
+[Trước](new-culture.jpg) · [Sau cùng góc](culture-sign.jpg) · [Góc người chơi trong phố](culture-sign-street.jpg)
+
+Biển cũ ghép cả hai dòng của texture 4:1 vào khung 6,37 × 0,55 m. Bản mới dành nửa trên texture cho biển chính 6,88 × 0,95 m, nửa dưới cho bảng Tràng Thi trên cửa. Kiểm tra dấu tiếng Việt bằng Chrome WebGL2 trong góc cố định ở trên và bản export /lab/city tại (-149.8, 187), ẩn bảng debug và dùng GLB từ public. Chưa kiểm trên thiết bị thật hoặc WebGPU.
+
+Blender 5.3 chạy build-npc-exteriors.py với --only nha_van_hoa rồi optimize-city-glbs.py. Hai lượt xuất chênh 4 byte nhưng ảnh kiểm cùng góc trùng SHA-256. Bản đưa vào public có 178.744 byte, 3.624 tam giác, một material và hai texture KTX2.
+
+### Kiểm tra bổ sung giao diện
+
+- Chrome local chạy trực tiếp saveSettings, loadSettings và module audio. Sau tải lại vẫn giữ Hiện FPS, tiết kiệm pin, FOV 81°, tắt xác nhận tiêu lớn, ẩn nhãn cây, tắt âm chat và âm lượng động cơ 0,42. Âm chat chỉ có công tắc. Chưa kiểm hướng dẫn PWA trên trình duyệt nhúng.
+- Hook useProgressiveList trong React với 137 mục trả lần lượt 24, 48, 72, 96, 120, 137. Chưa kiểm cả ba bảng với dữ liệu thật.
+- Claude Code GLM báo 97/97 đạt với pnpm exec vitest run apps/web/test/settings.spec.ts apps/web/test/color-preset.spec.tsx apps/web/test/quantity-dialog.spec.tsx apps/web/test/fishing-panel.spec.tsx apps/web/test/farm-visit-steal.spec.ts apps/web/test/hanoi-building-overlap.spec.ts packages/game-config/test/hanoi-world.spec.ts --maxWorkers=2 --testTimeout=30000.
+
+## Nghiệm thu sáu mục cuối ngày
+
+- Claude Code GLM trong Orca báo 44/44 test qua với `pnpm exec vitest run apps/api/test/fishing.spec.ts packages/game-config/test/fishing.spec.ts apps/web/test/quantity-dialog.spec.tsx apps/web/test/fishing-panel.spec.tsx packages/game-client/test/bicycle-dismount.test.ts --maxWorkers=2`. Codex chạy `pnpm --filter @avoria/web build` sau khi chỉnh CSS, TypeScript đạt, xuất 31/31 trang.
+- PostgreSQL 17 riêng, 79 migration, Redis local và tài khoản thử cấp 10. Gọi trực tiếp FishingService, ShopService và QuestService trong bản API đã build, đặt presence ở khu câu. Mua 10 mồi hết 20 Xu. Lượt đầu giữ 2 giây làm đứt dây. Lượt sau kéo nhả 5,5 giây bắt Cá Lóc 1,09 kg, Cỡ thường, kỷ lục cá nhân, cộng 44 XP. Gửi lại reel giữ nguyên kết quả và kho. Bán cá được 70 Xu, mua 37 hạt bắp giá 555 Xu. Gửi lại cùng khóa bán và mua vẫn còn 9.495 trên 10.000 Xu ban đầu, 8 mồi và 37 hạt. Không chạy qua HTTP hoặc tài khoản Production.
+- Fixture Chrome với component thật và CSS bản build tại 375 × 812 và 1280 × 812. [GamePanel](review-wood375.jpg) và [Sheet](review-sheet1280.jpg) cùng nền #2c2416, tiêu đề dài vừa khung, nút đóng 44 × 44 px. Nhập 37 qua Numpad, bấm Mua và Bán đều gửi 37 cho callback. Desktop có phần tử hd2-left để kích hoạt CSS né HUD. Chưa có biến thể kính slate trong hai component.
+- [Hạt](review-seed375.jpg), [phân](review-fert375.jpg), [cây](review-tree375.jpg). Khi hết vật tư, nút mua gửi đúng loại seed và fert. Tăng nút đóng từ 30 lên 44 px ở cả ba trường hợp, kiểm tra không chạm dải tên, không ra khỏi viewport và bấm cách mép trên 5 px gọi đúng callback ở cả hai cỡ.
+- [Cài đặt với user-agent Zalo giả lập](review-settings375.jpg) và [trình duyệt thường](review-settings1280.jpg). Tab Tài khoản có cảnh báo Zalo và hướng dẫn PWA tương ứng. Fixture không nối API danh hiệu nên bảng báo lỗi mạng ở phần này.
+- Chrome WebGL2 trong /lab/city tại (-141, 98.6), W 420 ms rồi kéo chuột, zoom và nhấn R. [Nhìn xuống](review-tea-look.jpg) và [sau R](review-tea-r.jpg) không thấy tóc che camera. Nhân vật có thể đứng trùng NPC. Đây là Playwright trên lab, chưa phải lượt thử tay trong /play.
+- Sau reload /lab/city, chuyển Xe thể thao sang Đi bộ ở [ngõ 9 Nhà Thờ](review-alleyride.jpg) → [đi bộ](review-alleyexit.jpg) và [tiệm hoa](review-wallride.jpg) → [đi bộ](review-wallexit.jpg). Hai điểm không thấy kẹt tường. Lab đổi trực tiếp vehicle, chưa xác nhận thao tác xuống xe trong /play với vật cản đang di chuyển.
+
+### Âm lượng chat và nền Sheet theo quyết định của chủ dự án
+
+Giữ nền gỗ tối đồng bộ Sheet và GamePanel. Bảng ô đất vẫn dùng giấy kem. Bổ sung thanh riêng cho tin nhắn khu vực, giữ công tắc tắt nhanh. Máy chưa lưu mức chat sẽ dùng mức hiệu ứng trước đây để tránh bật lại tiếng trên máy đã tắt.
+
+- [375 px](review-audio375.jpg) · [1280 px](review-audio1280.jpg). Chrome dùng GameSettings thật trong fixture. Hạ Hiệu ứng về 0%, đặt chat 30% bằng bàn phím, tải lại và kiểm tra hai giá trị. Theo dõi AudioBufferSourceNode.start khi phát ui_notify, xác nhận âm chat có phát riêng. Đặt chat 0% không phát thêm. Đặt lại nhóm khôi phục cả hai về 100%.
+- `pnpm --filter @avoria/game-client build` và `pnpm --filter @avoria/web build` đạt, 31 trang. `pnpm exec vitest run packages/game-client/test/audio.spec.ts apps/web/test/settings.spec.ts apps/web/test/realtime-chat.spec.ts apps/web/test/color-preset.spec.tsx --maxWorkers=2` đạt 21/21.
+
+### Kiểm tra /play local với API và realtime
+
+Chrome dùng tài khoản tạm trên PostgreSQL và Redis riêng. Playwright chạy bản web export trên localhost.
+
+- Bến Sen, mua mồi rồi quăng, giật và giữ nhả chuột. Mỗi lượt cast, hook và reel đều trả 201. Ở 1280 px bắt Cá Rô Đồng 0,36 kg, sau đó thu về 375 px để chụp [thẻ Trophy](play-mobile.jpg). Quăng lại ở 375 px được [Cỡ lớn 0,27 kg](play-catch375.jpg). Mỗi lượt +17 XP. Chưa thử cảm ứng trên máy thật.
+- Quán Bà Tư, đóng hướng dẫn, giữ W 480 ms, [zoom sát](play-line.jpg) rồi [nhấn R](play-reset.jpg). Búi tóc NPC ở mép dưới khi zoom. Không thấy camera lọt vào đầu avatar trong hai ảnh. Còn bước thử tay theo AC.
+- Về vườn từng gây TypeError vì click truyền MouseEvent vào afterExit. page.tsx dùng returnToFarm cho CityPoiNav và PlayLoading để gọi leaveCity không có đối số. Sau build, bấm lại từ phố, đợi Vườn nhà hiển thị thêm 6 giây, page_errors rỗng. [Ảnh sau khi về](play-return.jpg). Chưa ép nhánh lỗi màn tải hay đo WebGPU context.
