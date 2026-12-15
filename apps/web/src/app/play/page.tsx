@@ -1004,7 +1004,7 @@ export default function PlayPage() {
       {npc && createPortal(hudPanels[npc === "tin" ? PHONE_APP.SELL : PHONE_APP.SHOP](), document.body)}
       {giftOpen && createPortal(hudPanels[PHONE_APP.GIFTS](), document.body)}
       {questOpen && createPortal(hudPanels[PHONE_APP.QUESTS](), document.body)}
-      {dialogSceneReady && tutorialOpen && !roadExam && !vetOpen && activeTutorial && profile && createPortal(
+      {dialogSceneReady && tutorialOpen && !roadExam && !drivingExamOpen && !vetOpen && activeTutorial && profile && createPortal(
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
         document.body,
       )}

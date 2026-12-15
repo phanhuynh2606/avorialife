@@ -23,6 +23,7 @@ import {
 import { getDatabaseClient, LedgerReason } from "@avoria/database";
 import { shipperPathKey, shipperPracticeId } from "@avoria/domain";
 import {
+  MAX_LEVEL_CAP,
   POIS,
   SHIPPER_CLASS,
   SHIPPER_GEAR_POI,
@@ -84,8 +85,9 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")(
           account: { create: { email: `${id}@t.dev`, passwordHash: "x" } },
           username: id,
           displayName: id,
-          level: 30,
+          level: MAX_LEVEL_CAP,
           activeVehicle: "car",
+          drivingLicenses: ["A1", "B"],
           vehicles: { create: [{ kind: "car" }, { kind: "motorbike" }] },
           wallet: { create: {} },
           shipperProfile: {
@@ -220,6 +222,14 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")(
         const result = await handoff({ step: H.CAR_READY });
         if (dropoff) {
           const receipt = ShipperDeliverySchema.parse(result);
+          expect(receipt.xpConvertedToReputation).toBe(receipt.xpGained);
+          const after = await db.player.findUniqueOrThrow({
+            where: { id: player.id },
+          });
+          expect(after.currentXp).toBe(player.currentXp);
+          expect(after.reputation - player.reputation).toBe(
+            receipt.reputationGained + receipt.xpGained,
+          );
           const gross = offer.rewardXu * booked.fareMultiplier!;
           expect(receipt).toMatchObject(
             shipperFareAndFee(gross, 1, cfg.platformFeePct),
@@ -507,6 +517,9 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")(
         });
 
         const regular = await shift(true);
+        const wallet = () =>
+          db.wallet.findUniqueOrThrow({ where: { playerId: player.id } });
+        const before = await wallet();
         const offers = (await board()).offers.filter(
           (entry) =>
             entry.mission === undefined &&
@@ -534,11 +547,31 @@ describe.skipIf(process.env.RUN_DB_TESTS !== "1")(
         await handoff(offer, false);
         const receipt = await handoff(offer, true);
         expect(receipt?.rewardXu).toBeGreaterThan(0);
-        expect(await shift(false)).toMatchObject({
+        const report = await shift(false);
+        expect(report).toMatchObject({
           id: regular.id,
           endedAt: expect.any(String),
           completedOrders: 1,
+          fuelXu: 0,
+          netXu: receipt?.rewardXu,
         });
+        const entries = await db.ledgerEntry.findMany({
+          where: {
+            currency: "GOLD",
+            transaction: {
+              playerId: player.id,
+              referenceType: "shipper",
+              referenceId: offer.id,
+            },
+          },
+        });
+        const paid = entries.reduce(
+          (sum, entry) =>
+            sum + (entry.direction === "CREDIT" ? entry.amount : -entry.amount),
+          0n,
+        );
+        expect(paid).toBe(BigInt(report.netXu));
+        expect((await wallet()).gold - before.gold).toBe(paid);
         expect(
           await db.ledgerTransaction.count({
             where: { playerId: player.id, reason: LedgerReason.SHIPPER_REWARD },

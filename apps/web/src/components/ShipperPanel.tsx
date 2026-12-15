@@ -48,7 +48,7 @@ import { ShipperOfferCard, shipperGoodsShortage, shipperOrderLabel, shipperStage
 import { ShipperRegistration } from "./play/ShipperRegistration";
 import { ShipperHandoffPanel } from "./play/ShipperHandoffPanel";
 import { ShipperIncidentBubble } from "./play/ShipperIncidentBubble";
-import { ShipperDeliveryCard, ShipperDemand, ShipperShiftSummary } from "./play/ShipperEconomy";
+import { deliveryXpLabel, ShipperDeliveryCard, ShipperDemand, ShipperShiftSummary } from "./play/ShipperEconomy";
 import { ShipperCareer, ShipperLeaderboard } from "./play/ShipperCareer";
 import crab from "./play/Crab.module.css";
 
@@ -120,12 +120,12 @@ export function ShipperPanel({
       }
       const receipt = ShipperDeliverySchema.safeParse(result);
       if (receipt.success) {
-        const { rewardXu, xpGained, firstTrip, dailyXpMilestone } = receipt.data;
+        const { rewardXu, firstTrip, dailyXpMilestone } = receipt.data;
         playSound("ship_done");
         if (receipt.data.stars !== undefined) setDelivery(receipt.data);
         if (dailyXpMilestone) onToast(`Đạt mốc ${dailyXpMilestone.orders} đơn hôm nay · +${dailyXpMilestone.xp} XP`);
         else if (receipt.data.stars === undefined) onToast(
-          `${firstTrip ? "Hoàn thành chuyến đầu tiên" : "Đã giao đơn"} · +${formatXu(rewardXu)} Xu · +${xpGained} XP`,
+          `${firstTrip ? "Hoàn thành chuyến đầu tiên" : "Đã giao đơn"} · +${formatXu(rewardXu)} Xu · ${deliveryXpLabel(receipt.data)}`,
         );
       }
     },

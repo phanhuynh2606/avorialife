@@ -114,6 +114,7 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
           attemptId: attempt.id,
           vehicle,
           spawn: yard.spawn,
+          start: { ...spawn!, r: snapshot.data.course.checkpointRadiusM },
           yaw: Math.PI,
           riding: false,
           pickup: DRIVING_STATIONS[precinct].pickup,

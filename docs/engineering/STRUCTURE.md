@@ -51,6 +51,8 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `cityPoiShortcut` trong `hanoi-world.ts` quyết định POI nhận phím E và nhãn phím trên HUD.
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `shipper.ts` khai báo tuyến giao theo POI Hà Nội, tốc độ tham chiếu theo loại xe, giới hạn và mức thưởng. Admin có thể validate/publish domain `shipper` qua API config ADR-026.
+- `apps/api/src/modules/shipper/shipper-profile.ts` đối chiếu hạng nghề và bằng lái với xe đang chọn khi bật ca, xem bảng đơn, nhận đơn và thực hiện các chặng.
+- Biên nhận Crab giữ tổng XP ở `xpGained`. Khi chạm trần cấp, API gửi thêm `xpConvertedToReputation` theo kết quả cấp thưởng. `ShipperEconomy.tsx` tách số đã quy đổi khi hiển thị. Biên nhận cũ thiếu trường này vẫn hiển thị tổng XP.
 - `makeShipperCarOffer` trong domain dùng bảng đơn và tuyến ô tô để báo giá đơn riêng trong ca. `shipper-handoff.ts` lưu số lượt và thời điểm hoàn tất vào JSON có sẵn, API dùng mẫu realtime để kiểm tra xe dừng suốt lượt.
 - `jobs.ts` khai báo luật Published của việc làm thêm ngoài phố. `cleanupBagsForShift` dùng chung giữa realtime và Cẩm Nang để lấy số túi theo thứ tự ca.
 - `fishing.ts` khai báo hạng cỡ cá Published và hàm `simulateFishingFight` dùng chung để web vẽ thanh giằng co và API kiểm tra lượt kéo.
@@ -203,6 +205,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 - `zone/resume.ts` giữ vùng và vị trí ngắn hạn cho tab nối lại cùng phiên. Checkpoint PostgreSQL dùng cho lần vào phố mới.
 - `zone/movement.ts` kiểm di chuyển từ client. `zone/area-of-interest.ts` cập nhật vị trí và nhóm quan sát cho cả di chuyển thường lẫn chuyến Crab do server điều khiển.
+- Khi qua ranh giới quầy, bàn lý thuyết hoặc vòng xuất phát, `zone/area-of-interest.ts` cập nhật vị trí Redis để API sát hạch kiểm tra. `shipper/license-runtime.ts` lấy vòng xuất phát từ sa hình đã lưu của lượt thi.
 - `shipper/ride-gateway.ts` báo giá theo router, chạy xe NPC và chốt chuyến. `packages/domain/src/npc-ride.ts` tính cước và vị trí theo tuyến. `packages/database/src/npc-ride.ts` khóa Player khi đặt hoặc hoàn cước và đếm chuyến miễn phí theo ngày Việt Nam.
 - Triển khai migration `20261208200000_npc_rides` trước API và realtime. Migration chỉ thêm bảng, chỉ mục và mã ledger. Nếu cần quay lại bản ứng dụng trước, giữ nguyên bảng và ledger. Realtime hoàn toàn bộ cước chuyến treo khi hết hạn nếu tiến độ trong bộ nhớ bị mất.
 
@@ -257,6 +260,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `play/NpcRidePanel.tsx` báo giá và đặt xe trong Crab, cùng trạng thái chuyến trên HUD. `use-city.ts` chuyển vị trí hành khách và tài xế từ realtime đến cảnh phố. `packages/game-client/src/hanoi/NpcRideDrivers.tsx` vẽ tài xế bằng mẫu xe máy của giao thông AI.
 - `play/ShipperEconomy.tsx` hiện biên nhận giao đơn, lịch cước, báo cáo ca, lịch sử gần đây và tải ảnh báo cáo trong app Crab.
 - `components/minigame/MinigameInvite.tsx` hiển thị danh sách trò trên thẻ người chơi và lời mời đến trên HUD. `apps/realtime/src/minigame/invites.ts` kiểm tra vị trí, chặn và giới hạn lời mời; `create-table.ts` dùng chung luật tạo bàn cho sảnh và lời mời.
+- [Ảnh kiểm tra giao diện, phố và sảnh sát hạch](../handoff/qa/ui-2026-12-15/README.md) ghi lại các góc camera và thao tác kiểm thử ngày 15/12.
 - `use-driving-exam.ts` đồng bộ lượt thi với `DrivingExam.tsx` và gửi course snapshot tới `game-client/src/interior/DrivingCourseMarks.tsx` qua bridge để vẽ vạch, cọc và biển theo từng bài. `DrivingGround.tsx` dựng nền, kiến trúc và cây từ `StreetTrees`. `DrivingGroundIslands.tsx` dựng đảo cỏ và bó vỉa từ kích thước trong game-config. `DrivingGroundBatch.tsx` và `DrivingGroundSigns.tsx` gộp hình lặp và biển chữ. `plaster-walls.tsx` là vữa tường dùng chung (texture vữa cũ, vệt ẩm ở chân) cho `DrivingLobbyWalls.tsx` (tường Nhà điều hành) và `DrivingEnclosure.tsx` (tường bao ngoài rào, kế hoạch ở `driving-enclosure-plan.ts`). Realtime giới hạn mẫu thi trong vùng riêng của người chơi. `/lab/driving-ground` dùng cùng scene để kiểm tra góc máy và draw call.
 - `play/PlayPhone.tsx` ghép nội dung các app vào `PhonePanel`. Crab, Lán Xe và Hợp tác xã dùng thân `GamePanel` ở chế độ nhúng. Bản Đồ có nút Phóng to. Ví dùng `play/PhoneWallet.tsx` và lịch sử của người chơi từ `apps/api/src/modules/wallet/`.
 

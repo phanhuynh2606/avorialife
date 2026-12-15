@@ -7,6 +7,8 @@ import {
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   DRIVING_LICENSE,
+  DRIVING_CHECK_IN,
+  DRIVING_GROUND,
   DRIVING_YARDS,
   DRIVING_STATIONS,
   DRIVING_FORMER_B,
@@ -17,8 +19,47 @@ import { drawDrivingTheory } from "@avoria/game-config/driving-theory";
 import type Redis from "ioredis";
 import { afterEach, expect, it, vi } from "vitest";
 import { createLicenseRuntime } from "../src/shipper/license-runtime";
+import type { GameSocket } from "../src/socket-auth";
+import { createPositionPublisher } from "../src/zone/area-of-interest";
 
 afterEach(() => vi.useRealTimers());
+
+const course = DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses.B;
+const start = { ...course.checkpoints[0]!, r: course.checkpointRadiusM };
+
+it.each([
+  ["quầy", DRIVING_CHECK_IN],
+  ["bàn A1", DRIVING_STATIONS.A1.theory],
+  ["bàn B", DRIVING_STATIONS.B.theory],
+  ["vạch xuất phát", start],
+] as const)("cập nhật vị trí ngay khi qua ranh giới %s", async (_, station) => {
+  const interior = station === start
+    ? { code: DRIVING_YARDS.B.code, exam: { start } }
+    : { code: DRIVING_GROUND.code };
+  const data = { interior, zoneId: "in:exam", presenceAt: 100, checkpointAt: 100 };
+  const socket = { data, to: () => ({ emit: vi.fn() }) } as unknown as GameSocket;
+  const writePresence = vi.fn().mockResolvedValue(undefined);
+  const publish = createPositionPublisher(socket, {
+    writePresence,
+    stateOf: vi.fn(),
+    setCell: () => false,
+    leaveZone: vi.fn(),
+    enterZone: vi.fn(),
+    isCurrent: () => true,
+    saveCheckpoint: vi.fn(),
+    trackedPoiCodes: () => [],
+    refreshMs: 20_000,
+    petRefreshMs: 1_000,
+  });
+  const outside = { x: station.x + station.r + 0.1, y: station.y };
+  const inside = { x: station.x + station.r - 0.1, y: station.y };
+  await publish(outside, inside, 200, 1);
+  expect(writePresence).toHaveBeenCalledTimes(1);
+  await publish(inside, station, 300, 1);
+  expect(writePresence).toHaveBeenCalledTimes(1);
+  await publish(station, outside, 400, 1);
+  expect(writePresence).toHaveBeenCalledTimes(2);
+});
 
 it("bắt việc rời vạch trước mẫu thi đầu tiên dù không có đơn Shipper", async () => {
   const start = 10_000;
@@ -127,6 +168,10 @@ it.each([
       vehicle,
       riding: false,
       spawn: DRIVING_YARDS[license].spawn,
+      start: {
+        ...drivingExam.courses[license].checkpoints[0],
+        r: drivingExam.courses[license].checkpointRadiusM,
+      },
       pickup: DRIVING_STATIONS[license].pickup,
       return: DRIVING_STATIONS[license].return,
     });

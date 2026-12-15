@@ -68,7 +68,8 @@ export function shipperArrivalView(
   return {
     ...point, poi,
     radius: parking ? cfg.handoffRadiusM : cfg.arrivalRadiusM,
-    holdSeconds: cfg.arrivalHoldSeconds,
+    // Vòng trên máy khách cần chờ cả mẫu đầu sau khi dừng và mẫu cuối đủ thời gian.
+    holdSeconds: (cfg.arrivalHoldSeconds * 1000 + 2 * cfg.arrivalSampleMs) / 1000,
     maxSpeed: cfg.arrivalMaxSpeed,
     requiresVehicle: !waypoint && handoffEnabled && (!!parking || shipperNeedsCurb(offer)),
   };

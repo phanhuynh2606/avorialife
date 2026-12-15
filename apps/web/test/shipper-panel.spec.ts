@@ -14,10 +14,22 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { ShipperPanel } from "../src/components/ShipperPanel";
-import { ShipperDeliveryCard, ShipperShiftSummary } from "../src/components/play/ShipperEconomy";
+import { deliveryXpLabel, ShipperDeliveryCard, ShipperShiftSummary } from "../src/components/play/ShipperEconomy";
 import { ShipperHud, ShipperOfferCard } from "../src/components/play/ShipperHud";
 
 const cfg = SHIPPER_CONFIG;
+
+it("tách phần XP đổi thành uy tín nhân vật khỏi XP thực nhận", () => {
+  const delivery = {
+    orderId: "order-1", rewardXu: 66, xpGained: 39, reputationGained: 5,
+    firstTrip: false, remainingGold: 10066, level: 50,
+  };
+  expect(deliveryXpLabel(delivery)).toBe("+39 XP");
+  expect(deliveryXpLabel({ ...delivery, xpConvertedToReputation: 9 }))
+    .toBe("+30 XP · 9 XP đổi thành 9 uy tín nhân vật");
+  expect(deliveryXpLabel({ ...delivery, xpConvertedToReputation: 39 }))
+    .toBe("39 XP đổi thành 39 uy tín nhân vật");
+});
 const board: ShipperBoard = {
   serverNow: "2026-12-08T00:00:00.000Z",
   shift: null,

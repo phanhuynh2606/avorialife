@@ -35,6 +35,7 @@ export interface InteriorSocketData {
     exam?: {
       id: string;
       vehicle: string;
+      start?: Point & { r: number };
       pickup?: Point & { r: number };
       return?: Point & { r: number };
     };
@@ -65,6 +66,7 @@ export interface InteriorDeps<S extends InteriorSocket> {
         spawn: Point;
         yaw: number;
         riding?: boolean;
+        start?: Point & { r: number };
         pickup?: Point & { r: number };
         return?: Point & { r: number };
       }
@@ -243,6 +245,7 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
           id: exam.attemptId,
           vehicle: exam.vehicle,
           pickup: exam.pickup,
+          start: exam.start,
           return: exam.return,
         },
       }),

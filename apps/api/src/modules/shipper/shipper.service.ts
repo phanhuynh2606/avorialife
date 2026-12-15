@@ -95,7 +95,7 @@ import { shipperDeliveryRating } from "./shipper-rating";
 import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperArrivalView, shipperDeliveryParking, shipperNeedsCurb, shipperPassengerDropoff } from "./shipper-handoff";
 import {
   assertShipperVehicle, ownedShipperVehicles, requiredShipperClass, requireShipperClassLevel,
-  shipperClassMessage, shipperOfferAllowed, shipperProfileBlocked, updateShipperProfile,
+  shipperVehicleBlocked, shipperOfferAllowed, shipperProfileBlocked, updateShipperProfile,
 } from "./shipper-profile";
 import { assertStopped, getCityVisit, shiftView } from "./shipper-shift";
 import { assertGardenGoods, endShipperOrder, expireShipperOrder, pickUpMerchantGoods } from "./shipper-cargo";
@@ -151,7 +151,7 @@ export class ShipperService {
       }
       const rank = shipperClassForVehicle(vehicles[selected]);
       const profile = await tx.shipperProfile.findUnique({ where: { playerId } });
-      const blocked = shipperProfileBlocked(profile, rank);
+      const blocked = shipperProfileBlocked(profile, rank, player.drivingLicenses);
       if (blocked) throw new BadRequestException(blocked);
       const apprentice = (profile?.missionStep ?? SHIPPER_MISSION.M1) < SHIPPER_MISSION.M5;
       if (apprentice ? rank !== SHIPPER_CLASS.BIKE : profile?.vehicleClass !== rank)
@@ -228,7 +228,7 @@ export class ShipperService {
       // Chưa đăng ký/chưa nhận đồ nghề/tạm nghỉ/xe cao hơn hạng hồ sơ thì không phát đơn
       const canWork =
         unlocked && player.level >= shipperUnlockLevel(cfg, requiredClass) &&
-        !shipperProfileBlocked(profile, requiredClass) && (!apprentice || missionAvailable);
+        !shipperProfileBlocked(profile, requiredClass, player.drivingLicenses) && (!apprentice || missionAvailable);
       let offers: ShipperOffer[] = [];
       if (canWork && !active) {
         const cached = !expired && profile?.boardExpiresAt && profile.boardExpiresAt > now
@@ -467,7 +467,7 @@ export class ShipperService {
               throw new BadRequestException("Chuyến của Ông Năm cần Hạng Máy và bằng A1");
             if (!offer.mission && !parcel && !shipperOfferAllowed(offer, cfg, required))
               throw new ConflictException("Đơn không phù hợp với xe đang chọn. Hãy tải lại bảng đơn.");
-            const blocked = shipperProfileBlocked(profile, required);
+            const blocked = shipperProfileBlocked(profile, required, player.drivingLicenses);
             if (blocked) throw new BadRequestException(blocked);
             const { data: energyCfg } = await this.config.get("energy");
             if ((await getEffectiveEnergy(tx, player, energyCfg, now)).newEnergy < cfg.energyPerOrder)
@@ -582,8 +582,8 @@ export class ShipperService {
             throw new BadRequestException("Chuyến của Ông Năm cần Hạng Máy và bằng A1");
           if (offer.mission && offer.mission < SHIPPER_MISSION.M5 && required !== SHIPPER_CLASS.BIKE)
             throw new BadRequestException("Đơn nhập môn này phải chạy bằng xe đạp");
-          if (!shipperClassAtLeast(profile.vehicleClass as ShipperClass, required))
-            throw new BadRequestException(shipperClassMessage(required));
+          const blocked = shipperVehicleBlocked(profile.vehicleClass, required, player.drivingLicenses);
+          if (blocked) throw new BadRequestException(blocked);
           const incident = order.status === RETURNING || +now < +order.deadlineAt
             ? await syncShipperIncident(tx, this.config, order, offer, now, cfg, player.level, required, vehicles[player.activeVehicle ?? ""])
             : null;
@@ -707,7 +707,7 @@ export class ShipperService {
           const payout = { fareXu, goodsXu, tipXu: rating.tipXu, bonusXu, platformFeeXu };
           const wallet = await settleShipperDeliveryLedger(tx, playerId, orderId, payout);
           const { data: energyCfg } = await this.config.get("energy");
-          const { player: leveled, xp: xpGained } = await grantXp(
+          const { player: leveled, xp: xpGained, reputationGained: xpConvertedToReputation } = await grantXp(
             tx,
             playerId,
             offer.xp + bonus.xp + missionBonus.xp,
@@ -741,6 +741,7 @@ export class ShipperService {
             fareXu, bonusXu, platformFeeXu,
             rewardXu: goodsXu + fareXu + bonusXu + rating.tipXu - platformFeeXu,
             xpGained,
+            ...(xpConvertedToReputation > 0 && { xpConvertedToReputation }),
             ...(dailyXpMilestone && { dailyXpMilestone }),
             reputationGained,
             firstTrip,

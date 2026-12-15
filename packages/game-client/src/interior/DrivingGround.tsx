@@ -42,6 +42,7 @@ import { NpcModel } from "../npcs";
 import { useDispose } from "../hooks/use-dispose";
 import { DrivingEnclosure } from "./DrivingEnclosure";
 import { DrivingLobbyWalls } from "./DrivingLobbyWalls";
+import { BLOCK } from "./shell";
 import { accentTrees } from "./driving-enclosure-plan";
 
 interface DrivingGroundProps {
@@ -133,7 +134,7 @@ export function DrivingGround({
           <DrivingGroundBatch parts={detail.structure} />
           <DrivingGroundBatch parts={detail.paint} paint />
           {lobby && !cutaway && (
-            <mesh position={[162, 4.37, 124.5]}>
+            <mesh position={[162, 4.37, 124.5]} userData={BLOCK}>
               <boxGeometry args={[34.65, 0.22, 15.6]} />
               <meshStandardMaterial color="#d9c6a7" />
             </mesh>
@@ -349,7 +350,8 @@ function buildPerimeter(yard?: "A1" | "B", formerB = false) {
     title: string,
     width = 4.8,
     height = 2.25,
-  ) => signs.push({ at: [x, height, z], yaw: 0, width, title, label: "" });
+    yaw = 0,
+  ) => signs.push({ at: [x, height, z], yaw, width, title, label: "" });
 
   if (!yard) {
     const building = DRIVING_LOBBY_BUILDING;
@@ -421,18 +423,20 @@ function buildPerimeter(yard?: "A1" | "B", formerB = false) {
     // Biển cao 0,66 m: rộng ~2,35 m giữ đúng tỉ lệ ô chữ, không kéo giãn chữ.
     sign(162, 132.08, "NHÀ ĐIỀU HÀNH", 2.8, 3.55);
     sign(162, 117.38, "LỐI RA SÂN", 2.35, 3.35);
-    sign(157.7, 115.4, "KHU CHỜ", 2, 2.45);
-    sign(DRIVING_CHECK_IN.x - 2.5, 127.65, "QUẦY CHECK-IN", 2.35, 2.2);
+    sign(158.6, 117.4, "KHU CHỜ", 2, 2.45);
+    sign(157.7, 113.2, "KHU CHỜ", 2, 2.25, Math.PI);
+    sign(157.5, 126.05, "QUẦY CHECK-IN", 2.2, 2.2);
     const desk = DRIVING_COUNTER;
-    part(desk.x, 0.56, desk.y, 4.4, 1.12, 0.83, "#a18551");
-    part(desk.x, 1.155, desk.y, desk.w, 0.09, desk.h, "#59665c");
-    part(155.4, 1.4, 127.53, 0.63, 0.4, 0.08, "#344a4b");
+    const top = 0.96;
+    part(desk.x, (top - 0.09) / 2, desk.y, 4.4, top - 0.09, 0.83, "#a18551");
+    part(desk.x, top - 0.045, desk.y, desk.w, 0.09, desk.h, "#59665c");
+    part(155.4, top + 0.2, 127.53, 0.63, 0.4, 0.08, "#344a4b");
     // Đồ trên quầy: chồng hồ sơ, khay giấy, bảng số thứ tự.
-    part(157.3, 1.23, 127.75, 0.32, 0.06, 0.24, "#f1ead8");
-    part(157.3, 1.27, 127.75, 0.3, 0.03, 0.22, "#d9c9a3");
-    part(158.1, 1.22, 127.8, 0.42, 0.04, 0.3, "#3c5a63");
-    part(154.7, 1.33, 127.62, 0.5, 0.28, 0.06, "#1f2b2c");
-    part(154.7, 1.34, 127.66, 0.4, 0.14, 0.02, "#e0553c");
+    part(157.3, top + 0.03, 127.75, 0.32, 0.06, 0.24, "#f1ead8");
+    part(157.3, top + 0.075, 127.75, 0.3, 0.03, 0.22, "#d9c9a3");
+    part(158.1, top + 0.02, 127.8, 0.42, 0.04, 0.3, "#3c5a63");
+    part(154.7, top + 0.14, 127.62, 0.5, 0.28, 0.06, "#1f2b2c");
+    part(154.7, top + 0.15, 127.66, 0.4, 0.14, 0.02, "#e0553c");
   }
   for (const tier of ["A1", "B"] as const) {
     const { gate } = DRIVING_PRECINCTS[tier];

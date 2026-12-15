@@ -36,6 +36,12 @@ function faultRows(faults: ShipperDrivingFaults): [string, string][] {
   return rows.length ? rows : [["Lỗi lái xe", NO_FAULT]];
 }
 
+export function deliveryXpLabel({ xpGained, xpConvertedToReputation = 0 }: ShipperDelivery) {
+  if (!xpConvertedToReputation) return `+${xpGained} XP`;
+  const kept = xpGained - xpConvertedToReputation;
+  return `${kept > 0 ? `+${kept} XP · ` : ""}${xpConvertedToReputation} XP đổi thành ${xpConvertedToReputation} uy tín nhân vật`;
+}
+
 export function ShipperDeliveryCard({ delivery, embedded, onClose }: {
   delivery: ShipperDelivery;
   embedded?: boolean;
@@ -70,7 +76,7 @@ export function ShipperDeliveryCard({ delivery, embedded, onClose }: {
           {!!fee && <div className={receipt.minus}><dt>Phí Crab</dt><dd>−{xu(fee)} Xu</dd></div>}
           <div className={receipt.total}><dt>Tổng nhận</dt><dd>{xu(delivery.rewardXu)} Xu</dd></div>
         </dl>
-        <span className={receipt.xp}>+{delivery.xpGained} XP</span>
+        <span className={receipt.xp}>{deliveryXpLabel(delivery)}</span>
       </div>
     </GamePanel>
   );

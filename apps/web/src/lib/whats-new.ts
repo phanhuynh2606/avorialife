@@ -4,6 +4,11 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.15",
     date: "15/12/2026",
     items: [
+      "Vòng dừng xe Crab chờ đủ mẫu vị trí trước khi xác nhận lấy hoặc giao hàng.",
+      "Biên nhận Crab ghi rõ phần XP đổi thành uy tín nhân vật khi đạt cấp tối đa.",
+      "Thư hướng dẫn của Bà Tư không còn che nút đăng ký và đề thi bằng lái.",
+      "Crab kiểm tra bằng lái theo xe đang dùng, kể cả khi bạn đổi xe giữa đơn.",
+      "Sảnh sát hạch có biển chỉ dẫn dễ đọc hơn, quầy thấp hơn và camera không còn bị trần che khi xoay góc nhìn.",
       "Sửa lỗi mắc kẹt ở sân sát hạch cũ khi kết thúc hoặc bỏ lượt thi.",
       "Sửa lỗi nhân vật và thú cưng bị chìm chân ở sân showroom và trước một số cửa hàng.",
       "Rút ngắn thời gian chờ khi trở lại phố trên thiết bị WebGL2 hỗ trợ biên dịch song song.",

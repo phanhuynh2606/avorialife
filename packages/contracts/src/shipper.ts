@@ -377,6 +377,7 @@ export const ShipperDeliverySchema = z.object({
   orderId: z.string().uuid(),
   rewardXu: z.number().int(),
   xpGained: z.number().int(),
+  xpConvertedToReputation: z.number().int().nonnegative().optional(),
   dailyXpMilestone: shipperDailyXpMilestoneSchema.optional(),
   reputationGained: z.number().int(),
   firstTrip: z.boolean(),

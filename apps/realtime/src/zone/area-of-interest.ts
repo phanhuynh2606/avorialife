@@ -7,12 +7,21 @@ import {
 import type { GameSocket, SocketData } from "../socket-auth";
 import type { Position } from "@avoria/domain";
 import {
+  atDrivingStation,
+  DRIVING_CHECK_IN,
+  DRIVING_GROUND,
+  DRIVING_STATIONS,
   isNearPoi,
   WORLD_CONFIG,
   ZONES,
   zoneAt,
   type ZoneId,
 } from "@avoria/game-config";
+
+const lobbyStations = [
+  DRIVING_CHECK_IN,
+  ...Object.values(DRIVING_STATIONS).map(({ theory }) => theory),
+];
 
 export const cellOf = (p: Position) => [
   Math.floor(p.x / WORLD_CONFIG.aoiCellSize),
@@ -118,7 +127,13 @@ export function createPositionPublisher(
             socket.emit(RealtimeEvents.PLAYER_SPAWN, stateOf(s.data));
       }
     }
+    // API đọc vị trí trong Redis khi đăng ký, nộp bài và xuất phát.
+    const start = d.interior?.exam?.start;
+    const crossedStation = (station: typeof DRIVING_CHECK_IN) =>
+      atDrivingStation(prevPos, station) !== atDrivingStation(target, station);
     if (
+      (inside === DRIVING_GROUND.code && lobbyStations.some(crossedStation)) ||
+      (start && crossedStation(start)) ||
       now - d.presenceAt >
         (d.walkingPet && !inside ? deps.petRefreshMs : deps.refreshMs) ||
       (!inside &&

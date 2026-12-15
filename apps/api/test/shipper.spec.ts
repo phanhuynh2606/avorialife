@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import type { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { ShipperService } from "../src/modules/shipper/shipper.service";
+import { assertStopped } from "../src/modules/shipper/shipper-shift";
 import { syncShipperIncident } from "../src/modules/shipper/shipper-incident";
 import { assertShipperHandoffPosition, shipperArrivalView } from "../src/modules/shipper/shipper-handoff";
 
@@ -185,6 +186,18 @@ beforeEach(() => {
 });
 
 describe("ShipperService", () => {
+  it("hồ sơ Ô tô có bằng B vẫn cần A1 khi chạy xe máy", async () => {
+    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "motorbike", drivingLicenses: ["B"] });
+    tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, vehicleClass: "CAR" });
+    await expect(service.command("p1", "accept", orderId, "no-a1", acceptedAt)).rejects.toThrow(/A1/);
+    expect(tx.shipperOrder.create).not.toHaveBeenCalled();
+    expect((await service.getBoard("p1", acceptedAt)).offers).toEqual([]);
+    tx.shipperOrder.findFirst.mockResolvedValue(active);
+    await expect(service.command("p1", "arrive", orderId, "changed", stoppedAt)).rejects.toThrow(/A1/);
+    expect(applyLedger).not.toHaveBeenCalled();
+  });
+
   const makeIncident = (input: Record<string, unknown>) => ShipperIncidentStateSchema.parse({
     lineIndex: 0, compensationPct: 0.5, noShowWaitSeconds: 20, ...input,
   });
@@ -402,6 +415,54 @@ describe("ShipperService", () => {
     expect(tx.shipperOrder.update).toHaveBeenLastCalledWith({
       where: { id: orderId }, data: { status: "CARRYING", pickedUpAt: stoppedAt },
     });
+  });
+
+  it("vòng lấy/giao chờ đủ mẫu kể cả khi xe dừng ngay sau một nhịp realtime", async () => {
+    const cfg = DEFAULT_GAMEPLAY_CONFIG.shipper;
+    const parsed = ShipperOfferSchema.parse(offer);
+    for (const pickedUp of [false, true]) {
+      const status = pickedUp ? SHIPPER_STATUS.CARRYING : SHIPPER_STATUS.ACTIVE;
+      const ring = shipperArrivalView(
+        parsed,
+        status,
+        pickedUp,
+        false,
+        null,
+        cfg,
+      )!;
+      const start = acceptedAt.getTime();
+      const check = (seconds: number) => {
+        const now = start + seconds * 1000;
+        const samples = [];
+        for (
+          let at = start + cfg.arrivalSampleMs - 1;
+          at <= now;
+          at += cfg.arrivalSampleMs - 1
+        )
+          samples.unshift(
+            JSON.stringify({
+              x: ring.x,
+              y: ring.y,
+              cityVisit: "visit-1",
+              at,
+              meters: 0,
+            }),
+          );
+        paths.set(shipperPathKey(orderId), samples);
+        return assertStopped(
+          redis as unknown as RedisTokenService,
+          "p1",
+          orderId,
+          ring.poi,
+          acceptedAt,
+          new Date(now),
+          cfg,
+        );
+      };
+      standAt(ring.poi);
+      await expect(check(cfg.arrivalHoldSeconds)).rejects.toThrow(/dừng xe/);
+      await expect(check(ring.holdSeconds)).resolves.toBeUndefined();
+    }
   });
 
   it("vòng trả khách và xác nhận tới nơi dùng cùng tọa độ và bán kính đỗ", async () => {
@@ -753,6 +814,7 @@ describe("ShipperService", () => {
       id: "p1",
       level: 18,
       activeVehicle: "motorbike",
+      drivingLicenses: ["A1"],
     });
     await expect(
       service.command("p1", "accept", orderId, "passenger2", acceptedAt),
@@ -1041,7 +1103,7 @@ describe("ShipperService", () => {
     const start = new Date("2026-12-07T06:29:58Z");
     const done = new Date("2026-12-07T06:30:03Z");
     const garden = { ...offer, rewardXu: 182, goodsXu: 37 };
-    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "motorbike" });
+    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "motorbike", drivingLicenses: ["A1"] });
     tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
     tx.shipperProfile.findUnique.mockResolvedValue({
       ...profile, firstTripCompleted: true, vehicleClass: SHIPPER_CLASS.MOTO,

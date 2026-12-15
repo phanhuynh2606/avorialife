@@ -193,10 +193,19 @@ export function updateShipperProfile(
   );
 }
 
-export const shipperClassMessage = (required: ShipperClass) =>
-  required === SHIPPER_CLASS.CAR
-    ? "Xe này cần hồ sơ Hạng Ô tô (bằng B)"
-    : "Xe này cần hồ sơ Hạng Máy (bằng A1)";
+export function shipperVehicleBlocked(
+  vehicleClass: string,
+  required: ShipperClass,
+  licenses: readonly string[],
+) {
+  if (!shipperClassAtLeast(vehicleClass as ShipperClass, required))
+    return required === SHIPPER_CLASS.CAR
+      ? "Xe này cần hồ sơ Hạng Ô tô (bằng B)"
+      : "Xe này cần hồ sơ Hạng Máy (bằng A1)";
+  if (required === SHIPPER_CLASS.BIKE) return null;
+  const license = SHIPPER_CLASS_LICENSE[required];
+  return licenses.includes(license) ? null : `Cần bằng ${license} để chạy đơn bằng xe này`;
+}
 
 export function assertShipperVehicle(
   offer: ShipperOffer,
@@ -249,13 +258,12 @@ export function shipperProfileBlocked(
     vehicleClass: string;
   } | null,
   required: ShipperClass,
+  licenses: readonly string[],
 ): string | null {
   if (!profile?.registeredAt)
     return "Bạn chưa đăng ký nghề Shipper ở Văn phòng Phường";
   if (!profile.gearIssuedAt)
     return "Ghé tiệm xe Chú Bảy nhận đồ nghề trước khi chạy đơn";
   if (profile.pausedAt) return "Bạn đang tạm nghỉ nghề Shipper";
-  if (!shipperClassAtLeast(profile.vehicleClass as ShipperClass, required))
-    return shipperClassMessage(required);
-  return null;
+  return shipperVehicleBlocked(profile.vehicleClass, required, licenses);
 }
