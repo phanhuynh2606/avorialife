@@ -1,18 +1,8 @@
---- a/apps/web/next.config.ts
-+++ b/apps/web/next.config.ts
-@@ -2,6 +2,7 @@
-
- const nextConfig: NextConfig = {
-   output: "export",
-+  distDir: "dist/scene-stall-atlas",
-   images: { unoptimized: true },
-   reactStrictMode: true,
-   transpilePackages: ["@avoria/contracts", "@avoria/game-client"],
 --- a/apps/web/src/app/lab/city/page.tsx
 +++ b/apps/web/src/app/lab/city/page.tsx
 @@ -6,8 +6,11 @@
 
- import { createGameBridge } from "@avoria/game-client/bridge";
+ import { COLOR_PRESETS, createGameBridge, type ColorPreset } from "@avoria/game-client/bridge";
  import { floorArrival,
    DRIVING_GROUND,
 +  floorFlights,
@@ -177,8 +167,8 @@
        const s = 1 + 0.06 * Math.sin(t * 3);
 --- a/packages/game-client/src/player.tsx
 +++ b/packages/game-client/src/player.tsx
-@@ -405,6 +405,40 @@
-     : terrainOk;
+@@ -465,6 +465,40 @@
+     : ok;
    const okRef = useRef(ok);
    okRef.current = ok;
 +  useEffect(() => {

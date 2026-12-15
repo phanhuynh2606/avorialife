@@ -1,9 +1,23 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.15",
+    date: "15/12/2026",
+    items: [
+      "Sửa lỗi mắc kẹt ở sân sát hạch cũ khi kết thúc hoặc bỏ lượt thi.",
+      "Sửa lỗi nhân vật và thú cưng bị chìm chân ở sân showroom và trước một số cửa hàng.",
+      "Rút ngắn thời gian chờ khi trở lại phố trên thiết bị WebGL2 hỗ trợ biên dịch song song.",
+      "Giảm khựng hình khi nhân vật xuất hiện lần đầu lúc vào game.",
+    ],
+  },
+  {
     version: "2026.12.14",
     date: "14/12/2026",
     items: [
+      "Giảm nhấp nháy ở tay vịn và khung cửa trên cả ba tầng Cung Giải Trí, kể cả khi máy đã lưu cảnh cũ.",
+      "Rút ngắn thời gian chờ khi ra phố từ vườn, showroom và các khu trong nhà trên thiết bị dùng WebGPU.",
+      "Giảm khựng hình khi bước từ cửa hàng ra phố trên thiết bị dùng WebGL2.",
+      "Sửa lỗi cảnh sân sát hạch cũ còn hiện và nhân vật bị đưa ra phố khi đổi sân nhiều lần.",
       "Trên điện thoại, kéo cần lái khi giữ Phanh không còn làm xe tăng ga. Xoay vô lăng quá nửa vòng cũng không còn làm xe rẽ ngược.",
       "Xe gầm thấp có tư thế ngồi lái riêng. Màu sơn SUV cỡ lớn và siêu xe cam rõ hơn khi vào phố.",
       "Khi xuống xe, nhân vật tránh ghế đá và vật cản trên lối ra, tự đổi bên nếu còn chỗ.",

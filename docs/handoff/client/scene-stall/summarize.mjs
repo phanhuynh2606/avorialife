@@ -54,8 +54,9 @@ for (const folder of folders) {
     )?.at;
     const shaderStage = geometry?.findLast(
       (entry) =>
-        entry.name === "avoria-webgl-prepare" &&
-        entry.startTime >= data.started,
+        ["avoria-webgl-prepare", "avoria-city-prepare"].includes(entry.name) &&
+        entry.startTime >= data.started &&
+        entry.startTime <= data.ended,
     );
     const compileIds = new Set(
       data.compiles
@@ -102,6 +103,9 @@ for (const folder of folders) {
       benchmarkCpuLoad,
       cpuLoad,
       total,
+      dispatchMs: data.input && data.input.pressed - data.ended,
+      keyStepMs: data.input && data.input.moved - data.input.pressed,
+      firstStepMs: data.input && data.input.moved - data.started,
       gpuFinishMs:
         gpuStarted === undefined || gpuEnded === undefined
           ? undefined
@@ -141,9 +145,13 @@ for (const folder of folders) {
         heapAfterGc,
       })),
       geometry: geometry?.filter((entry) => entry.startTime >= data.started),
-      webGlPreparation: shaderStage && {
+      [shaderStage?.name === "avoria-city-prepare"
+        ? "webGpuPreparation"
+        : "webGlPreparation"]: shaderStage && {
         durationMs: shaderStage.duration,
         ...shaderStage.detail,
+        pipelinePendingMs:
+          data.pipelineWaits && pendingTime(data.pipelineWaits, shaderStage),
         lightTraversals: sumCompile("lightTraversals"),
         lightTraversalMs: sumCompile("lightTraversalMs"),
         submitMs: sumCompile("submitMs"),
@@ -153,6 +161,20 @@ for (const folder of folders) {
   }
 }
 await writeFile(output, JSON.stringify(rows, null, 2) + "\n");
+
+// Multiple passes can wait concurrently. Count each interval once inside the stage.
+function pendingTime(waits, stage) {
+  const end = stage.startTime + stage.duration;
+  let cursor = stage.startTime;
+  let total = 0;
+  for (const wait of waits.sort((a, b) => a.start - b.start)) {
+    const until = Math.min(wait.end, end);
+    total += Math.max(0, until - Math.max(cursor, wait.start));
+    cursor = Math.max(cursor, until);
+  }
+  return total;
+}
+
 console.table(
   rows.map(
     ({

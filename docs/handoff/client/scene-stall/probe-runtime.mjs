@@ -1,4 +1,8 @@
-export function installProbe(compileDelayMs, detailedShaders = true) {
+export function installProbe(
+  compileDelayMs,
+  detailedShaders = true,
+  tracePipeline = false,
+) {
   const bench = (globalThis.sceneBench = {
     events: [],
     tasks: [],
@@ -175,6 +179,21 @@ export function installProbe(compileDelayMs, detailedShaders = true) {
         fallback: adapter.isFallbackAdapter,
       };
     if (!detailedShaders) return;
+    const device = gl.backend.device;
+    if (tracePipeline && device) {
+      bench.pipelineWaits = [];
+      for (const method of ["createRenderPipelineAsync", "popErrorScope"]) {
+        const original = device[method];
+        device[method] = function (...args) {
+          const start = performance.now();
+          const pending = original.apply(this, args);
+          const record = () =>
+            bench.pipelineWaits.push({ method, start, end: performance.now() });
+          pending.then(record, record);
+          return pending;
+        };
+      }
+    }
     const compile = gl.compileAsync;
     let nextCompile = 0;
     gl.compileAsync = async function (...args) {

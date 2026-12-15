@@ -19,6 +19,7 @@ import {
 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { useDispose } from "./hooks/use-dispose";
+import { usePrecompiled } from "./hooks/use-precompiled";
 import { PetAccessoryMesh } from "./PetAccessoryMesh";
 
 export type AnimalSpecies = keyof typeof FARM_ANIMAL_MODELS;
@@ -107,6 +108,8 @@ export function FarmAnimal({
     const { scale, offset } = fitAnimal(scene, species);
     return [clone(scene), scale, offset] as const;
   }, [scene, species]);
+  // Shiba loads independently in the clinic, like AnimatedPet. Keep herd swaps synchronous.
+  const ready = usePrecompiled(species === "DOG" ? model : null);
   const mixer = useMemo(
     () => (animations.length ? new AnimationMixer(model) : null),
     [animations, model],
@@ -235,6 +238,7 @@ export function FarmAnimal({
   return (
     <group
       ref={root}
+      visible={ready}
       position={at}
       rotation-y={turn}
       dispose={null}

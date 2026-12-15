@@ -2,6 +2,7 @@
 
 Mở ngày mới nhất và đọc từ cuối tệp. Mỗi mục ghi lại một lần bàn giao theo giờ Việt Nam.
 
+- [15/12/2026](docs/reports/2026-12-15.md)
 - [14/12/2026](docs/reports/2026-12-14.md)
 
 [Quy trình trước khi commit và push](docs/README.md#bàn-giao-giữa-hai-máy) · [Hồ sơ theo tính năng](docs/handoff/README.md)

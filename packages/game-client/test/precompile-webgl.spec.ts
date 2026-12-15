@@ -15,8 +15,10 @@ import {
   type Object3D,
 } from "three/webgpu";
 import {
+  hasPendingSceneCompiles,
   precompile,
   precompileSceneMeshes,
+  waitForSceneCompiles,
 } from "../src/hooks/use-precompiled";
 
 afterEach(() => {
@@ -141,6 +143,93 @@ it("prepares every selected mesh, including duplicate shader families, in one sc
   expect(hidden.visible).toBe(false);
   expect(hidden.material).toBe(hiddenMaterial);
   expect(far.material).toBe(farMaterial);
+});
+
+it.each([
+  { backend: { isWebGPUBackend: true }, expected: 8 },
+  { backend: { isWebGLBackend: true, parallel: {} }, expected: 4 },
+  { backend: { isWebGLBackend: true, parallel: null }, expected: 1 },
+])(
+  "warms each city object once across $expected passes and restores materials before yielding",
+  async ({ backend, expected }) => {
+    const scene = new Scene();
+    const camera = new PerspectiveCamera();
+    const meshes = Array.from({ length: 9 }, () => new Mesh(new BoxGeometry()));
+    const hidden = new Mesh(new BoxGeometry());
+    hidden.visible = false;
+    scene.add(hidden, ...meshes);
+    const materials = [...meshes, hidden].map((mesh) => mesh.material);
+    const passes: Object3D[][] = [];
+    const release: (() => void)[] = [];
+    const progress = vi.fn();
+    const pending = precompileSceneMeshes(
+      {
+        backend,
+        compileAsync: (object, _camera, _scene, report) => {
+          passes.push(compiledMeshes(object));
+          return new Promise<void>((resolve) => {
+            release.push(() => {
+              report?.({ loaded: 1, total: 1 });
+              resolve();
+            });
+          });
+        },
+      },
+      scene,
+      camera,
+      () => true,
+      progress,
+      { cityRadius: 100 },
+    );
+    expect(passes).toHaveLength(expected);
+    expect(passes.flat()).toHaveLength(meshes.length);
+    expect(new Set(passes.flat())).toEqual(new Set(meshes));
+    [...meshes, hidden].forEach((mesh, index) =>
+      expect(mesh.material).toBe(materials[index]),
+    );
+    expect(hidden.visible).toBe(false);
+    for (const finish of release.reverse()) finish();
+    await pending;
+    expect(progress).toHaveBeenNthCalledWith(1, 1 / passes.length);
+    expect(progress).toHaveBeenLastCalledWith(1);
+  },
+);
+
+it("keeps the target alive until the last WebGPU pass settles after leaving the city", async () => {
+  const scene = new Scene();
+  scene.add(new Mesh(new BoxGeometry()), new Mesh(new BoxGeometry()));
+  let finish!: () => void;
+  const last = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const gl = {
+    backend: { isWebGPUBackend: true },
+    compileAsync: vi
+      .fn()
+      .mockRejectedValueOnce(new Error("failed pass"))
+      .mockReturnValue(last),
+  };
+  let active = true;
+  const progress = vi.fn();
+  const pending = precompileSceneMeshes(
+    gl,
+    scene,
+    new PerspectiveCamera(),
+    () => active,
+    progress,
+    { cityRadius: 100 },
+  );
+  active = false;
+  const dispose = vi.fn();
+  const cleanup = waitForSceneCompiles(gl).then(dispose);
+  await Promise.resolve();
+  expect(hasPendingSceneCompiles(gl)).toBe(true);
+  expect(dispose).not.toHaveBeenCalled();
+  finish();
+  await Promise.all([pending, cleanup]);
+  expect(hasPendingSceneCompiles(gl)).toBe(false);
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(progress).not.toHaveBeenCalled();
 });
 
 it("prepares visible sprites, lines and points alongside meshes", async () => {

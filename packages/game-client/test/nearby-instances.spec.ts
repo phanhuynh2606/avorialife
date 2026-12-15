@@ -37,6 +37,26 @@ it("hides a canopy around the camera or on the sightline and restores it when th
   material.dispose();
 });
 
+it("refreshes the shadow bounds when a distant trunk returns in a cached slot", () => {
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
+  const update = createTreeBatchUpdate(mesh, [0, 240].map((x) => ({
+    position: [x, 0, 0] as [number, number, number], rotationY: 0, scale: 1,
+  })), false, 250);
+  const far = new THREE.Vector3(240, 0, 0);
+  const bounds = vi.spyOn(mesh, "computeBoundingSphere");
+  update(0, 0);
+  expect(mesh.boundingSphere?.containsPoint(far)).toBe(true);
+  update(-20, 0);
+  expect(mesh.boundingSphere?.containsPoint(far)).toBe(false);
+  update(-21, 0);
+  expect(bounds).toHaveBeenCalledTimes(2);
+  update(0, 0);
+  expect(mesh.boundingSphere?.containsPoint(far)).toBe(true);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+  mesh.dispose();
+});
+
 it("retains leaf buffers inside the LOD band and restores trees after leaving it", () => {
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
   const update = createTreeBatchUpdate(mesh, [0, 240].map((x) => ({

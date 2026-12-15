@@ -7,6 +7,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { dot, mix, texture, uniform, vec3 } from "three/tsl";
 import { CHARACTERS_CONFIG, FOOTSTEP_PHASES, PLAYER_HEIGHT, WORLD_CONFIG, presetModelUrl, type VehicleCode } from "@avoria/game-config";
 import { useClipPlayback } from "../hooks/use-clip-playback";
+import { shoeCandidates, soleHeight } from "./sole-height";
 import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
 import { BENCH_CLIP, FOOT_CLIP, SIT_CLIP, isMountClip } from "./constants";
@@ -368,19 +369,14 @@ function prepareGroundSetup(clip: THREE.AnimationClip, model: THREE.Object3D, fp
     const toe = mesh.skeleton.bones.find((bone) => bone.name.endsWith(`${side}ToeBase`));
     const track = ankle && clip.tracks.find((item) => item.name === `${ankle.name}.quaternion`);
     if (!ankle?.parent || !toe || (requireTrack && !track)) return [];
-    const joints = new Set([mesh.skeleton.bones.indexOf(ankle), mesh.skeleton.bones.indexOf(toe)]);
+    const indices = shoeCandidates(mesh.geometry, mesh.skeleton.bones.indexOf(ankle), mesh.skeleton.bones.indexOf(toe));
     const forward = toe.getWorldPosition(new THREE.Vector3()).sub(ankle.getWorldPosition(point));
     forward.y = 0;
     forward.normalize();
     const across = new THREE.Vector3().crossVectors(up, forward);
     const sole: { index: number; y: number; along: number; across: number }[] = [];
     let bottom = Infinity;
-    for (let index = 0; index < position.count; index++) {
-      let weight = 0;
-      for (let joint = 0; joint < 4; joint++) {
-        if (joints.has(skinIndex.getComponent(index, joint))) weight += skinWeight.getComponent(index, joint);
-      }
-      if (weight <= 0.9) continue;
+    for (const index of indices) {
       vertex(index, point);
       bottom = Math.min(bottom, point.y);
       sole.push({ index, y: point.y, along: point.dot(forward), across: point.dot(across) });
@@ -393,7 +389,7 @@ function prepareGroundSetup(clip: THREE.AnimationClip, model: THREE.Object3D, fp
     points.sort((a, b) => a.across - b.across);
     // Chỉ giữ vùng đế + mũi giày (~8 cm dưới đáy) để kiểm tra chạm đất nhanh hơn gấp nhiều lần.
     const shoeBottom = sole.filter(({ y }) => y <= bottom + 0.08);
-    return [{ ankle, toe, parent: ankle.parent, track, points: shoeBottom, heel, tip, left: points.slice(0, count), right: points.slice(-count) }];
+    return [{ ankle, toe, parent: ankle.parent, track, points: shoeBottom, height: soleHeight(mesh, shoeBottom), heel, tip, left: points.slice(0, count), right: points.slice(-count) }];
   });
   if (!soles.length) return null;
 
@@ -409,12 +405,8 @@ function prepareGroundSetup(clip: THREE.AnimationClip, model: THREE.Object3D, fp
     mixer.setTime(index === steps ? loop ? 0 : clip.duration : times[index]!);
     pose.updateMatrixWorld(true);
   };
-  const height = (sole: { points: { index: number }[] }) => {
-    let y = Infinity;
-    for (const { index } of sole.points) y = Math.min(y, vertex(index, point).y);
-    return y;
-  };
-  return { pose, hipsTrack, hips, hipsParent: hips.parent, soles, times, mixer, setPose, height, point, up };
+  const height = (sole: { height: () => number }) => sole.height();
+  return { pose, hipsTrack, hips, hipsParent: hips.parent, soles, times, mixer, setPose, height, vertex, point, up };
 }
 
 /** Cân lại Hips.y theo chân thấp nhất mỗi khung hình để đứng/đi không lún hoặc lơ lửng đế giày. */
@@ -454,8 +446,7 @@ export function plantMovingShoes(clip: THREE.AnimationClip, model: THREE.Object3
   const setup: GroundSetup = prepareGroundSetup(clip, model, 120, true, clip.name !== FOOT_CLIP.SLOW);
   if (!setup) return;
   const { pose, hipsTrack, hips, hipsParent, soles, times, mixer, setPose, height, point, up } = setup;
-  const vertex = (index: number, target: THREE.Vector3) =>
-    (pose.getObjectByProperty("isSkinnedMesh", true) as THREE.SkinnedMesh).getVertexPosition(index, target).applyMatrix4(pose.matrixWorld);
+  const { vertex } = setup;
   const runOut: number[][] = soles.map(() => []);
   const heights = Array.from(times, (_, i) => {
     setPose(i);
@@ -539,9 +530,10 @@ export function plantMovingShoes(clip: THREE.AnimationClip, model: THREE.Object3
     });
     pose.updateMatrixWorld(true);
     const support = contact.indexOf(Math.max(...contact));
-    let shift = height(soles[support]!) * contact[support]!;
+    const corrected = soles.map(height);
+    let shift = corrected[support]! * contact[support]!;
     // Chặn trường hợp chân còn lại hoặc pha chuyển tiếp vẫn lún âm dưới mặt đất.
-    const minAfter = Math.min(...soles.map(height)) - shift;
+    const minAfter = Math.min(...corrected) - shift;
     if (minAfter < 0) shift += minAfter;
     hips.getWorldPosition(hipPosition).y -= shift;
     hipsParent.worldToLocal(hipPosition).toArray(hipValues, frame * 3);

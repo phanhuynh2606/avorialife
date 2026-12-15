@@ -4,8 +4,10 @@ import json
 from collections import defaultdict
 from pathlib import Path
 from runpy import run_path
+from unittest.mock import patch
 
 import bpy
+from io_scene_gltf2.io.exp import meshopt
 from mathutils import Vector
 
 ROOT = Path(bpy.data.filepath).parent
@@ -94,5 +96,7 @@ def export_floor(source_scene, room):
 floors = sorted((scene for scene in bpy.data.scenes if scene.name.startswith("Tầng ")), key=lambda scene: scene.name)
 assert len(floors) == 3
 OUTPUT.mkdir(parents=True, exist_ok=True)
-report = [export_floor(scene, floor) for floor, scene in enumerate(floors, 1)]
+# Blender 5.3 defaults to 12 bits, snapping brass posts and wood to the same plane at x=38 m.
+with patch.object(meshopt, "EXP_FILTER_BITS", 18):
+    report = [export_floor(scene, floor) for floor, scene in enumerate(floors, 1)]
 (ROOT / "runtime" / "export-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

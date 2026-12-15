@@ -2,7 +2,10 @@ import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useState, type RefObject } from "react";
 import * as THREE from "three/webgpu";
 
-type CompileProgress = (event: ProgressEvent) => void;
+const CITY_WEBGPU_PASSES = 8;
+const CITY_WEBGL_PASSES = 4;
+
+type CompileProgress = (event: Pick<ProgressEvent, "loaded" | "total">) => void;
 type Compiler = {
   info?: object;
   backend?: unknown;
@@ -205,41 +208,64 @@ export async function precompileSceneMeshes(
     )
       objects.push(object);
   });
+  const backend = gl.backend as
+    | {
+        isWebGPUBackend?: boolean;
+        isWebGLBackend?: boolean;
+        parallel?: unknown;
+      }
+    | undefined;
+  const webGPU = backend?.isWebGPUBackend;
   let compileCalls = 0;
   try {
     if (!active() || objects.length === 0) return;
-    const selected = new Set(objects);
+    // Three r186 awaits each pipeline in a pass. Overlap a bounded number of city passes.
+    // WebGLBackend.parallel holds KHR_parallel_shader_compile after initialization.
+    const limit = webGPU
+      ? CITY_WEBGPU_PASSES
+      : backend?.isWebGLBackend && backend.parallel
+        ? CITY_WEBGL_PASSES
+        : 1;
+    const passes = cityRadius > 0 ? Math.min(limit, objects.length) : 1;
+    const selected = new Map(objects.map((object, i) => [object, i % passes]));
     type Drawable = THREE.Object3D & {
       material: THREE.Material | THREE.Material[];
     };
-    const masked: [Drawable, Drawable["material"]][] = [];
+    const masked: [Drawable, Drawable["material"], number | undefined][] = [];
     const omitted: THREE.Material[] = [];
     scene.traverse((object) => {
-      if ("material" in object && !selected.has(object)) {
+      if ("material" in object && (passes > 1 || !selected.has(object))) {
         const drawable = object as Drawable;
-        masked.push([drawable, drawable.material]);
-        drawable.material = omitted;
+        masked.push([drawable, drawable.material, selected.get(object)]);
       }
     });
-    let pending: Promise<boolean>;
+    const pending: Promise<boolean>[] = [];
+    const progress = Array<number>(passes).fill(0);
     try {
-      compileCalls++;
-      // Keep the real scene/lights and original objects, including selected children of masked meshes.
-      // Prepare every selected mesh's buffers too; shader-only representatives defer uploads to the first draw.
-      pending = precompile(gl, scene, camera, scene, (event) => {
-        if (active() && event.total > 0) onProgress(event.loaded / event.total);
-      });
+      for (let i = 0; i < passes; i++) {
+        // Mask materials instead of hiding parents so selected children and lights survive.
+        for (const [object, material, pass] of masked)
+          object.material = pass === i ? material : omitted;
+        compileCalls++;
+        pending.push(
+          precompile(gl, scene, camera, scene, (event) => {
+            if (!active() || !event.total) return;
+            progress[i] = event.loaded / event.total;
+            onProgress(
+              progress.reduce((sum, value) => sum + value, 0) / passes,
+            );
+          }),
+        );
+      }
     } finally {
       // compileAsync captures its render list synchronously; never keep a mask across frames.
       for (const [object, material] of masked) object.material = material;
     }
-    await pending;
+    await Promise.all(pending);
     if (active()) onProgress(1);
   } finally {
     performance.measure(
-      (gl.backend as { isWebGPUBackend?: boolean } | undefined)?.isWebGPUBackend
-        ? "avoria-city-prepare"
-        : "avoria-webgl-prepare",
+      webGPU ? "avoria-city-prepare" : "avoria-webgl-prepare",
       {
         start: started,
         end: performance.now(),
@@ -257,12 +283,13 @@ export async function precompileSceneMeshes(
 
 /** Mô hình nạp muộn (NPC, người chơi khác, xe): giữ ẩn tới khi shader đã biên dịch xong rồi mới hiện. */
 export function usePrecompiled(
-  object: THREE.Object3D,
+  object: THREE.Object3D | null,
   group?: RefObject<THREE.Group | null>,
 ) {
   const get = useThree((s) => s.get);
   const [ready, setReady] = useState<THREE.Object3D | null>(null);
   useLayoutEffect(() => {
+    if (!object) return;
     let active = true;
     const { gl, camera, scene } = get();
     void precompile(
@@ -277,5 +304,5 @@ export function usePrecompiled(
       active = false;
     };
   }, [get, object, group]);
-  return ready === object;
+  return !object || ready === object;
 }

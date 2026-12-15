@@ -1,5 +1,6 @@
 import { BIKE_SHOP_LOT_ID, CHO_TROI_LOT_ID, NHA_VAN_HOA_LOT_ID, SALON_LOT_ID, TIEM_MAY_LOT_ID, TRUNG_TAM_SAT_HACH_LOT_ID, VAN_PHONG_PHUONG_LOT_ID, groundFloorOutline, hasSimpleFacade, isOpenShop, proceduralBuildings } from "./hanoi-house-footprints";
 import { bridgeFootHeight } from "./hanoi-bridge";
+import { frontageFloor } from "./hanoi-frontage-height";
 import { ADJUSTED_LANDMARK_OBSTACLES, HANOI_WELCOME_ARCH_PIERS, PARK_LANDMARK_OBSTACLES, pavilionFootHeight } from "./hanoi-landmark-layout";
 import { HANOI_MAP, type HanoiMap } from "./hanoi-map";
 import { hanoiPerimeterBounds, perimeterWalls } from "./hanoi-perimeter";
@@ -212,15 +213,12 @@ export function hanoiFootHeight({ x, y }: Point, surfaceAt = hanoiSurfaceAt) {
       to = gate.entrance;
     const dx = to.x - front.x,
       dy = to.y - front.y;
-    const t = Math.max(
-      0,
-      Math.min(
-        1,
-        ((x - front.x) * dx + (y - front.y) * dy) / (dx * dx + dy * dy || 1),
-      ),
-    );
-    if (Math.hypot(x - front.x - dx * t, y - front.y - dy * t) <= 1.95)
-      return HANOI_SURFACE.entrance;
+    // HanoiDetails draws a rectangular strip extending 15 cm past each end.
+    const length = Math.hypot(dx, dy);
+    const along = (x - front.x) * dx + (y - front.y) * dy;
+    const across = Math.abs((x - front.x) * dy - (y - front.y) * dx);
+    if (length && along >= -0.15 * length && along <= (length + 0.15) * length && across <= 1.95 * length)
+      return Math.max(HANOI_SURFACE.entrance, HANOI_SURFACE[surfaceAt({ x, y })]);
   }
   // The promenade and sample alley are authored footpaths outside the simplified tile roads.
   for (const [ax, ay, bx, by, radius] of authoredPaths) {
@@ -233,7 +231,7 @@ export function hanoiFootHeight({ x, y }: Point, surfaceAt = hanoiSurfaceAt) {
     if (Math.hypot(x - ax - dx * t, y - ay - dy * t) <= radius)
       return HANOI_SURFACE.footway;
   }
-  return HANOI_SURFACE[surfaceAt({ x, y })];
+  return Math.max(HANOI_SURFACE[surfaceAt({ x, y })], frontageHeight(x, y));
 }
 
 export const COURT_OBSTACLES = HANOI_GATES.flatMap((gate, index) =>
@@ -475,6 +473,8 @@ interface NpcExterior {
   placement: BuildingFrontage;
   /** Khoảng lùi từ mép mô hình đến thân nhà hoặc quầy. */
   inset: number;
+  /** Height of the walkable slab above the GLB origin. */
+  slab?: number;
   doorWidth?: number;
   doorAlong?: number;
   passageDepth?: number;
@@ -494,7 +494,7 @@ function setback({ front, yaw }: BuildingFrontage, depth: number): BuildingFront
 const hangTrongStore = CONVENIENCE_STORES[0];
 const CULTURE_HALL_EXTERIOR: NpcExterior = {
   code: "nha_van_hoa", lotId: NHA_VAN_HOA_LOT_ID, w: 15, d: 18, h: 12.8, base: "ground", inset: 3.45,
-  doorWidth: 3, passageDepth: 2.1,
+  doorWidth: 3, passageDepth: 2.1, slab: 0.07,
   placement: CULTURE_HALL_FRONTAGE, steps: [[5.3, 2.78, 0.55], [6.1, 2.50, 0.36], [6.9, 2.22, 0.18]],
   fixtures: [[-3.19, -2.63, 2.54, 3.10], [2.63, 3.19, 2.54, 3.10], [-6.55, -5.15, .68, 1.68], [5.15, 6.55, .68, 1.68]],
 };
@@ -510,32 +510,32 @@ function npcStairHeight({ x, y }: Point) {
   if (landing && doorWidth && passageDepth && width <= doorWidth / 2 && depth > inset && depth <= inset + passageDepth) {
     return HANOI_SURFACE[base] + landing[2];
   }
-  const step = steps?.find(([w, f]) => width <= w / 2 && depth >= f && depth <= inset);
+  const step = steps?.find(([w, f]) => width <= w / 2 && depth + 1e-7 >= f && depth <= inset);
   return step ? HANOI_SURFACE[base] + step[2] : undefined;
 }
 
 export const NPC_EXTERIORS: readonly NpcExterior[] = [
-  { code: "thu_y", w: 17, d: 12, h: 5.7, base: "ground", inset: 0.8, doorWidth: 2.35,
+  { code: "thu_y", w: 17, d: 12, h: 5.7, base: "ground", inset: 0.8, doorWidth: 2.35, slab: 0.07,
     placement: VET_FRONTAGE, fixtures: [[-1.87, -1.49, 0.08, 0.46], [1.49, 1.87, 0.08, 0.46]] },
-  { code: "tiem_may", lotId: TIEM_MAY_LOT_ID, w: 7.06, d: 4.43, h: 8.2, base: "ground", inset: 0.78, doorWidth: 2.42,
+  { code: "tiem_may", lotId: TIEM_MAY_LOT_ID, w: 7.06, d: 4.43, h: 8.2, base: "ground", inset: 0.78, doorWidth: 2.42, slab: 0.07,
     placement: setback(frontage(TIEM_MAY_LOT_ID), 0.02) },
-  { code: "cho_troi", lotId: CHO_TROI_LOT_ID, w: 5.84, d: 6.1, h: 5.4, base: "ground", inset: 0.62, rear: [-1.27, 1.71],
+  { code: "cho_troi", lotId: CHO_TROI_LOT_ID, w: 5.84, d: 6.1, h: 5.4, base: "ground", inset: 0.62, rear: [-1.27, 1.71], slab: 0.07,
     placement: setback(frontage(CHO_TROI_LOT_ID), .03), doorWidth: 2.75, passageDepth: 2.3,
     fixtures: [[-2.65, -2.17, .23, .65], [2.17, 2.63, .23, .65]] },
   CULTURE_HALL_EXTERIOR,
-  { code: "quan_an_vat", w: 9.35, d: 4.28, h: 4.5, base: "ground", inset: 3.9,
+  { code: "quan_an_vat", w: 9.35, d: 4.28, h: 4.5, base: "ground", inset: 3.9, slab: 0.07,
     placement: setback({ front: QUAN_AN_VAT_FRAME, yaw: diUtYaw }, -1.8),
     fixtures: [[-4.55, -3.1, 0.48, 3.92], [3.1, 4.55, 0.48, 3.92]] },
   { code: "tiem_tien_loi", w: 7.1, d: 5, h: 4.2, base: "footway", inset: 0.85,
     placement: setback({ front: hangTrongStore, yaw: hangTrongStore.rotY }, -2.85), walkIn: hangTrongStore,
     fixtures: [[-3.55, -3.12, 1.66, 5], [3.12, 3.55, 1.04, 5], [-3.55, 3.55, 4.89, 5]] },
-  { code: "tiem_goi_dau", lotId: SALON_LOT_ID, w: 4.63, d: 14.2, h: 7, base: "ground", inset: 0.55, doorWidth: 2.42,
+  { code: "tiem_goi_dau", lotId: SALON_LOT_ID, w: 4.63, d: 14.2, h: 7, base: "ground", inset: 0.55, doorWidth: 2.42, slab: 0.07,
     placement: setback(frontage(SALON_LOT_ID), 0.02), fixtures: [[1.65, 2.1, 0.12, 0.56]] },
-  { code: "tiem_xe_dap", lotId: BIKE_SHOP_LOT_ID, w: 5.3, d: 12.45, h: 7.4, base: "ground", inset: 2.15,
+  { code: "tiem_xe_dap", lotId: BIKE_SHOP_LOT_ID, w: 5.3, d: 12.45, h: 7.4, base: "ground", inset: 2.15, slab: 0.215,
     placement: setback(frontage(BIKE_SHOP_LOT_ID), 0.02),
     fixtures: [[-2.56, -0.82, 0.38, 2.15], [1.12, 2.56, 0.42, 2.15]] },
   { code: LICENSE_CENTER_CODE, lotId: TRUNG_TAM_SAT_HACH_LOT_ID, w: 17.4, d: 8.9, h: 8.58,
-    base: "ground", inset: .88, doorWidth: 4.5, doorAlong: LICENSE_CENTER_ARCH, passageDepth: 7.76,
+    base: "ground", inset: .88, doorWidth: 4.5, doorAlong: LICENSE_CENTER_ARCH, passageDepth: 7.76, slab: 0.024,
     placement: licenseCenterFrontage },
 ];
 
@@ -573,6 +573,17 @@ export function serviceBuildingFrame(b: (typeof SERVICE_BUILDINGS)[number]) {
     at,
     outline: [at(-b.w / 2, 0), at(b.w / 2, 0), at(rearRight, b.d), at(rearLeft, b.d), at(-b.w / 2, 0)],
   };
+}
+
+const frontageFloors = SERVICE_BUILDINGS.flatMap((building) => {
+  if (building.code !== "showroom_oto" && !("slab" in building)) return [];
+  const { front, yaw } = serviceBuildingFrame(building);
+  return [frontageFloor(building, front, yaw, HANOI_SURFACE[building.base])];
+});
+function frontageHeight(x: number, y: number) {
+  let height = 0;
+  for (const floor of frontageFloors) height = Math.max(height, floor(x, y));
+  return height;
 }
 
 // Local footprint matches the deck and ramp in build-npc-houses.py.

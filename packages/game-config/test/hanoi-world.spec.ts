@@ -72,6 +72,36 @@ import {
   nearInteriorDoor,
 } from "../src";
 import { insideRing } from "../src/hanoi-walk";
+import { hanoiFootHeight } from "../src/hanoi-layout";
+
+it("keeps feet above the sidewalk where the eastern gate meets the street", () => {
+  expect(hanoiFootHeight({ x: 471.28, y: 220.49 })).toBeCloseTo(0.22);
+});
+
+it("follows the rotated showroom slab and both steps without raising the adjacent street", () => {
+  const { at } = serviceBuildingFrame(SERVICE_BUILDINGS.find((b) => b.code === "showroom_oto")!);
+  const height = (u: number, depth: number) => {
+    const p = toHanoiWorld(at(u, depth));
+    return hanoiWorldHeight(p.x, p.y);
+  };
+  expect(hanoiWorldHeight(166.3, 887.39)).toBeCloseTo(0.22);
+  expect(height(0, -3.2)).toBeCloseTo(0.22);
+  expect(height(0, -2)).toBeCloseTo(0.385);
+  expect(height(0, -0.8)).toBeCloseTo(0.545);
+  expect(height(2, -0.8)).toBeCloseTo(0.22);
+  expect(height(0, -4)).toBeLessThan(0.22);
+});
+
+it.each([
+  ["thu_y", 0.09], ["tiem_may", 0.09], ["tiem_goi_dau", 0.09],
+  ["quan_an_vat", 0.09], ["nha_van_hoa", 0.09], ["cho_troi", 0.136],
+  ["tiem_xe_dap", 0.235], ["trung_tam_sat_hach", 0.054],
+] as const)("matches the walkable floor at %s", (code, height) => {
+  const building = SERVICE_BUILDINGS.find((b) => b.code === code)!;
+  const along = "doorAlong" in building ? building.doorAlong ?? 0 : 0;
+  const p = toHanoiWorld(serviceBuildingFrame(building).at(along, 0.25));
+  expect(hanoiWorldHeight(p.x, p.y)).toBeCloseTo(height, 3);
+});
 
 it.each(Object.entries(INTERIORS))(
   "blocks furniture and leaves the entrance open in %s",

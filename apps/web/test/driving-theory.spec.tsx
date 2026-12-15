@@ -12,6 +12,8 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   DRIVING_CHECK_IN,
   DRIVING_GROUND,
+  DRIVING_LEGACY,
+  DRIVING_YARDS,
   DRIVING_LICENSE,
   DRIVING_STATIONS,
 } from "@avoria/game-config";
@@ -23,6 +25,64 @@ import { useDrivingExam } from "../src/hooks/use-driving-exam";
 import { api, idempotentApi } from "../src/lib/api";
 
 vi.mock("../src/lib/api", () => ({ api: vi.fn(), idempotentApi: vi.fn() }));
+
+it.each([
+  [DRIVING_LEGACY.code, 1],
+  [DRIVING_YARDS.A1.code, 0],
+  [DRIVING_YARDS.B.code, 0],
+] as const)(
+  "leaves only the legacy yard automatically after abandoning in %s",
+  async (room, count) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const bridge = createGameBridge();
+    const leave = vi.fn();
+    bridge.onEvent((event) => {
+      if (event.type === "leaveInterior") leave();
+    });
+    const id = crypto.randomUUID();
+    const license =
+      room === DRIVING_YARDS.B.code ? DRIVING_LICENSE.B : DRIVING_LICENSE.A1;
+    const attempt = {
+      id,
+      license,
+      course: DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses[license],
+      phase: DRIVING_EXAM_PHASE.FAILED,
+      next: 0,
+      deadlineAt: null,
+      retryAt: null,
+      result: null,
+      questions: [],
+    };
+    vi.mocked(api).mockResolvedValueOnce(attempt);
+    const changed = vi.fn();
+    let run: ReturnType<typeof useDrivingExam>["run"];
+    function Test() {
+      run = useDrivingExam(
+        false,
+        true,
+        room,
+        true,
+        false,
+        false,
+        bridge,
+        changed,
+      ).run;
+      return null;
+    }
+    const root = createRoot(document.createElement("div"));
+    try {
+      await act(async () => root.render(<Test />));
+      await act(async () => {
+        await run({ action: DRIVING_EXAM_ACTION.ABANDON, attemptId: id });
+      });
+      expect(changed).toHaveBeenCalledOnce();
+      expect(leave).toHaveBeenCalledTimes(count);
+    } finally {
+      act(() => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  },
+);
 
 it.each(Object.values(DRIVING_LICENSE))(
   "opens and reopens the correct %s desk without another movement, then submits",

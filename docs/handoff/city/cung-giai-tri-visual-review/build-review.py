@@ -108,7 +108,8 @@ for x in (-20.1, 20.1):
     box("Ốp chân tường", (x * 0.992, 15, 0.7), (0.12, 30, 1.4), wood)
 box("Tường cuối", (0, 30.1, 3.5), (40.4, 0.2, 7), cream)
 front = box("Tường mặt tiền", (0, -0.13, 3.5), (40.4, 0.3, 7), cream)
-cutter = box("Cutter cửa chính", (0, -0.13, 1.485), (3.04, 0.6, 3.37), cream)
+# The wood frame defines the 3.04 × 3.17 m opening. Recess plaster by 1 cm.
+cutter = box("Cutter cửa chính", (0, -0.13, 1.49), (3.06, 0.6, 3.38), cream)
 before = volume(front)
 bpy.context.view_layer.objects.active = front
 mod = front.modifiers.new("Cửa chính 3,04 m", "BOOLEAN")
@@ -116,11 +117,11 @@ mod.operation, mod.solver, mod.object = "DIFFERENCE", "EXACT", cutter
 bpy.ops.object.modifier_apply(modifier=mod.name)
 bpy.data.objects.remove(cutter, do_unlink=True)
 removed = before - volume(front)
-assert abs(removed - 3.04 * 0.30 * 3.17) < 0.001
+assert abs(removed - 3.06 * 0.30 * 3.18) < 0.001
 box("Sân vào", (0, -1.35, -0.11), (6, 2.4, 0.22), floor)
 for x in (-1.63, 1.63):
-    box("Trụ gỗ cửa", (x, -0.10, 1.61), (0.22, 0.44, 3.22), wood)
-    box("Viền đồng lối đi", (x, 10.2, 0.012), (0.045, 20.4, 0.009), brass)
+    box("Trụ gỗ cửa", (x, -0.10, 1.585), (0.22, 0.44, 3.17), wood)
+    box("Viền đồng lối đi", (x, 10.32, 0.012), (0.045, 20.14, 0.009), brass)
 box("Đà cửa", (0, -0.10, 3.29), (3.48, 0.44, 0.24), wood)
 box("Thảm trục giữa", (0, 10.2, 0.006), (3.5, 20.4, 0.012), runner)
 box("Ốp gỗ chân tường cuối", (0, 29.92, 0.65), (40, 0.16, 1.3), wood)

@@ -310,6 +310,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
   shadowRange = LANDMARK_SHADOW_R,
   streamEnabled = true,
 }: HanoiLandmarksProps) {
+  const webGL = useThree(({ gl }) => "backend" in gl && gl.backend instanceof THREE.WebGLBackend);
   const groupRef = useRef<THREE.Group>(null);
   const cameraLocal = useMemo(() => new THREE.Vector3(), []);
   const cameraForward = useMemo(() => new THREE.Vector3(), []);
@@ -399,7 +400,9 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
         position: [center.x, HANOI_SURFACE[exterior.base], center.y],
         rotationY: frame.yaw,
         walkIn: exterior.walkIn,
-        streetEntrance: exterior.code === LICENSE_CENTER_POI.code,
+        // WebGL2 compiles facade shadows synchronously if the entrance streams in after warmup.
+        streetEntrance: exterior.code === LICENSE_CENTER_POI.code ||
+          (webGL && (exterior.doorWidth !== undefined || !!exterior.walkIn)),
       });
     }
     for (const [code, name] of [
@@ -419,7 +422,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       });
     }
     return out;
-  }, []);
+  }, [webGL]);
 
   // Giới hạn landmark hiển thị và đổ bóng theo khoảng cách tới camera.
   const [visibleGlbs, setVisibleGlbs] = useState<VisibleLandmark[]>([]);

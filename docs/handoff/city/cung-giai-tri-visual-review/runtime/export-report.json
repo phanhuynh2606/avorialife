@@ -2,19 +2,19 @@
   {
     "floor": 1,
     "materials": 10,
-    "triangles": 16735,
-    "bytes": 249168
+    "triangles": 16723,
+    "bytes": 337328
   },
   {
     "floor": 2,
     "materials": 10,
-    "triangles": 18594,
-    "bytes": 270140
+    "triangles": 18582,
+    "bytes": 367116
   },
   {
     "floor": 3,
     "materials": 10,
     "triangles": 15379,
-    "bytes": 235252
+    "bytes": 316264
   }
 ]
