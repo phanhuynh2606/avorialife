@@ -1,5 +1,28 @@
 # Kiểm tra 9 mục hình ảnh và giao diện · 15/12/2026
 
+## Ảnh mobile mới nhất sau khi thu gọn
+
+### Kiểm tra cuối trên bản build web lúc 17h44
+
+Claude Code GLM chạy build, Playwright và thu log qua ORCA. Codex kiểm tra ảnh và kết quả. Chrome mô phỏng cảm ứng truy cập /play từ bản xuất tĩnh 31 trang, dùng API, Socket.IO, Redis và PostgreSQL local. Không thay JSX hay CSS khi chụp.
+
+- Xoay qua 375×812, 568×320, 812×375 và 320×568. Toàn khu giữ 1,0×, năm bộ lọc không tràn. Chạm ⓘ hiện và ẩn chú thích.
+- Mở danh sách, chọn Trạm Thu Mua, kiểm tra thẻ trên [320×568](closing-320.jpg), [375×812](closing-375.jpg) và [568×320](closing-568.jpg). Vùng chạm hai nút cao ít nhất 44 px và không giao nhau. Chạm Chỉ đường đóng bản đồ.
+- Mở dự báo và Cửa hàng, chọn hạt giống, xoay ngang lúc đang nhập số lượng. [Bàn phím và nút Xong](closing-pad.jpg) nằm trong màn 667×320. Đóng bàn phím và điện thoại.
+- Ngắt mạng 30 giây rồi bật lại. Các request trong lúc ngắt mạng báo ERR_INTERNET_DISCONNECTED như dự kiến. Socket nhận zone:snapshot sau 164 ms trên localhost. Sau đó bấm lên xe, mở [Gọi xe nhanh](closing-drive.jpg) và đóng ở 568×320.
+
+Đạt các bước trên trong mô phỏng. Chưa xác minh thao tác chuyển ứng dụng, khóa màn hình và khôi phục trên Android/iOS thật. Chưa thử đủ mọi chủ đề, bán có hàng hoặc toàn bộ cử chỉ ở từng cảnh. Các ảnh bên dưới ghi lại những vòng kiểm tra trước.
+
+Nút Chỉ đường mới trên màn rộng [320 px](button320false.jpg), [375 px](button375false.jpg), [568 px](button568false.jpg) và [Hủy chỉ đường](button320true.jpg). Kiểm tra riêng thẻ trên Chrome với dữ liệu mẫu, cả hai trạng thái đều nhận chạm trong vùng cao 44 px. Ảnh toàn màn hình bên dưới dùng kiểu nút trước đó.
+
+Thẻ chỉ đường sau khi dàn lại ở [320×568](poi-new320.jpg), [375×812](poi-new375.jpg) và [568×320](poi-new568.jpg). Thử thêm [tên dài không có NPC](poi-long320.jpg). Render riêng JSX của thẻ với dữ liệu mẫu trên bản đồ /play local. Khung không tràn ngang hoặc dọc. Lượt này kiểm tra bố cục, chưa thử lại hành vi bấm nút trên bản build mới.
+
+Chrome mô phỏng cảm ứng trên /play local, nạp CSS trực tiếp sau build. Các mục bên dưới lưu cả ảnh trước sửa để đối chiếu.
+
+- [Dự báo 375×812](miniWeather.jpg) hiện đủ tám mốc. [Gọi xe 568×320](miniCar.jpg) hiện đủ Đi bộ và ba xe thử trong hai hàng cao 44 px. Danh sách dài hơn vẫn cuộn được.
+- Bản build mới nhất của bản đồ có [hai nút đóng gọn hơn](card320.jpg). Vòng ngoài 28 px, vùng chạm 44×44 px. Chạm ⓘ để hiện chú thích và thước đo ở [320×568](legend320.jpg) và [568×320](legend568.jpg). Kiểm tra cả 375×812 và 812×375. Chạm lại hoặc nhấn Escape để thu gọn. [Mở lại bản đồ](legendOff.jpg) không tự bật chú thích. Ở 1280×800 chú thích vẫn hiện thường trực.
+- Trước khi thu nhỏ nút đóng, đã kiểm tra [Toàn khu](miniMap.jpg) và thẻ Trạm Thu Mua ở [320×568](mini320.jpg), [375×812](mini375.jpg), [568×320](mini568.jpg). Năm bộ lọc vừa một hàng. Khung thẻ, hàng bộ lọc và thanh điều khiển không tràn ở cả ba kích thước.
+
 Bản nền `e28a8db6`. Chrome local qua Playwright, WebGL2 trên Intel UHD, giao diện 375×812 và 1280×720. Trang lab tạm gắn các component thật với dữ liệu thử, đã gỡ sau khi kiểm tra. Cảnh dùng GameCanvas và avatar mặc định. Không đăng nhập production, không thay đổi trạng thái Notion.
 
 ## Sảnh sát hạch
@@ -70,3 +93,22 @@ Lượt sau sửa ở 720 × 540 đạt 201 ngay lần đầu ở điểm lấy 
 Hai lượt sau ở 900 × 630 đều trả 201 ngay lần đầu tại cả hai điểm. Lượt thứ hai ghi nhận ròng 60 Xu, ví và sổ cái khớp nhưng công tắc vẫn bật sau thao tác kết ca tự động. Chưa xác định nguyên nhân. Lượt cuối dùng thao tác DOM trên công tắc, xác minh endedAt trong PostgreSQL, cước 60 + boa 12 − phí 6 = 66 Xu. Ví tăng từ 10.000 lên 10.066, sổ cái, biên nhận và báo cáo ca đều ghi 66 Xu. Nhân vật nhận 44 uy tín, trong đó 39 từ XP.
 
 Tổng ba lượt đến được cả hai điểm có 6/6 POST arrive trả 201, không có 400 hoặc gửi lại. Một lần chuẩn bị khác không tạo được đúng tuyến thử nên chưa chạy đơn. Chưa kiểm tra điện thoại thật.
+
+## Kiểm tra giao diện cảm ứng
+
+Dùng Playwright điều khiển Chrome ở chế độ cảm ứng trên /play local, tài khoản thử cấp 50, xe đạp tại Trạm Thu Mua. API, PostgreSQL, Redis và Socket.IO chạy thật. Trong lượt khảo sát, mở từng ứng dụng từ điện thoại, xoay khi cửa sổ còn mở rồi quay về màn hình chính. [21 ứng dụng dọc](mobile-sheet375.jpg) và [21 ứng dụng ngang](mobile-sheet812.jpg) là ảnh trước sửa, chưa kiểm tra hết chức năng bên trong từng ứng dụng.
+
+| Thao tác | Hiện tượng và kết quả |
+| --- | --- |
+| Điện thoại → Cửa hàng → chọn hạt → chạm số lượng | [Trước](mobile-numL.jpg) vùng cuộn cắt cả hàng đầu và hàng cuối. [Sau](mobile-pad667.jpg) các phím cao 44 px. Xoay khi mở qua 375×812, 667×320, 812×375, 320×568 và 1280×800. Kiểm tra khung và nút Xong nằm trong màn hình, gõ 12 rồi đóng, thử Escape và chạm nền. Không xác nhận mua. |
+| Điện thoại → Túi | [Trước](mobile-bag.jpg) chữ Hạt xếp dọc, tiêu đề và lời nhắc quá nhạt. [Sau](mobile-bagnew.jpg) nhãn nằm ngang, chữ đổi theo nền. |
+| Đi bộ và xe đạp | [Kéo joystick](mobile-walk.jpg), [lên xe](mobile-drive.jpg), mở chi tiết và gọi xe. Trước sửa, [bảng gọi xe](mobile-swapL.jpg) đẩy nút xuống xe ra khỏi màn hình. Sát quầy, game yêu cầu đỗ xe chỗ thoáng hơn. Chạm giữ Ga để rời quầy rồi xuống xe được. |
+| Mất mạng 30 giây | Ở lần khảo sát, sau khi bật mạng lại, Chrome nhận zone:snapshot sau 78 ms, không tải lại trang. Đây là thời gian tới gói dữ liệu trên localhost. |
+
+Chưa kiểm Android/iOS thật, bàn phím hệ điều hành, tai thỏ, WebGPU, thao tác bán có hàng và mọi trạng thái đơn hoặc nhiệm vụ. Chưa xác nhận đầy đủ các tiêu chí trên Notion.
+
+### Kiểm tra lại sau sửa
+
+- Dự báo [trước](mobile-weather.jpg) và [sau](mobile-doneweather.jpg). Khung không tràn ngang ở 320, 375, 568 và 812 px. [Gọi xe ngang 568×320](mobile-donequick.jpg) cuộn danh sách riêng, nút đóng 44×44.
+- Bản đồ [trước](mobile-mapP.jpg) và [sau](mobile-overview375.jpg). Chọn Toàn khu rồi đổi lần lượt 375×812, 568×320, 812×375, 320×568, 375×812. Khung, nút đóng và thanh điều khiển nằm trong màn hình, Toàn khu giữ 1,0×. Trước sửa có lượt xoay về dọc tự tăng lên 4,0×.
+- Mở danh sách và chọn địa điểm. Sau lần build cuối, nạp lại CSS bản đồ trực tiếp trên trang để kiểm tra thay đổi tách hai nút. Khoảng cách giữa nút đóng thẻ và Chỉ đường là 4 px tại [568×320](mobile-safe568.jpg), [320×568](mobile-safe320.jpg) và 375×812. Chạm đóng thẻ rồi đóng bản đồ thành công.

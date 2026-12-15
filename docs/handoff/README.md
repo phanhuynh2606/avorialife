@@ -34,7 +34,7 @@
 
 - [Đầu game](gameplay/early-game/rollout.md) · [Vật nuôi](gameplay/livestock-lifecycle-sim.md) · [Thú cưng](gameplay/pet-qa-1209/README.md) · [Đo 48 ô](../engineering/farm-07-benchmark.md)
 - [Shipper](gameplay/shipper-po-1209/README.md) · [Checklist](gameplay/shipper-qa-checklist.md) · [Mô phỏng kinh tế](gameplay/shipper-economy-sim.md) · [Điểm trả khách](gameplay/crab-drop/README.md) · [Mũ](gameplay/shipper-helmet-v2/README.md)
-- [Kiểm tra 9 mục hình ảnh và giao diện ngày 15/12](qa/ui-2026-12-15/README.md)
+- [Kiểm tra 9 mục hình ảnh và giao diện ngày 15/12](qa/ui-2026-12-15/README.md) và [cửa sổ trên điện thoại](qa/ui-2026-12-15/README.md#kiểm-tra-giao-diện-cảm-ứng)
 - [Rà soát các mảng tháng 12](qa/audit-2026-12/) · [Admin](qa/admin-qa-1209/README.md) · [Khôi phục phiên](qa/session-resume-1209/README.md)
 
 ## Thành phố, phương tiện và hình ảnh

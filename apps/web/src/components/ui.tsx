@@ -1,7 +1,7 @@
 "use client";
 
 // Thành phần Liquid Glass theo bộ Figma iOS 27. Kiểu .lg-* nằm trong app/styles/ui/.
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { GiPadlock } from "./icons";
 import { useEscape } from "../hooks/use-escape";
 import { playSound } from "@avoria/game-client/audio";
@@ -488,7 +488,7 @@ export function DetailBar({
   );
 }
 
-/** Bàn phím số inline (Popover) tránh bàn phím ảo mobile đẩy vỡ layout khi nhập số lượng mua/bán. */
+/** Dùng lớp trên cùng để vùng cuộn của cửa hàng không cắt phím khi xoay máy. */
 export function NumpadPopover({
   value,
   max,
@@ -502,16 +502,13 @@ export function NumpadPopover({
 }) {
   const [buf, setBuf] = useState(String(value));
   const [fresh, setFresh] = useState(true);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      const controls = rootRef.current?.parentElement;
-      if (controls && e.target instanceof Node && !controls.contains(e.target)) onClose();
-    };
-    window.addEventListener("pointerdown", onDown);
-    return () => window.removeEventListener("pointerdown", onDown);
-  }, [onClose]);
+  useLayoutEffect(() => {
+    const dialog = rootRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
 
   const apply = (raw: string) => {
     const clean = raw.replace(/\D/g, "").slice(0, 5);
@@ -532,10 +529,16 @@ export function NumpadPopover({
   };
 
   return (
-    <div
+    <dialog
       ref={rootRef}
       className="gpn-numpad"
-      role="dialog"
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)
+          onClose();
+      }}
       aria-label="Bàn phím nhập số lượng"
     >
       <div className="gpn-numpad-head">
@@ -565,6 +568,6 @@ export function NumpadPopover({
           Xong
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }

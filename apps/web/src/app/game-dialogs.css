@@ -238,22 +238,6 @@
   cursor: pointer;
 }
 
-@media (max-width: 599px) {
-  .gpn-detail {
-    position: relative;
-  }
-
-  .gpn-qty-wrap {
-    position: static;
-  }
-
-  .gpn-numpad {
-    right: 0;
-    max-height: 60dvh;
-    overflow: auto;
-  }
-}
-
 .gpn-skeleton {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(60px, 90px));

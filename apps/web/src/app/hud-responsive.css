@@ -197,29 +197,59 @@
     width: var(--mobile-rail-width);
     margin-top: 50px;
     padding: 5px;
-    overflow: auto;
-    overscroll-behavior: contain;
+    height: fit-content;
     pointer-events: auto;
     border: 2px solid #5a4528;
     border-radius: 12px;
     background: #2c2416;
   }
 
-  .hd2[data-hud-expanded] .hd2-right,
-  .hd2[data-hud-expanded] .hd2-shortcuts {
+  .hd2[data-hud-expanded] .hd2-right {
     width: 100%;
-  }
-
-  .hd2[data-hud-expanded] .hd2-shortcuts {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     justify-items: center;
     gap: 6px;
   }
 
-  .hd2[data-hud-expanded] .hd2-sys {
+  .hd2[data-hud-expanded] .hd2-right > :is(.hd2-sys, .hd2-shortcuts) {
+    display: contents;
+  }
+  .hd2[data-hud-expanded] .hd2-right :is(.hd-weather, .hd2-clock) {
+    grid-column: 1 / -1;
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+  }
+  .hd2[data-hud-expanded] .hd-weather > summary {
+    height: auto;
+    min-height: 44px;
     flex-wrap: wrap;
     justify-content: center;
+    padding: 4px;
+    gap: 2px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .hd2[data-hud-expanded] .hd-weather-sep {
+    display: none;
+  }
+  .hd2[data-hud-expanded] .hd-weather-popup {
+    width: min(270px, calc(100vw - var(--safe-left) - var(--safe-right) - 8px));
+    padding: 8px 10px;
+    font-size: 12px;
+    background: #221a0f;
+    max-height: min(
+      420px,
+      calc(100dvh - var(--safe-top) - var(--safe-bottom) - 150px)
+    );
+    overscroll-behavior: contain;
+  }
+  .hd2[data-hud-expanded] .hd-weather-popup li {
+    padding: 2px 5px;
+  }
+  .hd2[data-hud-expanded] .hd-weather-popup li :is(img, svg),
+  .hd2[data-hud-expanded] ~ .cm-hud .cm-mini-title b {
+    display: none;
   }
   .hd2[data-hud-expanded] .hd2-sys .sq {
     width: 44px;
@@ -227,10 +257,6 @@
   }
   .hd2[data-hud-expanded] .hd2-camera-action {
     position: static;
-    grid-column: 1 / -1;
-  }
-  .hd2[data-hud-expanded] .hd2-tip {
-    display: flex;
   }
 
   .hd2 ~ .cm-hud {
@@ -358,6 +384,46 @@
   .vhud-wrap:has(+ .hd2) .vhud-btn {
     min-height: 44px;
   }
+  .vhud-wrap:has(+ .hd2) .vhud-caller {
+    position: fixed;
+    inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    margin: auto;
+    width: min(460px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    height: fit-content;
+    padding: 4px 10px 8px;
+    gap: 4px;
+    max-height: min(
+      420px,
+      calc(100dvh - var(--safe-top) - var(--safe-bottom) - 120px)
+    );
+    grid-template-rows: auto minmax(0, 1fr);
+    z-index: 1;
+    background: #182133;
+  }
+  .vhud-wrap:has(+ .hd2) .vhud-caller:has(.vhud-selection-hint) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .vhud-wrap:has(+ .hd2) .vhud-selection-hint {
+    margin: 0;
+    font-size: 12px;
+  }
+  .vhud-wrap:has(+ .hd2) .vhud-grid {
+    gap: 4px;
+  }
+  .vhud-wrap:has(+ .hd2) .vhud-item {
+    min-height: 44px;
+    padding: 4px 8px;
+  }
+  .vhud-wrap:has(+ .hd2) :is(.vhud-item-img, .vhud-item-ic) {
+    display: none;
+  }
+  .vhud-wrap:has(+ .hd2) .vhud-close {
+    width: 44px;
+    height: 44px;
+  }
+  .vhud-wrap:has(+ .hd2) .vhud-caller + .vhud-dock {
+    visibility: hidden;
+  }
   .vhud-wrap:has(+ .hd2 [data-context-action="mount"]) [data-ride-toggle] {
     display: none;
   }
@@ -402,7 +468,26 @@
 
 @media ((width <= 700px) or (pointer: coarse)) and (orientation: portrait) {
   .hd2[data-hud-expanded] ~ .cm-hud {
-    --cm-top: calc(var(--safe-top) + 205px);
+    --cm-top: calc(var(--safe-top) + 190px);
+    --cm-right: var(--safe-right);
+    width: var(--mobile-rail-width);
+    max-height: calc(100dvh - var(--cm-top) - var(--safe-bottom) - 132px);
+  }
+  .hd2[data-hud-expanded] .hd2-left {
+    max-width: calc(
+      100vw - var(--safe-left) - var(--safe-right) - var(--mobile-rail-width) -
+        6px
+    );
+  }
+  .hd2[data-hud-expanded] .hd2-me {
+    flex-wrap: wrap;
+  }
+  .hd2[data-hud-expanded] :is(.hd2-meta, .hd2-xp) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .vhud-wrap:has(+ .hd2[data-hud-riding]) .vhud-dock {
+    margin-top: 30px;
   }
   .hd2[data-hud-riding] ~ .cm-hud > [data-shipper-hud] {
     top: calc(var(--safe-top) + 190px);
@@ -410,6 +495,14 @@
 }
 
 @media ((width <= 700px) or (pointer: coarse)) and (orientation: landscape) {
+  .vhud-wrap + .hd2[data-hud-expanded] .hd2-left {
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 128px);
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+  .vhud-wrap[data-vehicle-details] ~ .poi-prompt-wrap.with-vehicle {
+    bottom: calc(var(--safe-bottom) + 64px);
+  }
   main:has(> .hd2) {
     --mobile-map-size: 64px;
     --mobile-map-top: 0px;

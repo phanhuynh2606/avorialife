@@ -84,13 +84,16 @@ export function CityPoiNav({
   const [drawerOpen, setDrawerOpen] = useState(() => typeof window !== "undefined" && window.innerWidth >= 900);
   // thẻ công trình chỉ hiện sau khi người chơi chọn 1 địa điểm (không che bản đồ lúc mới mở)
   const [cardOpen, setCardOpen] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [requestedZoom, setZoom] = useState(1);
   const [boxWidth, setBoxWidth] = useState(0);
   const [pan, setPan] = useState({
     x: WORLD_CONFIG.origin.x + WORLD_CONFIG.width / 2,
     y: WORLD_CONFIG.origin.y + WORLD_CONFIG.height / 2,
   });
   const [boxAspect, setBoxAspect] = useState(1.78);
+  // Mức tối thiểu để lấp ngang màn hình chỉ áp dụng cho chiều xoay hiện tại.
+  const zoom = Math.max(requestedZoom, fitWidthZoom(boxAspect));
   const [filter, setFilter] = useState<MapFilter>("all");
   const [search, setSearch] = useState("");
   const [localTarget, setLocalTarget] = useState<string | null>(null);
@@ -171,12 +174,17 @@ export function CityPoiNav({
       if (e.key === "m" || e.key === "M") {
         onMapOpenChange(!mapOpen);
       } else if (e.key === "Escape" && mapOpen) {
-        onMapOpenChange(false);
+        if (legendOpen) setLegendOpen(false);
+        else onMapOpenChange(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mapOpen, onMapOpenChange]);
+  }, [legendOpen, mapOpen, onMapOpenChange]);
+
+  useEffect(() => {
+    if (!mapOpen) setLegendOpen(false);
+  }, [mapOpen]);
 
   useEffect(() => {
     if (!mapOpen) return;
@@ -188,8 +196,6 @@ export function CityPoiNav({
       const aspect = r.width / r.height;
       setBoxAspect(aspect);
       setBoxWidth(r.width);
-      // không cho nhỏ hơn mức lấp ngang khung (tránh 2 dải đất trống hai bên)
-      setZoom((z) => Math.max(z, fitWidthZoom(aspect)));
     };
     update();
     const ro = new ResizeObserver(update);
@@ -218,6 +224,7 @@ export function CityPoiNav({
     ? routedPoi
     : (CITY_NAVIGATION_POIS.find((p) => p.code === targetCode) ?? null);
   const selected = selectedPoi ?? target ?? CITY_MAP_POIS[0]!;
+  const selectedNpc = selected.npc ? npcByCode.get(selected.npc) : undefined;
   const selectedIsTarget = target?.code === selected.code &&
     target.at.x === selected.at.x && target.at.y === selected.at.y;
 
@@ -307,21 +314,24 @@ export function CityPoiNav({
       setFullMode(mode);
       if (mode === "all") {
         // lấp đủ bề ngang khung (bản đồ dọc): kéo lên/xuống để xem hết, mở ra quanh vị trí mình
-        setZoom(fitWidthZoom(boxAspect));
+        setZoom(1);
         setPan({ x: WORLD_CONFIG.origin.x + WORLD_CONFIG.width / 2, y: pos.y });
       } else {
         setZoom(6);
         setPan(focus ?? { x: pos.x, y: pos.y });
       }
     },
-    [pos.x, pos.y, boxAspect],
+    [pos.x, pos.y],
   );
 
   const changeZoom = (factor: number) => {
     setZoom((z) => {
       const fit = fitWidthZoom(boxAspect);
-      const next = clamp(Number((z * factor).toFixed(2)), fit, 16);
-      if (next <= fit * 1.05) setFullMode("all");
+      const next = clamp(Number((Math.max(z, fit) * factor).toFixed(2)), fit, 16);
+      if (next <= fit * 1.05) {
+        setFullMode("all");
+        return 1;
+      }
       return next;
     });
   };
@@ -537,18 +547,30 @@ export function CityPoiNav({
                   Danh sách ({filteredPois.length})
                 </button>
 
-                <button
-                  type="button"
-                  className="gpn-x cm-close"
-                  onClick={() => onMapOpenChange(false)}
-                  aria-label="Đóng bản đồ"
-                >
-                  ✕
-                </button>
+                <div className="cm-head-tools">
+                  <button
+                    type="button"
+                    className="cm-info"
+                    aria-label="Chú thích bản đồ"
+                    aria-expanded={legendOpen}
+                    aria-controls="city-map-legend"
+                    onClick={() => setLegendOpen((open) => !open)}
+                  >
+                    i
+                  </button>
+                  <button
+                    type="button"
+                    className="gpn-x cm-close"
+                    onClick={() => onMapOpenChange(false)}
+                    aria-label="Đóng bản đồ"
+                  >
+                    ✕
+                  </button>
+                </div>
               </header>
 
               {/* Sân khấu bản đồ rộng 100%, ngăn kéo danh sách chỉ trượt ra khi cần */}
-              <div className="cm-stage">
+              <div className="cm-stage" onPointerDown={() => setLegendOpen(false)}>
                 <div
                   ref={wrapRef}
                   className="cm-canvas-wrap"
@@ -619,13 +641,13 @@ export function CityPoiNav({
                     cluster={fullMode === "all"}
                     onZoomTo={(at) => {
                       setFullMode("near");
-                      setZoom((z) => Math.max(z * 2.2, 4));
+                      setZoom((z) => Math.max(Math.max(z, fitWidthZoom(boxAspect)) * 2.2, 4));
                       setPan(at);
                     }}
                     onPickPoi={pickPoi}
                   />
                 </div>
-                <ul className="cm-legend" aria-label="Chú thích màu địa điểm">
+                <ul id="city-map-legend" className="cm-legend" aria-label="Chú thích màu địa điểm">
                   {LEGEND.map(([color, label]) => (
                     <li key={label}><i style={{ background: color }} />{label}</li>
                   ))}
@@ -730,13 +752,11 @@ export function CityPoiNav({
                         {ZONES[selected.zoneId].name}
                       </span>
                     </div>
-                    <small className="num">
-                      Theo đường phố {formatDistance(selectedDist)} (
-                      {formatWalkBikeEta(selectedDist, level)})
-                      {selected.npc
-                        ? ` · ${npcByCode.get(selected.npc) ?? ""}`
-                        : ""}
+                    <small className="cm-poi-route num">
+                      <span title="Khoảng cách theo đường phố">{formatDistance(selectedDist)}</span>
+                      {" · "}{formatWalkBikeEta(selectedDist, level)}
                     </small>
+                    {selectedNpc && <small className="cm-poi-npc">{selectedNpc}</small>}
                   </div>
                   <div className="cm-poi-act">
                     {selectedIsTarget ? (

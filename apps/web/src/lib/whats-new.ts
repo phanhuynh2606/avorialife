@@ -4,6 +4,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.15",
     date: "15/12/2026",
     items: [
+      "Thẻ địa điểm trên điện thoại có nút Chỉ đường màu vàng gọn hơn. Chạm ⓘ để xem chú thích bản đồ.",
+      "Xoay điện thoại vẫn xem được toàn khu trên bản đồ. Thẻ chỉ đường, dự báo, bảng gọi xe và bàn phím số mua bán gọn hơn.",
+      "Nhãn hạt giống và chữ trong Túi đồ trên điện thoại dễ đọc hơn.",
       "Vòng dừng xe Crab chờ đủ mẫu vị trí trước khi xác nhận lấy hoặc giao hàng.",
       "Biên nhận Crab ghi rõ phần XP đổi thành uy tín nhân vật khi đạt cấp tối đa.",
       "Thư hướng dẫn của Bà Tư không còn che nút đăng ký và đề thi bằng lái.",

@@ -125,6 +125,21 @@
   margin-top: 10px;
   border-color: var(--phone-line);
 }
+.ph-inline-body :is(.gpn-foot-hint, .gpn-group-title, .gpn-group-title b, .gpn-detail-txt strong, .gpn-rules) {
+  color: var(--phone-ink);
+}
+.ph-inline-body .gpn-detail-txt div {
+  color: var(--phone-muted);
+}
+.ph-inline-body .gpn-detail-total {
+  color: #805200;
+}
+.ph-inline-body .gpn-group-title b {
+  background: var(--phone-line);
+}
+.ph-inline-body :is(.gpn-cap, .gpn-oitem, .gpn-wallet, .gpn-qty, .gpn-card:not(.on), .gpn-cats button:not([aria-pressed="true"])) {
+  background: #2c2416;
+}
 .ph-inline-body :is(.gpn-section, .gpn-ocard, .gpn-fcard, .gpn-notif-card, .gpn-podium-card) {
   min-width: 0;
   padding: 10px;

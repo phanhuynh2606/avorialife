@@ -223,7 +223,7 @@
 .gpn-card-own {
   position: absolute;
   left: 6px;
-  bottom: 38px;
+  top: 6px;
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
@@ -354,7 +354,6 @@
   font-weight: 800;
 }
 .gpn-qty-wrap {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -386,16 +385,21 @@
   cursor: default;
 }
 .gpn-numpad {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  right: 0;
-  z-index: 60;
-  width: min(228px, calc(100vw - 32px));
+  position: fixed;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  margin: auto;
+  width: min(228px, calc(100vw - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 10px;
   border-radius: 16px;
   border: 2px solid #6b5230;
   background: #241c11;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+.gpn-numpad::backdrop {
+  background: rgb(0 0 0 / 45%);
 }
 .gpn-numpad-head {
   display: flex;
@@ -419,7 +423,7 @@
   gap: 6px;
 }
 .gpn-numpad-grid button {
-  min-height: 40px;
+  min-height: 44px;
   border-radius: 10px;
   border: 1.5px solid #5a4528;
   background: #352919;

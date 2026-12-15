@@ -57,6 +57,7 @@
 }
 .ii-seed .ii-tag {
   position: absolute;
+  width: max-content;
   bottom: -7px;
   left: 50%;
   translate: -50% 0;
