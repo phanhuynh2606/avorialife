@@ -1,6 +1,13 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.16",
+    date: "16/12/2026",
+    items: [
+      "Nếu mất mạng khi đang tải nhân vật, trò chơi sẽ tự tải lại nhân vật khi có mạng.",
+    ],
+  },
+  {
     version: "2026.12.15",
     date: "15/12/2026",
     items: [

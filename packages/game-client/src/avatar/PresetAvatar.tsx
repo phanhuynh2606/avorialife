@@ -1,7 +1,8 @@
 // Nhân vật mẫu Meshy (xương Mixamo): 1 mesh + 1 material, đổi màu áo/quần/tóc bằng mask (R áo, G quần, B tóc) thay cho đồ rời.
 // Động tác dùng chung mọi nhân vật trong anims.glb (scripts/build-anim-library.py), nhân vật chỉ chứa mesh + xương.
 import { Suspense, useEffect, useLayoutEffect, useMemo, type RefObject } from "react";
-import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
+import { useAnimations, useGLTF } from "@react-three/drei";
+import { useLoader } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { dot, mix, texture, uniform, vec3 } from "three/tsl";
@@ -93,7 +94,7 @@ export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
   const files = [presetModelUrl(preset), ANIMATIONS_URL, IDLE_FEET_URL, BICYCLE_ANIMATIONS_URL, CAR_ANIMATIONS_URL];
   trackAvatarFiles(files);
   for (const url of files) useGLTF.preload(url, true, true, trackAvatarLoader);
-  if (CHARACTERS_CONFIG.presets[preset]?.recolor) useTexture.preload(maskUrl(preset));
+  if (CHARACTERS_CONFIG.presets[preset]?.recolor) useLoader.preload(THREE.TextureLoader, maskUrl(preset), trackAvatarLoader);
 }
 
 export function PresetAvatar({
@@ -114,7 +115,7 @@ function MaskedPreset({
   colors,
   ...play
 }: { preset: string; colors: PresetColors } & Play) {
-  const mask = useTexture(maskUrl(preset));
+  const mask = useLoader(THREE.TextureLoader, maskUrl(preset), trackAvatarLoader);
   return <Preset preset={preset} mask={mask} colors={colors} {...play} />;
 }
 
@@ -135,7 +136,7 @@ function Preset({
   mask,
   colors,
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
-  const { scene } = useGLTF(presetModelUrl(preset));
+  const { scene } = useGLTF(presetModelUrl(preset), true, true, trackAvatarLoader);
   const { animations } = useGLTF(ANIMATIONS_URL);
   const idleFeet = useGLTF(IDLE_FEET_URL).animations.find((a) => a.name === preset);
   const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);

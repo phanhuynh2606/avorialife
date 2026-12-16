@@ -55,3 +55,11 @@ Chrome nhận file tĩnh từ thư mục `public` qua Playwright. API và realti
 - `pnpm --filter @avoria/web --filter @avoria/realtime --filter @avoria/game-client run typecheck` đã qua.
 - Lệnh `lint` ở ba workspace đã chạy thành công. Các script lint hiện là lệnh rỗng.
 - `pnpm exec vitest run apps/web/test/realtime-chat.spec.ts apps/web/test/session-refresh.spec.ts apps/web/test/shipper-panel.spec.ts apps/web/test/shipper-clock.spec.ts apps/realtime/test/gateway.spec.ts apps/realtime/test/shipper-runtime.spec.ts --maxWorkers=2` đã qua 64 bài trong 6 tệp.
+
+## Mất mạng khi tải nhân vật · 16/12/2026
+
+Chrome local, tài khoản QA mới, PostgreSQL và Redis tách riêng. Vào phố qua /play, chờ zone:snapshot, ngắt mạng 30 giây khi tải male_01.glb rồi khôi phục mạng, không tải lại trang. Thử bằng Playwright theo hai cách, chặn yêu cầu khi tắt service worker và ngắt từ HTTP server khi cho phép service worker.
+
+Trước sửa, cả hai lượt đều báo lỗi male_01_mask.png và hiện trang lỗi của Next.js. Sau khi bật mạng lại vẫn thấy trang lỗi ở giây 27 và giây 13 tương ứng. Bộ tải GLB và ảnh mask nay chờ sự kiện online nếu trình duyệt đang ngoại tuyến khi có lỗi. Với lỗi fetch hoặc ảnh, bộ tải chờ 250 ms để tránh gửi lại trước khi service worker nối mạng. Lỗi ở lần thử lại được chuyển cho bên gọi.
+
+Sau sửa, hai lượt cho phép và chặn service worker lần lượt nhận zone:snapshot sau 53 và 75 ms, model sau 394 và 311 ms tính từ khi bật mạng. Cả sáu file nhân vật trả HTTP 200. Màn chờ tắt sau 11.166 và 9.715 ms. Sau khi đóng hướng dẫn và giữ D 900 ms, tọa độ X đổi từ 115,31 sang 116,51 và 116,53. Không có pageerror, không F5 hoặc đăng nhập lại. Đạt tự phục hồi, chưa đạt 5 giây nếu tính cả dựng cảnh lần đầu.

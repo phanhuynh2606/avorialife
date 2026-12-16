@@ -1,7 +1,6 @@
-import type { useGLTF } from "@react-three/drei";
+import type { Loader } from "three";
 
-type Loader = Parameters<NonNullable<Parameters<typeof useGLTF.preload>[3]>>[0];
-const configured = new WeakSet<Loader>();
+const configured = new WeakSet<object>();
 const listeners = new Set<() => void>();
 const files = new Map<string, { loaded: number; total: number }>();
 let urls: readonly string[] = [];
@@ -30,26 +29,40 @@ export function subscribeAvatarLoadProgress(listener: () => void) {
   };
 }
 
-/** Dùng ProgressEvent sẵn có của GLTFLoader, không tải lại hoặc giữ thêm ArrayBuffer. */
-export function trackAvatarLoader(loader: Loader) {
+/** Dùng ProgressEvent sẵn có của loader, không giữ thêm ArrayBuffer. */
+export function trackAvatarLoader<T>(loader: Pick<Loader<T>, "load">) {
   if (configured.has(loader)) return;
   configured.add(loader);
   const load = loader.load;
   loader.load = function (url, onLoad, onProgress, onError) {
-    return load.call(
-      this,
-      url,
-      onLoad,
-      (event) => {
-        onProgress?.(event);
-        if (!urls.includes(url)) return;
-        files.set(url, {
-          loaded: event.loaded,
-          total: event.lengthComputable ? event.total : 0,
-        });
-        publish();
-      },
-      onError,
-    );
+    const progress = (event: ProgressEvent) => {
+      onProgress?.(event);
+      if (!urls.includes(url)) return;
+      files.set(url, {
+        loaded: event.loaded,
+        total: event.lengthComputable ? event.total : 0,
+      });
+      publish();
+    };
+    // Giữ promise của Suspense đang chờ, tránh lưu lỗi mạng vào cache của useLoader.
+    const retry = () => load.call(this, url, onLoad, progress, onError);
+    // Trình duyệt có thể báo online trước khi service worker nối mạng lại.
+    const resume = () =>
+      setTimeout(() => {
+        if (navigator.onLine) retry();
+        else window.addEventListener("online", resume, { once: true });
+      }, 250);
+    return load.call(this, url, onLoad, progress, (error) => {
+      if (typeof window === "undefined") return onError?.(error);
+      if (
+        !navigator.onLine ||
+        error instanceof TypeError ||
+        error instanceof Event
+      ) {
+        resume();
+      } else {
+        onError?.(error);
+      }
+    });
   };
 }
