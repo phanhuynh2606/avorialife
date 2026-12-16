@@ -46,10 +46,11 @@ import {
   FriendsPanel, OrdersPanel, ShipperPanel, BarnPanel,
   KitchenPanel, MarketPanel, MailPanel,
   MinigamePanel, CityPoiSheet, GaragePanel, VetPanel,
-  PlayPhone, prewarmPlotPanel, TreePanel, HomeSheet,
+  PlayPhone, HomeSheet,
   ExpandPlotSheet, ChatReportSheet, PlayerCardSheet,
 } from "../../components/play/PlayPanels";
 import { PlayPlotOverlay } from "../../components/play/PlayPlotOverlay";
+import { TreePanel } from "../../components/PlotPanel";
 import { ShipperHud } from "../../components/play/ShipperHud";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
@@ -562,9 +563,6 @@ export default function PlayPage() {
     };
   }, []);
   if (paintReady && backgroundImage === decodedBackground && (guest || (placeKnown && place !== "toCity"))) canvasMountedRef.current = true;
-  useEffect(() => {
-    if (paintReady && place === "farm") prewarmPlotPanel();
-  }, [paintReady, place]);
 
   const latestCityMove = cityPosition.current?.spawn === citySpawn ? cityPosition.current?.event : undefined;
   const phonePosition = place === "city" ? latestCityMove ?? citySpawn : undefined;

@@ -85,7 +85,10 @@ export function FishingCastButton({ view, cast }: FishingCastButtonProps) {
           Lực quăng <progress ref={meter} max={1} aria-label="Lực quăng" />
         </>
       ) : (
-        "Quăng câu"
+        <>
+          <span className={styles.rod} aria-hidden="true" />
+          Quăng câu
+        </>
       )}
     </button>
   );

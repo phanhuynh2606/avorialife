@@ -7,7 +7,7 @@
 - Thay xe nền trong `HanoiAmbient` bằng đủ bảy ô tô `npc_lp2/3/4/7/8/9/10`, bicycle và ebike đã chốt. `NpcRideDrivers` dùng ebike cùng người lái dựng khối; chỉ tải khi có lệnh xuất hiện tài xế.
 - Mỗi mẫu là **một `InstancedMesh`, một geometry, một material, không material groups**. Geometry của người lái cũng gộp vào xe. Tối đa 9 draw calls cho xe nền, cộng 1 cho walker; trước đây 2 draw calls xe cộng 1 walker. Số thực tế phụ thuộc những mẫu đang có instance.
 - Bake world transforms trước khi merge, chuyển quantized attributes sang Float32 trước khi bake để không tràn số. Gộp các vùng `Texture`/`Glass`/`Bright` qua attribute: giữ atlas, roughness và đèn emissive trong một material TSL. Đây là material PBR rút gọn cho xe nền.
-- Chọn ngẫu nhiên giữa bảy mẫu ô tô, giữ màu sơn gốc. Không tint cả xe để tránh đổi màu kính/lốp. Xe hai bánh giữ node bánh và quay bằng quãng đường đã đi; ô tô chưa tách bánh nên bánh tĩnh, theo ghi chú AC.
+- Chọn ngẫu nhiên giữa bảy mẫu ô tô, giữ màu sơn gốc để tránh đổi màu kính/lốp. Xe hai bánh giữ node bánh. Từ `6b99a7ab`, `bindCarWheels` nhận diện bốn lốp ô tô theo cụm đỉnh trong mesh chung. Shader xoay bánh theo quãng đường đã đi và góc lái. [Đối chiếu chín mẫu ngày 16/12](../../qa/review-2026-12-16/README.md#phố-hà-nội).
 - Người lái dựng khối có đùi nối thân/chân và tay gập tới grip. Mặt yên đo trên GLB tại khoảng 0,816 m cho bicycle, 0,845 m cho ebike; hông ở 0,81 m và 0,84 m, sát yên.
 - Loader chạy bằng effect, ngoài Suspense. Cảnh tiếp tục chạy với xe khối khi đang tải hoặc tải lỗi. Mức Thấp không mount ambient traffic; tài xế theo lệnh chỉ tải ebike khi cần.
 - Giới hạn vẫn là Trung **7 ô tô / 12 xe hai bánh / 18 walker**, Cao **13 / 22 / 32**.

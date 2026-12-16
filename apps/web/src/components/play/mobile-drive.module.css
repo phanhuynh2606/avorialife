@@ -41,6 +41,7 @@
   justify-content: center;
   width: calc(64px * var(--mdc-scale));
   height: calc(64px * var(--mdc-scale));
+  padding: 3px;
   min-width: 44px;
   min-height: 44px;
   border-radius: 14px;
@@ -55,15 +56,29 @@
     0 6px 14px rgb(0 0 0 / 0.25);
   touch-action: none;
 }
+.btn::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  background: var(--drive-icon) center / contain no-repeat;
+}
+.turnLeft {
+  --drive-icon: url("/icons/vehicle/drive-left.webp");
+}
+.turnRight {
+  --drive-icon: url("/icons/vehicle/drive-right.webp");
+}
 .btn:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #5b3416;
 }
 .gas {
+  --drive-icon: url("/icons/vehicle/drive-throttle.webp");
   height: calc(92px * var(--mdc-scale));
   background: linear-gradient(#e7f7d6, #b8dd8f);
 }
 .brake {
+  --drive-icon: url("/icons/vehicle/drive-brake.webp");
   background: linear-gradient(#ffe1d6, #f0a98f);
   font-size: 15px;
 }
@@ -71,10 +86,7 @@
   width: clamp(86px, calc(128px * var(--mdc-scale)), 156px);
   height: clamp(86px, calc(128px * var(--mdc-scale)), 156px);
   border-radius: 50%;
-  border: 14px solid #7a4a22;
-  background:
-    linear-gradient(#7a4a22, #7a4a22) center / 12px 100% no-repeat,
-    radial-gradient(circle, #ecd3a2 22%, rgb(255 244 218 / 0.35) 23%);
+  background: url("/icons/vehicle/drive-wheel.webp") center / contain no-repeat;
   box-shadow: 0 6px 14px rgb(0 0 0 / 0.25);
   touch-action: none;
 }
@@ -82,8 +94,7 @@
   width: clamp(86px, calc(124px * var(--mdc-scale)), 152px);
   height: clamp(86px, calc(124px * var(--mdc-scale)), 152px);
   border-radius: 50%;
-  border: 3px solid #7a4a22;
-  background: rgb(255 244 218 / 0.45);
+  background: url("/icons/vehicle/drive-base.webp") center / contain no-repeat;
   display: grid;
   place-items: center;
   touch-action: none;
@@ -92,12 +103,12 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: linear-gradient(#fff4da, #d9b77a);
-  border: 3px solid #7a4a22;
+  background: url("/icons/vehicle/drive-knob.webp") center / contain no-repeat;
   box-shadow: 0 3px 8px rgb(0 0 0 / 0.3);
   pointer-events: none;
 }
 .horn {
+  --drive-icon: url("/icons/vehicle/drive-horn.webp");
   width: calc(52px * var(--mdc-scale));
   height: calc(52px * var(--mdc-scale));
   font-size: 22px;
@@ -135,7 +146,6 @@
   .wheel {
     width: clamp(78px, calc(92px * var(--mdc-scale)), 118px);
     height: clamp(78px, calc(92px * var(--mdc-scale)), 118px);
-    border-width: 10px;
   }
 }
 

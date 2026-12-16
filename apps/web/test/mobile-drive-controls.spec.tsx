@@ -128,7 +128,7 @@ describe("MobileDriveControls", () => {
       [...container.querySelectorAll("button")].map((b) =>
         b.getAttribute("aria-label"),
       ),
-    ).toEqual(["◀", "▶", "Còi xe", "Ga", "Phanh"]);
+    ).toEqual(["Rẽ trái", "Rẽ phải", "Còi xe", "Ga", "Phanh"]);
 
     await pointer(button("Ga"), "pointerdown", 0, 0);
     expect(last("drivePad")).toMatchObject({ throttle: 1, turn: 0 });
@@ -140,19 +140,19 @@ describe("MobileDriveControls", () => {
     await pointer(button("Phanh"), "pointercancel", 0, 0);
     expect(last("drivePad")).toMatchObject({ throttle: 0, turn: 0 });
 
-    await pointer(button("◀"), "pointerdown", 0, 0);
+    await pointer(button("Rẽ trái"), "pointerdown", 0, 0);
     expect(last("drivePad")).toMatchObject({ throttle: 0, turn: 1.5 });
-    await pointer(button("◀"), "pointerup", 0, 0);
-    await pointer(button("▶"), "pointerdown", 0, 0);
+    await pointer(button("Rẽ trái"), "pointerup", 0, 0);
+    await pointer(button("Rẽ phải"), "pointerdown", 0, 0);
     expect(last("drivePad")).toMatchObject({ throttle: 0, turn: -1.5 });
   });
 
   it("giữ hai nút cùng lúc: trục giữ nguyên khi nhả từng nút", async () => {
     await render(drive());
-    await pointer(button("◀"), "pointerdown", 0, 0, 1);
+    await pointer(button("Rẽ trái"), "pointerdown", 0, 0, 1);
     await pointer(button("Ga"), "pointerdown", 0, 0, 2);
     expect(last("drivePad")).toMatchObject({ throttle: 1, turn: 1 });
-    await pointer(button("◀"), "pointerup", 0, 0, 1);
+    await pointer(button("Rẽ trái"), "pointerup", 0, 0, 1);
     expect(last("drivePad")).toMatchObject({ throttle: 1, turn: 0 });
     await pointer(button("Phanh"), "pointerdown", 0, 0, 3);
     expect(last("drivePad")).toMatchObject({ throttle: -1, turn: 0 });

@@ -105,22 +105,6 @@ export const PlayPhone: ComponentType<
   ssr: false,
 });
 
-export const PlotPanel: ComponentType<
-  ComponentProps<typeof import("../PlotPanel").PlotPanel>
-> = dynamic(() => import("../PlotPanel").then((m) => m.PlotPanel), {
-  ssr: false,
-});
-
-export function prewarmPlotPanel() {
-  void import("../PlotPanel").catch(() => undefined);
-}
-
-export const TreePanel: ComponentType<
-  ComponentProps<typeof import("../PlotPanel").TreePanel>
-> = dynamic(() => import("../PlotPanel").then((m) => m.TreePanel), {
-  ssr: false,
-});
-
 export const HomeSheet: ComponentType<
   ComponentProps<typeof import("./HomeSheet").HomeSheet>
 > = dynamic(() => import("./HomeSheet").then((m) => m.HomeSheet), {

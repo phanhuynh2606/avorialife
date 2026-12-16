@@ -4,7 +4,6 @@ import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react"
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { useTouchControls } from "../../hooks/use-touch-controls";
 import type { DriveMode, TouchControlMode } from "../../lib/settings";
-import { GiHorn } from "../icons";
 import styles from "./mobile-drive.module.css";
 
 const WHEEL_MAX_DEG = 120; // xoay vô lăng tới đây là đánh lái hết
@@ -72,9 +71,7 @@ export function MobileDriveControls({
             tapVibrate(haptic);
             bridge.send({ type: "honk" });
           }}
-        >
-          <GiHorn />
-        </button>
+        />
         {mode !== "joystick" && (
           <Hold className={styles.gas} label="Ga" haptic={haptic} onChange={(on) => send({ throttle: on ? 1 : 0 })} />
         )}
@@ -108,17 +105,15 @@ function Hold({
   return (
     <button type="button" className={`${styles.btn} ${className ?? ""}`} aria-label={label}
       onPointerDown={down} onPointerUp={() => onChange(false)} onPointerCancel={() => onChange(false)}
-      onContextMenu={(e) => e.preventDefault()}>
-      {label}
-    </button>
+      onContextMenu={(e) => e.preventDefault()} />
   );
 }
 
 function TurnButtons({ haptic, onTurn }: { haptic: boolean; onTurn(turn: number): void }) {
   return (
     <div className={styles.turns}>
-      <Hold label="◀" haptic={haptic} onChange={(on) => onTurn(on ? 1 : 0)} />
-      <Hold label="▶" haptic={haptic} onChange={(on) => onTurn(on ? -1 : 0)} />
+      <Hold className={styles.turnLeft} label="Rẽ trái" haptic={haptic} onChange={(on) => onTurn(on ? 1 : 0)} />
+      <Hold className={styles.turnRight} label="Rẽ phải" haptic={haptic} onChange={(on) => onTurn(on ? -1 : 0)} />
     </div>
   );
 }

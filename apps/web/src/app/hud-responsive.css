@@ -177,6 +177,12 @@
   .hd2[data-hud-riding] #shipper-leg {
     margin-left: 86px;
   }
+  /* Radio và thẻ chặng cùng nằm bên phải tốc độ. Chạm tốc độ để đổi kênh. */
+  .vhud-wrap:not([data-vehicle-details]):has(+ .hd2 [data-shipper-leg])
+    > [data-vehicle-radio],
+  .vhud-wrap[data-vehicle-details] + .hd2 #shipper-leg {
+    display: none;
+  }
   .hd2[data-hud-riding] .hd2-left {
     width: min(
       320px,

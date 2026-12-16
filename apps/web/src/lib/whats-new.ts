@@ -4,6 +4,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.16",
     date: "16/12/2026",
     items: [
+      "Bảng ô đất và cây trồng mở nhanh hơn ngay lần đầu vào vườn.",
+      "Bảng tên ở chòi câu không còn che mặt hồ. Khi chạy đơn trên điện thoại, chạm vào tốc độ để mở Radio.",
+      "Cụm lái cảm ứng và bảng câu cá có biểu tượng mới để bạn dễ nhận ra từng thao tác.",
       "Nếu mất mạng khi đang tải nhân vật, trò chơi sẽ tự tải lại nhân vật khi có mạng.",
     ],
   },

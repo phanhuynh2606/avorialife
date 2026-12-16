@@ -31,6 +31,7 @@ import styles from "./FishingPanel.module.css";
 
 type Phase = (typeof PHASE)[keyof typeof PHASE];
 type Catch = Extract<FishingReelResponse, { result: typeof RESULT.CATCH }>;
+const JUNK_MESSAGE = "Vớt được chiếc dép cũ…";
 const CITY = ApiRoutes.CITY;
 const weight = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
@@ -224,7 +225,7 @@ export function FishingPanel({
           } else {
             setMessage(
               response.result === RESULT.JUNK
-                ? "Vớt được chiếc dép cũ…"
+                ? JUNK_MESSAGE
                 : response.result === RESULT.SNAPPED
                   ? "Dây đứt, cá sổng mất rồi!"
                   : "Hết giờ, cá sổng mất rồi!",
@@ -406,9 +407,15 @@ export function FishingPanel({
                 </strong>
                 <p>
                   {lastCatch.fish.rare ? "Cá hiếm" : "Cá thường"} ·{" "}
+                  <span className={styles.trophy} aria-hidden="true" />
                   {lastCatch.fish.trophy} · +{lastCatch.xpGained} XP
                 </p>
-                {lastCatch.personalBest && <b>Kỷ lục cá nhân mới!</b>}
+                {lastCatch.personalBest && (
+                  <b>
+                    <span className={styles.record} aria-hidden="true" />
+                    Kỷ lục cá nhân mới!
+                  </b>
+                )}
               </div>
             </div>
             <div className={styles.tools}>
@@ -428,6 +435,7 @@ export function FishingPanel({
                   setLogOpen(true);
                 }}
               >
+                <span className={styles.journal} aria-hidden="true" />
                 Sổ Cá
               </button>
             </div>
@@ -437,6 +445,7 @@ export function FishingPanel({
             <div className={styles.lake} data-phase={phase}>
               <div className={styles.meta}>
                 <span>
+                  <span className={styles.bait} aria-hidden="true" />
                   {F.bait.name} · {bait ?? "—"}
                 </span>
                 <span>
@@ -535,6 +544,10 @@ export function FishingPanel({
                 }}
                 onContextMenu={(event) => event.preventDefault()}
               >
+                <span
+                  className={fight ? styles.reel : styles.bobber}
+                  aria-hidden="true"
+                />
                 {waiting
                   ? "Chờ cá cắn…"
                   : bite
@@ -561,7 +574,14 @@ export function FishingPanel({
             ) : (
               <FishingCastButton view={view} cast={doCast} />
             )}
-            {idle && message && <p role="status">{message}</p>}
+            {idle && message && (
+              <p role="status">
+                {message === JUNK_MESSAGE && (
+                  <span className={styles.sandal} aria-hidden="true" />
+                )}
+                {message}
+              </p>
+            )}
             {active ? (
               <div className={styles.controls}>
                 Chạm giữ hoặc dùng phím cách / Enter
@@ -586,6 +606,7 @@ export function FishingPanel({
                     setLogOpen(!logOpen);
                   }}
                 >
+                  <span className={styles.journal} aria-hidden="true" />
                   {logOpen ? "Đóng Sổ Cá" : "Sổ Cá"}
                 </button>
               </div>

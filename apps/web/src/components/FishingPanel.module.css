@@ -192,3 +192,44 @@
 .panel .tools button {
   flex: 1;
 }
+
+.rod,
+.bobber,
+.reel,
+.bait,
+.sandal,
+.trophy,
+.record,
+.journal {
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  vertical-align: middle;
+  margin-inline-end: 0.3em;
+  background: center / contain no-repeat;
+  pointer-events: none;
+}
+.rod {
+  background-image: url("/icons/actions/fishing-rod.webp");
+}
+.bobber {
+  background-image: url("/icons/actions/fishing-bobber.webp");
+}
+.reel {
+  background-image: url("/icons/actions/fishing-reel.webp");
+}
+.bait {
+  background-image: url("/icons/actions/fishing-bait.webp");
+}
+.sandal {
+  background-image: url("/icons/actions/fishing-sandal.webp");
+}
+.trophy {
+  background-image: url("/icons/actions/fishing-trophy.webp");
+}
+.record {
+  background-image: url("/icons/actions/fishing-record.webp");
+}
+.journal {
+  background-image: url("/icons/actions/fishing-journal.webp");
+}

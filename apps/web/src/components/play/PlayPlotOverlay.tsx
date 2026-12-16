@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
-import { NpcShopPanel, PlotPanel } from "./PlayPanels";
+import { PlotPanel } from "../PlotPanel";
+import { NpcShopPanel } from "./PlayPanels";
 
 type Props = Omit<ComponentProps<typeof PlotPanel>, "onBuySupplies"> &
   Pick<ComponentProps<typeof NpcShopPanel>, "gold" | "gems" | "onBalancePatch">;

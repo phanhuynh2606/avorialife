@@ -234,8 +234,10 @@ const scheduledNpcs = NPCS.flatMap((npc) => {
 });
 
 function CityNpcs({ bridge, rain }: { bridge: GameBridge; rain: boolean }) {
+  const [fishingPoi, setFishingPoi] = useState<string>();
   const [handoff, setHandoff] = useState<Extract<GameCommand, { type: "shipperHandoff" }> | null>(null);
   useEffect(() => bridge.onCommand((command) => {
+    if (command.type === "fishing") setFishingPoi(command.view?.poi);
     if (command.type === "shipperHandoff") setHandoff(command.active ? command : null);
   }), [bridge]);
   const receivingPoi = handoff?.host?.passenger ? null : handoff?.host?.poi;
@@ -269,11 +271,11 @@ function CityNpcs({ bridge, rain }: { bridge: GameBridge; rain: boolean }) {
     <>
       {shopNpcs.map(({ key, poi }) => (
         <CityNpc key={key} code={poi.npc!} name={NPCS.find((npc) => npc.code === poi.npc)!.name}
-          poi={poi} active={poi.code !== receivingPoi} bridge={bridge} labels={labels} mark={marks[poi.npc!]} dialogue={bubbles.find(({ id }) => id === key)?.text} />
+          poi={poi} active={poi.code !== receivingPoi && poi.code !== fishingPoi} bridge={bridge} labels={labels} mark={marks[poi.npc!]} dialogue={bubbles.find(({ id }) => id === key)?.text} />
       ))}
       {scheduled.map(({ npc, poi, active }) => (
         <CityNpc key={npc.code} code={npc.code} name={npc.name}
-          poi={poi} active={active && poi.code !== receivingPoi} bridge={bridge} labels={labels} mark={marks[npc.code]} dialogue={bubbles.find(({ id }) => id === npc.code)?.text} />
+          poi={poi} active={active && poi.code !== receivingPoi && poi.code !== fishingPoi} bridge={bridge} labels={labels} mark={marks[npc.code]} dialogue={bubbles.find(({ id }) => id === npc.code)?.text} />
       ))}
       <ShipperStreetHandoff bridge={bridge} handoff={handoff} />
     </>

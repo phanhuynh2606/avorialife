@@ -73,7 +73,6 @@ export const GiWalk = Glyph("M13 3h.01M12 7l-3 5-4 2m4-2 4 3 2 6m-4-7-2 4-4 3m7-
 export const GiHouse = Glyph("M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10");
 export const GiCar = Glyph("M5 11l2-5h10l2 5M3 11h18v5h-2a2 2 0 1 1-4 0H9a2 2 0 1 1-4 0H3z");
 // Tạm dùng SVG nét đơn thay emoji còi; có thể đổi sang InlineImg("/icons/vehicle/horn.webp") khi có ảnh ChatGPT Image.
-export const GiHorn = Glyph("M4 10v4h3l6 4V6L7 10H4zM16.5 9.5a3.5 3.5 0 0 1 0 5M19 7a7 7 0 0 1 0 10");
 export const GiSun = Glyph(
   "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
 );
