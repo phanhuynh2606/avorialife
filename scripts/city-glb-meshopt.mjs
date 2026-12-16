@@ -43,6 +43,7 @@ if (mode === "decode") {
   if (triangleBudget) simplifyGeometry(Number(triangleBudget), decodedViews);
   for (const key of ["extensionsUsed", "extensionsRequired"]) {
     doc[key] = (doc[key] ?? []).filter((name) => name !== extension);
+    if (!doc[key].length) delete doc[key];
   }
   doc.buffers = [{ byteLength: length }];
 } else if (mode === "encode") {

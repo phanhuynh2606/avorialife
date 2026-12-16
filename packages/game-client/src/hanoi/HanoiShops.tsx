@@ -10,6 +10,7 @@ import {
 } from "@avoria/game-config";
 import { E, makeKit } from "../kit";
 import { usePlayerPos } from "../hooks/use-player-pos";
+import { extendBuildingBase } from "./geo-utils";
 
 const COLORS = {
   plaster: "#e6b85c",
@@ -665,13 +666,14 @@ export const WalkInConvenienceStore = memo(function WalkInConvenienceStore({
   const rightDoor = useRef<THREE.Mesh>(null);
   const slideRef = useRef(0);
 
-  const geos = useMemo(
-    () =>
+  const geos = useMemo(() => {
+    const storeGeometry =
       store.variant === "old-quarter"
         ? buildOldQuarterStoreGeometry()
-        : buildCircle2FStoreGeometry(),
-    [store.variant],
-  );
+        : buildCircle2FStoreGeometry();
+    if (storeGeometry.base) extendBuildingBase(storeGeometry.base, floorY);
+    return storeGeometry;
+  }, [store.variant, floorY]);
   useDispose(geos, () => {
       geos.base?.dispose();
       geos.upper?.dispose();

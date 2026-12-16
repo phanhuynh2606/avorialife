@@ -85,6 +85,51 @@ it("shows the traffic group only after its preparation finishes", () => {
   expect(visible).toBe(true);
 });
 
+it("reduces traffic off-screen between rush hours without rebuilding the fleet", () => {
+  audit.ready = true;
+  const vehicles = Array.from({ length: 19 }, (_, i) => {
+    const x = (i - 9) * 8;
+    return {
+      a: { x, y: 90 },
+      b: { x, y: 130 },
+      length: 40,
+      yaw: 0,
+      links: [{ to: i }],
+    };
+  });
+  const { object } = HanoiAmbient({
+    paths: { vehicles, walkers: [] },
+    tier: "Trung",
+  }).props as { object: THREE.Group };
+  const counts = () =>
+    object.children.map((mesh) => (mesh as THREE.InstancedMesh).count);
+  const camera = new THREE.PerspectiveCamera(100, 1);
+  const step = () => audit.frames[0]!({ camera }, 0.25);
+  const clock = vi.spyOn(Date.prototype, "getUTCHours").mockReturnValue(1);
+  let seed = 1209;
+  const random = vi.spyOn(Math, "random").mockImplementation(() => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  });
+  try {
+    for (let i = 0; i < 16; i++) step();
+    expect(counts()).toEqual([7, 12, 0]);
+    camera.rotation.y = Math.PI;
+    clock.mockReturnValue(16);
+    step();
+    expect(counts()).toEqual([7, 12, 0]);
+    camera.rotation.y = 0;
+    step();
+    expect(counts()).toEqual([2, 4, 0]);
+    clock.mockReturnValue(11);
+    step();
+    expect(counts()).toEqual([3, 5, 0]);
+  } finally {
+    clock.mockRestore();
+    random.mockRestore();
+  }
+});
+
 it.each([false, true])(
   "keeps ride drivers' visibility tied to preparation: %s",
   (ready) => {

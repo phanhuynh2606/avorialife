@@ -13,9 +13,15 @@ import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
 import { usePlayerPos } from "../hooks/use-player-pos";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
+import { vnHour } from "../world";
 import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
 import { AMBIENT_COLORS, type AmbientKind } from "./ambient-models";
-import { spawnRoadUser, stepRoadUser, type RoadUser } from "./ambient-traffic";
+import {
+  ambientDensity,
+  spawnRoadUser,
+  stepRoadUser,
+  type RoadUser,
+} from "./ambient-traffic";
 import { bodyHitsProp } from "./prop-colliders";
 import { bodyHitsStreetTree } from "./street-tree-trunks";
 import { hitsBench } from "./hanoi-benches";
@@ -117,6 +123,7 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
     camera.getWorldPosition(eye).sub(origin);
     const radius = TIERS[tier].radius;
     const spawn = (world.since += dt) >= SPAWN_INTERVAL;
+    const density = spawn ? ambientDensity(vnHour()) : 1;
     if (spawn) {
       world.since = 0;
       frustum.setFromProjectionMatrix(
@@ -160,7 +167,8 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
       variants.forEach(({ mesh }) => {
         mesh.count = 0;
       });
-      if (spawn && actors.length < capacity) {
+      const target = Math.round(capacity * density);
+      if (spawn && actors.length < target) {
         for (let attempt = 0; attempt < 42 && spawns.length; attempt++) {
           const track = spawns[Math.floor(Math.random() * spawns.length)]!;
           const t = 0.2 + Math.random() * 0.6;
@@ -200,6 +208,7 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
         }
       }
       let count = 0;
+      let surplus = actors.length - target;
       for (const actor of actors) {
         stepRoadUser(
           actor,
@@ -210,18 +219,27 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
           pedestrianBlocked,
         );
         const { x, z } = actor;
-        if (Math.hypot(x - eye.x, z - eye.z) > radius) continue;
+        const range = Math.hypot(x - eye.x, z - eye.z);
+        if (range > radius) {
+          surplus--;
+          continue;
+        }
+        // Khi qua giờ cao điểm chỉ rút người và xe ở xa, ngoài khung hình.
         if (
           spawn &&
-          actor.waiting > 8 &&
-          Math.hypot(x - eye.x, z - eye.z) > SPAWN_DISTANCE
+          (surplus > 0 || actor.waiting > 8) &&
+          range > SPAWN_DISTANCE &&
+          Math.hypot(x - playerBody.x, z - playerBody.z) > SPAWN_DISTANCE
         ) {
           spawnBounds.center.set(
             x + origin.x,
             height + origin.y + 0.8,
             z + origin.z,
           );
-          if (!frustum.intersectsSphere(spawnBounds)) continue;
+          if (!frustum.intersectsSphere(spawnBounds)) {
+            surplus--;
+            continue;
+          }
         }
         pose.position.set(
           x,

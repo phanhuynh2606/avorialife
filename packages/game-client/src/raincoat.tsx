@@ -10,45 +10,49 @@ export type RaincoatFit = "walk" | Exclude<VehicleKind, "car">;
 interface RaincoatProps {
   avatar: THREE.Object3D;
   fit: RaincoatFit;
+  helmet?: boolean;
 }
 
 const isSkinned = (o: THREE.Object3D | undefined): o is THREE.SkinnedMesh =>
   o !== undefined && "isSkinnedMesh" in o && o.isSkinnedMesh === true;
 
-export function Raincoat({ avatar, fit }: RaincoatProps) {
-  // Service worker cache-first: phân biệt áo mới với GLB cũ ở cùng đường dẫn.
-  const { scene } = useGLTF(`${RAINCOATS_MODEL}?v=4`);
+export function Raincoat({ avatar, fit, helmet = false }: RaincoatProps) {
+  const { scene } = useGLTF(`${RAINCOATS_MODEL}?v=5`);
   const templateName = fit === "walk" ? "RaincoatWalk" : "RaincoatRide";
-  const mesh = useMemo(() => {
-    const source = scene.getObjectByName(templateName);
+  const parts = useMemo(() => {
     const body = avatar.getObjectByProperty("isSkinnedMesh", true);
-    if (!isSkinned(source) || !isSkinned(body)) return null;
-
-    const bodyBones = new Map(body.skeleton.bones.map((bone, i) => [bone.name, i]));
-    const bones: THREE.Bone[] = [];
-    const inverses: THREE.Matrix4[] = [];
-    for (const joint of source.skeleton.bones) {
-      const index = bodyBones.get(joint.name);
-      if (index === undefined) return null;
-      bones.push(body.skeleton.bones[index]!);
-      inverses.push(body.skeleton.boneInverses[index]!);
+    if (!isSkinned(body)) return [];
+    const joints = new Map(
+      body.skeleton.bones.map((bone) => [bone.name, bone]),
+    );
+    const meshes: THREE.SkinnedMesh[] = [];
+    for (const name of helmet
+      ? [templateName]
+      : [templateName, "RaincoatHood"]) {
+      const source = scene.getObjectByName(name);
+      if (!isSkinned(source)) continue;
+      const bones = source.skeleton.bones.map((bone) => joints.get(bone.name));
+      if (!bones.every((bone) => bone !== undefined)) continue;
+      // Preset và áo dùng chung tên xương nhưng có bind pose khác nhau.
+      const mesh = new THREE.SkinnedMesh(source.geometry, source.material);
+      mesh.name = name;
+      mesh.bind(
+        new THREE.Skeleton(bones, source.skeleton.boneInverses),
+        source.bindMatrix,
+      );
+      mesh.frustumCulled = false;
+      meshes.push(mesh);
     }
-    // Geometry is in the same metre-scale bind space as the preset. Map its
-    // joint indices to the preset's live bones so existing clips and IK drive it.
-    const coat = new THREE.SkinnedMesh(source.geometry, source.material);
-    // Ghi chiều sâu để các nếp gấp và mép vạt không vẽ đè lên mặt ngoài gần camera.
-    for (const material of Array.isArray(source.material) ? source.material : [source.material]) {
-      material.depthWrite = true;
-    }
-    coat.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
-    coat.frustumCulled = false;
-    return coat;
-  }, [avatar, scene, templateName]);
-  useDispose(mesh, (coat) => coat?.skeleton.dispose());
+    return meshes;
+  }, [avatar, scene, templateName, helmet]);
+  useDispose(parts, (meshes) =>
+    meshes.forEach((mesh) => mesh.skeleton.dispose()),
+  );
 
-  if (!mesh) return null;
-  if (mesh.morphTargetInfluences) {
-    mesh.morphTargetInfluences[0] = fit === "bicycle" ? 0 : 1;
-  }
-  return <primitive object={mesh} dispose={null} />;
+  return parts.map((mesh) => {
+    if (mesh.morphTargetInfluences) {
+      mesh.morphTargetInfluences[0] = fit === "bicycle" ? 0 : 1;
+    }
+    return <primitive key={mesh.name} object={mesh} dispose={null} />;
+  });
 }

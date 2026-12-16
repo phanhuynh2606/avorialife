@@ -1,9 +1,19 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.17",
+    date: "17/12/2026",
+    items: [
+      "Khép khe hở dưới chân nhà ống, cửa hàng và một số công trình quanh Hồ Gươm. Chân tường nhà ống không còn bị sọc khi nhìn gần.",
+    ],
+  },
+  {
     version: "2026.12.16",
     date: "16/12/2026",
     items: [
+      "Sửa lỗi Quán Trà Đá Bà Tư, chậu hoa trước quán và Cung Giải Trí lơ lửng trên mặt đất.",
+      "Áo mưa có mũ trùm và tay áo khi đi bộ, vạt trước phủ tay lái khi đi xe. Tài xế Crab vẫn đội mũ bảo hiểm.",
+      "Phố Hà Nội đông xe và người đi bộ hơn vào giờ cao điểm, thưa dần về đêm trên mức đồ họa Trung và Cao.",
       "Bảng ô đất và cây trồng mở nhanh hơn ngay lần đầu vào vườn.",
       "Bảng tên ở chòi câu không còn che mặt hồ. Khi chạy đơn trên điện thoại, chạm vào tốc độ để mở Radio.",
       "Cụm lái cảm ứng và bảng câu cá có biểu tượng mới để bạn dễ nhận ra từng thao tác.",

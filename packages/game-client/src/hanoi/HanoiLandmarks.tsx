@@ -39,6 +39,7 @@ import { disposeModelObjects } from "../dispose-model-objects";
 import { usePlayerPos } from "../hooks/use-player-pos";
 import type { GameBridge } from "../bridge";
 import { landmarkLookaheadScore } from "./landmark-lookahead";
+import { extendBuildingBase } from "./geo-utils";
 import { LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
 import { fountainWaterMaterial } from "./lake";
@@ -49,6 +50,17 @@ type LandmarkName = keyof typeof HANOI_MODELS | `npc_${(typeof NPC_EXTERIORS)[nu
 const LANDMARK_MODELS: Readonly<Partial<Record<LandmarkName, string>>> = HANOI_MODELS;
 
 const MONUMENTS = new Set(["tuong_dai_ly_thai_to", "cam_tu_quan", "tuong_duc_me", "dai_vua_le", "dong_kinh_nghia_thuc"]);
+
+// Các đế này nằm một phần hoặc toàn bộ trên nền đất thấp hơn điểm đặt GLB.
+const RAISED_BASES = new Set<LandmarkName>([
+  "bao_ha_noi_moi",
+  "kem_trang_tien",
+  "cot_moc_km0",
+  "thap_but",
+  "thap_hoa_phong",
+  "dai_vua_le",
+  "cam_tu_quan",
+]);
 
 /** Tải công trình GLB dựng đúng tỉ lệ 1:1 theo mét (gốc tâm đáy, +Z mặt tiền), tăng nhẹ phát sáng khi đêm. */
 const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
@@ -77,6 +89,7 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   onReady: (compiled?: boolean) => void;
 }) {
   const get = useThree((state) => state.get);
+  const floorY = position[1];
   const resources = useMemo(() => {
     const banner = subtitle ? createWelcomeBanner(subtitle) : undefined;
     const clone = scene.clone(true);
@@ -91,6 +104,7 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
     const list: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
     const facadeWash = new Set<THREE.MeshStandardMaterial>();
     const clonedMats = new Map<THREE.Material, THREE.Material>();
+    const bases: THREE.BufferGeometry[] = [];
     clone.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.receiveShadow = true;
@@ -101,6 +115,12 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
         return;
       }
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      if (RAISED_BASES.has(name) && o.geometry.boundingBox!.min.y === 0) {
+        // Giữ nguyên mép vát 2–5 cm để mặt dưới tối màu không bị kéo dài. Tháp Bút có chân đá tự nhiên.
+        const bevel = name === "thap_but" ? 0 : 0.05;
+        o.geometry = extendBuildingBase(o.geometry.clone(), floorY, bevel);
+        bases.push(o.geometry);
+      }
       scale.setFromMatrixScale(o.matrixWorld);
       o.geometry.boundingBox!.getSize(size).multiply(scale);
       if (!(o.material instanceof THREE.Material && o.material.transparent) &&
@@ -133,18 +153,33 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
       clone.add(mesh);
       meshList.push(mesh);
     }
-    return { model: clone, meshes: meshList, shadowCasters, emissives: list, banner, spray, edge, trim, facadeWash };
-  }, [scene, subtitle, scaleX, name]);
+    return {
+      model: clone,
+      meshes: meshList,
+      shadowCasters,
+      emissives: list,
+      banner,
+      spray,
+      edge,
+      trim,
+      facadeWash,
+      bases,
+    };
+  }, [scene, subtitle, scaleX, name, floorY]);
   const { model, meshes, shadowCasters, emissives } = resources;
 
-  useDispose(resources, ({ model, banner, emissives, spray, edge, trim }) => {
-    edge?.dispose();
-    trim?.dispose();
-    spray?.dispose();
-    disposeModelObjects(model);
-    banner?.dispose();
-    emissives.forEach(({ mat }) => mat.dispose());
-  });
+  useDispose(
+    resources,
+    ({ model, banner, emissives, spray, edge, trim, bases }) => {
+      bases.forEach((geometry) => geometry.dispose());
+      edge?.dispose();
+      trim?.dispose();
+      spray?.dispose();
+      disposeModelObjects(model);
+      banner?.dispose();
+      emissives.forEach(({ mat }) => mat.dispose());
+    },
+  );
 
   useLayoutEffect(() => {
     for (const mesh of meshes) {

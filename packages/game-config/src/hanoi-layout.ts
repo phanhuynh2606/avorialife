@@ -457,7 +457,10 @@ export function planStreetLife(sidewalkY: number, map = HANOI_MAP) {
 
 /** Mặt tiền +Z. Mẫu cũ lấy `deg` và `gap` từ điểm NPC. `gap` âm cho phép bến tàu chìa ra hồ. */
 export const GAME_HALL_BUILDING = {
-  code: "khu_tro_choi", w: 22, d: 11, base: "sidewalk",
+  code: "khu_tro_choi",
+  w: 22,
+  d: 11,
+  base: "ground",
   placement: { front: { x: 467.32, y: 3.37 }, yaw: Math.atan2(108.06, -32.52) },
 } as const;
 
@@ -546,7 +549,7 @@ const EAST_FISHING_HUT = { code: FISHING_CONFIG.eastPoi, w: 5.2, d: 3.5, base: "
   front: lakeDockFront(LAKE_BOARDWALK_DOCKS.east), yaw: LAKE_BOARDWALK_DOCKS.east.yaw,
 } } as const;
 export const SERVICE_BUILDINGS = [
-  { code: "tra_da_ba_tu", deg: 16, gap: 1.8, w: 5.8, d: 4.2, base: "sidewalk" },
+  { code: "tra_da_ba_tu", deg: 16, gap: 1.8, w: 5.8, d: 4.2, base: "greenery" },
   GAME_HALL_BUILDING,
   FISHING_HUT,
   EAST_FISHING_HUT,

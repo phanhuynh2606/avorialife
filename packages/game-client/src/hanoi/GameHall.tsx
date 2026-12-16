@@ -96,8 +96,8 @@ function Bay({ x, door }: { x: number; door: boolean }) {
       ))}
       {door && (
         <>
-          <Box s={[BAY - 0.8, 0.12, 1.4]} p={[0, 0.34, 0.75]} c="#b9b3a6" />
-          <Box s={[BAY - 1.2, 0.02, 1.3]} p={[0, 0.41, 0.75]} c="#8a1f24" />
+          <Box s={[BAY - 0.8, 0.1, 0.28]} p={[0, 0.05, 0.14]} c="#b9b3a6" />
+          <Box s={[BAY - 1.2, 0.02, 0.26]} p={[0, 0.11, 0.14]} c="#8a1f24" />
         </>
       )}
     </group>
@@ -140,7 +140,10 @@ export const GameHall = memo(function GameHall() {
   useDispose(piece, (t) => t.dispose());
   const towerTop = TOP + 3.6;
   return (
-    <group position={[front.x, HANOI_SURFACE.sidewalk, front.y]} rotation-y={yaw}>
+    <group
+      position={[front.x, HANOI_SURFACE[GAME_HALL_BUILDING.base], front.y]}
+      rotation-y={yaw}
+    >
       {/* nền đá + thân nhà */}
       <Box s={[W + 0.6, 0.3, D + 0.6]} p={[0, 0.15, -D / 2]} c={C.base} />
       <Box s={[W, TOP, D]} p={[0, 0.3 + TOP / 2, -D / 2]} c={C.wall} />

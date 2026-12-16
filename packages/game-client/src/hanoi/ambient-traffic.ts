@@ -1,4 +1,7 @@
-import type { HanoiAmbientTrack } from "@avoria/game-config";
+import {
+  DEFAULT_GAMEPLAY_CONFIG,
+  type HanoiAmbientTrack,
+} from "@avoria/game-config";
 import type { AmbientKind } from "./ambient-models";
 
 type Link = HanoiAmbientTrack["links"][number];
@@ -6,6 +9,25 @@ type Leg = Omit<HanoiAmbientTrack, "links">;
 const SPEED = { car: 9, motorbike: 10, walker: 1.35 };
 const LENGTH = { car: 2.8, motorbike: 1.05, walker: 0.3 };
 const WIDTH = { car: 1.12, motorbike: 0.38, walker: 0.3 };
+
+/** Cùng lịch mặc định với Crab, chỉ điều chỉnh số instance trong giới hạn đồ họa. */
+export function ambientDensity(hour: number) {
+  const { demandByHour, nightBonus } = DEFAULT_GAMEPLAY_CONFIG.shipper;
+  const minute = Math.round(hour * 60);
+  if (
+    demandByHour.some(
+      ({ startMinute, endMinute }) =>
+        minute >= startMinute && minute < endMinute,
+    )
+  )
+    return 1;
+  const { startMinute, endMinute } = nightBonus;
+  const night =
+    startMinute < endMinute
+      ? minute >= startMinute && minute < endMinute
+      : minute >= startMinute || minute < endMinute;
+  return night ? 0.35 : 0.7;
+}
 
 interface Body {
   x: number;

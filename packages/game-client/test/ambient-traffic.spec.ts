@@ -1,11 +1,29 @@
 import { expect, it } from "vitest";
 import type { HanoiAmbientTrack } from "@avoria/game-config";
 import {
+  ambientDensity,
   overlap,
   spawnRoadUser,
   stepRoadUser,
   type RoadUser,
 } from "../src/hanoi/ambient-traffic";
+
+it("uses Vietnam rush hours, with quieter traffic overnight and no extra peak instances", () => {
+  for (const [start, end] of [
+    [6, 9],
+    [11, 13.5],
+    [17, 20],
+  ] as const) {
+    expect(ambientDensity(start - 1 / 60)).toBe(0.7);
+    expect(ambientDensity(start)).toBe(1);
+    expect(ambientDensity(end - 1 / 60)).toBe(1);
+    expect(ambientDensity(end)).toBe(0.7);
+  }
+  expect(ambientDensity(21)).toBe(0.35);
+  expect(ambientDensity(0)).toBe(0.35);
+  expect(ambientDensity(5 - 1 / 60)).toBe(0.35);
+  expect(ambientDensity(5)).toBe(0.7);
+});
 
 function lane(
   x: number,

@@ -148,13 +148,13 @@ const planStreetTrees = () => clearTrees([
 ]);
 
 const toTrees = (
-  pts: readonly (readonly [number, number])[],
-  y: number,
+  pts: readonly (readonly [x: number, z: number, height?: number])[],
+  defaultHeight: number,
   base: number,
   step = 0.08,
 ): StreetTreeInstance[] =>
   clearTrees(
-    pts.map(([x, z], i) => ({
+    pts.map(([x, z, y = defaultHeight], i) => ({
       position: [x, y, z],
       scale: base + (i % 4) * step,
       rotationY: i * 1.9,
@@ -272,7 +272,11 @@ const planDecorTrees = () => mergeTreeGroups([
     kind: "bougainvillea",
     instances: toTrees(
       [
-        [serviceLots.tra_da_ba_tu[0] - 2.2, serviceLots.tra_da_ba_tu[1] - 0.5],
+        [
+          serviceLots.tra_da_ba_tu[0] - 2.2,
+          serviceLots.tra_da_ba_tu[1] - 0.5,
+          HANOI_SURFACE.greenery,
+        ],
         [serviceLots.tra_da_ba_tu[0] + 2.2, serviceLots.tra_da_ba_tu[1] - 0.5],
         [65, -422],
         [80, -415],

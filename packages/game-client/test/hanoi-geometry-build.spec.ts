@@ -1,12 +1,88 @@
 import { it, expect } from "vitest";
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three/webgpu";
-import { HANOI_MAP, HANOI_SURFACE, frontFrame } from "@avoria/game-config";
+import {
+  BoxGeometry,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  Raycaster,
+  Vector3,
+} from "three/webgpu";
+import {
+  GAME_HALL_BUILDING,
+  HANOI_MAP,
+  HANOI_SURFACE,
+  SERVICE_BUILDINGS,
+  TEA_SHOP_POI,
+  frontFrame,
+  serviceBuildingFrame,
+  serviceLots,
+} from "@avoria/game-config";
 import { buildHanoiMeshes } from "../src/hanoi/HanoiGeometry";
+import { buildKitHouseGeometry } from "../src/hanoi/HanoiPropsLayer";
+import { buildCityDetailPlan } from "../src/hanoi/city-detail-plan";
 import { facadeIsExposed, hasSimpleFacade, houseHash, indexFacadeNeighbors, planHouseStyles, proceduralBuildings } from "../src/hanoi/hanoi-houses";
 import { frontageGeometry } from "../src/hanoi/frontage";
+import { extendBuildingBase } from "../src/hanoi/geo-utils";
 import { buildI2tGeometry } from "../src/hanoi/i2t-parts";
+import { buildNhaOngGeometry } from "../src/hanoi/nha-ong";
 import { NHA_PHAP_VANG_PARTS } from "../src/hanoi/nha-phap-vang.generated";
 import { buildRoof } from "../src/hanoi/roofs";
+
+it("kéo chân tường xuống đất nhưng giữ nguyên bậc, mặt sàn và mái", () => {
+  const { ground, sidewalk, footway, greenery } = HANOI_SURFACE;
+  const material = new MeshBasicMaterial({ side: DoubleSide });
+  for (const overview of [false, true]) {
+    const house = buildNhaOngGeometry("pho-co", overview).solid;
+    const kit = buildKitHouseGeometry(NHA_PHAP_VANG_PARTS, overview);
+    for (const geometry of [house.clone(), kit]) {
+      const original = geometry.getAttribute("position").array.slice();
+      extendBuildingBase(geometry, sidewalk);
+      const positions = geometry.getAttribute("position");
+      let moved = 0;
+      for (let i = 0; i < positions.count; i++) {
+        const y = original[3 * i + 1]!;
+        if (positions.getY(i) === y) continue;
+        expect(y).toBeCloseTo(0, 5);
+        expect(positions.getY(i) + sidewalk).toBeCloseTo(ground, 5);
+        moved++;
+      }
+      expect(moved).toBeGreaterThan(0);
+      const mesh = new Mesh(geometry, material);
+      mesh.position.y = sidewalk;
+      mesh.updateMatrixWorld();
+      const ray = new Raycaster(
+        new Vector3(0, (ground + sidewalk) / 2, -15),
+        new Vector3(0, 0, 1),
+      );
+      const hits = ray.intersectObject(mesh);
+      expect(hits[0]?.point.z).toBeLessThan(-8);
+      if (geometry === kit) {
+        expect(hits.filter(({ point }) => point.z === -9)).toHaveLength(1);
+      }
+      geometry.dispose();
+    }
+  }
+  for (const floor of [footway, greenery]) {
+    const slab = new BoxGeometry(3, 0.12, 4, 1, 4).translate(0, 0.06, 0);
+    slab.computeBoundingBox();
+    slab.computeBoundingSphere();
+    extendBuildingBase(slab, floor, 0.05);
+    const positions = slab.getAttribute("position");
+    const heights = Array.from(
+      { length: positions.count },
+      (_, i) => positions.getY(i) + floor,
+    );
+    expect(heights).toContainEqual(expect.closeTo(ground + 0.03, 5));
+    expect(heights).toContainEqual(expect.closeTo(floor + 0.06, 5));
+    expect(slab.boundingBox!.min.y + floor).toBeCloseTo(ground);
+    expect(slab.boundingBox!.max.y).toBeCloseTo(0.12);
+    expect(slab.boundingSphere!.containsPoint(slab.boundingBox!.min)).toBe(
+      true,
+    );
+    slab.dispose();
+  }
+  material.dispose();
+});
 
 it("cắt nền, cỏ, sân, tường và mái theo lòng đường khi dựng mesh", () => {
   const outline = [{ x: -8, y: -4 }, { x: 0, y: -4 }, { x: 0, y: 4 }, { x: -8, y: 4 }, { x: -8, y: -4 }];
@@ -57,6 +133,30 @@ it("dựng được toàn bộ hình học bản đồ Hà Nội", () => {
   const ground = [m.ground, m.grass, m.flowers, m.pavedCourts].flatMap((geometry) =>
     geometry ? [new Mesh(geometry, material)] : []);
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  const surfaces = [
+    ...ground,
+    new Mesh(m.footpaths, material),
+    ...m.sidewalksBy.map(({ geometry }) => new Mesh(geometry, material)),
+  ];
+  const checkBase = (x: number, y: number, z: number) => {
+    ray.ray.origin.set(x, 1, z);
+    const hit = ray.intersectObjects(surfaces)[0];
+    expect.soft(hit?.point.y, `Chân đế tại (${x}, ${z})`).toBeCloseTo(y, 4);
+  };
+  const teaShop = SERVICE_BUILDINGS.find(({ code }) => code === TEA_SHOP_POI)!;
+  for (const building of [teaShop, GAME_HALL_BUILDING]) {
+    const { outline } = serviceBuildingFrame(building);
+    for (const { x, y } of outline.slice(0, -1))
+      checkBase(x, HANOI_SURFACE[building.base], y);
+  }
+  const [teaX, teaZ] = serviceLots[TEA_SHOP_POI];
+  const pots = buildCityDetailPlan()
+    .treeGroups.find(({ kind }) => kind === "bougainvillea")!
+    .instances.filter(
+      ({ position: [x, , z] }) => Math.hypot(x - teaX, z - teaZ) < 3,
+    );
+  expect(pots).toHaveLength(2);
+  for (const { position } of pots) checkBase(...position);
   const covered: number[][] = [];
   for (const { geometry } of m.roadsBy) {
     const positions = geometry.getAttribute("position");

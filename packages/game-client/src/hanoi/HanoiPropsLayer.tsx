@@ -7,7 +7,8 @@ import { HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, HANOI_OFFSET, p
 import { buildNhaOngGeometry, createFoliageMaterial, createNhaOngMaterial, NHA_ONG_SIZE, type NhaOngVariant } from "./nha-ong";
 import { buildStreetProp, PROPS_ATLAS_URL, STONE_BENCH, type StreetPropId } from "./street-props";
 import { buildSalonKiosk } from "./salon-kiosk";
-import { buildI2tGeometry } from "./i2t-parts";
+import { extendBuildingBase } from "./geo-utils";
+import { buildI2tGeometry, type I2tPart } from "./i2t-parts";
 import { NHA_PHAP_VANG_PARTS } from "./nha-phap-vang.generated";
 import { NHA_GO_XANH_PARTS } from "./nha-go-xanh.generated";
 import { NHA_VANG_BAN_CONG_PARTS } from "./nha-vang-ban-cong.generated";
@@ -30,6 +31,23 @@ import { setPropBoxes, type PropBox } from "./prop-colliders";
 
 // bộ nhà ống img2threejs theo docs/references/landmark-houses/08–11 (rộng 4 m, sâu 9 m)
 const KIT_HOUSES = [NHA_PHAP_VANG_PARTS, NHA_GO_XANH_PARTS, NHA_VANG_BAN_CONG_PARTS, NHA_TRANG_SAN_THUONG_PARTS];
+
+export function buildKitHouseGeometry(
+  parts: readonly I2tPart[],
+  overview: boolean,
+) {
+  // Tường và bệ cùng sâu 9 m. Đặt ba tường lên bệ để tránh hai mặt trùng nhau khi kéo dài chân nhà.
+  const baseHeight = parts.find((part) => part.id === "plinth")!.m[5]!;
+  const fitted = parts.map((part) => {
+    if (!["back", "side_0", "side_1"].includes(part.id)) return part;
+    const m = [...part.m];
+    m[5] = m[5]! - baseHeight;
+    m[13] = m[13]! + baseHeight / 2;
+    return { ...part, m };
+  });
+  return buildI2tGeometry(fitted, undefined, overview);
+}
+
 /** Biển chữ từng mẫu trong khung nhà (m, gốc giữa chân mặt tiền): khớp khối "sign" của parts.py mỗi mẫu */
 export const KIT_SIGNS = [
   { text: "TRÀ BI ĐAO", y: 4.41, z: 0.16, w: 2.9, h: 0.6 },
@@ -274,17 +292,30 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, 
   }, [sidewalk, vignettes]);
   const houses = useMemo(() => {
     const solidMat = createNhaOngMaterial();
-    return (Object.keys(plan.nhaOng) as NhaOngVariant[]).map((v) => {
-      const g = buildNhaOngGeometry(v, overview && v !== "goi-dau");
-      const parts: Part[] = [
-        { geometry: g.solid, material: solidMat, shadow: true, camBlock: true },
-        { geometry: g.glass, material: glassMat },
-        { geometry: g.glow, material: glowMat },
-      ];
-      if ((!overview || v === "goi-dau") && g.foliage.attributes.position) parts.push({ geometry: g.foliage, material: createFoliageMaterial(), shadow: true });
-      return { v, parts };
-    });
-  }, [plan, overview]);
+    const variants = Object.keys(plan.nhaOng) as NhaOngVariant[];
+    return variants
+      .filter((v) => plan.nhaOng[v].length > 0)
+      .map((v) => {
+        const g = buildNhaOngGeometry(v, overview && v !== "goi-dau");
+        const solid = extendBuildingBase(
+          g.solid.clone(),
+          HANOI_SURFACE.sidewalk,
+        );
+        const parts: Part[] = [
+          { geometry: solid, material: solidMat, shadow: true, camBlock: true },
+          { geometry: g.glass, material: glassMat },
+          { geometry: g.glow, material: glowMat },
+        ];
+        if ((!overview || v === "goi-dau") && g.foliage.attributes.position)
+          parts.push({
+            geometry: g.foliage,
+            material: createFoliageMaterial(),
+            shadow: true,
+          });
+        return { v, parts, solid };
+      });
+  }, [plan.nhaOng, overview]);
+  useDispose(houses, (items) => items.forEach(({ solid }) => solid.dispose()));
   const salonParts = useMemo<Part[]>(() => {
     const k = buildSalonKiosk();
     return [
@@ -293,7 +324,14 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, 
     ];
   }, []);
   const kitParts = useMemo<Part[][]>(
-    () => KIT_HOUSES.map((p) => [{ geometry: buildI2tGeometry(p, undefined, overview), material: propSolidMat, shadow: true, camBlock: true }]),
+    () =>
+      KIT_HOUSES.map((parts) => {
+        const geometry = buildKitHouseGeometry(parts, overview);
+        extendBuildingBase(geometry, HANOI_SURFACE.sidewalk);
+        return [
+          { geometry, material: propSolidMat, shadow: true, camBlock: true },
+        ];
+      }),
     [overview],
   );
   useDispose(kitParts, (kits) => kits.flat().forEach(({ geometry }) => geometry.dispose()));

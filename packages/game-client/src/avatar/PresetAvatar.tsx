@@ -290,15 +290,16 @@ function Preset({
   const fitted = transitionVehicle && `${clip}_${transitionVehicle}`;
   const playbackClip = fitted && carAnimations.some(a => a.name === fitted) ? fitted : clip;
   useClipPlayback(model, actions, mixer, playbackClip, nonce, onFinished, playbackRate, progress, onFootstep);
+  const compressHair = !!(shipperOnDuty || raincoat);
   useLayoutEffect(() => {
     model.traverse((object) => {
       const mesh = object as THREE.SkinnedMesh;
       const hair = mesh.morphTargetDictionary?.HelmetHair;
       if (hair !== undefined && mesh.morphTargetInfluences) {
-        mesh.morphTargetInfluences[hair] = shipperOnDuty ? 1 : 0;
+        mesh.morphTargetInfluences[hair] = compressHair ? 1 : 0;
       }
     });
-  }, [model, shipperOnDuty]);
+  }, [model, compressHair]);
   useLayoutEffect(() => onReady?.(), [model, onReady]);
 
   const ready = usePrecompiled(model);
@@ -306,9 +307,15 @@ function Preset({
   return (
     <group visible={ready}>
       <primitive object={model}>
-        {raincoat && <Suspense fallback={null}><Raincoat avatar={model} fit={raincoat} /></Suspense>}
+        {raincoat && (
+          <Suspense fallback={null}>
+            <Raincoat avatar={model} fit={raincoat} helmet={shipperOnDuty} />
+          </Suspense>
+        )}
       </primitive>
-      {shipperOnDuty && <ShipperUniform avatar={model} careerTier={shipperCareerTier} />}
+      {shipperOnDuty && (
+        <ShipperUniform avatar={model} careerTier={shipperCareerTier} />
+      )}
     </group>
   );
 }
