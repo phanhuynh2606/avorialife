@@ -1,12 +1,14 @@
-import { readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { useGLTF } from "@react-three/drei";
 import { SkinnedMesh, type Group } from "three/webgpu";
 import { describe, expect, it, vi } from "vitest";
 import { Raincoat } from "../src/raincoat";
 import { loadGaitGlb, MODELS as CHARACTERS } from "./gait-mesh";
 
 let scene: Group;
-vi.mock("@react-three/drei", () => ({ useGLTF: () => ({ scene }) }));
+vi.mock("@react-three/drei", () => ({ useGLTF: vi.fn(() => ({ scene })) }));
 vi.mock("react", () => ({
   useMemo: (create: () => unknown) => create(),
   useEffect: () => {},
@@ -44,13 +46,12 @@ function boneNames(doc: GlbDocument) {
 }
 
 describe("raincoat models", () => {
+  const bytes = readFileSync(resolve(MODELS, "outfits/raincoats.glb"));
   const coats = readGlb("outfits/raincoats.glb");
 
   it("exports both skinned fits within the material and geometry budget", () => {
     // Mốc 5b89519b là 71.900 byte, cho phép tăng 30%.
-    expect(
-      statSync(resolve(MODELS, "outfits/raincoats.glb")).size,
-    ).toBeLessThanOrEqual(93_470);
+    expect(bytes.length).toBeLessThanOrEqual(93_470);
     const hood = coats.nodes.find((node) => node.name === "RaincoatHood")!;
     expect(hood.skin).toBeDefined();
     const ride = coats.nodes.find((node) => node.name === "RaincoatRide")!;
@@ -87,6 +88,13 @@ describe("raincoat models", () => {
     scene = (await loadGaitGlb(new URL("../outfits/raincoats.glb", CHARACTERS)))
       .scene;
     const walk = Raincoat({ avatar, fit: "walk" });
+    const version = createHash("sha256")
+      .update(bytes)
+      .digest("hex")
+      .slice(0, 8);
+    expect(useGLTF).toHaveBeenCalledWith(
+      `/models/outfits/raincoats.glb?v=${version}`,
+    );
     expect(walk.map((part) => part.key)).toEqual([
       "RaincoatWalk",
       "RaincoatHood",

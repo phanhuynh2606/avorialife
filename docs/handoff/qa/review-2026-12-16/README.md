@@ -289,3 +289,14 @@ Vitest đạt 1.068/1.068 test trong 174 file. Build xuất 31 trang, typecheck 
 ### Chân nhà trên Production
 
 Sau khi kiểm tra Local, mở [khu nhà ống](https://xomvuon.online/lab/city?at=-136,-259) và [khu Báo Hà Nội Mới](https://xomvuon.online/lab/city?at=42,174) trên bản công khai, lần lượt bằng WebGL2 và WebGPU ở mức Trung. Trên mỗi backend, 153 điểm sau 51 nhà ống vẫn hở 20 cm. Đối chiếu thêm 98 điểm nền ở chín địa điểm còn lại. Mỗi địa điểm vẫn có khe, mức lớn nhất từ 1,7 đến 20 cm đúng như bảng trước sửa. Không đăng nhập, ghi dữ liệu hay triển khai bản mới.
+
+## Kiểm tra sau khi push 80898007
+
+- [CI](https://github.com/phanhuynh2606/avorialife/actions/runs/49868053385), [build image backend](https://github.com/phanhuynh2606/avorialife/actions/runs/49868053896) và Cloudflare Pages của web và Admin đều báo thành công. Workflow backend đã chạy bước gọi Dokploy. Kết quả đó chưa xác nhận phiên bản đang chạy trên máy chủ.
+- Đo lại trên Chrome ở mức Trung sau khi web lên Production, bằng WebGPU và WebGL2. Quán Bà Tư chạm cỏ ở cao độ 3,7 cm tại cả sáu điểm. Hai chậu sát mặt cỏ và lối lát gạch. Bốn điểm dưới Cung Giải Trí cùng cao độ 2 cm với đất. Mỗi backend đều hết khe ở 153 điểm sau 51 nhà ống. Tại chín địa điểm còn lại, đáy chạm hoặc nằm dưới bề mặt, cả 98 mẫu nền khớp với Local. Tổng cộng kiểm tra 62 công trình, giữ nguyên vị trí Cô Mai.
+
+### Cache áo mưa
+
+- Lần kiểm tra `/models/outfits/raincoats.glb?v=5` lúc 01:13 giờ Việt Nam diễn ra trước khi Cloudflare phát hành web lúc 01:14. Lúc 01:15, điểm phục vụ Singapore trả `HIT`, `Age: 99` và 213.356 byte ở URL đó. Cùng đường dẫn không có query trả `MISS` và 84.884 byte, khớp file mới. Service worker cũng lưu theo URL đầy đủ.
+- Chuyển phiên bản vào `RAINCOATS_MODEL` trong `packages/assets-manifest/src/index.ts`. Dùng tám ký tự đầu SHA-256 của file, lần này là `0240bb4e`. Khi thay GLB, cập nhật cùng lúc phiên bản và đợi web phát hành xong mới kiểm tra URL mới trên Production.
+- Test đối chiếu URL thật được truyền cho `useGLTF` với SHA-256 của file đã xuất. Tái hiện thất bại với `?v=5`. Sau khi sửa, `pnpm exec vitest run packages/game-client/test/raincoat-assets.spec.ts apps/web/test/static-assets-worker.spec.ts --maxWorkers=2` đạt 12/12. Chrome Local dùng preset `female_01` và mưa mô phỏng trên lab phố, tải đúng 84.884 byte trùng từng byte với file gốc trên WebGPU và WebGL2. Kiểm tra áo và mũ trùm khi đi bộ, đi xe đạp và xe máy.

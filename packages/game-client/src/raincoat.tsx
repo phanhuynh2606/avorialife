@@ -17,7 +17,7 @@ const isSkinned = (o: THREE.Object3D | undefined): o is THREE.SkinnedMesh =>
   o !== undefined && "isSkinnedMesh" in o && o.isSkinnedMesh === true;
 
 export function Raincoat({ avatar, fit, helmet = false }: RaincoatProps) {
-  const { scene } = useGLTF(`${RAINCOATS_MODEL}?v=5`);
+  const { scene } = useGLTF(RAINCOATS_MODEL);
   const templateName = fit === "walk" ? "RaincoatWalk" : "RaincoatRide";
   const parts = useMemo(() => {
     const body = avatar.getObjectByProperty("isSkinnedMesh", true);

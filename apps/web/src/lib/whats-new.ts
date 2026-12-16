@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.17",
     date: "17/12/2026",
     items: [
+      "Sửa lỗi một số máy vẫn hiện áo mưa cũ sau khi cập nhật.",
       "Khép khe hở dưới chân nhà ống, cửa hàng và một số công trình quanh Hồ Gươm. Chân tường nhà ống không còn bị sọc khi nhìn gần.",
     ],
   },
