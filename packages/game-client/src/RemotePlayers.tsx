@@ -295,7 +295,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
             bicycleTransition={!!transition} keepDoorWristClear={carDoor?.keepWristClear} />}
         </Suspense>
       </group>
-      {showVehicle && <VehicleMesh key={remoteCode} kind={remoteCode} customization={r.vehiclePaint} plate={r.vehiclePlate} speedRef={speedRef} doorRef={doorAngle} rain={rain} night={night} onReadyChange={onVehicleReady} />}
+      {showVehicle && <VehicleMesh key={remoteCode} kind={remoteCode} customization={r.vehiclePaint} upgrades={r.vehicleUpgrades} plate={r.vehiclePlate} speedRef={speedRef} doorRef={doorAngle} rain={rain} night={night} onReadyChange={onVehicleReady} />}
       {showVehicle && shipperOnDuty && !shipperPassenger && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} careerTier={r.shipperCareerTier} />}
       {riding && !transition && shipperPassenger && <ShipperPassenger vehicle={remoteCode} />}
       <primitive object={plate} position={[0, 1.95, 0]} />

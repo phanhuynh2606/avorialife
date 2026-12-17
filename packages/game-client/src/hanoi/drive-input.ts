@@ -12,6 +12,8 @@ export function driveInput(
   dt: number,
   /** Cần lái cảm ứng (−1…1, ga tiến +, rẽ trái +); có phím bấm thì phím thắng. */
   pad?: { throttle: number; turn: number },
+  /** Hệ số từ nâng cấp xe (upgradedVehicle); thiếu = xe gốc. */
+  tune: { accelMul?: number; brakeDistanceMul?: number; slipMul?: number } = {},
 ) {
   const keyThrottle =
     Number(held.has("KeyW") || held.has("ArrowUp")) -
@@ -21,7 +23,9 @@ export function driveInput(
     Number(held.has("KeyD") || held.has("ArrowRight"));
   const throttle = keyThrottle || clampUnit(pad?.throttle ?? 0);
   const turn = keyTurn || clampUnit(pad?.turn ?? 0);
-  const accel = max / (car ? 2.4 : 1.6);
+  const accel = (max / (car ? 2.4 : 1.6)) * (tune.accelMul ?? 1);
+  // Quãng phanh tỉ lệ nghịch với lực hãm: ngắn đi 12% nghĩa là hãm mạnh gấp 1/0,88.
+  const brake = accel * 2.5 / (tune.brakeDistanceMul ?? 1);
   const brakingToStop = throttle < 0 && speed > 0.05;
   const want = brakingToStop
     ? 0
@@ -31,11 +35,11 @@ export function driveInput(
         ? 0.45 * max * throttle
         : 0;
   const rate = brakingToStop
-    ? accel * 2.5
+    ? brake
     : want === 0
       ? accel * 0.7
       : Math.sign(want) !== Math.sign(speed) && Math.abs(speed) > 0.05
-        ? accel * 2.5
+        ? brake
         : accel;
   const t = Math.min(dt, 0.05);
   const velocity =
@@ -50,7 +54,8 @@ export function driveInput(
         RIDE_HANDLING.turnRate[car ? "car" : "twoWheels"] *
         Math.min(1, magnitude / 3) *
         t) /
-      (1 + (magnitude / RIDE_HANDLING.steerFalloffSpeed) ** 2);
+      // Lốp bám tốt thì tốc độ cao ít "trượt" khỏi cua: giảm phần hụt lái.
+      (1 + (tune.slipMul ?? 1) * (magnitude / RIDE_HANDLING.steerFalloffSpeed) ** 2);
   const lean = car
     ? steering * 0.03 * (magnitude / max)
     : -steering * 0.35 * Math.min(1, magnitude / max);

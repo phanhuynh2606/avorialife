@@ -47,3 +47,17 @@ describe("driveInput cần lái cảm ứng", () => {
     expect(pad.yaw).toBeCloseTo(key.yaw, 6);
   });
 });
+
+describe("nâng cấp xe trong cảm giác lái", () => {
+  const dt = 0.02;
+  const brakeTime = (tune?: { brakeDistanceMul: number }) => {
+    let v = 15, steps = 0;
+    while (v > 0.05 && steps < 1000) { v = driveInput(new Set(["KeyS"]), v, 0, 0, 15, true, dt, undefined, tune).velocity; steps++; }
+    return steps;
+  };
+  it("phanh cấp cao dừng sớm hơn, lốp tốt quay đầu gắt hơn ở tốc độ cao", () => {
+    expect(brakeTime({ brakeDistanceMul: 0.64 })).toBeLessThan(brakeTime());
+    const turn = (slipMul?: number) => driveInput(new Set(["KeyA"]), 15, 1, 0, 15, true, dt, undefined, { slipMul }).yaw;
+    expect(turn(0.7)).toBeGreaterThan(turn());
+  });
+});

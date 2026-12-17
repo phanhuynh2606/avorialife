@@ -798,6 +798,7 @@ export default function PlayPage() {
           citySpawn={citySpawn}
           // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
           vehiclePaint={activeVehicle?.customization}
+          vehicleUpgrades={activeVehicle?.upgrades}
           vehiclePlate={activeVehicle?.plate}
           vehicle={activeCharging > 0 ? null : vehicleState.active}
           hasCar={vehicleState.vehicles.some((v) => VEHICLES[v.kind]?.kind === "car")}

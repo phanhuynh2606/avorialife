@@ -50,6 +50,7 @@ import {
   type VehicleKind,
   type VehicleCode,
   VEHICLES,
+  upgradedVehicle,
 } from "@avoria/game-config";
 import { BicycleMesh, CAR_CLIP_DURATION, CAR_CLIP_STAND, vehicleDriverWheel, vehicleWindshield, driverDoorAngle, driverDoorSounds, driverSeatBlend, vehicleDriverDoor, vehicleRiderSeat } from "./vehicles";
 import { ParkedVehicle } from "./vehicles/ParkedVehicle";
@@ -114,6 +115,7 @@ export function PlayerController({
   spawnYaw = Math.PI,
   vehicle,
   vehiclePaint,
+  vehicleUpgrades,
   vehiclePlate,
   fuelM = Infinity,
   autoRide = false,
@@ -155,6 +157,8 @@ export function PlayerController({
   spawnYaw?: number;
   /** Xe đang chọn (đã sở hữu); null/undefined = chưa có xe, phím B không làm gì. */
   vehiclePaint?: import("@avoria/game-config").VehiclePaint;
+  /** Cấp nâng cấp xe đang chọn: đổi tốc độ, tăng tốc, phanh, độ bám và hiệu ứng ống xả/má phanh. */
+  vehicleUpgrades?: import("@avoria/game-config").VehicleUpgradeLevels;
   vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   /** Số mét còn chạy được; hết thì xe chỉ dắt bộ (vehicleSpeed). */
@@ -273,6 +277,7 @@ export function PlayerController({
   cityRef.current = city;
   // mã mẫu xe (giá/tốc độ/hình) và loại xe (chỗ ngồi, tay lái, cảm giác lái)
   const activeCode: VehicleCode = vehicle ?? "bicycle";
+  const tune = useMemo(() => upgradedVehicle(VEHICLES[activeCode] ?? VEHICLES.bicycle!, vehicleUpgrades), [activeCode, vehicleUpgrades]);
   const activeVehicle: VehicleKind = VEHICLES[activeCode]?.kind ?? "bicycle";
   useEffect(() => {
     if (!city) return;
@@ -638,7 +643,7 @@ export function PlayerController({
     const onRaised = outdoor && ridingRef.current && citySurfaceHeight(pos.x, pos.z) > RIDE_HANDLING.raisedAbove;
     const citySpeed = ridingRef.current
       ? Math.min(
-          vehicleSpeed(activeCode, fuelM),
+          vehicleSpeed(activeCode, fuelM, VEHICLES, vehicleUpgrades),
           outdoor ? shipperSpeed.current : Infinity,
           onRaised ? RIDE_HANDLING.sidewalkSpeed : Infinity,
         )
@@ -665,7 +670,7 @@ export function PlayerController({
       if (jumpingForward) dir.copy(jumpingForward);
     } else if (driving) {
       const keys = brakeKeys ?? held.current;
-      const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : (pad.current ?? undefined));
+      const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : (pad.current ?? undefined), tune);
       if (input.brakeDeceleration > 0) {
         const now = performance.now();
         if (shouldPlayVehicleBrake(rideV.current, input.brakeDeceleration, now - lastBrakeSound.current)) {
@@ -735,7 +740,10 @@ export function PlayerController({
       pos.set(motion.pose.x, 0, motion.pose.y);
       yaw.current = motion.pose.yaw;
       const speedBefore = Math.abs(rideV.current);
-      rideV.current *= motion.speedScale;
+      // Lốp nâng cấp chỉ bớt phần tốc mất khi cán vỉa, va vật cản vẫn dừng như cũ.
+      rideV.current *= motion.blockedBy === VEHICLE_BLOCK.CURB
+        ? 1 - (1 - motion.speedScale) * tune.curbLossMul
+        : motion.speedScale;
       if (motion.blockedBy && speedBefore - Math.abs(rideV.current) >= 1) {
         if (motion.blockedBy === VEHICLE_BLOCK.OBSTACLE) playVehicleImpact();
         markVehicleMovement("client", {
@@ -955,7 +963,7 @@ export function PlayerController({
                 <LocalDriver wheel={driverWheel} preset={character?.preset ?? CHARACTERS_CONFIG.defaultPreset} steer={steer} />
               </Suspense>
             )}
-            <LocalRide customization={vehiclePaint} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
+            <LocalRide customization={vehiclePaint} upgrades={vehicleUpgrades} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
           </group>
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}

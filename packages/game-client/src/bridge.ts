@@ -209,6 +209,7 @@ export interface RemotePlayerView {
   riding?: boolean;
   vehicleYaw?: number;
   vehiclePaint?: import("@avoria/game-config").VehiclePaint;
+  vehicleUpgrades?: import("@avoria/game-config").VehicleUpgradeLevels;
   vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   /** Ngoại hình thật (server gửi ở snapshot/spawn); thiếu thì vẽ mẫu theo mã người chơi. */

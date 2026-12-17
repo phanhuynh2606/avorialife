@@ -214,6 +214,7 @@ export const GameCanvas = memo(function GameCanvas({
   citySpawn,
   vehicle,
   vehiclePaint,
+  vehicleUpgrades,
   vehiclePlate,
   hasCar = false,
   fuelM,
@@ -262,6 +263,7 @@ export const GameCanvas = memo(function GameCanvas({
   citySpawn?: { x: number; y: number; riding?: boolean; vehicleYaw?: number };
   /** Xe đang chọn (null = chưa có xe) và số mét còn chạy được. */
   vehiclePaint?: import("@avoria/game-config").VehiclePaint;
+  vehicleUpgrades?: import("@avoria/game-config").VehicleUpgradeLevels;
   vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   /** Người chơi đã sở hữu ít nhất 1 ô tô → lán xe ở vườn tự mở rộng. */
@@ -582,7 +584,7 @@ export const GameCanvas = memo(function GameCanvas({
             spawn={spawn}
             spawnYaw={drivingGround ? citySpawn?.vehicleYaw : hangHanh ? 0 : Math.PI}
             autoRide={examVehicle && citySpawn?.riding}
-            vehiclePaint={examVehicle ? vehiclePaint : undefined} vehiclePlate={examVehicle ? vehiclePlate : undefined}
+            vehiclePaint={examVehicle ? vehiclePaint : undefined} vehicleUpgrades={examVehicle ? vehicleUpgrades : undefined} vehiclePlate={examVehicle ? vehiclePlate : undefined}
             vehicle={examVehicle ? vehicle : undefined}
             fuelM={examVehicle ? fuelM : undefined}
             character={character}
@@ -615,7 +617,7 @@ export const GameCanvas = memo(function GameCanvas({
             walkingPet={walkingPet}
             petReaction={walkingPet?.id && petReaction?.petId === walkingPet.id ? petReaction : undefined}
             freeCam={topDown}
-            vehiclePaint={vehiclePaint} vehiclePlate={vehiclePlate}
+            vehiclePaint={vehiclePaint} vehicleUpgrades={vehicleUpgrades} vehiclePlate={vehiclePlate}
             vehicle={vehicle}
             fuelM={fuelM}
             night={night}
