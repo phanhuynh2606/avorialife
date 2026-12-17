@@ -12,7 +12,7 @@ import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import {
-  formatPlate, paintPrice, readVehiclePaint,
+  formatPlate, paintPrice, readVehiclePaint, vehicleUpgradeView,
   DEFAULT_GAMEPLAY_CONFIG,
   basePresetOf,
   getGameDayStart,
@@ -65,7 +65,7 @@ export class CharacterService {
         wallet: true,
         home: true,
         pets: { where: { role: PET_ROLE.GUARD }, select: { id: true } },
-        vehicles: { select: { kind: true, fuelM: true, customization: true, platePrefix: true, plateNumber: true, registeredAt: true } },
+        vehicles: { select: { kind: true, fuelM: true, customization: true, upgrades: true, platePrefix: true, plateNumber: true, registeredAt: true } },
         locationCheckpoint: { select: { inCity: true } },
       },
     });
@@ -79,7 +79,10 @@ export class CharacterService {
     player.energy = (await getEffectiveEnergy(this.prisma, player, energyCfg)).newEnergy;
     const { needs } = energyCfg;
 
-    const fleet = (await this.config.get("vehicles")).data;
+    const [{ data: fleet }, { data: upgradeCfg }] = await Promise.all([
+      this.config.get("vehicles"),
+      this.config.get("vehicleUpgrades"),
+    ]);
     const chars = (await this.config.get("characters")).data;
     const activeTitleName = player.activeTitle
       ? ((await this.config.get("retention")).data.titles.find((title) => title.code === player.activeTitle)?.name
@@ -122,7 +125,8 @@ export class CharacterService {
             ? player.restMinutesToday
             : 0,
         activeVehicle: player.activeVehicle,
-        vehicles: player.vehicles.map(({ kind, fuelM, platePrefix, plateNumber, registeredAt, customization }) => ({
+        vehicles: player.vehicles.map(({ kind, fuelM, platePrefix, plateNumber, registeredAt, customization, upgrades }) => ({
+          ...vehicleUpgradeView(fleet[kind], upgrades, upgradeCfg),
           customization: readVehiclePaint(customization),
           paintPrice: fleet[kind] ? paintPrice(fleet[kind]!) : undefined,
           kind, fuelM, plate: formatPlate(platePrefix, plateNumber), registeredAt: registeredAt?.toISOString(),

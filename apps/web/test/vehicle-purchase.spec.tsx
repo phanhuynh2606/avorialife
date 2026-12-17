@@ -9,7 +9,7 @@ import {
   VehicleShop,
   type VehicleOrder,
 } from "../src/components/VehiclePanel";
-import { idempotentApi } from "../src/lib/api";
+import { ApiError, idempotentApi } from "../src/lib/api";
 
 vi.mock("../src/lib/api", () => ({
   idempotentApi: vi.fn(),
@@ -130,6 +130,69 @@ it("xem thử kiểu mâm ô tô miễn phí trước khi áp dụng", async () 
       customization: { ...FACTORY_PAINT, rimStyle: 4 },
     }),
   });
+});
+
+it("nâng theo giá server, ẩn nhóm vắng và chặn nhóm tối đa", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  root = createRoot(host);
+  const owned = {
+    kind: "ebike",
+    fuelM: 1000,
+    chargeUntil: null,
+    upgrades: { engine: 1, tires: 3 },
+    upgradePrices: {
+      engine: { GOLD: 321, GEMS: 9 },
+      charge: { GOLD: 123, GEMS: null },
+      tires: null,
+    },
+  };
+  await act(async () =>
+    root.render(
+      <VehiclePreview
+        kind="ebike"
+        name="Xe điện"
+        owned={owned}
+        onChanged={changed}
+      />,
+    ),
+  );
+  await act(async () => host.querySelector("button")!.click());
+  const dialog = document.querySelector("dialog")!;
+  const click = (text: string) =>
+    act(async () => {
+      Array.from(dialog.querySelectorAll("button"))
+        .find((btn) => btn.textContent?.startsWith(text))!
+        .click();
+    });
+  await click("Nâng cấp");
+  expect(dialog.textContent).not.toContain("Phanh");
+  expect(dialog.textContent).toContain("321 Xu");
+  expect(dialog.querySelector("tbody")?.textContent).toContain("140%");
+  await click("Lốp bám");
+  expect(dialog.textContent).toContain("Tối đa");
+  expect(dialog.textContent).not.toContain("Nâng ·");
+  await click("Sạc nhanh");
+  expect(dialog.textContent).not.toContain(" KC");
+  expect(idempotentApi).not.toHaveBeenCalled();
+  vi.mocked(idempotentApi).mockRejectedValueOnce(
+    new ApiError("Hãy hoàn thành chuyến Crab", 409),
+  );
+  await click("Nâng · 123 Xu");
+  expect(dialog.querySelector('[role="status"]')?.textContent).toContain(
+    "Crab",
+  );
+  await click("Động cơ");
+  const result = {
+    active: "ebike",
+    vehicles: [{ ...owned, upgrades: { engine: 2, tires: 3 } }],
+  };
+  vi.mocked(idempotentApi).mockResolvedValueOnce(result);
+  await click("Nâng · 9 KC");
+  expect(idempotentApi).toHaveBeenLastCalledWith("v1/city/vehicles/upgrade", {
+    method: "POST",
+    body: JSON.stringify({ kind: "ebike", group: "engine", currency: "GEMS" }),
+  });
+  expect(changed).toHaveBeenCalledWith(result);
 });
 
 it.each(["GOLD", "GEMS"])(

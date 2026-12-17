@@ -63,6 +63,14 @@ export function upgradePrice(def: VehicleDef, group: VehicleUpgradeGroup, nextLe
   };
 }
 
+export function vehicleUpgradeView(def: VehicleDef | undefined, value: unknown, cfg: VehicleUpgradesConfig) {
+  const upgrades = readVehicleUpgrades(value);
+  const upgradePrices = def && Object.fromEntries(
+    upgradeGroupsFor(def).map((group) => [group, upgradePrice(def, group, (upgrades[group] ?? 0) + 1, cfg)]),
+  );
+  return { upgrades, upgradePrices };
+}
+
 /** Chỉ số sau nâng cấp: mức tăng/giảm cộng dồn tuyến tính theo cấp; hệ số nhân 1 = như xe gốc. */
 export function upgradedVehicle(def: VehicleDef, levels: VehicleUpgradeLevels = {}, cfg = VEHICLE_UPGRADES_CONFIG) {
   const allowed = upgradeGroupsFor(def);

@@ -363,6 +363,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ## 4. Dùng lại trước khi viết mới
 
+- `packages/game-config/src/vehicle-upgrades.ts` dùng chung `vehicleUpgradeView` cho hồ sơ và danh sách xe. `apps/web/src/components/VehicleUpgrades.tsx` so sánh chỉ số và dùng giá cấp kế tiếp do server trả.
 - Sơn xe dùng bảng màu, validation và giá tại `packages/game-config/src/vehicle-paint.ts`. Vật liệu dùng chung cho preview và người chơi ở `packages/game-client/src/vehicles/paint.ts`.
 
 **API (`apps/api/src/common/`)**

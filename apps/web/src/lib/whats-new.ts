@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Mở 360° ở Lán Xe hoặc cửa hàng để so sánh chỉ số và nâng cấp từng bộ phận xe bằng Xu hoặc Kim cương.",
       "Ô tô có thêm mâm 5 chấu kép, đa chấu lưới, mâm đúc cổ và mâm offroad.",
       "Trong khung 360° của ô tô, bạn có thể chọn kiểu mâm riêng với màu mâm.",
       "Thử màu sơn và mâm miễn phí trong khung 360° ở Lán Xe hoặc cửa hàng, rồi chọn Áp dụng để lưu cho từng xe.",

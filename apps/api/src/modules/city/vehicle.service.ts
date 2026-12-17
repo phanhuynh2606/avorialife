@@ -8,8 +8,8 @@ import {
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   FACTORY_PAINT, paintPrice, readVehiclePaint,
-  readVehicleUpgrades, upgradeGroupsFor, upgradePrice, upgradedVehicle, maxUpgradeLevel,
-  type VehicleDef, type VehicleUpgradeLevels,
+  readVehicleUpgrades, vehicleUpgradeView, upgradePrice, upgradedVehicle, maxUpgradeLevel,
+  type VehicleDef,
   FUEL_CONFIG,
   formatPlate,
   plateSeries,
@@ -68,8 +68,6 @@ export class VehicleService {
       where: { id: playerId },
       select: { activeVehicle: true, vehicles: true },
     });
-    const upgradeView = (def: VehicleDef | undefined, levels: VehicleUpgradeLevels) =>
-      def && Object.fromEntries(upgradeGroupsFor(def).map((g) => [g, upgradePrice(def, g, (levels[g] ?? 0) + 1, upgradeCfg)]));
     return {
       active: p.activeVehicle ?? null,
       vehicles: p.vehicles.map(
@@ -77,8 +75,7 @@ export class VehicleService {
           kind: v.kind,
           customization: readVehiclePaint(v.customization),
           paintPrice: fleet[v.kind] ? paintPrice(fleet[v.kind]!) : undefined,
-          upgrades: readVehicleUpgrades(v.upgrades),
-          upgradePrices: upgradeView(fleet[v.kind], readVehicleUpgrades(v.upgrades)),
+          ...vehicleUpgradeView(fleet[v.kind], v.upgrades, upgradeCfg),
           plate: formatPlate(v.platePrefix, v.plateNumber),
           registeredAt: v.registeredAt?.toISOString(),
           fuelM: v.fuelM,

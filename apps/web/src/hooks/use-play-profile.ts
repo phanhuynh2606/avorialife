@@ -3,7 +3,7 @@
 import { ApiRoutes, type CharacterLook, type PetsView } from "@avoria/contracts";
 import { playSfx } from "@avoria/game-client/audio";
 import {
-  applyFarmConfig, applyVehiclesConfig,
+  applyFarmConfig, applyVehiclesConfig, VEHICLE_UPGRADES_CONFIG, type VehicleUpgradesConfig,
   PETS_CONFIG,
   PET_ROLE,
   type IdleTipConfig,
@@ -136,9 +136,10 @@ export function usePlayProfile(onPetGrowth: (message: string) => void) {
 
   useEffect(() => {
     // Số Admin đã publish đè lên số mặc định trong code: bảng xe, ô đất, chuồng hiện đúng giá server tính
-    api<{ config: IdleTipConfig & { vehicles?: Record<string, VehicleDef> } & Parameters<typeof applyFarmConfig>[0] }>(ApiRoutes.CONFIG.BASE)
+    api<{ config: IdleTipConfig & { vehicles?: Record<string, VehicleDef>; vehicleUpgrades?: VehicleUpgradesConfig } & Parameters<typeof applyFarmConfig>[0] }>(ApiRoutes.CONFIG.BASE)
       .then((r) => {
         if (r.config.vehicles) applyVehiclesConfig(r.config.vehicles);
+        if (r.config.vehicleUpgrades) Object.assign(VEHICLE_UPGRADES_CONFIG, r.config.vehicleUpgrades);
         applyFarmConfig(r.config);
         const { cooking, orders, shipper } = r.config;
         setTipConfig({ cooking, orders, shipper });

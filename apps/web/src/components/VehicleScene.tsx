@@ -32,6 +32,7 @@ const EXTERIOR = [
 type Shot = (typeof EXTERIOR)[number] | "driver" | "wheel";
 
 interface VehicleSceneProps {
+  upgrades?: import("@avoria/game-config").VehicleUpgradeLevels;
   customization: import("@avoria/game-config").VehiclePaint;
   kind: VehicleCode;
 }
@@ -42,7 +43,14 @@ interface ModelProps extends VehicleSceneProps {
   onReady: (ready: boolean) => void;
 }
 
-function Model({ customization, kind, open, seated, onReady }: ModelProps) {
+function Model({
+  customization,
+  upgrades,
+  kind,
+  open,
+  seated,
+  onReady,
+}: ModelProps) {
   const environment = useEnvironment({ files: SHOWROOM_ENVIRONMENT });
   const door = useRef(0);
   const view = useRef(false);
@@ -55,6 +63,7 @@ function Model({ customization, kind, open, seated, onReady }: ModelProps) {
       <Environment map={environment} environmentIntensity={0.68} />
       <VehicleMesh
         customization={customization}
+        upgrades={upgrades}
         showroom
         kind={kind}
         doorRef={door}
@@ -68,6 +77,7 @@ function Model({ customization, kind, open, seated, onReady }: ModelProps) {
 export default function VehicleScene({
   kind,
   customization,
+  upgrades,
 }: VehicleSceneProps) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -148,6 +158,7 @@ export default function VehicleScene({
           <Suspense fallback={null}>
             <Model
               customization={customization}
+              upgrades={upgrades}
               kind={kind}
               open={open}
               seated={seated}
