@@ -40,15 +40,15 @@ export function DriverCabin(props: DriverCabinProps) {
 function FalcoInterior({ body, steer, view }: DriverCabinProps) {
   const [model] = useAmbientVehicleModels(FALCO);
   const wheel = model?.getObjectByName("steering_wheel");
-  const basic = body.getObjectByName("driver_cabin");
+  // Kính liền với thân Falco. Cabin chi tiết đã có mũi xe và gương.
   useLayoutEffect(
     () => () => {
-      if (basic) basic.visible = true;
+      body.visible = true;
     },
-    [basic],
+    [body],
   );
   useFrame(() => {
-    if (basic) basic.visible = !model || !view.current;
+    body.visible = !model || !view.current;
     if (wheel) wheel.rotation.z = (steer?.current ?? 0) * 0.82;
   });
   // Lab nhìn về -Z, đầu xe trong game hướng +Z.
