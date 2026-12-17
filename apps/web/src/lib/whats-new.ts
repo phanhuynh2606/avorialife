@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "17/12/2026",
     items: [
       "Từ ghế lái, bạn có thể thấy nắp ca-pô và hai gương ngoài riêng của từng xe trên 9 mẫu ô tô.",
+      "Nhấn 360° tại cửa hàng xe hoặc Lán Xe để xoay, phóng to xe, mở cửa ô tô và xem từ ghế lái.",
       "Sport và Siêu xe cam có khoang lái Falco, Coupe bạc dùng khoang Strale. Mỗi mẫu ô tô có màu da, ốp và đường chỉ riêng.",
       "Sửa lỗi trụ kính bị vỡ và thân xe che tầm nhìn từ ghế lái trên 9 mẫu ô tô.",
       "Nhấn V khi lái 9 mẫu ô tô từ Hatchback đến xe cổ 1936 để xem vô-lăng xoay theo tay, cụm đồng hồ và màn hình trên taplô mới.",

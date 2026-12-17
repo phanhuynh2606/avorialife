@@ -10,6 +10,7 @@ import { PlateDetails } from "./PlateDetails";
 import { GamePanel } from "./ui";
 import { GiCar, VehIcon } from "./icons";
 import type { VehicleState } from "./VehiclePanel";
+import { VehiclePreview } from "./VehiclePreview";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -36,6 +37,7 @@ function GarageCard({
       <div className="vh-pic">
         <img src={`/images/vehicles/${kind}.webp`} alt={def.name} loading="lazy" />
         <span className="vh-own">{active ? "★ Đang đậu ở lán" : "✓ Trong kho"}</span>
+        <VehiclePreview kind={kind} name={def.name} />
       </div>
       <b className="vh-name">{def.name}</b>
       <div className="vh-stats">

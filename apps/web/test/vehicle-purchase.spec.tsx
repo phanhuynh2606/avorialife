@@ -15,6 +15,9 @@ vi.mock("../src/lib/api", () => ({
   ApiError: class extends Error {},
 }));
 vi.mock("@avoria/game-client/audio", () => ({ playSound: vi.fn() }));
+vi.mock("../src/components/VehicleScene", () => ({
+  default: ({ kind }: { kind: string }) => <canvas data-kind={kind} />,
+}));
 vi.mock("../src/components/play/VehicleRadio", () => ({
   VehicleRadio: () => null,
 }));
@@ -55,6 +58,24 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
+});
+
+it("chỉ dựng một khung 360° khi xem xe và gỡ khung khi đóng", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  root = createRoot(host);
+  await act(async () => root.render(<Shop />));
+  expect(document.querySelector("canvas")).toBeNull();
+  const button = host.querySelector<HTMLButtonElement>(
+    'img[src$="/ebike.webp"] ~ button[aria-haspopup="dialog"]',
+  )!;
+  await act(async () => button.click());
+  const dialog = document.querySelector("dialog")!;
+  expect(dialog.querySelector("img")?.src).toContain("/ebike.webp");
+  expect(document.querySelectorAll("canvas")).toHaveLength(1);
+  expect(dialog.querySelector("canvas")?.dataset.kind).toBe("ebike");
+  await act(async () => dialog.close());
+  expect(document.querySelector("canvas")).toBeNull();
+  expect(idempotentApi).not.toHaveBeenCalled();
 });
 
 it.each(["GOLD", "GEMS"])(

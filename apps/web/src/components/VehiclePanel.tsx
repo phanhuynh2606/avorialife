@@ -22,6 +22,7 @@ import { api, idempotentApi, ApiError } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { GiWalk, VehIcon } from "./icons";
+import { VehiclePreview } from "./VehiclePreview";
 import { Sheet } from "./ui";
 import { PlateDetails } from "./PlateDetails";
 import { VehicleRadio } from "./play/VehicleRadio";
@@ -127,6 +128,7 @@ export function VehicleShop({
           <img src={`/images/vehicles/${kind}.webp`} alt={v.name} loading="lazy" />
           {locked && <span className="vh-lock"><VehIcon.lock /> Cần cấp {v.unlockLevel}</span>}
           {owned && <span className="vh-own">{active ? "★ Đang đi" : "✓ Đã có"}</span>}
+          <VehiclePreview kind={kind} name={v.name} />
         </div>
         <b className="vh-name">{v.name}</b>
         <div className="vh-stats">
