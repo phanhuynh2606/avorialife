@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.17",
     date: "17/12/2026",
     items: [
+      "Sport đỏ và Supercar cam có mâm nan đôi, đèn mới và kính khói. Xe đã mua vẫn giữ nguyên trong gara.",
       "Ô tô Muscle có dáng thể thao cổ điển Strale 82. Xe đã mua vẫn ở trong gara của bạn.",
       "Ngồi xe hai bánh vừa yên hơn, tay bám ghi đông khi rẽ và chân đặt đúng bàn đạp hoặc gác chân.",
       "Bản lề ô tô nằm gọn trong thân xe khi đóng cửa, khe cửa Coupe và siêu xe đã được che kín.",

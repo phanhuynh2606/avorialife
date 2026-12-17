@@ -263,6 +263,7 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
 
 export function vehicleModelUrl(code: VehicleCode) {
   const { url, plateMount, driverDoor } = MODELS[code]!;
+  if (code === "sport" || code === "supercar") return `${url}?v=sport-p3`;
   // Đổi khóa mỗi lần dựng lại cửa để trình duyệt không giữ GLB cũ.
   if (driverDoor) return `${url}?v=hinges-2`;
   // Bypass cached GLBs that still have a sample plate baked into the body.
@@ -501,8 +502,7 @@ function GlbVehicle({
       const stock = material as THREE.MeshStandardMaterial;
       if (!stock.isMeshStandardMaterial) return material;
       const graphite = kind === "fullsize_suv" && stock.name === "Body_7";
-      const orange = kind === "supercar" && stock.name === "SuperCar";
-      if (!showroom && !graphite && !orange) return stock;
+      if (!showroom && !graphite) return stock;
       const existing = finishes.get(material);
       if (existing) return existing;
       const tuned = stock.clone();
@@ -511,10 +511,6 @@ function GlbVehicle({
         tuned.color.setRGB(22, 29, 36);
         tuned.metalness = 0.16;
         tuned.roughness = 0.72;
-      } else if (orange) {
-        tuned.metalness = 0.08;
-        tuned.roughness = 0.48;
-        tuned.color.setRGB(1.32, 1.25, 1);
       } else if (tuned.name === "Glass") {
         tuned.color.multiply(new THREE.Color("#65818a"));
         tuned.roughness = 0.22;
@@ -544,7 +540,7 @@ function GlbVehicle({
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
-      if (showroom || kind === "fullsize_suv" || kind === "supercar") {
+      if (showroom || kind === "fullsize_suv") {
         mesh.material = Array.isArray(mesh.material)
           ? mesh.material.map(finish)
           : finish(mesh.material);

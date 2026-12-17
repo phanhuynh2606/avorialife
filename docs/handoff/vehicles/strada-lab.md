@@ -136,19 +136,32 @@ Chrome headless, WebGL2, cửa sổ 980 × 510, một xe cùng lưới và cột
 
 Lượt đầu có viền sáng quanh kính SUV, sau đó đã thay vùng chữ nhật bằng đường bao kính và gioăng. Cần kiểm tra mặt nạ đèn hậu Sedan EV khi xem gần. Chưa dùng kết quả thử ngắn này để chốt ngân sách.
 
+### P3 · Sport đỏ và Supercar cam · 17/12/2026
+
+Giữ hai mẫu gốc theo quyết định của chủ dự án. [Trước](vehicles-upgrade-review/before/p3-sport.jpg) · [Sau](vehicles-upgrade-review/after/p3-sport.jpg). Hàng trên là Sport, hàng dưới là Supercar. Lab tại 3127, cùng ánh sáng và camera lần lượt `4.2,1.8,4.2`, `0,1.3,5`, `5,1.2,0`, `-4.2,1.8,-4.2` và `5,1.2,0` mở cửa lái 1 radian (≈57°).
+
+| Xe | Byte GLB | Tam giác | Lần vẽ | Rộng × cao × dài (m) | Xuyên cửa lái / phụ (mm) |
+| --- | ---: | ---: | ---: | --- | --- |
+| Sport | 80.728 → 158.724 | 7.936 → 10.000 | 15 → 11 | 1,99 × 1,17 × 4,40 | 3,04 / 2,47 → 3,02 / 2,47 |
+| Supercar | 43.940 → 119.696 | 2.827 → 8.381 | 12 → 11 | 2,00 × 1,10 × 4,50 | 0,00 / 0,00 → 0,00 / 0,00 |
+
+Mốc trước là GLB đã sửa bản lề ở `40c8404e`. Đếm primitive theo từng node, gồm bốn bánh, chưa tính bóng và biển số động. Quét `scripts/check-car-doors.py` từ 0 đến 60° cách 2°. Sport còn xuyên nhẹ ở 4°. Giữ nguyên transform mọi node, điểm đứng và ghế.
+
+Dựng bằng Blender 5.3 với `-b --factory-startup --python-exit-code 1 -P scripts/refine-sport-cars.py -- INPUT OUTPUT`, INPUT chứa hai GLB sau hai lượt tách cửa ở revision trên. Script đọc màu atlas theo UV, tách sơn khỏi kính và viền, dùng vertex color và một ảnh 32 × 1 cho độ nhám và kim loại. Không đổi ảnh của mẫu khác. Dựng lại cho cùng SHA-256. Chưa đo p95, bộ nhớ khi đổi xe, Garage, phố và điện thoại thật. Chưa duyệt phát hành.
+
 ### P4 · Đánh giá năm mẫu Strada còn lại · 17/12/2026
 
 Falco R đã thay Ô tô điện cao cấp (`supercar_ev`). Năm mẫu dưới đây đo trong Lab cùng camera `cam=4.2,1.8,4.2`, tam giác tính cả bánh. Cả năm cùng giấy phép MIT của Strada 49c6e86, sơn và kính dùng vertex color, không ảnh bề mặt, 2 lần vẽ, chưa tách cửa.
 
 | Mẫu | Kiểu | Byte | Tam giác | Kích thước (m) | So với xe đang dùng | Đề xuất |
 | --- | --- | ---: | ---: | --- | --- | --- |
-| Corsa 6S | Coupe thể thao | 118.740 | 8.694 | 2,19 × 1,31 × 4,52 | Sport đỏ 82.500 byte, 8.052 tam giác, mâm đen liền khối | Thay mô hình `sport` (ưu tiên P3), sơn đỏ, tách hai cửa như Falco |
+| Corsa 6S | Coupe thể thao | 118.740 | 8.694 | 2,19 × 1,31 × 4,52 | Sport đỏ 82.500 byte, 8.052 tam giác, mâm đen liền khối | Giữ Sport gốc theo quyết định P3. Corsa chỉ để tham khảo |
 | Strale 82 | Thể thao cổ điển | 138.944 | 10.290 | 2,13 × 1,26 × 4,46 | Muscle xuyên thân 17,9 mm khi mở cửa | Thay `muscle` hoặc thêm mã mới, cần chủ dự án chọn |
 | Livia Turismo | Wagon | 233.532 | 14.832 | 2,23 × 1,54 × 4,50 | Chưa có wagon | Xe mới hạng trung hoặc taxi NPC. Gỡ biển số dán sẵn |
 | Rocca Q4 | SUV | 247.248 | 15.248 | 2,32 × 1,71 × 4,66 | Fullsize SUV 555.244 byte, xuyên 4,25 mm | Thay mô hình `fullsize_suv`, nhẹ hơn hơn nửa. Gỡ biển số dán sẵn |
 | Borgo Furgone | Xe tải van | 213.232 | 14.748 | 2,12 × 1,76 × 4,41 | Chưa có van | Xe NPC giao hàng, để sau theo STR-13. Gỡ biển số dán sẵn |
 
-Supercar cam (`supercar`) 2.936 tam giác, mô hình thô nhất trong danh mục nhưng chưa có mẫu Strada cùng kiểu siêu xe ngoài Falco. Cả năm mẫu vượt mốc 3.000 tam giác của trang 29 như Falco, cần duyệt ngân sách và đo phố đông trước khi thay. Ảnh: `C:/Users/HuynhPhan/AppData/Local/Temp/claude/s/811994135943/scratchpad/p4/`.
+Supercar cam giữ mẫu gốc đã nâng cấp ở P3. Số đo Sport trong bảng P4 thuộc lượt đánh giá trước đó. Cả năm mẫu vượt mốc 3.000 tam giác của trang 29 như Falco, cần duyệt ngân sách và đo phố đông trước khi thay. Ảnh: `C:/Users/HuynhPhan/AppData/Local/Temp/claude/s/811994135943/scratchpad/p4/`.
 
 ## Lái thử Falco R
 
