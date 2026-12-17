@@ -30,9 +30,13 @@ const keys = [
   "KeyB",
 ];
 export function useDriveControls(initial: string) {
-  const [code, setCode] = useState(
+  // WebGL2 caches a VAO per geometry. Reuse each visited car until exiting the track.
+  const [visited, setVisited] = useState(() => [
     cars.find(([id]) => id === initial)?.[0] ?? "supercar_ev",
-  );
+  ]);
+  const code = visited[0]!;
+  const setCode = (next: string) =>
+    setVisited((list) => [next, ...list.filter((id) => id !== next)]);
   const held = useMemo(() => new Set<string>(), []);
   const [inside, setInside] = useState(true);
   const [reset, setReset] = useState(0);
@@ -78,7 +82,17 @@ export function useDriveControls(initial: string) {
       window.removeEventListener("blur", clear);
     };
   }, [held]);
-  return { code, setCode, held, inside, speed, reset, change, restart };
+  return {
+    code,
+    setCode,
+    visited,
+    held,
+    inside,
+    speed,
+    reset,
+    change,
+    restart,
+  };
 }
 type Controls = ReturnType<typeof useDriveControls>;
 export function DrivePanel({
@@ -152,6 +166,7 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
   const eye = vehicleWindshield(c.code)!;
   const wheel = vehicleDriverWheel(c.code);
   const view = useRef(c.inside);
+  const inactive = useRef(false);
   const root = useRef<T.Group>(null);
   const interior = useRef<T.Group>(null);
   const steer = useRef(0);
@@ -276,15 +291,19 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
       <Track />
       <SkidMarks key={c.reset} car={root} active={sliding} />
       <group ref={root}>
-        <group rotation-y={Math.PI} key={c.code}>
-          <VehicleMesh
-            kind={c.code}
-            speedRef={speed}
-            steerRef={steer}
-            driverViewRef={view}
-          />
+        <group rotation-y={Math.PI}>
+          {c.visited.map((id) => (
+            <group key={id} visible={id === c.code}>
+              <VehicleMesh
+                kind={id}
+                speedRef={id === c.code ? speed : undefined}
+                steerRef={id === c.code ? steer : undefined}
+                driverViewRef={id === c.code ? view : inactive}
+              />
+            </group>
+          ))}
           <group ref={interior}>
-            {c.inside && wheel && (
+            {wheel && (
               <Suspense fallback={null}>
                 <LocalDriver wheel={wheel} preset="male_01" steer={steer} />
               </Suspense>

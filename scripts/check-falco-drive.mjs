@@ -79,6 +79,11 @@ try {
   await page.getByText("Thoát").click();
   const toggle = page.getByRole("checkbox", { name: "Sơn và kính mới" });
   const canvas = page.locator("canvas");
+  // Exclude the controls over the canvas, including focus and the angle selector.
+  const snapshot = () =>
+    canvas.screenshot({
+      style: "div:has(> label > select) { visibility: hidden }",
+    });
   const doorAssets = [];
   let inspectingDoors = false;
   page.on("request", (request) => {
@@ -90,9 +95,9 @@ try {
     await page.waitForFunction(() =>
       document.querySelector("#info")?.textContent.includes("byte"),
     );
-    const original = await canvas.screenshot();
+    const original = await snapshot();
     await toggle.check();
-    const preview = await canvas.screenshot();
+    const preview = await snapshot();
     assert(!original.equals(preview), name + " preview unchanged");
     const door = (action, side) =>
       page
@@ -100,29 +105,26 @@ try {
         .click();
     inspectingDoors = true;
     await door("Mở", "lái");
-    const driver = await canvas.screenshot();
+    const driver = await snapshot();
     assert(!driver.equals(preview), name + " driver door did not move");
     await door("Mở", "phụ");
-    const both = await canvas.screenshot();
+    const both = await snapshot();
     assert(!both.equals(driver), name + " passenger door did not move");
     await door("Đóng", "lái");
-    const passenger = await canvas.screenshot();
+    const passenger = await snapshot();
     assert(
       !passenger.equals(both) && !passenger.equals(preview),
       name + " coupled door transforms",
     );
     await door("Đóng", "phụ");
-    assert(
-      preview.equals(await canvas.screenshot()),
-      name + " door did not close",
-    );
+    assert(preview.equals(await snapshot()), name + " door did not close");
     if (name === "Sedan EV") {
       for (const side of ["sau trái", "sau phải"]) {
         await door("Mở", side);
         let previous = preview;
         for (const angle of ["30", "60", "68"]) {
           await page.getByLabel("Góc mở").selectOption(angle);
-          const current = await canvas.screenshot();
+          const current = await snapshot();
           assert(
             !current.equals(previous) && !current.equals(preview),
             side + " " + angle,
@@ -130,19 +132,13 @@ try {
           previous = current;
         }
         await door("Đóng", side);
-        assert(
-          preview.equals(await canvas.screenshot()),
-          side + " did not close",
-        );
+        assert(preview.equals(await snapshot()), side + " did not close");
       }
     }
     inspectingDoors = false;
     assert.deepEqual(doorAssets, [], name + " loaded extra door assets");
     await toggle.uncheck();
-    assert(
-      original.equals(await canvas.screenshot()),
-      name + " did not restore",
-    );
+    assert(original.equals(await snapshot()), name + " did not restore");
   }
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 375);
   assert.deepEqual(errors, []);
