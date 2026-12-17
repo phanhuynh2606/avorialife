@@ -99,13 +99,13 @@ const MODELS: Record<
   supercar_ev: {
     url: "/models/vehicles/supercar_ev.glb",
     plateMount: [
-      [0, 0.509, -2.35],
-      [0, 0.47, 2.377],
+      [0, 0.41, -2.336],
+      [0, 0.42, 2.29],
     ],
-    wheelRadius: 0.35,
-    driverDoor: { stand: [1.4, -0.71], seatShift: [0, -0.032, -0.2] },
-    windshield: [0.391, 1.02, 0.715],
-    lamps: { front: [0.556, 0.753, 1.51], rear: [0.556, 0.802, -2.23] },
+    wheelRadius: 0.358,
+    driverDoor: { stand: [1.38, -0.48], seatShift: [0.015, 0.03, 0.1] },
+    windshield: [0.378, 1.049, 0.661],
+    lamps: { front: [0.597, 0.652, 1.98], rear: [0.519, 0.681, -2.32] },
   },
   adventure: {
     url: "/models/vehicles/adventure.glb",
@@ -259,7 +259,8 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
 
 export function vehicleModelUrl(code: VehicleCode) {
   const { url, plateMount, driverDoor } = MODELS[code]!;
-  if (driverDoor) return `${url}?v=low-seats`;
+  if (driverDoor)
+    return `${url}?v=${code === "supercar_ev" ? "falco-r" : "low-seats"}`;
   // Bypass cached GLBs that still have a sample plate baked into the body.
   return plateMount ? `${url}?v=dynamic-plate` : url;
 }
