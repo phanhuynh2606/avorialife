@@ -107,7 +107,7 @@ const MODELS: Record<
       [0, 0.42, 2.29],
     ],
     wheelRadius: 0.358,
-    driverDoor: { stand: [1.38, -0.48], seatShift: [0.015, 0.03, 0.1] },
+    driverDoor: { stand: [1.43, -0.48], seatShift: [0.015, 0.03, 0.1] },
     windshield: [0.378, 1.049, 0.661],
     lamps: { front: [0.597, 0.652, 1.98], rear: [0.519, 0.681, -2.32] },
   },
@@ -264,7 +264,7 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
 export function vehicleModelUrl(code: VehicleCode) {
   const { url, plateMount, driverDoor } = MODELS[code]!;
   // Đổi khóa mỗi lần dựng lại cửa để trình duyệt không giữ GLB cũ.
-  if (driverDoor) return `${url}?v=hinges`;
+  if (driverDoor) return `${url}?v=hinges-2`;
   // Bypass cached GLBs that still have a sample plate baked into the body.
   return plateMount ? `${url}?v=dynamic-plate` : url;
 }
