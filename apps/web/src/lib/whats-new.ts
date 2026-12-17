@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Sơn nắp ca-pô và viền cửa nhìn từ ghế lái đã khớp với thân xe Muscle và Ô tô điện cao cấp.",
       "Xe cổ 1936 có khoang mui trần, taplô gỗ, đồng hồ kim và vô-lăng ba nan vành mảnh.",
     ],
   },

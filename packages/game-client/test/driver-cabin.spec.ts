@@ -3,6 +3,23 @@ import { it, expect } from "vitest";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Box3, Vector3 } from "three/webgpu";
+import { bodyPaint } from "../src/vehicles/DriverCabin";
+
+it.each([
+  ["muscle", "#387c71"],
+  ["supercar_ev", "#c64016"],
+])("%s lấy sơn cabin từ màu đỉnh thân xe đã nén", async (name, expected) => {
+  const bytes = readFileSync(
+    new URL(
+      `../../../apps/web/public/models/vehicles/${name}.glb`,
+      import.meta.url,
+    ),
+  );
+  const { scene } = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(Uint8Array.from(bytes).buffer, "");
+  expect(bodyPaint(scene)).toBe(expected);
+});
 
 it.each(["corsa", "falco", "strale", "classic"])(
   "%s giữ vùng đổi màu và tâm vành tại gốc để scale độc lập với taplô",

@@ -63,8 +63,44 @@ export function DriverCabin(props: DriverCabinProps) {
   );
 }
 
+// Bốn xe có vật liệu sơn riêng. Hai thân Strada dùng màu đỉnh, sơn chiếm nhiều đỉnh nhất.
+export function bodyPaint(body: THREE.Group) {
+  let paint: string | undefined;
+  body.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const material = node.material;
+    if (["Car_Paint", "Sport red", "Supercar orange"].includes(material.name)) {
+      paint = "#" + material.color.getHexString();
+    }
+  });
+  if (paint) return paint;
+  const shell = body
+    .getObjectByName("Body")
+    ?.getObjectByProperty("isMesh", true);
+  if (!(shell instanceof THREE.Mesh)) return;
+  const colors = shell.geometry.getAttribute("color");
+  if (!colors) return;
+  const color = new THREE.Color();
+  const counts = new Map<number, number>();
+  let max = 0;
+  for (let i = 0; i < colors.count; i++) {
+    const hex = color.fromBufferAttribute(colors, i).getHex();
+    const count = (counts.get(hex) ?? 0) + 1;
+    counts.set(hex, count);
+    if (count > max) {
+      max = count;
+      paint = "#" + color.getHexString();
+    }
+  }
+  return paint;
+}
+
 function FullInterior(props: DriverCabinProps) {
   const { cabin, wheel, body } = props;
+  const paint = useMemo(
+    () => props.paint ?? bodyPaint(body),
+    [props.paint, body],
+  );
   const urls = useMemo(
     () => [`/models/vehicles/${cabin.family}-cabin.glb?v=hood-1`],
     [cabin.family],
@@ -85,7 +121,7 @@ function FullInterior(props: DriverCabinProps) {
         : [0, 0, 0.252];
   return (
     <>
-      <CabinInterior {...props} model={model} />
+      <CabinInterior {...props} model={model} paint={paint} />
       {cabin.family !== "classic" && (
         <group position={wheel.center} scale={cabin.scale}>
           <Speedometer {...props} position={offset} />
