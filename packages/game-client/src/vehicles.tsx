@@ -237,7 +237,7 @@ const MODELS: Record<
     driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] },
     speedometer: [0.33, 0.76, 0.29],
     driverWheel: { center: [0.33, 0.7, 0.181], radius: 0.15, tilt: 0.233 },
-    cabin: { family: "falco", scale: [0.95, 0.78, 0.84], leather: "#80151b", trim: "#151419", stitch: "#ff5541" },
+    cabin: { family: "falco", scale: [0.95, 0.78, 0.84], leather: "#302c30", trim: "#151419", stitch: "#d34039" },
     windshield: [0.33, 0.933, -0.25],
     lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] },
   },

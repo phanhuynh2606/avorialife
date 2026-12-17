@@ -118,8 +118,8 @@ export function CarDetails({
         >
           <meshStandardMaterial
             vertexColors
-            color={RIM_COLORS[customization?.rim ?? 0] || "#e0e4ef"}
-            metalness={0.53}
+            color={RIM_COLORS[customization?.rim ?? 0] || "#daefff"}
+            metalness={customization?.rim ? 0.53 : 0.3}
             roughness={0.27}
           />
         </instancedMesh>
