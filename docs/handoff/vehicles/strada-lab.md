@@ -133,11 +133,11 @@ Sân thử chỉ chạy cục bộ. Xe dùng tốc độ Supercar trong cấu h�
 - Tách danh mục đang dùng và xe ứng viên. Xoay, thu phóng, so kích thước theo mét, byte tệp và tam giác tính cả bốn bánh. Số byte GLB khác bộ nhớ GPU và chi phí mạng thực.
 - Camera ghế lái Falco bám điểm mắt gốc Strada. Thử xoay vô-lăng quanh trục cột lái trong khoảng ±4,43 rad của mẫu gốc. Thanh trượt này thuộc chế độ xem tĩnh. Chế độ lái thử dùng góc tay lái giới hạn bên trên.
 - Kiểm tra màn hình rộng và 375 px, thao tác bàn phím, không tràn ngang. Giữ URL chụp mẫu cũ với id, shot và cam. Ghi số đo theo thiết bị, GPU, preset và đường chạy trước khi duyệt. Xem [trang 29](https://app.notion.com/p/416c4975382581ceb5b2d6d37f3a31e0) về mốc 3.000 tam giác cho xe. Mốc 9.500 trong [đợt nâng cấp ba mẫu](vehicles-upgrade-review/REPORT.md) chỉ là số tham khảo của đợt đó.
-- Theo ADR-046 dùng WebGPURenderer với fallback WebGL2. GLB thử và MIT notice nằm trong thư mục vendor ngoài Git. Chưa duyệt đưa vào bản phát hành.
+- Theo ADR-046 dùng WebGPURenderer với fallback WebGL2. Tám GLB thử và MIT notice nằm trong Git tại `apps/web/public/models/vehicles/lab/imported/`, chỉ tải khi mở Lab. Chưa duyệt đưa vào gameplay.
 
 ## Tái tạo tại máy phát triển
 
-Avoria chỉ dùng tám GLB và giấy phép MIT trong `apps/web/public/models/vehicles/lab/imported/`. Lab đọc trực tiếp các tệp này. Khi chuyển máy, chép thư mục này nếu muốn giữ nguyên các chỉnh sửa cục bộ. Theo ADR-046, thư mục thử nằm ngoài Git. Dự án tham khảo, mã nguồn, thư viện và các scene Blender chưa dùng nằm ngoài Avoria.
+Avoria chỉ dùng tám GLB và giấy phép MIT trong `apps/web/public/models/vehicles/lab/imported/`. Lab đọc trực tiếp các tệp này. Từ 17/12/2026 thư mục này nằm trong Git, chuyển máy chỉ cần `git pull`. Dự án tham khảo, mã nguồn, thư viện và các scene Blender chưa dùng nằm ngoài Avoria.
 
 Để mở lab với tài nguyên sẵn có, chạy từ gốc Avoria.
 
@@ -157,7 +157,7 @@ node scripts/build-strada-lab.mjs ../Strada
 
 Nếu Blender đã có trong PATH thì bỏ dòng đặt biến BLENDER. Trình xuất gọi `scripts/split-falco-doors.py` ở chế độ nền với dữ liệu tạm. Có thể xuất thử vào thư mục riêng bằng `node scripts/build-strada-lab.mjs ../Strada ../Strada <thư-mục-đích>`. Ngoại thất Strada cho đổi màu sơn và mô phỏng bật tắt đèn bằng màu bề mặt. Tải ánh sáng qua `@avoria/game-client/environment` để tránh khởi tạo xe và trang bị ngoài lab.
 
-Mở [Falco nhẹ](http://127.0.0.1:3127/lab/vehicles?strada=1) hoặc [ghế lái](http://127.0.0.1:3127/lab/vehicles?strada=1&id=falco-cabin). Thư mục imported không được commit nhưng Next có thể sao chép nó vào bản xuất tĩnh. Loại tài nguyên thử khỏi gói phát hành.
+Mở [Falco nhẹ](http://127.0.0.1:3127/lab/vehicles?strada=1) hoặc [ghế lái](http://127.0.0.1:3127/lab/vehicles?strada=1&id=falco-cabin). Thư mục imported đã commit. Sau khi dựng lại, so SHA-256 với bản trong Git trước khi commit.
 
 ## Kiểm kê GLB
 
