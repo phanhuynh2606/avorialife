@@ -74,7 +74,8 @@ type Point = [number, number, number];
 type Ring = Point[];
 const charcoal = 0x27262a,
   rubber = 0x14171b,
-  leather = 0x775446;
+  leather = 0x775446,
+  pillar = 0x403e43;
 
 // One vertex-coloured mesh for the open pose. No textures or per-frame updates.
 export function openCabin(scene: T.Group, id: string) {
@@ -182,10 +183,26 @@ export function openCabin(scene: T.Group, id: string) {
       0.02,
     );
     if (sedan) {
+      // Side bolsters break the flat slab silhouette seen through the rear doorway.
+      for (const b of [-1, 1]) {
+        const bx = x + b * 0.2;
+        pad(
+          bx,
+          seatY - 0.02,
+          back + 0.03,
+          0.07,
+          height * 0.8,
+          0.16,
+          leather,
+          0.105,
+        );
+        pad(bx, seatY - 0.07, back + 0.25, 0.07, 0.1, 0.42, leather);
+      }
       pad(x, 0.28, back + 0.21, 0.39, 0.065, 0.39, charcoal);
       pad(x, 0.91, -1.17, 0.26, 0.14, 0.14, leather);
       pad(x, 0.49, -0.993, 0.39, 0.36, 0.05, 0x986f57, 0.06);
-      pad(s * 0.792, 0.28, -0.24, 0.092, 0.64, 0.105, charcoal);
+      // B-pillar in interior trim grey: pure black read as a hole in the cabin.
+      pad(s * 0.792, 0.28, -0.24, 0.092, 0.64, 0.105, pillar);
       strip(
         [
           [
@@ -195,14 +212,21 @@ export function openCabin(scene: T.Group, id: string) {
             [s * 0.77, 0.9, -0.18],
           ],
           [
-            [s * 0.647, 1.346, -0.27],
-            [s * 0.647, 1.346, -0.37],
-            [s * 0.585, 1.346, -0.37],
-            [s * 0.585, 1.346, -0.27],
+            [s * 0.651, 1.325, -0.265],
+            [s * 0.651, 1.325, -0.365],
+            [s * 0.589, 1.325, -0.365],
+            [s * 0.589, 1.325, -0.265],
+          ],
+          // Flare into the roof header instead of ending in a square stub.
+          [
+            [s * 0.64, 1.352, -0.22],
+            [s * 0.64, 1.352, -0.42],
+            [s * 0.55, 1.352, -0.42],
+            [s * 0.55, 1.352, -0.22],
           ],
         ],
-        rubber,
-        [0.65, 1],
+        pillar,
+        [0.75, 1.05, 1.2],
         true,
       );
       continue;

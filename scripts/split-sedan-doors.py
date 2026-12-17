@@ -247,8 +247,11 @@ def export():
         for _, corners in region:
             shell.add(corners, 0)
         cut(sign, selected, doors)
-        for door, prefix, y in zip(doors, ["door_", "door_rear_"], [-0.845, 0.225]):
-            pivot = Vector((sign * 0.9, y, 0.65))
+        for door, prefix in zip(doors, ["door_", "door_rear_"]):
+            # Hinge on the front edge at the outer skin: every point then swings outward, never into the body.
+            y = min(p[1] for p in door.positions)
+            x = max(sign * p[0] for p in door.positions if p[1] < y + 0.05)
+            pivot = Vector((sign * x, y, 0.65))
             name = prefix + suffix
             accents = armrest(door, sign, y > 0)
             obj = bpy.data.objects.new(name, lined_mesh(door, name, pivot, accents))

@@ -74,9 +74,18 @@ Từ gốc repo, dùng Blender 5.3 với lệnh `blender -b --factory-startup --
 | Mẫu         |    Byte | Tam giác GLB | Lệnh vẽ đóng → mở |
 | ----------- | ------: | -----------: | ----------------: |
 | Hai cửa gốc |  92.672 |        2.032 |           12 → 12 |
-| Bốn cửa Lab | 109.596 |        3.474 |           16 → 17 |
+| Bốn cửa Lab | 109.456 |        3.474 |           16 → 17 |
 
-Chrome WebGL2 headless, toàn cảnh Lab. Mẫu mới đo ở 1150 × 590, camera 5.6,1.5,0.1 và hai góc chéo. Số cũ từ lượt đo 980 × 510 ở trên. Lưới nội thất phát sinh khi mở cửa nằm ngoài số tam giác GLB. Chưa kiểm tra va chạm liên tục hoặc tốc độ trên điện thoại. Giữ mẫu này trong Lab.
+Chrome WebGL2 headless, toàn cảnh Lab. Mẫu mới đo ở 1150 × 590, camera 5.6,1.5,0.1 và hai góc chéo. Số cũ từ lượt đo 980 × 510 ở trên. Lưới nội thất phát sinh khi mở cửa nằm ngoài số tam giác GLB. Chưa đo tốc độ trên điện thoại. Giữ mẫu này trong Lab.
+
+Bản lề mỗi cửa đặt ở mép trước, sát mặt ngoài vỏ, tính từ hình học khi xuất. Bản lề cũ nằm sau mép trước 1,3–4,6 cm nên phần cánh phía trước quay vào thân. Kiểm tra va chạm bằng `blender -b --factory-startup --python-exit-code 1 -P scripts/check-sedan-doors.py`, quét 0°–68° bước 2° cho từng cửa và các tổ hợp trước/sau cùng bên.
+
+| Lần đo           | Cửa trước xuyên thân | Cửa sau xuyên thân    | Cửa sau chạm cửa trước đóng |
+| ---------------- | -------------------- | --------------------- | --------------------------- |
+| Bản lề cũ        | 4,10 mm, 6°–68°      | 0,55 mm, 4°–8°        | 8°–68°                      |
+| Bản lề mép trước | Không                | 3,96 mm, 2°–8° và 68° | Không                       |
+
+Phần còn lại ở góc dưới phía sau cửa sau, cạnh vòm bánh (x 0,928, y 0,29, z −0,776). Khe bậc cửa khi đóng 1,9 mm cửa trước và 1,5 mm cửa sau. Lưới nội thất mở cửa thêm gờ ôm cho lưng và đệm hai ghế trước (+352 tam giác), trụ B đổi sang màu ốp xám và loe vào khung nóc (+8 tam giác), vẫn một lệnh vẽ.
 
 #### Kiểm kê cửa và chỗ ngồi
 
