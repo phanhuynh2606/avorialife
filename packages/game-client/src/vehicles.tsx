@@ -17,7 +17,6 @@ import {
 } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
-import { DriverWindows } from "./vehicles/DriverWindows";
 import { DriverCabin } from "./vehicles/DriverCabin";
 import type { DriverWheel } from "./vehicles/DriverArms";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
@@ -68,6 +67,8 @@ const MODELS: Record<
       keepWristClear?: boolean;
     };
     driverWheel?: DriverWheel;
+    /** Tỉ lệ khoang Corsa quanh trục vô-lăng theo bề ngang, chiều cao và khoảng mắt. */
+    corsaScale?: [number, number, number];
     windowBand?: [number, number];
     /** Cao độ và mép trước chân kính [y, z]. */
     cowl?: [number, number];
@@ -144,6 +145,7 @@ const MODELS: Record<
     cowl: [1.02, 0.99],
     windowBand: [0.88, 1.55],
     driverWheel: { center: [0.33, 1, 0.066], radius: 0.15, tilt: 0.242 },
+    corsaScale: [0.95, 0.9, 0.9],
     windshield: [0.33, 1.29, -0.365],
     lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] },
   },
@@ -159,6 +161,7 @@ const MODELS: Record<
     cowl: [1.22, 0.84],
     windowBand: [1.125, 1.84],
     driverWheel: { center: [0.33, 1.176, 0.046], radius: 0.15, tilt: 0.242 },
+    corsaScale: [0.95, 1, 0.9],
     windshield: [0.33, 1.49, -0.38],
     lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] },
   },
@@ -189,6 +192,7 @@ const MODELS: Record<
     cowl: [1.005, 1.04],
     windowBand: [0.98, 1.35],
     driverWheel: { center: [0.33, 0.864, 0.196], radius: 0.15, tilt: 0.242 },
+    corsaScale: [0.95, 0.85, 0.92],
     windshield: [0.33, 1.185, -0.235],
     lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] },
   },
@@ -204,6 +208,7 @@ const MODELS: Record<
     cowl: [1.235, 0.98],
     windowBand: [1.12, 1.65],
     driverWheel: { center: [0.33, 1.078, 0.204], radius: 0.15, tilt: 0.242 },
+    corsaScale: [0.95, 0.96, 0.88],
     windshield: [0.33, 1.37, -0.18],
     lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] },
   },
@@ -219,6 +224,7 @@ const MODELS: Record<
     cowl: [1.265, 0.95],
     windowBand: [1.2, 1.89],
     driverWheel: { center: [0.33, 1.171, 0.251], radius: 0.15, tilt: 0.242 },
+    corsaScale: [0.95, 0.98, 0.91],
     windshield: [0.33, 1.5, -0.18],
     lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] },
   },
@@ -234,7 +240,8 @@ const MODELS: Record<
     cowl: [0.802, 1.11],
     windowBand: [0.735, 1.115],
     driverWheel: { center: [0.33, 0.7, 0.181], radius: 0.15, tilt: 0.242 },
-    windshield: [0.33, 0.97, -0.25],
+    corsaScale: [0.95, 0.73, 0.94],
+    windshield: [0.33, 0.933, -0.25],
     lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] },
   },
   supercar: {
@@ -249,6 +256,7 @@ const MODELS: Record<
     cowl: [0.79, 1.18],
     windowBand: [0.75, 1.1],
     driverWheel: { center: [0.33, 0.674, 0.146], radius: 0.15, tilt: 0.242 },
+    corsaScale: [0.95, 0.7, 0.94],
     windshield: [0.33, 0.95, -0.285],
     lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] },
   },
@@ -264,6 +272,7 @@ const MODELS: Record<
     cowl: [0.935, 0.39],
     windowBand: [0.88, 1.25],
     driverWheel: { center: [0.33, 0.835, -0.402], radius: 0.15, tilt: 0.242 },
+    corsaScale: [0.95, 0.8, 0.9],
     windshield: [0.33, 1.08, -0.83],
     lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] },
   },
@@ -290,6 +299,8 @@ const MODELS: Record<
     speedometer: [0.245, 1.0, -0.06],
     windowBand: [1.01, 1.43],
     driverWheel: { center: [0.245, 0.94, -0.16], radius: 0.165, tilt: 0.48 },
+    cowl: [0.99, 0.38],
+    corsaScale: [0.65, 0.76, 0.66],
     windshield: [0.245, 1.21, -0.59],
   },
 };
@@ -666,7 +677,6 @@ function GlbVehicle({
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
         <primitive object={root} />
-        {driverViewRef && def.windowBand && <DriverWindows body={root} view={driverViewRef} band={def.windowBand} kind={kind} cowl={def.cowl} />}
         {driverViewRef && def.speedometer && (
           <DriverCabin
             key={kind}
@@ -674,6 +684,11 @@ function GlbVehicle({
             speed={speedRef}
             steer={steerRef}
             position={def.speedometer}
+            wheel={def.driverWheel}
+            corsaScale={def.corsaScale}
+            kind={kind}
+            band={def.windowBand}
+            cowl={def.cowl}
             cabin={def.cabin}
             body={root}
           />

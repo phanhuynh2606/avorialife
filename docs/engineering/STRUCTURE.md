@@ -122,6 +122,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 ### `packages/game-client` — Three.js + React Three Fiber, WebGPU/TSL và WebGL2 dự phòng
 
 - `vehicles/DriverArms.tsx` dùng chung IK tay lái giữa xe local và Falco Lab qua `@avoria/game-client/driver-arms`. Lab dùng VehicleMesh và điểm mắt qua `@avoria/game-client/vehicles`. Tâm, bán kính, độ nghiêng vô-lăng và điểm mắt nằm trong `MODELS` của `vehicles.tsx`.
+- `vehicles/CorsaInterior.tsx` tải chung `corsa-cabin.glb` cho xe có `corsaScale` khi vào góc lái. Dựng lại bằng `node scripts/build-corsa-cabin.mjs ../Strada` với checkout Strada và công cụ của Lab. Giữ trục vô-lăng ở gốc để khớp tay khi thay đổi tỉ lệ taplô.
 
 - `hanoi/ambient-vehicles.ts` gộp GLB xe nền, người lái và vùng đèn vào một instanced draw mỗi mẫu; `hooks/use-ambient-vehicle-models.ts` tải nền ngoài Suspense, giữ xe khối khi tải lỗi/chưa xong. `scripts/build-npc-vehicles.mjs` tạo bản meshopt dành riêng cho NPC (ô tô tâm đáy, ebike dưới 3.000 tam giác), đường dẫn nằm trong `AMBIENT_VEHICLE_MODELS` của assets manifest.
 - Khi đổi rig hoặc clip đứng, chạy `scripts/bake-idle-feet.py` trong Blender để dựng lại `models/characters/idle-feet.glb`. `PresetAvatar` dùng hai track cổ chân theo từng mẫu trước khi căn độ cao đế giày.

@@ -2,9 +2,32 @@ import { readFileSync } from "node:fs";
 import { it, expect } from "vitest";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { Vector3 } from "three/webgpu";
+import { Box3, Vector3 } from "three/webgpu";
 
 import { vehicleDriverWheel } from "../src/vehicles";
+
+it("Corsa giữ tâm vành tại gốc để đặt độc lập với tỉ lệ taplô", async () => {
+  const bytes = readFileSync(
+    new URL(
+      "../../../apps/web/public/models/vehicles/corsa-cabin.glb",
+      import.meta.url,
+    ),
+  );
+  expect(bytes.length).toBeLessThanOrEqual(300_000);
+  const { scene } = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(Uint8Array.from(bytes).buffer, "");
+  expect(scene.children.map((node) => node.name).sort()).toEqual([
+    "interior",
+    "steering_wheel",
+  ]);
+  const wheel = scene.getObjectByName("steering_wheel")!;
+  const bounds = new Box3().setFromObject(wheel);
+  expect(bounds.min.x).toBeCloseTo(-0.193, 2);
+  expect(bounds.max.x).toBeCloseTo(0.193, 2);
+  wheel.rotation.z = 0.82;
+  expect(wheel.getWorldPosition(new Vector3()).length()).toBeLessThan(0.001);
+});
 
 it.each([
   ["falco", "supercar_ev"],
