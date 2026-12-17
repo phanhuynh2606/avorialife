@@ -3,6 +3,7 @@
 Use the fused models from apps/web/public/models/vehicles at revision a4503832.
 For the second pass use -- <driver-dir> <output-dir> --finish [model ...]
 with the driver-door GLBs from a4f8d200, including car_hatchback.
+For rear doors use -- <game-dir> <output-dir> --rear [model ...] on the finished GLBs.
 """
 import math
 from pathlib import Path
@@ -33,6 +34,13 @@ DOORS = {
     "coupe": (("Object_2",), ((0.225,0.38), (-0.61,0.42), (-0.695,0.43), (-0.795,0.47), (-0.88,0.55), (-0.985,0.69), (-1.035,0.8), (-0.985,1.225), (-0.76,1.245), (-0.42,1.225), (-0.23,1.18), (0.31,0.925)), (.69,.53,.94)),
     "classic": (("Object_2",), ((.09,.385),(-.43,.385),(-.49,.407),(-.53,.51),(-.55,.75),
         (-.53,.82),(-.10,1.00),(.06,.81),(.16,.66),(.20,.555),(.205,.50),(.17,.44)), (.40,.41,.506)),
+}
+
+# Rear doors of four-door cars, same layout; the hinge sits on the B-pillar seam.
+REAR = {
+    "suv": (("Object_2",), ((-.130,.790),(-.160,.543),(-.690,.543),(-.985,.980),(-.985,1.200),(-.925,1.835),(-.130,1.835)), (.69,.64,.80)),
+    "fullsize-suv": (("SUV Body_Body_0","SUV Body_Glass_0","SUV Body_Optics_0"),
+        ((-.2,.4),(-.565,.4),(-1.095,1.045),(-1.075,1.205),(-.91,1.66),(-.2,1.65)), (.72,.64,.83)),
 }
 
 
@@ -80,28 +88,30 @@ def baked_plate(matrix, mesh, face):
             and .10 < max(zs) - min(zs) < .14)
 
 
-def split_car(source, output, finish=False):
+def split_car(source, output, finish=False, back=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(source))
     scene = bpy.context.scene
     hatchback = source.stem == "car_hatchback"
     driver = scene.objects.get("door_driver")
-    if bool(driver) != finish or scene.objects.get("door_passenger"):
+    name = f"door_rear_{back}" if back else "door_passenger" if finish else "door_driver"
+    done = scene.objects.get("door_passenger")
+    if (bool(done) != bool(back) if back else bool(driver) != finish or done) or scene.objects.get(name):
         raise ValueError("Wrong input pass or door already split")
-    sign = -1 if finish else 1
+    sign = -1 if finish or back == "passenger" else 1
     if hatchback:
         assert finish
         names, outline = ("Body",), [(-y, z) for y, z in pipeline["LOWER"]]
         hinge_x = pipeline["HINGE"].x
     else:
-        names, outline, (sill_x, roof_x, hinge_x) = DOORS[source.stem]
+        names, outline, (sill_x, roof_x, hinge_x) = (REAR if back else DOORS)[source.stem]
     classic = source.stem == "classic"
     body = [scene.objects[name] for name in names]
     bottom, top = min(y for _, y in outline), max(y for _, y in outline)
     front, rear = max(z for z, _ in outline), min(z for z, _ in outline)
     pivot = Vector((hinge_x, -front, bottom + (top - bottom) * .43))
-    if finish:
-        pivot = driver.location.copy()
+    if finish or back == "passenger":
+        pivot = scene.objects["door_rear_driver" if back else "door_driver"].location.copy()
         pivot.x *= -1
     contour = [(-z, y) for z, y in outline]
     edges = []
@@ -130,7 +140,7 @@ def split_car(source, output, finish=False):
         uv = mesh.uv_layers.active
         shell = Surface()
         for face in mesh.polygons:
-            if not finish and baked_plate(obj_matrix, mesh, face):
+            if not finish and not back and baked_plate(obj_matrix, mesh, face):
                 continue
             slot = materials.index(mesh.materials[face.material_index])
             corners = [(obj_matrix @ mesh.vertices[mesh.loops[i].vertex_index].co,
@@ -143,7 +153,7 @@ def split_car(source, output, finish=False):
             outward = (normal_matrix @ face.normal).normalized()
             for patch in remainder:
                 # Clear the solid beltline found inside some closed decorative cabin shells.
-                if finish and source.stem in INTERIOR:
+                if finish and not back and source.stem in INTERIOR:
                     low, high = INTERIOR[source.stem]
                     _, patches = partition(patch, [
                         lambda p: sill_x - .055 - p.x, lambda p: p.x + sill_x - .055,
@@ -151,7 +161,7 @@ def split_car(source, output, finish=False):
                         lambda p: p.y + front - .15, lambda p: -rear + .08 - p.y,
                         lambda p: p.z - low, lambda p: high - p.z,
                     ])
-                elif not finish and source.stem in {"jeep", "muscle", "supercar_ev"} and abs(outward.z) > .85:
+                elif not finish and not back and source.stem in {"jeep", "muscle", "supercar_ev"} and abs(outward.z) > .85:
                     _, patches = partition(patch, [
                         lambda p: p.x + sill_x, lambda p: side(p) * -1 + .008,
                         lambda p: p.y + front - .10, lambda p: -rear - .05 - p.y,
@@ -194,11 +204,10 @@ def split_car(source, output, finish=False):
         obj.data = shell.mesh(mesh.name, materials, Vector())
         obj.matrix_world.identity()
     assert len(door.faces) > 12, source
-    name = "door_passenger" if finish else "door_driver"
     door_obj = bpy.data.objects.new(name, door.mesh("SM_" + name, materials, pivot))
     scene.collection.objects.link(door_obj)
     door_obj.location = pivot
-    if not classic and (not finish or source.stem in SEATS):
+    if not classic and not back and (not finish or source.stem in SEATS):
         drop, cushion, footwell, steering, advance, _ = SEATS.get(source.stem, (0,) * 6) if finish else (0,) * 6
         offset_z = (front + rear) / 2 - .23
         floor = max(.19, bottom - .075) - footwell
@@ -220,9 +229,9 @@ def split_car(source, output, finish=False):
         export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
         export_draco_position_quantization=16, export_draco_normal_quantization=12,
         export_draco_texcoord_quantization=14)
-    if finish:
-        panels = [*names, "driver_cabin"] if source.stem in SEATS else names
-        pipeline["merge_glb"](source, output, output, panels)
+    if finish or back:
+        panels = [*names, "driver_cabin"] if finish and not back and source.stem in SEATS else names
+        pipeline["merge_glb"](source, output, output, panels, name)
     print(f"{source.stem}: {len(door.faces)} door faces", flush=True)
 
 
@@ -233,6 +242,14 @@ if __name__ == "__main__":
         raise ValueError("Use a separate output directory to preserve the fused source files")
     output.mkdir(parents=True, exist_ok=True)
     finish = models[:1] == ["--finish"]
+    if models[:1] == ["--rear"]:
+        for model in models[1:] or REAR:
+            target = output / f"{model}.glb"
+            split_car(source / f"{model}.glb", target, back="driver")
+            # The passenger pass merges into its own source, so write it beside and swap.
+            split_car(target, output / f"{model}.rear.glb", back="passenger")
+            (output / f"{model}.rear.glb").replace(target)
+        sys.exit()
     if finish:
         models = models[1:] or [*DOORS, "car_hatchback"]
     for model in models or DOORS:

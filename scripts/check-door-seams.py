@@ -1,4 +1,4 @@
-"""Requires Pillow in system Python. Blender -b --factory-startup --python-exit-code 1 -P scripts/check-door-seams.py [-- model ...]."""
+"""Requires Pillow in system Python. Blender -b --factory-startup --python-exit-code 1 -P scripts/check-door-seams.py [-- [--rear] model ...]."""
 import json
 import math
 from pathlib import Path
@@ -10,6 +10,10 @@ import tempfile
 OUT = Path(tempfile.gettempdir()) / "str13-seams"
 ROOT = Path(__file__).resolve().parents[1]
 PROPOSED = {
+    "rear-fullsize-suv": ((-.200,.400),(-.565,.400),(-1.095,1.045),(-1.075,1.205),(-.910,1.660),(-.200,1.650)),
+    "rear-jeep": ((-.420,1.035),(-1.255,1.035),(-1.465,1.205),(-1.355,1.770),(-.515,1.770)),
+    "rear-sedan_ev": ((-.220,.275),(-.775,.285),(-1.215,.870),(-1.000,1.290),(-.630,1.330),(-.285,1.345)),
+    "rear-suv": ((-.160,.543),(-.690,.543),(-.985,.980),(-.985,1.200),(-.925,1.835),(-.130,1.835),(-.130,.790)),
     "muscle": ((1.170,.300),(-.850,.300),(-.880,.705),(-.420,1.300),(1.135,.710)),
     "suv": ((.880,.543),(-.050,.543),(-.075,.790),(-.075,1.835),(.575,1.835),(.905,1.270),(.905,.810)),
     "jeep": ((.875,.510),(-.270,.510),(-.480,1.770),(.540,1.770),(.855,1.200)),
@@ -72,6 +76,32 @@ def material_color(mat):
     return pixels.reshape(h, w, 4)[:, :, :3]
 
 
+def span(contour, height):
+    return [z + (end_z-z)*(height-y)/(end_y-y)
+            for (z, y), (end_z, end_y) in zip(contour, contour[1:] + contour[:1])
+            if y != end_y and min(y, end_y) <= height <= max(y, end_y)]
+
+
+def check_rear(name, tree, front):
+    rear = PROPOSED[name]
+    # The horizontal gap is linear between consecutive vertex heights.
+    heights = {y for _, y in front + rear}
+    gap = min(min(span(front, y)) - max(span(rear, y)) for y in heights
+              if span(front, y) and span(rear, y))
+    assert gap >= -1e-8, (name, gap)
+    peak = (0, 0, 0)
+    for mm in range(round(min(y for _, y in rear)*1000), round(max(y for _, y in rear)*1000)+1):
+        y = mm / 1000
+        edge = max(span(rear, y))
+        for offset in range(51):
+            z = edge - offset / 1000
+            point = tree.ray_cast((3, -z, y), (-1, 0, 0), 3)[0]
+            if point is not None and point.x > peak[0]:
+                peak = point.x, z, y
+    assert peak[0] > 0, name
+    print(name, "gap (m)", round(gap, 6), "max (X, z, y)", peak)
+
+
 def project(name, names, outlines, revision="a4503832"):
     import bpy
     import numpy as np
@@ -81,9 +111,9 @@ def project(name, names, outlines, revision="a4503832"):
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     with tempfile.TemporaryDirectory() as tmp:
-        source = Path(tmp) / f"{name}.glb"
+        source = Path(tmp) / f"{name.removeprefix('rear-')}.glb"
         source.write_bytes(subprocess.check_output(
-            ["git", "show", f"{revision}:apps/web/public/models/vehicles/{name}.glb"], cwd=ROOT))
+            ["git", "show", f"{revision}:apps/web/public/models/vehicles/{source.name}"], cwd=ROOT))
         bpy.ops.import_scene.gltf(filepath=str(source))
     vertices, faces, samples = [], [], []
     for node in names:
@@ -98,7 +128,11 @@ def project(name, names, outlines, revision="a4503832"):
             coords = [Vector((*uv.data[i].uv, 0)) if uv else Vector() for i in tri.loops]
             samples.append((colors[tri.material_index], coords))
     tree = BVHTree.FromPolygons(vertices, faces, all_triangles=True)
-    zs, ys = zip(*(p for outline in outlines for p in outline))
+    if name.startswith("rear-"):
+        check_rear(name, tree, outlines[0])
+        zs, ys = (-1.75, 0), (0.25, 1.9)
+    else:
+        zs, ys = zip(*(p for outline in outlines for p in outline))
     left, top = [math.ceil((max(axis) + .25) * 10) / 10 for axis in (zs, ys)]
     w, h = [round((start - min(axis) + .25) * 200) for start, axis in ((left, zs), (top, ys))]
     rgba = np.full((h, w, 4), .12, dtype=np.float32)
@@ -133,10 +167,17 @@ if __name__ == "__main__":
         cars = {k: (nodes, [outline]) for k, (nodes, outline, _) in split["DOORS"].items()}
         cars["car_hatchback"] = (("Body", "door_driver"), [
             [(-y, z) for y, z in split["pipeline"][part]] for part in ("LOWER", "UPPER")])
-        for model in sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else cars:
+        args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+        rear = args[:1] == ["--rear"]
+        models = args or cars
+        if rear:
+            models = args[1:] or [k.removeprefix("rear-") for k in PROPOSED if k.startswith("rear-")]
+        for model in models:
+            if rear:
+                project("rear-" + model, *cars[model])
+                continue
             # a4503832 already has a separate driver door on the hatchback.
             if model == "car_hatchback":
                 project(model, ("Body",), cars[model][1], "cd9d94eb")
                 (OUT / f"{model}.png").replace(OUT / f"{model}-fused.png")
             project(model, *cars[model])
-

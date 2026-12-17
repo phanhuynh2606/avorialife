@@ -282,7 +282,7 @@ def gltf(path):
     return json.loads(data[20:20 + length]), data[28 + length:]
 
 
-def merge_glb(source, split, target, panels=()):
+def merge_glb(source, split, target, panels=(), door_name=None):
     # Keep existing node transforms, wheels, materials and textures byte-for-byte.
     original, original_data = gltf(source)
     revised, revised_data = gltf(split)
@@ -318,7 +318,7 @@ def merge_glb(source, split, target, panels=()):
         primitive['indices'] = accessor(primitive['indices'])
 
     new_nodes = {node['name']: node for node in revised['nodes']}
-    door_name = 'door_passenger' if panels else 'door_driver'
+    door_name = door_name or ('door_passenger' if panels else 'door_driver')
     new_door = revised['meshes'][new_nodes[door_name]['mesh']]
     new_door['name'] = 'SM_' + door_name
     def by_material(primitive):

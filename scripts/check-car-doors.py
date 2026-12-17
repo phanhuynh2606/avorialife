@@ -140,5 +140,8 @@ for arg in sys.argv[sys.argv.index("--") + 1:]:
     shell = Mesh(bodies)
     sweep(path, shell, "driver", -1, ANGLES)
     sweep(path, shell, "passenger", 1, ANGLES)
+    if "door_rear_driver" in bpy.data.objects:
+        sweep(path, shell, "rear_driver", -1, ANGLES)
+        sweep(path, shell, "rear_passenger", 1, ANGLES)
     if path.stem == "classic":
         sweep(path, shell, "driver", -1, [*range(62, 85, 2), 85])
