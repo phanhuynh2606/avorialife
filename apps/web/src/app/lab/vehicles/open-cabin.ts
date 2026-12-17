@@ -2,6 +2,22 @@ import * as T from "three/webgpu";
 
 // Half widths and door seams in the showroom's +Z forward frame (metres).
 const profiles = {
+  muscle: {
+    sill: 0.28,
+    belt: 0.8,
+    roof: 1.19,
+    width: 0.78,
+    front: 0.64,
+    rear: -0.56,
+    cut: [
+      [0.64, 0.28],
+      [-0.56, 0.28],
+      [-0.58, 0.87],
+      [-0.448, 1.19],
+      [0.1648, 1.19],
+      [0.64, 0.83],
+    ] as const,
+  },
   falco: {
     sill: 0.28,
     belt: 0.79,

@@ -22,7 +22,6 @@ Surface, split_at, box, cockpit = (pipeline[name] for name in ("Surface", "split
 DOORS = {
     # Keep the pivot near the outer skin so the leading edge clears the jamb during rotation.
     "jeep": (("Body",), ((.86,.55),(-.35,.55),(-.43,1.24),(-.48,1.77),(.54,1.77),(.90,1.24)), (.78,.67,1.00)),
-    "muscle": (("Body",), ((.89,.30),(-.73,.30),(-.61,.84),(-.42,1.30),(.94,.88)), (.72,.56,.947)),
     "fullsize-suv": (("SUV Body_Body_0","SUV Body_Glass_0","SUV Body_Optics_0"),
         ((0.885,0.4), (-0.2,0.4), (-0.2,1.2), (-0.18,1.65), (0.3,1.625), (0.415,1.6), (0.88,1.22), (0.905,1.1), (0.935,0.885), (0.925,0.69)), (.72,.64,.855)),
     "sedan_ev": (("Object_2",), ((0.87,0.255), (-0.22,0.275), (-0.285,1.345), (-0.08,1.34), (0.15,1.295), (0.4,1.2), (0.62,1.09), (0.8,0.965), (0.86,0.9), (0.895,0.75), (0.895,0.62)), (.78,.58,.935)),
@@ -73,7 +72,6 @@ INTERIOR = {
     "sport": (.07, .96),
     "supercar": (.065, .45),
     "supercar_ev": (.075, .32),
-    "muscle": (.13, .40),
     "coupe": (.105, .40),
     "fullsize-suv": (.55, 1.22),
 }
@@ -83,7 +81,6 @@ INTERIOR = {
 PLATE_BOXES = {
     "classic": [((-.215, .215), (.465, .585), (-1.905, -1.82))],
     "jeep": [((-.22, .22), (.59, .71), (2.305, 2.33)), ((-.825, -.505), (.61, .73), (-1.725, -1.70))],
-    "muscle": [((-.22, .22), (.30, .415), (2.415, 2.44)), ((-.22, .22), (.32, .435), (-2.435, -2.41))],
 }
 
 
@@ -188,7 +185,7 @@ def split_car(source, output, finish=False, back=None):
                         lambda p: p.y + front - .15, lambda p: -rear + .08 - p.y,
                         lambda p: p.z - low, lambda p: high - p.z,
                     ])
-                elif not finish and not back and source.stem in {"jeep", "muscle", "supercar_ev"} and abs(outward.z) > .85:
+                elif not finish and not back and source.stem in {"jeep", "supercar_ev"} and abs(outward.z) > .85:
                     _, patches = partition(patch, [
                         lambda p: p.x + sill_x, lambda p: side(p) * -1 + .008,
                         lambda p: p.y + front - .10, lambda p: -rear - .05 - p.y,
@@ -251,7 +248,7 @@ def split_car(source, output, finish=False, back=None):
                     for x, y, z in ((.932, -.838, .433), (.964, -.823, .737)):
                         hinge(shell, (s*x, y, z), s, slot)
             else:
-                if source.stem in {"sport", "muscle"}:
+                if source.stem == "sport":
                     x = sign * .78
                     box(shell, (x-.008, -front-.02, bottom), (x+.008, -front+.205, bottom+.435), trim_slot)
                 if source.stem == "coupe":

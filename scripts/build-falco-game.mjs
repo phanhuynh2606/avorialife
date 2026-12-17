@@ -1,6 +1,15 @@
 // Uses the same npm prefix and pinned dependencies as build-strada-lab.mjs.
 import assert from "node:assert/strict";
-import { copyFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import {
+  copyFile,
+  mkdtemp,
+  readFile,
+  writeFile,
+  unlink,
+  rmdir,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
@@ -16,6 +25,91 @@ const {
   BufferGeometry,
   Float32BufferAttribute,
 } = createRequire(resolve("apps/web/package.json"))("three");
+
+const model = process.argv[3] ?? "falco";
+assert(["falco", "strale"].includes(model));
+const strale = model === "strale";
+const seam = strale ? 0.64 : 0.7;
+
+async function splitStrale() {
+  const temp = await mkdtemp(resolve(tmpdir(), "strale-"));
+  const file = resolve(temp, "body.json");
+  const finish = body.getAttribute("_FINISH");
+  const colors = body.getAttribute("COLOR_0").getArray();
+  const palette = new Map();
+  for (let i = 0; i < finish.getCount(); i++)
+    palette.set(
+      finish.getScalar(i),
+      Array.from(colors.subarray(3 * i, 3 * i + 3)),
+    );
+  const vectors = (key) => {
+    const a = body.getAttribute(key);
+    return Array.from({ length: a.getCount() }, (_, i) => a.getElement(i, []));
+  };
+  await writeFile(
+    file,
+    JSON.stringify({
+      strale,
+      position: vectors("POSITION"),
+      normal: vectors("NORMAL"),
+      finish: Array.from(finish.getArray()),
+      index: Array.from(body.getIndices().getArray()),
+    }),
+  );
+  try {
+    execFileSync(
+      process.env.BLENDER ?? "blender",
+      [
+        "-b",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "-P",
+        resolve("scripts/split-falco-doors.py"),
+        "--",
+        file,
+      ],
+      { stdio: "inherit" },
+    );
+    const parts = JSON.parse(await readFile(file, "utf8"));
+    for (const [name, part] of Object.entries(parts)) {
+      const prim =
+        name === "body"
+          ? body
+          : doc.createPrimitive().setMaterial(body.getMaterial());
+      if (prim !== body)
+        car.addChild(
+          doc
+            .createNode(name)
+            .setTranslation(part.pivot)
+            .setMesh(doc.createMesh().addPrimitive(prim)),
+        );
+      for (const [key, data] of Object.entries({
+        POSITION: part.position,
+        NORMAL: part.normal,
+        _FINISH: part.finish,
+        COLOR_0: part.finish.flatMap((m) => palette.get(m)),
+      })) {
+        const src = body.getAttribute(key);
+        prim.setAttribute(
+          key,
+          (prim === body ? src : src.clone()).setArray(
+            src.getArray().constructor.from(data),
+          ),
+        );
+      }
+      prim.setIndices(
+        (prim === body
+          ? body.getIndices()
+          : body.getIndices().clone()
+        ).setArray(new Uint16Array(part.index)),
+      );
+    }
+  } finally {
+    await unlink(file);
+    await rmdir(temp);
+  }
+}
 
 function addPart(primitive, color, geometry) {
   const offset = primitive.getAttribute("POSITION").getCount();
@@ -60,11 +154,12 @@ function addJamb(panel, finish, pos, side, color) {
   const lip = ([x, y, z]) => [x - side * 0.15, y - 0.018, z - 0.23];
   const planes = [
     ([, y]) => y - 0.28,
-    ([, y]) => y - 1.166,
-    ([, , z]) => z - 0.7,
-    ([, , z]) => z + 0.535,
-    ([, y, z]) => 0.7 - z - 1.61 * (y - 0.83),
-    ([, y, z]) => 0.535 + z - 1.18 * (y - 0.87),
+    ([, y]) => y - (strale ? 1.19 : 1.166),
+    ([, , z]) => z - seam,
+    ([, , z]) => z + (strale ? 0.56 : 0.535),
+    ([, y, z]) => seam - z - (strale ? 1.32 : 1.61) * (y - 0.83),
+    ([, y, z]) =>
+      (strale ? 0.56 : 0.535) + z - (strale ? 0.35 : 1.18) * (y - 0.87),
   ];
   for (let i = 0; i < ids.length; i += 3) {
     if (finish.getScalar(ids[i]) > 1) continue;
@@ -88,8 +183,8 @@ function addJamb(panel, finish, pos, side, color) {
       // Turn the leading jamb back behind the door so daylight cannot show through the hinge gap.
       if (
         Math.max(a[1], b[1]) < 0.76 &&
-        Math.abs(a[2] - 0.7) < 1e-5 &&
-        Math.abs(b[2] - 0.7) < 1e-5
+        Math.abs(a[2] - seam) < 1e-5 &&
+        Math.abs(b[2] - seam) < 1e-5
       ) {
         const l = [at(lip(b)), at(lip(a))];
         indices.push(n[3], n[2], l[0], n[3], l[0], l[1]);
@@ -111,7 +206,7 @@ const io = new NodeIO()
     "meshopt.decoder": MeshoptDecoder,
   });
 const dir = "apps/web/public/models/vehicles";
-const doc = await io.read(resolve(dir, "lab/imported/falco.glb"));
+const doc = await io.read(resolve(dir, `lab/imported/${model}.glb`));
 const [car] = doc.getRoot().listScenes()[0].listChildren();
 assert.deepEqual(car.getRotation(), [0, 1, 0, 0]);
 car.setRotation([0, 0, 0, 1]);
@@ -119,6 +214,7 @@ const turn = ([x, y, z]) => [-x, y, -z];
 const [bodyNode] = car.listChildren();
 assert.equal(bodyNode.getName(), "body");
 const [body] = bodyNode.getMesh().listPrimitives();
+if (strale) await splitStrale();
 // Rubber seals must not reflect the environment like metallic paint.
 const frame = doc
   .createPrimitive()
@@ -156,28 +252,33 @@ for (const node of car.listChildren()) {
     }
     // COLOR_0 already contains the paint and glass. Remove the stock rear plate under the live one.
     const finish = p.getAttribute("_FINISH");
-    if (name === "body") {
+    if (name === "driver_cabin") {
+      pos[1] = 0.05;
+      pos[2] = -0.02;
+    } else if (name === "body") {
       node.setName("Body");
-      const indices = p.getIndices();
-      const vertices = p.getAttribute("POSITION");
-      const keep = [];
-      const ids = indices.getArray();
-      for (let i = 0; i < ids.length; i += 3) {
-        const tri = ids.subarray(i, i + 3);
-        const plate = tri.every((id) => {
-          const [x, y, z] = vertices.getElement(id, []);
-          return (
-            Math.abs(x) < 0.26 &&
-            y < 0.5 &&
-            z < -2.31 &&
-            ([11, 12].includes(finish.getScalar(id)) ||
-              (finish.getScalar(id) === 3 && z < -2.34))
-          );
-        });
-        if (!plate) keep.push(...tri);
+      if (!strale) {
+        const indices = p.getIndices();
+        const vertices = p.getAttribute("POSITION");
+        const keep = [];
+        const ids = indices.getArray();
+        for (let i = 0; i < ids.length; i += 3) {
+          const tri = ids.subarray(i, i + 3);
+          const plate = tri.every((id) => {
+            const [x, y, z] = vertices.getElement(id, []);
+            return (
+              Math.abs(x) < 0.26 &&
+              y < 0.5 &&
+              z < -2.31 &&
+              ([11, 12].includes(finish.getScalar(id)) ||
+                (finish.getScalar(id) === 3 && z < -2.34))
+            );
+          });
+          if (!plate) keep.push(...tri);
+        }
+        assert(keep.length < indices.getCount());
+        indices.setArray(new ids.constructor(keep));
       }
-      assert(keep.length < indices.getCount());
-      indices.setArray(new ids.constructor(keep));
     } else {
       assert.equal(pos[0] > 0, name === "door_driver");
       const side = Math.sign(pos[0]);
@@ -206,12 +307,19 @@ for (const node of car.listChildren()) {
         const rise = Math.min(1, Math.max(0, (y + 0.1) / 0.2));
         const taper = inner ? 0.031 * rise : 0;
         // Recess the rear deck edge and leave a narrow seam around the panel.
-        const bevel =
-          z < -1.1 && y < 0.19
+        const bevel = strale
+          ? 0.006 *
+            Math.max(0, 1 - Math.abs(y - 0.13) / 0.12) *
+            Math.max(0, -z - 0.2)
+          : z < -1.1 && y < 0.19
             ? 0.14 * Math.max(0, 0.87 - Math.abs(x + pos[0]))
             : 0;
         a.setElement(i, [
-          x + side * (taper + 0.003 * rise),
+          x +
+            side *
+              (taper +
+                0.003 * rise +
+                (strale ? 0.005 * Math.max(0, (y - 0.25) / 0.26) : 0)),
           y * 0.995,
           (z + 0.6) * 0.994 - 0.6 + bevel,
         ]);
@@ -236,26 +344,39 @@ for (const node of car.listChildren()) {
           glass = Math.min(glass, a.getElement(i, [])[1]);
       assert(Number.isFinite(glass) && glass > bottom);
       // Seat the mirror stalk in the painted shoulder below the glass.
-      addPart(
-        p,
-        color,
-        new BoxGeometry(0.032, 0.146, 0.04)
-          .rotateZ(-side * 0.44)
-          .translate(side * 0.933 - pos[0], 0.828 - pos[1], 0.497 - pos[2]),
-      );
+      if (!strale)
+        addPart(
+          p,
+          color,
+          new BoxGeometry(0.032, 0.146, 0.04)
+            .rotateZ(-side * 0.44)
+            .translate(side * 0.933 - pos[0], 0.828 - pos[1], 0.497 - pos[2]),
+        );
       // Recess both hinge barrels behind the return, keeping the animation pivot on the skin.
       for (const fraction of [0.25, 0.75]) {
         const y = pos[1] + bottom + (glass - bottom) * fraction;
-        const x = side * (fraction === 0.25 ? 0.891 : 0.935);
+        const x =
+          side *
+          (strale
+            ? fraction === 0.25
+              ? 0.846
+              : 0.86
+            : fraction === 0.25
+              ? 0.891
+              : 0.935);
         addPart(
           frame,
           color,
-          new CylinderGeometry(0.004, 0.004, 0.026, 8).translate(x, y, 0.706),
+          new CylinderGeometry(0.004, 0.004, 0.026, 8).translate(
+            x,
+            y,
+            seam + 0.006,
+          ),
         );
         addPart(
           frame,
           color,
-          new BoxGeometry(0.018, 0.016, 0.009).translate(x, y, 0.705),
+          new BoxGeometry(0.018, 0.016, 0.009).translate(x, y, seam + 0.005),
         );
       }
     }
@@ -265,9 +386,10 @@ for (const node of car.listChildren()) {
   }
   node.setTranslation(pos);
 }
-const output = resolve(dir, "supercar_ev.glb");
+const output = resolve(dir, strale ? "muscle.glb" : "supercar_ev.glb");
 await io.write(output, doc);
-await copyFile(
-  resolve(dir, "lab/imported/LICENSE.txt"),
-  resolve(dir, "LICENSE-strada.txt"),
-);
+if (!strale)
+  await copyFile(
+    resolve(dir, "lab/imported/LICENSE.txt"),
+    resolve(dir, "LICENSE-strada.txt"),
+  );
