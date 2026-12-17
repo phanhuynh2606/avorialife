@@ -104,7 +104,9 @@ const charcoal = 0x27262a,
 // One lit vertex-coloured mesh for the open pose. No textures or per-frame updates.
 export function openCabin(scene: T.Group, id: string) {
   if (!Object.hasOwn(profiles, id)) return;
-  const sedan = !!scene.getObjectByName("door_rear_driver");
+  // Rear seats and B-pillar are measured on the four-door sedan; SUVs now have rear doors too.
+  const sedan =
+    id === "sedan_ev" && !!scene.getObjectByName("door_rear_driver");
   const { sill, belt, roof, width, front, rear, cut } =
     profiles[id as keyof typeof profiles];
   const positions: number[] = [],
