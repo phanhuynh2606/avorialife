@@ -8,6 +8,7 @@ import type { CabinStyle } from "./DriverCabin";
 
 interface CabinInteriorProps {
   model: THREE.Group;
+  hood?: THREE.Object3D;
   steer?: RefObject<number>;
   wheel: DriverWheel;
   cabin: CabinStyle;
@@ -42,6 +43,7 @@ function useTint(
 
 export function CabinInterior({
   model,
+  hood,
   steer,
   wheel,
   cabin,
@@ -53,10 +55,12 @@ export function CabinInterior({
     return {
       rim: rim.clone(),
       interior: model.children
-        .filter((node) => node !== rim)
+        .filter(
+          (node) => node !== rim && !(hood && node.name.startsWith("exterior")),
+        )
         .map((node) => node.clone()),
     };
-  }, [model]);
+  }, [model, hood]);
   const radius =
     cabin.family === "falco"
       ? 0.168
@@ -77,6 +81,7 @@ export function CabinInterior({
   );
   useTint(interior, "stitch", cabin.stitch);
   useTint(interior, "paint", paint);
+  useTint(interior, "exterior_paint", paint);
   useFrame(() => {
     rim.rotation.z = (steer?.current ?? 0) * 0.82;
   });

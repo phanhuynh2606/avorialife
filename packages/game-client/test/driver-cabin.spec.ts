@@ -18,6 +18,7 @@ it.each(["corsa", "falco", "strale"])(
       .setMeshoptDecoder(MeshoptDecoder)
       .parseAsync(Uint8Array.from(bytes).buffer, "");
     expect(scene.children.map((node) => node.name).sort()).toEqual([
+      ...(name === "corsa" ? [] : ["exterior", "exterior_paint"]),
       "interior",
       "leather",
       "paint",
@@ -39,9 +40,9 @@ it.each(["corsa", "falco", "strale"])(
         scene.getObjectByName("interior")!,
       );
       expect(frame.max.y).toBeGreaterThan(0.5);
-      expect(frame.max.x - frame.min.x).toBeGreaterThan(2.1);
+      expect(frame.max.x - frame.min.x).toBeLessThan(2.1);
       const paint = new Box3().setFromObject(scene.getObjectByName("paint")!);
-      expect(paint.min.z).toBeLessThan(-1.9);
+      expect(paint.min.z).toBeGreaterThan(-1);
     }
   },
 );

@@ -62,9 +62,16 @@ describe("cửa lái ô tô theo clip", () => {
       expect(url.searchParams.get("v")).toBeTruthy();
       const glb = readFileSync(new URL(`../../../apps/web/public${url.pathname}`, import.meta.url));
       expect(glb.toString("ascii", 0, 4)).toBe("glTF");
-      const { nodes } = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12))) as {
+      const { nodes, scenes } = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12))) as {
+        scenes: { nodes: number[] }[];
         nodes: { name?: string; mesh?: number; translation?: [number, number, number] }[];
       };
+      if (code !== "muscle" && code !== "supercar_ev") {
+        const hood = nodes.findIndex((node) => node.name === "hood_view");
+        expect(nodes[hood]?.mesh).toBeTypeOf("number");
+        expect(scenes[0]!.nodes).not.toContain(hood);
+        expect(scenes[1]?.nodes).toEqual([hood]);
+      }
       const doors = nodes.filter(({ name }) => name === "door_driver");
       expect(doors).toHaveLength(1);
       expect(doors[0]?.mesh).toBeTypeOf("number");

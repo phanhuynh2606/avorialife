@@ -46,10 +46,9 @@ for (const [index, name] of ["corsa", "falco", "strale"].entries()) {
     const colors = new Uint8Array(position.count * 3);
     for (let i = 0; i < position.count; i++) {
       const id = finish.getX(i);
-      const rgb =
-        name === "interior" || name === "steering_wheel"
-          ? palette[id]
-          : 0xffffff;
+      const rgb = ["interior", "steering_wheel", "exterior"].includes(name)
+        ? palette[id]
+        : 0xffffff;
       const ao = 0.45 + 0.55 * finish.getY(i);
       for (let j = 0; j < 3; j++) {
         const v = ((rgb >> (16 - 8 * j)) & 255) / 255;
@@ -69,10 +68,28 @@ for (const [index, name] of ["corsa", "falco", "strale"].entries()) {
       doc.createNode(name).setMesh(doc.createMesh().addPrimitive(prim)),
     );
   }
-  // Khung kính, cửa, gương và nắp máy dùng chung biên với taplô trong cockpit.py.
+  // Hai phần Mirrors và Bonnet ngay trước Wipers theo --audit của packet đã khóa SHA.
+  const exteriorCount = [2554 + 3632, 2554 + 3882, 2566 + 5157][index] * 3;
   const { cabin, wheel, x, y, z } = cabins[index];
   cabin.translate(-x, -y, -z);
-  const ids = cabin.index.array;
+  const all = cabin.index.array;
+  const end = all.length - 5004 * 3;
+  const start = end - exteriorCount;
+  // Giữ chân đỡ trên cửa của cabin, tách hai vỏ gương và mặt kính ngoài.
+  const [leftEnd, rightStart, rightEnd] = [
+    [592, 1272, 1874],
+    [598, 1278, 1874],
+    [600, 1280, 1886],
+  ][index];
+  function exterior(i) {
+    const triangle = (i - start) / 3;
+    return (
+      i < end &&
+      ((triangle >= leftEnd && triangle < rightStart) || triangle >= rightEnd)
+    );
+  }
+  const ids = all.filter((_, i) => !exterior(i));
+  const outside = all.filter((_, i) => exterior(i));
   const finish = cabin.attributes.finish;
   // Mã finish theo cockpit.py, giữ AO cho các vùng nhận màu khi chọn xe.
   function region(id) {
@@ -87,6 +104,19 @@ for (const [index, name] of ["corsa", "falco", "strale"].entries()) {
     const indices = ids.filter((v) => region(finish.getX(v)) === key);
     assert(indices.length && indices.length % 3 === 0, key);
     part(key, cabin, indices);
+  }
+  // Muscle và Falco điện vẫn dùng ngoại thất đi kèm cabin.
+  if (index !== 0) {
+    part(
+      "exterior",
+      cabin,
+      outside.filter((v) => finish.getX(v) !== 18),
+    );
+    part(
+      "exterior_paint",
+      cabin,
+      outside.filter((v) => finish.getX(v) === 18),
+    );
   }
   part("steering_wheel", wheel, wheel.index.array);
   const dir = await mkdtemp(resolve(tmpdir(), "corsa-"));
@@ -115,7 +145,7 @@ for (const [index, name] of ["corsa", "falco", "strale"].entries()) {
         "-kn",
         "-cc",
         "-si",
-        "0.46",
+        name === "strale" ? "0.455" : "0.46",
         "-v",
       ],
       { stdio: "inherit" },

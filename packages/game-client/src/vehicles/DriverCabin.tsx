@@ -29,6 +29,7 @@ interface DriverCabinProps {
   position: [number, number, number];
   cabin: CabinStyle;
   body: THREE.Group;
+  hood?: THREE.Object3D;
   wheel: DriverWheel;
   kind: VehicleCode;
   paint?: string;
@@ -52,6 +53,11 @@ export function DriverCabin(props: DriverCabinProps) {
   if (!loaded) return null;
   return (
     <group ref={group} name="driver-view">
+      {props.hood && (
+        <group position={body.position}>
+          <primitive object={props.hood} />
+        </group>
+      )}
       <FullInterior {...props} />
     </group>
   );
@@ -60,7 +66,7 @@ export function DriverCabin(props: DriverCabinProps) {
 function FullInterior(props: DriverCabinProps) {
   const { cabin, wheel, body } = props;
   const urls = useMemo(
-    () => [`/models/vehicles/${cabin.family}-cabin.glb`],
+    () => [`/models/vehicles/${cabin.family}-cabin.glb?v=hood-1`],
     [cabin.family],
   );
   const [model] = useAmbientVehicleModels(urls);

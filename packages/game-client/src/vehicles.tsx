@@ -316,7 +316,7 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
 export function vehicleModelUrl(code: VehicleCode) {
   const { url, plateMount, driverDoor } = MODELS[code]!;
   if (code === "muscle") return `${url}?v=strale-82`;
-  if (code === "sport" || code === "supercar") return `${url}?v=sport-dash`;
+  if (driverDoor && code !== "supercar_ev") return `${url}?v=hood-1`;
   // Đổi khóa mỗi lần dựng lại cửa để trình duyệt không giữ GLB cũ.
   if (driverDoor) return `${url}?v=dash-1`;
   // Bypass cached GLBs that still have a sample plate baked into the body.
@@ -533,11 +533,12 @@ function GlbVehicle({
   onReadyChange?: (ready: boolean) => void;
 }) {
   const def = MODELS[kind]!;
-  const { scene } = useGLTF(vehicleModelUrl(kind));
+  const { scene, scenes } = useGLTF(vehicleModelUrl(kind));
   const logo = useTexture("/brand/logo.webp");
   logo.colorSpace = THREE.SRGBColorSpace;
   const {
     root,
+    hood,
     wheels,
     frontSteeringPivots,
     steer,
@@ -581,6 +582,9 @@ function GlbVehicle({
     };
     const steer = root.getObjectByName("steer") ?? null;
     const wheelPivot = new THREE.Vector3();
+    // Scene phụ chỉ dùng ở ghế lái, cùng lớp sơn với thân chính.
+    const hood = scenes[1]?.getObjectByName("hood_view")?.clone();
+    if (hood) root.add(hood);
     root.traverse((o) => {
       if (o.name.startsWith("wheel")) {
         wheels.push(o);
@@ -601,6 +605,7 @@ function GlbVehicle({
           : finish(mesh.material);
       }
     });
+    hood?.removeFromParent();
     const crank = root.getObjectByName("crank") ?? null;
     const door = root.getObjectByName("door_driver") ?? null;
     const passengerDoor = root.getObjectByName("door_passenger") ?? null;
@@ -612,6 +617,7 @@ function GlbVehicle({
     root.position.y -= bounds.min.y;
     return {
       root,
+      hood,
       wheels,
       frontSteeringPivots,
       steer,
@@ -623,7 +629,7 @@ function GlbVehicle({
       shadow: showroom ? displayShadow(wheels) : null,
       roofY: bounds.max.y - bounds.min.y,
     };
-  }, [scene, showroom, kind]);
+  }, [scene, scenes, showroom, kind]);
   useDispose(finishes, (mats) =>
     mats.forEach((material) => material.dispose()),
   );
@@ -675,6 +681,7 @@ function GlbVehicle({
             paint={def.cabinPaint}
             cabin={def.cabin}
             body={root}
+            hood={hood}
           />
         )}
         {kind === "ebike" && (
