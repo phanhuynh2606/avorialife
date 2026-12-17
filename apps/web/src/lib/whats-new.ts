@@ -5,7 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "17/12/2026",
     items: [
       "Sửa lỗi một số máy vẫn hiện áo mưa cũ sau khi cập nhật.",
-      "Cửa lái và cửa phụ của SUV vuông khớp đúng đường viền trên thân xe, không còn lộ hai đường cắt song song.",
+      "Cửa xe SUV vuông, SUV cỡ lớn, Coupe bạc và Sedan điện khớp đúng đường viền trên thân xe. Mở cửa SUV vuông không còn hở khe ở bản lề.",
       "Khép khe hở dưới chân nhà ống, cửa hàng và một số công trình quanh Hồ Gươm. Chân tường nhà ống không còn bị sọc khi nhìn gần.",
     ],
   },

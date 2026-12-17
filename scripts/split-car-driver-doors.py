@@ -19,18 +19,18 @@ Surface, split_at, box, cockpit = (pipeline[name] for name in ("Surface", "split
 # The first point is the lower front seam; the last is the front edge of the window.
 # Each row gives the source body nodes, contour, side limits at sill and roof, and hinge X.
 DOORS = {
-    # Keep the hinge outboard of the fender so the inner edge clears it as the door swings.
+    # Hinge X sits on the outer skin at the door's front edge: further out, the edge pulls away from the painted hinges.
     "jeep": (("Body",), ((.86,.55),(-.35,.55),(-.43,1.24),(-.48,1.77),(.54,1.77),(.90,1.24)), (.78,.67,1.00)),
     "muscle": (("Body",), ((.89,.30),(-.73,.30),(-.61,.84),(-.42,1.30),(.94,.88)), (.72,.56,.91)),
     "fullsize-suv": (("SUV Body_Body_0","SUV Body_Glass_0","SUV Body_Optics_0"),
-        ((.95,.42),(-.12,.42),(-.18,1.12),(-.16,1.66),(.52,1.66),(.97,1.17)), (.72,.64,.93)),
-    "sedan_ev": (("Object_2",), ((.97,.32),(-.08,.32),(-.21,1.02),(-.20,1.36),(.36,1.37),(1.02,1.01)), (.78,.58,.96)),
+        ((0.885,0.4), (-0.2,0.4), (-0.2,1.2), (-0.18,1.65), (0.3,1.625), (0.415,1.6), (0.88,1.22), (0.905,1.1), (0.935,0.885), (0.925,0.69)), (.72,.64,.855)),
+    "sedan_ev": (("Object_2",), ((0.87,0.255), (-0.22,0.275), (-0.285,1.345), (-0.08,1.34), (0.15,1.295), (0.4,1.2), (0.62,1.09), (0.8,0.965), (0.86,0.9), (0.895,0.75), (0.895,0.62)), (.78,.58,.935)),
     # Traced on the painted shut lines with check-door-seams.py; the old box overshot by up to 11 cm.
-    "suv": (("Object_2",), ((.880,.543),(-.050,.543),(-.075,.790),(-.075,1.835),(.575,1.835),(.905,1.270),(.905,.810)), (.69,.64,.89)),
+    "suv": (("Object_2",), ((.880,.543),(-.050,.543),(-.075,.790),(-.075,1.835),(.575,1.835),(.905,1.270),(.905,.810)), (.69,.64,.80)),
     "sport": (("Wheel_H_Car Color_0",), ((.83,.27),(-.62,.27),(-.72,.71),(-.26,1.09),(.43,1.08),(.92,.77)), (.72,.54,.91)),
     "supercar": (("Cube_0",), ((.89,.24),(-.87,.24),(-.66,.79),(-.29,1.07),(.34,1.09),(1.00,.80)), (.70,.56,.90)),
     "supercar_ev": (("Body",), ((.91,.23),(-.99,.23),(-.88,.69),(-.53,1.18),(.47,1.16),(1.03,.77)), (.70,.54,.94)),
-    "coupe": (("Object_2",), ((.24,.30),(-.99,.30),(-.92,.93),(-.83,1.27),(-.12,1.25),(.36,.98)), (.69,.53,.91)),
+    "coupe": (("Object_2",), ((0.225,0.38), (-0.61,0.42), (-0.695,0.43), (-0.795,0.47), (-0.88,0.55), (-0.985,0.69), (-1.035,0.8), (-0.985,1.225), (-0.76,1.245), (-0.42,1.225), (-0.23,1.18), (0.31,0.925)), (.69,.53,.94)),
     "classic": (("Object_2",), ((.09,.385),(-.43,.385),(-.49,.407),(-.53,.51),(-.55,.75),
         (-.53,.82),(-.10,1.00),(.06,.81),(.16,.66),(.20,.555),(.205,.50),(.17,.44)), (.40,.41,.506)),
 }
@@ -72,12 +72,12 @@ INTERIOR = {
 
 
 def baked_plate(matrix, mesh, face):
-    # The game mounts its own plates; cd4c49fd removed these 41 x 12 cm baked quads by hand.
+    # The game mounts its own plates; cd4c49fd removed these baked quads (some folded) by hand.
     points = [matrix @ mesh.vertices[i].co for i in face.vertices]
-    xs, zs = [p.x for p in points], [p.z for p in points]
+    zs = [p.z for p in points]
     normal = (matrix.to_3x3() @ face.normal).normalized()
-    return (abs(normal.y) > .99 and .40 < max(xs) - min(xs) < .42
-            and .11 < max(zs) - min(zs) < .13 and abs(max(xs) + min(xs)) < .05)
+    return (abs(normal.y) > .95 and all(abs(p.x) < .25 and abs(p.y) > 1.8 for p in points)
+            and .10 < max(zs) - min(zs) < .14)
 
 
 def split_car(source, output, finish=False):
