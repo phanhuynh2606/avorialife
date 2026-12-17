@@ -46,7 +46,15 @@ function addJamb(panel, finish, pos, side, color) {
   const vertices = panel.getAttribute("POSITION");
   const ids = panel.getIndices().getArray();
   const positions = [],
-    indices = [];
+    indices = [],
+    ids2 = new Map();
+  // Share vertices along the strip so normals come out smooth instead of a patchwork of facets.
+  const at = (p) => {
+    const key = p.map((v) => Math.round(v * 1e4)).join();
+    if (!ids2.has(key)) ids2.set(key, positions.push(...p) / 3 - 1);
+    return ids2.get(key);
+  };
+  const seen = new Set();
   const inset = ([x, y, z]) => [x - side * 0.04, y, z];
   const lip = ([x, y, z]) => [x - side * 0.105, y, z - 0.12];
   const planes = [
@@ -63,21 +71,27 @@ function addJamb(panel, finish, pos, side, color) {
       vertices.getElement(id, []).map((v, k) => v + pos[k]),
     );
     for (let j = 0; j < 3; j++) {
-      const a = tri[j],
+      let a = tri[j],
         b = tri[(j + 1) % 3];
       if (!planes.some((f) => Math.abs(f(a)) < 1e-5 && Math.abs(f(b)) < 1e-5))
         continue;
-      const n = positions.length / 3;
-      positions.push(...a, ...b, ...inset(b), ...inset(a));
-      indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+      // One winding for every segment; triangles meet a cut edge from either side.
+      if (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])) [a, b] = [b, a];
+      const ia = at(a),
+        ib = at(b);
+      const key = ia < ib ? ia + "," + ib : ib + "," + ia;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const n = [ia, ib, at(inset(b)), at(inset(a))];
+      indices.push(n[0], n[1], n[2], n[0], n[2], n[3]);
       // Turn the leading jamb back behind the door so daylight cannot show through the hinge gap.
       if (
         Math.max(a[1], b[1]) < 0.76 &&
         Math.abs(a[2] - 0.7) < 1e-5 &&
         Math.abs(b[2] - 0.7) < 1e-5
       ) {
-        positions.push(...lip(b), ...lip(a));
-        indices.push(n + 3, n + 2, n + 4, n + 3, n + 4, n + 5);
+        const l = [at(lip(b)), at(lip(a))];
+        indices.push(n[3], n[2], l[0], n[3], l[0], l[1]);
       }
     }
   }
