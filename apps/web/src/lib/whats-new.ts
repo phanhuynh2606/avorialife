@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.17",
     date: "17/12/2026",
     items: [
+      "Sửa lỗi trụ kính bị vỡ và thân xe che tầm nhìn từ ghế lái trên 9 mẫu ô tô.",
       "Nhấn V khi lái 9 mẫu ô tô từ Hatchback đến xe cổ 1936 để xem vô-lăng xoay theo tay, cụm đồng hồ và màn hình trên taplô mới.",
       "Nhấn V khi lái Muscle để ngắm khoang lái Strale 82 với vô-lăng ba chấu và taplô bọc da.",
       "Khi lái ô tô, nhấn V để thấy tay cầm vô-lăng. Giữ Q hoặc E để nhìn ngang, giữ B để nhìn sau, nhấn nhanh B để xuống xe. Điện thoại có nút nhìn riêng.",

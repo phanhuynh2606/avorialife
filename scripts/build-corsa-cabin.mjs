@@ -65,18 +65,25 @@ function part(name, g, indices) {
     doc.createNode(name).setMesh(doc.createMesh().addPrimitive(prim)),
   );
 }
-// Gốc tại tâm vô-lăng. Bỏ khung, cửa, gương, nắp máy và thẻ chữ cần shader Strada.
+// Khung kính, cửa, gương và nắp máy dùng chung biên với taplô trong cockpit.py.
 const { cabin, wheel, x, y, z } = corsa;
 cabin.translate(-x, -y, -z);
 const ids = cabin.index.array;
+const finish = cabin.attributes.finish;
+const exterior = 18;
+const engraving = 22;
+palette[exterior] = 0xffffff;
 part(
   "interior",
   cabin,
   ids.filter(
-    (v, i) =>
-      (i < 27503 * 3 || (i >= 34198 * 3 && i < 52696 * 3)) &&
-      cabin.attributes.finish.getX(v) !== 22,
+    (v) => finish.getX(v) !== engraving && finish.getX(v) !== exterior,
   ),
+);
+part(
+  "paint",
+  cabin,
+  ids.filter((v) => finish.getX(v) === exterior),
 );
 part("steering_wheel", wheel, wheel.index.array);
 const dir = await mkdtemp(resolve(tmpdir(), "corsa-"));
@@ -105,7 +112,7 @@ try {
       "-kn",
       "-cc",
       "-si",
-      "0.68",
+      "0.46",
       "-v",
     ],
     { stdio: "inherit" },

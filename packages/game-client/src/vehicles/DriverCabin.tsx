@@ -11,7 +11,6 @@ import type { VehicleCode } from "@avoria/game-config";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 import { useDispose } from "../hooks/use-dispose";
 
-import { DriverWindows } from "./DriverWindows";
 import { CorsaInterior, useCorsaCabin } from "./CorsaInterior";
 import type { DriverWheel } from "./DriverArms";
 
@@ -24,27 +23,34 @@ interface DriverCabinProps {
   body: THREE.Group;
   wheel?: DriverWheel;
   kind: VehicleCode;
-  band?: [number, number];
-  cowl?: [number, number];
+  paint?: string;
   corsaScale?: [number, number, number];
 }
 
 export function DriverCabin(props: DriverCabinProps) {
   const [loaded, setLoaded] = useState(false);
   const group = useRef<THREE.Group>(null);
+  const { body, wheel, corsaScale } = props;
+  useLayoutEffect(
+    () => () => {
+      body.visible = true;
+    },
+    [body],
+  );
   useFrame(() => {
+    body.visible = !props.view.current;
     if (!loaded && props.view.current) setLoaded(true);
     if (group.current) group.current.visible = props.view.current;
   });
-  const { wheel, corsaScale } = props;
   const corsa = useCorsaCabin(loaded && !!corsaScale);
   if (!loaded) return null;
   return (
     <group ref={group} name="driver-view">
-      {props.band && (
-        <DriverWindows {...props} band={props.band} detailed={!!corsa} />
+      {props.cabin ? (
+        <FullInterior {...props} urls={props.cabin} />
+      ) : (
+        !corsa && <CabinFallback body={body} />
       )}
-      {props.cabin && <FullInterior {...props} urls={props.cabin} />}
       {corsa && corsaScale && wheel ? (
         <>
           <CorsaInterior
@@ -66,27 +72,35 @@ export function DriverCabin(props: DriverCabinProps) {
   );
 }
 
+// Khi GLB chậm hoặc lỗi, chỉ hiện nội thất nhẹ để kính ngoài không che đường.
+function CabinFallback({ body }: Pick<DriverCabinProps, "body">) {
+  const cabin = useMemo(
+    () => body.getObjectByName("driver_cabin")?.clone(),
+    [body],
+  );
+  return cabin ? (
+    <group position={body.position}>
+      <primitive object={cabin} />
+    </group>
+  ) : null;
+}
+
 function FullInterior({
   body,
   steer,
-  view,
   urls,
 }: DriverCabinProps & { urls: string[] }) {
   const [model] = useAmbientVehicleModels(urls);
   const wheel = model?.getObjectByName("steering_wheel");
-  // Cabin chi tiết đã có mũi xe và gương.
-  useLayoutEffect(
-    () => () => {
-      body.visible = true;
-    },
-    [body],
-  );
   useFrame(() => {
-    body.visible = !model || !view.current;
     if (wheel) wheel.rotation.z = (steer?.current ?? 0) * 0.82;
   });
   // Lab nhìn về -Z, đầu xe trong game hướng +Z.
-  return model ? <primitive object={model} rotation-y={Math.PI} /> : null;
+  return model ? (
+    <primitive object={model} rotation-y={Math.PI} />
+  ) : (
+    <CabinFallback body={body} />
+  );
 }
 
 function Speedometer({ speed, view, position }: DriverCabinProps) {

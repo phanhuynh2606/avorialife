@@ -13,6 +13,7 @@ import { useDispose } from "../hooks/use-dispose";
 import type { DriverWheel } from "./DriverArms";
 
 interface CorsaParts {
+  paint: THREE.Object3D;
   rim: THREE.Object3D;
   interior: THREE.Object3D;
 }
@@ -30,13 +31,18 @@ export function useCorsaCabin(active: boolean) {
       .then(({ scene }) => {
         const rim = scene.getObjectByName("steering_wheel");
         const interior = scene.getObjectByName("interior");
-        if (!rim || !interior) throw new Error("Invalid Corsa GLB");
-        return { rim, interior };
+        const paint = scene.getObjectByName("paint");
+        if (!rim || !interior || !paint) throw new Error("Invalid Corsa GLB");
+        return { rim, interior, paint };
       });
     void shared.then(
-      ({ rim, interior }) => {
+      ({ rim, interior, paint }) => {
         if (!cancelled)
-          setModel({ rim: rim.clone(), interior: interior.clone() });
+          setModel({
+            paint: paint.clone(),
+            rim: rim.clone(),
+            interior: interior.clone(),
+          });
       },
       (error) => {
         shared = undefined;
@@ -52,27 +58,19 @@ export function useCorsaCabin(active: boolean) {
 
 interface CorsaInteriorProps {
   model: CorsaParts;
-  body: THREE.Group;
-  view: RefObject<boolean>;
   steer?: RefObject<number>;
   wheel: DriverWheel;
   scale: [number, number, number];
+  paint?: string;
   walnut?: boolean;
 }
 
-export function CorsaInterior({
-  model,
-  body,
-  view,
-  steer,
-  wheel,
-  scale,
-  walnut,
-}: CorsaInteriorProps) {
-  const { rim, interior } = model;
+const walnutTint = new THREE.Color(1.65, 0.83, 0.52);
+
+function useTint(node: THREE.Object3D, color?: THREE.ColorRepresentation) {
   useLayoutEffect(() => {
-    if (!walnut) return;
-    const mesh = interior.children[0];
+    if (color === undefined) return;
+    const mesh = node.children[0];
     if (
       !(mesh instanceof THREE.Mesh) ||
       !(mesh.material instanceof THREE.MeshStandardMaterial)
@@ -80,28 +78,34 @@ export function CorsaInterior({
       return;
     const original = mesh.material;
     const material = original.clone();
-    material.color.setRGB(1.65, 0.83, 0.52);
+    material.color.set(color);
     mesh.material = material;
     return () => {
       mesh.material = original;
       material.dispose();
     };
-  }, [interior, walnut]);
-  const old = useMemo(() => body.getObjectByName("driver_cabin"), [body]);
-  useLayoutEffect(
-    () => () => {
-      if (old) old.visible = true;
-    },
-    [old],
-  );
+  }, [node, color]);
+}
+
+export function CorsaInterior({
+  model,
+  steer,
+  wheel,
+  scale,
+  paint: color,
+  walnut,
+}: CorsaInteriorProps) {
+  const { rim, interior, paint } = model;
+  useTint(interior, walnut ? walnutTint : undefined);
+  useTint(paint, color);
   useFrame(() => {
-    if (old) old.visible = !view.current;
     rim.rotation.z = (steer?.current ?? 0) * 0.82;
   });
   return (
     <group position={wheel.center} rotation-y={Math.PI}>
       <group scale={scale}>
         <primitive object={interior} />
+        <primitive object={paint} />
         <Radio />
       </group>
       <group rotation-x={-wheel.tilt} scale={wheel.radius / 0.171}>
