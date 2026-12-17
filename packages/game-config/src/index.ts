@@ -1,6 +1,7 @@
 import { CROPS_CONFIG, type CropConfig } from "./crops";
 import { WEATHER_CONFIG } from "./weather";
 import { VEHICLES } from "./world";
+import { VEHICLE_UPGRADES_CONFIG } from "./vehicle-upgrades";
 import { MARRIAGE_CONFIG } from "./marriage";
 export * from "./vehicle-plates";
 export { PARK_POI_CODE } from "./world";
@@ -687,9 +688,11 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   minigame: MINIGAME_CONFIG,
   // bản sao: client ghi đè VEHICLES bằng bản publish, mặc định seed phải giữ số gốc
   vehicles: JSON.parse(JSON.stringify(VEHICLES)) as typeof VEHICLES,
+  vehicleUpgrades: VEHICLE_UPGRADES_CONFIG,
 };
 export * from "./world";
 export * from "./vehicle-paint";
+export * from "./vehicle-upgrades";
 export * from "./hanoi-npc-dialogue";
 export * from "./interiors";
 export {

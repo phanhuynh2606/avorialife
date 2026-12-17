@@ -17,6 +17,7 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
   food: "wiki",
   trees: "wiki",
   vehicles: "wiki",
+  vehicleUpgrades: "wiki",
   home: "wiki",
   care: "wiki",
   inventory: "wiki",

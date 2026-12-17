@@ -5,6 +5,7 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
   livestock: "Chăn nuôi",
   energy: "Thể lực",
   vehicles: "Xe cộ",
+  vehicleUpgrades: "Nâng cấp xe",
   cooking: "Bếp nấu",
   shop: "Cửa hàng",
   home: "Nâng cấp nhà",

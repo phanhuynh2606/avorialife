@@ -18,6 +18,7 @@ import { ShipperSchema } from "./shipper";
 import { JobsConfigSchema } from "./jobs";
 import { FishingPublishedSchema } from "./fishing";
 import { VEHICLES, VEHICLE_KINDS } from "./world";
+import { VehicleUpgradesSchema } from "./vehicle-upgrades";
 import {
   QUEST_EVENTS,
   STORY_QUESTS,
@@ -720,6 +721,7 @@ export const CONFIG_SCHEMAS = {
   minigame: MinigameSchema,
   events: EventsSchema,
   vehicles: VehiclesSchema,
+  vehicleUpgrades: VehicleUpgradesSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

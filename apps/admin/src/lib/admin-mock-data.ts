@@ -114,7 +114,8 @@ export type ConfigDomain =
   | "marriage"
   | "guild"
   | "pets"
-  | "vehicles";
+  | "vehicles"
+  | "vehicleUpgrades";
 
 export interface CropConfigItem {
   code: string;

@@ -144,6 +144,13 @@ export const CONFIG_DOMAINS_META: DomainMeta[] = [
     group: "economy",
     icon: Car,
   },
+  {
+    id: "vehicleUpgrades",
+    label: "Nâng cấp xe",
+    desc: "Giá mỗi cấp theo % giá xe và mức tăng của động cơ, bình, sạc, lốp, phanh",
+    group: "economy",
+    icon: Car,
+  },
 
   // Xã hội & Thế giới
   {

@@ -337,6 +337,18 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       keys: null,
     },
   ],
+  vehicleUpgrades: [
+    {
+      label: "Giá nâng cấp",
+      desc: "Phần tử i của pricePercent là % giá xe để lên cấp i+1; số phần tử = số cấp tối đa. Xe giá 0 trả mức sàn.",
+      keys: ["pricePercent", "priceFloorXu"],
+    },
+    {
+      label: "Mức tăng mỗi cấp",
+      desc: "Tính bằng %, cộng dồn theo cấp. Sạc, lốp và phanh là mức giảm.",
+      keys: ["engine", "fuel", "charge", "tires", "brakes"],
+    },
+  ],
   weather: [
     {
       label: "Chu kỳ mùa & thời tiết",
