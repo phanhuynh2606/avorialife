@@ -79,13 +79,75 @@ INTERIOR = {
 }
 
 
-def baked_plate(matrix, mesh, face):
+# Box or tilted plates the face rule misses: (x, height, forward) bounds in metres.
+PLATE_BOXES = {
+    "classic": [((-.215, .215), (.465, .585), (-1.905, -1.82))],
+    "jeep": [((-.22, .22), (.59, .71), (2.305, 2.33)), ((-.825, -.505), (.61, .73), (-1.725, -1.70))],
+    "muscle": [((-.22, .22), (.30, .415), (2.415, 2.44)), ((-.22, .22), (.32, .435), (-2.435, -2.41))],
+}
+
+
+def baked_plate(stem, matrix, mesh, face):
     # The game mounts its own plates; cd4c49fd removed these baked quads (some folded) by hand.
     points = [matrix @ mesh.vertices[i].co for i in face.vertices]
+    if any(all(all(lo <= v <= hi for v, (lo, hi) in zip((p.x, p.z, -p.y), box)) for p in points)
+           for box in PLATE_BOXES.get(stem, ())):
+        return True
     zs = [p.z for p in points]
     normal = (matrix.to_3x3() @ face.normal).normalized()
     return (abs(normal.y) > .95 and all(abs(p.x) < .25 and abs(p.y) > 1.8 for p in points)
             and .10 < max(zs) - min(zs) < .14)
+
+
+def hinge(shell, door, pivot, sign, bottom, top, slot, model, back):
+    # Measured from the pivot in mm: lower/upper skin X on each panel and reach past the sloping seam.
+    shared = model == "fullsize-suv" and back
+    mounts = {
+        "car_hatchback": ((-16, -17, 27), (16, 16, 26)),
+        "coupe": ((-33, -40, 86), (-32, -38, 58)),
+        "fullsize-suv": ((-59, -43, 22), (-59, -26, 22)) if shared else ((-12, -43, 50), (-24, -37, 25)),
+        "jeep": ((10, 10, 50), (9, 9, 34)),
+        "muscle": ((40, 36, 58), (41, 40, 40)),
+        "sedan_ev": ((-21, -22, 34), (-10, -12, 23)),
+        "sport": ((42, 33, 92), (40, 36, 60)),
+        "supercar": ((-66, -68, 169), (-66, -68, 98)),
+        "supercar_ev": ((-21, -11, 32), (-21, -11, 32)),
+        "suv": ((-15, -18, 30), (-19, -20, 23)),
+    }[model]
+    def mount(target, a, b, start, end, low, high):
+        x0, x1 = sorted(pivot.x + sign * v / 1000 for v in (a, b))
+        box(target, (x0, pivot.y + start / 1000, low), (x1, pivot.y + end / 1000, high), slot)
+
+    belt = bottom + (top - bottom) * .44
+    if shared:
+        # The two cutouts meet: anchor both leaves to the sill inside the 6 mm seam.
+        mount(shell, -62, -44, -1, 1, bottom - .01, bottom + (belt - bottom) * .75)
+    if model == "supercar":
+        mount(shell, -65, -50, -32, -6, bottom + (belt - bottom) * .25, belt + .025)
+    for t, (fixed, moving, reach) in zip((.25, .75), mounts):
+        z = bottom + (belt - bottom) * t
+        radius = 7.5 if model == "jeep" else 6.5
+        if model == "sedan_ev" and t == .75:
+            radius = 3.5
+        ring = [Vector((pivot.x + radius * math.cos(i * math.tau / 8) / 1000,
+                        pivot.y + radius * math.sin(i * math.tau / 8) / 1000, z - .020)) for i in range(8)]
+        if shared:
+            # The front door sweeps across the forward half of the rear pin.
+            for p in ring:
+                p.y = max(p.y, pivot.y - .0015)
+        cap = [p + Vector((0, 0, .040)) for p in ring]
+        shell.flat(ring[::-1], slot)
+        shell.flat(cap, slot)
+        for i in range(8):
+            shell.flat((ring[i-1], ring[i], cap[i], cap[i-1]), slot)
+        if shared:
+            mount(shell, fixed, 0, -1, 1, z - .012, z + .012)
+        else:
+            mount(shell, -2, 2, -34, -2, z - .012, z + .012)
+            mount(shell, fixed, 0, -33, -29, z - .011, z + .011)
+        x, start = (8.5, 3.75) if model == "jeep" else (0, radius + .05)
+        mount(door, x - 2, x + 2, start, reach, z - .012, z + .012)
+        mount(door, -3 if x else moving, x, reach - 5, reach - 1, z - .011, z + .011)
 
 
 def split_car(source, output, finish=False, back=None):
@@ -129,8 +191,13 @@ def split_car(source, output, finish=False, back=None):
     shader = trim.node_tree.nodes.get("Principled BSDF")
     shader.inputs["Base Color"].default_value = trim.diffuse_color
     shader.inputs["Roughness"].default_value = .83
-    materials = list(dict.fromkeys(m for obj in body for m in obj.data.materials)) + [trim]
+    rebuilt = driver if finish and not back and not classic else None
+    sources = body + [rebuilt] if rebuilt else body
+    materials = list(dict.fromkeys(m for obj in sources for m in obj.data.materials)) + [trim]
     trim_slot = len(materials) - 1
+    # The hatchback GLB has no cabin trim material; its dark trim reads the same.
+    hinge_slot = next(i for i, m in enumerate(materials) if m.name == "Car_Trim_Dark") if hatchback else trim_slot
+    hinged = (finish or back) and not classic
     door = Surface()
     planes = [side, *edges]
     for obj in body:
@@ -140,7 +207,7 @@ def split_car(source, output, finish=False, back=None):
         uv = mesh.uv_layers.active
         shell = Surface()
         for face in mesh.polygons:
-            if not finish and not back and baked_plate(obj_matrix, mesh, face):
+            if not finish and not back and baked_plate(source.stem, obj_matrix, mesh, face):
                 continue
             slot = materials.index(mesh.materials[face.material_index])
             corners = [(obj_matrix @ mesh.vertices[mesh.loops[i].vertex_index].co,
@@ -172,12 +239,13 @@ def split_car(source, output, finish=False, back=None):
                 for part in patches:
                     shell.add(part, slot)
             if panel:
-                if classic and sign * outward.x > .25:
-                    # Face the cut edge inward to form the door jamb on the body side.
+                if sign * outward.x > .25:
+                    # Face the cut edge inward to form the door jamb, or the opening shows a paper-thin skin.
                     inset = Vector((-.04 * sign, 0, 0))
                     for i, (a, _, _) in enumerate(panel):
                         b = panel[(i + 1) % len(panel)][0]
-                        if any(abs(edge(a)) < .0001 and abs(edge(b)) < .0001 for edge in edges):
+                        # The sill stays bare: the door's lower cap sweeps over it while opening.
+                        if (classic or min(a.z, b.z) > bottom + .05) and any(abs(edge(a)) < .0001 and abs(edge(b)) < .0001 for edge in edges):
                             shell.flat((a, b, b + inset, a + inset), trim_slot)
                 for edge in edges:
                     panel, _ = split_at(panel, lambda p: edge(p) - .003)
@@ -201,9 +269,25 @@ def split_car(source, output, finish=False, back=None):
                 y = pivot.y
                 box(shell, (hinge_x-.021, y-.06, height-.018), (hinge_x-.004, y+.009, height+.018), trim_slot)
                 box(door, (hinge_x-.011, y-.009, height-.012), (hinge_x+.009, -door_edge+.032, height+.012), trim_slot)
+        if hinged and obj is body[0]:
+            for at, s in [(pivot, sign)] + ([(rebuilt.location, 1)] if rebuilt else []):
+                hinge(shell, Surface(), at, s, bottom, top, hinge_slot, source.stem, back)
         obj.data = shell.mesh(mesh.name, materials, Vector())
         obj.matrix_world.identity()
     assert len(door.faces) > 12, source
+    if hinged:
+        hinge(Surface(), door, pivot, sign, bottom, top, hinge_slot, source.stem, back)
+    if rebuilt:
+        # Pass one left the driver door without hinges, so reload it into a surface and add them.
+        mesh, matrix = rebuilt.data, rebuilt.matrix_world.copy()
+        normals, uv, leaf = matrix.to_3x3().inverted().transposed(), rebuilt.data.uv_layers.active, Surface()
+        for face in mesh.polygons:
+            leaf.add([(matrix @ mesh.vertices[mesh.loops[i].vertex_index].co,
+                       (normals @ mesh.corner_normals[i].vector).normalized(),
+                       tuple(uv.data[i].uv) if uv else (0, 0)) for i in face.loop_indices],
+                     materials.index(mesh.materials[face.material_index]))
+        hinge(Surface(), leaf, rebuilt.location, 1, bottom, top, hinge_slot, source.stem, back)
+        rebuilt.data = leaf.mesh(mesh.name, materials, rebuilt.location)
     door_obj = bpy.data.objects.new(name, door.mesh("SM_" + name, materials, pivot))
     scene.collection.objects.link(door_obj)
     door_obj.location = pivot
@@ -230,7 +314,8 @@ def split_car(source, output, finish=False, back=None):
         export_draco_position_quantization=16, export_draco_normal_quantization=12,
         export_draco_texcoord_quantization=14)
     if finish or back:
-        panels = [*names, "driver_cabin"] if finish and not back and source.stem in SEATS else names
+        panels = [*names, "driver_cabin"] if finish and not back and source.stem in SEATS else [*names]
+        panels += ["door_driver"] if rebuilt else []
         pipeline["merge_glb"](source, output, output, panels, name)
     print(f"{source.stem}: {len(door.faces)} door faces", flush=True)
 

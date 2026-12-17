@@ -259,8 +259,8 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
 
 export function vehicleModelUrl(code: VehicleCode) {
   const { url, plateMount, driverDoor } = MODELS[code]!;
-  if (driverDoor)
-    return `${url}?v=${code === "supercar_ev" ? "falco-r" : "low-seats"}`;
+  // Đổi khóa mỗi lần dựng lại cửa để trình duyệt không giữ GLB cũ.
+  if (driverDoor) return `${url}?v=hinges`;
   // Bypass cached GLBs that still have a sample plate baked into the body.
   return plateMount ? `${url}?v=dynamic-plate` : url;
 }

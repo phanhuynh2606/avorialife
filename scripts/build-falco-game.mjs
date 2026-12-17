@@ -10,6 +10,84 @@ const require = createRequire(
 const { NodeIO } = require("@gltf-transform/core");
 const { EXTMeshoptCompression } = require("@gltf-transform/extensions");
 const { MeshoptEncoder, MeshoptDecoder } = require("meshoptimizer");
+const {
+  BoxGeometry,
+  CylinderGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+} = createRequire(resolve("apps/web/package.json"))("three");
+
+function addPart(primitive, color, geometry) {
+  const offset = primitive.getAttribute("POSITION").getCount();
+  function append(attribute, values) {
+    const source = attribute.getArray();
+    const result = new source.constructor(source.length + values.length);
+    result.set(source);
+    result.set(values, source.length);
+    attribute.setArray(result);
+  }
+  append(
+    primitive.getAttribute("POSITION"),
+    geometry.attributes.position.array,
+  );
+  append(primitive.getAttribute("NORMAL"), geometry.attributes.normal.array);
+  append(
+    primitive.getAttribute("COLOR_0"),
+    Array(geometry.attributes.position.count).fill(color).flat(),
+  );
+  append(
+    primitive.getIndices(),
+    Array.from(geometry.index.array, (id) => id + offset),
+  );
+}
+
+function addJamb(panel, finish, pos, side, color) {
+  // Trace the original cut in split-falco-doors.py before tapering the moving panel.
+  const vertices = panel.getAttribute("POSITION");
+  const ids = panel.getIndices().getArray();
+  const positions = [],
+    indices = [];
+  const inset = ([x, y, z]) => [x - side * 0.04, y, z];
+  const lip = ([x, y, z]) => [x - side * 0.105, y, z - 0.12];
+  const planes = [
+    ([, y]) => y - 0.28,
+    ([, y]) => y - 1.166,
+    ([, , z]) => z - 0.7,
+    ([, , z]) => z + 0.535,
+    ([, y, z]) => 0.7 - z - 1.61 * (y - 0.83),
+    ([, y, z]) => 0.535 + z - 1.18 * (y - 0.87),
+  ];
+  for (let i = 0; i < ids.length; i += 3) {
+    if (finish.getScalar(ids[i]) > 1) continue;
+    const tri = Array.from(ids.subarray(i, i + 3), (id) =>
+      vertices.getElement(id, []).map((v, k) => v + pos[k]),
+    );
+    for (let j = 0; j < 3; j++) {
+      const a = tri[j],
+        b = tri[(j + 1) % 3];
+      if (!planes.some((f) => Math.abs(f(a)) < 1e-5 && Math.abs(f(b)) < 1e-5))
+        continue;
+      const n = positions.length / 3;
+      positions.push(...a, ...b, ...inset(b), ...inset(a));
+      indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+      // Turn the leading jamb back behind the door so daylight cannot show through the hinge gap.
+      if (
+        Math.max(a[1], b[1]) < 0.76 &&
+        Math.abs(a[2] - 0.7) < 1e-5 &&
+        Math.abs(b[2] - 0.7) < 1e-5
+      ) {
+        positions.push(...lip(b), ...lip(a));
+        indices.push(n + 3, n + 2, n + 4, n + 3, n + 4, n + 5);
+      }
+    }
+  }
+  assert(indices.length > 0);
+  const jamb = new BufferGeometry();
+  jamb.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  jamb.setIndex(indices);
+  jamb.computeVertexNormals();
+  addPart(body, color, jamb);
+}
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const io = new NodeIO()
   .registerExtensions([EXTMeshoptCompression])
@@ -23,6 +101,9 @@ const [car] = doc.getRoot().listScenes()[0].listChildren();
 assert.deepEqual(car.getRotation(), [0, 1, 0, 0]);
 car.setRotation([0, 0, 0, 1]);
 const turn = ([x, y, z]) => [-x, y, -z];
+const [bodyNode] = car.listChildren();
+assert.equal(bodyNode.getName(), "body");
+const [body] = bodyNode.getMesh().listPrimitives();
 for (const node of car.listChildren()) {
   const name = node.getName();
   const mesh = node.getMesh();
@@ -71,6 +152,15 @@ for (const node of car.listChildren()) {
       assert.equal(pos[0] > 0, name === "door_driver");
       const side = Math.sign(pos[0]);
       const a = p.getAttribute("POSITION");
+      const trim = finish.getArray().indexOf(2);
+      assert(trim >= 0);
+      const color = Array.from(
+        p
+          .getAttribute("COLOR_0")
+          .getArray()
+          .subarray(trim * 3, trim * 3 + 3),
+      );
+      addJamb(p, finish, pos, side, color);
       // Thin the return lip near the pillars so it clears the sloped roof as the door swings.
       const paint = [];
       for (let i = 0; i < a.getCount(); i++)
@@ -109,6 +199,52 @@ for (const node of car.listChildren()) {
       }
       pos[0] += side * outer;
       pos[2] += front;
+      const bottom = a.getMin([])[1];
+      let glass = Infinity;
+      for (let i = 0; i < a.getCount(); i++)
+        if (finish.getScalar(i) === 1)
+          glass = Math.min(glass, a.getElement(i, [])[1]);
+      assert(Number.isFinite(glass) && glass > bottom);
+      for (const fraction of [0.25, 0.75]) {
+        const lower = fraction === 0.25;
+        const y = bottom + (glass - bottom) * fraction;
+        const radius = 0.0065;
+        addPart(
+          body,
+          color,
+          new CylinderGeometry(radius, radius, 0.04, 8).translate(
+            pos[0],
+            pos[1] + y,
+            pos[2],
+          ),
+        );
+        // Fold the thin leaves inward to reach the recessed skin at the sill.
+        for (const fixed of [true, false]) {
+          const target = fixed ? body : p;
+          const [x, h, z] = fixed ? pos : [0, 0, 0];
+          const depth = lower ? 0.068 : 0.014;
+          const start = fixed ? 0.003 : radius;
+          const direction = fixed ? 1 : -1;
+          addPart(
+            target,
+            color,
+            new BoxGeometry(0.004, 0.024, 0.015 - start).translate(
+              x,
+              h + y,
+              z + (direction * (0.015 + start)) / 2,
+            ),
+          );
+          addPart(
+            target,
+            color,
+            new BoxGeometry(depth, 0.022, 0.004).translate(
+              x - (side * depth) / 2,
+              h + y,
+              z + direction * 0.012,
+            ),
+          );
+        }
+      }
     }
 
     finish.dispose();

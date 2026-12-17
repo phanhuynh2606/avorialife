@@ -7,6 +7,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Sửa lỗi một số máy vẫn hiện áo mưa cũ sau khi cập nhật.",
       "Cửa xe SUV vuông, SUV cỡ lớn, Coupe bạc và Sedan điện khớp đúng đường viền trên thân xe. Mở cửa SUV vuông không còn hở khe ở bản lề.",
       "Ô tô điện cao cấp đổi sang dáng siêu xe mới gọn nhẹ hơn, tải nhanh hơn. Xe đã mua giữ nguyên.",
+      "Cửa ô tô có bản lề thật và khung cửa, mở cửa không còn thấy khe hở hay lớp vỏ mỏng.",
       "Khép khe hở dưới chân nhà ống, cửa hàng và một số công trình quanh Hồ Gươm. Chân tường nhà ống không còn bị sọc khi nhìn gần.",
     ],
   },
