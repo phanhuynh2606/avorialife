@@ -26,6 +26,7 @@ import { ShipperPassenger } from "./LocalRide";
 
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
+import { useTireTrails } from "./vehicles/TireTrails";
 import { hallSeatOf } from "./interior/hall-seats";
 import type { RealtimeMarriage, VehicleTransitionEvent } from "@avoria/contracts";
 import { MarriageHearts } from "./MarriageHearts";
@@ -124,6 +125,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const shipperStyle = SHIPPER_TIER_STYLES[(r.shipperCareerTier ?? 0) - 1];
   const remoteCode = transition?.vehicle ?? r.vehicle ?? "bicycle";
   const vehicleKind = vehicleKindOf(remoteCode);
+  const tires = useTireTrails(group, riding && !transition && vehicleKind === "car" ? remoteCode : undefined);
   const carDoor = transition ? vehicleDriverDoor(remoteCode) : null;
   const showVehicle = riding || !!transition;
   const remoteSeat = riding && !transition ? vehicleRiderSeat(remoteCode) : null;
@@ -247,6 +249,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
     const go = d > 0.05;
     const targetSpeed = r.riding && (go || performance.now() - r.updatedAt < 250) ? r.vehicleSpeed : 0;
     speedRef.current = THREE.MathUtils.damp(speedRef.current, targetSpeed, 10, dt);
+    tires?.(dt, speedRef.current);
     if (go !== moving) setMoving(go);
     const run = !r.riding && r.motionSpeed > WORLD_CONFIG.walkSpeed;
     if (run !== running) setRunning(run);

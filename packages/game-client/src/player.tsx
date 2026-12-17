@@ -62,6 +62,7 @@ import {
 } from "./farm";
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
+import { useTireTrails } from "./vehicles/TireTrails";
 import { bodyHitsDynamic } from "./dynamic-colliders";
 import {
   BARNS,
@@ -482,6 +483,7 @@ export function PlayerController({
   okRef.current = ok;
   const { walk, onRoute, arrived, stuckFor, finishWalk } = usePlayerWalkAction(bridge, pos, target, okRef, faceTo, setOneShot);
   const carCode = activeVehicle === "car" ? activeCode : undefined;
+  const tires = useTireTrails(body, riding && !rideTransition ? carCode : undefined);
   const carZoom = usePlayerCameraControls({ carCode, controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
   const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
   const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag);
@@ -661,6 +663,7 @@ export function PlayerController({
           : WORLD_CONFIG.walkSpeed);
     const dir = new THREE.Vector3();
     let stepNow = step;
+    let braking = 0;
     const driving =
       !transition && !inAir && city && ridingRef.current && (held.current.size > 0 || !!pad.current || Math.abs(rideV.current) > 0.05);
     if (transition || inAir) {
@@ -672,7 +675,8 @@ export function PlayerController({
     } else if (driving) {
       const keys = brakeKeys ?? held.current;
       const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : (pad.current ?? undefined), tune);
-      if (input.brakeDeceleration > 0) {
+      braking = input.brakeDeceleration;
+      if (braking > 0) {
         const now = performance.now();
         if (shouldPlayVehicleBrake(rideV.current, input.brakeDeceleration, now - lastBrakeSound.current)) {
           lastBrakeSound.current = now;
@@ -867,6 +871,7 @@ export function PlayerController({
     // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
+    tires?.(dt, rideV.current, braking, steer.current);
     if (avatarGroup.current) avatarGroup.current.visible = seatPose?.visible ?? true;
     if (!controls || freeCamRef.current) return;
     const reset = cameraReset.current;

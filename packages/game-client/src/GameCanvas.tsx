@@ -58,6 +58,7 @@ import { SceneWarmup } from "./SceneWarmup";
 export { rendererInfo } from "./SceneWarmup";
 import { useCityPreload } from "./hooks/use-city-preload";
 import { ExhaustEffects } from "./vehicles/CarDetails";
+import { TireTrails } from "./vehicles/TireTrails";
 import { ContactShadows } from "./ContactShadows";
 
 import { createPreparationProgress, createSceneProgress } from "./scene-progress";
@@ -542,6 +543,7 @@ export const GameCanvas = memo(function GameCanvas({
       }}
     >
       <ExhaustEffects.Provider value={quality !== "Thấp"}>
+      <TireTrails enabled={place === "city" && quality !== "Thấp"}>
       <ContactShadows enabled={place === "city" || Q.shadow === 0}>
       {place === "interior" && !hangHanh && !drivingGround && <color attach="background" args={["#334252"]} />}
       {place !== "interior" && (
@@ -716,6 +718,7 @@ export const GameCanvas = memo(function GameCanvas({
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
       {envEffects && (hangHanh && Q.grade ? <HangHanhPost colorPreset={colorPreset} hour={hour} bloomOn={quality === "Cao"} canRender={canRender} /> : (Q.ao || Q.grade) && <Post colorPreset={colorPreset} aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
+      </TireTrails>
       </ExhaustEffects.Provider>
       <DirectSceneRender active={!envEffects || (!Q.ao && !Q.grade)} canRender={canRender} />
       <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} indoor={place === "interior"} city={place === "city"} onDowngrade={onDowngrade} />

@@ -97,6 +97,20 @@ export const CAR_CAMERA = {
   maxDistance: 40, // Gồm cả khoảng nhìn trước tăng theo tốc độ và màn hình dọc.
 } as const;
 
+export const TIRE_EFFECTS = {
+  capacity: 384,
+  skidSpeed: 9, // m/s
+  brakeDeceleration: 10, // m/s², cao hơn mức thả ga
+  steering: 0.7,
+  remoteTurnRate: 0.32, // rad/s
+  dustSpeed: 0.7,
+  sampleDistance: 0.35,
+  maxGap: 2,
+  puffInterval: 0.065,
+  markSeconds: 4,
+  puffSeconds: 0.72,
+} as const;
+
 /** Cảm giác lái (phía client): leo vỉa hè phải chạy chậm, trên vỉa hè bị giới hạn tốc độ, chạy nhanh đánh lái ít đi. */
 export const RIDE_HANDLING = {
   // nhanh hơn 6 km/h thì bó vỉa chặn xe lại như tường
