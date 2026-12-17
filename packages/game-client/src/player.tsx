@@ -367,6 +367,7 @@ export function PlayerController({
   const [running, setRunning] = useState(false);
   // Lái xe: vận tốc có dấu (m/s, âm = lùi) và độ nghiêng thân xe (rad)
   const rideV = useRef(0);
+  const throttle = useRef(0);
   const rideView = useRef(0);
   const viewBlend = useRef(0);
   const firstPersonRef = useRef(false);
@@ -675,6 +676,7 @@ export function PlayerController({
       rideV.current = input.velocity;
       engine.current?.setSpeed(input.velocity, citySpeed);
       yaw.current = input.yaw;
+      throttle.current = input.throttle;
       steer.current = input.steering;
       wantLean.current = input.lean;
       if (input.distance > 0) {
@@ -953,7 +955,7 @@ export function PlayerController({
                 <LocalDriver wheel={driverWheel} preset={character?.preset ?? CHARACTERS_CONFIG.defaultPreset} steer={steer} />
               </Suspense>
             )}
-            <LocalRide customization={vehiclePaint} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
+            <LocalRide customization={vehiclePaint} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
           </group>
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}

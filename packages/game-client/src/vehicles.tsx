@@ -18,6 +18,7 @@ import {
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
 import { paintMaterial, retainPaint } from "./vehicles/paint";
+import { CarDetails, type CarDetailProps } from "./vehicles/CarDetails";
 import { DriverCabin, type CabinStyle } from "./vehicles/DriverCabin";
 import type { DriverWheel } from "./vehicles/DriverArms";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
@@ -48,6 +49,8 @@ const MODELS: Record<
     speedometer?: [number, number, number];
     /** Measured on the bumper centre strip after grounding the GLB. */
     plateMount?: PlateMount;
+    exhaust?: [number, number, number];
+    rimScale?: number;
     /** Tâm đèn đo trên GLB sau khi lấy đáy bánh làm y=0, +Z hướng về đầu xe. */
     lamps: VehicleLampPositions;
     logo?: { pos: [number, number, number]; tilt: number; size: number };
@@ -146,6 +149,7 @@ const MODELS: Record<
   },
   jeep: {
     url: "/models/vehicles/jeep.glb",
+    exhaust: [0.49, 0.48, -1.81],
     plateMount: [
       [-0.663, 0.671, -1.723],
       [0, 0.644, 2.328],
@@ -160,6 +164,7 @@ const MODELS: Record<
   },
   muscle: {
     url: "/models/vehicles/muscle.glb",
+    exhaust: [0.463, 0.195, -2.24],
     plateMount: [
       [0, 0.344, -2.197],
       [0, 0.36, 2.222],
@@ -174,6 +179,8 @@ const MODELS: Record<
   },
   sedan_ev: {
     url: "/models/vehicles/sedan_ev.glb",
+    exhaust: [0.5, 0.38, -2.54],
+    rimScale: 1.13, // Mâm vẽ trên atlas của Sedan chiếm gần 82% bán kính lốp.
     plateMount: [
       [0, 0.768, -2.47],
       [0, 0.466, 2.49],
@@ -189,6 +196,7 @@ const MODELS: Record<
   },
   fullsize_suv: {
     url: "/models/vehicles/fullsize-suv.glb",
+    exhaust: [0.49, 0.38, -2.30],
     plateMount: [
       [0, 0.85, -2.245],
       [0, 0.51, 2.316],
@@ -204,6 +212,7 @@ const MODELS: Record<
   },
   suv: {
     url: "/models/vehicles/suv.glb",
+    exhaust: [0.45, 0.43, -2.08],
     plateMount: [
       [0, 0.568, -2.012],
       [0, 0.733, 2.358],
@@ -219,6 +228,7 @@ const MODELS: Record<
   },
   sport: {
     url: "/models/vehicles/sport.glb",
+    exhaust: [0.241, 0.147, -1.99],
     plateMount: [
       [0, 0.536, -1.954],
       [0, 0.47, 2.317],
@@ -503,7 +513,10 @@ function displayShadow(wheels: THREE.Object3D[]) {
 
 function GlbVehicle({
   kind,
-  plate, customization,
+  plate,
+  customization,
+  upgrades,
+  throttleRef,
   speedRef,
   steerRef,
   doorRef,
@@ -514,7 +527,7 @@ function GlbVehicle({
   rain,
   bulky,
   onReadyChange,
-}: {
+}: CarDetailProps & {
   kind: VehicleCode;
   plate?: string;
   customization?: VehiclePaint;
@@ -672,11 +685,32 @@ function GlbVehicle({
     if (passengerDoor) passengerDoor.rotation.y = Math.max(0, angle);
     if (bodyGroup.current)
       bodyGroup.current.visible = ready && !hideBodyRef?.current;
-  });
+  }, -0.1); // CarDetails reads these wheel rotations at priority 0.
   return (
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
-        <primitive object={root} />
+        <primitive object={root}>
+          {vehicleKindOf(kind) === "car" &&
+            (!!customization?.rimStyle || (upgrades?.brakes ?? 0) >= 3 || (upgrades?.engine ?? 0) >= 3) && (
+              <Suspense fallback={null}>
+                <CarDetails
+                  customization={customization}
+                  upgrades={upgrades}
+                  root={root}
+                  wheels={wheels}
+                  radius={def.wheelRadius * (def.rimScale ?? 1)}
+                  mount={def.exhaust ?? [
+                    def.lamps.rear[0] * 0.85,
+                    def.wheelRadius * 0.85,
+                    (def.plateMount?.[0][2] ?? def.lamps.rear[2]) - 0.06,
+                  ]}
+                  maxSpeed={VEHICLES[kind]!.speed}
+                  speedRef={speedRef}
+                  throttleRef={throttleRef}
+                />
+              </Suspense>
+            )}
+        </primitive>
         {driverViewRef && def.speedometer && def.cabin && def.driverWheel && (
           <DriverCabin
             key={kind}
@@ -740,7 +774,10 @@ function GlbVehicle({
 
 export const VehicleMesh = memo(function VehicleMesh({
   kind,
-  plate, customization,
+  plate,
+  customization,
+  upgrades,
+  throttleRef,
   speed = 0,
   speedRef: liveSpeed,
   steerRef,
@@ -753,7 +790,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   bulky = false,
   onReadyChange,
   onLoadError,
-}: {
+}: CarDetailProps & {
   /** Góc mở theo radian, âm cho cửa lái và dương cho cửa đối diện. */
   doorRef?: React.MutableRefObject<number>;
   /** true = ẩn thân xe (góc nhìn thứ nhất trong ô tô), vẫn giữ đèn pha. */
@@ -784,6 +821,8 @@ export const VehicleMesh = memo(function VehicleMesh({
     <Suspense fallback={null}>
       <GlbVehicle
         customization={customization} plate={plate}
+        upgrades={upgrades}
+        throttleRef={throttleRef}
         kind={kind}
         speedRef={speedRef}
         steerRef={steerRef}

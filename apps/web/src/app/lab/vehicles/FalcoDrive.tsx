@@ -8,7 +8,7 @@ import {
 import { useFrame } from "@react-three/fiber";
 import * as T from "three/webgpu";
 import { LocalDriver } from "@avoria/game-client/driver-arms";
-import { VEHICLES } from "@avoria/game-config";
+import { FACTORY_PAINT, VEHICLES } from "@avoria/game-config";
 import { driveInput } from "@avoria/game-client/drive-input";
 import css from "./VehicleLab.module.css";
 
@@ -170,6 +170,20 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
   const interior = useRef<T.Group>(null);
   const steer = useRef(0);
   const speed = useRef(0);
+  const throttle = useRef(0);
+  const details = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return {
+      customization: {
+        ...FACTORY_PAINT,
+        rimStyle: Number(params.get("rimStyle")),
+      },
+      upgrades: {
+        engine: Number(params.get("engine")),
+        brakes: Number(params.get("brakes")),
+      },
+    };
+  }, []);
   const state = useRef({
     v: 0,
     turn: 0,
@@ -209,6 +223,7 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
     );
     const brake = c.held.has("Space");
     const gripLoss = T.MathUtils.smoothstep(m.v, 4, 12);
+    throttle.current = step.throttle;
     m.turn = step.steering;
     m.handbrake = T.MathUtils.damp(
       m.handbrake,
@@ -294,6 +309,8 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
           {c.visited.map((id) => (
             <group key={id} visible={id === c.code}>
               <VehicleMesh
+                {...details}
+                throttleRef={throttle}
                 kind={id}
                 speedRef={id === c.code ? speed : undefined}
                 steerRef={id === c.code ? steer : undefined}

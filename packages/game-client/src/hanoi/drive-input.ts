@@ -56,6 +56,7 @@ export function driveInput(
     : -steering * 0.35 * Math.min(1, magnitude / max);
   return {
     velocity,
+    throttle,
     brakeDeceleration:
       t > 0 && throttle * speed < 0 ? (Math.abs(speed) - magnitude) / t : 0,
     yaw,
