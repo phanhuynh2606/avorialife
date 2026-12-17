@@ -45,6 +45,7 @@ const MODELS: Record<
     url: string;
     wheelRadius: number;
     /** Tâm màn hình km/h sau vành vô-lăng, tính từ mặt đường. */
+    cabin?: string[];
     speedometer?: [number, number, number];
     /** Measured on the bumper centre strip after grounding the GLB. */
     plateMount?: PlateMount;
@@ -117,6 +118,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.358,
     driverDoor: { stand: [1.43, -0.48], seatShift: [0.015, 0.03, 0.1] },
+    cabin: ["/models/vehicles/falco-cabin.glb"],
     speedometer: [0.345, 0.836, 0.424],
     windowBand: [0.91, 1.23],
     driverWheel: { center: [0.345, 0.805, 0.296], radius: 0.168, tilt: 0.233 },
@@ -168,11 +170,11 @@ const MODELS: Record<
     ],
     wheelRadius: 0.323,
     driverDoor: { stand: [1.38, -0.52], seatShift: [0, 0.05, -0.02] },
-    speedometer: [0.33, 0.91, 0.15],
-    cowl: [0.955, 0.65],
+    cabin: ["/models/vehicles/strale-cabin.glb"],
+    speedometer: [0.345, 0.837, 0.47],
     windowBand: [0.91, 1.24],
-    driverWheel: { center: [0.33, 0.85, 0.046], radius: 0.15, tilt: 0.242 },
-    windshield: [0.33, 1.12, -0.39],
+    driverWheel: { center: [0.345, 0.803, 0.318], radius: 0.178, tilt: 0.321 },
+    windshield: [0.345, 1.105, -0.219],
     lamps: { front: [0.602, 0.775, 1.845], rear: [0.6, 0.668, -2.19] },
   },
   sedan_ev: {
@@ -672,7 +674,7 @@ function GlbVehicle({
             speed={speedRef}
             steer={steerRef}
             position={def.speedometer}
-            falco={kind === "supercar_ev"}
+            cabin={def.cabin}
             body={root}
           />
         )}

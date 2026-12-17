@@ -10,14 +10,12 @@ import * as THREE from "three/webgpu";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 import { useDispose } from "../hooks/use-dispose";
 
-const FALCO = ["/models/vehicles/falco-cabin.glb"];
-
 interface DriverCabinProps {
   view: RefObject<boolean>;
   speed: RefObject<number>;
   steer?: RefObject<number>;
   position: [number, number, number];
-  falco: boolean;
+  cabin?: string[];
   body: THREE.Group;
 }
 
@@ -31,16 +29,16 @@ export function DriverCabin(props: DriverCabinProps) {
   if (!loaded) return null;
   return (
     <group ref={group} name="driver-view">
-      {props.falco && <FalcoInterior {...props} />}
+      {props.cabin && <FullInterior {...props} urls={props.cabin} />}
       <Speedometer {...props} />
     </group>
   );
 }
 
-function FalcoInterior({ body, steer, view }: DriverCabinProps) {
-  const [model] = useAmbientVehicleModels(FALCO);
+function FullInterior({ body, steer, view, urls }: DriverCabinProps & { urls: string[] }) {
+  const [model] = useAmbientVehicleModels(urls);
   const wheel = model?.getObjectByName("steering_wheel");
-  // Kính liền với thân Falco. Cabin chi tiết đã có mũi xe và gương.
+  // Cabin chi tiết đã có mũi xe và gương.
   useLayoutEffect(
     () => () => {
       body.visible = true;

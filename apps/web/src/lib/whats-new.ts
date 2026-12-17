@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.17",
     date: "17/12/2026",
     items: [
+      "Nhấn V khi lái Muscle để ngắm khoang lái Strale 82 với vô-lăng ba chấu và taplô bọc da.",
       "Khi lái ô tô, nhấn V để thấy tay cầm vô-lăng. Giữ Q hoặc E để nhìn ngang, giữ B để nhìn sau, nhấn nhanh B để xuống xe. Điện thoại có nút nhìn riêng.",
       "Sửa lỗi thân xe che khuất đường khi nhìn từ khoang lái Falco R.",
       "Nhấn V khi lái ô tô để xem đồng hồ km/h sau vô-lăng và khám phá khoang lái chi tiết của Falco R.",

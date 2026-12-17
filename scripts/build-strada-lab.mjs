@@ -32,6 +32,16 @@ const io = new NodeIO()
     "meshopt.encoder": MeshoptEncoder,
     "meshopt.decoder": MeshoptDecoder,
   });
+// node scripts/build-strada-lab.mjs ../Strada ../Strada <temp-dir> --strale
+const strale = process.argv[5] === "--strale";
+const swatches = strale
+  ? [
+      ...(await readFile(resolve(source, "art/cockpit.py"), "utf8"))
+        .split("swatches = [")[1]
+        .split("]")[0]
+        .matchAll(/0x[0-9a-f]{6}/gi),
+    ].map(([color]) => Number(color))
+  : null;
 const out = resolve(
   process.argv[4] ?? "apps/web/public/models/vehicles/lab/imported",
 );
@@ -124,17 +134,19 @@ function model(id, cabin = false) {
     const normals = new Float32Array(colors.length);
     for (let i = 0; i < position.count; i++) {
       const m = finish.getX(i);
-      const rgb = cabin
-        ? [6, 7, 8, 31, 76].includes(m)
-          ? 0xa9afb4
-          : [10, 11, 18, 23, 33].includes(m)
-            ? 0xd64720
-            : [20, 21, 22, 24, 25].includes(m)
-              ? 0x122331
-              : 0x24232a + (m % 5) * 0x050505
-        : m === 0
-          ? paints[id]
-          : palette[m];
+      const rgb = swatches
+        ? swatches[m]
+        : cabin
+          ? [6, 7, 8, 31, 76].includes(m)
+            ? 0xa9afb4
+            : [10, 11, 18, 23, 33].includes(m)
+              ? 0xd64720
+              : [20, 21, 22, 24, 25].includes(m)
+                ? 0x122331
+                : 0x24232a + (m % 5) * 0x050505
+          : m === 0
+            ? paints[id]
+            : palette[m];
       assert(Number.isInteger(rgb));
       for (let j = 0; j < 3; j++) {
         const v = ((rgb >> (16 - 8 * j)) & 255) / 255;
@@ -197,6 +209,7 @@ for (const [id, name] of [
   "borgo",
   "falco-detail",
 ].entries()) {
+  if (strale) break;
   const index = id === 6 ? 1 : id;
   const data = await vehicleData(index, id !== 6);
   const { scene, mesh, node, save, doc } = model(index);
@@ -236,7 +249,7 @@ for (const [id, name] of [
 }
 const raw = await file("cockpit.bin");
 const bytes = raw[0] === 31 ? gunzipSync(raw) : raw;
-const cabin = unpackCockpits(Uint8Array.from(bytes).buffer)[1];
+const cabin = unpackCockpits(Uint8Array.from(bytes).buffer)[strale ? 2 : 1];
 const { scene, mesh, node, save, doc } = model(1, true);
 scene.addChild(node("interior", mesh(cabin.cabin)));
 scene.addChild(
@@ -246,4 +259,4 @@ scene.addChild(
     .setRotation([Math.sin(cabin.phi / 2), 0, 0, Math.cos(cabin.phi / 2)])
     .addChild(node("steering_wheel", mesh(cabin.wheel))),
 );
-await save("falco-cabin");
+await save(strale ? "strale-cabin" : "falco-cabin");
