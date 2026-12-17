@@ -21,3 +21,14 @@ it("dùng lại sơn giữa hai xe và chỉ hủy khi xe cuối cùng rời ph�
   leaveLast();
   expect(dispose).toHaveBeenCalledTimes(1);
 });
+
+it.each(["Tire", "Interior", "Trim", "Glass", "Light"])(
+  "giữ nguyên %s khi đổi sơn và mâm",
+  (name) => {
+    const source = new MeshStandardMaterial({ name });
+    const style = { ...FACTORY_PAINT, paint: 5, finish: 2, rim: 1, stripe: 1 };
+    for (const wheel of [false, true]) {
+      expect(paintMaterial(source, style, wheel, new Set())).toBe(source);
+    }
+  },
+);

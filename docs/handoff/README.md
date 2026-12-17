@@ -43,7 +43,7 @@
 ## Thành phố, phương tiện và hình ảnh
 
 - [Ô phố](city/2026-11-26-hanoi-block-layout/README.md) · [Camera](city/cam-tree/README.md) · [Chỉ đường](city/lane-arrows/README.md) · [Xe NPC](city/npc-cars/README.md) · [Chuyển cảnh](client/scene-stall/README.md)
-- [Vehicle Lab · PLAN, SPEC và số đo 24 GLB](vehicles/strada-lab.md)
+- [Vehicle Lab · PLAN, SPEC và số đo 24 GLB](vehicles/strada-lab.md) · [Vật liệu 11 ô tô](../reports/2026-12-18.md#str-13m)
 - [Strada · ghế lái, vô-lăng và 5 giai đoạn](vehicles/strada-reference.md)
 - [Xe điện](vehicles/ev-vehicles-review/REPORT.md) · [Nâng cấp xe](vehicles/vehicles-upgrade-review/REPORT.md) · [Ghế và chuyển động](vehicles/car-transitions-review/vehicle-seats.md) · [Sát hạch](vehicles/driving-ground-glare/README.md) · [Kiểm tra cửa lái](vehicles/car-transitions-review/door-matrix.md)
 - [Chú Bảy](city/chu-bay-shop-review/) · [Showroom](city/showroom-anh-khoa-visual-review/README.md) · [Tiệm may](city/tailor-shop/README.md) · [Cung Giải Trí](city/cung-giai-tri-visual-review/README.md)

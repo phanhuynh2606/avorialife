@@ -24,6 +24,8 @@ import type { DriverWheel } from "./vehicles/DriverArms";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
 import { VehicleLights, type VehicleLampPositions } from "./VehicleLights";
 
+export { paintMaterial, retainPaint };
+
 /** Chỗ đặt nhân vật (động tác ngồi "driving", hông cao ~0,92 m): y nâng/hạ, z dời ra sau lên yên. */
 // hạ 5 cm so với bản đầu để mông ngồi lún vào yên thay vì lơ lửng trên yên
 // Standing anchor in the baked car_enter/car_exit clips, authored on the Hatchback.
@@ -322,10 +324,7 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
 
 export function vehicleModelUrl(code: VehicleCode) {
   const { url, plateMount, driverDoor } = MODELS[code]!;
-  if (code === "muscle") return `${url}?v=strale-82`;
-  if (driverDoor && code !== "supercar_ev") return `${url}?v=hood-1`;
-  // Đổi khóa mỗi lần dựng lại cửa để trình duyệt không giữ GLB cũ.
-  if (driverDoor) return `${url}?v=dash-1`;
+  if (driverDoor) return `${url}?v=materials-1`;
   // Bypass cached GLBs that still have a sample plate baked into the body.
   return plateMount ? `${url}?v=dynamic-plate` : url;
 }
@@ -573,17 +572,11 @@ function GlbVehicle({
         const paintedMaterial = paintMaterial(stock, style, wheel, painted);
         if (paintedMaterial !== stock) return paintedMaterial;
       }
-      const graphite = kind === "fullsize_suv" && stock.name === "Body_7";
-      if (!showroom && !graphite) return stock;
+      if (!showroom) return stock;
       const existing = finishes.get(material);
       if (existing) return existing;
       const tuned = stock.clone();
-      if (graphite) {
-        // Sơn gốc gần đen, giữ tương phản các đường dập trên atlas thân xe.
-        tuned.color.setRGB(22, 29, 36);
-        tuned.metalness = 0.16;
-        tuned.roughness = 0.72;
-      } else if (tuned.name === "Glass") {
+      if (tuned.name === "Glass") {
         tuned.color.multiply(new THREE.Color("#65818a"));
         tuned.roughness = 0.22;
       }
@@ -602,7 +595,7 @@ function GlbVehicle({
     const hood = scenes[1]?.getObjectByName("hood_view")?.clone();
     if (hood) root.add(hood);
     root.traverse((o) => {
-      if (o.name.startsWith("wheel")) {
+      if (def.driverDoor ? /^wheel_[fr]_[lr]$/.test(o.name) : o.name.startsWith("wheel")) {
         wheels.push(o);
         // Một số GLB cũ đặt nhãn trước/sau ngược với đầu xe +Z.
         if (!steer && root.worldToLocal(o.getWorldPosition(wheelPivot)).z > 0) {
@@ -615,7 +608,7 @@ function GlbVehicle({
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
-      if (customization || showroom || kind === "fullsize_suv") {
+      if (customization || showroom) {
         const wheel = wheels.some(w => w===mesh || w===mesh.parent || w===mesh.parent?.parent);
         const doorPanel = mesh.name.startsWith("door_") || mesh.parent?.name.startsWith("door_");
         const style = doorPanel && customization?.stripe ? {...customization, stripe:0} : customization;

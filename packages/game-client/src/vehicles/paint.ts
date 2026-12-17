@@ -37,6 +37,9 @@ export function paintMaterial(
   if (wheel ? !style.rim : !(style.paint || style.stripe || style.finish))
     return source;
   if (
+    (source.name === "Body_Paint" && wheel) ||
+    (source.name === "Rim" && !wheel) ||
+    /^(Trim|Interior)$/.test(source.name) ||
     (!wheel && /Trim|Accent/i.test(source.name)) ||
     /Glass|Chrome|Light|Rubber|Tire|Brake|Signal|DRL|Optics|Door seal/i.test(
       source.name,
@@ -57,16 +60,26 @@ export function paintMaterial(
   const tex = source.map ? texture(source.map).rgb : color(source.color).rgb;
   const base = source.vertexColors ? tex.mul(vertexColor().rgb) : tex;
   m.vertexColors = false;
+  if (source.name === "Body_Paint" || source.name === "Rim") {
+    m.metalnessMap = m.roughnessMap = null;
+    if (style.paint || wheel) m.emissiveIntensity = 0;
+  }
   const bright = base.r.max(base.g).max(base.b);
-  // shortcut: các atlas gộp thân, kính và cao su dùng độ sáng, thay bằng mask khi có tag vật liệu.
+  // Atlas ô tô lưu mask ở alpha. Xe hai bánh cũ vẫn suy ra vùng sơn từ màu.
   const mask =
-    !wheel && source.name === "BakedMaterial"
-      ? smoothstep(0.025, 0.12, bright.sub(base.r.min(base.g).min(base.b)))
-      : /Car_Paint|Sport red|Supercar orange|ScooterAlloy/.test(source.name)
-        ? float(1)
-        : smoothstep(wheel ? 0.018 : 0.025, wheel ? 0.09 : 0.14, bright);
+    source.userData.paintMask && source.map
+      ? texture(source.map).a
+      : !wheel && source.name === "BakedMaterial"
+        ? smoothstep(0.025, 0.12, bright.sub(base.r.min(base.g).min(base.b)))
+        : /^(Body_Paint|Rim|ScooterAlloy)$/.test(source.name)
+          ? float(1)
+          : smoothstep(wheel ? 0.018 : 0.025, wheel ? 0.09 : 0.14, bright);
   const tint = wheel ? RIM_COLORS[style.rim] : PAINT_COLORS[style.paint];
-  let enamel = tint ? color(tint).rgb.mul(bright.mul(0.45).add(0.65)) : base;
+  const shade =
+    source.name === "Rim"
+      ? bright.mul(1.55).add(0.14)
+      : bright.mul(0.45).add(0.65);
+  let enamel = tint ? color(tint).rgb.mul(shade) : base;
   if (!wheel && style.stripe) {
     const x = positionLocal.x;
     const targa = style.stripe === 2;

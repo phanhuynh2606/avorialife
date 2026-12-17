@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Cả 11 ô tô đều có thể đổi sơn, thêm sọc và đổi màu mâm mà vẫn giữ màu kính và lốp.",
       "Xe nâng cấp chạy khác thật: Động cơ tăng tốc độ và độ bốc, Phanh dừng sớm hơn, Lốp bám cua gắt hơn và cán vỉa ít mất tốc. Động cơ cấp 3 nổ pụp ở ống xả khi nhả ga.",
       "Bốn kiểu mâm mới có màu bạc sáng hơn khi giữ màu nguyên bản. Xe thể thao có nội thất da tối với đường chỉ đỏ.",
       "Camera bám sau tự căn theo cỡ ô tô. Lăn chuột hoặc chụm hai ngón để chỉnh gần xa và nhớ mức zoom riêng cho từng xe trong phiên chơi.",

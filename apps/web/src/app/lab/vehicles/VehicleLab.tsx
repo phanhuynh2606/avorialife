@@ -225,7 +225,9 @@ function Model({
           : 0;
     }
     invalidate();
-    return doorKeys.some((key) => open[key]) ? openCabin(scene, id) : undefined;
+    return doorKeys.some((key) => open[key])
+      ? openCabin(scene, id === "sedan-four" ? "sedan_ev" : id)
+      : undefined;
   }, [scene, id, open, doorAngle, invalidate]);
   useEffect(() => {
     if (!scene) return;
@@ -309,7 +311,10 @@ export default function VehicleLab() {
     readonly [string, ReadonlyArray<readonly string[]>]
   > = trial
     ? [
-        ["Strada · thử nghiệm", candidates],
+        [
+          "Strada · thử nghiệm",
+          [...candidates, ["sedan-four", "Sedan EV · 4 cửa"]],
+        ],
         ["Avoria · hiện tại", current.map((k) => [k, k])],
         ...GROUPS,
       ]
@@ -329,7 +334,7 @@ export default function VehicleLab() {
   const [available, setAvailable] = useState<Door[]>([]);
   const [open, setOpen] = useState<Partial<Record<Door, boolean>>>({});
   const [degrees, setDegrees] = useState(68);
-  const fourDoors = trial && id === "sedan_ev" && !params.has("shot");
+  const fourDoors = trial && id === "sedan-four";
   const cabin = id === "falco-cabin";
   const strada = candidates.some(([k]) => k === id);
   const url = fourDoors
@@ -337,7 +342,7 @@ export default function VehicleLab() {
     : strada
       ? `/models/vehicles/lab/imported/${id}.glb`
       : current.includes(id)
-        ? `/models/vehicles/${id}.glb`
+        ? `/models/vehicles/${id}.glb${Object.hasOwn(finishSamples, id) ? "?v=materials-1" : ""}`
         : `/models/vehicles/lab/${id}.glb`;
   // ?cam=x,y,z để chụp kiểm cùng một góc (vd. nhìn ngang từ +X kiểm đầu xe hướng +Z)
   // ?shot=1: chỉ còn xe trên nền trơn để render ảnh thẻ xe cho cửa hàng

@@ -367,6 +367,7 @@ export function openCabin(scene: T.Group, id: string) {
     door.traverse((child) => {
       if (!(child instanceof T.Mesh)) return;
       if (
+        child.material.name === "Interior" ||
         child.material.name === "Cabin trim" ||
         child.material.name === "Car_Trim_Dark"
       )
