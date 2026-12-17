@@ -23,6 +23,7 @@ export interface CabinStyle {
 }
 
 interface DriverCabinProps {
+  night: number;
   view: RefObject<boolean>;
   speed: RefObject<number>;
   steer?: RefObject<number>;
@@ -130,7 +131,9 @@ function CabinFallback({ body }: Pick<DriverCabinProps, "body">) {
   ) : null;
 }
 
-function Speedometer({ speed, view, position }: DriverCabinProps) {
+const NIGHT_DISPLAY = new THREE.Color("#bcefff");
+
+function Speedometer({ speed, view, position, night }: DriverCabinProps) {
   const display = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 384;
@@ -164,7 +167,11 @@ function Speedometer({ speed, view, position }: DriverCabinProps) {
   return (
     <mesh name="speedometer" position={position} rotation={[0.24, Math.PI, 0]}>
       <planeGeometry args={[0.195, 0.056]} />
-      <meshBasicMaterial map={display.map} toneMapped={false} />
+      <meshBasicMaterial
+        color={new THREE.Color().lerp(NIGHT_DISPLAY, night)}
+        map={display.map}
+        toneMapped={false}
+      />
     </mesh>
   );
 }

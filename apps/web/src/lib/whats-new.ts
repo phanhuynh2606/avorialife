@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Khi lái ô tô ban đêm, đồng hồ, nút bấm và viền taplô sáng dịu để bạn dễ nhìn hơn.",
       "Trong Cài đặt → Lái xe, bạn có thể giảm rung camera, đổi phím và chỉnh vùng chết cho tay cầm chơi game.",
       "Cả 11 ô tô đều có thể đổi sơn, thêm sọc và đổi màu mâm mà vẫn giữ màu kính và lốp.",
       "Ở đồ họa Trung và Cao, ô tô để lại vệt bánh và khói khi phanh gấp hoặc cua gắt ở tốc độ cao, hất bụi khi chạy lên lề.",

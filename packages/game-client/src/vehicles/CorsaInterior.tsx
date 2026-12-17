@@ -1,5 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { diffuseColor, uniform, vec3 } from "three/tsl";
 import * as THREE from "three/webgpu";
 import type { VehicleCode } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
@@ -7,6 +8,7 @@ import type { DriverWheel } from "./DriverArms";
 import type { CabinStyle } from "./DriverCabin";
 
 interface CabinInteriorProps {
+  night: number;
   model: THREE.Group;
   hood?: THREE.Object3D;
   speed: RefObject<number>;
@@ -17,32 +19,16 @@ interface CabinInteriorProps {
   kind: VehicleCode;
 }
 
-function useTint(
-  nodes: THREE.Object3D[],
-  region: string,
-  color: string,
-  roughness = 0.68,
-) {
-  useLayoutEffect(() => {
-    const mesh = nodes.find((node) => node.name === region)?.children[0];
-    if (
-      !(mesh instanceof THREE.Mesh) ||
-      !(mesh.material instanceof THREE.MeshStandardMaterial)
-    )
-      return;
-    const original = mesh.material;
-    const material = original.clone();
-    material.color.set(color);
-    material.roughness = roughness;
-    mesh.material = material;
-    return () => {
-      mesh.material = original;
-      material.dispose();
-    };
-  }, [nodes, region, color, roughness]);
-}
+const CABIN_FILL = 0.16;
+const BUTTON_LIGHT = 0.36;
+const EDGE_LIGHT = 0.38;
+const NIGHT_DIAL = new THREE.Color("#ffb971");
+const NIGHT_RADIO = new THREE.Color("#a4d6e9");
+const NIGHT_VENT = new THREE.Color("#555555");
+const REFLECTED_LIGHT = vec3(0.005, 0.009, 0.016);
 
 export function CabinInterior({
+  night,
   model,
   hood,
   steer,
@@ -71,27 +57,67 @@ export function CabinInterior({
         : cabin.family === "classic"
           ? 0.194
           : 0.171;
-  useTint(
-    interior,
-    "leather",
-    cabin.leather,
-    kind === "supercar" || kind === "jeep" ? 0.96 : 0.68,
-  );
-  useTint(
-    interior,
-    "trim",
-    cabin.trim,
-    kind === "classic"
-      ? 0.21
-      : kind === "sedan_ev"
-        ? 0.16
-        : kind === "jeep"
-          ? 0.95
-          : 0.42,
-  );
-  useTint(interior, "stitch", cabin.stitch);
-  useTint(interior, "paint", paint);
-  useTint(interior, "exterior_paint", paint);
+  const light = useMemo(() => uniform(0), []);
+  useLayoutEffect(() => {
+    light.value = night;
+  }, [light, night]);
+  useLayoutEffect(() => {
+    const restore: (() => void)[] = [];
+    for (const region of [...interior, rim]) {
+      const name = region.name;
+      if (name === "exterior") continue;
+      // Vô-lăng Classic có hai mesh con, vành nhựa và nan kim loại.
+      region.traverse((mesh) => {
+        if (
+          !(mesh instanceof THREE.Mesh) ||
+          !(mesh.material instanceof THREE.MeshStandardMaterial)
+        )
+          return;
+        const original = mesh.material;
+        const material = new THREE.MeshStandardNodeMaterial();
+        THREE.MeshStandardMaterial.prototype.copy.call(material, original);
+        if (name === "paint" || name === "exterior_paint") {
+          material.color.set(paint);
+          material.roughness = 0.68;
+        } else {
+          if (name === "leather" || name === "trim" || name === "stitch") {
+            material.color.set(cabin[name]);
+            material.roughness = 0.68;
+          }
+          if (name === "leather" && (kind === "supercar" || kind === "jeep"))
+            material.roughness = 0.96;
+          if (name === "trim")
+            material.roughness =
+              kind === "classic"
+                ? 0.21
+                : kind === "sedan_ev"
+                  ? 0.16
+                  : kind === "jeep"
+                    ? 0.95
+                    : 0.42;
+          // Nút dùng chung mesh với taplô, giữ tương phản theo vertex color.
+          const intensity =
+            name === "stitch" || name === "ivory"
+              ? EDGE_LIGHT
+              : name === "interior" || name === "steering_wheel"
+                ? BUTTON_LIGHT
+                : CABIN_FILL;
+          material.emissiveNode = diffuseColor.rgb
+            .mul(intensity)
+            .add(REFLECTED_LIGHT)
+            .mul(light);
+        }
+        mesh.material = material;
+        restore.push(() => {
+          mesh.material = original;
+          material.dispose();
+        });
+      });
+    }
+    return () => {
+      for (const reset of restore) reset();
+    };
+  }, [interior, rim, light, cabin, kind, paint]);
   useFrame(() => {
     rim.rotation.z = (steer?.current ?? 0) * 0.82;
   });
@@ -101,8 +127,17 @@ export function CabinInterior({
         {interior.map((node) => (
           <primitive key={node.uuid} object={node} />
         ))}
-        {cabin.family === "classic" && <ClassicDial speed={speed} />}
-        {cabin.family === "corsa" && <CenterPanel vent={kind === "jeep"} />}
+        {cabin.family === "classic" ? (
+          <ClassicDial speed={speed} night={night} />
+        ) : (
+          (cabin.family === "corsa" || night > 0) && (
+            <CenterPanel
+              family={cabin.family}
+              night={night}
+              vent={kind === "jeep"}
+            />
+          )
+        )}
       </group>
       <group rotation-x={-wheel.tilt} scale={wheel.radius / radius}>
         <primitive object={rim} />
@@ -112,7 +147,10 @@ export function CabinInterior({
 }
 
 // Thang 0–120 km/h, quét 240° theo chiều kim đồng hồ.
-function ClassicDial({ speed }: Pick<CabinInteriorProps, "speed">) {
+function ClassicDial({
+  speed,
+  night,
+}: Pick<CabinInteriorProps, "speed" | "night">) {
   const needle = useRef<THREE.Group>(null);
   const map = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -155,7 +193,11 @@ function ClassicDial({ speed }: Pick<CabinInteriorProps, "speed">) {
     <group position={[0.46, 0, -0.189]}>
       <mesh>
         <circleGeometry args={[0.072, 48]} />
-        <meshBasicMaterial map={map} toneMapped={false} />
+        <meshBasicMaterial
+          color={new THREE.Color().lerp(NIGHT_DIAL, night)}
+          map={map}
+          toneMapped={false}
+        />
       </mesh>
       <group ref={needle}>
         <mesh position={[0, 0.024, 0.001]}>
@@ -173,10 +215,14 @@ function ClassicDial({ speed }: Pick<CabinInteriorProps, "speed">) {
 
 // Mặt kính RADIO theo stack trong cockpit.py. GLB không mang shader màn hình Strada.
 interface CenterPanelProps {
+  family: Exclude<CabinStyle["family"], "classic">;
+  night: number;
   vent: boolean;
 }
 
-function CenterPanel({ vent }: CenterPanelProps) {
+function CenterPanel({ vent, family, night }: CenterPanelProps) {
+  const falco = family === "falco";
+  const strale = family === "strale";
   const map = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 384;
@@ -214,11 +260,31 @@ function CenterPanel({ vent }: CenterPanelProps) {
   useDispose(map, (texture) => texture.dispose());
   return (
     <mesh
-      position={[0.47, -0.063, -0.194]}
-      rotation={[-0.275, -0.246, 0, "YXZ"]}
+      position={
+        falco
+          ? [0.526, -0.071, -0.212]
+          : strale
+            ? [0.426, -0.047, -0.148]
+            : [0.47, -0.063, -0.194]
+      }
+      rotation={
+        falco
+          ? [-0.138, -0.204, 0, "YXZ"]
+          : strale
+            ? [-0.245, -0.188, 0, "YXZ"]
+            : [-0.275, -0.246, 0, "YXZ"]
+      }
     >
-      <planeGeometry args={[0.242, 0.12]} />
-      <meshBasicMaterial map={map} toneMapped={false} />
+      <planeGeometry
+        args={falco ? [0.214, 0.106] : strale ? [0.17, 0.068] : [0.242, 0.12]}
+      />
+      <meshBasicMaterial
+        color={new THREE.Color().lerp(vent ? NIGHT_VENT : NIGHT_RADIO, night)}
+        transparent={family !== "corsa"}
+        opacity={family === "corsa" ? 1 : night}
+        map={map}
+        toneMapped={false}
+      />
     </mesh>
   );
 }

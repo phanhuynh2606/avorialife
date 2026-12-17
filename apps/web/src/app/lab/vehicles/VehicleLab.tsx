@@ -587,6 +587,7 @@ class DriveBoundary extends Component<{
 
 function TestDrive({ initial, exit }: { initial: string; exit: () => void }) {
   const controls = useDriveControls(initial);
+  const night = new URLSearchParams(location.search).get("night") === "1";
   return (
     <div className={styles.test}>
       <Canvas
@@ -601,11 +602,14 @@ function TestDrive({ initial, exit }: { initial: string; exit: () => void }) {
           return renderer;
         }}
       >
-        <color attach="background" args={["#c5e4ed"]} />
-        <hemisphereLight args={["#fff9eb", "#c2c5ad", 1.65]} />
-        <directionalLight position={[5, 8, -4]} intensity={2.3} />
+        <color attach="background" args={[night ? "#101831" : "#c5e4ed"]} />
+        <hemisphereLight args={["#fff9eb", "#c2c5ad", night ? 0.16 : 1.65]} />
+        <directionalLight
+          position={[5, 8, -4]}
+          intensity={night ? 0.12 : 2.3}
+        />
         <Suspense fallback={null}>
-          <ShowroomLight />
+          {!night && <ShowroomLight />}
           <FalcoDrive controls={controls} />
         </Suspense>
       </Canvas>
