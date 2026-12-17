@@ -11,7 +11,7 @@ import * as T from "three/webgpu";
 import { RIM_COLORS, type VehiclePaint } from "@avoria/game-config";
 import { playBackfire } from "../audio/sfx";
 
-export const ExhaustEffects = createContext(true);
+export const VehicleEffects = createContext(true);
 
 export interface CarDetailProps {
   upgrades?: { engine?: number; brakes?: number };
@@ -61,7 +61,7 @@ export function CarDetails({
   upgrades,
 }: CarDetailsProps) {
   const { nodes } = useGLTF("/models/vehicles/rims.glb");
-  const effects = useContext(ExhaustEffects);
+  const effects = useContext(VehicleEffects);
   const rims = useRef<T.InstancedMesh>(null);
   const brakes = useRef<T.InstancedMesh>(null);
   const flame = useRef<T.Group>(null);

@@ -3,7 +3,38 @@ import { it, expect } from "vitest";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Box3, Vector3 } from "three/webgpu";
+import { VEHICLES } from "@avoria/game-config";
+import { vehicleDriverWheel, vehicleWindshield } from "../src/vehicles";
 import { bodyPaint } from "../src/vehicles/DriverCabin";
+import { mirrorGeometry } from "../src/vehicles/RearMirrors";
+
+it("ba gương lấy đúng dải ảnh sau xe và không lật ngược chiều cao", () => {
+  for (const [kind, vehicle] of Object.entries(VEHICLES)) {
+    if (vehicle.kind !== "car") continue;
+    const geometry = mirrorGeometry({
+      kind,
+      eye: vehicleWindshield(kind)!,
+      center: vehicleDriverWheel(kind)!.center,
+      cabin: {
+        family: kind === "classic" ? "classic" : "corsa",
+        scale: [1, 1, 1],
+      },
+      lift: 0,
+    })!;
+    const uv = geometry.getAttribute("uv");
+    const points = geometry.getAttribute("position");
+    expect(uv.count, kind).toBe(72);
+    expect(Array.from(uv.array).every((n) => n >= 0 && n <= 1)).toBe(true);
+    for (const start of [0, 24, 48]) {
+      expect(points.getY(start + 6)).toBeGreaterThan(points.getY(start + 18));
+      expect(uv.getY(start + 6)).toBeLessThan(uv.getY(start + 18));
+      expect(uv.getX(start)).toBeLessThan(uv.getX(start + 12));
+    }
+    expect(uv.getX(24)).toBeGreaterThan(0.5);
+    expect(uv.getX(60)).toBeLessThan(0.5);
+    geometry.dispose();
+  }
+});
 
 it.each([
   ["muscle", "#387c71"],

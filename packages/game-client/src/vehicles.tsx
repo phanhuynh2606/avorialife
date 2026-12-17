@@ -2,6 +2,7 @@ import {
   Component,
   Suspense,
   memo,
+  useContext,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -18,7 +19,8 @@ import {
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
 import { paintMaterial, retainPaint } from "./vehicles/paint";
-import { CarDetails, type CarDetailProps } from "./vehicles/CarDetails";
+import { RearMirrors } from "./vehicles/RearMirrors";
+import { VehicleEffects, CarDetails, type CarDetailProps } from "./vehicles/CarDetails";
 import { DriverCabin, type CabinStyle } from "./vehicles/DriverCabin";
 import type { DriverWheel } from "./vehicles/DriverArms";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
@@ -653,6 +655,7 @@ function GlbVehicle({
     [def],
   );
   const bodyGroup = useRef<THREE.Group>(null);
+  const effects = useContext(VehicleEffects);
   const vehicleGroup = useRef<THREE.Group>(null);
   const ready = usePrecompiled(root, vehicleGroup);
   useLayoutEffect(() => {
@@ -704,6 +707,17 @@ function GlbVehicle({
               </Suspense>
             )}
         </primitive>
+        {effects && driverViewRef && def.windshield && def.cabin && def.driverWheel && (
+          <RearMirrors
+            kind={kind}
+            eye={def.windshield}
+            cabin={def.cabin}
+            center={def.driverWheel.center}
+            lift={hood ? root.position.y : 0}
+            view={driverViewRef}
+            vehicle={vehicleGroup}
+          />
+        )}
         {driverViewRef && def.speedometer && def.cabin && def.driverWheel && (
           <DriverCabin
             key={kind}

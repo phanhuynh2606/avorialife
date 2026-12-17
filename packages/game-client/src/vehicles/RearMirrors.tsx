@@ -1,0 +1,196 @@
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef, type RefObject } from "react";
+import * as T from "three/webgpu";
+import type { VehicleCode } from "@avoria/game-config";
+import type { CabinStyle } from "./DriverCabin";
+import { useDispose } from "../hooks/use-dispose";
+
+// Tâm kính, góc xoay vào trong và kích thước đo trên hood_view (m).
+// Hai xe dùng exterior của cabin đã được đổi sang hệ trục thân xe (+Z về trước).
+type Face = [
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  width: number,
+  height: number,
+];
+const SIDES: Partial<Record<VehicleCode, [Face, Face]>> = {
+  car: [
+    [0.886, 1.116, 0.19, 0.16, 0.096, 0.037],
+    [-0.854, 1.116, 0.104, -0.55, 0.096, 0.037],
+  ],
+  jeep: [
+    [0.897, 1.313, 0.197, 0.16, 0.108, 0.038],
+    [-0.874, 1.313, 0.065, -0.55, 0.108, 0.038],
+  ],
+  sedan_ev: [
+    [0.934, 1.024, 0.415, 0.635, 0.134, 0.082],
+    [-0.942, 1.023, 0.269, -1.03, 0.134, 0.082],
+  ],
+  fullsize_suv: [
+    [0.924, 1.22, 0.417, 0.55, 0.151, 0.108],
+    [-0.93, 1.22, 0.275, -0.94, 0.151, 0.108],
+  ],
+  suv: [
+    [0.936, 1.311, 0.42, 0.55, 0.13, 0.083],
+    [-0.928, 1.311, 0.273, -0.94, 0.13, 0.083],
+  ],
+  sport: [
+    [0.934, 0.79, 0.356, 0.16, 0.12, 0.054],
+    [-0.917, 0.79, 0.22, -0.55, 0.12, 0.054],
+  ],
+  supercar: [
+    [0.934, 0.779, 0.319, 0.16, 0.12, 0.054],
+    [-0.918, 0.78, 0.183, -0.55, 0.12, 0.054],
+  ],
+  coupe: [
+    [0.9, 0.936, -0.286, 0.35, 0.098, 0.052],
+    [-0.876, 0.936, -0.422, -0.74, 0.098, 0.052],
+  ],
+  classic: [
+    [0.681, 1.058, -0.009, 0.16, 0.065, 0.065],
+    [-0.676, 1.058, -0.056, -0.55, 0.065, 0.065],
+  ],
+  supercar_ev: [
+    [0.992, 0.937, 0.489, 0.37, 0.177, 0.09],
+    [-0.995, 0.929, 0.385, -0.54, 0.177, 0.09],
+  ],
+  muscle: [
+    [0.956, 0.949, 0.446, 0.37, 0.182, 0.098],
+    [-0.96, 0.936, 0.357, -0.54, 0.182, 0.098],
+  ],
+};
+
+export function mirrorGeometry({
+  kind,
+  eye,
+  lift,
+  cabin,
+  center,
+}: Pick<RearMirrorsProps, "kind" | "eye" | "lift" | "cabin" | "center">) {
+  const sides = SIDES[kind];
+  if (!sides) return null;
+  const positions: number[] = [],
+    uv: number[] = [],
+    indices: number[] = [];
+  function face(
+    [x, y, z, yaw, w, h]: Face,
+    u: number,
+    span: number,
+    middle = false,
+  ) {
+    const start = positions.length / 3;
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI) / 12;
+      const r = kind === "classic" && !middle ? h / 2 : h * 0.24;
+      const dx = Math.sign(Math.cos(a)) * (w / 2 - r) + Math.cos(a) * r;
+      const dy = Math.sign(Math.sin(a)) * (h / 2 - r) + Math.sin(a) * r;
+      if (middle && cabin.family !== "classic") {
+        // Kính nghiêng theo hai trục, lấy vô-lăng làm gốc như CabinInterior.
+        const [sx, sy, sz] = cabin.scale;
+        positions.push(
+          center[0] - (x + dx) * sx,
+          center[1] + (y + dy - 0.084 * dx) * sy,
+          center[2] - (z + 0.276 * dx + 0.1 * dy) * sz,
+        );
+      } else
+        positions.push(x - Math.cos(yaw) * dx, y + dy, z + Math.sin(yaw) * dx);
+      // Đảo trái phải và đổi trục V của render target sang UV mặt kính.
+      uv.push(u - (dx * span) / w, 0.5 - (dy * span * 2) / w);
+      if (i >= 2) indices.push(start, start + i - 1, start + i);
+    }
+  }
+  const middle: Record<CabinStyle["family"], Face> = {
+    classic: [0, eye[1] + 0.035, eye[2] + 0.63, -0.22, 0.242, 0.063],
+    corsa: [0.297, 0.444, 0.074, 0, 0.201, 0.05],
+    falco: [0.298, 0.451, 0.064, 0, 0.202, 0.05],
+    strale: [0.298, 0.45, 0.086, 0, 0.184, 0.056],
+  };
+  face(middle[cabin.family], 0.5, 0.68, true);
+  for (const [i, [x, y, z, yaw, w, h]] of sides.entries()) {
+    face([x, y + lift, z, yaw, w, h], i === 0 ? 0.79 : 0.21, 0.4);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+interface RearMirrorsProps {
+  kind: VehicleCode;
+  eye: [number, number, number];
+  cabin: Pick<CabinStyle, "family" | "scale">;
+  center: [number, number, number];
+  lift: number;
+  vehicle: RefObject<T.Group | null>;
+  view: RefObject<boolean>;
+}
+
+export function RearMirrors({
+  kind,
+  eye,
+  cabin,
+  center,
+  lift,
+  vehicle,
+  view,
+}: RearMirrorsProps) {
+  const group = useRef<T.Group>(null);
+  const frame = useRef(0);
+  const geometry = useMemo(
+    () => mirrorGeometry({ kind, eye, lift, cabin, center }),
+    [kind, eye, lift, cabin, center],
+  );
+  const target = useMemo(() => new T.RenderTarget(256, 128), []);
+  const rear = useMemo(() => new T.PerspectiveCamera(40, 2, 0.25, 34), []);
+  useDispose(target, (t) => t.dispose());
+  useDispose(geometry, (g) => g?.dispose());
+  useFrame(({ gl: renderer, scene, camera }) => {
+    const gl: unknown = renderer;
+    if (!(gl instanceof T.WebGPURenderer)) return;
+    const car = vehicle.current;
+    if (!group.current || !car) return;
+    group.current.visible = view.current;
+    if (!view.current || !car.visible) {
+      frame.current = 0;
+      return;
+    }
+    if (frame.current++ % 3) return;
+    car.localToWorld(rear.position.set(eye[0], eye[1], eye[2] - 0.18));
+    car.getWorldQuaternion(rear.quaternion);
+    // Phím nhìn sau vẫn giữ view.current trong city nhưng camera đã ra sau cốp.
+    if (Math.abs(camera.quaternion.dot(rear.quaternion)) > Math.SQRT1_2) return;
+    rear.rotateX(-0.105);
+    const previous = gl.getRenderTarget();
+    car.visible = false;
+    try {
+      gl.setRenderTarget(target);
+      gl.render(scene, rear);
+    } finally {
+      gl.setRenderTarget(previous);
+      car.visible = true;
+    }
+  });
+  if (!geometry) return null;
+  return (
+    <group ref={group} visible={false}>
+      <mesh geometry={geometry}>
+        <meshBasicMaterial map={target.texture} />
+      </mesh>
+      {kind === "classic" && (
+        <group position={[0, eye[1] + 0.035, eye[2] + 0.63]} rotation-y={-0.22}>
+          <mesh position-z={0.012}>
+            <boxGeometry args={[0.256, 0.077, 0.02]} />
+            <meshBasicMaterial color="#181b22" />
+          </mesh>
+          <mesh position={[0, 0.047, 0.035]}>
+            <boxGeometry args={[0.022, 0.038, 0.055]} />
+            <meshBasicMaterial color="#181b22" />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}
