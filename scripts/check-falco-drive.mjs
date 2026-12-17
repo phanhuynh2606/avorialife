@@ -26,6 +26,13 @@ try {
     timeout: 240000,
   });
   await stopped();
+  const cars = page.getByLabel("Đổi xe");
+  assert.equal(await cars.locator("option").count(), 11);
+  assert.equal(await cars.inputValue(), "supercar_ev");
+  await cars.selectOption("muscle");
+  await page.keyboard.press("v");
+  await page.getByRole("button", { name: /Ghế lái/ }).waitFor();
+  await page.keyboard.press("c");
   await page.keyboard.down("w");
   await page.waitForFunction(
     () => parseInt(document.querySelector("output").value) > 34,
@@ -50,7 +57,7 @@ try {
   await page.keyboard.press("r");
   await stopped();
   await page.getByText("Thoát").click();
-  await page.getByText("Lái thử Falco R").click();
+  await page.getByText("Lái thử ô tô").click();
   await stopped();
   await page.addInitScript(() =>
     Object.defineProperty(navigator, "gpu", { value: undefined }),

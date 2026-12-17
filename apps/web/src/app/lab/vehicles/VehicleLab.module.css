@@ -93,6 +93,7 @@
   background: #192e36;
 }
 .drive,
+.test select,
 .test button,
 .bar output,
 .pad span {
@@ -121,6 +122,7 @@
   pointer-events: none;
 }
 .bar {
+  flex-wrap: wrap;
   top: 14px;
 }
 .bar output {
@@ -136,6 +138,7 @@
   display: flex;
   gap: 6px;
 }
+.test select,
 .test button {
   pointer-events: auto;
 }
@@ -151,6 +154,7 @@
   .pad span {
     display: none;
   }
+  .test select,
   .test button,
   .bar output {
     padding: 9px;

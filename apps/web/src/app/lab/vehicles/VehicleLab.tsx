@@ -351,7 +351,7 @@ export default function VehicleLab() {
         ?.split(",")
         .map(Number) ?? [4, 2.5, 5]) as [number, number, number],
   );
-  const [driving, setDriving] = useState(trial && params.get("drive") === "1");
+  const [driving, setDriving] = useState(params.get("drive") === "1");
   const sample = trial && Object.hasOwn(finishSamples, id);
   function selectVehicle(key: string) {
     setAngle(0);
@@ -364,7 +364,10 @@ export default function VehicleLab() {
   if (driving)
     return (
       <DriveBoundary exit={() => setDriving(false)}>
-        <TestDrive exit={() => setDriving(false)} />
+        <TestDrive
+          initial={params.get("id") ?? id}
+          exit={() => setDriving(false)}
+        />
       </DriveBoundary>
     );
   return (
@@ -395,7 +398,7 @@ export default function VehicleLab() {
         )}
         {trial && !shot && (
           <button className={styles.drive} onClick={() => setDriving(true)}>
-            Lái thử Falco R
+            Lái thử ô tô
           </button>
         )}
         {groups.map(([title, items]) => (
@@ -577,8 +580,8 @@ class DriveBoundary extends Component<{
   }
 }
 
-function TestDrive({ exit }: { exit: () => void }) {
-  const controls = useDriveControls();
+function TestDrive({ initial, exit }: { initial: string; exit: () => void }) {
+  const controls = useDriveControls(initial);
   return (
     <div className={styles.test}>
       <Canvas

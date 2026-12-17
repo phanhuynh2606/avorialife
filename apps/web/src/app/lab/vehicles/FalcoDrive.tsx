@@ -1,14 +1,20 @@
 import { Track, SkidMarks } from "./DriveTrack";
-import { useState, useEffect, useMemo, useRef, type RefObject } from "react";
-import { useGLTF } from "@react-three/drei";
+import { useState, useEffect, useMemo, useRef, Suspense } from "react";
+import {
+  VehicleMesh,
+  vehicleDriverWheel,
+  vehicleWindshield,
+} from "@avoria/game-client/vehicles";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three/webgpu";
-import { DriverArms } from "@avoria/game-client/driver-arms";
+import { LocalDriver } from "@avoria/game-client/driver-arms";
 import { VEHICLES } from "@avoria/game-config";
 import { driveInput } from "@avoria/game-client/drive-input";
 import css from "./VehicleLab.module.css";
 
-const path = "/models/vehicles/lab/imported/";
+const cars = Object.entries(VEHICLES).filter(
+  ([, vehicle]) => vehicle.kind === "car",
+);
 const keys = [
   "KeyW",
   "KeyA",
@@ -23,7 +29,10 @@ const keys = [
   "KeyE",
   "KeyB",
 ];
-export function useDriveControls() {
+export function useDriveControls(initial: string) {
+  const [code, setCode] = useState(
+    cars.find(([id]) => id === initial)?.[0] ?? "supercar_ev",
+  );
   const held = useMemo(() => new Set<string>(), []);
   const [inside, setInside] = useState(true);
   const [reset, setReset] = useState(0);
@@ -36,8 +45,15 @@ export function useDriveControls() {
   useEffect(() => {
     const clear = () => held.clear();
     function down(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!e.repeat && e.code === "KeyC") setInside((v) => !v);
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.target instanceof HTMLSelectElement
+      )
+        return;
+      if (!e.repeat && (e.code === "KeyC" || e.code === "KeyV"))
+        setInside((v) => !v);
       if (!e.repeat && e.code === "KeyR") {
         clear();
         setReset((v) => v + 1);
@@ -62,7 +78,7 @@ export function useDriveControls() {
       window.removeEventListener("blur", clear);
     };
   }, [held]);
-  return { held, inside, speed, reset, change, restart };
+  return { code, setCode, held, inside, speed, reset, change, restart };
 }
 type Controls = ReturnType<typeof useDriveControls>;
 export function DrivePanel({
@@ -96,8 +112,22 @@ export function DrivePanel({
         <output aria-live="off" ref={c.speed}>
           Đang tải…
         </output>
+        <select
+          aria-label="Đổi xe"
+          value={c.code}
+          onChange={(event) => {
+            c.setCode(event.currentTarget.value);
+            event.currentTarget.blur();
+          }}
+        >
+          {cars.map(([id, car]) => (
+            <option key={id} value={id}>
+              {car.name}
+            </option>
+          ))}
+        </select>
         <button onClick={c.change}>
-          {c.inside ? "Bám sau" : "Ghế lái"} · C
+          {c.inside ? "Bám sau" : "Ghế lái"} · V/C
         </button>
         <button onClick={c.restart}>Đặt lại · R</button>
         <button onClick={exit}>Thoát</button>
@@ -118,89 +148,18 @@ export function DrivePanel({
   );
 }
 
-function Speedometer({ speed }: { speed: RefObject<number> }) {
-  const display = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 384;
-    canvas.height = 110;
-    const map = new T.CanvasTexture(canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    return { map, ctx: canvas.getContext("2d")!, last: "" };
-  }, []);
-  useEffect(() => () => display.map.dispose(), [display]);
-  useFrame(() => {
-    const { ctx, map } = display;
-    const label =
-      (speed.current < -0.1 ? "R  " : "") +
-      Math.round(Math.abs(speed.current) * 3.6);
-    if (label === display.last) return;
-    display.last = label;
-    ctx.fillStyle = "#0b1929";
-    ctx.fillRect(0, 0, 384, 110);
-    ctx.fillStyle = "#ff9159";
-    ctx.fillRect(8, 4, 368, 5);
-    ctx.textAlign = "center";
-    ctx.font = "bold 76px monospace";
-    ctx.fillStyle = "white";
-    ctx.fillText(label, 166, 87);
-    ctx.font = "bold 26px sans-serif";
-    ctx.fillStyle = "#9be5e2";
-    ctx.fillText("km/h", 302, 78);
-    map.needsUpdate = true;
-  });
-  return (
-    <mesh position={[-0.345, 0.836, -0.424]} rotation-x={-0.24}>
-      <planeGeometry args={[0.195, 0.056]} />
-      <meshBasicMaterial map={display.map} toneMapped={false} />
-    </mesh>
-  );
-}
-
-function Cabin({
-  angle,
-  speed,
-}: {
-  angle: RefObject<number>;
-  speed: RefObject<number>;
-}) {
-  const { scene } = useGLTF(path + "falco-cabin.glb");
-  const model = useMemo(() => scene.clone(), [scene]);
-  const wheel = useMemo(
-    () => model.getObjectByName("steering_wheel")!,
-    [model],
-  );
-  useFrame(() => {
-    wheel.rotation.z = angle.current;
-  });
-  return (
-    <>
-      <primitive object={model} />
-      <Speedometer speed={speed} />
-      <DriverArms wheel={wheel} preset="male_01" radius={0.168} />
-    </>
-  );
-}
-
 export function FalcoDrive({ controls: c }: { controls: Controls }) {
-  const { scene } = useGLTF(path + "falco.glb");
-  const car = useMemo(() => scene.clone(), [scene]);
-  const wheels = useMemo(
-    () =>
-      ["f_l", "f_r", "r_l", "r_r"].map((k) =>
-        car.getObjectByName("wheel_" + k)!,
-      ),
-    [car],
-  );
+  const eye = vehicleWindshield(c.code)!;
+  const wheel = vehicleDriverWheel(c.code);
+  const view = useRef(c.inside);
   const root = useRef<T.Group>(null);
   const interior = useRef<T.Group>(null);
-  const angle = useRef(0);
+  const steer = useRef(0);
   const speed = useRef(0);
   const state = useRef({
     v: 0,
     turn: 0,
     yaw: 0,
-    spin: 0,
-    rearSpin: 0,
     handbrake: 0,
     slip: 0,
     look: 0,
@@ -218,8 +177,6 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
         v: 0,
         turn: 0,
         yaw: 0,
-        spin: 0,
-        rearSpin: 0,
         handbrake: 0,
         slip: 0,
         look: 0,
@@ -232,7 +189,7 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
       m.v,
       m.turn,
       m.yaw,
-      VEHICLES.supercar!.speed,
+      VEHICLES[c.code]!.speed,
       true,
       t,
     );
@@ -269,21 +226,11 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
       m.slip = 0;
     }
     group.rotation.y = m.yaw;
-    angle.current = m.turn * 0.82;
+    steer.current = m.turn;
     speed.current = m.v;
-    m.spin -= dist;
-    m.rearSpin -= dist * (1 - m.handbrake);
-    wheels.forEach((wheel, i) =>
-      wheel.rotation.set(
-        (i < 2 ? m.spin : m.rearSpin) / wheel.position.y,
-        i < 2 ? m.turn * 0.42 : 0,
-        0,
-        "YXZ",
-      ),
-    );
     const behind = c.held.has("KeyB");
     const seat = c.inside && !behind;
-    car.visible = !seat;
+    view.current = seat;
     if (interior.current) interior.current.visible = seat;
     m.look = T.MathUtils.damp(
       m.look,
@@ -293,9 +240,9 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
     );
     offset
       .set(
-        seat ? -0.336 : 0,
-        seat ? 1.105 : 2.55,
-        seat ? 0.219 : behind ? -6.9 : 6.9,
+        seat ? -eye[0] : 0,
+        seat ? eye[1] : 2.55,
+        seat ? -eye[2] : behind ? -6.9 : 6.9,
       )
       .applyAxisAngle(group.up, seat ? m.yaw : travel);
     camera.position.copy(group.position).add(offset);
@@ -329,9 +276,20 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
       <Track />
       <SkidMarks key={c.reset} car={root} active={sliding} />
       <group ref={root}>
-        <primitive object={car} rotation-y={Math.PI} />
-        <group ref={interior}>
-          <Cabin angle={angle} speed={speed} />
+        <group rotation-y={Math.PI} key={c.code}>
+          <VehicleMesh
+            kind={c.code}
+            speedRef={speed}
+            steerRef={steer}
+            driverViewRef={view}
+          />
+          <group ref={interior}>
+            {c.inside && wheel && (
+              <Suspense fallback={null}>
+                <LocalDriver wheel={wheel} preset="male_01" steer={steer} />
+              </Suspense>
+            )}
+          </group>
         </group>
         <mesh
           rotation-x={-Math.PI / 2}

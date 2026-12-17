@@ -38,6 +38,10 @@
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
     },
+    "./vehicles": {
+      "types": "./dist/vehicles.d.ts",
+      "default": "./dist/vehicles.js"
+    },
     "./driver-arms": {
       "types": "./dist/vehicles/DriverArms.d.ts",
       "default": "./dist/vehicles/DriverArms.js"
