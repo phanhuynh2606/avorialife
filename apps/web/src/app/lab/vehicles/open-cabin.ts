@@ -52,6 +52,23 @@ const profiles = {
       [1.02, 1.01],
     ] as const,
   },
+  // From the door_driver bounds; the body is hollow, so the cabin must close it off.
+  "fullsize-suv": {
+    sill: 0.45,
+    belt: 1.16,
+    roof: 1.6,
+    width: 0.84,
+    front: 0.96,
+    rear: -0.17,
+    cut: [
+      [0.96, 0.43],
+      [-0.17, 0.43],
+      [-0.17, 1.16],
+      [-0.17, 1.6],
+      [0.5, 1.6],
+      [0.96, 1.16],
+    ] as const,
+  },
   suv: {
     sill: 0.46,
     belt: 1.24,
@@ -75,9 +92,10 @@ type Ring = Point[];
 const charcoal = 0x27262a,
   rubber = 0x14171b,
   leather = 0x775446,
-  pillar = 0x403e43;
+  pillar = 0x403e43,
+  carpet = 0x2b2927;
 
-// One vertex-coloured mesh for the open pose. No textures or per-frame updates.
+// One lit vertex-coloured mesh for the open pose. No textures or per-frame updates.
 export function openCabin(scene: T.Group, id: string) {
   if (!Object.hasOwn(profiles, id)) return;
   const sedan = !!scene.getObjectByName("door_rear_driver");
@@ -135,7 +153,8 @@ export function openCabin(scene: T.Group, id: string) {
     strip(
       [ring(0, 0.92), ring(0.83, 1), ring(1, 0.86)],
       tone,
-      [0.38, 0.92, 1.25],
+      // Mild baked shading only: the lit material now supplies the real form.
+      [0.6, 0.95, 1.1],
       true,
     );
   }
@@ -145,7 +164,7 @@ export function openCabin(scene: T.Group, id: string) {
   const back = rear + 0.19;
   const dash = front - 0.12;
   if (sedan) {
-    pad(0, 0.205, -0.14, 1.81, 0.095, 2.38, rubber);
+    pad(0, 0.205, -0.14, 1.81, 0.095, 2.38, carpet);
     pad(0, 0.27, -1.28, 1.72, 0.65, 0.25, charcoal);
     pad(0, 0.29, -0.92, 1.48, 0.165, 0.55, leather);
     pad(0, 0.415, -1.095, 1.41, 0.51, 0.17, leather, 0.09);
@@ -378,6 +397,18 @@ export function openCabin(scene: T.Group, id: string) {
   }
   const stock = scene.getObjectByName("driver_cabin");
   if (stock) stock.visible = false;
+  if (id === "fullsize-suv")
+    // Kick panels hide the front wheel well seen below the dash through the opening.
+    for (const s of [1, -1])
+      pad(
+        s * (width - 0.09),
+        sill - 0.02,
+        front - 0.06,
+        0.14,
+        belt - sill - 0.08,
+        0.16,
+        charcoal,
+      );
   if (id === "car_hatchback") {
     // The hatchback has a square steering column baked into the body.
     pad(0.33, 0.875, 0.37, 0.21, 0.175, 0.58, charcoal);
@@ -400,8 +431,13 @@ export function openCabin(scene: T.Group, id: string) {
   geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
-  const material = new T.MeshBasicMaterial({
+  // Lit so seats and floor take light and shadow; flat basic colour read as cut-out card.
+  geo.computeVertexNormals();
+  const material = new T.MeshStandardMaterial({
     vertexColors: true,
+    // The roof casts no shadow in the Lab, so dim the cabin as if it were occluded.
+    color: 0x8a8a8a,
+    roughness: 0.85,
     side: T.DoubleSide,
   });
   const mesh = new T.Mesh(geo, material);

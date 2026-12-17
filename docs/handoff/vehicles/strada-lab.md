@@ -74,7 +74,7 @@ Từ gốc repo, dùng Blender 5.3 với lệnh `blender -b --factory-startup --
 | Mẫu         |    Byte | Tam giác GLB | Lệnh vẽ đóng → mở |
 | ----------- | ------: | -----------: | ----------------: |
 | Hai cửa gốc |  92.672 |        2.032 |           12 → 12 |
-| Bốn cửa Lab | 109.456 |        3.474 |           16 → 17 |
+| Bốn cửa Lab | 119.848 |        4.482 |           16 → 17 |
 
 Chrome WebGL2 headless, toàn cảnh Lab. Mẫu mới đo ở 1150 × 590, camera 5.6,1.5,0.1 và hai góc chéo. Số cũ từ lượt đo 980 × 510 ở trên. Lưới nội thất phát sinh khi mở cửa nằm ngoài số tam giác GLB. Chưa đo tốc độ trên điện thoại. Giữ mẫu này trong Lab.
 
@@ -84,8 +84,9 @@ Bản lề mỗi cửa đặt ở mép trước, sát mặt ngoài vỏ, tính t
 | ---------------- | -------------------- | --------------------- | --------------------------- |
 | Bản lề cũ        | 4,10 mm, 6°–68°      | 0,55 mm, 4°–8°        | 8°–68°                      |
 | Bản lề mép trước | Không                | 3,96 mm, 2°–8° và 68° | Không                       |
+| Cửa dày, gioăng  | Không                | Không                 | Không                       |
 
-Phần còn lại ở góc dưới phía sau cửa sau, cạnh vòm bánh (x 0,928, y 0,29, z −0,776). Khe bậc cửa khi đóng 1,9 mm cửa trước và 1,5 mm cửa sau. Lưới nội thất mở cửa thêm gờ ôm cho lưng và đệm hai ghế trước (+352 tam giác), trụ B đổi sang màu ốp xám và loe vào khung nóc (+8 tam giác), vẫn một lệnh vẽ.
+Lượt 19:50 làm mượt đường ráp trước khi cắt, khung kính dày 33 mm, mép gập sơn 20 mm, gioăng quanh cửa và lỗ khoét, nẹp bậc sáng và ốp trong cửa xám ấm. Quét lại cả bốn cửa xuyên thân 0 mm, kể cả vòm bánh, không chạm nhau. Khe bậc cửa khi đóng 1,9 mm cửa trước và 1,8 mm cửa sau. Lưới nội thất chuyển sang vật liệu có ánh sáng (MeshStandardMaterial, màu vật liệu 0x8a8a8a thay bóng nóc), thêm gờ ôm hai ghế trước và trụ B màu ốp, vẫn một lệnh vẽ. Còn chân kính cửa sau hơi góc cạnh khi xem sát và viền mép sau cửa sau hơi ngả cam.
 
 #### Kiểm kê cửa và chỗ ngồi
 

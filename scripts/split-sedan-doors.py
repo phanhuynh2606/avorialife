@@ -29,32 +29,51 @@ uv = mesh.uv_layers.active.data
 # Pixel coordinates in the original 1024 atlas, shared by both flanks.
 # Follow the painted shut lines up to the belt, then the black glass surround.
 divider = [(595, 804), (594, 890), (595, 910), (598, 926), (601, 934), (617, 1000)]
-front = divider + [
+front = [
     (580, 1000),
     (537, 992),
     (508, 982),
-    (475, 968),
     (434, 950),
     (408, 934),
     (400, 926),
     (396, 918),
     (392, 902),
     (391, 887),
-    (392, 852),
     (396, 800),
 ]
-rear = divider + [
+rear = [
     (636, 1004),
     (690, 1001),
     (736, 994),
-    (756, 947),
+    (752, 958),
+    (757, 951),
+    (765, 946),
     (786, 944),
-    (794, 940),
     (795, 935),
     (791, 926),
     (697, 806),
 ]
+
+def smooth(points):
+    # Limit corner cuts to keep long straight spans on the atlas seams.
+    path = list(map(Vector, points))
+    result = [path[0]]
+    for a, b, c in zip(path, path[1:], path[2:]):
+        if abs((b - a).normalized().cross((c - b).normalized())) < 0.12:
+            result.append(b)
+        else:
+            result.extend(b.lerp(p, min(0.28, 7 / (p - b).length)) for p in (a, c))
+    return result + [path[-1]]
+
+
+divider = smooth(divider)
+front = divider + smooth([divider[-1], *front, divider[0]])[1:-1]
+rear = divider + smooth([divider[-1], *rear, divider[0]])[1:-1]
 shell = Surface()
+shell_accents = {}
+METAL = (0.46, 0.48, 0.51)
+RUBBER = (0.014, 0.016, 0.021)
+
 trim = bpy.data.materials.new("Door lining")
 shader = trim.node_tree.nodes.get("Principled BSDF")
 shader.inputs["Roughness"].default_value = 0.82
@@ -74,36 +93,75 @@ def lined_mesh(surface, name, pivot, accents=None):
     for face in data.polygons:
         tone = (1, 1, 1)
         if face.material_index:
-            tone = (0.021, 0.02, 0.024)
+            tone = RUBBER
             if accents and face.index in accents:
                 tone = accents[face.index]
             elif face.normal.x * (face.center.x + pivot.x) < -0.6:
                 tone = (
-                    (0.042, 0.075, 0.099)
+                    (0.034, 0.061, 0.125)
                     if face.center.z + pivot.z > 0.96
-                    else (0.045, 0.037, 0.039)
+                    else (0.17, 0.154, 0.166)
                 )
         for i in face.loop_indices:
             color.data[i].color = (*tone, 1)
     return data
 
 
+def painted(surface, points):
+    # Sample clean door enamel so the lab finish shader also repaints the returns.
+    normal = (points[1] - points[0]).cross(points[-1] - points[0]).normalized()
+    surface.add([(p, normal, (500 / 1024, 159 / 1024)) for p in points], 0)
+
+
 def armrest(door, sign, rear):
-    # Low arm pad and inset pull share the door's lining material.
-    mid = 0.57 if rear else -0.3
+    mid = 0.58 if rear else -0.33
     accents = {}
-    for height, depth, half, x, tone in [
-        (0.58, 0.058, 0.22, 0.784, (0.135, 0.063, 0.039)),
-        (0.7, 0.025, 0.093, 0.809, (0.21, 0.2, 0.18)),
-    ]:
-        start = len(door.faces)
-        pipeline["box"](
-            door,
-            (min(sign * x, sign * 0.87), mid - half, height),
-            (max(sign * x, sign * 0.87), mid + half, height + depth),
-            1,
-        )
-        accents.update(dict.fromkeys(range(start, len(door.faces)), tone))
+    leather = (0.092, 0.079, 0.076)
+
+    def panel(profile, tone):
+        # Each section tapers back into the lining at both ends.
+        rows = [
+            [Vector((sign * x, mid + y, z)) for y in (left, right)]
+            for x, z, left, right in profile
+        ]
+        for i, (a, b) in enumerate(zip(rows, rows[1:])):
+            points = [a[1], a[0], b[0], b[1]]
+            accents[len(door.faces)] = tone[i]
+            door.flat(points if sign > 0 else points[::-1], 1)
+        for j in (0, 1):
+            points = [row[j] for row in rows]
+            accents[len(door.faces)] = tone[0]
+            door.flat(points if j == (sign > 0) else points[::-1], 1)
+
+    span = 0.33 if rear else 0.435
+    panel([
+        (0.867, 0.76, -span, span),
+        (0.819, 0.78, -span + 0.02, span - 0.02),
+        (0.807, 0.89, -span + 0.05, span - 0.03),
+        (0.854, 0.91, -span + 0.06, span - 0.03),
+    ], [RUBBER, leather, leather])
+    panel([
+        (0.89, 0.49, -0.30, 0.28),
+        (0.775, 0.58, -0.21, 0.19),
+        (0.766, 0.625, -0.23, 0.20),
+        (0.782, 0.64, -0.24, 0.21),
+        (0.89, 0.65, -0.31, 0.28),
+    ], [(0.105, 0.1, 0.1), leather, leather, leather])
+    panel([
+        (0.88, 0.695, -0.21, 0.015),
+        (0.817, 0.707, -0.2, 0),
+        (0.808, 0.716, -0.19, -0.01),
+        (0.812, 0.74, -0.18, 0.005),
+        (0.88, 0.757, -0.18, 0.02),
+    ], [RUBBER, leather, METAL, RUBBER])
+    panel([
+        (0.89, 0.335, -0.27, 0.14),
+        (0.792, 0.36, -0.22, 0.11),
+        (0.779, 0.46, -0.255, 0.15),
+        (0.792, 0.46, -0.255, 0.15),
+        (0.82, 0.39, -0.22, 0.11),
+        (0.89, 0.39, -0.22, 0.11),
+    ], [leather, (0.115, 0.11, 0.11), leather, RUBBER, RUBBER])
     return accents
 
 
@@ -122,9 +180,11 @@ def cut(side, faces, doors):
     vertices, _, cells, _, _, owners = delaunay_2d_cdt(points, [], polygons, 0, 0.0001)
 
     # Taper from the armrest to the thin window reveal.
-    def inside(p):
-        thickness = 0.085 - 0.064 * min(1, max(0, (p.z - 0.85) / 0.12))
-        return p + Vector((-side * thickness, 0, 0))
+    def inside(p, center):
+        thickness = 0.085 - 0.052 * min(1, max(0, (p.z - 0.85) / 0.12))
+        # Set the trailing edge back to clear the next panel as it swings.
+        setback = 0.015 * min(1, max(0, (p.y - center.y) / 0.1))
+        return p + Vector((-side * thickness, -setback, 0))
 
     edges = [{}, {}]
     centers = [Vector((side * 0.86, -0.33, 0.75)), Vector((side * 0.86, 0.66, 0.75))]
@@ -164,7 +224,7 @@ def cut(side, faces, doors):
         skin = [(p.lerp(center, 0.004), n, t) for p, n, t in result]
         door.add(skin, 0)
 
-        door.flat([inside(p) for p, _, _ in reversed(skin)], 1)
+        door.flat([inside(p, center) for p, _, _ in reversed(skin)], 1)
         for k, j in enumerate(cell):
             key = tuple(sorted((cell[k - 1], j)))
             if key in edges[panel]:
@@ -178,25 +238,40 @@ def cut(side, faces, doors):
         for key, (a, b) in rim.items():
             # Chamfered folded lip, recessed seal and stationary jamb.
             def lip(p, center=center):
-                return p.lerp(center, 0.012) - Vector((side * 0.009, 0, 0))
+                return p.lerp(center, 0.012) - Vector((side * 0.02, 0, 0))
 
-            door.flat([b, a, lip(a), lip(b)], 1)
-            door.flat([lip(b), lip(a), inside(a), inside(b)], 1)
-            offset = Vector((-side * 0.12, 0, 0))
-            x, y = a.lerp(center, -0.004), b.lerp(center, -0.004)
-            # Shared central edge has no shell to return into. Its pillar sits behind both doors.
+            painted(door, [b, a, lip(a), lip(b)])
+            door.flat([lip(b), lip(a), inside(a, center), inside(b, center)], 1)
             if key in edges[0] and key in edges[1]:
                 continue
-            shell.flat([x, y, y + offset, x + offset], 1)
-            shell.flat(
-                [
-                    x + offset,
-                    y + offset,
-                    y.lerp(center, 0.048) + offset,
-                    x.lerp(center, 0.048) + offset,
-                ],
-                1,
-            )
+            # Recess the painted jamb away from the moving door, then turn the seal inward.
+            x, y = a.lerp(center, -0.004), b.lerp(center, -0.004)
+            offset = Vector((side * 0.107, 0, 0))
+            u, v = [p.lerp(center, -0.026) - offset for p in (x, y)]
+            bevel = Vector((side * 0.021, 0, 0))
+            r, s = [p.lerp(center, -0.018) - bevel for p in (x, y)]
+            painted(shell, [x, y, s, r])
+            painted(shell, [r, s, v, u])
+            seal = Vector((side * 0.012, 0, 0))
+            inner = [p + (center - p).normalized() * 0.013 - seal for p in (v, u)]
+            shell.flat([u, v, *inner], 1)
+
+    for y, length in [(-0.72, 0.73), (0.34, 0.35)]:
+        start = len(shell.faces)
+        # The cabin carpet rises to 0.30 m, leaving only the bevel and insert exposed.
+        def plate(width, z):
+            return [
+                Vector((side * 0.782 + dx, end, z))
+                for dx, end in [(-width, y), (width, y), (width, y + length), (-width, y + length)]
+            ]
+
+        base, rim, top = plate(0.031, 0.254), plate(0.031, 0.30), plate(0.023, 0.306)
+        for lower, upper in [(base, rim), (rim, top)]:
+            for i in range(4):
+                shell.flat([lower[i - 1], lower[i], upper[i], upper[i - 1]], 1)
+        shell_accents.update(dict.fromkeys(range(start + 4, len(shell.faces)), METAL))
+        shell_accents[len(shell.faces)] = (0.21, 0.225, 0.25)
+        shell.flat(top, 1)
 
 
 def export():
@@ -257,7 +332,7 @@ def export():
             obj = bpy.data.objects.new(name, lined_mesh(door, name, pivot, accents))
             obj.location = pivot
             bpy.context.collection.objects.link(obj)
-    body.data = lined_mesh(shell, "shell", Vector())
+    body.data = lined_mesh(shell, "shell", Vector(), shell_accents)
     bpy.ops.export_scene.gltf(
         filepath=str((models / "lab/sedan-four.glb").resolve()),
         export_format="GLB",
