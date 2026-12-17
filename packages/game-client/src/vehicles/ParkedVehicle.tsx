@@ -8,11 +8,12 @@ import { VehicleMesh } from "../vehicles";
 interface ParkedVehicleProps {
   bridge?: GameBridge;
   code: VehicleCode;
+  customization?: import("@avoria/game-config").VehiclePaint;
   plate?: string;
   pose: { x: number; z: number; yaw: number };
 }
 
-export function ParkedVehicle({ bridge, code, pose, plate }: ParkedVehicleProps) {
+export function ParkedVehicle({ bridge, code, pose, customization, plate }: ParkedVehicleProps) {
   const player = usePlayerPos();
   useContextInteraction(bridge, () => {
     const distance = Math.hypot(player.x - pose.x, player.z - pose.z);
@@ -32,7 +33,7 @@ export function ParkedVehicle({ bridge, code, pose, plate }: ParkedVehicleProps)
       position={[pose.x, citySurfaceHeight(pose.x, pose.z) + 0.008, pose.z]}
       rotation-y={pose.yaw}
     >
-      <VehicleMesh plate={plate} kind={code} />
+      <VehicleMesh customization={customization} plate={plate} kind={code} />
     </group>
   );
 }

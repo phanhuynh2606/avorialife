@@ -7,6 +7,7 @@ export interface VehicleStore {
   load(playerId: string): Promise<{
     kind: VehicleCode;
     fuelM: number;
+    customization?: import("@avoria/game-config").VehiclePaint;
     plate?: string;
     chargeUntil?: Date | null;
   } | null>;
@@ -65,7 +66,8 @@ export function createVehicleRuntime(
           data.riding = false;
           data.vehicleYaw = undefined;
         }
-        const plateChanged = data.vehiclePlate !== vehicle?.plate;
+        const plateChanged = data.vehiclePlate !== vehicle?.plate || JSON.stringify(data.vehiclePaint) !== JSON.stringify(vehicle?.customization);
+        data.vehiclePaint = vehicle?.customization;
         data.vehiclePlate = vehicle?.plate;
         data.vehicle = vehicle?.kind ?? null;
         data.fuelM = Math.max(0, (vehicle?.fuelM ?? 0) - data.fuelUsed);

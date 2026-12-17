@@ -30,7 +30,7 @@ describe("chọn nhân vật", () => {
     const player = {
       id: "p", level: 10, currentXp: 0n, energy: 100, maxEnergy: 100,
       energyUpdatedAt: new Date(), activeTitle: "ky_thu_pho", pets: [],
-      vehicles: [{ kind: "ebike", fuelM: 200, platePrefix: "29-MĐ1", plateNumber: "00345", registeredAt: new Date(0) }],
+      vehicles: [{ kind: "ebike", fuelM: 200, customization: {paint: 2, rim: 1, finish: 0, stripe: 0}, platePrefix: "29-MĐ1", plateNumber: "00345", registeredAt: new Date(0) }],
       character: { preset: "male_01", colors: { male_01: red, [outfit]: red, missing: red } },
     };
     const prisma = {
@@ -45,7 +45,7 @@ describe("chọn nhân vật", () => {
     await expect(svc.getMyProfile("p")).resolves.toMatchObject({
       player: {
         activeTitleName: "Kỳ Thủ Phố",
-        vehicles: [{ kind: "ebike", fuelM: 200, plate: "29-MĐ1 003.45", registeredAt: new Date(0).toISOString() }],
+        vehicles: [{ kind: "ebike", fuelM: 200, customization: {paint: 2, rim: 1}, paintPrice: {GOLD: 250, GEMS: 1}, plate: "29-MĐ1 003.45", registeredAt: new Date(0).toISOString() }],
       },
       character: { colors: red, savedColors: { male_01: red, [outfit]: red } },
     });

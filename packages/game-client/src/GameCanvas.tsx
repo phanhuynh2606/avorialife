@@ -212,6 +212,7 @@ export const GameCanvas = memo(function GameCanvas({
   interiorRoom: nextInteriorRoom = 1,
   citySpawn,
   vehicle,
+  vehiclePaint,
   vehiclePlate,
   hasCar = false,
   fuelM,
@@ -259,6 +260,7 @@ export const GameCanvas = memo(function GameCanvas({
   /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
   citySpawn?: { x: number; y: number; riding?: boolean; vehicleYaw?: number };
   /** Xe đang chọn (null = chưa có xe) và số mét còn chạy được. */
+  vehiclePaint?: import("@avoria/game-config").VehiclePaint;
   vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   /** Người chơi đã sở hữu ít nhất 1 ô tô → lán xe ở vườn tự mở rộng. */
@@ -578,7 +580,7 @@ export const GameCanvas = memo(function GameCanvas({
             spawn={spawn}
             spawnYaw={drivingGround ? citySpawn?.vehicleYaw : hangHanh ? 0 : Math.PI}
             autoRide={examVehicle && citySpawn?.riding}
-            vehiclePlate={examVehicle ? vehiclePlate : undefined}
+            vehiclePaint={examVehicle ? vehiclePaint : undefined} vehiclePlate={examVehicle ? vehiclePlate : undefined}
             vehicle={examVehicle ? vehicle : undefined}
             fuelM={examVehicle ? fuelM : undefined}
             character={character}
@@ -611,7 +613,7 @@ export const GameCanvas = memo(function GameCanvas({
             walkingPet={walkingPet}
             petReaction={walkingPet?.id && petReaction?.petId === walkingPet.id ? petReaction : undefined}
             freeCam={topDown}
-            vehiclePlate={vehiclePlate}
+            vehiclePaint={vehiclePaint} vehiclePlate={vehiclePlate}
             vehicle={vehicle}
             fuelM={fuelM}
             night={night}
@@ -676,7 +678,7 @@ export const GameCanvas = memo(function GameCanvas({
             <group>
               <Well bridge={bridge} position={FARM.well} />
               <Bathhouse bridge={bridge} position={FARM.bath} />
-              <GarageShed vehiclePlate={vehiclePlate} bridge={bridge} vehicle={vehicle} hasCar={hasCar} night={night} castShadow={Q.shadow > 0} />
+              <GarageShed vehiclePaint={vehiclePaint} vehiclePlate={vehiclePlate} bridge={bridge} vehicle={vehicle} hasCar={hasCar} night={night} castShadow={Q.shadow > 0} />
               <Highlight bridge={bridge} />
               <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
               <MPlayer

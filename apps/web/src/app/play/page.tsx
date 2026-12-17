@@ -584,7 +584,7 @@ export default function PlayPage() {
     state: vehicleState,
     inCity: place === "city",
     selectionBlock: vehicleSelectionBlock,
-    onChanged: setVehicleState,
+    onChanged: (next: typeof vehicleState) => { setVehicleState(next); void load().catch(() => undefined); },
     onDriveToCity: () => {
       if (!profile) return setToast("Đăng nhập để ra phố gặp mọi người");
       setAutoRideCity(true);
@@ -797,6 +797,7 @@ export default function PlayPage() {
           interiorRoom={interiorRoom}
           citySpawn={citySpawn}
           // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
+          vehiclePaint={activeVehicle?.customization}
           vehiclePlate={activeVehicle?.plate}
           vehicle={activeCharging > 0 ? null : vehicleState.active}
           hasCar={vehicleState.vehicles.some((v) => VEHICLES[v.kind]?.kind === "car")}

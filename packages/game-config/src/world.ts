@@ -23,6 +23,8 @@ export type VehicleKind = (typeof VEHICLE_KINDS)[number];
 export type VehicleCode = string;
 
 export interface VehicleDef {
+  readonly paintPercent?: number;
+  readonly paintFloor?: number;
   readonly kind: VehicleKind;
   readonly name: string;
   /** Hạng hiển thị ở cửa hàng. */

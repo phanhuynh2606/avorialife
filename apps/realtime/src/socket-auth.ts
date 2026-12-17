@@ -34,6 +34,7 @@ export interface SocketData {
   /** Đang trong phòng nào; door = chỗ cửa ngoài phố (presence/checkpoint dùng chỗ này). */
   interior?: InteriorSocketData["interior"];
   cell?: string;
+  vehiclePaint?: import("@avoria/game-config").VehiclePaint;
   vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   fuelM: number;

@@ -16,10 +16,12 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 
 function GarageCard({
   vehicle,
+  onChanged,
   active,
   busy,
   onSelect,
 }: {
+  onChanged: (next: VehicleState) => void;
   vehicle: PlayerVehicleView;
   active: boolean;
   busy: boolean;
@@ -37,7 +39,7 @@ function GarageCard({
       <div className="vh-pic">
         <img src={`/images/vehicles/${kind}.webp`} alt={def.name} loading="lazy" />
         <span className="vh-own">{active ? "★ Đang đậu ở lán" : "✓ Trong kho"}</span>
-        <VehiclePreview kind={kind} name={def.name} />
+        <VehiclePreview kind={kind} name={def.name} owned={vehicle} onChanged={onChanged} />
       </div>
       <b className="vh-name">{def.name}</b>
       <div className="vh-stats">
@@ -137,7 +139,7 @@ export function GaragePanel({
               {state.vehicles.map((v) => (
                 <GarageCard
                   key={v.kind}
-                  vehicle={v}
+                  vehicle={v} onChanged={onChanged}
                   active={state.active === v.kind}
                   busy={busy || !!selectionBlock}
                   onSelect={() => void select(v.kind)}

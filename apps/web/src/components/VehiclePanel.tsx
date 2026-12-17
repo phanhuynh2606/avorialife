@@ -128,7 +128,7 @@ export function VehicleShop({
           <img src={`/images/vehicles/${kind}.webp`} alt={v.name} loading="lazy" />
           {locked && <span className="vh-lock"><VehIcon.lock /> Cần cấp {v.unlockLevel}</span>}
           {owned && <span className="vh-own">{active ? "★ Đang đi" : "✓ Đã có"}</span>}
-          <VehiclePreview kind={kind} name={v.name} />
+          <VehiclePreview kind={kind} name={v.name} owned={owned} onChanged={onChanged} />
         </div>
         <b className="vh-name">{v.name}</b>
         <div className="vh-stats">

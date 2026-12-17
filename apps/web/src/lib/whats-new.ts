@@ -4,8 +4,10 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Thử màu sơn và mâm miễn phí trong khung 360° ở Lán Xe hoặc cửa hàng, rồi chọn Áp dụng để lưu cho từng xe.",
       "Sơn nắp ca-pô và viền cửa nhìn từ ghế lái đã khớp với thân xe Muscle và Ô tô điện cao cấp.",
       "Xe cổ 1936 có khoang mui trần, taplô gỗ, đồng hồ kim và vô-lăng ba nan vành mảnh.",
+      "Khung 360° có nút xem nhanh đầu xe, đuôi xe, góc ba phần tư và cận cảnh vô-lăng ô tô.",
     ],
   },
   {

@@ -11,12 +11,13 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import {
-  VEHICLES,
+  VEHICLES, PAINT_COLORS, type VehiclePaint,
   type VehicleCode,
   type VehicleKind,
 } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
+import { paintMaterial, retainPaint } from "./vehicles/paint";
 import { DriverCabin, type CabinStyle } from "./vehicles/DriverCabin";
 import type { DriverWheel } from "./vehicles/DriverArms";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
@@ -502,7 +503,7 @@ function displayShadow(wheels: THREE.Object3D[]) {
 
 function GlbVehicle({
   kind,
-  plate,
+  plate, customization,
   speedRef,
   steerRef,
   doorRef,
@@ -516,6 +517,7 @@ function GlbVehicle({
 }: {
   kind: VehicleCode;
   plate?: string;
+  customization?: VehiclePaint;
   speedRef: React.MutableRefObject<number>;
   steerRef?: React.MutableRefObject<number>;
   doorRef?: React.MutableRefObject<number>;
@@ -542,17 +544,22 @@ function GlbVehicle({
     pedals,
     door,
     passengerDoor,
-    finishes,
+    finishes, painted,
     shadow,
     roofY,
   } = useMemo(() => {
     const root = scene.clone(true);
     const wheels: THREE.Object3D[] = [];
     const frontSteeringPivots: THREE.Object3D[] = [];
+    const painted = new Set<THREE.Material>();
     const finishes = new Map<THREE.Material, THREE.Material>();
-    const finish = (material: THREE.Material) => {
+    const finish = (material: THREE.Material, wheel:boolean, style: VehiclePaint | undefined) => {
       const stock = material as THREE.MeshStandardMaterial;
       if (!stock.isMeshStandardMaterial) return material;
+      if (style) {
+        const paintedMaterial = paintMaterial(stock, style, wheel, painted);
+        if (paintedMaterial !== stock) return paintedMaterial;
+      }
       const graphite = kind === "fullsize_suv" && stock.name === "Body_7";
       if (!showroom && !graphite) return stock;
       const existing = finishes.get(material);
@@ -595,10 +602,14 @@ function GlbVehicle({
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
-      if (showroom || kind === "fullsize_suv") {
+      if (customization || showroom || kind === "fullsize_suv") {
+        const wheel = wheels.some(w => w===mesh || w===mesh.parent || w===mesh.parent?.parent);
+        const doorPanel = mesh.name.startsWith("door_") || mesh.parent?.name.startsWith("door_");
+        const style = doorPanel && customization?.stripe ? {...customization, stripe:0} : customization;
+        const tune = (m:THREE.Material)=>finish(m,wheel,style);
         mesh.material = Array.isArray(mesh.material)
-          ? mesh.material.map(finish)
-          : finish(mesh.material);
+          ? mesh.material.map(tune)
+          : tune(mesh.material);
       }
     });
     hood?.removeFromParent();
@@ -621,11 +632,12 @@ function GlbVehicle({
       pedals,
       door,
       passengerDoor,
-      finishes,
+      finishes, painted,
       shadow: showroom ? displayShadow(wheels) : null,
       roofY: bounds.max.y - bounds.min.y,
     };
-  }, [scene, scenes, showroom, kind]);
+  }, [scene, scenes, showroom, kind, customization]);
+  useLayoutEffect(()=>retainPaint(painted),[painted]);
   useDispose(finishes, (mats) =>
     mats.forEach((material) => material.dispose()),
   );
@@ -674,7 +686,7 @@ function GlbVehicle({
             position={def.speedometer}
             wheel={def.driverWheel}
             kind={kind}
-            paint={def.cabinPaint}
+            paint={customization?.paint ? PAINT_COLORS[customization.paint] : def.cabinPaint}
             cabin={def.cabin}
             body={root}
             hood={hood}
@@ -728,7 +740,7 @@ function GlbVehicle({
 
 export const VehicleMesh = memo(function VehicleMesh({
   kind,
-  plate,
+  plate, customization,
   speed = 0,
   speedRef: liveSpeed,
   steerRef,
@@ -750,6 +762,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   /** Mã mẫu xe (VEHICLES). */
   kind: VehicleCode;
   plate?: string;
+  customization?: VehiclePaint;
   speed?: number;
   /** -1..1 (dương = rẽ trái), tay lái/bánh trước xoay theo */
   steerRef?: React.MutableRefObject<number>;
@@ -770,7 +783,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   const model = (
     <Suspense fallback={null}>
       <GlbVehicle
-        plate={plate}
+        customization={customization} plate={plate}
         kind={kind}
         speedRef={speedRef}
         steerRef={steerRef}

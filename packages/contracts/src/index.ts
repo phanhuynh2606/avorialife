@@ -96,6 +96,7 @@ export const ApiRoutes = {
     MOLE_FINISH: "mole/finish",
     VEHICLES: "vehicles",
     VEHICLE_PLATE: "vehicles/plate",
+    VEHICLE_PAINT: "vehicles/paint",
     VEHICLE_BUY: "vehicles/buy",
     VEHICLE_ACTIVE: "vehicles/active",
     VEHICLE_REFUEL: "vehicles/refuel",
@@ -617,6 +618,7 @@ export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   riding?: boolean;
   vehicleYaw?: number;
   vehiclePlate?: string;
+  vehiclePaint?: VehiclePaintRequest["customization"];
   vehicle?: PlayerVehicleView["kind"] | null;
   /** Ngoại hình để người khác vẽ đúng nhân vật; chỉ gửi ở snapshot/spawn (player:moved bỏ qua cho nhẹ gói). */
   look?: RealtimeLook;
@@ -783,7 +785,13 @@ export const VehicleRefuelRequestSchema = z.object({
   stationCode: z.string().min(1).max(40),
 });
 export type VehicleRefuelRequest = z.infer<typeof VehicleRefuelRequestSchema>;
+export const VehiclePaintRequestSchema = VehicleBuyRequestSchema.extend({
+ customization: z.object({paint:z.number().int(), finish:z.number().int(), stripe:z.number().int(), rim:z.number().int()}).strict(),
+}).strict();
+export type VehiclePaintRequest = z.infer<typeof VehiclePaintRequestSchema>;
 export interface PlayerVehicleView {
+  customization?: VehiclePaintRequest["customization"];
+  paintPrice?: { GOLD: number; GEMS: number | null };
   plate?: string;
   registeredAt?: string;
   kind: string;

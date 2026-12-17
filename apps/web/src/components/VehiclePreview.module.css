@@ -42,7 +42,7 @@
 }
 .preview {
   position: relative;
-  --height: min(360px, 48dvh, 68vw);
+  --height: min(330px, 39dvh, 68vw);
 }
 .preview img,
 .stage {
@@ -68,4 +68,22 @@
 }
 .actions {
   margin-top: 10px;
+}
+
+.paint {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  text-align: left;
+  font-size: 14px;
+}
+.paint select {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  background: #fff4dc;
+  color: #302415;
+  font: inherit;
 }

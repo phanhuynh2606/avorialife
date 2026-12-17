@@ -2,6 +2,7 @@ import { SHOWROOM_ENVIRONMENT } from "@avoria/game-client/environment";
 import {
   VehicleMesh,
   vehicleDriverDoor,
+  vehicleDriverWheel,
   vehicleWindshield,
 } from "@avoria/game-client/vehicles";
 import type { VehicleCode } from "@avoria/game-config";
@@ -14,6 +15,7 @@ import {
 import { Canvas } from "@react-three/fiber";
 import {
   Suspense,
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -22,7 +24,15 @@ import {
 import { WebGPURenderer } from "three/webgpu";
 import styles from "./VehiclePreview.module.css";
 
+const EXTERIOR = [
+  { label: "Ba phần tư", x: 0.8, y: 0.35, z: 0.6 },
+  { label: "Đầu xe", x: 0, y: 0.19, z: 0.96 },
+  { label: "Đuôi xe", x: 0, y: 0.19, z: -0.96 },
+] as const;
+type Shot = (typeof EXTERIOR)[number] | "driver" | "wheel";
+
 interface VehicleSceneProps {
+  customization: import("@avoria/game-config").VehiclePaint;
   kind: VehicleCode;
 }
 
@@ -32,7 +42,7 @@ interface ModelProps extends VehicleSceneProps {
   onReady: (ready: boolean) => void;
 }
 
-function Model({ kind, open, seated, onReady }: ModelProps) {
+function Model({ customization, kind, open, seated, onReady }: ModelProps) {
   const environment = useEnvironment({ files: SHOWROOM_ENVIRONMENT });
   const door = useRef(0);
   const view = useRef(false);
@@ -44,6 +54,7 @@ function Model({ kind, open, seated, onReady }: ModelProps) {
     <>
       <Environment map={environment} environmentIntensity={0.68} />
       <VehicleMesh
+        customization={customization}
         showroom
         kind={kind}
         doorRef={door}
@@ -54,14 +65,32 @@ function Model({ kind, open, seated, onReady }: ModelProps) {
   );
 }
 
-export default function VehicleScene({ kind }: VehicleSceneProps) {
+export default function VehicleScene({
+  kind,
+  customization,
+}: VehicleSceneProps) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
-  const [seated, setSeated] = useState(false);
+  const [shot, setShot] = useState<Shot>(EXTERIOR[0]);
+  const seated = typeof shot === "string";
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const eye = vehicleWindshield(kind);
+  const wheel = shot === "wheel" && vehicleDriverWheel(kind);
   const distance = eye ? 6.4 : 3.3;
+  const positionCamera = useCallback(
+    (orbit: ComponentRef<typeof OrbitControls> | null) => {
+      controls.current = orbit;
+      if (!orbit || typeof shot === "string") return;
+      orbit.object.position.set(
+        distance * shot.x,
+        0.65 + distance * shot.y,
+        distance * shot.z,
+      );
+      orbit.update();
+    },
+    [shot, distance],
+  );
   if (failed) return <p role="status">Không thể hiển thị xe 3D.</p>;
   return (
     <>
@@ -97,7 +126,7 @@ export default function VehicleScene({ kind }: VehicleSceneProps) {
         <Canvas
           dpr={[1, 1.5]}
           camera={{
-            position: [distance * 0.8, distance * 0.35 + 0.65, distance * 0.6],
+            position: [0, 1, distance],
             fov: 38,
             near: 0.038,
           }}
@@ -117,23 +146,33 @@ export default function VehicleScene({ kind }: VehicleSceneProps) {
           <hemisphereLight args={["#ffffff", "#e8c497", 1.4]} />
           <directionalLight position={[3, 5, 4]} intensity={2.5} />
           <Suspense fallback={null}>
-            <Model kind={kind} open={open} seated={seated} onReady={setReady} />
+            <Model
+              customization={customization}
+              kind={kind}
+              open={open}
+              seated={seated}
+              onReady={setReady}
+            />
           </Suspense>
           {seated && eye ? (
             <PerspectiveCamera
               makeDefault
               position={eye}
-              rotation={[-0.225, Math.PI, 0, "YXZ"]}
-              fov={76}
+              onUpdate={(camera) => {
+                if (wheel) camera.lookAt(...wheel.center);
+                else camera.rotation.set(-0.225, Math.PI, 0, "YXZ");
+              }}
+              fov={wheel ? 51 : 76}
               near={0.038}
             />
           ) : (
             <OrbitControls
-              ref={controls}
+              ref={positionCamera}
               target={[0, 0.65, 0]}
               enablePan={false}
               minDistance={distance * 0.45}
               maxDistance={distance * 1.6}
+              minPolarAngle={0.15}
               maxPolarAngle={Math.PI / 2}
             />
           )}
@@ -144,6 +183,18 @@ export default function VehicleScene({ kind }: VehicleSceneProps) {
       ) : (
         <>
           {!seated && <p>Kéo để xoay · Cuộn hoặc chụm để thu phóng</p>}
+          <div className={styles.actions}>
+            {EXTERIOR.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className="gpn-btn alt sm"
+                onClick={() => setShot({ ...preset })}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
           {eye && (
             <div className={styles.actions}>
               {!seated && vehicleDriverDoor(kind) && (
@@ -158,10 +209,21 @@ export default function VehicleScene({ kind }: VehicleSceneProps) {
               <button
                 type="button"
                 className="gpn-btn sm"
-                onClick={() => setSeated(!seated)}
+                aria-pressed={shot === "driver"}
+                onClick={() => setShot("driver")}
               >
-                {seated ? "Xem bên ngoài" : "Xem ghế lái"}
+                Xem ghế lái
               </button>
+              {vehicleDriverWheel(kind) && (
+                <button
+                  type="button"
+                  className="gpn-btn alt sm"
+                  aria-pressed={shot === "wheel"}
+                  onClick={() => setShot("wheel")}
+                >
+                  Vô-lăng
+                </button>
+              )}
             </div>
           )}
         </>

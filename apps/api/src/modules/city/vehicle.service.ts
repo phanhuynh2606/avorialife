@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  FACTORY_PAINT, paintPrice, readVehiclePaint,
   FUEL_CONFIG,
   formatPlate,
   plateSeries,
@@ -24,7 +25,7 @@ import {
   shipperClassForVehicle,
   type VehicleCode,
 } from "@avoria/game-config";
-import { DRIVING_EXAM_PHASE, SHIPPER_RUNNING, type PlayerVehicleView } from "@avoria/contracts";
+import { DRIVING_EXAM_PHASE, SHIPPER_RUNNING, type PlayerVehicleView, type VehiclePaintRequest } from "@avoria/contracts";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { withIdempotency } from "../../common/idempotency";
@@ -48,6 +49,7 @@ export class VehicleService {
   }
 
   public async list(playerId: string, db: Tx | PrismaClient = this.prisma) {
+    const fleet = await this.table();
     const p = await db.player.findUniqueOrThrow({
       where: { id: playerId },
       select: { activeVehicle: true, vehicles: true },
@@ -57,6 +59,8 @@ export class VehicleService {
       vehicles: p.vehicles.map(
         (v): PlayerVehicleView => ({
           kind: v.kind,
+          customization: readVehiclePaint(v.customization),
+          paintPrice: fleet[v.kind] ? paintPrice(fleet[v.kind]!) : undefined,
           plate: formatPlate(v.platePrefix, v.plateNumber),
           registeredAt: v.registeredAt?.toISOString(),
           fuelM: v.fuelM,
@@ -126,6 +130,40 @@ export class VehicleService {
           return { ...(await this.list(playerId, tx)), remainingGold, remainingGems };
         }),
     );
+    await this.notify(playerId);
+    return result;
+  }
+
+  public async paint(playerId: string, body: VehiclePaintRequest, key: string) {
+    const { kind, currency } = body;
+    const result = await withIdempotency(this.redis, "vehicle-paint", playerId, key, async (ledgerKey) => {
+      const def = (await this.table())[kind];
+      const next = readVehiclePaint(body.customization);
+      if (!def || !next || (def.kind !== "car" && (next.finish || next.stripe)))
+        throw new BadRequestException("Kiểu sơn không hợp lệ");
+      const price = paintPrice(def)[currency];
+      if (!price) throw new BadRequestException("Xe này chỉ nhận Xu");
+      return this.prisma.$transaction(async (tx) => {
+        await lockPlayerRow(tx, playerId);
+        const where = { playerId_kind: { playerId, kind } };
+        const owned = await tx.playerVehicle.findUnique({ where });
+        if (!owned) throw new NotFoundException("Bạn chưa sở hữu xe này");
+        // Farm riêng chỉ lưu checkpoint ra/vào phố, không lưu tọa độ trong vườn.
+        const checkpoint = await tx.characterLocationCheckpoint.findUnique({ where: { playerId } });
+        const raw = await this.redis.get(`presence:${playerId}`);
+        const inGarden = checkpoint?.inCity === false && (!raw || JSON.parse(raw)?.zoneId === null);
+        if (!inGarden)
+          await assertNearPoi(this.redis, playerId, def.soldAt);
+        if (await tx.shipperOrder.findFirst({ where: { playerId, status: { in: [...SHIPPER_RUNNING] } } }))
+          throw new ConflictException("Hãy hoàn thành chuyến Crab trước khi sơn xe");
+        if (JSON.stringify(readVehiclePaint(owned.customization) ?? FACTORY_PAINT) === JSON.stringify(next))
+          throw new ConflictException("Bạn chưa thay đổi sơn hoặc mâm");
+        await applyLedger(tx, playerId, [{ currency, delta: -BigInt(price) }],
+          "SHOP_BUY", { type: "vehicle-paint", id: kind }, ledgerKey);
+        await tx.playerVehicle.update({ where, data: { customization: next } });
+        return this.list(playerId, tx);
+      });
+    });
     await this.notify(playerId);
     return result;
   }

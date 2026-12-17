@@ -647,6 +647,8 @@ const OrdersSchema = OrderRewardSchema.extend({
 const VehicleSchema = z
   .object({
     kind: z.enum(VEHICLE_KINDS),
+    paintPercent: pos.max(100).optional(),
+    paintFloor: pos.optional(),
     name: z.string().min(1).max(40),
     tier: z.enum(["basic", "mid", "luxury", "premium", "legend"]),
     unlockLevel: pos,

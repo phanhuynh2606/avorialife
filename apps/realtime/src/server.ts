@@ -321,6 +321,7 @@ export function createRealtimeServer(
       ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
     ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
     vehicle: d.riding ? (d.vehicle ?? null) : null,
+    vehiclePaint: d.riding ? d.vehiclePaint : undefined,
     vehiclePlate: d.riding ? d.vehiclePlate : undefined,
     ...(metadata ? { guildTag: d.guildTag, guildBadge: d.guildBadge } : {}),
     ...(metadata && d.look ? { look: d.look } : {}),

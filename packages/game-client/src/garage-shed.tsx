@@ -194,6 +194,7 @@ function buildShed(wide: boolean) {
 export const GarageShed = memo(function GarageShed({
   bridge,
   vehicle,
+  vehiclePaint,
   vehiclePlate,
   hasCar = false,
   night = 0,
@@ -201,6 +202,7 @@ export const GarageShed = memo(function GarageShed({
 }: {
   bridge: GameBridge;
   /** Xe đang chọn để đậu dưới lán (null = lán trống). */
+  vehiclePaint?: import("@avoria/game-config").VehiclePaint;
   vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   /** Sở hữu ít nhất 1 ô tô → tự mở rộng kích thước lán. */
@@ -256,7 +258,7 @@ export const GarageShed = memo(function GarageShed({
       {/* Xe đang chọn đậu song song cửa hông, đầu hướng ra ngõ (+Z thế giới) */}
       {vehicle && (
         <group ref={parked} position={[0, 0.065, 0.05]} rotation-y={-Math.PI / 2}>
-          <VehicleMesh plate={vehiclePlate} kind={vehicle} />
+          <VehicleMesh customization={vehiclePaint} plate={vehiclePlate} kind={vehicle} />
         </group>
       )}
     </group>

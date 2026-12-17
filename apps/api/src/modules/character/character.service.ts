@@ -12,7 +12,7 @@ import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import {
-  formatPlate,
+  formatPlate, paintPrice, readVehiclePaint,
   DEFAULT_GAMEPLAY_CONFIG,
   basePresetOf,
   getGameDayStart,
@@ -65,7 +65,7 @@ export class CharacterService {
         wallet: true,
         home: true,
         pets: { where: { role: PET_ROLE.GUARD }, select: { id: true } },
-        vehicles: { select: { kind: true, fuelM: true, platePrefix: true, plateNumber: true, registeredAt: true } },
+        vehicles: { select: { kind: true, fuelM: true, customization: true, platePrefix: true, plateNumber: true, registeredAt: true } },
         locationCheckpoint: { select: { inCity: true } },
       },
     });
@@ -79,6 +79,7 @@ export class CharacterService {
     player.energy = (await getEffectiveEnergy(this.prisma, player, energyCfg)).newEnergy;
     const { needs } = energyCfg;
 
+    const fleet = (await this.config.get("vehicles")).data;
     const chars = (await this.config.get("characters")).data;
     const activeTitleName = player.activeTitle
       ? ((await this.config.get("retention")).data.titles.find((title) => title.code === player.activeTitle)?.name
@@ -121,7 +122,9 @@ export class CharacterService {
             ? player.restMinutesToday
             : 0,
         activeVehicle: player.activeVehicle,
-        vehicles: player.vehicles.map(({ kind, fuelM, platePrefix, plateNumber, registeredAt }) => ({
+        vehicles: player.vehicles.map(({ kind, fuelM, platePrefix, plateNumber, registeredAt, customization }) => ({
+          customization: readVehiclePaint(customization),
+          paintPrice: fleet[kind] ? paintPrice(fleet[kind]!) : undefined,
           kind, fuelM, plate: formatPlate(platePrefix, plateNumber), registeredAt: registeredAt?.toISOString(),
         })),
         hasDog: player.pets.length > 0,

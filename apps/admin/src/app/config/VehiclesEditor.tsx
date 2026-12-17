@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  DEFAULT_PAINT_FLOOR,
+  DEFAULT_PAINT_PERCENT,
+} from "@avoria/game-config";
 import { FIELD_SECTIONS } from "../../constants/config-meta";
 import { useAdminStore } from "../../lib/admin-store";
 import {
@@ -22,6 +26,8 @@ type Vehicle = {
   name: string;
   tier: "basic" | "mid" | "luxury" | "premium" | "legend";
   unlockLevel: number;
+  paintPercent?: number;
+  paintFloor?: number;
   priceXu: number;
   priceGems: number | null;
   speed: number;
@@ -115,6 +121,31 @@ export function VehiclesEditor() {
                     Chi tiết xe
                   </summary>
                   <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3 rounded-lg bg-muted/30 p-3">
+                    <label>
+                      Phí sơn và mâm (%)
+                      <Input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={v.paintPercent ?? DEFAULT_PAINT_PERCENT}
+                        onChange={(e) =>
+                          set(code, { paintPercent: int(e.target.value) })
+                        }
+                      />
+                    </label>
+                    {!v.priceXu && (
+                      <label>
+                        Phí xe miễn phí (Xu)
+                        <Input
+                          type="number"
+                          min={1}
+                          value={v.paintFloor ?? DEFAULT_PAINT_FLOOR}
+                          onChange={(e) =>
+                            set(code, { paintFloor: int(e.target.value) })
+                          }
+                        />
+                      </label>
+                    )}
                     <label className="min-w-0 space-y-1">
                       <span className="block text-muted-foreground">Hạng</span>
                       <select

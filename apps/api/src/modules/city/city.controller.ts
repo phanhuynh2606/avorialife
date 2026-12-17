@@ -17,7 +17,9 @@ import {
   VehicleActiveRequestSchema,
   VehiclePlateRequest,
   VehiclePlateRequestSchema,
+  VehiclePaintRequest,
   VehicleBuyRequest,
+  VehiclePaintRequestSchema,
   VehicleBuyRequestSchema,
   VehicleRefuelRequest,
   VehicleRefuelRequestSchema,
@@ -129,6 +131,15 @@ export class CityController {
   @Get(ApiRoutes.CITY.VEHICLES)
   public async listVehicles(@CurrentUser() user: JwtPayload) {
     return this.vehicles.list(user.playerId);
+  }
+
+  @Post(ApiRoutes.CITY.VEHICLE_PAINT)
+  public paintVehicle(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(VehiclePaintRequestSchema)) body: VehiclePaintRequest,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.vehicles.paint(user.playerId, body, requireIdempotencyKey(key));
   }
 
   @Post(ApiRoutes.CITY.VEHICLE_BUY)

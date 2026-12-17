@@ -1247,6 +1247,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
   it("đứng yên vẫn được gia hạn presence; có xe đạp đi được tốc độ bicycleSpeed", async () => {
     const s2 = (await import("node:http")).createServer();
     const store2 = new Map<string, string>();
+    let observerBike = false;
     let boughtBike = false;
     let fuelM = 4;
     let holdBurn = () => {};
@@ -1270,7 +1271,11 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       },
       vehicles: {
         load: async (id) =>
-          id === "biker" && boughtBike ? { kind: "motorbike", fuelM, plate: "29-H1 003.45" } : null,
+          id === "obs" && observerBike
+            ? { kind: "bicycle", fuelM: 0, customization: { paint: 5, finish: 0, stripe: 0, rim: 1 } }
+            : id === "biker" && boughtBike
+              ? { kind: "motorbike", fuelM, customization: { paint: 1, finish: 0, stripe: 0, rim: 2 }, plate: "29-H1 003.45" }
+              : null,
         burn: async (_id, _kind, m) => {
           startedBurn();
           await burnGate;
@@ -1320,6 +1325,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     move(c, SPAWN_POINT.x + 3.5, SPAWN_POINT.y, true, 1.4);
     const bikerMove = await movedByBiker;
     expect(bikerMove.riding).toBe(true);
+    expect(bikerMove).toHaveProperty("vehiclePaint", { paint: 1, finish: 0, stripe: 0, rim: 2 });
     expect(bikerMove).toHaveProperty("vehiclePlate", "29-H1 003.45");
     expect(bikerMove.vehicleYaw).toBe(1.4);
     expect(bikerMove).not.toHaveProperty("guildTag");
@@ -1335,6 +1341,15 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const walk = await movedByObs;
     expect(walk.riding).toBe(false);
     expect(walk).not.toHaveProperty("vehicleYaw");
+    observerBike = true;
+    await rt2.reloadVehicle("obs");
+    await sleep(250);
+    const otherMove = once<PlayerMovedEvent>(c, RealtimeEvents.PLAYER_MOVED);
+    move(obs, SPAWN_POINT.x + 1, SPAWN_POINT.y, true);
+    expect(await otherMove).toMatchObject({
+      playerId: "obs", vehicle: "bicycle", vehiclePaint: { paint: 5, rim: 1 },
+    });
+
     // Bình còn 4 m: chạy thêm 3.5 m thì cạn → ghi DB đúng 4 m và báo fuelM = 0
     const fuelEvt = once<{ fuelM: number }>(c, RealtimeEvents.VEHICLE_FUEL);
     await sleep(1000);

@@ -689,6 +689,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   vehicles: JSON.parse(JSON.stringify(VEHICLES)) as typeof VEHICLES,
 };
 export * from "./world";
+export * from "./vehicle-paint";
 export * from "./hanoi-npc-dialogue";
 export * from "./interiors";
 export {

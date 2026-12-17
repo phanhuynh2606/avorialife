@@ -362,6 +362,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ## 4. Dùng lại trước khi viết mới
 
+- Sơn xe dùng bảng màu, validation và giá tại `packages/game-config/src/vehicle-paint.ts`. Vật liệu dùng chung cho preview và người chơi ở `packages/game-client/src/vehicles/paint.ts`.
+
 **API (`apps/api/src/common/`)**
 | Helper | Dùng khi |
 |---|---|
