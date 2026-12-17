@@ -18,7 +18,7 @@ interface VehicleUpgradesProps {
   onBuy: (currency: "GOLD" | "GEMS", group: VehicleUpgradeGroup) => void;
 }
 
-const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 function stats(v: ReturnType<typeof upgradedVehicle>) {
   const seconds = v.chargeSeconds;
   return [
