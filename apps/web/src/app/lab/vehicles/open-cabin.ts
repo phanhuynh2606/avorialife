@@ -60,6 +60,7 @@ const profiles = {
     width: 0.84,
     front: 0.935,
     rear: -0.2,
+    rearDoor: [-0.2, -1.095] as const,
     cut: [
       [0.885, 0.4],
       [-0.2, 0.4],
@@ -80,6 +81,7 @@ const profiles = {
     width: 0.79,
     front: 0.905,
     rear: -0.075,
+    rearDoor: [-0.13, -0.985] as const,
     // Same contour as split-car-driver-doors.py after tracing the painted shut lines.
     cut: [
       [0.88, 0.543],
@@ -104,11 +106,10 @@ const charcoal = 0x27262a,
 // One lit vertex-coloured mesh for the open pose. No textures or per-frame updates.
 export function openCabin(scene: T.Group, id: string) {
   if (!Object.hasOwn(profiles, id)) return;
-  // Rear seats and B-pillar are measured on the four-door sedan; SUVs now have rear doors too.
-  const sedan =
-    id === "sedan_ev" && !!scene.getObjectByName("door_rear_driver");
-  const { sill, belt, roof, width, front, rear, cut } =
-    profiles[id as keyof typeof profiles];
+  const profile = profiles[id as keyof typeof profiles];
+  const { sill, belt, roof, width, front, rear, cut } = profile;
+  const fourDoors = !!scene.getObjectByName("door_rear_driver");
+  const sedan = id === "sedan_ev" && fourDoors;
   const positions: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
@@ -176,6 +177,60 @@ export function openCabin(scene: T.Group, id: string) {
     pad(0, 0.27, -1.28, 1.72, 0.65, 0.25, charcoal);
     pad(0, 0.29, -0.92, 1.48, 0.165, 0.55, leather);
     pad(0, 0.415, -1.095, 1.41, 0.51, 0.17, leather, 0.09);
+  } else if (fourDoors && "rearDoor" in profile) {
+    const [hinge, end] = profile.rearDoor;
+    const cushion = seatY + 0.04;
+    const height = (roof - cushion) * 0.62;
+    const bench = width - 0.15;
+    // Narrow the carpet behind the sill to clear the rear wheel wells.
+    const edge = id === "suv" ? 0.77 : 0.745;
+    const floor = [sill - 0.035, sill].map((y): Ring => [
+      [-bench, y, end - 0.15],
+      [bench, y, end - 0.15],
+      [edge, y, end + 0.3],
+      [edge, y, front - 0.05],
+      [-edge, y, front - 0.05],
+      [-edge, y, end + 0.3],
+    ]);
+    strip(floor, carpet, [0.6, 1.1], true);
+    pad(0, sill, end - 0.13, bench * 2, belt - sill, 0.2, charcoal);
+    pad(0, sill, end + 0.23, bench * 2, cushion - sill, 0.54, leather);
+    pad(0, cushion - 0.04, end + 0.045, bench * 2, height, 0.17, leather, 0.09);
+    for (const s of [1, -1]) {
+      const x = s * bench * 0.55;
+      pad(x, cushion + height - 0.05, end - 0.045, 0.26, 0.15, 0.15, leather);
+      pad(x, cushion, end + 0.12, 0.37, height * 0.82, 0.05, 0x986f57, 0.075);
+      pad(
+        s * (bench - 0.045),
+        cushion - 0.06,
+        end + 0.24,
+        0.09,
+        0.09,
+        0.43,
+        leather,
+      );
+      // Follow the sloping wheel arch so the cushion stays inside the cabin.
+      const arch = [bench, bench + 0.035].map((u): Ring => [
+        [s * u, sill, end - 0.16],
+        [s * u, sill, end + 0.38],
+        [s * u, belt - 0.07, end + 0.02],
+        [s * u, belt - 0.07, end - 0.16],
+      ]);
+      strip(arch, pillar, [0.85, 0.35], true);
+      const door = scene.getObjectByName(
+        s === 1 ? "door_rear_driver" : "door_rear_passenger",
+      );
+      if (!door?.rotation.y)
+        pad(
+          s * bench,
+          sill,
+          (hinge + end) / 2,
+          0.055,
+          belt - sill,
+          hinge - end,
+          charcoal,
+        );
+    }
   } else {
     pad(0, sill - 0.085, mid, width * 2, 0.1, span + 0.38, rubber);
     pad(0, sill, rear - 0.18, width * 1.83, belt - sill, 0.34, charcoal);
