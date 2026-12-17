@@ -1,3 +1,4 @@
+import { CAR_BOUNDS, CAR_CAMERA, VEHICLES } from "@avoria/game-config";
 import CameraControls from "camera-controls";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as THREE from "three/webgpu";
@@ -96,6 +97,50 @@ function drivingCamera() {
   };
   return { frame, camera, moveTo };
 }
+
+it("frames tall cars higher and farther, keeping the rear in view at speed", () => {
+  const measure = (carCode: string, carZoom = 1, speed = 0) => {
+    const { frame, moveTo } = drivingCamera();
+    const dolly = vi.fn<CameraControls["dollyTo"]>();
+    frame.controls.dollyTo = dolly;
+    frame.cameraRideSpeed.current = speed;
+    updatePlayerCamera({ ...frame, carCode, carZoom, speed, reset: true });
+    const distance = dolly.mock.lastCall![0];
+    const [, y, z] = moveTo.mock.lastCall!;
+    return {
+      height: y + distance * Math.cos(CAR_CAMERA.polar),
+      behind: distance * Math.sin(CAR_CAMERA.polar) - z,
+    };
+  };
+  const low = measure("supercar");
+  for (const code of ["suv", "jeep", "fullsize_suv"]) {
+    const tall = measure(code);
+    expect(tall.height).toBeGreaterThan(low.height);
+    expect(tall.behind).toBeGreaterThan(low.behind);
+  }
+  for (const [code, vehicle] of Object.entries(VEHICLES)) {
+    if (vehicle.kind !== "car") continue;
+    const near = measure(code, CAR_CAMERA.minZoom, vehicle.speed);
+    const far = measure(code, CAR_CAMERA.maxZoom, vehicle.speed);
+    expect(far.behind).toBeGreaterThan(near.behind);
+    const bottomAngle = Math.atan2(near.height, near.behind - CAR_BOUNDS[code]!.rear);
+    expect(bottomAngle).toBeLessThan(Math.PI / 2 - CAR_CAMERA.polar + THREE.MathUtils.degToRad(20));
+  }
+});
+
+it("ignores car zoom on two wheels and in the driver's seat", () => {
+  const { frame } = drivingCamera();
+  const dolly = vi.fn<CameraControls["dollyTo"]>();
+  frame.controls.dollyTo = dolly;
+  for (const activeVehicle of ["motorbike", "bicycle", "car"] as const) {
+    frame.activeVehicle = activeVehicle;
+    frame.rideView.current = frame.viewBlend.current = activeVehicle === "car" ? 1 : 0;
+    updatePlayerCamera({ ...frame, carZoom: CAR_CAMERA.minZoom });
+    const near = dolly.mock.lastCall;
+    updatePlayerCamera({ ...frame, carZoom: CAR_CAMERA.maxZoom });
+    expect(dolly.mock.lastCall).toEqual(near);
+  }
+});
 
 it("eases the camera look-ahead when a collision stops a car immediately", () => {
   const { frame, moveTo } = drivingCamera();

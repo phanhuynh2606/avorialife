@@ -1,6 +1,7 @@
-import { useEffect, type RefObject } from "react";
+import { CAR_CAMERA, type VehicleCode } from "@avoria/game-config";
+import { Vector3 } from "three/webgpu";
+import { useEffect, useRef, type RefObject } from "react";
 import CameraControlsImpl from "camera-controls";
-import type { Vector3 } from "three/webgpu";
 import type { GameBridge, WalkView } from "../bridge";
 import { citySurfaceHeight } from "../city-surface";
 import { CAM, RIDE_VIEW_COUNT } from "../player-camera";
@@ -11,6 +12,7 @@ interface PlayerCameraControlsOptions {
   city: boolean;
   outdoor: boolean;
   riding: boolean;
+  carCode?: VehicleCode;
   freeCam: boolean;
   walkView?: WalkView;
   rideView: RefObject<number>;
@@ -26,6 +28,7 @@ export function usePlayerCameraControls({
   city,
   outdoor,
   riding,
+  carCode,
   freeCam,
   walkView,
   rideView,
@@ -147,4 +150,44 @@ export function usePlayerCameraControls({
       cameraReset.current = false;
     };
   }, [bridge, outdoor, freeCam]);
+
+  const zoom = useRef(1);
+  useEffect(() => {
+    if (!controls || !city || !riding || freeCam || !carCode) return;
+    const key = `avoria:carZoom:${carCode}`;
+    const clamp = (value: number) =>
+      Math.max(CAR_CAMERA.minZoom, Math.min(CAR_CAMERA.maxZoom, value));
+    zoom.current = 1;
+    try {
+      const saved = Number(sessionStorage.getItem(key));
+      if (Number.isFinite(saved) && saved > 0) zoom.current = clamp(saved);
+    } catch {
+      // Trình duyệt có thể chặn storage.
+    }
+    const previousMax = controls.maxDistance;
+    controls.maxDistance = CAR_CAMERA.maxDistance;
+    const eye = new Vector3();
+    const target = new Vector3();
+    const onControl = () => {
+      // Lấy tỉ lệ dolly từ chuột hoặc hai ngón, để chase camera tự nội suy mỗi frame.
+      const requested = controls
+        .getPosition(eye, true)
+        .distanceTo(controls.getTarget(target, true));
+      const ratio = requested / controls.distance;
+      void controls.dollyTo(controls.distance, false);
+      if (rideView.current !== 0 || Math.abs(ratio - 1) < 1e-6) return;
+      zoom.current = clamp(zoom.current * ratio);
+      try {
+        sessionStorage.setItem(key, String(zoom.current));
+      } catch {
+        // Vẫn zoom được trong lượt lái hiện tại.
+      }
+    };
+    controls.addEventListener("control", onControl);
+    return () => {
+      controls.removeEventListener("control", onControl);
+      controls.maxDistance = previousMax;
+    };
+  }, [controls, city, riding, freeCam, carCode, rideView]);
+  return zoom;
 }

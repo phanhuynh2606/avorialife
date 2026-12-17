@@ -72,6 +72,31 @@ export const FUEL_CONFIG = {
   rescue: { fuelM: 1500, freePerDay: 1, priceXu: 30 },
 } as const;
 
+// Khoảng từ gốc tới đuôi và chiều cao theo bounding box GLB (m).
+export const CAR_BOUNDS: Readonly<Record<VehicleCode, { rear: number; height: number }>> = {
+  car: { rear: 2, height: 1.62 },
+  jeep: { rear: 1.94, height: 1.95 },
+  sedan_ev: { rear: 2.5, height: 1.43 },
+  muscle: { rear: 2.23, height: 1.27 },
+  fullsize_suv: { rear: 2.31, height: 1.73 },
+  suv: { rear: 2.35, height: 1.96 },
+  sport: { rear: 2.05, height: 1.17 },
+  supercar: { rear: 2.25, height: 1.1 },
+  supercar_ev: { rear: 2.36, height: 1.27 },
+  coupe: { rear: 2.3, height: 1.27 },
+  classic: { rear: 1.95, height: 1.29 },
+};
+
+export const CAR_CAMERA = {
+  clearance: 3.5,
+  distancePerHeight: 1.85,
+  targetHeightRatio: 0.8,
+  polar: 1.3,
+  minZoom: 0.8,
+  maxZoom: 1.6,
+  maxDistance: 40, // Gồm cả khoảng nhìn trước tăng theo tốc độ và màn hình dọc.
+} as const;
+
 /** Cảm giác lái (phía client): leo vỉa hè phải chạy chậm, trên vỉa hè bị giới hạn tốc độ, chạy nhanh đánh lái ít đi. */
 export const RIDE_HANDLING = {
   // nhanh hơn 6 km/h thì bó vỉa chặn xe lại như tường

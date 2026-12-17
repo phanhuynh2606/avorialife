@@ -1,5 +1,5 @@
 import type { WalkView } from "./bridge";
-import { PLAYER_HEIGHT, type VehicleKind } from "@avoria/game-config";
+import { CAR_BOUNDS, CAR_CAMERA, PLAYER_HEIGHT, type VehicleCode, type VehicleKind } from "@avoria/game-config";
 import type { RefObject } from "react";
 import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
@@ -26,10 +26,8 @@ const RIDE_VIEWS = [
     first: false,
     fov: 40,
     dist: 6.5,
-    carDist: 2,
     polar: 1.33,
     height: CAM_H,
-    carHeight: CAM_H,
     ahead: 2,
     eyeZ: 0,
   },
@@ -37,7 +35,6 @@ const RIDE_VIEWS = [
     first: true,
     fov: 66,
     dist: 2.3,
-    carDist: 0,
     polar: Math.PI / 2 - 0.34,
     height: 1.29,
     carHeight: 1.32,
@@ -77,6 +74,8 @@ interface PlayerCameraFrame {
   outdoor?: boolean;
   riding: boolean;
   activeVehicle: VehicleKind;
+  carCode?: VehicleCode;
+  carZoom?: number;
   windshield: THREE.Object3D | null;
   look?: { side: number; rear: boolean };
   yaw: number;
@@ -106,6 +105,8 @@ export function updatePlayerCamera({
   outdoor = city,
   riding,
   activeVehicle,
+  carCode,
+  carZoom = 1,
   windshield,
   look,
   yaw,
@@ -158,7 +159,14 @@ export function updatePlayerCamera({
   const ahead = ride
     ? v1.eyeZ * u + riderOffset.z + ahead3 * (1 - u) + ahead1 * u
     : 0;
-  const h3 = activeVehicle === "car" ? v3.carHeight : v3.height;
+  const bounds = activeVehicle === "car" ? CAR_BOUNDS[carCode ?? "car"] : undefined;
+  // Dịch dọc trục nhìn để tăng tốc không đẩy đuôi xe ra khỏi khung.
+  const extra = bounds ? (ahead3 - v3.ahead) / Math.sin(CAR_CAMERA.polar) : 0;
+  const h3 = bounds
+    ? bounds.height * CAR_CAMERA.targetHeightRatio -
+      extra * Math.cos(CAR_CAMERA.polar) -
+      Math.max(0, 1 - carZoom) * CAR_CAMERA.clearance
+    : v3.height;
   const h1 = activeVehicle === "car" ? (windshield?.position.y ?? v1.carHeight) - riderOffset.y : v1.height;
   const targetY = ride
     ? h3 * (1 - u) + (h1 - fpDrop1) * u + riderOffset.y
@@ -233,10 +241,8 @@ export function updatePlayerCamera({
     const az = controls.azimuthAngle;
     const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
     // camera thấp sau đuôi xe (~15° chúc xuống) để thấy mặt đường phía trước
-    const wantPolar =
-      v3.polar +
-      (firstPolar - v3.polar) * u -
-      (activeVehicle === "car" ? 0.03 * (1 - u) : 0);
+    const chasePolar = bounds ? CAR_CAMERA.polar : v3.polar;
+    const wantPolar = chasePolar + (firstPolar - chasePolar) * u;
     controls.rotateTo(
       reset ? behind : az + diff * Math.min(1, dt * 6),
       controls.polarAngle +
@@ -244,7 +250,10 @@ export function updatePlayerCamera({
       false,
     );
     // điểm nhìn đã dời ra trước đầu xe `ahead3` m: lùi camera thêm đúng bấy nhiêu khi ở góc nhìn thứ 3
-    const dist3 = v3.dist + (activeVehicle === "car" ? v3.carDist : 0) + ahead3;
+    const distance = bounds
+      ? bounds.rear + (CAR_CAMERA.clearance + bounds.height * CAR_CAMERA.distancePerHeight) * carZoom
+      : v3.dist;
+    const dist3 = distance + (bounds ? v3.ahead + extra : ahead3);
     const wantDist = dist3 * (portrait ? PORTRAIT.rideDist : 1) * (1 - u) + v1.dist * u;
     if (reset || Math.abs(controls.distance - wantDist) > 0.02) {
       controls.dollyTo(

@@ -481,7 +481,8 @@ export function PlayerController({
   const okRef = useRef(ok);
   okRef.current = ok;
   const { walk, onRoute, arrived, stuckFor, finishWalk } = usePlayerWalkAction(bridge, pos, target, okRef, faceTo, setOneShot);
-  usePlayerCameraControls({ controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
+  const carCode = activeVehicle === "car" ? activeCode : undefined;
+  const carZoom = usePlayerCameraControls({ carCode, controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
   const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
   const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag);
   usePlayerMovementKeys(held, run, target, walkRoute, foot.requested);
@@ -871,7 +872,7 @@ export function PlayerController({
     const reset = cameraReset.current;
     cameraReset.current = false;
     updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, outdoor, riding: ridingRef.current, activeVehicle,
-      windshield: windshield.current, look: driverLook.current,
+      carCode, carZoom: carZoom.current, windshield: windshield.current, look: driverLook.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, fovDeg, walkView, reset, dt });
     if (outdoor && camera instanceof THREE.PerspectiveCamera) {
