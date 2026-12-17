@@ -18,8 +18,10 @@ import {
   VehiclePlateRequest,
   VehiclePlateRequestSchema,
   VehiclePaintRequest,
+  VehicleUpgradeRequest,
   VehicleBuyRequest,
   VehiclePaintRequestSchema,
+  VehicleUpgradeRequestSchema,
   VehicleBuyRequestSchema,
   VehicleRefuelRequest,
   VehicleRefuelRequestSchema,
@@ -140,6 +142,15 @@ export class CityController {
     @Headers("idempotency-key") key?: string,
   ) {
     return this.vehicles.paint(user.playerId, body, requireIdempotencyKey(key));
+  }
+
+  @Post(ApiRoutes.CITY.VEHICLE_UPGRADE)
+  public upgradeVehicle(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(VehicleUpgradeRequestSchema)) body: VehicleUpgradeRequest,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.vehicles.upgrade(user.playerId, body, requireIdempotencyKey(key));
   }
 
   @Post(ApiRoutes.CITY.VEHICLE_BUY)

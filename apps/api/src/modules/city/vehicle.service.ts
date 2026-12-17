@@ -8,6 +8,8 @@ import {
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   FACTORY_PAINT, paintPrice, readVehiclePaint,
+  readVehicleUpgrades, upgradeGroupsFor, upgradePrice, upgradedVehicle, maxUpgradeLevel,
+  type VehicleDef, type VehicleUpgradeLevels,
   FUEL_CONFIG,
   formatPlate,
   plateSeries,
@@ -25,7 +27,7 @@ import {
   shipperClassForVehicle,
   type VehicleCode,
 } from "@avoria/game-config";
-import { DRIVING_EXAM_PHASE, SHIPPER_RUNNING, type PlayerVehicleView, type VehiclePaintRequest } from "@avoria/contracts";
+import { DRIVING_EXAM_PHASE, SHIPPER_RUNNING, type PlayerVehicleView, type VehiclePaintRequest, type VehicleUpgradeRequest } from "@avoria/contracts";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { withIdempotency } from "../../common/idempotency";
@@ -48,12 +50,26 @@ export class VehicleService {
     return (await this.config.get("vehicles")).data;
   }
 
+  private async upgradeConfig() {
+    return (await this.config.get("vehicleUpgrades")).data;
+  }
+
+  /** Bảng xe chỉ có mẫu `kind` đã áp nâng cấp: các hàm xăng/sạc dùng chung nhận bảng này là đủ. */
+  private async upgradedTable(kind: VehicleCode, upgrades: unknown) {
+    const def = (await this.table())[kind];
+    if (!def) return {};
+    return { [kind]: upgradedVehicle(def, readVehicleUpgrades(upgrades), await this.upgradeConfig()) };
+  }
+
   public async list(playerId: string, db: Tx | PrismaClient = this.prisma) {
     const fleet = await this.table();
+    const upgradeCfg = await this.upgradeConfig();
     const p = await db.player.findUniqueOrThrow({
       where: { id: playerId },
       select: { activeVehicle: true, vehicles: true },
     });
+    const upgradeView = (def: VehicleDef | undefined, levels: VehicleUpgradeLevels) =>
+      def && Object.fromEntries(upgradeGroupsFor(def).map((g) => [g, upgradePrice(def, g, (levels[g] ?? 0) + 1, upgradeCfg)]));
     return {
       active: p.activeVehicle ?? null,
       vehicles: p.vehicles.map(
@@ -61,6 +77,8 @@ export class VehicleService {
           kind: v.kind,
           customization: readVehiclePaint(v.customization),
           paintPrice: fleet[v.kind] ? paintPrice(fleet[v.kind]!) : undefined,
+          upgrades: readVehicleUpgrades(v.upgrades),
+          upgradePrices: upgradeView(fleet[v.kind], readVehicleUpgrades(v.upgrades)),
           plate: formatPlate(v.platePrefix, v.plateNumber),
           registeredAt: v.registeredAt?.toISOString(),
           fuelM: v.fuelM,
@@ -148,19 +166,53 @@ export class VehicleService {
         const where = { playerId_kind: { playerId, kind } };
         const owned = await tx.playerVehicle.findUnique({ where });
         if (!owned) throw new NotFoundException("Bạn chưa sở hữu xe này");
-        // Farm riêng chỉ lưu checkpoint ra/vào phố, không lưu tọa độ trong vườn.
-        const checkpoint = await tx.characterLocationCheckpoint.findUnique({ where: { playerId } });
-        const raw = await this.redis.get(`presence:${playerId}`);
-        const inGarden = checkpoint?.inCity === false && (!raw || JSON.parse(raw)?.zoneId === null);
-        if (!inGarden)
-          await assertNearPoi(this.redis, playerId, def.soldAt);
-        if (await tx.shipperOrder.findFirst({ where: { playerId, status: { in: [...SHIPPER_RUNNING] } } }))
-          throw new ConflictException("Hãy hoàn thành chuyến Crab trước khi sơn xe");
+        await this.assertAtGarage(tx, playerId, def, "sơn xe");
         if (JSON.stringify(readVehiclePaint(owned.customization) ?? FACTORY_PAINT) === JSON.stringify(next))
           throw new ConflictException("Bạn chưa thay đổi sơn hoặc mâm");
         await applyLedger(tx, playerId, [{ currency, delta: -BigInt(price) }],
           "SHOP_BUY", { type: "vehicle-paint", id: kind }, ledgerKey);
         await tx.playerVehicle.update({ where, data: { customization: next } });
+        return this.list(playerId, tx);
+      });
+    });
+    await this.notify(playerId);
+    return result;
+  }
+
+  /** Sửa xe ở Lán Xe trong vườn hoặc tại cửa hàng bán mẫu đó, và không giữa chuyến Crab. */
+  private async assertAtGarage(tx: Tx, playerId: string, def: VehicleDef, action: string) {
+    // Farm riêng chỉ lưu checkpoint ra/vào phố, không lưu tọa độ trong vườn.
+    const checkpoint = await tx.characterLocationCheckpoint.findUnique({ where: { playerId } });
+    const raw = await this.redis.get(`presence:${playerId}`);
+    const inGarden = checkpoint?.inCity === false && (!raw || JSON.parse(raw)?.zoneId === null);
+    if (!inGarden) await assertNearPoi(this.redis, playerId, def.soldAt);
+    if (await tx.shipperOrder.findFirst({ where: { playerId, status: { in: [...SHIPPER_RUNNING] } } }))
+      throw new ConflictException(`Hãy hoàn thành chuyến Crab trước khi ${action}`);
+  }
+
+  /** Lên 1 cấp của một nhóm: giá theo cấp kế tiếp, trừ ví và ghi cấp trong cùng giao dịch. */
+  public async upgrade(playerId: string, body: VehicleUpgradeRequest, key: string) {
+    const { kind, group, currency } = body;
+    const result = await withIdempotency(this.redis, "vehicle-upgrade", playerId, key, async (ledgerKey) => {
+      const def = (await this.table())[kind];
+      if (!def) throw new NotFoundException("Không có mẫu xe này");
+      const cfg = await this.upgradeConfig();
+      return this.prisma.$transaction(async (tx) => {
+        await lockPlayerRow(tx, playerId);
+        const where = { playerId_kind: { playerId, kind } };
+        const owned = await tx.playerVehicle.findUnique({ where });
+        if (!owned) throw new NotFoundException("Bạn chưa sở hữu xe này");
+        await this.assertAtGarage(tx, playerId, def, "nâng cấp xe");
+        const levels = readVehicleUpgrades(owned.upgrades);
+        const next = (levels[group] ?? 0) + 1;
+        if (next > maxUpgradeLevel(cfg)) throw new ConflictException("Nhóm này đã nâng tối đa");
+        const price = upgradePrice(def, group, next, cfg);
+        if (!price) throw new BadRequestException("Xe này không nâng cấp được nhóm đó");
+        const cost = price[currency];
+        if (!cost) throw new BadRequestException("Xe này chỉ nhận Xu");
+        await applyLedger(tx, playerId, [{ currency, delta: -BigInt(cost) }],
+          "SHOP_BUY", { type: "vehicle-upgrade", id: `${kind}:${group}:${next}` }, ledgerKey);
+        await tx.playerVehicle.update({ where, data: { upgrades: { ...levels, [group]: next } } });
         return this.list(playerId, tx);
       });
     });
@@ -283,7 +335,10 @@ export class VehicleService {
           const player = await lockPlayer(tx, playerId);
           const kind = player.activeVehicle;
           if (!kind) throw new BadRequestException("Bạn chưa chọn xe nào");
-          const table = await this.table();
+          const v = await tx.playerVehicle.findUniqueOrThrow({
+            where: { playerId_kind: { playerId, kind } },
+          });
+          const table = await this.upgradedTable(kind, v.upgrades);
           const def = table[kind];
           if (!def) throw new BadRequestException("Mẫu xe không còn bán");
           if (def.energy !== fuel)
@@ -292,9 +347,6 @@ export class VehicleService {
                 ? `${def.name} không đổ xăng, hãy tới trạm sạc`
                 : `${def.name} không sạc điện, hãy tới cây xăng`,
             );
-          const v = await tx.playerVehicle.findUniqueOrThrow({
-            where: { playerId_kind: { playerId, kind } },
-          });
           if (v.chargeUntil && v.chargeUntil > now)
             throw new ConflictException("Xe đang sạc, chờ sạc xong nhé");
           const cost = refuelCost(kind, v.fuelM, table);

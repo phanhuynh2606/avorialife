@@ -8,6 +8,7 @@ export interface VehicleStore {
     kind: VehicleCode;
     fuelM: number;
     customization?: import("@avoria/game-config").VehiclePaint;
+    upgrades?: import("@avoria/game-config").VehicleUpgradeLevels;
     plate?: string;
     chargeUntil?: Date | null;
   } | null>;
@@ -66,8 +67,9 @@ export function createVehicleRuntime(
           data.riding = false;
           data.vehicleYaw = undefined;
         }
-        const plateChanged = data.vehiclePlate !== vehicle?.plate || JSON.stringify(data.vehiclePaint) !== JSON.stringify(vehicle?.customization);
+        const plateChanged = data.vehiclePlate !== vehicle?.plate || JSON.stringify([data.vehiclePaint, data.vehicleUpgrades]) !== JSON.stringify([vehicle?.customization, vehicle?.upgrades]);
         data.vehiclePaint = vehicle?.customization;
+        data.vehicleUpgrades = vehicle?.upgrades;
         data.vehiclePlate = vehicle?.plate;
         data.vehicle = vehicle?.kind ?? null;
         data.fuelM = Math.max(0, (vehicle?.fuelM ?? 0) - data.fuelUsed);

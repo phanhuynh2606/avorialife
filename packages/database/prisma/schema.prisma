@@ -1294,6 +1294,8 @@ model PlayerVehicle {
   registeredAt  DateTime? @map("registered_at")
   // Để dành cho custom xe sau này
   customization Json?
+  // Cấp nâng cấp từng nhóm (engine, fuel, charge, tires, brakes), null = xe gốc
+  upgrades      Json?
   createdAt     DateTime @default(now()) @map("created_at")
 
   @@id([playerId, kind])

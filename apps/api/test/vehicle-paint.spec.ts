@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { FACTORY_PAINT, VEHICLES, paintPrice } from "@avoria/game-config";
+import { FACTORY_PAINT, VEHICLES, VEHICLE_UPGRADES_CONFIG, paintPrice } from "@avoria/game-config";
 import { VehicleService } from "../src/modules/city/vehicle.service";
 
 function fixture(kind = "bicycle") {
   const cache = new Map<string, string>();
-  const owned = { kind, customization: null };
+  const owned = { kind, customization: null, upgrades: null as unknown };
   const tx = {
     $queryRaw: vi.fn(),
     playerVehicle: {
@@ -40,7 +40,7 @@ function fixture(kind = "bicycle") {
     del: async (k: string) => cache.delete(k),
   };
   const db = { $transaction: (run: (t: typeof tx) => unknown) => run(tx) };
-  const config = { get: async () => ({ data: VEHICLES }) };
+  const config = { get: async (domain: string) => ({ data: domain === "vehicleUpgrades" ? VEHICLE_UPGRADES_CONFIG : VEHICLES }) };
   const service = new VehicleService(
     db as never,
     redis as never,
@@ -58,6 +58,33 @@ function fixture(kind = "bicycle") {
     );
   return { tx, buy, cache, service };
 }
+describe("Nâng cấp xe", () => {
+  const upgrade = (service: VehicleService, key: string, group: "engine" | "charge" = "engine") =>
+    service.upgrade("owner", { kind: "car", currency: "GOLD", group }, key);
+
+  it("lên đúng cấp kế tiếp, trừ ví một lần dù gửi lặp", async () => {
+    const { service, tx } = fixture("car");
+    tx.wallet.findUniqueOrThrow.mockResolvedValue({ gold: 100000n, gems: 0, tickets: 0 });
+    await upgrade(service, "a");
+    await upgrade(service, "a");
+    expect(tx.ledgerEntry.create).toHaveBeenCalledTimes(1);
+    expect(tx.playerVehicle.update).toHaveBeenCalledWith({
+      where: { playerId_kind: { playerId: "owner", kind: "car" } },
+      data: { upgrades: { engine: 1 } },
+    });
+  });
+
+  it("chặn khi đã tối đa và khi đang chạy Crab", async () => {
+    const { service, tx } = fixture("car");
+    tx.playerVehicle.findUnique.mockResolvedValue({ kind: "car", upgrades: { engine: 3 } });
+    await expect(upgrade(service, "max")).rejects.toThrow("tối đa");
+    tx.playerVehicle.findUnique.mockResolvedValue({ kind: "car", upgrades: null });
+    tx.shipperOrder.findFirst.mockResolvedValue({ id: "trip" });
+    await expect(upgrade(service, "crab", "charge")).rejects.toThrow("Crab");
+    expect(tx.ledgerEntry.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("Sơn xe", () => {
   it("tính phí từ giá đã công bố", () => {
     expect(paintPrice(VEHICLES.bicycle!).GOLD).toBe(500);

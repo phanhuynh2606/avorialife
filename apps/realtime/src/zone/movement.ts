@@ -150,7 +150,7 @@ export function registerMovement(
     );
     const speed = riding
       ? Math.min(
-          vehicleSpeed(d.vehicle!, d.fuelM),
+          vehicleSpeed(d.vehicle!, d.fuelM, VEHICLES, d.vehicleUpgrades),
           inside
             ? Infinity
             : (deps.shipper?.speedLimit?.(d.playerId) ?? Infinity),

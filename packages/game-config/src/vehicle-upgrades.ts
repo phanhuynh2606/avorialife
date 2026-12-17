@@ -32,6 +32,17 @@ export const VEHICLE_UPGRADES_CONFIG: VehicleUpgradesConfig = {
   brakes: { brakePercent: 12 },
 };
 
+/** Đọc cột JSON trong DB; nhóm lạ hoặc cấp sai bị bỏ qua thay vì làm hỏng cả xe. */
+export function readVehicleUpgrades(value: unknown): VehicleUpgradeLevels {
+  const out: VehicleUpgradeLevels = {};
+  if (!value || typeof value !== "object") return out;
+  for (const g of VEHICLE_UPGRADE_GROUPS) {
+    const lv = (value as Record<string, unknown>)[g];
+    if (Number.isInteger(lv) && (lv as number) > 0) out[g] = lv as number;
+  }
+  return out;
+}
+
 export const maxUpgradeLevel = (cfg = VEHICLE_UPGRADES_CONFIG) => cfg.pricePercent.length;
 
 /** Nhóm nào áp được cho xe: xe đạp không có máy/bình, chỉ xe điện mới sạc. */

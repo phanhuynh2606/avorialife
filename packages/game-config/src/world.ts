@@ -1,5 +1,6 @@
 import { buildRoadNetwork, type CityRoad } from "./road-network";
 import { FISHING_CONFIG } from "./fishing";
+import { upgradedVehicle, type VehicleUpgradeLevels } from "./vehicle-upgrades";
 // Bản đồ P1 theo Notion 28.6 (greybox, ADR-033). Đơn vị mét, gốc (0,0) góc trên-trái Z1, y hướng xuống.
 // Z1 [0,300] · Z2 [300,600]; Đường Hoa Sữa là đoạn đại lộ x 240..360 nằm vắt 2 zone, đổi zone ở x = 300 (± zoneSwitchMargin).
 
@@ -137,9 +138,9 @@ export function applyVehiclesConfig(cfg: Record<VehicleCode, VehicleDef>) {
 const defOf = (code: VehicleCode, table: Record<VehicleCode, VehicleDef>) => table[code] ?? VEHICLES.bicycle!;
 
 /** Tốc độ trần khi đang ngồi xe: hết pin xe đạp điện vẫn đạp được, hết xăng/điện xe máy/ô tô thì dắt bộ. */
-export function vehicleSpeed(code: VehicleCode, fuelM: number, table = VEHICLES): number {
+export function vehicleSpeed(code: VehicleCode, fuelM: number, table = VEHICLES, upgrades?: VehicleUpgradeLevels): number {
   const v = defOf(code, table);
-  if (v.energy === "none" || fuelM > 0) return v.speed;
+  if (v.energy === "none" || fuelM > 0) return upgrades ? upgradedVehicle(v, upgrades).speed : v.speed;
   return v.kind === "ebike" ? defOf("bicycle", table).speed : WORLD_CONFIG.walkSpeed;
 }
 

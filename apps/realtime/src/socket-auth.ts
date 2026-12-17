@@ -35,6 +35,7 @@ export interface SocketData {
   interior?: InteriorSocketData["interior"];
   cell?: string;
   vehiclePaint?: import("@avoria/game-config").VehiclePaint;
+  vehicleUpgrades?: import("@avoria/game-config").VehicleUpgradeLevels;
   vehiclePlate?: string;
   vehicle?: VehicleCode | null;
   fuelM: number;

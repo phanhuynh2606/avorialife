@@ -97,6 +97,7 @@ export const ApiRoutes = {
     VEHICLES: "vehicles",
     VEHICLE_PLATE: "vehicles/plate",
     VEHICLE_PAINT: "vehicles/paint",
+    VEHICLE_UPGRADE: "vehicles/upgrade",
     VEHICLE_BUY: "vehicles/buy",
     VEHICLE_ACTIVE: "vehicles/active",
     VEHICLE_REFUEL: "vehicles/refuel",
@@ -619,6 +620,8 @@ export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   vehicleYaw?: number;
   vehiclePlate?: string;
   vehiclePaint?: VehiclePaintRequest["customization"];
+  /** Cấp nâng cấp của xe đang đi, để người khác thấy ống xả/má phanh. */
+  vehicleUpgrades?: PlayerVehicleView["upgrades"];
   vehicle?: PlayerVehicleView["kind"] | null;
   /** Ngoại hình để người khác vẽ đúng nhân vật; chỉ gửi ở snapshot/spawn (player:moved bỏ qua cho nhẹ gói). */
   look?: RealtimeLook;
@@ -795,7 +798,17 @@ export const VehiclePaintRequestSchema = VehicleBuyRequestSchema.extend({
   }).strict(),
 }).strict();
 export type VehiclePaintRequest = z.infer<typeof VehiclePaintRequestSchema>;
+// Lên đúng 1 cấp của một nhóm; server tự tính cấp kế tiếp và giá.
+export const VehicleUpgradeRequestSchema = VehicleBuyRequestSchema.extend({
+  group: z.enum(["engine", "fuel", "charge", "tires", "brakes"]),
+}).strict();
+export type VehicleUpgradeRequest = z.infer<typeof VehicleUpgradeRequestSchema>;
+export type VehicleUpgradeGroupView = VehicleUpgradeRequest["group"];
 export interface PlayerVehicleView {
+  /** Cấp hiện tại từng nhóm (thiếu = 0). */
+  upgrades?: Partial<Record<VehicleUpgradeGroupView, number>>;
+  /** Giá lên cấp kế tiếp; null = đã tối đa, nhóm vắng = xe không có nhóm đó. */
+  upgradePrices?: Partial<Record<VehicleUpgradeGroupView, { GOLD: number; GEMS: number | null } | null>>;
   customization?: VehiclePaintRequest["customization"];
   paintPrice?: { GOLD: number; GEMS: number | null };
   plate?: string;
