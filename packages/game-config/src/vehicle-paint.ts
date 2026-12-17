@@ -31,6 +31,13 @@ export const PAINT_COLORS = [
 export const PAINT_FINISHES = ["Bóng", "Mờ satin", "Ngọc trai"];
 export const PAINT_STRIPES = ["Không", "Hai sọc", "Targa", "Ba màu"];
 export const RIM_NAMES = ["Nguyên bản", "Bạc", "Đồng", "Than chì"];
+export const RIM_STYLES = [
+  "Nguyên bản",
+  "Nan thể thao",
+  "Đa chấu lưới",
+  "Mâm đúc cổ",
+  "Offroad",
+];
 export const RIM_COLORS = ["", "#d1d5dc", "#b07749", "#444952"];
 const choice = (options: string[]) =>
   z.number().int().min(0).lt(options.length);
@@ -40,6 +47,7 @@ export const VehiclePaintSchema = z
     finish: choice(PAINT_FINISHES),
     stripe: choice(PAINT_STRIPES),
     rim: choice(RIM_COLORS),
+    rimStyle: choice(RIM_STYLES).default(0),
   })
   .strict();
 export type VehiclePaint = z.infer<typeof VehiclePaintSchema>;
@@ -48,6 +56,7 @@ export const FACTORY_PAINT: VehiclePaint = {
   finish: 0,
   stripe: 0,
   rim: 0,
+  rimStyle: 0,
 };
 export function readVehiclePaint(value: unknown) {
   return VehiclePaintSchema.safeParse(value).data;

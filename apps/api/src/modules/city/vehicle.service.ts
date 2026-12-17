@@ -139,7 +139,7 @@ export class VehicleService {
     const result = await withIdempotency(this.redis, "vehicle-paint", playerId, key, async (ledgerKey) => {
       const def = (await this.table())[kind];
       const next = readVehiclePaint(body.customization);
-      if (!def || !next || (def.kind !== "car" && (next.finish || next.stripe)))
+      if (!def || !next || (def.kind !== "car" && (next.finish || next.stripe || next.rimStyle)))
         throw new BadRequestException("Kiểu sơn không hợp lệ");
       const price = paintPrice(def)[currency];
       if (!price) throw new BadRequestException("Xe này chỉ nhận Xu");

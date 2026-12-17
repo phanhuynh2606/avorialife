@@ -45,7 +45,7 @@ describe("chọn nhân vật", () => {
     await expect(svc.getMyProfile("p")).resolves.toMatchObject({
       player: {
         activeTitleName: "Kỳ Thủ Phố",
-        vehicles: [{ kind: "ebike", fuelM: 200, customization: {paint: 2, rim: 1}, paintPrice: {GOLD: 250, GEMS: 1}, plate: "29-MĐ1 003.45", registeredAt: new Date(0).toISOString() }],
+        vehicles: [{ kind: "ebike", fuelM: 200, customization: {paint: 2, rim: 1, rimStyle: 0}, paintPrice: {GOLD: 250, GEMS: 1}, plate: "29-MĐ1 003.45", registeredAt: new Date(0).toISOString() }],
       },
       character: { colors: red, savedColors: { male_01: red, [outfit]: red } },
     });

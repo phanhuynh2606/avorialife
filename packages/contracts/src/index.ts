@@ -786,7 +786,13 @@ export const VehicleRefuelRequestSchema = z.object({
 });
 export type VehicleRefuelRequest = z.infer<typeof VehicleRefuelRequestSchema>;
 export const VehiclePaintRequestSchema = VehicleBuyRequestSchema.extend({
- customization: z.object({paint:z.number().int(), finish:z.number().int(), stripe:z.number().int(), rim:z.number().int()}).strict(),
+  customization: z.object({
+    paint: z.number().int(),
+    finish: z.number().int(),
+    stripe: z.number().int(),
+    rim: z.number().int(),
+    rimStyle: z.number().int().min(0).max(4).default(0),
+  }).strict(),
 }).strict();
 export type VehiclePaintRequest = z.infer<typeof VehiclePaintRequestSchema>;
 export interface PlayerVehicleView {

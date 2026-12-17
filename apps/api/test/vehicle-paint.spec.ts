@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { FACTORY_PAINT, VEHICLES, paintPrice } from "@avoria/game-config";
 import { VehicleService } from "../src/modules/city/vehicle.service";
 
-function fixture() {
+function fixture(kind = "bicycle") {
   const cache = new Map<string, string>();
-  const owned = { kind: "bicycle", customization: null };
+  const owned = { kind, customization: null };
   const tx = {
     $queryRaw: vi.fn(),
     playerVehicle: {
@@ -56,7 +56,7 @@ function fixture() {
       },
       "same",
     );
-  return { tx, buy, cache };
+  return { tx, buy, cache, service };
 }
 describe("Sơn xe", () => {
   it("tính phí từ giá đã công bố", () => {
@@ -64,6 +64,33 @@ describe("Sơn xe", () => {
     expect(
       paintPrice({ ...VEHICLES.car!, priceXu: 101, priceGems: 21 }),
     ).toEqual({ GOLD: 6, GEMS: 2 });
+  });
+  it("chỉ đổi kiểu mâm ô tô cũng tính đúng một lần phí", async () => {
+    const { service, tx } = fixture("car");
+    const customization = { ...FACTORY_PAINT, rimStyle: 3 };
+    const request = { kind: "car", currency: "GOLD", customization } as const;
+    await service.paint("owner", request, "rim");
+    await service.paint("owner", request, "rim");
+    expect(tx.playerVehicle.update).toHaveBeenCalledWith({
+      where: { playerId_kind: { playerId: "owner", kind: "car" } },
+      data: { customization },
+    });
+    expect(tx.ledgerEntry.create).toHaveBeenCalledTimes(1);
+    expect(tx.ledgerEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        amount: BigInt(paintPrice(VEHICLES.car!).GOLD),
+      }),
+    });
+    await expect(
+      service.paint("owner", { ...request, kind: "bicycle" }, "bike"),
+    ).rejects.toThrow(/không hợp lệ/);
+    await expect(
+      service.paint(
+        "owner",
+        { ...request, customization: { ...customization, rimStyle: 5 } },
+        "bad",
+      ),
+    ).rejects.toThrow(/không hợp lệ/);
   });
   it("ghi một lần khi gửi lại", async () => {
     const { tx, buy, cache } = fixture();

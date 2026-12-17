@@ -10,6 +10,7 @@ import {
   PAINT_FINISHES,
   PAINT_STRIPES,
   RIM_NAMES,
+  RIM_STYLES,
   type VehicleCode,
 } from "@avoria/game-config";
 import dynamic from "next/dynamic";
@@ -62,7 +63,8 @@ export function VehiclePreview({
   const car = VEHICLES[kind]?.kind === "car";
   const options = [
     ["paint", "Màu sơn", PAINT_NAMES],
-    ["rim", "Mâm", RIM_NAMES],
+    ["rim", "Màu mâm", RIM_NAMES],
+    ["rimStyle", "Kiểu mâm", RIM_STYLES],
     ["finish", "Bề mặt", PAINT_FINISHES],
     ["stripe", "Sọc", PAINT_STRIPES],
   ] as const;
@@ -121,7 +123,7 @@ export function VehiclePreview({
               </PreviewBoundary>
             </div>
             <div className={styles.paint}>
-              {options.slice(0, car ? 4 : 2).map(([key, label, values]) => (
+              {options.slice(0, car ? options.length : 2).map(([key, label, values]) => (
                 <label key={key}>
                   {label}
                   <select

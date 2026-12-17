@@ -2,7 +2,8 @@
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { VEHICLES } from "@avoria/game-config";
+import { VehiclePreview } from "../src/components/VehiclePreview";
+import { FACTORY_PAINT, VEHICLES, paintPrice } from "@avoria/game-config";
 import {
   VehiclePurchaseSheet,
   VehicleShop,
@@ -16,7 +17,13 @@ vi.mock("../src/lib/api", () => ({
 }));
 vi.mock("@avoria/game-client/audio", () => ({ playSound: vi.fn() }));
 vi.mock("../src/components/VehicleScene", () => ({
-  default: ({ kind }: { kind: string }) => <canvas data-kind={kind} />,
+  default: ({
+    kind,
+    customization,
+  }: {
+    kind: string;
+    customization: typeof FACTORY_PAINT;
+  }) => <canvas data-kind={kind} data-rim={customization.rimStyle} />,
 }));
 vi.mock("../src/components/play/VehicleRadio", () => ({
   VehicleRadio: () => null,
@@ -70,12 +77,59 @@ it("chỉ dựng một khung 360° khi xem xe và gỡ khung khi đóng", async 
   )!;
   await act(async () => button.click());
   const dialog = document.querySelector("dialog")!;
+  expect(dialog.textContent).not.toContain("Kiểu mâm");
   expect(dialog.querySelector("img")?.src).toContain("/ebike.webp");
   expect(document.querySelectorAll("canvas")).toHaveLength(1);
   expect(dialog.querySelector("canvas")?.dataset.kind).toBe("ebike");
   await act(async () => dialog.close());
   expect(document.querySelector("canvas")).toBeNull();
   expect(idempotentApi).not.toHaveBeenCalled();
+});
+
+it("xem thử kiểu mâm ô tô miễn phí trước khi áp dụng", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  root = createRoot(host);
+  const car = VEHICLES.car!;
+  const owned = {
+    kind: "car",
+    fuelM: 0,
+    chargeUntil: null,
+    paintPrice: paintPrice(car),
+  };
+  await act(async () =>
+    root.render(
+      <VehiclePreview
+        kind="car"
+        name={car.name}
+        owned={owned}
+        onChanged={changed}
+      />,
+    ),
+  );
+  await act(async () => host.querySelector("button")!.click());
+  const dialog = document.querySelector("dialog")!;
+  const style = Array.from(dialog.querySelectorAll("select")).find((select) =>
+    select.textContent?.includes("Offroad"),
+  )!;
+  const apply = Array.from(dialog.querySelectorAll("button")).find((button) =>
+    button.textContent?.endsWith("Xu"),
+  )!;
+  expect(apply.disabled).toBe(true);
+  await act(async () => {
+    style.value = "4";
+    style.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(dialog.querySelector("canvas")?.dataset.rim).toBe("4");
+  expect(idempotentApi).not.toHaveBeenCalled();
+  await act(async () => apply.click());
+  expect(idempotentApi).toHaveBeenCalledWith("v1/city/vehicles/paint", {
+    method: "POST",
+    body: JSON.stringify({
+      kind: "car",
+      currency: "GOLD",
+      customization: { ...FACTORY_PAINT, rimStyle: 4 },
+    }),
+  });
 });
 
 it.each(["GOLD", "GEMS"])(

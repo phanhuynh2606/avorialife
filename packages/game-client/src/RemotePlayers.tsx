@@ -424,7 +424,8 @@ export function RemotePlayers({
             const paint = c.player.vehiclePaint;
             const oldPaint = cur.vehiclePaint;
             const paintChanged = paint?.paint !== oldPaint?.paint || paint?.stripe !== oldPaint?.stripe ||
-              paint?.finish !== oldPaint?.finish || paint?.rim !== oldPaint?.rim;
+              paint?.finish !== oldPaint?.finish || paint?.rim !== oldPaint?.rim ||
+              paint?.rimStyle !== oldPaint?.rimStyle;
             const plateChanged = c.player.vehiclePlate !== cur.vehiclePlate || paintChanged;
             const next = guildChanged || shipperChanged || plateChanged ? { ...cur } : cur;
             Object.assign(next, c.player, {
