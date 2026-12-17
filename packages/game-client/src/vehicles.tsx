@@ -17,6 +17,7 @@ import {
 } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
+import { DriverCabin } from "./vehicles/DriverCabin";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
 import { VehicleLights, type VehicleLampPositions } from "./VehicleLights";
 
@@ -41,6 +42,8 @@ const MODELS: Record<
   {
     url: string;
     wheelRadius: number;
+    /** Tâm màn hình km/h sau vành vô-lăng, tính từ mặt đường. */
+    speedometer?: [number, number, number];
     /** Measured on the bumper centre strip after grounding the GLB. */
     plateMount?: PlateMount;
     /** Tâm đèn đo trên GLB sau khi lấy đáy bánh làm y=0, +Z hướng về đầu xe. */
@@ -108,6 +111,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.358,
     driverDoor: { stand: [1.43, -0.48], seatShift: [0.015, 0.03, 0.1] },
+    speedometer: [0.345, 0.836, 0.424],
     windshield: [0.378, 1.049, 0.661],
     lamps: { front: [0.597, 0.652, 1.98], rear: [0.519, 0.681, -2.32] },
   },
@@ -126,6 +130,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.31,
     driverDoor: { stand: CAR_CLIP_STAND },
+    speedometer: [0.33, 1.06, 0.17],
     windshield: [0.359, 1.33, 0.289],
     lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] },
   },
@@ -137,6 +142,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.46,
     driverDoor: { stand: [1.41, -0.61], seatShift: [0, 0.176, -0.024] },
+    speedometer: [0.33, 1.236, 0.15],
     windshield: [0.393, 1.598, 0.786],
     lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] },
   },
@@ -148,6 +154,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.323,
     driverDoor: { stand: [1.38, -0.52], seatShift: [0, 0.05, -0.02] },
+    speedometer: [0.33, 0.91, 0.15],
     windshield: [0.33, 1.074, 0.53],
     lamps: { front: [0.602, 0.775, 1.845], rear: [0.6, 0.668, -2.19] },
   },
@@ -159,6 +166,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.35,
     driverDoor: { stand: [1.41, -0.28], seatShift: [0, 0.026, 0.185] },
+    speedometer: [0.33, 0.924, 0.3],
     windshield: [0.396, 1.174, 0.744],
     lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] },
   },
@@ -170,6 +178,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.376,
     driverDoor: { stand: [1.39, -0.3], seatShift: [0, 0.085, 0.185] },
+    speedometer: [0.33, 1.138, 0.32],
     windshield: [0.372, 1.421, 0.838],
     lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] },
   },
@@ -181,6 +190,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.41,
     driverDoor: { stand: [1.36, -0.32], seatShift: [0, 0.111, 0.212] },
+    speedometer: [0.33, 1.231, 0.36],
     windshield: [0.372, 1.609, 0.844],
     lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] },
   },
@@ -192,6 +202,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.34,
     driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] },
+    speedometer: [0.33, 0.76, 0.29],
     windshield: [0.358, 0.959, 0.954],
     lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] },
   },
@@ -203,6 +214,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.31,
     driverDoor: { stand: [1.38, -0.66], seatShift: [0, -0.026, -0.155] },
+    speedometer: [0.33, 0.734, 0.25],
     windshield: [0.359, 0.903, 0.946],
     lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] },
   },
@@ -214,6 +226,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.32,
     driverDoor: { stand: [1.32, -0.92], seatShift: [0, 0.013, -0.535] },
+    speedometer: [0.33, 0.895, -0.25],
     windshield: [0.343, 1.044, 0.231],
     lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] },
   },
@@ -237,6 +250,7 @@ const MODELS: Record<
     // Xe cổ 1936 mui trần (đo từ classic.glb trong Blender: vô-lăng bên trái +x = 0,28, y = 0,86, z = -0,12)
     openSeat: [0.28, -0.18, -0.52],
     wheelGrip: [0.28, 0.16, 0.86, -0.12],
+    speedometer: [0.245, 1.0, -0.06],
     windshield: [0.28, 1.059, 0.195],
   },
 };
@@ -458,6 +472,7 @@ function GlbVehicle({
   speedRef,
   steerRef,
   doorRef,
+  driverViewRef,
   hideBodyRef,
   showroom,
   night,
@@ -472,6 +487,7 @@ function GlbVehicle({
   doorRef?: React.MutableRefObject<number>;
   /** true = ẩn thân xe (góc nhìn thứ nhất trong ô tô), vẫn giữ đèn pha. */
   hideBodyRef?: React.RefObject<boolean>;
+  driverViewRef?: React.RefObject<boolean>;
   showroom: boolean;
   night: number;
   rain: boolean;
@@ -609,6 +625,17 @@ function GlbVehicle({
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
         <primitive object={root} />
+        {driverViewRef && def.speedometer && (
+          <DriverCabin
+            key={kind}
+            view={driverViewRef}
+            speed={speedRef}
+            steer={steerRef}
+            position={def.speedometer}
+            falco={kind === "supercar_ev"}
+            body={root}
+          />
+        )}
         {kind === "ebike" && (
           <mesh position={[0, 0.301, 0.12]} rotation-z={Math.PI / 2}>
             <cylinderGeometry args={[0.015, 0.015, 0.33, 8]} />
@@ -662,6 +689,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   speedRef: liveSpeed,
   steerRef,
   doorRef,
+  driverViewRef,
   hideBodyRef,
   showroom = false,
   night = 0,
@@ -674,6 +702,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   doorRef?: React.MutableRefObject<number>;
   /** true = ẩn thân xe (góc nhìn thứ nhất trong ô tô), vẫn giữ đèn pha. */
   hideBodyRef?: React.RefObject<boolean>;
+  driverViewRef?: React.RefObject<boolean>;
   /** Mã mẫu xe (VEHICLES). */
   kind: VehicleCode;
   plate?: string;
@@ -702,6 +731,7 @@ export const VehicleMesh = memo(function VehicleMesh({
         speedRef={speedRef}
         steerRef={steerRef}
         doorRef={doorRef}
+        driverViewRef={driverViewRef}
         hideBodyRef={hideBodyRef}
         showroom={showroom}
         night={night}
