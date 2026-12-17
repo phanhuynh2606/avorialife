@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { useTouchControls } from "../../hooks/use-touch-controls";
 import type { DriveMode, TouchControlMode } from "../../lib/settings";
@@ -36,6 +36,10 @@ export function MobileDriveControls({
   haptic?: boolean;
 }) {
   const visible = useTouchControls(touchMode);
+  const [driverView, setDriverView] = useState(false);
+  useEffect(() => bridge.onEvent(event => {
+    if (event.type === "driverView") setDriverView(event.active);
+  }), [bridge]);
   const axes = useRef({ throttle: 0, turn: 0 });
   const braking = useRef(false);
   const send = (patch: Partial<typeof axes.current>) => {
@@ -49,6 +53,10 @@ export function MobileDriveControls({
     axes.current = { throttle: 0, turn: 0 };
     bridge.send({ type: "drivePad", ...axes.current });
   }, [bridge, mode, visible]);
+  useEffect(() => {
+    if (!driverView || !visible) return;
+    return () => bridge.send({ type: "driverLook", direction: null });
+  }, [bridge, driverView, visible]);
   if (!visible) return null;
 
   const steer = mode === "wheel" ? <Wheel onTurn={(t) => send({ turn: t * sens })} />
@@ -61,6 +69,14 @@ export function MobileDriveControls({
   } as CSSProperties;
   return (
     <div className={`${styles.root} ${leftHand ? styles.left : ""}`} style={vars}>
+      {driverView && (
+        <div className={styles.look}>
+          {([["left", "Nhìn trái"], ["rear", "Nhìn sau"], ["right", "Nhìn phải"]] as const).map(([direction, label]) => (
+            <Hold key={direction} label={label} haptic={haptic}
+              onChange={on => bridge.send({ type: "driverLook", direction: on ? direction : null })} />
+          ))}
+        </div>
+      )}
       <div className={styles.steer}>{steer}</div>
       <div className={styles.pedals}>
         <button

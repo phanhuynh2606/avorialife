@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
-import { CAR_CLIP_DURATION, driverDoorAngle, driverDoorSounds, driverSeatBlend, vehicleDriverDoor, vehicleModelUrl } from "../src/vehicles";
+import { CAR_CLIP_DURATION, driverDoorAngle, driverDoorSounds, driverSeatBlend, vehicleDriverDoor, vehicleDriverWheel, vehicleWindshield, vehicleModelUrl } from "../src/vehicles";
 import { doorWristClearance } from "../src/rider-rig";
 import { CAR_CLIP, isMountClip } from "../src/avatar/constants";
 
@@ -43,6 +43,14 @@ describe("cửa lái ô tô theo clip", () => {
   it("configures a driver door for every car and no two-wheeler", () => {
     expect(vehicleDriverDoor("car")?.stand).toEqual([1.32, -0.64]);
     for (const code of Object.keys(VEHICLES) as VehicleCode[]) {
+      const wheel = vehicleDriverWheel(code);
+      expect(!!wheel, code).toBe(!!vehicleDriverDoor(code));
+      if (wheel) {
+        const [x, y, z] = vehicleWindshield(code)!;
+        expect(Math.abs(x - wheel.center[0])).toBeLessThan(wheel.radius);
+        expect(y).toBeGreaterThan(wheel.center[1] + wheel.radius);
+        expect(z).toBeLessThan(wheel.center[2]);
+      }
       expect(vehicleDriverDoor(code) !== null, code).toBe(VEHICLES[code].kind === "car");
     }
   });

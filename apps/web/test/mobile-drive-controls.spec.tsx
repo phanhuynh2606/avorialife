@@ -122,6 +122,21 @@ const last = (type: string) =>
   sent.filter((command) => command.type === type).at(-1);
 
 describe("MobileDriveControls", () => {
+  it("giữ ga khi đổi góc và nhả hướng nhìn khi hủy chạm", async () => {
+    await render(drive());
+    await pointer(button("Ga"), "pointerdown", 0, 0);
+    await emit({ type: "driverView", active: true });
+    for (const [label, direction] of [["Nhìn trái", "left"], ["Nhìn sau", "rear"], ["Nhìn phải", "right"]] as const) {
+      await pointer(button(label), "pointerdown", 0, 0, 2);
+      expect(last("driverLook")).toMatchObject({ direction });
+      await pointer(button(label), "pointercancel", 0, 0, 2);
+      expect(last("driverLook")).toMatchObject({ direction: null });
+    }
+    await emit({ type: "driverView", active: false });
+    expect(container.querySelector('[aria-label="Nhìn sau"]')).toBeNull();
+    expect(last("drivePad")).toMatchObject({ throttle: 1 });
+  });
+
   it("nút bấm: ga tiến, phanh lùi, mũi tên rẽ theo độ nhạy, nhả là về 0", async () => {
     await render(drive({ sens: 1.5 }));
     expect(

@@ -154,3 +154,24 @@
     height: calc(48px * var(--mdc-scale));
   }
 }
+
+.look {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+  opacity: var(--mdc-opacity);
+}
+.look .btn {
+  width: 62px;
+  height: 44px;
+  font-size: 13px;
+}
+.look .btn::before {
+  content: attr(aria-label);
+  height: auto;
+  background: none;
+}

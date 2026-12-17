@@ -160,9 +160,37 @@ it("locks the driver's eye to the moving windshield when turning and reversing",
     frame.speed = -4;
     updatePlayerCamera(frame);
     const eye = mount.getWorldPosition(new THREE.Vector3());
-    const target = mount.localToWorld(new THREE.Vector3(0, -2.3 * Math.sin(0.075), 2.3 * Math.cos(0.075)));
+    const target = mount.localToWorld(new THREE.Vector3(0, -2.3 * Math.sin(0.225), 2.3 * Math.cos(0.225)));
     expect(frame.controls.setLookAt).toHaveBeenLastCalledWith(...eye.toArray(), ...target.toArray().map(v => expect.closeTo(v, 8)), false);
   }
+});
+
+it("looks to either side and behind the car without moving the driver mount", () => {
+  const { frame } = drivingCamera();
+  const mount = new THREE.Object3D();
+  new THREE.Group().add(mount);
+  mount.position.set(0.33, 1.29, -0.365);
+  frame.windshield = mount;
+  const aim = vi.fn();
+  frame.controls.setLookAt = aim;
+  frame.rideView.current = frame.viewBlend.current = 1;
+  for (const side of [1, -1, 0]) {
+    for (let i = 0; i < 90; i++) updatePlayerCamera({ ...frame, look: { side, rear: false } });
+    expect(mount.rotation.y).toBeCloseTo(1.1 * side);
+  }
+  updatePlayerCamera({ ...frame, look: { side: 0, rear: true } });
+  expect(aim.mock.lastCall![5]).toBeLessThan(aim.mock.lastCall![2]);
+  expect(mount.position.toArray()).toEqual([0.33, 1.29, -0.365]);
+});
+
+it("leaves the cabin when dismounting even without walking input", () => {
+  const {frame} = drivingCamera();
+  frame.rideView.current = frame.viewBlend.current = 1;
+  frame.firstPersonRef.current = true;
+  updatePlayerCamera({...frame, riding:false, moved:false});
+  expect(frame.rideView.current).toBe(0);
+  expect(frame.firstPersonRef.current).toBe(false);
+  expect(frame.controls.dollyTo).toHaveBeenCalledWith(CAM.distance, false);
 });
 
 it("resets the cabin camera directly behind the vehicle", () => {

@@ -78,6 +78,7 @@ interface PlayerCameraFrame {
   riding: boolean;
   activeVehicle: VehicleKind;
   windshield: THREE.Object3D | null;
+  look?: { side: number; rear: boolean };
   yaw: number;
   speed: number;
   cameraRideSpeed: RefObject<number>;
@@ -106,6 +107,7 @@ export function updatePlayerCamera({
   riding,
   activeVehicle,
   windshield,
+  look,
   yaw,
   speed,
   cameraRideSpeed,
@@ -124,6 +126,8 @@ export function updatePlayerCamera({
 }: PlayerCameraFrame) {
   // Lái xe: nội suy đồng bộ tâm nhìn, góc ngẩng, khoảng cách, FOV và near-plane khi chuyển V để mượt và không cắt cụt cánh tay
   const ride = city && riding;
+  // Lúc xuống xe, neo mắt biến mất trước khi nhân vật bắt đầu đi bộ.
+  if (!ride && activeVehicle === "car" && firstPersonRef.current) reset = true;
   if (reset) {
     rideView.current = 0;
     viewBlend.current = 0;
@@ -146,7 +150,7 @@ export function updatePlayerCamera({
   const v1 = RIDE_VIEWS[1];
   firstPersonRef.current = !!ride && u > 0.55;
   // Ô tô nhìn qua kính chắn gió; xe hai bánh chúc xuống để thấy tay lái.
-  const firstPolar = activeVehicle === "car" ? Math.PI / 2 - 0.075 : v1.polar;
+  const firstPolar = activeVehicle === "car" ? Math.PI / 2 - 0.225 : v1.polar;
   const fpDrop1 = v1.dist * Math.cos(firstPolar);
   const riderOffset = VEHICLE_RIDER[activeVehicle];
   const ahead3 = v3.ahead + sp * 0.5;
@@ -165,7 +169,7 @@ export function updatePlayerCamera({
   const walkFov = fovDeg === undefined ? 40 : THREE.MathUtils.radToDeg(
     2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2) / (16 / 9)),
   );
-  const wantFov = (ride ? v3.fov + (v1.fov - v3.fov) * u : walkFov) + (portrait ? PORTRAIT.fovAdd : 0);
+  const wantFov = (ride ? v3.fov + ((windshield ? 76 : v1.fov) - v3.fov) * u : walkFov) + (portrait ? PORTRAIT.fovAdd : 0);
   const wantNear = ride && u > 0.12 ? 0.05 : 0.35;
   if (
     Math.abs(persp.fov - wantFov) > 0.05 ||
@@ -177,8 +181,16 @@ export function updatePlayerCamera({
     persp.updateProjectionMatrix();
   }
   if (ride && windshield && u > 0) {
-    windshield.getWorldPosition(glassEye);
-    windshield.localToWorld(glassTarget.set(0, -v1.dist * Math.cos(firstPolar), ahead1));
+    const rear = targetFirst && look?.rear;
+    windshield.rotation.y = THREE.MathUtils.damp(windshield.rotation.y, targetFirst ? (look?.side ?? 0) * 1.1 : 0, 9, dt);
+    if (rear) {
+      // Position behind the boot so opaque seat backs cannot block reversing.
+      windshield.parent!.localToWorld(glassEye.set(0, h1 + riderOffset.y, -2.6));
+      windshield.parent!.localToWorld(glassTarget.set(0, h1 + riderOffset.y - fpDrop1, -2.6 - ahead1));
+    } else {
+      windshield.getWorldPosition(glassEye);
+      windshield.localToWorld(glassTarget.set(0, -fpDrop1, ahead1));
+    }
     if (u >= DRIVER_VIEW_READY) {
       controls.setLookAt(glassEye.x, glassEye.y, glassEye.z, glassTarget.x, glassTarget.y, glassTarget.z, false);
       controls.update(0);

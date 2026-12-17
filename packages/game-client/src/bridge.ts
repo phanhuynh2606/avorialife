@@ -183,6 +183,7 @@ export type GameCommand =
   | { type: "toggleRide"; on?: boolean }
   | { type: "drivingTheorySeat"; seat?: { x: number; z: number; yaw: number } }
   | { type: "sitBench"; seat: { x: number; z: number; yaw: number } }
+  | { type: "driverLook"; direction: "left" | "right" | "rear" | null }
   | { type: "cycleRideView" };
 
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
@@ -246,6 +247,7 @@ export interface NearbyInteraction extends ContextAction {
 }
 
 export type GameEvent =
+  | { type: "driverView"; active: boolean }
   | { type: "rideControls"; riding: boolean }
   | { type: "requestEmote"; code: EmoteCode }
   // Thông báo ngắn cho người chơi (vd. tự hạ đồ họa sau khi game bị tắt đột ngột)
@@ -398,7 +400,7 @@ export function createGameBridge() {
     },
     emit: (ev: GameEvent) => {
       // HUD đăng ký lại khi đổi tầng, nên cần đọc được trạng thái tải đang diễn ra.
-      if (ev.type === "colorGrading" || ev.type === "ready" || ev.type === "fps" || ev.type === "sceneLoading" || ev.type === "rideControls") last.set(ev.type, ev);
+      if (ev.type === "colorGrading" || ev.type === "ready" || ev.type === "fps" || ev.type === "sceneLoading" || ev.type === "driverView" || ev.type === "rideControls") last.set(ev.type, ev);
       toHud.forEach((fn) => fn(ev));
     },
     onCommand: (fn: Listener<GameCommand>) => {

@@ -38,6 +38,10 @@
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
     },
+    "./driver-arms": {
+      "types": "./dist/vehicles/DriverArms.d.ts",
+      "default": "./dist/vehicles/DriverArms.js"
+    },
     "./drive-input": {
       "types": "./dist/hanoi/drive-input.d.ts",
       "default": "./dist/hanoi/drive-input.js"

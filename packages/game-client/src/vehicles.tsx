@@ -17,7 +17,9 @@ import {
 } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
+import { DriverWindows } from "./vehicles/DriverWindows";
 import { DriverCabin } from "./vehicles/DriverCabin";
+import type { DriverWheel } from "./vehicles/DriverArms";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
 import { VehicleLights, type VehicleLampPositions } from "./VehicleLights";
 
@@ -64,7 +66,11 @@ const MODELS: Record<
       openDegrees?: number;
       keepWristClear?: boolean;
     };
-    /** Neo camera phía lái, đo trên GLB ở tầm mắt, cách mặt kính 9 cm về trước (+Z). */
+    driverWheel?: DriverWheel;
+    windowBand?: [number, number];
+    /** Cao độ và mép trước chân kính [y, z]. */
+    cowl?: [number, number];
+    /** Điểm mắt trong cabin, đầu xe hướng +Z. */
     windshield?: [number, number, number];
   }
 > = {
@@ -112,7 +118,9 @@ const MODELS: Record<
     wheelRadius: 0.358,
     driverDoor: { stand: [1.43, -0.48], seatShift: [0.015, 0.03, 0.1] },
     speedometer: [0.345, 0.836, 0.424],
-    windshield: [0.378, 1.049, 0.661],
+    windowBand: [0.91, 1.23],
+    driverWheel: { center: [0.345, 0.805, 0.296], radius: 0.168, tilt: 0.233 },
+    windshield: [0.345, 1.105, -0.219],
     lamps: { front: [0.597, 0.652, 1.98], rear: [0.519, 0.681, -2.32] },
   },
   adventure: {
@@ -131,7 +139,10 @@ const MODELS: Record<
     wheelRadius: 0.31,
     driverDoor: { stand: CAR_CLIP_STAND },
     speedometer: [0.33, 1.06, 0.17],
-    windshield: [0.359, 1.33, 0.289],
+    cowl: [1.02, 0.99],
+    windowBand: [0.88, 1.55],
+    driverWheel: { center: [0.33, 1, 0.066], radius: 0.15, tilt: 0.242 },
+    windshield: [0.33, 1.29, -0.365],
     lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] },
   },
   jeep: {
@@ -143,7 +154,10 @@ const MODELS: Record<
     wheelRadius: 0.46,
     driverDoor: { stand: [1.41, -0.61], seatShift: [0, 0.176, -0.024] },
     speedometer: [0.33, 1.236, 0.15],
-    windshield: [0.393, 1.598, 0.786],
+    cowl: [1.22, 0.84],
+    windowBand: [1.125, 1.84],
+    driverWheel: { center: [0.33, 1.176, 0.046], radius: 0.15, tilt: 0.242 },
+    windshield: [0.33, 1.49, -0.38],
     lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] },
   },
   muscle: {
@@ -155,7 +169,10 @@ const MODELS: Record<
     wheelRadius: 0.323,
     driverDoor: { stand: [1.38, -0.52], seatShift: [0, 0.05, -0.02] },
     speedometer: [0.33, 0.91, 0.15],
-    windshield: [0.33, 1.074, 0.53],
+    cowl: [0.955, 0.65],
+    windowBand: [0.91, 1.24],
+    driverWheel: { center: [0.33, 0.85, 0.046], radius: 0.15, tilt: 0.242 },
+    windshield: [0.33, 1.12, -0.39],
     lamps: { front: [0.602, 0.775, 1.845], rear: [0.6, 0.668, -2.19] },
   },
   sedan_ev: {
@@ -167,7 +184,10 @@ const MODELS: Record<
     wheelRadius: 0.35,
     driverDoor: { stand: [1.41, -0.28], seatShift: [0, 0.026, 0.185] },
     speedometer: [0.33, 0.924, 0.3],
-    windshield: [0.396, 1.174, 0.744],
+    cowl: [1.005, 1.04],
+    windowBand: [0.98, 1.35],
+    driverWheel: { center: [0.33, 0.864, 0.196], radius: 0.15, tilt: 0.242 },
+    windshield: [0.33, 1.185, -0.235],
     lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] },
   },
   fullsize_suv: {
@@ -179,7 +199,10 @@ const MODELS: Record<
     wheelRadius: 0.376,
     driverDoor: { stand: [1.39, -0.3], seatShift: [0, 0.085, 0.185] },
     speedometer: [0.33, 1.138, 0.32],
-    windshield: [0.372, 1.421, 0.838],
+    cowl: [1.235, 0.98],
+    windowBand: [1.12, 1.65],
+    driverWheel: { center: [0.33, 1.078, 0.204], radius: 0.15, tilt: 0.242 },
+    windshield: [0.33, 1.37, -0.18],
     lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] },
   },
   suv: {
@@ -191,7 +214,10 @@ const MODELS: Record<
     wheelRadius: 0.41,
     driverDoor: { stand: [1.36, -0.32], seatShift: [0, 0.111, 0.212] },
     speedometer: [0.33, 1.231, 0.36],
-    windshield: [0.372, 1.609, 0.844],
+    cowl: [1.265, 0.95],
+    windowBand: [1.2, 1.89],
+    driverWheel: { center: [0.33, 1.171, 0.251], radius: 0.15, tilt: 0.242 },
+    windshield: [0.33, 1.5, -0.18],
     lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] },
   },
   sport: {
@@ -203,7 +229,10 @@ const MODELS: Record<
     wheelRadius: 0.34,
     driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] },
     speedometer: [0.33, 0.76, 0.29],
-    windshield: [0.358, 0.959, 0.954],
+    cowl: [0.802, 1.11],
+    windowBand: [0.735, 1.115],
+    driverWheel: { center: [0.33, 0.7, 0.181], radius: 0.15, tilt: 0.242 },
+    windshield: [0.33, 0.97, -0.25],
     lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] },
   },
   supercar: {
@@ -215,7 +244,10 @@ const MODELS: Record<
     wheelRadius: 0.31,
     driverDoor: { stand: [1.38, -0.66], seatShift: [0, -0.026, -0.155] },
     speedometer: [0.33, 0.734, 0.25],
-    windshield: [0.359, 0.903, 0.946],
+    cowl: [0.79, 1.18],
+    windowBand: [0.75, 1.1],
+    driverWheel: { center: [0.33, 0.674, 0.146], radius: 0.15, tilt: 0.242 },
+    windshield: [0.33, 0.95, -0.285],
     lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] },
   },
   coupe: {
@@ -227,7 +259,10 @@ const MODELS: Record<
     wheelRadius: 0.32,
     driverDoor: { stand: [1.32, -0.92], seatShift: [0, 0.013, -0.535] },
     speedometer: [0.33, 0.895, -0.25],
-    windshield: [0.343, 1.044, 0.231],
+    cowl: [0.935, 0.39],
+    windowBand: [0.88, 1.25],
+    driverWheel: { center: [0.33, 0.835, -0.402], radius: 0.15, tilt: 0.242 },
+    windshield: [0.33, 1.08, -0.83],
     lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] },
   },
   classic: {
@@ -251,7 +286,9 @@ const MODELS: Record<
     openSeat: [0.28, -0.18, -0.52],
     wheelGrip: [0.28, 0.16, 0.86, -0.12],
     speedometer: [0.245, 1.0, -0.06],
-    windshield: [0.28, 1.059, 0.195],
+    windowBand: [1.01, 1.43],
+    driverWheel: { center: [0.245, 0.94, -0.16], radius: 0.165, tilt: 0.48 },
+    windshield: [0.245, 1.21, -0.59],
   },
 };
 
@@ -267,6 +304,8 @@ export function vehicleRiderSeat(code: VehicleCode) {
   const r = GRIPS[code]?.seat ?? VEHICLE_RIDER[kind];
   return { x: 0, y: r.y, z: r.z, visible: kind !== "car" };
 }
+
+export const vehicleDriverWheel = (code: VehicleCode) => MODELS[code]?.driverWheel;
 
 export const vehicleWindshield = (code: VehicleCode) =>
   MODELS[code]?.windshield;
@@ -625,6 +664,7 @@ function GlbVehicle({
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
         <primitive object={root} />
+        {driverViewRef && def.windowBand && <DriverWindows body={root} view={driverViewRef} band={def.windowBand} kind={kind} cowl={def.cowl} />}
         {driverViewRef && def.speedometer && (
           <DriverCabin
             key={kind}

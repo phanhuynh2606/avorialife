@@ -18,6 +18,15 @@ Danh mục so sánh có **22 mẫu** gồm 11 ô tô và 5 xe hai bánh hiện c
 | P5  | Đồng bộ xe đạp và xe máy                                                                    | Kiểm tra riêng tư thế ngồi, tay nắm, bàn đạp hoặc gác chân, bánh và đèn theo mẫu                              |
 | P6  | Hoàn thiện cabin, camera, tay lái, drift và tối ưu                                          | Đổi góc, vào và ra xe, đánh hết lái hai bên và phục hồi bám đường. Đo trên máy tính và điện thoại thật        |
 
+### P6 · Góc ghế lái ô tô, 17/12/2026
+
+Nhấn V để đổi góc. Trong cabin, giữ Q/E để nhìn trái/phải. Giữ B từ 220 ms để nhìn sau đuôi xe, nhấn nhanh B để xuống xe. Ba nút cảm ứng chỉ hiện ở góc ghế lái. Khi xuống xe, camera trở lại sau nhân vật kể cả khi đứng yên.
+
+- `MODELS` trong `packages/game-client/src/vehicles.tsx` lưu điểm mắt, tâm, bán kính và độ nghiêng vô-lăng theo GLB (+Z về trước). Blender 5.3 đo vành chuẩn 0,137–0,162 m. Falco dùng trục `column` của cabin riêng quay 180° quanh Y. Classic dùng vành gốc. `DriverArms` dùng chung IK với Lab và chỉ giữ tam giác cánh tay của preset local, xoay theo góc lái đến ±0,82 rad.
+- `DriverWindows` đổi geometry trên clone khi vào góc trong vì nhiều mẫu gộp kính và thân chung material. Khi dựng lại GLB cần so lại vùng kính, UV, chân kính và khoảng hở cổ tay. Kiểm tra cả góc ngoài vì dùng chung cache GLB.
+- Chrome local 3127, WebGL2 trên cảnh đường thử tạm với VehicleMesh và LocalDriver, 800 × 450, tốc độ lùi 4 m/s. [Falco](vehicles-upgrade-review/after/p6-driver-supercar-ev.png) · [Sport](vehicles-upgrade-review/after/p6-driver-sport.png) · [Sedan EV](vehicles-upgrade-review/after/p6-driver-sedan-ev.png) · [Fullsize SUV](vehicles-upgrade-review/after/p6-driver-fullsize-suv.png) · [11 xe](vehicles-upgrade-review/after/p6-driver-grid.png) · [HUD 375 px](vehicles-upgrade-review/after/p6-driver-mobile.png).
+- Chrome với PlayerController trên Canvas tạm, đổi xe và đổi V nhiều lần, Q/E, giữ B, đánh hết lái hai bên, lùi, xuống và lên lại. Xe thứ hai không truyền driverViewRef không có tay hay đồng hồ cabin riêng. Còn viền kính và trụ chưa liền ở một số mẫu, nhất là Muscle và Coupe. Vành gộp trong thân xe không có node xoay độc lập. Chưa nghiệm thu phố thật, multiplayer hai phiên, điện thoại thật, hiệu năng hay drift.
+
 ### P5 · Xe hai bánh, 17/12/2026
 
 [Trước sửa](vehicles-upgrade-review/before/p5-male.jpg) · [Sau sửa nam](vehicles-upgrade-review/after/p5-male.jpg) · [Sau sửa nữ](vehicles-upgrade-review/after/p5-female.jpg). Hàng theo bảng dưới. Cột lần lượt là bên trái khi đi thẳng, sau chéo khi rẽ hết trái và trên cao khi rẽ hết phải.

@@ -51,7 +51,7 @@ import {
   type VehicleCode,
   VEHICLES,
 } from "@avoria/game-config";
-import { BicycleMesh, CAR_CLIP_DURATION, CAR_CLIP_STAND, vehicleWindshield, driverDoorAngle, driverDoorSounds, driverSeatBlend, vehicleDriverDoor, vehicleRiderSeat } from "./vehicles";
+import { BicycleMesh, CAR_CLIP_DURATION, CAR_CLIP_STAND, vehicleDriverWheel, vehicleWindshield, driverDoorAngle, driverDoorSounds, driverSeatBlend, vehicleDriverDoor, vehicleRiderSeat } from "./vehicles";
 import { ParkedVehicle } from "./vehicles/ParkedVehicle";
 import { useContactShadow } from "./ContactShadows";
 export { BicycleMesh };
@@ -77,6 +77,8 @@ import {
   walkable,
 } from "./player-walk";
 import { RiderRig } from "./rider-rig";
+import { LocalDriver } from "./vehicles/DriverArms";
+import { useDriverLook } from "./hooks/use-driver-look";
 import { LocalRide } from "./LocalRide";
 import { useHallSeat } from "./interior/hall-seats";
 import { useDrivingTheorySeat } from "./hooks/use-driving-theory-seat";
@@ -368,6 +370,10 @@ export function PlayerController({
   const firstPersonRef = useRef(false);
   const hideBody = useRef(false);
   const windshield = useRef<THREE.Object3D>(null);
+  const driverWheel = vehicleDriverWheel(activeCode);
+  const [inCabin, setInCabin] = useState(false);
+  const driverActive = inCabin && riding && !rideTransition && !freeCam && !!driverWheel;
+  const driverLook = useDriverLook(bridge, driverActive, ride.requestRide);
   const windshieldPosition = vehicleWindshield(activeCode);
   const closedCar = activeVehicle === "car" && !vehicleRiderSeat(activeCode).visible;
   // tay lái: tiến dần tới hướng bấm A/D thay vì bẻ ngoặt ngay
@@ -853,7 +859,7 @@ export function PlayerController({
     const reset = cameraReset.current;
     cameraReset.current = false;
     updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, outdoor, riding: ridingRef.current, activeVehicle,
-      windshield: windshield.current,
+      windshield: windshield.current, look: driverLook.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, fovDeg, walkView, reset, dt });
     if (outdoor && camera instanceof THREE.PerspectiveCamera) {
@@ -869,6 +875,8 @@ export function PlayerController({
       }
     }
     // Chỉ ẩn vỏ xe trong lúc camera đi xuyên qua cabin tới neo kính.
+    const ready = !!driverWheel && ridingRef.current && viewBlend.current >= DRIVER_VIEW_READY;
+    if (ready !== inCabin) setInCabin(ready);
     hideBody.current = firstPersonRef.current && closedCar && viewBlend.current < DRIVER_VIEW_READY;
   });
 
@@ -938,6 +946,11 @@ export function PlayerController({
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
         {(ride.pending || riding || rideTransition) && (
           <group key={activeCode} visible={riding || !!rideTransition}>
+            {driverActive && driverWheel && (
+              <Suspense fallback={null}>
+                <LocalDriver wheel={driverWheel} preset={character?.preset ?? CHARACTERS_CONFIG.defaultPreset} steer={steer} />
+              </Suspense>
+            )}
             <LocalRide plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
           </group>
         )}

@@ -3,8 +3,8 @@ import { useState, useEffect, useMemo, useRef, type RefObject } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three/webgpu";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { PLAYER_HEIGHT, VEHICLES, presetModelUrl } from "@avoria/game-config";
+import { DriverArms } from "@avoria/game-client/driver-arms";
+import { VEHICLES } from "@avoria/game-config";
 import { driveInput } from "@avoria/game-client/drive-input";
 import css from "./VehicleLab.module.css";
 
@@ -118,209 +118,6 @@ export function DrivePanel({
   );
 }
 
-function Driver({ wheel }: { wheel: T.Object3D }) {
-  const { scene } = useGLTF(presetModelUrl("male_01"));
-  const { animations } = useGLTF(
-    "/models/characters/vehicle-transitions.glb?v=low-seats",
-  );
-  const driver = useMemo(() => {
-    const avatar = clone(scene);
-    avatar.scale.setScalar(1);
-    avatar.scale.setScalar(
-      PLAYER_HEIGHT /
-        new T.Box3().setFromObject(avatar).getSize(new T.Vector3()).y,
-    );
-    const clip = T.AnimationClip.findByName(animations, "car_enter_supercar");
-    if (!clip) throw Error("Thiếu tư thế lái Supercar");
-    const mixer = new T.AnimationMixer(avatar);
-    const action = mixer.clipAction(clip);
-    action.clampWhenFinished = true;
-    action.setLoop(T.LoopOnce, 1).play();
-    mixer.update(clip.duration);
-    avatar.rotation.y = Math.PI;
-    const bone = (name: string) => avatar.getObjectByName("mixamorig" + name)!;
-    const pos = (b: T.Object3D) => b.getWorldPosition(new T.Vector3());
-    avatar.position.add(
-      new T.Vector3(-0.345, 0.43, 0.21).sub(pos(bone("Hips"))),
-    );
-    bone("Head").scale.setScalar(0.001);
-    const arms = ["Left", "Right"].map((side) => {
-      const upper = bone(side + "Arm"),
-        lower = bone(side + "ForeArm"),
-        hand = bone(side + "Hand");
-      // First-person shoulder anchors keep the short preset arms in reach at full lock.
-      upper.position.copy(
-        upper.parent!.worldToLocal(
-          new T.Vector3(side === "Left" ? -0.501 : -0.189, 0.81, 0.022),
-        ),
-      );
-      // Derive the curl axis from this avatar’s palm, independent of the bone roll.
-      const forward = pos(bone(side + "HandMiddle1"))
-        .sub(pos(hand))
-        .normalize();
-      const across = pos(bone(side + "HandIndex1"))
-        .sub(pos(bone(side + "HandPinky1")))
-        .normalize();
-      const palm = new T.Vector3()
-        .crossVectors(across, forward)
-        .normalize()
-        .multiplyScalar(side === "Left" ? -1 : 1);
-      const sign = side === "Left" ? -1 : 1;
-      // Align the knuckle row with the rim tangent and curl around its 24 mm section.
-      const tangent = new T.Vector3()
-        .crossVectors(forward, palm)
-        .multiplyScalar(sign)
-        .normalize();
-      const orientation = new T.Quaternion()
-        .setFromRotationMatrix(
-          new T.Matrix4().makeBasis(
-            forward.clone().multiplyScalar(sign),
-            tangent,
-            palm.clone().negate(),
-          ),
-        )
-        .invert();
-      const gripRotation = hand
-        .getWorldQuaternion(new T.Quaternion())
-        .premultiply(orientation);
-      const wrist = pos(hand)
-        .sub(pos(bone(side + "HandMiddle1")))
-        .applyQuaternion(orientation);
-      const tilt = new T.Quaternion().setFromAxisAngle(
-        new T.Vector3(0, 0, 1),
-        sign * 0.32,
-      );
-      // Pivot around the rim contact to keep the wrist outside the spokes.
-      const wrap = new T.Quaternion().setFromAxisAngle(
-        new T.Vector3(0, 1, 0),
-        sign * 0.92,
-      );
-      gripRotation.premultiply(tilt).premultiply(wrap);
-      wrist.applyQuaternion(tilt);
-      wrist.x += sign * 0.015;
-      wrist.z += 0.048;
-      wrist.y += 0.015;
-      wrist.applyQuaternion(wrap);
-      const thumb = bone(side + "HandThumb2");
-      thumb.rotateOnAxis(
-        across
-          .clone()
-          .applyQuaternion(
-            thumb.getWorldQuaternion(new T.Quaternion()).invert(),
-          ),
-        sign * 0.34,
-      );
-      const axis = tangent.multiplyScalar(sign);
-      for (const digit of ["Index", "Middle", "Ring", "Pinky"]) {
-        for (const [i, curl] of [0.8, 1.13, 0.72].entries()) {
-          const joint = bone(side + "Hand" + digit + (i + 1));
-          joint.rotateOnAxis(
-            axis
-              .clone()
-              .applyQuaternion(
-                joint.getWorldQuaternion(new T.Quaternion()).invert(),
-              ),
-            curl,
-          );
-        }
-      }
-      return {
-        upper,
-        lower,
-        hand,
-        side: sign,
-        wrist,
-        gripRotation,
-        rest: [upper.quaternion.clone(), lower.quaternion.clone()],
-        a: pos(upper).distanceTo(pos(lower)),
-        b: pos(lower).distanceTo(pos(hand)),
-      };
-    });
-    return { avatar, arms };
-  }, [scene, animations]);
-  const scratch = useMemo(
-    () => ({
-      start: new T.Vector3(),
-      elbow: new T.Vector3(),
-      target: new T.Vector3(),
-      dir: new T.Vector3(),
-      pole: new T.Vector3(),
-      q: new T.Quaternion(),
-      u: new T.Vector3(),
-      v: new T.Vector3(),
-      origin: new T.Vector3(),
-      parent: new T.Quaternion(),
-    }),
-    [],
-  );
-  useFrame(() => {
-    const { start, elbow, target, dir, pole, q, u, v, origin, parent } =
-      scratch;
-    function aim(joint: T.Object3D, end: T.Object3D, point: T.Vector3) {
-      joint.getWorldPosition(origin);
-      end.getWorldPosition(u);
-      v.copy(point);
-      joint.parent!.getWorldQuaternion(parent).invert();
-      q.setFromUnitVectors(
-        u.sub(origin).normalize().applyQuaternion(parent),
-        v.sub(origin).normalize().applyQuaternion(parent),
-      );
-      joint.quaternion.premultiply(q);
-    }
-    if (!driver.avatar.parent?.visible) return;
-    for (const {
-      upper,
-      lower,
-      hand,
-      side,
-      rest,
-      a,
-      b,
-      wrist,
-      gripRotation,
-    } of driver.arms) {
-      upper.quaternion.copy(rest[0]!);
-      lower.quaternion.copy(rest[1]!);
-
-      upper.getWorldPosition(start);
-      target.copy(wrist);
-      target.x += side * 0.168;
-      wheel.localToWorld(target);
-      dir.subVectors(target, start);
-      const d = T.MathUtils.clamp(
-        dir.length(),
-        Math.abs(a - b) + 0.001,
-        a + b - 0.001,
-      );
-      dir.normalize();
-      const reach = (a * a - b * b + d * d) / (2 * d);
-      pole
-        .set(side * 0.5, -1, 0.3)
-        .transformDirection(driver.avatar.parent!.matrixWorld);
-      pole.addScaledVector(dir, -pole.dot(dir)).normalize();
-      elbow
-        .copy(start)
-        .addScaledVector(dir, reach)
-        .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - reach * reach)));
-      aim(upper, lower, elbow);
-      aim(lower, hand, target);
-      lower.getWorldQuaternion(parent).invert();
-      hand.quaternion
-        .copy(parent)
-        .multiply(wheel.getWorldQuaternion(q))
-        .multiply(gripRotation);
-    }
-  });
-  useEffect(
-    () => () =>
-      driver.avatar.traverse((o) => {
-        if (o instanceof T.SkinnedMesh) o.skeleton.dispose();
-      }),
-    [driver],
-  );
-  return <primitive object={driver.avatar} />;
-}
-
 function Speedometer({ speed }: { speed: RefObject<number> }) {
   const display = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -379,7 +176,7 @@ function Cabin({
     <>
       <primitive object={model} />
       <Speedometer speed={speed} />
-      <Driver wheel={wheel} />
+      <DriverArms wheel={wheel} preset="male_01" radius={0.168} />
     </>
   );
 }

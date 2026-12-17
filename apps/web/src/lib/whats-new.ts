@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.17",
     date: "17/12/2026",
     items: [
+      "Khi lái ô tô, nhấn V để thấy tay cầm vô-lăng. Giữ Q hoặc E để nhìn ngang, giữ B để nhìn sau, nhấn nhanh B để xuống xe. Điện thoại có nút nhìn riêng.",
       "Sửa lỗi thân xe che khuất đường khi nhìn từ khoang lái Falco R.",
       "Nhấn V khi lái ô tô để xem đồng hồ km/h sau vô-lăng và khám phá khoang lái chi tiết của Falco R.",
       "Sport đỏ và Supercar cam có mâm nan đôi, đèn mới và kính khói. Xe đã mua vẫn giữ nguyên trong gara.",

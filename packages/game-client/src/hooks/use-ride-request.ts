@@ -97,5 +97,5 @@ export function useRideRequest(
     return pending;
   }
 
-  return { riding, ridingRef, setRiding, pending, dismount, onReadyChange, onLoadError, takeReadyRequest };
+  return { requestRide, riding, ridingRef, setRiding, pending, dismount, onReadyChange, onLoadError, takeReadyRequest };
 }
