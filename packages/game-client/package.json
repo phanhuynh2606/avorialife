@@ -38,6 +38,14 @@
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
     },
+    "./drive-input": {
+      "types": "./dist/hanoi/drive-input.d.ts",
+      "default": "./dist/hanoi/drive-input.js"
+    },
+    "./environment": {
+      "types": "./dist/prepare-environment.d.ts",
+      "default": "./dist/prepare-environment.js"
+    },
     "./audio": {
       "types": "./dist/audio/sfx.d.ts",
       "default": "./dist/audio/sfx.js"

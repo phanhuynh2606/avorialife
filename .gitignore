@@ -46,6 +46,9 @@ temp/
 # Asset bên thứ ba (Fab Standard License: không phân phối lại dạng rời) — chép từ máy, không commit
 apps/web/public/vendor/
 
+# ADR-046 · imported lab GLBs and their license
+/apps/web/public/models/vehicles/lab/imported/
+
 # Tài nguyên tạm, không đưa vào repo (agent/ripgrep cũng bỏ qua)
 apps/web/public/xomfarm/
 .img2threejs/

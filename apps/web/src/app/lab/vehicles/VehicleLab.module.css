@@ -1,0 +1,192 @@
+.lab {
+  display: flex;
+  height: 100dvh;
+  font: 14px system-ui;
+  color: #34271a;
+}
+.menu {
+  width: 230px;
+  overflow: auto;
+  padding: 8px;
+  background: #f4ecd8;
+}
+.stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.samples {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.samples b,
+.samples label {
+  grid-column: 1/-1;
+}
+.samples button {
+  padding: 8px 2px;
+  border-radius: 6px;
+  background: #fff8e8;
+  border: 1px solid #8a6a3a;
+}
+.samples button[aria-pressed="true"] {
+  background: #c9a46a;
+}
+.steering {
+  width: max-content;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  justify-content: center;
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  padding: 8px;
+  border-radius: 10px;
+  background: #fff8e8;
+  z-index: 1;
+}
+.steering input[type="color"] {
+  width: 40px;
+  vertical-align: middle;
+}
+.steering input[type="range"] {
+  width: min(34vw, 260px);
+}
+.steering button {
+  padding: 7px;
+  background: #efd8af;
+  border-radius: 6px;
+}
+@media (max-width: 660px) {
+  .lab {
+    flex-direction: column-reverse;
+  }
+  .menu {
+    width: auto;
+    height: 30dvh;
+  }
+  .menu > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 6px;
+  }
+  .menu b {
+    grid-column: 1/-1;
+  }
+}
+
+.test {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  font: 600 14px system-ui;
+  color: white;
+  background: #192e36;
+}
+.drive,
+.test button,
+.bar output,
+.pad span {
+  border: 0;
+  border-radius: 14px;
+  padding: 12px 16px;
+  background: #18353bee;
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  touch-action: none;
+  user-select: none;
+}
+.drive {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.bar,
+.pad {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  left: 14px;
+  right: 14px;
+  pointer-events: none;
+}
+.bar {
+  top: 14px;
+}
+.bar output {
+  margin-right: auto;
+  color: #ffde92;
+  font-variant-numeric: tabular-nums;
+}
+.pad {
+  bottom: 18px;
+  justify-content: space-between;
+}
+.pad div {
+  display: flex;
+  gap: 6px;
+}
+.test button {
+  pointer-events: auto;
+}
+.test button:active,
+.drive:hover {
+  background: #a45129;
+}
+.pad button {
+  min-height: 56px;
+  min-width: 62px;
+}
+@media (max-width: 850px) {
+  .pad span {
+    display: none;
+  }
+  .test button,
+  .bar output {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .bar,
+  .pad {
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+}
+
+.moving + .pad span {
+  visibility: hidden;
+}
+.pad span {
+  font-size: 12px;
+  opacity: 0.86;
+}
+.test button:focus-visible {
+  outline: 3px solid #ffa53f;
+}
+@media (pointer: fine) and (min-width: 850px) {
+  .pad div {
+    opacity: 0.78;
+  }
+}
+@media (max-width: 450px) {
+  .bar output {
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 5px;
+  }
+  .pad button {
+    padding: 6px;
+    min-width: 44px;
+  }
+}

@@ -1,4 +1,5 @@
 import * as THREE from "three/webgpu";
+export { SHOWROOM_ENVIRONMENT } from "@avoria/assets-manifest";
 
 const prepared = new WeakMap<
   THREE.WebGPURenderer,
