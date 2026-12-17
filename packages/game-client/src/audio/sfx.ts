@@ -181,3 +181,27 @@ export function createEngine(code: VehicleCode) {
     },
   };
 }
+
+/** Tiếng nổ ống xả khi nhả ga (Động cơ cấp 3): tổng hợp tại chỗ, 2 tiếng pụp ngắn, không cần file mp3. */
+export function playBackfire() {
+  const output = getAudioOutput("sfx");
+  if (!output || !getAudioVolumes().sfx || document.hidden) return;
+  const { context: audio, gain } = output;
+  const length = Math.floor(audio.sampleRate * 0.09);
+  const noise = audio.createBuffer(1, length, audio.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (length * 0.18));
+  for (const [delay, volume] of [[0, 0.55], [0.07 + Math.random() * 0.04, 0.35]] as const) {
+    const source = audio.createBufferSource();
+    source.buffer = noise;
+    source.playbackRate.value = 0.8 + Math.random() * 0.3;
+    // Lọc thấp cho ra tiếng "pụp" trầm thay vì tiếng xì.
+    const filter = audio.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 900;
+    const level = audio.createGain();
+    level.gain.value = volume;
+    source.connect(filter).connect(level).connect(gain);
+    source.start(audio.currentTime + delay);
+  }
+}

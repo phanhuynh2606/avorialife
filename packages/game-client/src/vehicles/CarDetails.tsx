@@ -9,6 +9,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as T from "three/webgpu";
 import { RIM_COLORS, type VehiclePaint } from "@avoria/game-config";
+import { playBackfire } from "../audio/sfx";
 
 export const ExhaustEffects = createContext(true);
 
@@ -101,8 +102,11 @@ export function CarDetails({
     const speed = speedRef.current;
     // Remote snapshots carry velocity only. Approximate lift-off from the first deceleration.
     const gas = throttleRef ? throttleRef.current > 0 : speed >= state.speed;
-    if (state.gas && !gas && speed > maxSpeed * 0.7) state.left = 0.13;
-    else state.left = Math.max(0, state.left - dt);
+    if (state.gas && !gas && speed > maxSpeed * 0.7) {
+      state.left = 0.13;
+      // Chỉ xe mình có throttleRef mới phát tiếng: âm thanh không theo vị trí, xe người khác sẽ ồn khắp phố.
+      if (throttleRef) playBackfire();
+    } else state.left = Math.max(0, state.left - dt);
     state.gas = gas;
     state.speed = speed;
     flame.current.visible = state.left > 0;

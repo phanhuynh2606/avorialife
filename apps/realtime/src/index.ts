@@ -90,6 +90,7 @@ const rt = createRealtimeServer(server, {
   origins: (process.env["WEB_ORIGINS"] || "http://localhost:3000").split(","),
   presence: redis,
   vehicleConfig,
+  vehicleUpgradeConfig: createConfigSource("vehicleUpgrades", db, redis),
   shipper: createShipperRuntime(db, redis, shipperConfig, vehicleConfig, createLicenseRuntime(db, redis)),
   npcRide: { db, config: shipperConfig },
   recordDiscovery: (playerId, code) => recordHanoiDiscovery(db, playerId, code),

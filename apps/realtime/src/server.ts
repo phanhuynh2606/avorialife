@@ -28,6 +28,8 @@ import {
   DRIVING_GROUND,
   interiorWalkable,
   applyVehiclesConfig,
+  VEHICLE_UPGRADES_CONFIG,
+  type VehicleUpgradesConfig,
   SPAWN_POINT,
   interiorOfZone,
   VEHICLES,
@@ -108,6 +110,8 @@ export function createRealtimeServer(
     minigameBot?: BotRunner;
     vehicles?: VehicleStore;
     vehicleConfig?: ConfigSource<Record<VehicleCode, VehicleDef>>;
+    /** Bản Admin của % nâng cấp: tốc độ trần phải khớp số client đang dùng. */
+    vehicleUpgradeConfig?: ConfigSource<VehicleUpgradesConfig>;
     pets?: { load(playerId: string): Promise<WalkingPet | null> };
     /** Làm thêm ngoài phố; bỏ trống thì không mở việc. */
     jobs?: JobStore;
@@ -227,6 +231,7 @@ export function createRealtimeServer(
   let trackedPoiCodes = presencePoiCodes(VEHICLES);
   let appliedFleet: Record<VehicleCode, VehicleDef> | undefined;
   const syncVehicleConfig = async () => {
+    if (opts.vehicleUpgradeConfig) Object.assign(VEHICLE_UPGRADES_CONFIG, await opts.vehicleUpgradeConfig.get());
     if (!opts.vehicleConfig) return;
     const fleet = await opts.vehicleConfig.get();
     if (fleet === appliedFleet) return;
