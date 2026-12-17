@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -10,6 +11,10 @@ import * as THREE from "three/webgpu";
 import type { VehicleCode } from "@avoria/game-config";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 import { useDispose } from "../hooks/use-dispose";
+import { usePrecompiled } from "../hooks/use-precompiled";
+
+// Tải và biên dịch cabin ẩn sau khi lên xe: lần bấm V đầu không còn khựng ~100 ms (STR-20).
+const CABIN_PRELOAD_DELAY_MS = 1500;
 
 import { CabinInterior } from "./CorsaInterior";
 import type { DriverWheel } from "./DriverArms";
@@ -40,6 +45,10 @@ export function DriverCabin(props: DriverCabinProps) {
   const [loaded, setLoaded] = useState(false);
   const group = useRef<THREE.Group>(null);
   const { body } = props;
+  useEffect(() => {
+    const timer = setTimeout(() => setLoaded(true), CABIN_PRELOAD_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
   useLayoutEffect(
     () => () => {
       body.visible = true;
@@ -93,6 +102,8 @@ function FullInterior(props: DriverCabinProps) {
     [cabin.family],
   );
   const [model] = useAmbientVehicleModels(urls);
+  const compiled = useRef<THREE.Group>(null);
+  usePrecompiled(model ?? null, compiled);
   if (!model)
     return (
       <>
@@ -107,14 +118,14 @@ function FullInterior(props: DriverCabinProps) {
         ? [0, 0.034, 0.152]
         : [0, 0, 0.252];
   return (
-    <>
+    <group ref={compiled}>
       <CabinInterior {...props} model={model} paint={paint} />
       {cabin.family !== "classic" && (
         <group position={wheel.center} scale={cabin.scale}>
           <Speedometer {...props} position={offset} />
         </group>
       )}
-    </>
+    </group>
   );
 }
 
