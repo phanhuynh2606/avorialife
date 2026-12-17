@@ -286,7 +286,10 @@ def split_car(source, output, finish=False, back=None):
         box(floor_mesh, (-sill_x+.03,-front+.12,floor-.06),
             (sill_x-.025,-rear+.15,floor), trim_slot)
         interior = Surface()
-        cockpit(interior, trim_slot, cushion, steering, .245 if drop > .3 else advance)
+        reach = .245 if drop > .3 else advance
+        cockpit(interior, trim_slot, cushion, steering, reach)
+        # Driver view: a dash ahead of the wheel hides the hollow footwell and the body's inner faces.
+        box(interior, (-sill_x+.08, -.72-reach, .74-steering), (sill_x-.08, -.24-reach, .93-steering), trim_slot)
         shift = Vector((0, -offset_z, seat_rise))
         for corners, slot in interior.corners:
             floor_mesh.add([(point + shift, normal, uv) for point, normal, uv in corners], slot)
