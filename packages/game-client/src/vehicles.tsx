@@ -284,9 +284,9 @@ const MODELS: Record<
     openSeat: [0.28, -0.18, -0.52],
     wheelGrip: [0.28, 0.16, 0.86, -0.12],
     speedometer: [0.245, 1.0, -0.06],
-    driverWheel: { center: [0.245, 0.94, -0.16], radius: 0.165, tilt: 0.48 },
+    driverWheel: { center: [0.245, 0.94, -0.16], radius: 0.194, tilt: 0.48 },
     cabinPaint: "#efe8d9",
-    cabin: { family: "corsa", scale: [0.71, 0.97, 0.71], leather: "#693b29", trim: "#99512c", stitch: "#facc92" },
+    cabin: { family: "classic", scale: [1, 1, 1], leather: "#693b29", trim: "#99512c", stitch: "#facc92" },
     windshield: [0.245, 1.21, -0.59],
   },
 };

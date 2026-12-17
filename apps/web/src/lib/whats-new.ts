@@ -1,6 +1,13 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.18",
+    date: "18/12/2026",
+    items: [
+      "Xe cổ 1936 có khoang mui trần, taplô gỗ, đồng hồ kim và vô-lăng ba nan vành mảnh.",
+    ],
+  },
+  {
     version: "2026.12.17",
     date: "17/12/2026",
     items: [

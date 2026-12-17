@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three/webgpu";
 import type { VehicleCode } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
@@ -9,6 +9,7 @@ import type { CabinStyle } from "./DriverCabin";
 interface CabinInteriorProps {
   model: THREE.Group;
   hood?: THREE.Object3D;
+  speed: RefObject<number>;
   steer?: RefObject<number>;
   wheel: DriverWheel;
   cabin: CabinStyle;
@@ -45,6 +46,7 @@ export function CabinInterior({
   model,
   hood,
   steer,
+  speed,
   wheel,
   cabin,
   paint = "#526372",
@@ -66,7 +68,9 @@ export function CabinInterior({
       ? 0.168
       : cabin.family === "strale"
         ? 0.178
-        : 0.171;
+        : cabin.family === "classic"
+          ? 0.194
+          : 0.171;
   useTint(
     interior,
     "leather",
@@ -77,7 +81,13 @@ export function CabinInterior({
     interior,
     "trim",
     cabin.trim,
-    kind === "sedan_ev" ? 0.16 : kind === "jeep" ? 0.95 : 0.42,
+    kind === "classic"
+      ? 0.21
+      : kind === "sedan_ev"
+        ? 0.16
+        : kind === "jeep"
+          ? 0.95
+          : 0.42,
   );
   useTint(interior, "stitch", cabin.stitch);
   useTint(interior, "paint", paint);
@@ -91,10 +101,71 @@ export function CabinInterior({
         {interior.map((node) => (
           <primitive key={node.uuid} object={node} />
         ))}
+        {cabin.family === "classic" && <ClassicDial speed={speed} />}
         {cabin.family === "corsa" && <CenterPanel vent={kind === "jeep"} />}
       </group>
       <group rotation-x={-wheel.tilt} scale={wheel.radius / radius}>
         <primitive object={rim} />
+      </group>
+    </group>
+  );
+}
+
+// Thang 0–120 km/h, quét 240° theo chiều kim đồng hồ.
+function ClassicDial({ speed }: Pick<CabinInteriorProps, "speed">) {
+  const needle = useRef<THREE.Group>(null);
+  const map = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#ffeac0";
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.translate(256, 256);
+    ctx.fillStyle = "#311d13";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 52px Georgia";
+    for (let kmh = 0; kmh <= 120; kmh += 5) {
+      const angle = THREE.MathUtils.degToRad(kmh * 2 - 120);
+      ctx.save();
+      ctx.rotate(angle);
+      ctx.fillRect(-4, -245, 8, kmh % 20 ? 16 : 34);
+      ctx.restore();
+      if (kmh % 20 === 0)
+        ctx.fillText(
+          String(kmh),
+          166 * Math.sin(angle),
+          -166 * Math.cos(angle),
+        );
+    }
+    ctx.font = "bold 42px Georgia";
+    ctx.fillText("km/h", 0, 150);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }, []);
+  useDispose(map, (texture) => texture.dispose());
+  useFrame(() => {
+    if (needle.current)
+      needle.current.rotation.z = THREE.MathUtils.degToRad(
+        120 - Math.min(120, Math.abs(speed.current) * 3.6) * 2,
+      );
+  });
+  return (
+    <group position={[0.46, 0, -0.189]}>
+      <mesh>
+        <circleGeometry args={[0.072, 48]} />
+        <meshBasicMaterial map={map} toneMapped={false} />
+      </mesh>
+      <group ref={needle}>
+        <mesh position={[0, 0.024, 0.001]}>
+          <planeGeometry args={[0.004, 0.076]} />
+          <meshBasicMaterial color="#b01a0a" />
+        </mesh>
+        <mesh position={[0, 0, 0.002]}>
+          <circleGeometry args={[0.007, 16]} />
+          <meshBasicMaterial color="#271913" />
+        </mesh>
       </group>
     </group>
   );

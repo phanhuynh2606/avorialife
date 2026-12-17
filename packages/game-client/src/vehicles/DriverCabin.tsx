@@ -15,7 +15,7 @@ import { CabinInterior } from "./CorsaInterior";
 import type { DriverWheel } from "./DriverArms";
 
 export interface CabinStyle {
-  family: "corsa" | "falco" | "strale";
+  family: "corsa" | "falco" | "strale" | "classic";
   scale: [number, number, number];
   leather: string;
   trim: string;
@@ -74,7 +74,7 @@ function FullInterior(props: DriverCabinProps) {
     return (
       <>
         <CabinFallback body={body} />
-        <Speedometer {...props} />
+        {cabin.family !== "classic" && <Speedometer {...props} />}
       </>
     );
   const offset: [number, number, number] =
@@ -82,13 +82,15 @@ function FullInterior(props: DriverCabinProps) {
       ? [0, 0.052, 0.128]
       : cabin.family === "strale"
         ? [0, 0.034, 0.152]
-        : [0, props.kind === "classic" ? 0.034 : 0, 0.252];
+        : [0, 0, 0.252];
   return (
     <>
       <CabinInterior {...props} model={model} />
-      <group position={wheel.center} scale={cabin.scale}>
-        <Speedometer {...props} position={offset} />
-      </group>
+      {cabin.family !== "classic" && (
+        <group position={wheel.center} scale={cabin.scale}>
+          <Speedometer {...props} position={offset} />
+        </group>
+      )}
     </>
   );
 }
