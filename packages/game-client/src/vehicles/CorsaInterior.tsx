@@ -1,76 +1,28 @@
 import { useFrame } from "@react-three/fiber";
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  type RefObject,
-} from "react";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { useLayoutEffect, useMemo, type RefObject } from "react";
 import * as THREE from "three/webgpu";
+import type { VehicleCode } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
 import type { DriverWheel } from "./DriverArms";
+import type { CabinStyle } from "./DriverCabin";
 
-interface CorsaParts {
-  paint: THREE.Object3D;
-  rim: THREE.Object3D;
-  interior: THREE.Object3D;
-}
-let shared: Promise<CorsaParts> | undefined;
-
-// Giữ một GLB cho cả phiên, chỉ clone node để xoay vô-lăng riêng.
-export function useCorsaCabin(active: boolean) {
-  const [model, setModel] = useState<CorsaParts>();
-  useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    shared ??= new GLTFLoader()
-      .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync("/models/vehicles/corsa-cabin.glb")
-      .then(({ scene }) => {
-        const rim = scene.getObjectByName("steering_wheel");
-        const interior = scene.getObjectByName("interior");
-        const paint = scene.getObjectByName("paint");
-        if (!rim || !interior || !paint) throw new Error("Invalid Corsa GLB");
-        return { rim, interior, paint };
-      });
-    void shared.then(
-      ({ rim, interior, paint }) => {
-        if (!cancelled)
-          setModel({
-            paint: paint.clone(),
-            rim: rim.clone(),
-            interior: interior.clone(),
-          });
-      },
-      (error) => {
-        shared = undefined;
-        console.warn("Corsa cabin fallback", error);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [active]);
-  return model;
-}
-
-interface CorsaInteriorProps {
-  model: CorsaParts;
+interface CabinInteriorProps {
+  model: THREE.Group;
   steer?: RefObject<number>;
   wheel: DriverWheel;
-  scale: [number, number, number];
+  cabin: CabinStyle;
   paint?: string;
-  walnut?: boolean;
+  kind: VehicleCode;
 }
 
-const walnutTint = new THREE.Color(1.65, 0.83, 0.52);
-
-function useTint(node: THREE.Object3D, color?: THREE.ColorRepresentation) {
+function useTint(
+  nodes: THREE.Object3D[],
+  region: string,
+  color: string,
+  roughness = 0.68,
+) {
   useLayoutEffect(() => {
-    if (color === undefined) return;
-    const mesh = node.children[0];
+    const mesh = nodes.find((node) => node.name === region)?.children[0];
     if (
       !(mesh instanceof THREE.Mesh) ||
       !(mesh.material instanceof THREE.MeshStandardMaterial)
@@ -79,36 +31,64 @@ function useTint(node: THREE.Object3D, color?: THREE.ColorRepresentation) {
     const original = mesh.material;
     const material = original.clone();
     material.color.set(color);
+    material.roughness = roughness;
     mesh.material = material;
     return () => {
       mesh.material = original;
       material.dispose();
     };
-  }, [node, color]);
+  }, [nodes, region, color, roughness]);
 }
 
-export function CorsaInterior({
+export function CabinInterior({
   model,
   steer,
   wheel,
-  scale,
-  paint: color,
-  walnut,
-}: CorsaInteriorProps) {
-  const { rim, interior, paint } = model;
-  useTint(interior, walnut ? walnutTint : undefined);
-  useTint(paint, color);
+  cabin,
+  paint = "#526372",
+  kind,
+}: CabinInteriorProps) {
+  const { rim, interior } = useMemo(() => {
+    const rim = model.getObjectByName("steering_wheel")!;
+    return {
+      rim: rim.clone(),
+      interior: model.children
+        .filter((node) => node !== rim)
+        .map((node) => node.clone()),
+    };
+  }, [model]);
+  const radius =
+    cabin.family === "falco"
+      ? 0.168
+      : cabin.family === "strale"
+        ? 0.178
+        : 0.171;
+  useTint(
+    interior,
+    "leather",
+    cabin.leather,
+    kind === "supercar" || kind === "jeep" ? 0.96 : 0.68,
+  );
+  useTint(
+    interior,
+    "trim",
+    cabin.trim,
+    kind === "sedan_ev" ? 0.16 : kind === "jeep" ? 0.95 : 0.42,
+  );
+  useTint(interior, "stitch", cabin.stitch);
+  useTint(interior, "paint", paint);
   useFrame(() => {
     rim.rotation.z = (steer?.current ?? 0) * 0.82;
   });
   return (
     <group position={wheel.center} rotation-y={Math.PI}>
-      <group scale={scale}>
-        <primitive object={interior} />
-        <primitive object={paint} />
-        <Radio />
+      <group scale={cabin.scale}>
+        {interior.map((node) => (
+          <primitive key={node.uuid} object={node} />
+        ))}
+        {cabin.family === "corsa" && <CenterPanel vent={kind === "jeep"} />}
       </group>
-      <group rotation-x={-wheel.tilt} scale={wheel.radius / 0.171}>
+      <group rotation-x={-wheel.tilt} scale={wheel.radius / radius}>
         <primitive object={rim} />
       </group>
     </group>
@@ -116,28 +96,45 @@ export function CorsaInterior({
 }
 
 // Mặt kính RADIO theo stack trong cockpit.py. GLB không mang shader màn hình Strada.
-function Radio() {
+interface CenterPanelProps {
+  vent: boolean;
+}
+
+function CenterPanel({ vent }: CenterPanelProps) {
   const map = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 384;
     canvas.height = 192;
     const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#102638";
-    ctx.fillRect(0, 0, 384, 192);
-    ctx.fillStyle = "#86ebe4";
-    ctx.font = "bold 19px sans-serif";
-    ctx.fillText("AVORIA   /   FM", 24, 36);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 50px monospace";
-    ctx.fillText("98.6", 24, 103);
-    for (let i = 0; i < 33; i++) {
-      ctx.fillStyle = i === 15 ? "#ff9159" : "#75bfc9";
-      ctx.fillRect(24 + i * 10, 165, 4, i === 15 ? -40 : i % 4 ? -9 : -20);
+    if (vent) {
+      ctx.fillStyle = "#15191a";
+      ctx.fillRect(0, 0, 384, 192);
+      for (let y = 12; y < 192; y += 24) {
+        ctx.fillStyle = "#555958";
+        ctx.fillRect(0, y, 384, 10);
+        ctx.fillStyle = "#8a8e89";
+        ctx.fillRect(0, y, 384, 2);
+      }
+      ctx.fillStyle = "#363936";
+      ctx.fillRect(184, 0, 16, 192);
+    } else {
+      ctx.fillStyle = "#102638";
+      ctx.fillRect(0, 0, 384, 192);
+      ctx.fillStyle = "#86ebe4";
+      ctx.font = "bold 19px sans-serif";
+      ctx.fillText("AVORIA   /   FM", 24, 36);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 50px monospace";
+      ctx.fillText("98.6", 24, 103);
+      for (let i = 0; i < 33; i++) {
+        ctx.fillStyle = i === 15 ? "#ff9159" : "#75bfc9";
+        ctx.fillRect(24 + i * 10, 165, 4, i === 15 ? -40 : i % 4 ? -9 : -20);
+      }
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     return texture;
-  }, []);
+  }, [vent]);
   useDispose(map, (texture) => texture.dispose());
   return (
     <mesh

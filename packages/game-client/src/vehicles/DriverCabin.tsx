@@ -11,26 +11,33 @@ import type { VehicleCode } from "@avoria/game-config";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 import { useDispose } from "../hooks/use-dispose";
 
-import { CorsaInterior, useCorsaCabin } from "./CorsaInterior";
+import { CabinInterior } from "./CorsaInterior";
 import type { DriverWheel } from "./DriverArms";
+
+export interface CabinStyle {
+  family: "corsa" | "falco" | "strale";
+  scale: [number, number, number];
+  leather: string;
+  trim: string;
+  stitch: string;
+}
 
 interface DriverCabinProps {
   view: RefObject<boolean>;
   speed: RefObject<number>;
   steer?: RefObject<number>;
   position: [number, number, number];
-  cabin?: string[];
+  cabin: CabinStyle;
   body: THREE.Group;
-  wheel?: DriverWheel;
+  wheel: DriverWheel;
   kind: VehicleCode;
   paint?: string;
-  corsaScale?: [number, number, number];
 }
 
 export function DriverCabin(props: DriverCabinProps) {
   const [loaded, setLoaded] = useState(false);
   const group = useRef<THREE.Group>(null);
-  const { body, wheel, corsaScale } = props;
+  const { body } = props;
   useLayoutEffect(
     () => () => {
       body.visible = true;
@@ -42,33 +49,41 @@ export function DriverCabin(props: DriverCabinProps) {
     if (!loaded && props.view.current) setLoaded(true);
     if (group.current) group.current.visible = props.view.current;
   });
-  const corsa = useCorsaCabin(loaded && !!corsaScale);
   if (!loaded) return null;
   return (
     <group ref={group} name="driver-view">
-      {props.cabin ? (
-        <FullInterior {...props} urls={props.cabin} />
-      ) : (
-        !corsa && <CabinFallback body={body} />
-      )}
-      {corsa && corsaScale && wheel ? (
-        <>
-          <CorsaInterior
-            {...props}
-            walnut={props.kind === "classic"}
-            model={corsa}
-            scale={corsaScale}
-            wheel={wheel}
-          />
-          {/* Dịch ra trước mặt số 25 mm để tránh kim và vành đồng hồ. */}
-          <group position={wheel.center} scale={corsaScale}>
-            <Speedometer {...props} position={[0, 0, 0.252]} />
-          </group>
-        </>
-      ) : (
-        <Speedometer {...props} />
-      )}
+      <FullInterior {...props} />
     </group>
+  );
+}
+
+function FullInterior(props: DriverCabinProps) {
+  const { cabin, wheel, body } = props;
+  const urls = useMemo(
+    () => [`/models/vehicles/${cabin.family}-cabin.glb`],
+    [cabin.family],
+  );
+  const [model] = useAmbientVehicleModels(urls);
+  if (!model)
+    return (
+      <>
+        <CabinFallback body={body} />
+        <Speedometer {...props} />
+      </>
+    );
+  const offset: [number, number, number] =
+    cabin.family === "falco"
+      ? [0, 0.052, 0.128]
+      : cabin.family === "strale"
+        ? [0, 0.034, 0.152]
+        : [0, props.kind === "classic" ? 0.034 : 0, 0.252];
+  return (
+    <>
+      <CabinInterior {...props} model={model} />
+      <group position={wheel.center} scale={cabin.scale}>
+        <Speedometer {...props} position={offset} />
+      </group>
+    </>
   );
 }
 
@@ -83,24 +98,6 @@ function CabinFallback({ body }: Pick<DriverCabinProps, "body">) {
       <primitive object={cabin} />
     </group>
   ) : null;
-}
-
-function FullInterior({
-  body,
-  steer,
-  urls,
-}: DriverCabinProps & { urls: string[] }) {
-  const [model] = useAmbientVehicleModels(urls);
-  const wheel = model?.getObjectByName("steering_wheel");
-  useFrame(() => {
-    if (wheel) wheel.rotation.z = (steer?.current ?? 0) * 0.82;
-  });
-  // Lab nhìn về -Z, đầu xe trong game hướng +Z.
-  return model ? (
-    <primitive object={model} rotation-y={Math.PI} />
-  ) : (
-    <CabinFallback body={body} />
-  );
 }
 
 function Speedometer({ speed, view, position }: DriverCabinProps) {

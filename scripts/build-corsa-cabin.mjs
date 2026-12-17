@@ -21,7 +21,7 @@ assert.equal(
   createHash("sha256").update(packet).digest("hex"),
   "07c2455fe9e3dd1af1156ab3a19fc7ff1cd9e3c47e744dbff2ba0fdcfbca0b08",
 );
-const [corsa] = unpackCockpits(
+const cabins = unpackCockpits(
   Uint8Array.from(packet[0] === 31 ? gunzipSync(packet) : packet).buffer,
 );
 const art = await readFile(resolve(source, "art/cockpit.py"), "utf8");
@@ -32,92 +32,96 @@ const palette = [
     .matchAll(/0x[0-9a-f]{6}/gi),
 ].map((m) => Number(m[0]));
 assert.equal(palette.length, 81);
-const doc = new Document();
-const buffer = doc.createBuffer();
-const scene = doc.createScene();
-const material = doc
-  .createMaterial()
-  .setDoubleSided(true)
-  .setRoughnessFactor(0.68)
-  .setMetallicFactor(0.08);
-function part(name, g, indices) {
-  const { position, normal, finish } = g.attributes;
-  const colors = new Uint8Array(position.count * 3);
-  for (let i = 0; i < position.count; i++) {
-    const id = finish.getX(i);
-    const rgb = palette[id];
-    const ao = 0.45 + 0.55 * finish.getY(i);
-    for (let j = 0; j < 3; j++) {
-      const v = ((rgb >> (16 - 8 * j)) & 255) / 255;
-      colors[3 * i + j] = Math.round(255 * ao * Math.pow(v, 2.2));
+for (const [index, name] of ["corsa", "falco", "strale"].entries()) {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const scene = doc.createScene();
+  const material = doc
+    .createMaterial()
+    .setDoubleSided(true)
+    .setRoughnessFactor(0.68)
+    .setMetallicFactor(0.08);
+  function part(name, g, indices) {
+    const { position, normal, finish } = g.attributes;
+    const colors = new Uint8Array(position.count * 3);
+    for (let i = 0; i < position.count; i++) {
+      const id = finish.getX(i);
+      const rgb =
+        name === "interior" || name === "steering_wheel"
+          ? palette[id]
+          : 0xffffff;
+      const ao = 0.45 + 0.55 * finish.getY(i);
+      for (let j = 0; j < 3; j++) {
+        const v = ((rgb >> (16 - 8 * j)) & 255) / 255;
+        colors[3 * i + j] = Math.round(255 * ao * Math.pow(v, 2.2));
+      }
     }
+    const attr = (a) =>
+      doc.createAccessor().setBuffer(buffer).setType("VEC3").setArray(a);
+    const prim = doc
+      .createPrimitive()
+      .setMaterial(material)
+      .setAttribute("POSITION", attr(position.array))
+      .setAttribute("NORMAL", attr(normal.array).setNormalized(true))
+      .setAttribute("COLOR_0", attr(colors).setNormalized(true))
+      .setIndices(doc.createAccessor().setBuffer(buffer).setArray(indices));
+    scene.addChild(
+      doc.createNode(name).setMesh(doc.createMesh().addPrimitive(prim)),
+    );
   }
-  const attr = (a) =>
-    doc.createAccessor().setBuffer(buffer).setType("VEC3").setArray(a);
-  const prim = doc
-    .createPrimitive()
-    .setMaterial(material)
-    .setAttribute("POSITION", attr(position.array))
-    .setAttribute("NORMAL", attr(normal.array).setNormalized(true))
-    .setAttribute("COLOR_0", attr(colors).setNormalized(true))
-    .setIndices(doc.createAccessor().setBuffer(buffer).setArray(indices));
-  scene.addChild(
-    doc.createNode(name).setMesh(doc.createMesh().addPrimitive(prim)),
-  );
-}
-// Khung kính, cửa, gương và nắp máy dùng chung biên với taplô trong cockpit.py.
-const { cabin, wheel, x, y, z } = corsa;
-cabin.translate(-x, -y, -z);
-const ids = cabin.index.array;
-const finish = cabin.attributes.finish;
-const exterior = 18;
-const engraving = 22;
-palette[exterior] = 0xffffff;
-part(
-  "interior",
-  cabin,
-  ids.filter(
-    (v) => finish.getX(v) !== engraving && finish.getX(v) !== exterior,
-  ),
-);
-part(
-  "paint",
-  cabin,
-  ids.filter((v) => finish.getX(v) === exterior),
-);
-part("steering_wheel", wheel, wheel.index.array);
-const dir = await mkdtemp(resolve(tmpdir(), "corsa-"));
-try {
-  const raw = resolve(dir, "corsa.glb");
-  const out = resolve("apps/web/public/models/vehicles/corsa-cabin.glb");
-  await new NodeIO().write(raw, doc);
-  const win = process.platform === "win32";
-  execFileSync(
-    win ? process.execPath : "npx",
-    [
-      ...(win
-        ? [
-            resolve(
-              dirname(process.execPath),
-              "node_modules/npm/bin/npx-cli.js",
-            ),
-          ]
-        : []),
-      "-y",
-      "gltfpack@0.25.0",
-      "-i",
-      raw,
-      "-o",
-      out,
-      "-kn",
-      "-cc",
-      "-si",
-      "0.46",
-      "-v",
-    ],
-    { stdio: "inherit" },
-  );
-  assert((await readFile(out)).length <= 300000);
-} finally {
-  await rm(dir, { recursive: true });
+  // Khung kính, cửa, gương và nắp máy dùng chung biên với taplô trong cockpit.py.
+  const { cabin, wheel, x, y, z } = cabins[index];
+  cabin.translate(-x, -y, -z);
+  const ids = cabin.index.array;
+  const finish = cabin.attributes.finish;
+  // Mã finish theo cockpit.py, giữ AO cho các vùng nhận màu khi chọn xe.
+  function region(id) {
+    if (id === 18) return "paint";
+    if (id === 22 && index === 0) return null;
+    if ([0, 1, 2, 14, 35, 59, 67, 80].includes(id)) return "leather";
+    if ([5, 9, 10, 13, 58, 65, 74, 77].includes(id)) return "trim";
+    if ([11, 12, 32, 68].includes(id)) return "stitch";
+    return "interior";
+  }
+  for (const key of ["interior", "paint", "leather", "trim", "stitch"]) {
+    const indices = ids.filter((v) => region(finish.getX(v)) === key);
+    assert(indices.length && indices.length % 3 === 0, key);
+    part(key, cabin, indices);
+  }
+  part("steering_wheel", wheel, wheel.index.array);
+  const dir = await mkdtemp(resolve(tmpdir(), "corsa-"));
+  try {
+    const raw = resolve(dir, "corsa.glb");
+    const out = resolve(`apps/web/public/models/vehicles/${name}-cabin.glb`);
+    await new NodeIO().write(raw, doc);
+    const win = process.platform === "win32";
+    execFileSync(
+      win ? process.execPath : "npx",
+      [
+        ...(win
+          ? [
+              resolve(
+                dirname(process.execPath),
+                "node_modules/npm/bin/npx-cli.js",
+              ),
+            ]
+          : []),
+        "-y",
+        "gltfpack@0.25.0",
+        "-i",
+        raw,
+        "-o",
+        out,
+        "-kn",
+        "-cc",
+        "-si",
+        "0.46",
+        "-v",
+      ],
+      { stdio: "inherit" },
+    );
+    assert((await readFile(out)).length <= 300000);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
 }

@@ -17,7 +17,7 @@ import {
 } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
-import { DriverCabin } from "./vehicles/DriverCabin";
+import { DriverCabin, type CabinStyle } from "./vehicles/DriverCabin";
 import type { DriverWheel } from "./vehicles/DriverArms";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
 import { VehicleLights, type VehicleLampPositions } from "./VehicleLights";
@@ -44,7 +44,6 @@ const MODELS: Record<
     url: string;
     wheelRadius: number;
     /** Tâm màn hình km/h sau vành vô-lăng, tính từ mặt đường. */
-    cabin?: string[];
     speedometer?: [number, number, number];
     /** Measured on the bumper centre strip after grounding the GLB. */
     plateMount?: PlateMount;
@@ -67,8 +66,8 @@ const MODELS: Record<
       keepWristClear?: boolean;
     };
     driverWheel?: DriverWheel;
-    /** Tỉ lệ khoang Corsa quanh trục vô-lăng theo bề ngang, chiều cao và khoảng mắt. */
-    corsaScale?: [number, number, number];
+    /** Tỉ lệ khoang quanh trục vô-lăng theo bề ngang, chiều cao và khoảng mắt. */
+    cabin?: CabinStyle;
     cabinPaint?: string;
     /** Điểm mắt trong cabin, đầu xe hướng +Z. */
     windshield?: [number, number, number];
@@ -117,7 +116,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.358,
     driverDoor: { stand: [1.43, -0.48], seatShift: [0.015, 0.03, 0.1] },
-    cabin: ["/models/vehicles/falco-cabin.glb"],
+    cabin: { family: "falco", scale: [1, 1, 1], leather: "#252932", trim: "#9faab5", stitch: "#64dadc" },
     speedometer: [0.345, 0.836, 0.424],
     driverWheel: { center: [0.345, 0.805, 0.296], radius: 0.168, tilt: 0.233 },
     windshield: [0.345, 1.105, -0.219],
@@ -141,7 +140,7 @@ const MODELS: Record<
     speedometer: [0.33, 1.06, 0.17],
     cabinPaint: "#eeeae0",
     driverWheel: { center: [0.33, 1, 0.066], radius: 0.15, tilt: 0.242 },
-    corsaScale: [0.95, 0.9, 0.9],
+    cabin: { family: "corsa", scale: [0.95, 0.9, 0.9], leather: "#303944", trim: "#a1acb5", stitch: "#e4b063" },
     windshield: [0.33, 1.29, -0.365],
     lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] },
   },
@@ -156,7 +155,7 @@ const MODELS: Record<
     speedometer: [0.33, 1.236, 0.15],
     cabinPaint: "#e2c88e",
     driverWheel: { center: [0.33, 1.176, 0.046], radius: 0.15, tilt: 0.242 },
-    corsaScale: [0.95, 1, 0.9],
+    cabin: { family: "corsa", scale: [0.95, 1, 0.9], leather: "#555958", trim: "#373c39", stitch: "#b9ad85" },
     windshield: [0.33, 1.49, -0.38],
     lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] },
   },
@@ -168,7 +167,7 @@ const MODELS: Record<
     ],
     wheelRadius: 0.323,
     driverDoor: { stand: [1.38, -0.52], seatShift: [0, 0.05, -0.02] },
-    cabin: ["/models/vehicles/strale-cabin.glb"],
+    cabin: { family: "strale", scale: [1, 1, 1], leather: "#442b25", trim: "#84462a", stitch: "#edbd78" },
     speedometer: [0.345, 0.837, 0.47],
     driverWheel: { center: [0.345, 0.803, 0.318], radius: 0.178, tilt: 0.321 },
     windshield: [0.345, 1.105, -0.219],
@@ -185,7 +184,7 @@ const MODELS: Record<
     speedometer: [0.33, 0.924, 0.3],
     cabinPaint: "#ee2422",
     driverWheel: { center: [0.33, 0.864, 0.196], radius: 0.15, tilt: 0.242 },
-    corsaScale: [0.95, 1, 0.92],
+    cabin: { family: "corsa", scale: [0.95, 1, 0.92], leather: "#c6bcae", trim: "#121419", stitch: "#b27c4d" },
     windshield: [0.33, 1.185, -0.235],
     lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] },
   },
@@ -200,7 +199,7 @@ const MODELS: Record<
     speedometer: [0.33, 1.138, 0.32],
     cabinPaint: "#b6c1c7",
     driverWheel: { center: [0.33, 1.078, 0.204], radius: 0.15, tilt: 0.242 },
-    corsaScale: [0.95, 0.96, 0.88],
+    cabin: { family: "corsa", scale: [0.95, 0.96, 0.88], leather: "#824b31", trim: "#432820", stitch: "#f5cca0" },
     windshield: [0.33, 1.37, -0.18],
     lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] },
   },
@@ -215,7 +214,7 @@ const MODELS: Record<
     speedometer: [0.33, 1.231, 0.36],
     cabinPaint: "#353638",
     driverWheel: { center: [0.33, 1.171, 0.251], radius: 0.15, tilt: 0.242 },
-    corsaScale: [0.95, 0.98, 0.91],
+    cabin: { family: "corsa", scale: [0.95, 0.98, 0.91], leather: "#343438", trim: "#828687", stitch: "#cfd0ca" },
     windshield: [0.33, 1.5, -0.18],
     lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] },
   },
@@ -229,8 +228,8 @@ const MODELS: Record<
     driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] },
     speedometer: [0.33, 0.76, 0.29],
     cabinPaint: "#dd0917",
-    driverWheel: { center: [0.33, 0.7, 0.181], radius: 0.15, tilt: 0.242 },
-    corsaScale: [0.95, 0.78, 0.94],
+    driverWheel: { center: [0.33, 0.7, 0.181], radius: 0.15, tilt: 0.233 },
+    cabin: { family: "falco", scale: [0.95, 0.78, 0.84], leather: "#80151b", trim: "#151419", stitch: "#ff5541" },
     windshield: [0.33, 0.933, -0.25],
     lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] },
   },
@@ -244,8 +243,8 @@ const MODELS: Record<
     driverDoor: { stand: [1.38, -0.66], seatShift: [0, -0.026, -0.155] },
     speedometer: [0.33, 0.734, 0.25],
     cabinPaint: "#ff780b",
-    driverWheel: { center: [0.33, 0.674, 0.146], radius: 0.15, tilt: 0.242 },
-    corsaScale: [0.95, 0.88, 0.94],
+    driverWheel: { center: [0.33, 0.674, 0.146], radius: 0.15, tilt: 0.233 },
+    cabin: { family: "falco", scale: [0.95, 0.92, 0.84], leather: "#372f2a", trim: "#f06a12", stitch: "#ffa04f" },
     windshield: [0.33, 0.95, -0.285],
     lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] },
   },
@@ -259,8 +258,8 @@ const MODELS: Record<
     driverDoor: { stand: [1.32, -0.92], seatShift: [0, 0.013, -0.535] },
     speedometer: [0.33, 0.895, -0.25],
     cabinPaint: "#e1e0de",
-    driverWheel: { center: [0.33, 0.835, -0.402], radius: 0.15, tilt: 0.242 },
-    corsaScale: [0.95, 0.8, 0.9],
+    driverWheel: { center: [0.33, 0.835, -0.402], radius: 0.15, tilt: 0.321 },
+    cabin: { family: "strale", scale: [0.95, 0.81, 0.8], leather: "#343847", trim: "#b8b9b8", stitch: "#d9e1f3" },
     windshield: [0.33, 1.08, -0.83],
     lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] },
   },
@@ -287,7 +286,7 @@ const MODELS: Record<
     speedometer: [0.245, 1.0, -0.06],
     driverWheel: { center: [0.245, 0.94, -0.16], radius: 0.165, tilt: 0.48 },
     cabinPaint: "#efe8d9",
-    corsaScale: [0.71, 0.97, 0.71],
+    cabin: { family: "corsa", scale: [0.71, 0.97, 0.71], leather: "#693b29", trim: "#99512c", stitch: "#facc92" },
     windshield: [0.245, 1.21, -0.59],
   },
 };
@@ -664,7 +663,7 @@ function GlbVehicle({
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
         <primitive object={root} />
-        {driverViewRef && def.speedometer && (
+        {driverViewRef && def.speedometer && def.cabin && def.driverWheel && (
           <DriverCabin
             key={kind}
             view={driverViewRef}
@@ -672,7 +671,6 @@ function GlbVehicle({
             steer={steerRef}
             position={def.speedometer}
             wheel={def.driverWheel}
-            corsaScale={def.corsaScale}
             kind={kind}
             paint={def.cabinPaint}
             cabin={def.cabin}

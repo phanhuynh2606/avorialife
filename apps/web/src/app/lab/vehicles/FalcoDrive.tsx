@@ -166,7 +166,6 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
   const eye = vehicleWindshield(c.code)!;
   const wheel = vehicleDriverWheel(c.code);
   const view = useRef(c.inside);
-  const inactive = useRef(false);
   const root = useRef<T.Group>(null);
   const interior = useRef<T.Group>(null);
   const steer = useRef(0);
@@ -298,7 +297,7 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
                 kind={id}
                 speedRef={id === c.code ? speed : undefined}
                 steerRef={id === c.code ? steer : undefined}
-                driverViewRef={id === c.code ? view : inactive}
+                driverViewRef={id === c.code ? view : undefined}
               />
             </group>
           ))}
