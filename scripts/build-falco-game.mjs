@@ -55,8 +55,9 @@ function addJamb(panel, finish, pos, side, color) {
     return ids2.get(key);
   };
   const seen = new Set();
+
   const inset = ([x, y, z]) => [x - side * 0.04, y, z];
-  const lip = ([x, y, z]) => [x - side * 0.105, y, z - 0.12];
+  const lip = ([x, y, z]) => [x - side * 0.15, y - 0.018, z - 0.23];
   const planes = [
     ([, y]) => y - 0.28,
     ([, y]) => y - 1.166,
@@ -100,7 +101,7 @@ function addJamb(panel, finish, pos, side, color) {
   jamb.setAttribute("position", new Float32BufferAttribute(positions, 3));
   jamb.setIndex(indices);
   jamb.computeVertexNormals();
-  addPart(body, color, jamb);
+  addPart(frame, color, jamb);
 }
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const io = new NodeIO()
@@ -118,6 +119,21 @@ const turn = ([x, y, z]) => [-x, y, -z];
 const [bodyNode] = car.listChildren();
 assert.equal(bodyNode.getName(), "body");
 const [body] = bodyNode.getMesh().listPrimitives();
+// Rubber seals must not reflect the environment like metallic paint.
+const frame = doc
+  .createPrimitive()
+  .setMaterial(
+    doc.createMaterial("Door seal").setDoubleSided(true).setMetallicFactor(0),
+  );
+for (const key of ["POSITION", "NORMAL", "COLOR_0"]) {
+  const source = body.getAttribute(key);
+  frame.setAttribute(
+    key,
+    source.clone().setArray(source.getArray().slice(0, 0)),
+  );
+}
+frame.setIndices(body.getIndices().clone().setArray(new Uint16Array()));
+bodyNode.getMesh().addPrimitive(frame);
 for (const node of car.listChildren()) {
   const name = node.getName();
   const mesh = node.getMesh();
@@ -219,45 +235,28 @@ for (const node of car.listChildren()) {
         if (finish.getScalar(i) === 1)
           glass = Math.min(glass, a.getElement(i, [])[1]);
       assert(Number.isFinite(glass) && glass > bottom);
+      // Seat the mirror stalk in the painted shoulder below the glass.
+      addPart(
+        p,
+        color,
+        new BoxGeometry(0.032, 0.146, 0.04)
+          .rotateZ(-side * 0.44)
+          .translate(side * 0.933 - pos[0], 0.828 - pos[1], 0.497 - pos[2]),
+      );
+      // Recess both hinge barrels behind the return, keeping the animation pivot on the skin.
       for (const fraction of [0.25, 0.75]) {
-        const lower = fraction === 0.25;
-        const y = bottom + (glass - bottom) * fraction;
-        const radius = 0.0065;
+        const y = pos[1] + bottom + (glass - bottom) * fraction;
+        const x = side * (fraction === 0.25 ? 0.891 : 0.935);
         addPart(
-          body,
+          frame,
           color,
-          new CylinderGeometry(radius, radius, 0.04, 8).translate(
-            pos[0],
-            pos[1] + y,
-            pos[2],
-          ),
+          new CylinderGeometry(0.004, 0.004, 0.026, 8).translate(x, y, 0.706),
         );
-        // Fold the thin leaves inward to reach the recessed skin at the sill.
-        for (const fixed of [true, false]) {
-          const target = fixed ? body : p;
-          const [x, h, z] = fixed ? pos : [0, 0, 0];
-          const depth = lower ? 0.068 : 0.014;
-          const start = fixed ? 0.003 : radius;
-          const direction = fixed ? 1 : -1;
-          addPart(
-            target,
-            color,
-            new BoxGeometry(0.004, 0.024, 0.015 - start).translate(
-              x,
-              h + y,
-              z + (direction * (0.015 + start)) / 2,
-            ),
-          );
-          addPart(
-            target,
-            color,
-            new BoxGeometry(depth, 0.022, 0.004).translate(
-              x - (side * depth) / 2,
-              h + y,
-              z + direction * 0.012,
-            ),
-          );
-        }
+        addPart(
+          frame,
+          color,
+          new BoxGeometry(0.018, 0.016, 0.009).translate(x, y, 0.705),
+        );
       }
     }
 

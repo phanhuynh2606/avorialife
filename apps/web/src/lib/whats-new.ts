@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.17",
     date: "17/12/2026",
     items: [
+      "Khung cửa siêu xe điện đều màu hơn, chân gương khớp với cửa và bản lề được giấu gọn trong thân xe.",
       "Sửa lỗi một số máy vẫn hiện áo mưa cũ sau khi cập nhật.",
       "Cửa xe SUV vuông, SUV cỡ lớn, Coupe bạc và Sedan điện khớp đúng đường viền trên thân xe. Mở cửa SUV vuông không còn hở khe ở bản lề.",
       "Ô tô điện cao cấp đổi sang dáng siêu xe mới gọn nhẹ hơn, tải nhanh hơn. Xe đã mua giữ nguyên.",
