@@ -143,13 +143,13 @@ const MODELS: Record<
   muscle: {
     url: "/models/vehicles/muscle.glb",
     plateMount: [
-      [0, 0.383, -2.432],
-      [0, 0.356, 2.438],
+      [0, 0.344, -2.197],
+      [0, 0.36, 2.222],
     ],
-    wheelRadius: 0.33,
-    driverDoor: { stand: [1.34, -0.6], seatShift: [0, 0.013, -0.163] },
-    windshield: [0.362, 1.115, 0.389],
-    lamps: { front: [0.56, 0.513, 2.436], rear: [0.545, 0.559, -2.442] },
+    wheelRadius: 0.323,
+    driverDoor: { stand: [1.38, -0.52], seatShift: [0, 0.05, -0.02] },
+    windshield: [0.33, 1.074, 0.53],
+    lamps: { front: [0.602, 0.775, 1.845], rear: [0.6, 0.668, -2.19] },
   },
   sedan_ev: {
     url: "/models/vehicles/sedan_ev.glb",
@@ -263,6 +263,7 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
 
 export function vehicleModelUrl(code: VehicleCode) {
   const { url, plateMount, driverDoor } = MODELS[code]!;
+  if (code === "muscle") return `${url}?v=strale-82`;
   if (code === "sport" || code === "supercar") return `${url}?v=sport-p3`;
   // Đổi khóa mỗi lần dựng lại cửa để trình duyệt không giữ GLB cũ.
   if (driverDoor) return `${url}?v=hinges-2`;

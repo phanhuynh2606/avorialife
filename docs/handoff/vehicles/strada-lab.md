@@ -151,17 +151,21 @@ Dựng bằng Blender 5.3 với `-b --factory-startup --python-exit-code 1 -P sc
 
 ### P4 · Đánh giá năm mẫu Strada còn lại · 17/12/2026
 
+**Quyết định 17/12/2026.** Trong năm mẫu dưới đây, chỉ Strale 82 đã thay mô hình `muscle`. Giữ nguyên mã, giá, chỉ số và quyền sở hữu. Corsa 6S, Livia Turismo, Rocca Q4 và Borgo Furgone tiếp tục ở Lab. Bảng ghi số đo nguồn và đề xuất ban đầu.
+
+Dựng từ `lab/imported/strale.glb` bằng `node scripts/build-falco-game.mjs ../Strada strale` với biến `BLENDER` trỏ tới Blender 5.3. GLB game 212.676 byte, 12.566 tam giác tính cả bánh. Hai cửa đạt 0,00 mm xuyên thân trong phép quét 0–60° bước 2°. Bán kính lăn dùng trung bình bánh trước 0,317 m và sau 0,329 m. [Xem Muscle trong Lab](http://127.0.0.1:3127/lab/vehicles?strada=1&id=muscle).
+
 Falco R đã thay Ô tô điện cao cấp (`supercar_ev`). Năm mẫu dưới đây đo trong Lab cùng camera `cam=4.2,1.8,4.2`, tam giác tính cả bánh. Cả năm cùng giấy phép MIT của Strada 49c6e86, sơn và kính dùng vertex color, không ảnh bề mặt, 2 lần vẽ, chưa tách cửa.
 
 | Mẫu | Kiểu | Byte | Tam giác | Kích thước (m) | So với xe đang dùng | Đề xuất |
 | --- | --- | ---: | ---: | --- | --- | --- |
 | Corsa 6S | Coupe thể thao | 118.740 | 8.694 | 2,19 × 1,31 × 4,52 | Sport đỏ 82.500 byte, 8.052 tam giác, mâm đen liền khối | Giữ Sport gốc theo quyết định P3. Corsa chỉ để tham khảo |
-| Strale 82 | Thể thao cổ điển | 138.944 | 10.290 | 2,13 × 1,26 × 4,46 | Muscle xuyên thân 17,9 mm khi mở cửa | Thay `muscle` hoặc thêm mã mới, cần chủ dự án chọn |
+| Strale 82 | Thể thao cổ điển | 138.944 | 10.290 | 2,13 × 1,26 × 4,46 | Muscle xuyên thân 17,9 mm khi mở cửa | Đã thay mô hình `muscle` |
 | Livia Turismo | Wagon | 233.532 | 14.832 | 2,23 × 1,54 × 4,50 | Chưa có wagon | Xe mới hạng trung hoặc taxi NPC. Gỡ biển số dán sẵn |
 | Rocca Q4 | SUV | 247.248 | 15.248 | 2,32 × 1,71 × 4,66 | Fullsize SUV 555.244 byte, xuyên 4,25 mm | Thay mô hình `fullsize_suv`, nhẹ hơn hơn nửa. Gỡ biển số dán sẵn |
 | Borgo Furgone | Xe tải van | 213.232 | 14.748 | 2,12 × 1,76 × 4,41 | Chưa có van | Xe NPC giao hàng, để sau theo STR-13. Gỡ biển số dán sẵn |
 
-Supercar cam giữ mẫu gốc đã nâng cấp ở P3. Số đo Sport trong bảng P4 thuộc lượt đánh giá trước đó. Cả năm mẫu vượt mốc 3.000 tam giác của trang 29 như Falco, cần duyệt ngân sách và đo phố đông trước khi thay. Ảnh: `C:/Users/HuynhPhan/AppData/Local/Temp/claude/s/811994135943/scratchpad/p4/`.
+Supercar cam giữ mẫu gốc đã nâng cấp ở P3. Số đo Sport trong bảng P4 thuộc lượt đánh giá trước đó. Cả năm mẫu vượt mốc 3.000 tam giác của trang 29 như Falco, cần đo thêm hiệu năng trong phố đông. Ảnh: `C:/Users/HuynhPhan/AppData/Local/Temp/claude/s/811994135943/scratchpad/p4/`.
 
 ## Lái thử Falco R
 

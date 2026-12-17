@@ -20,7 +20,7 @@ export const HANOI_VEHICLE_FOOTPRINTS: Record<VehicleCode, VehicleFootprint> = {
   adventure: [0.491, 1.1, 1.1],
   car: [0.999, 2.008, 2.008],
   jeep: [1.093, 1.94, 2.324],
-  muscle: [1.004, 2.434, 2.434],
+  muscle: [1.066, 2.227, 2.233],
   sedan_ev: [1.101, 2.5, 2.5],
   fullsize_suv: [1.034, 2.306, 2.306],
   suv: [1.034, 2.35, 2.35],

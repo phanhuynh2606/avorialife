@@ -101,12 +101,14 @@ for s, name in [(1, "door_driver"), (-1, "door_passenger")]:
     result[name] = part
 if strale:
     cabin = Surface()
-    _, cushion, _, steering, reach, _ = tools["SEATS"]["muscle"]
-    tools["cockpit"](cabin, trim, cushion, steering, reach)
+    _, cushion, _, steering, _, _ = tools["SEATS"]["muscle"]
+    # At the clip endpoint hips sit at y=.50 and wrists at z=-.02 in game space.
+    leather = 15
+    tools["cockpit"](cabin, leather, cushion - .10, steering, 0)
     box = tools["box"]
     box(cabin, (-.78, -.64, .11), (.78, .71, .15), trim)
     box(cabin, (-.73, -.65, .56), (.73, -.44, .78), trim)
-    box(cabin, (-.70, .06, .15), (-.12, .60, .214), trim)
-    box(cabin, (-.54, .43, .21), (-.12, .53, .81), trim, rake=.15)
+    box(cabin, (-.70, .06, .15), (-.12, .60, .314), leather)
+    box(cabin, (-.54, .43, .31), (-.12, .53, .91), leather, rake=.15)
     result["driver_cabin"] = pack(cabin, Vector())
 path.write_text(json.dumps(result, allow_nan=False))
