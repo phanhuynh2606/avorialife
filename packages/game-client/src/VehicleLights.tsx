@@ -32,11 +32,14 @@ roadBeam.opacityNode = float(0.17)
 
 interface VehicleLightsProps {
   lamps: VehicleLampPositions;
+  steering?: THREE.Object3D;
+  pivot?: LampPosition;
   enabled: boolean;
   speedRef: RefObject<number>;
 }
 
-export function VehicleLights({ lamps, enabled, speedRef }: VehicleLightsProps) {
+export function VehicleLights({ lamps, enabled, speedRef, steering, pivot }: VehicleLightsProps) {
+  const headlamp = useRef<THREE.Mesh>(null);
   const rear = useRef<THREE.Group>(null);
   const tail = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
   const last = useRef(Math.abs(speedRef.current));
@@ -46,6 +49,13 @@ export function VehicleLights({ lamps, enabled, speedRef }: VehicleLightsProps) 
   const rears = tailPosition[0] ? [-tailPosition[0], tailPosition[0]] : [0];
 
   useFrame((_, dt) => {
+    if (enabled && steering && pivot && headlamp.current) {
+      const lamp = headlamp.current;
+      lamp.quaternion.copy(steering.quaternion);
+      lamp.position.set(front[0], front[1] - pivot[1], front[2] - pivot[2]).applyQuaternion(lamp.quaternion);
+      lamp.position.y += pivot[1];
+      lamp.position.z += pivot[2];
+    }
     const speed = speedRef.current;
     const magnitude = Math.abs(speed);
     if (speed < -0.08 || (last.current > 0.3 && last.current - magnitude > 1.2 * dt)) {
@@ -65,7 +75,7 @@ export function VehicleLights({ lamps, enabled, speedRef }: VehicleLightsProps) 
     <>
       <group visible={enabled}>
         {fronts.map((x) => (
-          <mesh key={x} position={[x, front[1], front[2]]} scale={front[0] ? [0.12, 0.042, 1] : [0.063, 0.037, 1]}>
+          <mesh ref={steering ? headlamp : undefined} key={x} position={[x, front[1], front[2]]} scale={front[0] ? [0.12, 0.042, 1] : [0.063, 0.037, 1]}>
             <circleGeometry args={[1, 16]} />
             <meshBasicMaterial color="#fff3cb" toneMapped={false} />
           </mesh>

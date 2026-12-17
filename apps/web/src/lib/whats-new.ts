@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.17",
     date: "17/12/2026",
     items: [
+      "Ngồi xe hai bánh vừa yên hơn, tay bám ghi đông khi rẽ và chân đặt đúng bàn đạp hoặc gác chân.",
       "Bản lề ô tô nằm gọn trong thân xe khi đóng cửa, khe cửa Coupe và siêu xe đã được che kín.",
       "Khung cửa siêu xe điện đều màu hơn, chân gương khớp với cửa và bản lề được giấu gọn trong thân xe.",
       "Sửa lỗi một số máy vẫn hiện áo mưa cũ sau khi cập nhật.",

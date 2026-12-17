@@ -18,6 +18,24 @@ Danh mục so sánh có **22 mẫu** gồm 11 ô tô và 5 xe hai bánh hiện c
 | P5  | Đồng bộ xe đạp và xe máy                                                                    | Kiểm tra riêng tư thế ngồi, tay nắm, bàn đạp hoặc gác chân, bánh và đèn theo mẫu                              |
 | P6  | Hoàn thiện cabin, camera, tay lái, drift và tối ưu                                          | Đổi góc, vào và ra xe, đánh hết lái hai bên và phục hồi bám đường. Đo trên máy tính và điện thoại thật        |
 
+### P5 · Xe hai bánh, 17/12/2026
+
+[Trước sửa](vehicles-upgrade-review/before/p5-male.jpg) · [Sau sửa nam](vehicles-upgrade-review/after/p5-male.jpg) · [Sau sửa nữ](vehicles-upgrade-review/after/p5-female.jpg). Hàng theo bảng dưới. Cột lần lượt là bên trái khi đi thẳng, sau chéo khi rẽ hết trái và trên cao khi rẽ hết phải.
+
+Blender 5.3 headless đo GLB sau khi hạ đáy bánh về 0. Đơn vị mét, +X bên trái, +Z phía trước. Tọa độ là tâm vùng nắm bên trái, chân phải lấy đối xứng đối với gác chân cố định. Raycast ở cao độ đèn cho khoảng cách từ mặt đèn tới quầng sáng 16–18 mm khi đi thẳng.
+
+| Xe | Lỗi và cách sửa | Tay trái (X, Y, Z) | Chân, đèn và biển |
+| --- | --- | --- | --- |
+| bicycle | Tay xa hụt khi rẽ, mũi giày chúi theo cẳng chân. Giữ hướng giày khi IK chạy. | 0,185 / 0,831 / 0,115 | Hai bàn đạp theo crank. Đèn trước theo cổ lái, đèn sau cố định. Không biển. |
+| ebike | Người ngồi trước mép yên cao 0,856. Dời về yên và bổ sung thanh gác ngang qua vỏ trục. | 0,277 / 0,974 / 0,215 | Mặt gác cao 0,316. Đèn trước theo cổ lái, đèn sau và biển cố định. |
+| motorbike | Tay cao hơn ghi đông, chân xuyên thân. Sửa bán kính lăn trung bình và vùng va chạm từ 1,498 lên 1,903 m. | 0,344 / 0,956 / 0,170 | Gác cao 0,274. Đèn trước theo cổ lái, đèn sau và biển cố định. |
+| scooter_ev | Dùng nhầm tay và cổ lái xe máy thường. Pivot riêng Y 0,935 / Z 0,340. Sửa biên ngang và đầu xe. | 0,280 / 0,989 / 0,255 | Sàn cao 0,290. Hai đèn gắn thân, biển sau. |
+| adventure | Tay rời ghi đông liền thân khi rẽ. Giữ tay ở ghi đông, chỉ bánh trước quay hướng theo +Z dù node tên wheel_r. | 0,390 / 1,088 / 0,204 | Gác cao 0,305. Hai đèn gắn thân, biển sau. |
+
+Chrome WebGL2 local cổng 3127, 640 × 520. Lab gốc không có avatar nên dùng cảnh tạm với VehicleMesh, PresetAvatar, clip driving và RiderRig, đã gỡ sau đo. Hai preset male_01 và female_01, 60 điểm tay ở ba góc lái. Điểm cách cổ tay 80% đoạn đến gốc ngón giữa lệch mục tiêu tối đa khoảng 5 mm. Đây là phép đo IK, chưa kiểm chứng từng ngón ôm tay lái. Khi chạy 2 m/s, cả năm cặp bánh cùng quay chiều +X. Với female_01, 35 mẫu cho thấy tâm bàn đạp trái cao 0,088–0,362 m, sai số cổ chân so với đích IK hai bên tối đa 10 mm.
+
+Giữ mẫu motorbike hiện tại. Chủ dự án đề xuất đổi mẫu, chờ tài sản thay thế và duyệt. Chưa kiểm tra trong phố, trên thiết bị thật hoặc Production. Chưa đổi trạng thái STR-13.
+
 ### Quy tắc nghiệm thu hình ảnh và hiệu năng
 
 - Mỗi dòng xe giữ màu riêng. Phân hạng xe qua kiểu dáng, trang bị và chi tiết. Dùng chung cách sơn, kính và kim loại phản ứng với ánh sáng. So ảnh dưới ánh sáng phòng trưng bày và trong phố vì game đang hiệu chỉnh riêng một số mẫu.

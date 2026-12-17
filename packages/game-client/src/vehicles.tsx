@@ -26,9 +26,9 @@ import { VehicleLights, type VehicleLampPositions } from "./VehicleLights";
 export const CAR_CLIP_STAND = [1.32, -0.64] as const;
 
 export const VEHICLE_RIDER: Record<VehicleKind, { y: number; z: number }> = {
-  bicycle: { y: -0.02, z: -0.14 },
-  ebike: { y: -0.1, z: -0.16 },
-  motorbike: { y: -0.02, z: -0.17 },
+  bicycle: { y: 0.02, z: -0.16 },
+  ebike: { y: 0.08, z: -0.178 },
+  motorbike: { y: 0.03, z: -0.09 },
   car: { y: 0.03, z: -0.28 },
 };
 
@@ -47,6 +47,7 @@ const MODELS: Record<
     lamps: VehicleLampPositions;
     logo?: { pos: [number, number, number]; tilt: number; size: number };
     /** node `steer` (tay lái + phuộc + chắn bùn + bánh trước) xoay quanh trục cổ lái này */
+    steeringLamp?: boolean;
     steerAxis?: [number, number, number];
     /** Ô tô mui trần: hiện người ngồi ở ghế lái [x, y, z] (toạ độ xe, +z = đầu xe, +x = bên trái). */
     openSeat?: readonly [number, number, number];
@@ -68,15 +69,17 @@ const MODELS: Record<
     lamps: { front: [0, 0.968, 0.531], rear: [0, 0.643, -0.936] },
     url: "/models/vehicles/moto_classic.glb",
     plateMount: [[0, 0.54, -0.934]],
-    wheelRadius: 0.29,
+    wheelRadius: 0.282,
     logo: { pos: [0, 0.78, 0.512], tilt: -0.45, size: 0.05 },
     // cổ lái nghiêng 24° về sau (đo từ phuộc trên mô hình, scripts/vehicle-split-wheels + tách cụm lái)
+    steeringLamp: true,
     steerAxis: [0, 0.915, -0.403],
   },
   // Sketchfab CC-BY-4.0 (ghi công trong Cài đặt), sửa cỡ 0.84x + tay lái + bàn đạp + cổ phốt bằng Blender 5.3
   bicycle: {
     url: "/models/vehicles/bicycle.glb",
     wheelRadius: 0.2856,
+    steeringLamp: true,
     steerAxis: [0, 0.9608, -0.2773],
     lamps: { front: [0, 0.789, 0.224], rear: [0, 0.51, -0.658] },
   },
@@ -84,10 +87,11 @@ const MODELS: Record<
     url: "/models/vehicles/ebike.glb",
     plateMount: [[0, 0.48, -0.893]],
     wheelRadius: 0.271,
+    steeringLamp: true,
     steerAxis: [0, 0.976, -0.217],
     lamps: { front: [0, 0.758, 0.53], rear: [0, 0.588, -0.74] },
   },
-  // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z); chưa đánh lái bánh trước
+  // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z)
   // bánh tách thành node wheel_* bằng Blender (tâm trục, quay quanh X); wheelRadius đo từ file
   scooter_ev: {
     url: "/models/vehicles/scooter_ev.glb",
@@ -246,7 +250,7 @@ export function vehicleRiderSeat(code: VehicleCode) {
   const open = MODELS[code]?.openSeat;
   if (open) return { x: open[0], y: open[1], z: open[2], visible: true };
   const kind = vehicleKindOf(code);
-  const r = VEHICLE_RIDER[kind];
+  const r = GRIPS[code]?.seat ?? VEHICLE_RIDER[kind];
   return { x: 0, y: r.y, z: r.z, visible: kind !== "car" };
 }
 
@@ -339,18 +343,43 @@ const steerAngle = (steer: number, speed: number) =>
 
 /**
  * Tay nắm bên TRÁI người lái (+x, xe hướng +z) theo toạ độ xe; bên phải lấy đối xứng.
- * Xe máy đo từ moto_classic.glb, xe đạp/xe điện/vô lăng ô tô lấy từ dựng hình thủ tục ở trên.
+ * Đo sau khi đặt đáy bánh lên mặt đất. rest là mặt đỡ dưới lòng bàn chân.
  * pivot: điểm trên cổ lái mà tay nắm xoay quanh khi đánh lái (chỉ xe có node `steer` xoay được).
  */
 const GRIPS: Record<
-  VehicleKind,
-  { grip: [number, number, number]; pivot?: [number, number, number] }
+  VehicleCode,
+  {
+    grip: [number, number, number];
+    pivot?: [number, number, number];
+    rest?: [number, number, number];
+    seat?: { y: number; z: number };
+  }
 > = {
-  bicycle: { grip: [0.185, 0.831, 0.115], pivot: [0, 0.753, 0.249] },
-  ebike: { grip: [0.277, 0.978, 0.293], pivot: [0, 0.271, 0.574] },
-  motorbike: { grip: [0.36, 1.076, 0.21], pivot: [0, 0.97, 0.361] },
+  bicycle: { grip: [0.185, 0.831, 0.115], pivot: [0, 0.752, 0.249] },
+  ebike: {
+    grip: [0.277, 0.974, 0.215],
+    pivot: [0, 0.271, 0.574],
+    rest: [0.12, 0.316, 0.12],
+  },
+  motorbike: {
+    grip: [0.344, 0.956, 0.17],
+    pivot: [0, 0.966, 0.361],
+    rest: [0.228, 0.274, -0.036],
+  },
+  scooter_ev: {
+    grip: [0.28, 0.989, 0.255],
+    pivot: [0, 0.935, 0.34],
+    rest: [0.16, 0.29, 0.12],
+    seat: { y: 0, z: -0.1 },
+  },
+  adventure: {
+    grip: [0.39, 1.088, 0.204],
+    rest: [0.24, 0.305, 0],
+    seat: { y: 0.05, z: -0.18 },
+  },
   car: { grip: [0.13, 0.9, 0.36] },
 };
+export const vehicleFootrest = (code: VehicleCode) => GRIPS[code]?.rest;
 const steerQ = new THREE.Quaternion();
 const steerAxisV = new THREE.Vector3();
 /** Vị trí tay nắm (side 1 = trái, -1 = phải) theo toạ độ xe, đã xoay theo góc lái hiện tại. */
@@ -367,9 +396,9 @@ export function vehicleGrip(
     return out;
   }
   const kind = vehicleKindOf(code);
-  const { grip, pivot } = GRIPS[kind];
+  const { grip, pivot } = GRIPS[code] ?? GRIPS[kind]!;
   out.set(grip[0] * side, grip[1], grip[2]);
-  const axis = MODELS[code]?.steerAxis ?? MODELS[kind]?.steerAxis;
+  const axis = MODELS[code]?.steerAxis;
   if (pivot && axis) {
     steerQ.setFromAxisAngle(
       steerAxisV.set(...axis).normalize(),
@@ -583,6 +612,12 @@ function GlbVehicle({
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
         <primitive object={root} />
+        {kind === "ebike" && (
+          <mesh position={[0, 0.301, 0.12]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.015, 0.015, 0.33, 8]} />
+            <meshStandardMaterial color="#333333" />
+          </mesh>
+        )}
         {def.plateMount && (
           <VehiclePlate plate={plate} mount={def.plateMount} />
         )}
@@ -607,6 +642,8 @@ function GlbVehicle({
       {!showroom && (
         <VehicleLights
           lamps={def.lamps}
+          steering={def.steeringLamp && steer ? steer : undefined}
+          pivot={GRIPS[kind]?.pivot}
           enabled={rain || night > 0.4}
           speedRef={speedRef}
         />

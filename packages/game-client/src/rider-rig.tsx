@@ -2,7 +2,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { type VehicleCode } from "@avoria/game-config";
-import { vehicleGrip, vehicleKindOf } from "./vehicles";
+import { vehicleFootrest, vehicleGrip, vehicleKindOf } from "./vehicles";
 import * as THREE from "three/webgpu";
 
 const _a = new THREE.Vector3(),
@@ -10,6 +10,7 @@ const _a = new THREE.Vector3(),
   _c = new THREE.Vector3(),
   _t = new THREE.Vector3(),
   _grip = new THREE.Vector3(),
+  _shoe = new THREE.Quaternion(),
   _wrist = new THREE.Vector3(),
   _x0 = new THREE.Vector3(),
   _x1 = new THREE.Vector3(),
@@ -21,8 +22,9 @@ const _a = new THREE.Vector3(),
   _r1 = new THREE.Quaternion(),
   _r2 = new THREE.Quaternion();
 const clampAcos = (x: number) => Math.acos(Math.min(1, Math.max(-1, x)));
-// Khớp cổ chân Mixamo nằm cao hơn đế giày ~7 cm so với mặt bàn đạp
-const ANKLE_PEDAL_OFFSET = 0.07;
+// Khớp cổ chân Mixamo nằm cao hơn đế giày ~10 cm so với mặt bàn đạp
+const ANKLE_PEDAL_OFFSET = 0.1;
+const ARM_REACH = 0.96;
 
 /** Move the wrist onto the cabin side while it passes the open door panel. */
 export function doorWristClearance(angle: number, x: number, y: number, z: number) {
@@ -34,14 +36,14 @@ export function doorWristClearance(angle: number, x: number, y: number, z: numbe
 }
 
 /** IK 2 khớp (vai–khuỷu / hông–gối) giải tích: đưa đầu khớp tới `target`, luôn giữ độ gập tối thiểu tránh duỗi thẳng gây giật trục. */
-export function solveTwoBone(upper: THREE.Object3D, fore: THREE.Object3D, hand: THREE.Object3D, target: THREE.Vector3) {
+export function solveTwoBone(upper: THREE.Object3D, fore: THREE.Object3D, hand: THREE.Object3D, target: THREE.Vector3, reach = ARM_REACH) {
   upper.getWorldPosition(_a);
   fore.getWorldPosition(_b);
   hand.getWorldPosition(_c);
   const lab = _b.distanceTo(_a),
     lcb = _c.distanceTo(_b);
-  // Chặn 96% tầm với tối đa để khuỷu luôn gập nhẹ ổn định, không bao giờ thẳng hàng làm axis0 lật 180° giữa 2 frame
-  const lat = Math.min(Math.max(target.distanceTo(_a), 0.01), (lab + lcb) * 0.96);
+  // Giới hạn tầm với để khuỷu luôn gập nhẹ ổn định, không bao giờ thẳng hàng làm axis0 lật 180° giữa 2 frame
+  const lat = Math.min(Math.max(target.distanceTo(_a), 0.01), (lab + lcb) * reach);
   const ac = _x0.subVectors(_c, _a).normalize();
   const ab = _x1.subVectors(_b, _a).normalize();
   const ac_ab0 = clampAcos(ac.dot(ab));
@@ -69,6 +71,44 @@ export function solveTwoBone(upper: THREE.Object3D, fore: THREE.Object3D, hand: 
   upper.quaternion.copy(_qp.invert().multiply(_qa));
   fore.quaternion.copy(_qa.invert().multiply(_qb));
   upper.updateMatrixWorld(true);
+}
+
+// Lòng bàn tay ở khoảng 80% đoạn từ cổ tay tới gốc ngón giữa.
+export function solveHandlebarGrip(
+  u: THREE.Object3D,
+  f: THREE.Object3D,
+  h: THREE.Object3D,
+  knuckle: THREE.Object3D,
+  target: THREE.Vector3,
+) {
+  const reach =
+    knuckle.getWorldPosition(_x0).distanceTo(h.getWorldPosition(_wrist)) * 0.8;
+  // Vươn xương đòn theo tay xa khi góc lái vượt tầm với của khuỷu.
+  const shoulder = u.parent;
+  u.getWorldPosition(_a);
+  const arm = f.getWorldPosition(_b).distanceTo(_a) + _b.distanceTo(_wrist);
+  const gap = target.distanceTo(_a) - reach - arm * ARM_REACH;
+  if (gap > 0 && shoulder?.parent) {
+    shoulder.getWorldPosition(_c);
+    const from = _x0.subVectors(_a, _c);
+    const to = _x1.subVectors(target, _c).normalize();
+    const amount = Math.min(1, (gap / from.length()) * 1.6);
+    _qa
+      .setFromUnitVectors(from.normalize(), to)
+      .slerp(_qb.identity(), 1 - amount);
+    _qa.multiply(shoulder.getWorldQuaternion(_qb));
+    shoulder.quaternion.copy(
+      shoulder.parent.getWorldQuaternion(_qp).invert().multiply(_qa),
+    );
+  }
+  const direction = _x1.subVectors(target, u.getWorldPosition(_a)).normalize();
+  _wrist.copy(target).addScaledVector(direction, -reach);
+  solveTwoBone(u, f, h, _wrist);
+  h.getWorldPosition(_wrist);
+  const from = knuckle.getWorldPosition(_x0).sub(_wrist).normalize();
+  const to = _x1.subVectors(target, _wrist).normalize();
+  _qa.setFromUnitVectors(from, to).multiply(h.getWorldQuaternion(_qb));
+  h.quaternion.copy(f.getWorldQuaternion(_qp).invert().multiply(_qa));
 }
 
 /**
@@ -111,7 +151,7 @@ export function RiderRig({
         spine2: get("Spine2"),
       } as Record<string, THREE.Object3D | undefined>;
       for (const side of ["Left", "Right"])
-        for (const j of ["Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"]) b[side + j] = get(side + j);
+        for (const j of ["Arm", "ForeArm", "Hand", "HandMiddle1", "UpLeg", "Leg", "Foot"]) b[side + j] = get(side + j);
       if (!b.head) return;
       bones.current = b;
     }
@@ -141,17 +181,20 @@ export function RiderRig({
       return;
     }
     // Ngả thân người về trước theo dáng lái ngoài đời (xe 2 bánh ngả nhiều hơn ô tô) để vai tiến gần ghi-đông đủ tầm tay
+    const isCar = vehicleKindOf(vehicle) === "car";
     if (!bicycleTransition) {
-      const isCar = vehicleKindOf(vehicle) === "car";
-      b.spine?.rotateX(isCar ? 0.1 : 0.25);
-      b.spine1?.rotateX(isCar ? 0.08 : 0.22);
-      b.spine2?.rotateX(isCar ? 0.08 : 0.18);
+      const turn = isCar ? 0 : steer.current;
+      b.spine?.rotateX(isCar ? 0.1 : 0.96 + 0.21 * Math.abs(turn));
+      b.spine1?.rotateX(isCar ? 0.08 : 0.2);
+      b.spine2?.rotateX(isCar ? 0.08 : -0.08);
+      if (turn) b.spine2?.rotateY(turn * 0.42);
       // Ngẩng đầu bù lại để vẫn nhìn thẳng mặt đường.
-      b.head!.rotateX(isCar ? -0.14 : -0.34);
+      b.head!.rotateX(isCar ? -0.14 : -0.73 - 0.21 * Math.abs(turn));
     }
     if (Math.abs(look.current) > 0.001) b.head!.rotateY(look.current);
     b.head!.scale.setScalar(hide.current ? 0.001 : 1);
     frame.updateWorldMatrix(true, true);
+    const rest = vehicleFootrest(vehicle);
     for (const [side, name] of [[1, "Left"], [-1, "Right"]] as const) {
       const u = b[name + "Arm"],
         f = b[name + "ForeArm"],
@@ -164,18 +207,29 @@ export function RiderRig({
           const gripWeight = 1 - THREE.MathUtils.smoothstep(_wrist.distanceTo(target), 0.12, 0.24);
           if (gripWeight > 0) solveTwoBone(u, f, h, target.lerp(_wrist, 1 - gripWeight));
         } else {
-          solveTwoBone(u, f, h, target);
+          const knuckle = b[name + "HandMiddle1"];
+          if (knuckle && !isCar) {
+            solveHandlebarGrip(u, f, h, knuckle, target);
+          } else {
+            solveTwoBone(u, f, h, target);
+          }
         }
       }
       if (bicycleTransition) continue;
-      const pedal = frame.getObjectByName(side === 1 ? "pedal_l" : "pedal_r");
+      const pedal = rest || isCar ? undefined : frame.getObjectByName(side === 1 ? "pedal_l" : "pedal_r");
       const ul = b[name + "UpLeg"],
         lg = b[name + "Leg"],
         ft = b[name + "Foot"];
-      if (pedal && ul && lg && ft) {
-        pedal.getWorldPosition(_grip);
-        _grip.y += ANKLE_PEDAL_OFFSET;
-        solveTwoBone(ul, lg, ft, _grip);
+      if ((pedal || rest) && ul && lg && ft) {
+        if (pedal) frame.worldToLocal(pedal.getWorldPosition(_grip));
+        else if (rest) _grip.set(side * rest[0], rest[1], rest[2]);
+        _grip.z -= 0.055;
+        frame.localToWorld(_grip);
+        // Node bàn đạp nằm giữa bản dày 2 cm, gác chân đã đo ở mặt trên.
+        _grip.y += ANKLE_PEDAL_OFFSET + (pedal ? 0.01 : 0);
+        ft.getWorldQuaternion(_shoe);
+        solveTwoBone(ul, lg, ft, _grip, 0.995);
+        ft.quaternion.copy(lg.getWorldQuaternion(_qp).invert().multiply(_shoe));
       }
     }
   });

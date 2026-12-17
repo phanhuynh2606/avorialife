@@ -14,8 +14,8 @@ export interface VehiclePose extends Point {
 export const HANOI_VEHICLE_FOOTPRINTS: Record<VehicleCode, VehicleFootprint> = {
   bicycle: [0.233, 0.719, 0.722],
   ebike: [0.327, 0.906, 0.844],
-  motorbike: [0.408, 0.749, 0.749],
-  scooter_ev: [0.36, 0.99, 0.99],
+  motorbike: [0.408, 0.951, 0.952],
+  scooter_ev: [0.353, 0.99, 0.978],
   supercar_ev: [1.121, 2.364, 2.317],
   adventure: [0.491, 1.1, 1.1],
   car: [0.999, 2.008, 2.008],
