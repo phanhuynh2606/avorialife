@@ -25,7 +25,8 @@ DOORS = {
     "fullsize-suv": (("SUV Body_Body_0","SUV Body_Glass_0","SUV Body_Optics_0"),
         ((.95,.42),(-.12,.42),(-.18,1.12),(-.16,1.66),(.52,1.66),(.97,1.17)), (.72,.64,.93)),
     "sedan_ev": (("Object_2",), ((.97,.32),(-.08,.32),(-.21,1.02),(-.20,1.36),(.36,1.37),(1.02,1.01)), (.78,.58,.96)),
-    "suv": (("Object_2",), ((.96,.46),(-.08,.46),(-.08,1.24),(-.08,1.87),(.51,1.87),(.96,1.27)), (.69,.64,.89)),
+    # Traced on the painted shut lines with check-door-seams.py; the old box overshot by up to 11 cm.
+    "suv": (("Object_2",), ((.880,.543),(-.050,.543),(-.075,.790),(-.075,1.835),(.575,1.835),(.905,1.270),(.905,.810)), (.69,.64,.89)),
     "sport": (("Wheel_H_Car Color_0",), ((.83,.27),(-.62,.27),(-.72,.71),(-.26,1.09),(.43,1.08),(.92,.77)), (.72,.54,.91)),
     "supercar": (("Cube_0",), ((.89,.24),(-.87,.24),(-.66,.79),(-.29,1.07),(.34,1.09),(1.00,.80)), (.70,.56,.90)),
     "supercar_ev": (("Body",), ((.91,.23),(-.99,.23),(-.88,.69),(-.53,1.18),(.47,1.16),(1.03,.77)), (.70,.54,.94)),
@@ -68,6 +69,15 @@ INTERIOR = {
     "coupe": (.105, .40),
     "fullsize-suv": (.55, 1.22),
 }
+
+
+def baked_plate(matrix, mesh, face):
+    # The game mounts its own plates; cd4c49fd removed these 41 x 12 cm baked quads by hand.
+    points = [matrix @ mesh.vertices[i].co for i in face.vertices]
+    xs, zs = [p.x for p in points], [p.z for p in points]
+    normal = (matrix.to_3x3() @ face.normal).normalized()
+    return (abs(normal.y) > .99 and .40 < max(xs) - min(xs) < .42
+            and .11 < max(zs) - min(zs) < .13 and abs(max(xs) + min(xs)) < .05)
 
 
 def split_car(source, output, finish=False):
@@ -120,6 +130,8 @@ def split_car(source, output, finish=False):
         uv = mesh.uv_layers.active
         shell = Surface()
         for face in mesh.polygons:
+            if not finish and baked_plate(obj_matrix, mesh, face):
+                continue
             slot = materials.index(mesh.materials[face.material_index])
             corners = [(obj_matrix @ mesh.vertices[mesh.loops[i].vertex_index].co,
                         (normal_matrix @ mesh.corner_normals[i].vector).normalized(),
