@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { VehicleCode } from "@avoria/game-config";
 import type { GameBridge } from "../bridge";
+import { driveKey } from "../hanoi/drive-controls";
 
 const RIDE_LOAD_TIMEOUT_MS = 15_000;
 
@@ -74,7 +75,7 @@ export function useRideRequest(
     if (!city || !vehicle) return;
     const onKey = (event: KeyboardEvent) => {
       const focused = document.activeElement;
-      if (event.code !== "KeyB" || event.repeat ||
+      if ((ridingRef.current ? driveKey(event.code) : event.code) !== "KeyB" || event.repeat ||
         (focused instanceof HTMLElement &&
           (/INPUT|TEXTAREA|SELECT/.test(focused.tagName) || focused.isContentEditable))) return;
       requestRide.current();

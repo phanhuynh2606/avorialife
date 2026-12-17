@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { GameBridge } from "../bridge";
+import { driveKey } from "../hanoi/drive-controls";
 
 export function useDriverLook(
   bridge: GameBridge | undefined,
@@ -27,7 +28,7 @@ export function useDriverLook(
       look.current.rear = false;
     }
     function key(event: KeyboardEvent) {
-      const { code } = event;
+      const code = driveKey(event.code);
       if (code !== "KeyB" && code !== "KeyQ" && code !== "KeyE") return;
       const down = event.type === "keydown";
       const focus = document.activeElement;

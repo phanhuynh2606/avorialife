@@ -4,6 +4,32 @@
   flex-direction: column;
 }
 
+.driveKeys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px 24px;
+  margin: 12px 0;
+}
+
+.driveKeys label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.driveKeys select {
+  flex: 0 0 88px;
+  min-height: 40px;
+  color-scheme: dark;
+  color: #fff4dc;
+  background: #3a2e1c;
+  border: 1px solid #c9a050;
+  border-radius: 10px;
+  padding: 0 8px;
+  font: inherit;
+}
+
 .groupTitle {
   margin: 14px 0 4px;
   font-size: 12px;

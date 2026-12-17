@@ -94,6 +94,7 @@ import { farmPropFeet } from "./farm-props";
 import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
 import { MOVEMENT_KEYS, useHeldMovementKeys, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
+import { createDrivePadReader } from "./hanoi/drive-controls";
 import { driveInput, moveCityVehicle, moveDrivingGroundVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
 import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
 
@@ -368,6 +369,7 @@ export function PlayerController({
     return true;
   };
   const held = useHeldMovementKeys();
+  const readGamepad = useMemo(createDrivePadReader, []);
   const [moving, setMoving] = useState(false);
   const run = useRef(false); // đang giữ Shift
   const [running, setRunning] = useState(false);
@@ -487,7 +489,7 @@ export function PlayerController({
   const carZoom = usePlayerCameraControls({ carCode, controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
   const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
   const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag);
-  usePlayerMovementKeys(held, run, target, walkRoute, foot.requested);
+  usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding);
 
   useFrame(({ camera, scene }, dt) => {
     scene.userData.streetCanopyTarget = undefined;
@@ -664,8 +666,12 @@ export function PlayerController({
     const dir = new THREE.Vector3();
     let stepNow = step;
     let braking = 0;
+    const gamepad = readGamepad(city && ridingRef.current && !transition && !freeCam);
+    if (gamepad?.view) rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
+    if (gamepad?.horn) bridge?.send({ type: "honk" });
+    const drivePad = pad.current ?? (gamepad?.turn || gamepad?.throttle ? gamepad : undefined);
     const driving =
-      !transition && !inAir && city && ridingRef.current && (held.current.size > 0 || !!pad.current || Math.abs(rideV.current) > 0.05);
+      !transition && !inAir && city && ridingRef.current && (held.current.size > 0 || !!drivePad || Math.abs(rideV.current) > 0.05);
     if (transition || inAir) {
       rideV.current = 0;
       steer.current = 0;
@@ -674,7 +680,7 @@ export function PlayerController({
       if (jumpingForward) dir.copy(jumpingForward);
     } else if (driving) {
       const keys = brakeKeys ?? held.current;
-      const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : (pad.current ?? undefined), tune);
+      const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : drivePad, tune);
       braking = input.brakeDeceleration;
       if (braking > 0) {
         const now = performance.now();
@@ -877,7 +883,7 @@ export function PlayerController({
     const reset = cameraReset.current;
     cameraReset.current = false;
     updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, outdoor, riding: ridingRef.current, activeVehicle,
-      carCode, carZoom: carZoom.current, windshield: windshield.current, look: driverLook.current,
+      carCode, carZoom: carZoom.current, windshield: windshield.current, look: gamepad?.rear ? { side: 0, rear: true } : driverLook.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, fovDeg, walkView, reset, dt });
     if (outdoor && camera instanceof THREE.PerspectiveCamera) {

@@ -9,7 +9,8 @@ import { useFrame } from "@react-three/fiber";
 import * as T from "three/webgpu";
 import { LocalDriver } from "@avoria/game-client/driver-arms";
 import { FACTORY_PAINT, VEHICLES } from "@avoria/game-config";
-import { driveInput } from "@avoria/game-client/drive-input";
+import { playSfx } from "@avoria/game-client/audio";
+import { createDrivePadReader, driveKey, drivingPreferences, driveInput } from "@avoria/game-client/drive-input";
 import css from "./VehicleLab.module.css";
 
 const cars = Object.entries(VEHICLES).filter(
@@ -56,13 +57,14 @@ export function useDriveControls(initial: string) {
         e.target instanceof HTMLSelectElement
       )
         return;
-      if (!e.repeat && (e.code === "KeyC" || e.code === "KeyV"))
+      const code = driveKey(e.code);
+      if (!e.repeat && (code === "KeyC" || code === "KeyV"))
         setInside((v) => !v);
       if (!e.repeat && e.code === "KeyR") {
         clear();
         setReset((v) => v + 1);
       }
-      if (!keys.includes(e.code)) return;
+      if (!keys.includes(code)) return;
       if (
         e.code === "Space" &&
         e.target instanceof HTMLButtonElement &&
@@ -70,9 +72,9 @@ export function useDriveControls(initial: string) {
       )
         return;
       e.preventDefault();
-      held.add(e.code);
+      held.add(code);
     }
-    const up = (e: KeyboardEvent) => held.delete(e.code);
+    const up = (e: KeyboardEvent) => held.delete(driveKey(e.code));
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
@@ -102,6 +104,7 @@ export function DrivePanel({
   controls: Controls;
   exit: () => void;
 }) {
+  const keyLabel = (code: string) => drivingPreferences().keys[code]?.replace("Key", "");
   const pad = (code: string, label: string) => (
     <button
       aria-label={label}
@@ -141,7 +144,7 @@ export function DrivePanel({
           ))}
         </select>
         <button onClick={c.change}>
-          {c.inside ? "Bám sau" : "Ghế lái"} · V/C
+          {c.inside ? "Bám sau" : "Ghế lái"} · {keyLabel("KeyV")}/C
         </button>
         <button onClick={c.restart}>Đặt lại · R</button>
         <button onClick={exit}>Thoát</button>
@@ -151,7 +154,7 @@ export function DrivePanel({
           {pad("KeyA", "Trái")}
           {pad("KeyD", "Phải")}
         </div>
-        <span>WASD · Q / E nhìn ngang · B nhìn sau · Space phanh tay</span>
+        <span>{["KeyW","KeyA","KeyS","KeyD"].map(keyLabel).join(" ")} · {keyLabel("KeyQ")} / {keyLabel("KeyE")} nhìn ngang · {keyLabel("KeyB")} nhìn sau · {keyLabel("Space")} phanh tay</span>
         <div>
           {pad("Space", "Drift")}
           {pad("KeyS", "Phanh / lùi")}
@@ -193,6 +196,7 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
     look: 0,
     reset: -1,
   });
+  const readGamepad = useMemo(createDrivePadReader, []);
   const sliding = useRef(false);
   const offset = useMemo(() => new T.Vector3(), []);
   useFrame(({ camera }, dt) => {
@@ -212,6 +216,10 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
       });
     }
     const t = Math.min(dt, 0.05);
+    const gamepad = readGamepad(true);
+    if (gamepad?.view) c.change();
+    if (gamepad?.horn) playSfx("horn");
+    const stable = drivingPreferences().reduceMotion;
     const step = driveInput(
       c.held,
       m.v,
@@ -220,6 +228,7 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
       VEHICLES[c.code]!.speed,
       true,
       t,
+      gamepad,
     );
     const brake = c.held.has("Space");
     const gripLoss = T.MathUtils.smoothstep(m.v, 4, 12);
@@ -257,14 +266,14 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
     group.rotation.y = m.yaw;
     steer.current = m.turn;
     speed.current = m.v;
-    const behind = c.held.has("KeyB");
+    const behind = gamepad?.rear || c.held.has("KeyB");
     const seat = c.inside && !behind;
     view.current = seat;
     if (interior.current) interior.current.visible = seat;
     m.look = T.MathUtils.damp(
       m.look,
       Number(c.held.has("KeyQ")) - Number(c.held.has("KeyE")),
-      9,
+      stable ? 5 : 9,
       t,
     );
     offset

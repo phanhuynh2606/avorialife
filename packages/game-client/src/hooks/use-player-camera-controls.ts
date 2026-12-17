@@ -5,6 +5,7 @@ import CameraControlsImpl from "camera-controls";
 import type { GameBridge, WalkView } from "../bridge";
 import { citySurfaceHeight } from "../city-surface";
 import { CAM, RIDE_VIEW_COUNT } from "../player-camera";
+import { driveKey } from "../hanoi/drive-controls";
 
 interface PlayerCameraControlsOptions {
   controls: CameraControlsImpl | null;
@@ -85,7 +86,7 @@ export function usePlayerCameraControls({
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
       if (
-        e.code !== "KeyV" ||
+        driveKey(e.code) !== "KeyV" ||
         e.repeat ||
         (el &&
           (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))

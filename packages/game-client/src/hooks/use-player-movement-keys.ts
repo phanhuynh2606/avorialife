@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, type RefObject } from "react";
 import type { Vector3 } from "three/webgpu";
+import { driveKey } from "../hanoi/drive-controls";
 
 export const MOVEMENT_KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1],
@@ -24,6 +25,7 @@ export function usePlayerMovementKeys(
   target: RefObject<Vector3 | null>,
   walkRoute: RefObject<Vector3[]>,
   jumpRequested: RefObject<boolean>,
+  riding: boolean,
 ) {
   useEffect(() => {
     const activationControls = "button, a[href], [role=button]";
@@ -41,7 +43,8 @@ export function usePlayerMovementKeys(
     const down = (e: KeyboardEvent) => {
       run.current = e.shiftKey;
       if (e.code === "Tab") pointerControl = null;
-      if (e.code === "Space") {
+      const code = riding ? driveKey(e.code) : e.code;
+      if (code === "Space") {
         const focused = document.activeElement;
         const control = focused?.closest(activationControls);
         if (!e.repeat && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey &&
@@ -52,14 +55,14 @@ export function usePlayerMovementKeys(
         }
         return;
       }
-      if (!MOVEMENT_KEYS[e.code] || typing()) return;
-      held.current.add(e.code);
+      if (!MOVEMENT_KEYS[code] || typing()) return;
+      held.current.add(code);
       target.current = null; // phím thắng lệnh bấm-để-đi
       walkRoute.current = [];
     };
     const up = (e: KeyboardEvent) => {
       run.current = e.shiftKey;
-      held.current.delete(e.code);
+      held.current.delete(riding ? driveKey(e.code) : e.code);
     };
     const blur = () => {
       pointerControl = null;
@@ -87,5 +90,5 @@ export function usePlayerMovementKeys(
       window.removeEventListener("focusin", focus);
       window.removeEventListener("pointerdown", pointerDown, true);
     };
-  }, [held, run, target, walkRoute, jumpRequested]);
+  }, [held, run, target, walkRoute, jumpRequested, riding]);
 }

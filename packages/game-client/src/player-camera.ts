@@ -1,3 +1,4 @@
+import { drivingPreferences } from "./hanoi/drive-controls";
 import type { WalkView } from "./bridge";
 import { CAR_BOUNDS, CAR_CAMERA, PLAYER_HEIGHT, type VehicleCode, type VehicleKind } from "@avoria/game-config";
 import type { RefObject } from "react";
@@ -140,7 +141,8 @@ export function updatePlayerCamera({
     ? cameraRideSpeed.current +
       (Math.abs(speed) - cameraRideSpeed.current) * (1 - Math.exp(-8 * dt))
     : 0;
-  const sp = cameraRideSpeed.current;
+  const stable = ride && drivingPreferences().reduceMotion;
+  const sp = stable ? 0 : cameraRideSpeed.current;
   const targetFirst = !!ride && RIDE_VIEWS[rideView.current]!.first;
   viewBlend.current = ride
     ? viewBlend.current +
@@ -188,9 +190,16 @@ export function updatePlayerCamera({
     persp.near = wantNear;
     persp.updateProjectionMatrix();
   }
+  // Làm êm nhịp lên xuống vỉa hè, vẫn bám ngay vị trí dịch chuyển từ server.
+  const previousHeight = cameraSurfaceHeight.current;
+  const heightDelta = surfaceHeight - previousHeight;
+  cameraSurfaceHeight.current =
+    syncCam.current || Math.abs(heightDelta) < 0.001
+      ? surfaceHeight
+      : previousHeight + heightDelta * (1 - Math.exp((stable ? -5 : -12) * dt));
   if (ride && windshield && u > 0) {
     const rear = targetFirst && look?.rear;
-    windshield.rotation.y = THREE.MathUtils.damp(windshield.rotation.y, targetFirst ? (look?.side ?? 0) * 1.1 : 0, 9, dt);
+    windshield.rotation.y = THREE.MathUtils.damp(windshield.rotation.y, targetFirst ? (look?.side ?? 0) * 1.1 : 0, stable ? 5 : 9, dt);
     if (rear) {
       // Position behind the boot so opaque seat backs cannot block reversing.
       windshield.parent!.localToWorld(glassEye.set(0, h1 + riderOffset.y, -2.6));
@@ -199,6 +208,11 @@ export function updatePlayerCamera({
       windshield.getWorldPosition(glassEye);
       windshield.localToWorld(glassTarget.set(0, -fpDrop1, ahead1));
     }
+    if (stable) {
+      const offset = THREE.MathUtils.clamp(cameraSurfaceHeight.current - surfaceHeight, -0.06, 0.06);
+      glassEye.y += offset;
+      glassTarget.y += offset;
+    }
     if (u >= DRIVER_VIEW_READY) {
       controls.setLookAt(glassEye.x, glassEye.y, glassEye.z, glassTarget.x, glassTarget.y, glassTarget.z, false);
       controls.update(0);
@@ -206,13 +220,6 @@ export function updatePlayerCamera({
     }
   }
   // tâm camera bám nhân vật (không xoay); nội suy sẵn qua u nên chuyển góc nhìn không nhảy khựng
-  // Làm êm nhịp lên xuống vỉa hè, vẫn bám ngay vị trí dịch chuyển từ server.
-  const previousHeight = cameraSurfaceHeight.current;
-  const heightDelta = surfaceHeight - previousHeight;
-  cameraSurfaceHeight.current =
-    syncCam.current || Math.abs(heightDelta) < 0.001
-      ? surfaceHeight
-      : previousHeight + heightDelta * (1 - Math.exp(-12 * dt));
   const moveTarget = moved || ride || syncCam.current || reset || cameraSurfaceHeight.current !== previousHeight;
   if (moveTarget) {
     syncCam.current = false;

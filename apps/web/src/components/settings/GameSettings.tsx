@@ -2,6 +2,9 @@
 
 import { getDefaultAudioVolumes, setAudioVolume, type AudioBus } from "@avoria/game-client/audio";
 import { CAMERA_FOV, COLOR_PRESETS, FPS_LIMITS, type QualityPreference } from "@avoria/game-client/bridge";
+import {
+  DEFAULT_DRIVING, DRIVE_ACTIONS, DRIVE_KEYS, bindDriveKey, drivingPreferences, saveDrivingPreferences,
+} from "@avoria/game-client/drive-input";
 import Link from "next/link";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
@@ -30,10 +33,10 @@ const KEYBINDS: [string, string][] = [
   ["Kéo chuột / chạm kéo", "Xoay camera · lăn chuột để gần/xa"],
   ["Bấm mặt đất", "Đi tới chỗ bấm"],
   ["E", "Mở ô đất gần nhất trong vườn / nói chuyện"],
-  ["B", "Lên / xuống xe ngoài phố"],
+  ["B", "Lên xe ngoài phố · đổi phím xuống xe ở mục Lái xe"],
   ["O", "Chuyển kênh radio khi ngồi trên xe (gồm Tắt)"],
   ["G", "Mở bảng gọi / đổi xe nhanh ngoài phố"],
-  ["V", "Đổi góc nhìn khi đi bộ hoặc lái xe"],
+  ["V", "Đổi góc nhìn khi đi bộ · xem phím lái xe ở mục Lái xe"],
   ["M", "Mở / đóng bản đồ"],
   ["Esc", "Đóng bảng đang mở"],
 ];
@@ -45,7 +48,7 @@ const QUALITIES = [
   "Cao",
 ] as const satisfies readonly QualityPreference[];
 
-type SettingsTabId = "play" | "controls" | "audio" | "keys" | "notify" | "account" | "news";
+type SettingsTabId = "play" | "controls" | "driving" | "audio" | "keys" | "notify" | "account" | "news";
 
 interface GameSettingsProps {
   open: boolean;
@@ -96,6 +99,7 @@ export function GameSettings({
   const tabs: { id: SettingsTabId; label: string; badge?: number }[] = [
     { id: "play", label: "Đồ họa & Chơi" },
     { id: "controls", label: "Điều khiển" },
+    { id: "driving", label: "Lái xe" },
     { id: "audio", label: "Âm thanh" },
     { id: "keys", label: "Phím tắt" },
     { id: "notify", label: "Thông báo" },
@@ -525,6 +529,8 @@ export function GameSettings({
             </div>
           )}
 
+          {settingsTab === "driving" && <DrivingSettings />}
+
           {settingsTab === "audio" && <AudioSettings prefs={prefs} setPref={setPref} />}
 
           {settingsTab === "keys" && (
@@ -657,6 +663,49 @@ function SettingRow({ label, desc, children }: { label: string; desc?: string; c
         {desc && <span className={styles.desc}>{desc}</span>}
       </div>
       <div className={styles.ctl}>{children}</div>
+    </div>
+  );
+}
+
+function DrivingSettings() {
+  const [prefs, setPrefs] = useState(drivingPreferences);
+  function update(next: typeof prefs) {
+    saveDrivingPreferences(next);
+    setPrefs(next);
+  }
+  return (
+    <div className={styles.list}>
+      <SettingRow label="Giảm rung camera" desc="Giữ khoảng nhìn ổn định khi tăng ga và làm êm chuyển động qua vỉa hè.">
+        <Switch label="Giảm rung camera" checked={prefs.reduceMotion}
+          onChange={(reduceMotion) => update({ ...prefs, reduceMotion })} />
+      </SettingRow>
+      <div className={styles.groupTitle}>Tay cầm chơi game</div>
+      <span className={styles.desc}>
+        Cần trái để lái, RT để tăng ga, LT để phanh hoặc lùi. Nhấn Y đổi góc, giữ B nhìn sau trong cabin, nhấn A bấm còi.
+      </span>
+      <SettingRow label="Vùng chết" desc="Tăng nếu xe tự lăn hoặc lệch hướng khi thả tay.">
+        <div className={styles.sliderWrap}>
+          <Slider label="Vùng chết" min={0} max={50} step={1} value={Math.round(prefs.deadZone * 100)}
+            onChange={(value) => update({ ...prefs, deadZone: value / 100 })} />
+          <span className={styles.numBox}>{Math.round(prefs.deadZone * 100)}%</span>
+        </div>
+      </SettingRow>
+      <div className={styles.groupTitle}>Phím khi lái xe</div>
+      <span className={styles.desc}>Chọn phím đã dùng để đổi chỗ. Trong cabin, nhấn nhanh để xuống xe, giữ để nhìn sau.</span>
+      <div className={styles.driveKeys}>
+        {Object.entries(DRIVE_ACTIONS).map(([action, label]) => (
+          <label key={action} className={styles.label}>
+            {label}
+            <select value={prefs.keys[action]} aria-label={label}
+              onChange={(event) => update({ ...prefs, keys: bindDriveKey(prefs.keys, action, event.target.value) })}>
+              {DRIVE_KEYS.map(code => <option key={code} value={code}>{code.replace("Key", "")}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+      <button type="button" className={styles.resetBtn} onClick={() => update(DEFAULT_DRIVING)}>
+        Đặt lại cài đặt lái xe
+      </button>
     </div>
   );
 }

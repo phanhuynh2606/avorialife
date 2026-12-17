@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Trong Cài đặt → Lái xe, bạn có thể giảm rung camera, đổi phím và chỉnh vùng chết cho tay cầm chơi game.",
       "Cả 11 ô tô đều có thể đổi sơn, thêm sọc và đổi màu mâm mà vẫn giữ màu kính và lốp.",
       "Ở đồ họa Trung và Cao, ô tô để lại vệt bánh và khói khi phanh gấp hoặc cua gắt ở tốc độ cao, hất bụi khi chạy lên lề.",
       "Xe nâng cấp chạy khác thật: Động cơ tăng tốc độ và độ bốc, Phanh dừng sớm hơn, Lốp bám cua gắt hơn và cán vỉa ít mất tốc. Động cơ cấp 3 nổ pụp ở ống xả khi nhả ga.",

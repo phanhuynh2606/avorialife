@@ -1,5 +1,7 @@
 import { RIDE_HANDLING } from "@avoria/game-config";
 
+export * from "./drive-controls";
+
 const clampUnit = (v: number) => Math.max(-1, Math.min(1, v));
 
 export function driveInput(
@@ -10,8 +12,8 @@ export function driveInput(
   max: number,
   car: boolean,
   dt: number,
-  /** Cần lái cảm ứng (−1…1, ga tiến +, rẽ trái +); có phím bấm thì phím thắng. */
-  pad?: { throttle: number; turn: number },
+  /** Cảm ứng hoặc tay cầm (−1…1, ga tiến +, rẽ trái +); có phím bấm thì phím thắng. */
+  pad?: { throttle: number; turn: number; brake?: number },
   /** Hệ số từ nâng cấp xe (upgradedVehicle); thiếu = xe gốc. */
   tune: { accelMul?: number; brakeDistanceMul?: number; slipMul?: number } = {},
 ) {
@@ -34,10 +36,12 @@ export function driveInput(
       : throttle < 0
         ? 0.45 * max * throttle
         : 0;
+  const coast = accel * 0.7;
+  const pressure = keyThrottle ? 1 : clampUnit(pad?.brake ?? 1);
   const rate = brakingToStop
-    ? brake
+    ? coast + (brake - coast) * pressure
     : want === 0
-      ? accel * 0.7
+      ? coast
       : Math.sign(want) !== Math.sign(speed) && Math.abs(speed) > 0.05
         ? brake
         : accel;
