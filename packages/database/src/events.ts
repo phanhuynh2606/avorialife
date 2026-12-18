@@ -31,22 +31,29 @@ export function eventQuestPeriod(quest: EventQuestDefinition, now: Date) {
     : EVENT_PERIOD.ONCE;
 }
 
-export async function readEventDefinition(
+export async function readEventCatalog(
   db: Pick<Prisma.TransactionClient, "configVersion">,
-  schedule: Pick<EventSchedule, "eventCode" | "startsAt" | "configOverride">,
-): Promise<EventDefinition | undefined> {
+  startsAt: Date,
+) {
   const row = await db.configVersion.findFirst({
     where: {
       domain: "events",
       status: { in: ["PUBLISHED", "ARCHIVED"] },
-      publishedAt: { lte: schedule.startsAt },
+      publishedAt: { lte: startsAt },
     },
     orderBy: { version: "desc" },
     select: { payload: true },
   });
-  const catalog = row
+  return row
     ? parseConfigPayload("events", row.payload)
     : DEFAULT_GAMEPLAY_CONFIG.events;
+}
+
+export async function readEventDefinition(
+  db: Pick<Prisma.TransactionClient, "configVersion">,
+  schedule: Pick<EventSchedule, "eventCode" | "startsAt" | "configOverride">,
+): Promise<EventDefinition | undefined> {
+  const catalog = await readEventCatalog(db, schedule.startsAt);
   const definition = Object.hasOwn(catalog, schedule.eventCode)
     ? catalog[schedule.eventCode]
     : undefined;

@@ -107,9 +107,10 @@ describe.skipIf(!process.env.RUN_OPS_DB_TESTS)(
           startsAt + 5 * DAY_MS,
         ),
       ]);
+      await expect(events.schedule(admin, a.id, reason, new Date(0))).rejects.toThrow("Bản nháp đã thay đổi");
       const results = await Promise.allSettled([
-        events.schedule(admin, a.id, reason),
-        events.schedule(admin, b.id, reason),
+        events.schedule(admin, a.id, reason, a.updatedAt),
+        events.schedule(admin, b.id, reason, b.updatedAt),
       ]);
       expect(
         results.filter((result) => result.status === "fulfilled"),

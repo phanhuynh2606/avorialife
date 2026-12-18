@@ -1,15 +1,20 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ADMIN_OPS,
   OPS_EVENT_STATUS,
   OpsEventCreateSchema,
   type OpsEvent,
 } from "@avoria/contracts";
+import {
+  DAY_MS,
+  EventsSchema,
+  EventTargetsSchema,
+  type EventDefinition,
+} from "@avoria/game-config";
 import { useOpsList } from "../../hooks/use-ops-list";
 import { adminApi } from "../../lib/admin-api";
-import { Button, Input, Switch } from "../ui";
+import { Button, Input, Modal } from "../ui";
 import {
-  DateField,
   Field,
   ListFeedback,
   ReasonField,
@@ -19,17 +24,17 @@ import {
   formatVn,
   listLayout,
   listRow,
-  utcField,
+  vnInput,
 } from "./OpsForm";
 
-const COMPONENT_LABELS = {
-  quests: "Nhiệm vụ",
-  shop: "Cửa hàng",
-  communityGoal: "Mục tiêu cộng đồng",
-  minigame: "Trò chơi nhỏ",
-  cityDecor: "Trang trí thành phố",
-  loginBonus: "Thưởng đăng nhập",
-} as const;
+import {
+  COMPONENT_LABELS,
+  EventContent,
+  initialFields,
+  readOverride,
+  PlayerPreview,
+  type Fields,
+} from "./EventContent";
 const STATUS_LABELS: Record<OpsEvent["status"], string> = {
   DRAFT: "Bản nháp",
   SCHEDULED: "Đã lên lịch",
@@ -38,183 +43,168 @@ const STATUS_LABELS: Record<OpsEvent["status"], string> = {
   CLOSED: "Đã đóng",
 };
 
-interface OverrideFormState {
-  enabled: boolean;
-  name: string;
-  minimumLevel: string;
-  goalName: string;
-  goalMetricCode: string;
-  goalMaxPerDay: string;
-  goalMinContribution: string;
-  milestone3TitleCode: string;
-  milestone3TitleName: string;
-}
-
-function readOverrideState(raw: Record<string, unknown> | null): OverrideFormState {
-  if (!raw) {
-    return {
-      enabled: false,
-      name: "",
-      minimumLevel: "",
-      goalName: "",
-      goalMetricCode: "",
-      goalMaxPerDay: "",
-      goalMinContribution: "",
-      milestone3TitleCode: "",
-      milestone3TitleName: "",
-    };
-  }
-  const goal = (raw.communityGoal ?? {}) as Record<string, unknown>;
-  const milestones = Array.isArray(goal.milestones)
-    ? (goal.milestones as Record<string, unknown>[])
-    : [];
-  const lastReward = (milestones[2]?.reward ?? {}) as Record<string, unknown>;
-  return {
-    enabled: true,
-    name: typeof raw.name === "string" ? raw.name : "",
-    minimumLevel:
-      typeof raw.minimumLevel === "number" ? String(raw.minimumLevel) : "",
-    goalName: typeof goal.name === "string" ? goal.name : "",
-    goalMetricCode: typeof goal.metricCode === "string" ? goal.metricCode : "",
-    goalMaxPerDay:
-      typeof goal.maxPerDay === "number" ? String(goal.maxPerDay) : "",
-    goalMinContribution:
-      typeof goal.minContribution === "number"
-        ? String(goal.minContribution)
-        : "",
-    milestone3TitleCode:
-      lastReward.kind === "title" && typeof lastReward.code === "string"
-        ? lastReward.code
-        : "",
-    milestone3TitleName:
-      lastReward.kind === "title" && typeof lastReward.name === "string"
-        ? lastReward.name
-        : "",
-  };
-}
-
-function buildConfigOverride(
-  state: OverrideFormState,
-  existing: Record<string, unknown> | null,
-): Record<string, unknown> | null {
-  if (!state.enabled) return null;
-  const next: Record<string, unknown> = existing ? { ...existing } : {};
-
-  if (state.name.trim()) next.name = state.name.trim();
-  else delete next.name;
-
-  const minLv = Number(state.minimumLevel);
-  if (state.minimumLevel.trim() && Number.isInteger(minLv) && minLv > 0) {
-    next.minimumLevel = minLv;
-  } else {
-    delete next.minimumLevel;
-  }
-
-  const prevGoal = (next.communityGoal ?? null) as Record<string, unknown> | null;
-  if (
-    prevGoal ||
-    state.goalName.trim() ||
-    state.goalMetricCode.trim() ||
-    state.goalMaxPerDay.trim() ||
-    state.milestone3TitleCode.trim()
-  ) {
-    const goal: Record<string, unknown> = prevGoal ? { ...prevGoal } : {};
-    if (state.goalName.trim()) goal.name = state.goalName.trim();
-    if (state.goalMetricCode.trim()) {
-      goal.metricCode = state.goalMetricCode.trim();
-    }
-    const maxDay = Number(state.goalMaxPerDay);
-    if (state.goalMaxPerDay.trim() && maxDay > 0) goal.maxPerDay = maxDay;
-    const minContrib = Number(state.goalMinContribution);
-    if (state.goalMinContribution.trim() && minContrib > 0) {
-      goal.minContribution = minContrib;
-    }
-    if (
-      Array.isArray(goal.milestones) &&
-      goal.milestones.length === 3 &&
-      state.milestone3TitleCode.trim() &&
-      state.milestone3TitleName.trim()
-    ) {
-      const m = [...(goal.milestones as Record<string, unknown>[])];
-      m[2] = {
-        ...m[2],
-        reward: {
-          kind: "title",
-          code: state.milestone3TitleCode.trim(),
-          name: state.milestone3TitleName.trim(),
-        },
-      };
-      goal.milestones = m;
-    }
-    if (Object.keys(goal).length > 0) next.communityGoal = goal;
-  }
-
-  return Object.keys(next).length > 0 ? next : null;
-}
-
+const { DRAFT, LIVE, ENDED, CLOSED } = OPS_EVENT_STATUS;
+const localTime = (value: string) => Date.parse(`${value}+07:00`);
 export function EventSchedulePanel() {
   const state = useOpsList<OpsEvent>(ADMIN_OPS.EVENTS);
-  const [selected, setSelected] = useState<OpsEvent | null>(null);
+  const [selected, setSelected] = useState<OpsEvent>();
+  const [source, setSource] = useState<OpsEvent>();
+  const [form, setForm] = useState(initialFields);
   const [version, setVersion] = useState(0);
-  const [overrideState, setOverrideState] = useState<OverrideFormState>(() =>
-    readOverrideState(null),
-  );
-  const locked =
-    selected?.status === OPS_EVENT_STATUS.LIVE ||
-    selected?.status === OPS_EVENT_STATUS.ENDED;
-  const draft = selected?.status === OPS_EVENT_STATUS.DRAFT;
+  const [dirty, setDirty] = useState(false);
+  const [confirmReason, setConfirmReason] = useState("");
+  const [catalog, setCatalog] = useState<Record<string, EventDefinition>>({});
+  const [templateError, setTemplateError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const locked = selected?.status === LIVE || selected?.status === ENDED;
+  const start = localTime(form.startsAt);
+  const end = localTime(form.endsAt);
+  const claim = localTime(form.claimEndsAt);
 
-  function edit(row: OpsEvent | null) {
-    setSelected(row);
-    setOverrideState(readOverrideState(row?.configOverride ?? null));
-    setVersion((value) => value + 1);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setTemplateError("");
+    const query = Number.isFinite(start)
+      ? `?startsAt=${encodeURIComponent(new Date(start).toISOString())}`
+      : "";
+    adminApi<unknown>(ADMIN_OPS.EVENT_TEMPLATES + query)
+      .then((data) => {
+        if (active) setCatalog(EventsSchema.parse(data));
+      })
+      .catch(() => {
+        if (active)
+          setTemplateError(
+            "Không tải được mẫu sự kiện. Kiểm tra quyền vận hành hoặc thử lại.",
+          );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [start, retry]);
+
+  const base = Object.hasOwn(catalog, form.code)
+    ? catalog[form.code]
+    : undefined;
+  const override = base && readOverride(form, base);
+  const configOverride = override?.success ? override.data : null;
+  const definition = base && { ...base, ...configOverride };
+  const targets = form.targets.length
+    ? form.targets
+    : (base?.communityGoal.milestones.map((m) => String(m.target)) ?? [
+        "",
+        "",
+        "",
+      ]);
+  const conflict = state.rows.find(
+    (row) =>
+      row.id !== selected?.id &&
+      row.status !== DRAFT &&
+      row.status !== CLOSED &&
+      row.eventCode === form.code &&
+      Date.parse(row.startsAt) <= claim &&
+      Date.parse(row.claimEndsAt) >= start,
+  );
+  const problem = !base
+    ? form.code
+      ? "Không có mẫu này tại thời điểm bắt đầu."
+      : "Chọn mẫu sự kiện để bắt đầu."
+    : !(start < end && end <= claim)
+      ? "Chọn giờ bắt đầu trước giờ kết thúc. Hạn nhận thưởng không được sớm hơn giờ kết thúc."
+      : !EventTargetsSchema.safeParse(targets.map(Number)).success
+        ? "Ba mốc phải là số nguyên dương tăng dần."
+        : override && !override.success
+          ? "Kiểm tra các trường ghi đè. Danh hiệu cần đủ mã và tên hợp lệ."
+          : "";
+
+  function edit(row?: OpsEvent, copy = false) {
+    setVersion((v) => v + 1);
+    setSource(copy ? row : undefined);
+    setSelected(copy ? undefined : row);
+    setForm(initialFields(row, copy));
+    setDirty(copy);
+    setConfirmReason("");
+  }
+
+  function change(patch: Partial<Fields>) {
+    setForm({ ...form, ...patch });
+    setDirty(true);
+  }
+
+  function durations(value: string) {
+    if (!base || !value) return {};
+    const ends = localTime(value) + base.suggestedDays * DAY_MS;
+    return {
+      endsAt: vnInput(new Date(ends).toISOString()),
+      claimEndsAt: vnInput(
+        new Date(ends + base.claimDays * DAY_MS).toISOString(),
+      ),
+    };
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    const action = submitter?.getAttribute("value");
-    const reason = field(form, "reason");
-    const enabledComponents = Object.fromEntries(
-      Object.keys(COMPONENT_LABELS).map((key) => [key, form.has(key)]),
+    if (loading || templateError || problem || state.saving) return;
+    const data = new FormData(event.currentTarget);
+    const reason = field(data, "reason");
+    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
+      "value",
     );
+    if (action === "schedule") {
+      if (selected?.status === DRAFT && !dirty && !conflict)
+        setConfirmReason(reason);
+      return;
+    }
     const saved = await state.save(async () => {
       const path = selected
         ? `${ADMIN_OPS.EVENTS}/${selected.id}`
         : ADMIN_OPS.EVENTS;
-      if (selected && action === "schedule") {
-        return adminApi(`${path}/schedule`, { body: { reason } });
-      }
-      if (selected && action === "toggle") {
-        return adminApi(`${path}/toggle`, {
-          body: { enabledComponents, reason },
-        });
-      }
-      const data = {
-        reason,
-        enabledComponents,
-        endsAt: utcField(form, "endsAt"),
-        claimEndsAt: utcField(form, "claimEndsAt"),
+      const components = { enabledComponents: form.enabled, reason };
+      if (selected && action === "toggle")
+        return adminApi(`${path}/toggle`, { body: components });
+      const dates = {
+        ...components,
+        endsAt: new Date(end).toISOString(),
+        claimEndsAt: new Date(claim).toISOString(),
       };
-      if (locked) return adminApi(path, { method: "PATCH", body: data });
+      if (locked) return adminApi(path, { method: "PATCH", body: dates });
       const body = OpsEventCreateSchema.parse({
-        ...data,
-        eventCode: field(form, "eventCode"),
-        startsAt: utcField(form, "startsAt"),
-        communityGoalTargets: ["target1", "target2", "target3"].map((key) =>
-          Number(field(form, key)),
-        ),
-        configOverride: buildConfigOverride(
-          overrideState,
-          selected?.configOverride ?? null,
-        ),
+        ...dates,
+        eventCode: form.code,
+        startsAt: new Date(start).toISOString(),
+        communityGoalTargets: targets.map(Number),
+        configOverride,
       });
       return adminApi(path, { method: selected ? "PATCH" : "POST", body });
     });
-    if (saved) edit(null);
+    if (saved) edit();
   }
 
+  async function schedule() {
+    if (
+      !selected ||
+      selected.status !== DRAFT ||
+      !confirmReason ||
+      loading ||
+      !!templateError ||
+      dirty ||
+      state.saving ||
+      conflict ||
+      problem
+    )
+      return;
+    const saved = await state.save(() =>
+      adminApi(`${ADMIN_OPS.EVENTS}/${selected.id}/schedule`, {
+        body: { reason: confirmReason, updatedAt: selected.updatedAt },
+      }),
+    );
+    setConfirmReason("");
+    if (saved) edit();
+  }
   return (
     <div className="grid gap-4">
       <ListFeedback state={state} />
@@ -226,217 +216,262 @@ export function EventSchedulePanel() {
           <li className={listRow} key={row.id}>
             <div>
               <p className="font-medium">
-                {row.eventCode} · {STATUS_LABELS[row.status]}
+                {String(
+                  row.configOverride?.name ??
+                    catalog[row.eventCode]?.name ??
+                    row.eventCode,
+                )}{" "}
+                · {STATUS_LABELS[row.status]}
               </p>
               <p className="text-sm text-muted-foreground">
                 {formatVn(row.startsAt)} → {formatVn(row.endsAt)} · Nhận thưởng
                 đến {formatVn(row.claimEndsAt)}
               </p>
             </div>
-            {row.status !== OPS_EVENT_STATUS.CLOSED && (
-              <Button variant="outline" size="sm" onClick={() => edit(row)}>
-                Mở lịch
+            <div className="flex gap-2">
+              {row.status !== CLOSED && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={state.saving}
+                  onClick={() => edit(row)}
+                >
+                  Mở lịch
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={state.saving}
+                onClick={() => edit(row, true)}
+              >
+                Nhân bản
               </Button>
-            )}
+            </div>
           </li>
         ))}
       </ul>
       <form key={version} onSubmit={submit} className={formLayout}>
-        <h2 className="font-semibold">
-          {selected ? `Sửa lịch ${selected.eventCode}` : "Tạo lịch nháp"}
-        </h2>
-        <div className={fieldGrid}>
-          <Field label="Mã sự kiện">
-            <Input
-              name="eventCode"
-              defaultValue={selected?.eventCode}
-              pattern="[a-z0-9_]{1,64}"
-              required
-              disabled={locked}
-            />
-          </Field>
-          {locked && selected ? (
-            <p className="text-sm">
-              Bắt đầu (UTC+7) · {formatVn(selected.startsAt)}
-            </p>
-          ) : (
-            <DateField
-              name="startsAt"
-              label="Bắt đầu"
-              value={selected?.startsAt}
-            />
-          )}
-          <DateField name="endsAt" label="Kết thúc" value={selected?.endsAt} />
-          <DateField
-            name="claimEndsAt"
-            label="Hết hạn nhận thưởng"
-            value={selected?.claimEndsAt}
-          />
+        <div>
+          <h2 className="font-semibold">
+            {selected
+              ? "Sửa lịch đã lưu"
+              : source
+                ? "Nhân bản thành bản nháp"
+                : "Tạo lịch nháp"}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {source
+              ? "Đã sao chép thiết lập. Chọn giờ mới cho bản sao, lịch gốc được giữ nguyên."
+              : "Dùng giờ Việt Nam (UTC+7). Bản nháp chưa hiển thị cho người chơi và không cấp thưởng."}
+          </p>
         </div>
-        <fieldset className="grid gap-2 sm:grid-cols-3">
-          <legend className="mb-2 text-sm font-medium">Thành phần bật</legend>
-          {Object.entries(COMPONENT_LABELS).map(([key, label]) => (
-            <label key={key} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                name={key}
-                defaultChecked={selected?.enabledComponents[key] ?? false}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-        {!locked && (
-          <>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {["target1", "target2", "target3"].map((key, index) => (
-                <Field key={key} label={`Mục tiêu cộng đồng ${index + 1}`}>
-                  <Input
-                    type="number"
-                    name={key}
-                    min={1}
-                    max={2_147_483_647}
-                    required
-                    defaultValue={selected?.communityGoalTargets[index]}
-                  />
-                </Field>
-              ))}
-            </div>
-
-            <div className="rounded-xl border border-border bg-muted/25 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-semibold text-foreground">
-                    Ghi đè thông số sự kiện (tùy chọn)
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Để tắt nếu dùng nguyên cấu hình mặc định của mã sự kiện.
-                  </p>
-                </div>
-                <Switch
-                  checked={overrideState.enabled}
-                  aria-label="Bật ghi đè cấu hình sự kiện"
-                  onCheckedChange={(checked) =>
-                    setOverrideState((prev) => ({ ...prev, enabled: checked }))
-                  }
-                />
-              </div>
-
-              {overrideState.enabled && (
-                <div className="grid gap-3 sm:grid-cols-2 pt-2 border-t border-border/70">
-                  <Field label="Tên sự kiện hiển thị">
-                    <Input
-                      value={overrideState.name}
-                      placeholder="Để trống để giữ tên mặc định"
-                      onChange={(e) =>
-                        setOverrideState((prev) => ({
-                          ...prev,
-                          name: e.target.value,
-                        }))
-                      }
-                    />
-                  </Field>
-                  <Field label="Cấp độ tối thiểu">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={overrideState.minimumLevel}
-                      placeholder="Ví dụ: 3"
-                      onChange={(e) =>
-                        setOverrideState((prev) => ({
-                          ...prev,
-                          minimumLevel: e.target.value,
-                        }))
-                      }
-                    />
-                  </Field>
-                  <Field label="Tên mục tiêu cộng đồng">
-                    <Input
-                      value={overrideState.goalName}
-                      placeholder="Tùy chọn"
-                      onChange={(e) =>
-                        setOverrideState((prev) => ({
-                          ...prev,
-                          goalName: e.target.value,
-                        }))
-                      }
-                    />
-                  </Field>
-                  <Field label="Giới hạn đóng góp / ngày">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={overrideState.goalMaxPerDay}
-                      placeholder="Tùy chọn"
-                      onChange={(e) =>
-                        setOverrideState((prev) => ({
-                          ...prev,
-                          goalMaxPerDay: e.target.value,
-                        }))
-                      }
-                    />
-                  </Field>
-                  <Field label="Mã danh hiệu mốc 3 (nếu ghi đè)">
-                    <Input
-                      value={overrideState.milestone3TitleCode}
-                      placeholder="Ví dụ: mua_he_ruc_ro"
-                      onChange={(e) =>
-                        setOverrideState((prev) => ({
-                          ...prev,
-                          milestone3TitleCode: e.target.value,
-                        }))
-                      }
-                    />
-                  </Field>
-                  <Field label="Tên danh hiệu mốc 3 (nếu ghi đè)">
-                    <Input
-                      value={overrideState.milestone3TitleName}
-                      placeholder="Ví dụ: Cư Dân Mùa Hạ"
-                      onChange={(e) =>
-                        setOverrideState((prev) => ({
-                          ...prev,
-                          milestone3TitleName: e.target.value,
-                        }))
-                      }
-                    />
-                  </Field>
-                </div>
-              )}
-            </div>
-          </>
+        {templateError && (
+          <p role="alert">
+            {templateError}{" "}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRetry(retry + 1)}
+            >
+              Thử lại
+            </Button>
+          </p>
         )}
-        <ReasonField />
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={state.saving}>
-            {selected ? "Lưu lịch" : "Tạo bản nháp"}
-          </Button>
-          {selected && (
+        <fieldset disabled={state.saving} className="grid min-w-0 gap-4">
+          <div className={fieldGrid}>
+            <Field label="Mẫu sự kiện">
+              <select
+                name="eventCode"
+                required
+                disabled={locked || loading}
+                className="h-10 rounded-md border border-input bg-background px-3"
+                value={form.code}
+                onChange={(e) =>
+                  change({
+                    ...initialFields(),
+                    code: e.target.value,
+                    startsAt: form.startsAt,
+                    endsAt: form.endsAt,
+                    claimEndsAt: form.claimEndsAt,
+                  })
+                }
+              >
+                <option value="" disabled>
+                  Chọn theo tên
+                </option>
+                {Object.entries(catalog).map(([code, item]) => (
+                  <option key={code} value={code}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Bắt đầu (UTC+7)">
+              <Input
+                type="datetime-local"
+                step="0.001"
+                name="startsAt"
+                required
+                disabled={locked}
+                value={form.startsAt}
+                onChange={(e) =>
+                  change({
+                    startsAt: e.target.value,
+                    ...(!form.endsAt && !form.claimEndsAt
+                      ? durations(e.target.value)
+                      : {}),
+                  })
+                }
+              />
+            </Field>
+            <Field label="Kết thúc hoạt động (UTC+7)">
+              <Input
+                type="datetime-local"
+                step="0.001"
+                name="endsAt"
+                required
+                disabled={selected?.status === ENDED}
+                value={form.endsAt}
+                onChange={(e) => change({ endsAt: e.target.value })}
+              />
+            </Field>
+            <Field label="Hết hạn nhận thưởng (UTC+7)">
+              <Input
+                type="datetime-local"
+                step="0.001"
+                name="claimEndsAt"
+                required
+                value={form.claimEndsAt}
+                onChange={(e) => change({ claimEndsAt: e.target.value })}
+              />
+            </Field>
+          </div>
+          {loading && <p role="status">Đang tải mẫu…</p>}
+          {base && !locked && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!form.startsAt || loading}
+                onClick={() => change(durations(form.startsAt))}
+              >
+                Dùng thời lượng mẫu
+              </Button>
+              {base.suggestedDays} ngày hoạt động, thêm {base.claimDays} ngày
+              nhận thưởng. Kiểm tra giờ trước khi lưu.
+            </div>
+          )}
+          <EventContent
+            form={form}
+            base={base}
+            locked={locked}
+            targets={targets}
+            change={change}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Xem trước cho người chơi</h3>
+            {dirty && (
+              <span role="status" className="text-sm font-medium">
+                Có thay đổi chưa lưu
+              </span>
+            )}
+          </div>
+          {definition && !loading && !templateError && !override?.error && (
+            <PlayerPreview
+              definition={definition}
+              enabled={form.enabled}
+              targets={targets}
+            />
+          )}
+          {form.code && problem && !loading && !templateError && (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
+            </p>
+          )}
+          {conflict && (
+            <p role="alert" className="text-sm text-destructive">
+              Trùng lịch dùng cùng loại vé từ {formatVn(conflict.startsAt)} đến
+              hết hạn nhận thưởng {formatVn(conflict.claimEndsAt)}.{" "}
+              {(!selected || selected.status === DRAFT) &&
+                "Vẫn có thể lưu nháp."}
+            </p>
+          )}
+          <ReasonField />
+          <div className="flex flex-wrap gap-2">
             <Button
               type="submit"
-              variant="outline"
-              value="toggle"
-              disabled={state.saving}
+              disabled={
+                loading ||
+                !!templateError ||
+                !!problem ||
+                (!!selected && selected.status !== DRAFT && !!conflict)
+              }
             >
-              Lưu bật/tắt thành phần
+              {selected ? "Lưu lịch" : "Tạo bản nháp"}
             </Button>
-          )}
-          {draft && (
-            <Button
-              type="submit"
-              variant="outline"
-              value="schedule"
-              disabled={state.saving}
-            >
-              Lên lịch theo bản đã lưu
-            </Button>
-          )}
-          {selected && (
-            <Button type="button" variant="ghost" onClick={() => edit(null)}>
-              Đóng chỉnh sửa
-            </Button>
-          )}
-        </div>
+            {selected && (
+              <Button
+                type="submit"
+                variant="outline"
+                value="toggle"
+                disabled={loading || !!templateError || !!problem}
+              >
+                Chỉ lưu bật/tắt thành phần
+              </Button>
+            )}
+            {selected?.status === DRAFT && (
+              <Button
+                type="submit"
+                variant="outline"
+                value="schedule"
+                disabled={
+                  loading || !!templateError || !!problem || dirty || !!conflict
+                }
+              >
+                Lên lịch theo bản đã lưu
+              </Button>
+            )}
+            {(selected || source || dirty) && (
+              <Button type="button" variant="ghost" onClick={() => edit()}>
+                Đóng chỉnh sửa
+              </Button>
+            )}
+          </div>
+        </fieldset>
       </form>
+      <Modal
+        isOpen={!!confirmReason}
+        onClose={() => setConfirmReason("")}
+        title="Xác nhận lên lịch"
+        description="Chỉ bản nháp đã lưu sẽ được lên lịch."
+      >
+        {selected && (
+          <div className="grid gap-3 text-sm">
+            <strong>{definition?.name}</strong>
+            <p>
+              {formatVn(selected.startsAt)} → {formatVn(selected.endsAt)}{" "}
+              (UTC+7)
+            </p>
+            <p>Nhận thưởng đến {formatVn(selected.claimEndsAt)}</p>
+            <p>
+              {Object.entries(COMPONENT_LABELS)
+                .filter(([key]) => selected.enabledComponents[key])
+                .map(([, label]) => label)
+                .join(" · ")}
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setConfirmReason("")}>
+                Hủy
+              </Button>
+              <Button disabled={state.saving} onClick={() => void schedule()}>
+                Xác nhận lên lịch
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

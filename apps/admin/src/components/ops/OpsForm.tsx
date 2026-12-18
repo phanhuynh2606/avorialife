@@ -11,7 +11,7 @@ const formatter = new Intl.DateTimeFormat("vi-VN", {
 
 export const formatVn = (value: string) => formatter.format(new Date(value));
 
-const vnInput = (value?: string) =>
+export const vnInput = (value?: string) =>
   value
     ? new Date(Date.parse(value) + VN_OFFSET).toISOString().slice(0, 23)
     : "";

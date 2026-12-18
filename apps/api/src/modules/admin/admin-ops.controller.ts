@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -14,6 +15,8 @@ import {
   OpsBroadcastWriteSchema,
   OpsMaintenanceWriteSchema,
   OpsReasonSchema,
+  OpsEventTemplatesQuery,
+  OpsScheduleEventSchema,
   type OpsAnnouncementWrite,
   type OpsBroadcastWrite,
   type OpsMaintenanceWrite,
@@ -49,6 +52,17 @@ export class AdminOpsController {
     return this.events.list();
   }
 
+  @Get(ADMIN_OPS.EVENT_TEMPLATES)
+  @AdminAction("ops.manage")
+  templates(
+    @Query(new ZodValidationPipe(OpsEventTemplatesQuery))
+    query: ReturnType<typeof OpsEventTemplatesQuery.parse>,
+  ) {
+    return this.events.templates(
+      query.startsAt ? new Date(query.startsAt) : new Date(),
+    );
+  }
+
   @Post(ADMIN_OPS.EVENTS)
   @AdminAction("ops.manage")
   createEvent(
@@ -75,9 +89,15 @@ export class AdminOpsController {
   scheduleEvent(
     @CurrentAdmin() admin: AdminPayload,
     @Param("id", idPipe) id: string,
-    @Body(reasonPipe) input: { reason: string },
+    @Body(new ZodValidationPipe(OpsScheduleEventSchema))
+    input: ReturnType<typeof OpsScheduleEventSchema.parse>,
   ): Promise<EventSchedule> {
-    return this.events.schedule(admin, id, input.reason);
+    return this.events.schedule(
+      admin,
+      id,
+      input.reason,
+      new Date(input.updatedAt),
+    );
   }
 
   @Post(`${ADMIN_OPS.EVENTS}/:id/toggle`)

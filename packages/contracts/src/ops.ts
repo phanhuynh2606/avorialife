@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const ADMIN_OPS = {
   EVENTS: "ops/events",
+  EVENT_TEMPLATES: "ops/events/templates",
   ANNOUNCEMENTS: "ops/announcements",
   MAINTENANCE: "ops/maintenance",
   BANNED_WORDS: "chat/banned-words",
@@ -83,6 +84,8 @@ export const OpsReasonSchema = z.strictObject({
 });
 const reason = OpsReasonSchema.shape;
 
+export const OpsEventTemplatesQuery = z.strictObject({ startsAt: date.optional() });
+export const OpsScheduleEventSchema = OpsReasonSchema.extend({ updatedAt: date });
 export const OpsEventFieldsSchema = z.strictObject({
   ...range,
   eventCode: code,
@@ -97,6 +100,7 @@ export type OpsEventCreate = z.infer<typeof OpsEventCreateSchema>;
 export type OpsEventEdit = z.infer<typeof OpsEventEditSchema>;
 export type OpsEvent = z.infer<typeof OpsEventFieldsSchema> & {
   id: string;
+  updatedAt: string;
   status: keyof typeof OPS_EVENT_STATUS;
 };
 

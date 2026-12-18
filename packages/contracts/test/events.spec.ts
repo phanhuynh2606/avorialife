@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
   ApiRoutes,
+  OpsScheduleEventSchema,
+  OpsEventTemplatesQuery,
   EventContributeRequestSchema,
   EventRedeemRequestSchema,
 } from "../src";
 
 describe("event contracts", () => {
+  it("requires the reviewed draft version and a valid template time", () => {
+    const reason = "Kiểm tra lịch";
+    const updatedAt = "2026-12-18T10:00:00.000Z";
+    expect(OpsScheduleEventSchema.safeParse({ reason }).success).toBe(false);
+    expect(OpsScheduleEventSchema.safeParse({ reason, updatedAt }).success).toBe(true);
+    expect(OpsEventTemplatesQuery.safeParse({ startsAt: "tomorrow" }).success).toBe(false);
+    expect(OpsEventTemplatesQuery.safeParse({ startsAt: updatedAt }).success).toBe(true);
+  });
+
   it("defines the exact event routes and accepts only player intent", () => {
     expect(ApiRoutes.EVENTS).toEqual({
       BASE: "v1/events",

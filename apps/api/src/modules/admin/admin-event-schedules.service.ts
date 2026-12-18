@@ -10,6 +10,7 @@ import {
   Prisma,
   PrismaClient,
   readEventDefinition,
+  readEventCatalog,
   type EventSchedule,
 } from "@avoria/database";
 import { OpsEventCreateSchema, OpsEventEditSchema } from "@avoria/contracts";
@@ -42,6 +43,10 @@ type Tx = Prisma.TransactionClient;
 @Injectable()
 export class AdminEventSchedulesService {
   constructor(private readonly prisma: PrismaClient) {}
+
+  templates(startsAt: Date) {
+    return readEventCatalog(this.prisma, startsAt);
+  }
 
   list(): Promise<EventSchedule[]> {
     return this.prisma.eventSchedule.findMany({
@@ -121,13 +126,17 @@ export class AdminEventSchedulesService {
     );
   }
 
-  schedule(admin: AdminPayload, id: string, reason: string) {
+  schedule(admin: AdminPayload, id: string, reason: string, updatedAt: Date) {
     return this.change(
       admin,
       id,
       reason,
       "ops.event.schedule",
       async (tx, before) => {
+        if (+before.updatedAt !== +updatedAt)
+          throw new ConflictException(
+            "Bản nháp đã thay đổi. Làm mới danh sách và kiểm tra lại trước khi lên lịch.",
+          );
         if (before.status !== DRAFT)
           throw new ConflictException("Chỉ có thể lên lịch cho bản nháp");
         await this.validate(tx, { ...before, status: SCHEDULED }, before);

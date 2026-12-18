@@ -290,7 +290,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 - Xem [hướng dẫn Admin](../../apps/admin/AGENTS.md). Dùng Tailwind và [bộ component của dashboard](../../apps/admin/src/components/ui/). Các trang trong `src/app/` gọi `/admin/v1/` qua [admin-api.ts](../../apps/admin/src/lib/admin-api.ts). Server kiểm quyền cho từng thao tác.
 - `src/components/config/` chứa các editor domain, `StructuredConfig` (trình xem/sửa trực quan dùng chung cho các domain config và `/game-config`) và `ConfigEditorial` (sửa nháp patch notes, đăng qua Ops Announcement, tải Markdown wiki Published). `src/constants/config-meta.ts` giữ danh mục 27 domain, từ điển nhãn tiếng Việt và formatter hiển thị.
-- `/ops` ghép các tab lịch sự kiện, thông báo, bảo trì, từ cấm và thư hàng loạt từ `src/components/ops/`. Form lịch dùng giờ Việt Nam (UTC+7) và đổi sang ISO UTC để gọi Admin API.
+- `/ops` ghép các tab lịch sự kiện, thông báo, bảo trì, từ cấm và thư hàng loạt từ `src/components/ops/`. Form lịch dùng giờ Việt Nam (UTC+7) và đổi sang ISO UTC để gọi Admin API. `EventContent.tsx` xử lý tùy chỉnh và xem trước mẫu. `GET /admin/v1/ops/events/templates` dùng `readEventCatalog` theo giờ bắt đầu.
 - `src/app/analytics/` và `src/components/analytics/` hiển thị 5 KPI cho vận hành game.
 
 ### Khác
