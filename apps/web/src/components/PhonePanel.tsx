@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { RIDE_DESTINATION, type RideDestination } from "@avoria/contracts";
+import { RIDE_DESTINATION, type RideDestination, type WorldWeather } from "@avoria/contracts";
 import {
   CITY_MAP_POIS,
+  WEATHER,
+  WEATHER_NAMES,
   CITY_NAVIGATION_POIS,
   SPAWN_POINT,
   ZONES,
@@ -18,7 +20,7 @@ import {
   POI_IMAGES,
   fitWidthZoom,
 } from "./CityPoiNav";
-import { Icon, VehIcon } from "./icons";
+import { Icon, VehIcon, WeatherIcon } from "./icons";
 import { BellIcon } from "./svgIcons";
 import { useEscape } from "../hooks/use-escape";
 import { useJobPins } from "../hooks/use-job-pins";
@@ -114,7 +116,8 @@ const MAP_APP: AppSpec = {
   brand: "Avoria Maps",
   tagline: "Tìm đường quanh phố",
 };
-const DOCK_APPS = [PHONE_APP.CRAB, PHONE_APP.FARM] as const;
+const DOCK_APPS: PhoneApp[] = [PHONE_APP.CRAB, PHONE_APP.MAP, PHONE_APP.FRIENDS, PHONE_APP.MAIL];
+const MINUTE_MS = 60_000;
 const APP_ORDER_KEY = "avoria.phone.appOrder";
 const SCROLL_INDICATOR_IDLE_MS = 700;
 
@@ -155,6 +158,9 @@ interface PhonePosition {
 }
 
 interface PhonePanelProps {
+  weather?: WorldWeather;
+  delivery?: string;
+  serverOffset?: number;
   initialApp?: PhoneApp;
   onClose: () => void;
   crabBadge?: boolean;
@@ -183,6 +189,9 @@ interface PhonePanelProps {
 }
 
 export function PhonePanel({
+  weather,
+  delivery,
+  serverOffset = 0,
   initialApp,
   onClose,
   crabBadge,
@@ -234,6 +243,18 @@ export function PhonePanel({
 
   useEscape(pickingRide ? () => setPickingRide(false) : onClose, !suspended);
   const clock = getVnClock();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (screen) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), MINUTE_MS);
+    return () => window.clearInterval(timer);
+  }, [screen]);
+  const code = weather?.weather.code;
+  const ForecastIcon = code ? WeatherIcon[code] : clock.night ? Icon.moon : Icon.sun;
+  const minutes = weather && Math.ceil((Date.parse(weather.weather.endsAt) - now - serverOffset) / MINUTE_MS);
+  const quest = daily?.daily.quests.filter((q) => !q.claimed)
+    .sort((a, b) => b.progress / b.target - a.progress / a.target)[0];
 
   function showScrollIndicator(event: React.UIEvent<HTMLDivElement>) {
     const screenElement = event.currentTarget;
@@ -343,8 +364,8 @@ export function PhonePanel({
   const appContent = { ...apps, ...hudApps };
   const app: AppSpec | undefined = screen === PHONE_APP.MAP ? MAP_APP : HOME_APPS.find(({ id }) => id === screen)
     ?? hudAppsToShow.find(({ id }) => id === screen);
-  const gridApps = [...hudAppsToShow, ...HOME_APPS.filter((app) => app.id !== PHONE_APP.CRAB && app.id !== PHONE_APP.FARM)];
-  const canReorder = gridApps.length + DOCK_APPS.length + 1 >= 15; // Bản đồ nằm riêng trên dock.
+  const gridApps = [...hudAppsToShow, ...HOME_APPS].filter((app) => !DOCK_APPS.includes(app.id));
+  const canReorder = gridApps.length + DOCK_APPS.length >= 15;
   if (canReorder && order.length) {
     const rank = (id: PhoneApp) => order.includes(id) ? order.indexOf(id) : order.length;
     gridApps.sort((a, b) => rank(a.id) - rank(b.id));
@@ -577,11 +598,18 @@ export function PhonePanel({
             ) : (
               <>
                 <div className={hudAppsToShow.length ? `ph-page ${styles.hudLauncher}` : "ph-page"}>
-                  <div className={styles.widget}>
-                    <small>Xóm Vườn</small>
-                    <strong className="num">{clock.text}</strong>
-                    <small>{clock.night ? "Trời tối" : "Ban ngày"}</small>
-                    <span className="ph-wic">{clock.night ? <Icon.moon /> : <Icon.sun />}</span>
+                  <div className={styles.widgets}>
+                    <button type="button" className={styles.widget} onClick={() => openApp(PHONE_APP.FARM)}>
+                      <small><ForecastIcon /> {code ? WEATHER_NAMES[code] : "Thời tiết"}</small>
+                      <strong>{minutes && minutes > 0 ? `Còn ${minutes} phút` : "Đang cập nhật"}</strong>
+                      <span>{code === WEATHER.HEATWAVE ? "Đất khô nhanh, nhớ tưới" :
+                        code === WEATHER.RAINY ? "Mưa tự tưới đất khô" : "Xem vườn"}</span>
+                    </button>
+                    <button type="button" className={styles.widget} onClick={() => openApp(delivery ? PHONE_APP.CRAB : PHONE_APP.TODAY)}>
+                      <small>{delivery ? "Crab" : "Hoạt động"}</small>
+                      <strong>{delivery ?? quest?.name ?? "Hôm nay"}</strong>
+                      <span>{delivery ? "Xem đơn" : quest ? (quest.claimable ? "Nhận thưởng" : `${quest.progress}/${quest.target}`) : "Xem việc cần làm"}</span>
+                    </button>
                   </div>
                   <div className="ph-grid">
                     {gridApps.map((app) => (
@@ -593,24 +621,8 @@ export function PhonePanel({
                         guided={guidedApp === app.id}
                       />
                     ))}
-                  </div>
-                </div>
-                <div className="ph-launcher-footer">
-                <span className="ph-page-dot" aria-hidden />
-                <div className="ph-dock">
-                  <PhoneAppButton app={MAP_APP} onOpen={openApp} badge={badgeLabel(badges?.[MAP_APP.id])} dock />
-                  {DOCK_APPS.map((id) => (
-                    <PhoneAppButton
-                      key={id}
-                      app={HOME_APPS.find((app) => app.id === id)!}
-                      onOpen={openApp}
-                      locked={id === PHONE_APP.CRAB && crabLocked}
-                      badge={id === PHONE_APP.CRAB && crabBadge ? "có đơn mới" : badgeLabel(badges?.[id])}
-                      dock
-                    />
-                  ))}
                   <a
-                    className="ph-app dock"
+                    className="ph-app"
                     href="/gop-y"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -618,6 +630,17 @@ export function PhonePanel({
                     <span className="ph-tile ph-t-gold"><Icon.tip /></span>
                     <strong>Góp ý <span aria-hidden>↗</span></strong>
                   </a>
+                  </div>
+                </div>
+                <div className="ph-launcher-footer">
+                <span className="ph-page-dot" aria-hidden />
+                <div className="ph-dock">
+                  {DOCK_APPS.map((id) => (
+                    <PhoneAppButton key={id} dock guided={guidedApp === id}
+                      app={id === PHONE_APP.MAP ? MAP_APP : HOME_APPS.find((app) => app.id === id) ?? HUD_APPS.find((app) => app.id === id)!}
+                      onOpen={openApp} locked={id === PHONE_APP.CRAB && crabLocked}
+                      badge={id === PHONE_APP.CRAB && crabBadge ? "có đơn mới" : badgeLabel(badges?.[id])} />
+                  ))}
                 </div>
                 </div>
               </>

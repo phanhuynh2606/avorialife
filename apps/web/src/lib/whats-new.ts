@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Điện thoại hiển thị thời tiết và việc đang làm. Crab, Bản Đồ, Bạn bè và Hộp thư luôn ở hàng dưới.",
       "Hôm nay chỉ báo đơn giao được, nhiệm vụ ngày có thưởng và tin vườn, sự kiện chưa đọc. Bạn có thể thăm vườn bạn bè mà không bị tự đưa về nhà.",
       "Trong Hỗ trợ → Lỗi, bạn có thể chụp cảnh, khoanh đỏ và xem thông tin thiết bị trước khi gửi. Nhấn L để mở nhanh nếu chưa dùng phím này để lái xe.",
       "Mở Hôm nay trên điện thoại để đến cây sắp chín, chăm vật nuôi đói, xem đơn hàng, nhiệm vụ và sự kiện.",

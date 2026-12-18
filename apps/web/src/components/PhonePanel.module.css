@@ -7,42 +7,43 @@
     #343a44 var(--ph-wall) center / cover no-repeat;
   color: #fff;
 }
-/* Widget 4×2 kiểu kính mờ: tên vườn, giờ game, buổi. */
+.widgets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
 .widget {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  padding: 12px 16px;
+  grid-template-rows: auto 1fr auto;
+  gap: 5px;
+  padding: 10px;
   border: 1px solid #ffffff33;
-  border-radius: 22px;
-  background: #1c1f2852;
+  border-radius: 18px;
+  background: #152c40aa;
   backdrop-filter: blur(22px) saturate(1.5);
-  box-shadow: 0 6px 18px #0003;
-  text-shadow: 0 1px 2px #0006;
+  color: white;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
 }
-.widget > :not(span) {
-  grid-column: 1;
-}
-.widget > span {
-  grid-column: 2;
-  grid-row: 1 / span 3;
-  width: 44px;
-  height: 44px;
-}
-.widget > span svg {
-  width: 26px;
-  height: 26px;
-}
-.widget strong {
-  font-size: clamp(28px, 11cqw, 36px);
-  font-weight: 300;
-  line-height: 1.05;
-  letter-spacing: -0.5px;
+.widget + .widget { background: #432647b8; }
+.widget small, .widget span {
+  font-size: 12px;
+  line-height: 1.25;
 }
 .widget small {
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.92;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: #ffe8aa;
+}
+.widget svg { width: 18px; height: 18px; }
+.widget strong {
+  font-size: clamp(13px, 4.8cqw, 16px);
+  line-height: 1.2;
+  align-self: center;
 }
 @supports not (backdrop-filter: blur(1px)) {
   .widget {
@@ -156,6 +157,12 @@
     padding-block: 5px;
   }
   .hudLauncher .widget {
-    display: none;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    padding: 6px 12px;
+  }
+  .hudLauncher .widget span { grid-column: 1 / -1; }
+  .hudLauncher .widgets {
+    gap: 6px;
   }
 }

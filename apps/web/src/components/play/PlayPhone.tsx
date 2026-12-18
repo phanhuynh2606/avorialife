@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
+import { SHIPPER_STATUS } from "@avoria/contracts";
 import { CITY_MAP_POIS, distance, FUEL_STATIONS, SPAWN_POINT, VEHICLES } from "@avoria/game-config";
 import type { useBadges } from "../../hooks/use-badges";
 import { GaragePanel } from "../GaragePanel";
@@ -49,7 +50,10 @@ export function PlayPhone({
   ...phone
 }: PlayPhoneProps) {
   const signIn = <p>Đăng nhập để sử dụng ứng dụng này.</p>;
-  const [crabScreen, setCrabScreen] = useState<typeof CRAB_SCREEN[keyof typeof CRAB_SCREEN]>(ride ? CRAB_SCREEN.RIDE : CRAB_SCREEN.PARCEL);
+  const active = crab.board?.active;
+  const delivery = !active ? undefined : active.status === SHIPPER_STATUS.RETURNING ? "Trả hàng"
+    : active.pickedUp ? (active.item ? "Giao hàng" : "Trả khách") : (active.item ? "Lấy hàng" : "Đón khách");
+  const [crabScreen, setCrabScreen] = useState<typeof CRAB_SCREEN[keyof typeof CRAB_SCREEN]>(active ? CRAB_SCREEN.DRIVER : ride ? CRAB_SCREEN.RIDE : CRAB_SCREEN.PARCEL);
   const [walletScreen, setWalletScreen] = useState<typeof WALLET_SCREEN[keyof typeof WALLET_SCREEN]>(WALLET_SCREEN.LEDGER);
   const energy = garage.state.active ? VEHICLES[garage.state.active]?.energy : undefined;
   const pos = phone.initialPos ?? SPAWN_POINT;
@@ -65,6 +69,12 @@ export function PlayPhone({
   return (
     <PhonePanel
       {...phone}
+      delivery={delivery}
+      hudApps={{ ...phone.hudApps, [PHONE_APP.FRIENDS]: phone.hudApps?.friends ?? signIn, [PHONE_APP.MAIL]: phone.hudApps?.mail ?? signIn }}
+      onAppOpen={(app) => {
+        if (app === PHONE_APP.CRAB && active) setCrabScreen(CRAB_SCREEN.DRIVER);
+        phone.onAppOpen?.(app);
+      }}
       badges={{
         [PHONE_APP.TODAY]: profile && today
           ? badges.events + badges.farm + badges.order + (phone.daily?.daily.quests.filter((q) => q.claimable).length ?? 0)

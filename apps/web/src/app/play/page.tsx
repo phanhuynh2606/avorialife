@@ -720,6 +720,8 @@ export default function PlayPage() {
 
   const renderPhone = (chatApp: React.ReactNode, chatBadge: boolean) => phoneOpen && createPortal(
     <PlayPhone
+      weather={weather}
+      serverOffset={serverOffset}
       today={{
         ordersLeft, serverOffset,
         onOrders: () => { closeModals(); setOrdersOpen(true); },
@@ -742,11 +744,13 @@ export default function PlayPage() {
         if (app === PHONE_APP.SELL) setInitialSale(undefined);
         if (app === PHONE_APP.NOTIFICATIONS) ops.markRead(ops.unread.map((a) => a.id));
       } : undefined}
-      hudBadges={compactHud ? { ...hudAppBadges, [PHONE_APP.CHAT]: Number(chatBadge) } : undefined}
-      hudApps={compactHud ? {
+      hudBadges={{ ...hudAppBadges, [PHONE_APP.CHAT]: Number(chatBadge) }}
+      hudApps={{
+        [PHONE_APP.FRIENDS]: hudPanels[PHONE_APP.FRIENDS](true),
+        [PHONE_APP.MAIL]: hudPanels[PHONE_APP.MAIL](true),
+        ...(compactHud && {
         [PHONE_APP.BAG]: hudPanels[PHONE_APP.BAG](true),
         [PHONE_APP.QUESTS]: hudPanels[PHONE_APP.QUESTS](true),
-        [PHONE_APP.FRIENDS]: hudPanels[PHONE_APP.FRIENDS](true),
         [PHONE_APP.CHAT]: chatApp,
         [PHONE_APP.KITCHEN]: hudPanels[PHONE_APP.KITCHEN](true),
         [PHONE_APP.MARKET]: hudPanels[PHONE_APP.MARKET](true),
@@ -754,9 +758,9 @@ export default function PlayPage() {
         [PHONE_APP.GIFTS]: hudPanels[PHONE_APP.GIFTS](true),
         [PHONE_APP.SHOP]: hudPanels[PHONE_APP.SHOP](true),
         [PHONE_APP.SELL]: hudPanels[PHONE_APP.SELL](true),
-        [PHONE_APP.MAIL]: hudPanels[PHONE_APP.MAIL](true),
         [PHONE_APP.NOTIFICATIONS]: hudPanels[PHONE_APP.NOTIFICATIONS](true),
-      } : undefined}
+        }),
+      }}
       onClose={closePhone}
       ride={{
         client: cityReconnecting ? null : realtimeRef.current,
