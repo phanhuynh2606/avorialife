@@ -306,7 +306,7 @@ function FeedbackList({
             type="button"
             disabled={busy !== null || signedIn === null}
             aria-pressed={item.votedByMe}
-            aria-label={`${item.votedByMe ? "Bỏ bình chọn" : "Bình chọn"} cho ${item.title}, ${item.votes} lượt`}
+            aria-label={`${item.votedByMe ? "Bỏ bình chọn" : "Bình chọn"} cho ${item.title}, ${item.votes} lượt bình chọn`}
             onClick={() => void vote(item.id)}
           >
             ↑ {item.votes}
@@ -321,7 +321,12 @@ function FeedbackList({
                   <span>{FEEDBACK_STATUS_LABELS[item.status]}</span>
                   {item.adminReply && (
                     <span className={styles.answered}>
-                      <img src="/icons/dev-reply.webp" width={24} height={24} alt="" />
+                      <img
+                        src="/icons/dev-reply.webp"
+                        width={24}
+                        height={24}
+                        alt=""
+                      />
                       Đội phát triển đã trả lời
                     </span>
                   )}

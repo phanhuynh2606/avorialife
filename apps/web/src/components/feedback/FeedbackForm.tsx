@@ -36,6 +36,7 @@ export function FeedbackForm({
       classNames={{
         form: styles.form,
         images: styles.images,
+        picker: styles.picker,
         error: styles.error,
         actions: styles.filters,
       }}

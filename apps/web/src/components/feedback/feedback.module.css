@@ -79,6 +79,35 @@
 .form label {
   grid-template-columns: minmax(0, 1fr);
 }
+.form label:has(.picker) {
+  position: relative;
+}
+.form .picker + input {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 44px;
+  opacity: 0;
+  cursor: pointer;
+}
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.picker strong {
+  padding: 10px 12px;
+  border: 1px solid #9a6434;
+  border-radius: 8px;
+  background: #fff6e0;
+}
+.picker:has(+ input:focus-visible) strong {
+  outline: 2px solid #146453;
+}
+.picker:has(+ input:disabled) {
+  opacity: 0.62;
+}
 .form h2,
 .note h2 {
   margin: 0;

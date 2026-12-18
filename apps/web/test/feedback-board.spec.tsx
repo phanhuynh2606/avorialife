@@ -35,6 +35,16 @@ it("chỉ gắn huy hiệu cho góp ý có phản hồi", async () => {
     expect(cards).toHaveLength(2);
     expect(cards[0]?.textContent).toContain("Đội phát triển đã trả lời");
     expect(cards[1]?.textContent).not.toContain("Đội phát triển đã trả lời");
+    expect(
+      cards[0]?.querySelector("button")?.getAttribute("aria-label"),
+    ).toContain("3 lượt bình chọn");
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>("button")!.click(),
+    );
+    expect(host.querySelector("form")?.textContent).toContain("Chưa chọn ảnh");
+    expect(
+      host.querySelector('input[type="file"]')?.closest("label")?.textContent,
+    ).toContain("Chọn ảnh");
   } finally {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();

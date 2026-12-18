@@ -25,6 +25,7 @@ interface TicketFormProps<T extends string> {
   classNames: {
     form?: string;
     images?: string;
+    picker?: string;
     error?: string;
     actions?: string;
     submit?: string;
@@ -227,6 +228,12 @@ export function TicketForm<T extends string>({
         ))}
       <label>
         Ảnh đính kèm ({count}/{FEEDBACK_MAX_IMAGES})
+        {classNames.picker && (
+          <span className={classNames.picker}>
+            <strong>Chọn ảnh</strong>
+            {images.length ? `Đã chọn ${images.length} ảnh` : "Chưa chọn ảnh"}
+          </span>
+        )}
         <input
           type="file"
           accept="image/*"
