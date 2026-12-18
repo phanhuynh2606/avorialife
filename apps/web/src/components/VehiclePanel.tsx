@@ -11,6 +11,7 @@ import {
   FUEL_CONFIG,
   formatDistance,
   FUEL_STATIONS,
+  upgradedVehicle,
   VEHICLES,
   fastChargeCost,
   refuelCost,
@@ -133,7 +134,7 @@ export function VehicleShop({
         </div>
         <b className="vh-name">{v.name}</b>
         <div className="vh-stats">
-          <span><VehIcon.speed /> {Math.round(v.speed * 3.6)} km/h</span>
+          <span><VehIcon.speed /> {Math.round(upgradedVehicle(v, owned?.upgrades).speed * 3.6)} km/h</span>
           <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {v.rangeM ? formatDistance(v.rangeM) : ENERGY_LABEL[v.energy]}</span>
         </div>
         {owned && plateSeries(v).length > 0 && (
@@ -428,7 +429,7 @@ export function VehicleGauge({
                     <b>{vDef?.name ?? v.kind}</b>
                     {v.plate && <small>{v.plate}</small>}
                     <small>
-                      {vDef ? `${Math.round(vDef.speed * 3.6)} km/h` : ""}
+                      {vDef ? `${Math.round(upgradedVehicle(vDef, v.upgrades).speed * 3.6)} km/h` : ""}
                       {vDef && vDef.energy !== "none"
                         ? isCharging
                           ? " · Đang sạc"
@@ -458,7 +459,7 @@ export function VehicleGauge({
             {def && (
               <span className="vhud-speed">
                 <b>{kmh}</b>
-                <small>km/h · max {Math.round(def.speed * 3.6)}</small>
+                <small>km/h · tối đa {Math.round(upgradedVehicle(def, active?.upgrades).speed * 3.6)}</small>
               </span>
             )}
           </div>

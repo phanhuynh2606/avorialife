@@ -80,11 +80,23 @@ Vietnamese labels with diacritics are significantly longer than English. Popups 
 - Do NOT override them with light/white backgrounds (`#fff`, `#fff8e9`) inside dark wood panels.
 - Wrap raw `<ul><li>` lists with `.gpn-list-clean` + `.gpn-notif-card` or `.gpn-fcard`.
 
-## 6. Completion Checklist (Run Before Marking UI Work Done)
+## 6. Rules From PO UX Reports
+
+Each rule stops a bug class the PO has already reported. Check every screen of the same kind, not only the one you touch.
+
+- **Keep the chosen display mode.** A mode the player picks or the device sets (landscape phone, expanded panel, tab) must survive navigation inside the same panel. Opening an app from a landscape phone must not switch it to portrait (18/12/2026).
+- **Label every number.** A bare value such as "69 phút" or "2/5" needs words that say what it counts: "Còn 69 phút", "Thu hoạch 2/5" (18/12/2026).
+- **Show gameplay values from the gameplay source.** Speed, range, price and limits must come from the same function the game uses, such as `upgradedVehicle` or `vehicleSpeed`. Do not recompute them from base config: the HUD once showed "73 km/h · max 70" for an upgraded car (18/12/2026).
+- **No `<select>` for visual choices.** Colors, styles and materials use swatches or thumbnails with a live preview. Plain dropdowns read as a form, not a game (18/12/2026).
+- **No web-link styling on in-game tiles.** No underline or blue link color on `<a>` inside the HUD or phone (18/12/2026).
+
+## 7. Completion Checklist (Run Before Marking UI Work Done)
 
 - [ ] Zero Tailwind classes in `apps/web`.
 - [ ] Zero `window.confirm` / `window.alert` / `window.prompt`.
 - [ ] All Vietnamese headings, cards, tabs, buttons, and hints wrap cleanly without truncation.
 - [ ] Colors, icons, buttons and form controls match the host screen. Verify keyboard navigation, focus and touch interaction.
 - [ ] No layout overflow on both desktop and narrow mobile (`375px`) viewports.
+- [ ] The rules in §6 hold for this screen and for screens of the same kind.
+- [ ] Phone and HUD changes: screenshots in portrait 375px and landscape 1366px, both on the home screen and inside an app.
 - [ ] `pnpm --filter @avoria/web typecheck` passes and relevant tests pass.

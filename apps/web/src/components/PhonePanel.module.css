@@ -136,28 +136,25 @@
   background: var(--phone-action);
 }
 
-@media (orientation: landscape) and (height <= 500px) {
-  :global(.ph-frame).hudFrame:not(:global(.ph-expanded)):not(:has(.wall)) {
-    width: min(576px, calc(100vw - 48px));
-    border-radius: 36px;
-  }
-  .hudFrame :global(.ph-screen) {
-    height: calc(100dvh - 54px);
-    aspect-ratio: auto;
-    border-radius: 24px;
-  }
-}
-
 /* Lưới cuộn riêng để các nút cố định luôn nằm ngoài vùng vuốt. */
 @media (orientation: landscape) {
-  /* Giữ tỉ lệ iPhone Duo khi mở, kể cả trên màn hình thấp. */
-  :global(.ph-frame):has(.wall) {
+  /* Giữ tỉ lệ iPhone Duo khi mở, ở cả màn hình chính lẫn trong app: đổi chiều giữa chừng làm người chơi mất định hướng. */
+  :global(.ph-overlay .ph-frame) {
     width: min(784px, calc(100vw - 48px), calc((100dvh - 36px) * 1.4));
     aspect-ratio: 1.4;
     padding: 4px;
     border-width: 2px;
     border-radius: 30px;
   }
+  :global(.ph-overlay .ph-frame .ph-screen) {
+    aspect-ratio: auto;
+    height: 100%;
+    border-radius: 24px;
+  }
+  /* Camera đục lỗ nằm ngoài luồng lưới nên đẩy cụm sóng/pin về cột phải. */
+  :global(.ph-overlay .ph-screen[data-app] .ph-sig) { grid-column: 3; }
+  /* Khung ngang đã là cỡ lớn nhất, nút phóng to không còn tác dụng. */
+  :global(.ph-map-exp) { visibility: hidden; }
   :global(.ph-screen).wall {
     aspect-ratio: auto;
     height: 100%;
@@ -176,7 +173,7 @@
     padding: 0 0 6px;
     gap: 3px;
   }
-  .wall :global(.ph-island) {
+  :global(.ph-overlay .ph-island) {
     position: absolute;
     left: 50%;
     top: 6px;
@@ -199,11 +196,13 @@
   .wall :global(.ph-grid) {
     grid-area: 1 / 2 / 3;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    align-content: space-evenly;
+    /* Gom các hàng ở giữa thay vì dàn đều làm trống một khoảng lớn giữa hai hàng. */
+    align-content: center;
+    row-gap: clamp(10px, 3cqw, 22px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 4px 0;
-    gap: 4px;
+    column-gap: 4px;
   }
   .wall :global(.ph-app) {
     gap: 3px;
@@ -212,8 +211,10 @@
   .wall :global(.ph-dock) {
     grid-area: 2 / 3 / 4;
     grid-template-columns: 1fr;
-    grid-template-rows: repeat(4, minmax(0, 1fr));
-    padding: 5px;
+    grid-template-rows: repeat(4, max-content);
+    align-self: center;
+    gap: clamp(8px, 2cqw, 14px);
+    padding: 10px 5px;
   }
   .wall :global(.ph-page-dot) { grid-area: 3 / 1 / 4 / -1; }
   .wall :global(.ph-gesture) {
@@ -223,7 +224,7 @@
   @container (width < 610px) {
     .wall :global(.ph-grid) {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 2px;
+      column-gap: 2px;
     }
     .wall :global(.ph-tile) { width: clamp(32px, 7.5cqw, 42px); }
     .wall :global(.ph-app strong) { font-size: 10px; }

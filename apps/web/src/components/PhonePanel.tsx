@@ -601,8 +601,8 @@ export function PhonePanel({
                   <div className={styles.widgets}>
                     <button type="button" className={styles.widget} onClick={() => openApp(PHONE_APP.FARM)}>
                       <ForecastIcon />
-                      <strong className={styles.time}>{!weather ? clock.text : minutes && minutes > 0 ? `${minutes} phút` : "Đang cập nhật"}</strong>
-                      <small>{code ? WEATHER_NAMES[code] : "Xóm Vườn"}</small>
+                      <strong className={styles.time}>{code ? WEATHER_NAMES[code] : clock.text}</strong>
+                      <small>{!weather ? "Xóm Vườn" : minutes && minutes > 0 ? `Còn ${minutes} phút` : "Đang cập nhật"}</small>
                       <span>{!weather ? (clock.night ? "Trời tối" : "Ban ngày") :
                         code === WEATHER.HEATWAVE ? "Đất khô nhanh, nhớ tưới" :
                         code === WEATHER.RAINY ? "Mưa tự tưới đất khô" : "Xem vườn"}</span>

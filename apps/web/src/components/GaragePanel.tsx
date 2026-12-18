@@ -3,7 +3,7 @@
 // Bảng Lán Xe tại Nông trại: xem toàn bộ xe đã sở hữu, chọn xe đậu dưới lán và lái ra phố (không sạc miễn phí ở vườn).
 import { useState } from "react";
 import type { PlayerVehicleView } from "@avoria/contracts";
-import { plateSeries, FUEL_CONFIG, formatDistance, VEHICLES, type VehicleCode, vehicleCategoryLabel } from "@avoria/game-config";
+import { plateSeries, FUEL_CONFIG, formatDistance, upgradedVehicle, VEHICLES, type VehicleCode, vehicleCategoryLabel } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { PlateDetails } from "./PlateDetails";
@@ -43,7 +43,7 @@ function GarageCard({
       </div>
       <b className="vh-name">{def.name}</b>
       <div className="vh-stats">
-        <span><VehIcon.speed /> {Math.round(def.speed * 3.6)} km/h</span>
+        <span><VehIcon.speed /> {Math.round(upgradedVehicle(def, vehicle.upgrades).speed * 3.6)} km/h</span>
         <span>
           {def.energy === "none"
             ? <><VehIcon.pedal /> Đạp chân</>

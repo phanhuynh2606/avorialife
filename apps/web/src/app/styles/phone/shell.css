@@ -265,6 +265,7 @@
   color: inherit;
   cursor: pointer;
   text-align: center;
+  text-decoration: none;
   transition: transform 0.12s;
 }
 .ph-app:hover {
