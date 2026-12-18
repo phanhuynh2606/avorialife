@@ -1,7 +1,9 @@
+import type { SkylineData } from "../hanoi/skyline";
+import { buildNhaOngGeometry, NHA_ONG_SIZE, type NhaOngVariant } from "../hanoi/nha-ong";
 import { HANOI_MAP, type HanoiMap } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { buildCityDetailPlan } from "../hanoi/city-detail-plan";
-type Plan = ReturnType<typeof buildCityDetailPlan>;
+type Plan = ReturnType<typeof buildCityDetailPlan> & { skyline?: SkylineData };
 
 const plans = new WeakMap<HanoiMap, Promise<Plan>>();
 
@@ -40,14 +42,23 @@ function loadPlan(map: HanoiMap) {
   return pending;
 }
 
-export function useCityDetailPlan(map: HanoiMap) {
+export function useCityDetailPlan(map: HanoiMap & { compactOverview?: boolean }) {
   const [result, setResult] = useState<{ map: HanoiMap; plan: Plan }>();
   useEffect(() => {
     let active = true;
     void loadPlan(map).then(plan => {
       if (active) setResult({ map, plan });
     });
-    return () => { active = false; };
+    // Populate the existing house cache one variant per turn while the details worker runs.
+    const variants = Object.keys(NHA_ONG_SIZE) as NhaOngVariant[];
+    const warm = () => {
+      const variant = variants.shift();
+      if (!variant) return;
+      buildNhaOngGeometry(variant, !!map.compactOverview && variant !== "goi-dau");
+      if (variants.length) timer = setTimeout(warm, 0);
+    };
+    let timer = setTimeout(warm, 0);
+    return () => { active = false; clearTimeout(timer); };
   }, [map]);
   return result?.map === map ? result.plan : undefined;
 }

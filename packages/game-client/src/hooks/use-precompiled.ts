@@ -193,7 +193,81 @@ export async function precompile(
   }
 }
 
-/** Prepare all city meshes and keep the visible pass and hidden instance pools on both backends. */
+// Remember the latest culling decision while a distant cell waits for its pipeline.
+const waiting = new WeakMap<THREE.Mesh, { visible: boolean }>();
+
+export function setCellVisible(mesh: THREE.Mesh, visible: boolean) {
+  const pending = waiting.get(mesh);
+  if (pending) pending.visible = visible;
+  else mesh.visible = visible;
+}
+
+export function cityWarmupQueue(
+  gl: Compiler,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+) {
+  const cells = new Map<THREE.Mesh, { visible: boolean }>();
+  let cancel: (() => void) | undefined;
+  let stopped = false;
+  function release(mesh: THREE.Mesh) {
+    const entry = cells.get(mesh);
+    if (!entry || waiting.get(mesh) !== entry) return;
+    mesh.visible = entry.visible;
+    waiting.delete(mesh);
+    cells.delete(mesh);
+  }
+  function schedule() {
+    if (stopped || !cells.size) return;
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(run, { timeout: 200 });
+      cancel = () => cancelIdleCallback(id);
+    } else {
+      const id = setTimeout(run, 16);
+      cancel = () => clearTimeout(id);
+    }
+  }
+  function run(deadline?: IdleDeadline) {
+    const start = performance.now();
+    const batch: Promise<void>[] = [];
+    for (const mesh of cells.keys()) {
+      if (
+        batch.length &&
+        (batch.length >= 8 ||
+          performance.now() - start >= 8 ||
+          (deadline && deadline.timeRemaining() < 1))
+      )
+        break;
+      if (mesh.parent?.parent == null) {
+        release(mesh);
+        continue;
+      }
+      batch.push(
+        precompile(gl, mesh, camera, scene, undefined, false).then(
+          () => release(mesh),
+          () => release(mesh),
+        ),
+      );
+    }
+    void Promise.all(batch).then(schedule);
+  }
+  return {
+    defer(mesh: THREE.Mesh) {
+      const entry = { visible: mesh.visible };
+      cells.set(mesh, entry);
+      waiting.set(mesh, entry);
+      mesh.visible = false;
+    },
+    start: schedule,
+    dispose() {
+      stopped = true;
+      cancel?.();
+      for (const mesh of cells.keys()) release(mesh);
+    },
+  };
+}
+
+/** Prepare city shadow casters, instance pools and a representative of each material. */
 export async function precompileSceneMeshes(
   gl: Compiler,
   scene: THREE.Scene,
@@ -203,9 +277,11 @@ export async function precompileSceneMeshes(
   {
     includeOffscreen = false,
     city = false,
+    queue,
   }: {
     includeOffscreen?: boolean;
     city?: boolean;
+    queue?: ReturnType<typeof cityWarmupQueue>;
   } = {},
 ) {
   const objects: THREE.Object3D[] = [];
@@ -224,12 +300,29 @@ export async function precompileSceneMeshes(
   scene.traverseVisible((object) => visible.add(object));
   const candidates: THREE.Object3D[] = [];
   scene.traverse((object) => candidates.push(object));
+  const materials = new Set<THREE.Material>();
   let sliceStart = started;
   for (const object of candidates) {
     if (city && performance.now() - sliceStart >= 8) {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       if (!active()) return;
       sliceStart = performance.now();
+    }
+    if (
+      queue &&
+      object instanceof THREE.Mesh &&
+      object.parent?.userData.hanoiShadowCaster === false &&
+      !object.castShadow &&
+      !Array.isArray(object.material)
+    ) {
+      if (
+        materials.has(object.material) &&
+        (!visible.has(object) || !frustum.intersectsObject(object))
+      ) {
+        queue.defer(object);
+        continue;
+      }
+      materials.add(object.material);
     }
     // Three keys instance pipelines by object identity; a hidden pool needs its own warm-up before culling reveals it.
     const pooled =

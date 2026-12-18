@@ -1,5 +1,6 @@
 // Cắt 1 geometry gộp toàn bản đồ thành ô vuông `cell` m để GPU tự bỏ ô ngoài khung nhìn,
 // ẩn ô chi tiết ở xa (maxDistance) và chỉ đổ bóng các ô gần camera (shadowDistance).
+import { setCellVisible } from "../hooks/use-precompiled";
 import { useDispose } from "../hooks/use-dispose";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -65,7 +66,7 @@ export function ChunkedMesh({
       if (!m) return;
       // khoảng cách tới mép ô (không phải tâm) để ô vừa chạm tầm đã hiện
       const d = Math.hypot(Math.max(0, Math.abs(c.cx - x) - cell / 2), Math.max(0, Math.abs(c.cz - z) - cell / 2));
-      m.visible = maxDistance === undefined || d < maxDistance;
+      setCellVisible(m, maxDistance === undefined || d < maxDistance);
       m.castShadow = castShadow && d < CHUNK.shadowDistance;
     });
   });

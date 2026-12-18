@@ -420,7 +420,7 @@ export const HanoiDetails = memo(function HanoiDetails({
         <NearbyStreetTrees groups={details.treeGroups} onReady={onTreesReady} />
         <StreetTrees kind="hedge" instances={details.medianShrubs} maxDistance={90} />
       </Suspense>
-      <HanoiSkyline night={night} groups={details.treeGroups} />
+      <HanoiSkyline data={details.skyline} night={night} groups={details.treeGroups} />
       <HanoiModels night={night} />
       {HANOI_GATES.map((gate) => (
         <group

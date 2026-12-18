@@ -1,3 +1,4 @@
+import { packSkyline, type SkylineData } from "./hanoi/skyline";
 import { HANOI_MAP, planHanoiAmbientPaths } from "@avoria/game-config";
 import { buildFarmGeometry, type FarmGeometryRequest, type FarmGeometryResponse } from "./farm/farm-geometry";
 import { geometryArrays } from "./geometry-transfer";
@@ -16,7 +17,7 @@ import { buildHangHanhData, hangHanhBuffers, type HangHanhData } from "./hanoi/h
 
 type SurfaceRequest = { kind: "surfaces"; textures: HanoiSurfaceKind[] };
 type SidewalkRequest = { kind: "details"; map?: HanoiMap };
-type SidewalkResponse = { details: ReturnType<typeof buildCityDetailPlan> };
+type SidewalkResponse = { details: ReturnType<typeof buildCityDetailPlan> & { skyline: SkylineData } };
 export type HanoiSurfaceResponse = { texture: HanoiSurfaceKind; pixels: ReturnType<typeof buildSurfacePixels> };
 export type CityExtraSurfaceResponse = { district: ReturnType<typeof buildDistrictSurfacePixels>; weather: Uint8Array };
 
@@ -32,7 +33,10 @@ worker.onmessage = ({ data }) => {
     return;
   }
   if (data.kind === "details") {
-    worker.postMessage({ details: buildCityDetailPlan(data.map) }, []);
+    const details = buildCityDetailPlan(data.map);
+    const skyline = packSkyline(details.treeGroups);
+    const buffers = Object.values(skyline).flatMap(geometryArrays).map(({ array }) => array.buffer as ArrayBuffer);
+    worker.postMessage({ details: { ...details, skyline } }, buffers);
     return;
   }
   if (data.kind === "surfaces") {

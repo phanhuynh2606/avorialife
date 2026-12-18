@@ -12,6 +12,7 @@ import { renderQuality, type Quality } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
 import {
+  cityWarmupQueue,
   hasPendingSceneCompiles,
   precompileSceneMeshes,
 } from "./hooks/use-precompiled";
@@ -139,6 +140,7 @@ export function SceneWarmup({
     let finished = false;
     const webGPU = (gl.backend as { isWebGPUBackend?: boolean })
       .isWebGPUBackend;
+    const queue = city ? cityWarmupQueue(gl, scene, camera) : undefined;
     let prepared = false;
     let finishFrame = 0;
     const finish = (painted: boolean) => {
@@ -155,6 +157,7 @@ export function SceneWarmup({
         bridge.emit({ type: "ready", ...rendererInfo(gl) });
       }
       onWarmed(warmupKey, painted);
+      queue?.start();
     };
     const warmFrames = () => {
       if (cancelled || warming) return;
@@ -180,7 +183,7 @@ export function SceneWarmup({
                 city ? "Đang chuẩn bị đường phố…" : "Đang chuẩn bị khu vườn…",
             );
           },
-          { includeOffscreen: indoor, city },
+          { includeOffscreen: indoor, city, queue },
         ).then(warmFrames, warmFrames);
         return;
       }
@@ -218,6 +221,7 @@ export function SceneWarmup({
     warmFrames();
     return () => {
       cancelled = true;
+      queue?.dispose();
       setDraining(false);
       cancelAnimationFrame(finishFrame);
       waitFrames.current = 0;

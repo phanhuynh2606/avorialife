@@ -18,15 +18,71 @@ import {
   type Object3D,
 } from "three/webgpu";
 import {
+  cityWarmupQueue,
   hasPendingSceneCompiles,
   precompile,
   precompileSceneMeshes,
+  setCellVisible,
   waitForSceneCompiles,
 } from "../src/hooks/use-precompiled";
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+it("keeps a distant duplicate hidden until its idle compile finishes", async () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera();
+  const layer = new Group();
+  layer.userData.hanoiShadowCaster = false;
+  const near = new Mesh(new BoxGeometry());
+  const far = new Mesh(near.geometry, near.material);
+  far.position.x = 5000;
+  const caster = new Mesh(near.geometry, near.material);
+  caster.castShadow = true;
+  caster.visible = false;
+  layer.add(near, far, caster);
+  scene.add(layer);
+  let idle!: IdleRequestCallback;
+  vi.stubGlobal("requestIdleCallback", (fn: IdleRequestCallback) => {
+    idle = fn;
+    return 1;
+  });
+  vi.stubGlobal("cancelIdleCallback", vi.fn());
+  const submitted: Object3D[] = [];
+  let release!: () => void;
+  const gl = {
+    compileAsync: async (root: Object3D) => {
+      submitted.push(...compiledMeshes(root));
+      if (root === far)
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+    },
+  };
+  const queue = cityWarmupQueue(gl, scene, camera);
+  await precompileSceneMeshes(gl, scene, camera, () => true, vi.fn(), {
+    city: true,
+    queue,
+  });
+  expect(submitted).toEqual([near, caster]);
+  queue.start();
+  setCellVisible(far, true);
+  expect(far.visible).toBe(false);
+  idle({ didTimeout: false, timeRemaining: () => 8 });
+  expect(submitted.at(-1)).toBe(far);
+  expect(far.visible).toBe(false);
+  release();
+  await waitForSceneCompiles(gl);
+  expect(far.visible).toBe(true);
+  queue.defer(far);
+  setCellVisible(far, false);
+  queue.dispose();
+  expect(far.visible).toBe(false);
+  setCellVisible(far, true);
+  expect(far.visible).toBe(true);
 });
 
 function compiledMeshes(object: Object3D) {
