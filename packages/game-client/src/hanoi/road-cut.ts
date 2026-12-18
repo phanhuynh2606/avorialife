@@ -3,6 +3,7 @@ import { BufferAttribute, type BufferGeometry } from "three/webgpu";
 
 const CELL = 8;
 const BATCH = 36;
+const BLOCK = BATCH * 8;
 const FACADE_DEPTH = 1.2;
 const CLEARANCE_STEP = 0.01;
 
@@ -115,7 +116,8 @@ export function createRoadMeshCut(roads: HanoiPoint[][]) {
   function cutRoad(geometry: BufferGeometry) {
     const position = geometry.getAttribute("position");
     const index = geometry.getIndex();
-    const at = (i: number) => index?.getX(i) ?? i;
+    const indices = index?.array;
+    const at = (i: number) => indices ? indices[i]! : i;
     const vertex = (i: number, u: number, v: number) => ({
       x: position.getX(i),
       y: position.getZ(i),
@@ -126,15 +128,17 @@ export function createRoadMeshCut(roads: HanoiPoint[][]) {
     const inserted: { source: [number, number, number]; point: Vertex }[] = [];
     let changed = false;
 
+    // Mesh phố lưu XYZ liên tiếp. Đọc thẳng mảng để tránh hàng triệu lần gọi getter.
+    const xyz = position.array;
     const overlaps = (start: number, end: number) => {
       let x0 = Infinity,
         y0 = Infinity,
         x1 = -Infinity,
         y1 = -Infinity;
       for (let j = start; j < end; j++) {
-        const id = at(j),
-          x = position.getX(id),
-          y = position.getZ(id);
+        const offset = (indices ? indices[j]! : j) * 3,
+          x = xyz[offset]!,
+          y = xyz[offset + 2]!;
         x0 = Math.min(x0, x);
         x1 = Math.max(x1, x);
         y0 = Math.min(y0, y);
@@ -145,6 +149,10 @@ export function createRoadMeshCut(roads: HanoiPoint[][]) {
     let copied = 0;
     const count = index?.count ?? position.count;
     for (let i = 0; i < count; i += 3) {
+      if (i % BLOCK === 0 && !overlaps(i, Math.min(count, i + BLOCK))) {
+        i += BLOCK - 3;
+        continue;
+      }
       if (i % BATCH === 0 && !overlaps(i, Math.min(count, i + BATCH))) {
         i += BATCH - 3;
         continue;
