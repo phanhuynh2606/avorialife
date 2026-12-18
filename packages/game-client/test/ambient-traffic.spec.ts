@@ -212,3 +212,51 @@ it("keeps a wider gap at higher speed behind the player's moving car", () => {
   }
   expect(gap(7)).toBeGreaterThan(gap(3));
 });
+
+it("brakes hard and honks when the player's car cuts in close, without the bodies overlapping", () => {
+  const road = lane(0, 0, 0, 200);
+  const car = spawnRoadUser("car", road, 0.2);
+  run([car], [road], 3);
+  expect(car.speed).toBeCloseTo(9);
+  // Xe người chơi nằm ngang ngay trước mũi xe NPC, cách khoảng 6 m.
+  const cut = { x: 0, z: car.z + car.halfLength + 6, yaw: Math.PI / 2, halfWidth: 0.9, halfLength: 2.2, speed: 0 };
+  let honked = false,
+    peak = 0;
+  for (let frame = 0; frame < 90; frame++) {
+    const previous = car.speed;
+    stepRoadUser(car, [road], [car], cut, 1 / 30, clear);
+    peak = Math.max(peak, (previous - car.speed) * 30);
+    honked ||= car.honk;
+    expect(overlap(car, cut)).toBe(false);
+  }
+  expect(honked).toBe(true);
+  expect(peak).toBeGreaterThan(6.01);
+  expect(car.speed).toBeLessThan(0.05);
+});
+
+it("reacts to the player's car ramming it: impact, stop and a short recoil", () => {
+  const road = lane(0, 0, 0, 200);
+  const car = spawnRoadUser("car", road, 0.5);
+  car.speed = 0;
+  const front = car.z + car.halfLength;
+  // Xe người chơi lao ngược chiều vào mũi xe NPC với 6 m/s, vừa chạm mép.
+  const ram = { x: 0, z: front + 2.2 + 0.1, yaw: Math.PI, halfWidth: 0.9, halfLength: 2.2, speed: 6 };
+  const before = car.z;
+  stepRoadUser(car, [road], [car], ram, 1 / 30, clear);
+  expect(car.impact).toBeGreaterThan(5);
+  expect(car.honk).toBe(true);
+  run([car], [road], 1, { ...ram, speed: 0 });
+  expect(car.z).toBeLessThan(before - 0.2);
+  expect(car.speed).toBe(0);
+  run([car], [road], 3);
+  expect(car.z).toBeGreaterThan(before);
+});
+
+it("only stops and honks for a walking player, without counting a vehicle impact", () => {
+  const road = lane(0, 0, 0, 200);
+  const car = spawnRoadUser("car", road, 0.5);
+  const walker = { x: 0, z: car.z + car.halfLength + 0.4, yaw: 0, halfWidth: 0.36, halfLength: 0.36, speed: 0 };
+  stepRoadUser(car, [road], [car], walker, 1 / 30, clear);
+  expect(car.impact).toBe(0);
+  expect(car.hold).toBeGreaterThan(0);
+});

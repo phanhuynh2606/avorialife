@@ -26,6 +26,8 @@ import {
 import { bodyHitsProp } from "./prop-colliders";
 import { bodyHitsStreetTree } from "./street-tree-trunks";
 import { hitsBench } from "./hanoi-benches";
+import { playVehicleImpact } from "./vehicle-impact-audio";
+import { playSfx } from "../audio/sfx";
 
 const TIERS = {
   Trung: { radius: 245, car: 7, motorbike: 12, walker: 18 },
@@ -70,6 +72,9 @@ function createBatch(
 
 // Chỉ sáng đèn phanh khi giảm tốc rõ, tránh nhấp nháy theo dao động nhỏ khi bám đuôi.
 const BRAKE_LIGHT_DECEL = 1.5;
+const NPC_HORN_RANGE = 20;
+const NPC_HORN_COOLDOWN = 4;
+let hornReady = 0;
 
 interface HanoiAmbientProps {
   paths: HanoiAmbientPaths;
@@ -120,7 +125,7 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
   );
   useEffect(() => () => setDynamicGroup("ambient", []), []);
 
-  useFrame(({ camera }, dt) => {
+  useFrame(({ camera, clock }, dt) => {
     if (!ready) return;
     const { origin, eye, pose, frustum, clip, spawnBounds } = world;
     group.getWorldPosition(origin);
@@ -231,6 +236,16 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
           pedestrianBlocked,
         );
         const { x, z } = actor;
+        if (actor.impact) playVehicleImpact();
+        // Một còi mỗi lần, chỉ xe ở gần người chơi mới nghe được.
+        if (
+          actor.honk &&
+          clock.elapsedTime >= hornReady &&
+          Math.hypot(x - playerBody.x, z - playerBody.z) < NPC_HORN_RANGE
+        ) {
+          hornReady = clock.elapsedTime + NPC_HORN_COOLDOWN;
+          playSfx("horn");
+        }
         const range = Math.hypot(x - eye.x, z - eye.z);
         if (range > radius) {
           surplus--;

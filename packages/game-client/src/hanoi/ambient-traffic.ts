@@ -15,6 +15,16 @@ const BRAKE = 6;
 const MAX_YIELD_SECONDS = 3;
 const ARRIVAL_TOLERANCE = 0.45;
 const JUNCTION_BUFFER = 3.2;
+// Phanh gấp khi bị tạt đầu sát: dừng kịp như xe thật thay vì khựng đứng một khung.
+const EMERGENCY_BRAKE = 12;
+const HORN_SPEED = 3;
+// Va chạm với xe người chơi: tốc độ áp sát tối thiểu, thời gian đứng lại và đà lùi.
+const CONTACT_SPEED = 1.5;
+const CONTACT_REACH = 0.2;
+const CONTACT_HOLD_SECONDS = 1.5;
+const RECOIL_SHARE = 0.35;
+const MAX_RECOIL_SPEED = 2.5;
+const RECOIL_DECEL = 6;
 
 /** Cùng lịch mặc định với Crab, chỉ điều chỉnh số instance trong giới hạn đồ họa. */
 export function ambientDensity(hour: number) {
@@ -54,6 +64,11 @@ export interface RoadUser extends Body {
   steering: number;
   waiting: number;
   priorityUntil: number;
+  /** Sự kiện của bước vừa chạy, HanoiAmbient đọc để phát còi và tiếng va. */
+  honk: boolean;
+  impact: number;
+  hold: number;
+  recoil: number;
 }
 type Obstacle = (x: number, z: number) => boolean;
 const angle = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
@@ -83,6 +98,10 @@ export function spawnRoadUser(
     traveled: 0,
     waiting: 0,
     priorityUntil: 0,
+    honk: false,
+    impact: 0,
+    hold: 0,
+    recoil: 0,
   };
 }
 
@@ -153,10 +172,7 @@ function advance(a: RoadUser, tracks: HanoiAmbientTrack[], distance: number) {
       a.next = choose(a.track);
     }
   }
-  const { leg, offset } = a;
-  const t = offset / leg.length;
-  a.x = leg.a.x + (leg.b.x - leg.a.x) * t;
-  a.z = leg.a.y + (leg.b.y - leg.a.y) * t;
+  place(a);
 }
 
 function exitYaw(a: RoadUser, tracks: HanoiAmbientTrack[]) {
@@ -195,6 +211,7 @@ function desiredSpeed(
     fz = Math.cos(a.leg.yaw);
   const remaining = a.leg.length - a.offset;
   let limit = SPEED[a.kind];
+  let urgent = false;
   if (!walking && remaining < 8) {
     const bend = Math.abs(angle(exitYaw(a, tracks) - a.leg.yaw));
     limit = Math.min(
@@ -226,10 +243,13 @@ function desiredSpeed(
       return;
     }
     const safe = Math.sqrt(lead * lead + 2 * BRAKE * Math.max(0, gap));
+    // Phanh thường không dừng kịp trong khoảng trống còn lại.
+    if (a.speed > safe) urgent = true;
     const follow = gap / HEADWAY_SECONDS + lead * LEAD_SPEED_WEIGHT;
     limit = Math.min(limit, safe, Math.max(0, follow));
   }
   yieldTo(player, (player.speed ?? 0) * Math.cos(player.yaw - a.leg.yaw));
+  const playerUrgent = urgent;
   for (const b of traffic) {
     if (a === b) continue;
     const dx = b.x - a.x,
@@ -309,7 +329,32 @@ function desiredSpeed(
         Math.max(0, (da - a.halfLength - b.halfWidth - 0.7) * 1.4),
       );
   }
-  return limit;
+  return [limit, urgent, playerUrgent] as const;
+}
+
+// Tốc độ hai thân áp vào nhau. Hộp người chơi nở thêm CONTACT_REACH vì cả hai bên đều dừng trước khi lồng nhau.
+function closingSpeed(a: RoadUser, player: Body) {
+  const touching = overlap(a, {
+    ...player,
+    halfWidth: player.halfWidth + CONTACT_REACH,
+    halfLength: player.halfLength + CONTACT_REACH,
+  });
+  const dx = a.x - player.x,
+    dz = a.z - player.z;
+  const distance = Math.hypot(dx, dz);
+  if (!touching || distance === 0) return 0;
+  const p = player.speed ?? 0;
+  return (
+    ((Math.sin(player.yaw) * p - Math.sin(a.yaw) * a.speed) * dx +
+      (Math.cos(player.yaw) * p - Math.cos(a.yaw) * a.speed) * dz) /
+    distance
+  );
+}
+
+function place(a: RoadUser) {
+  const t = a.offset / a.leg.length;
+  a.x = a.leg.a.x + (a.leg.b.x - a.leg.a.x) * t;
+  a.z = a.leg.a.y + (a.leg.b.y - a.leg.a.y) * t;
 }
 
 export function stepRoadUser(
@@ -321,10 +366,42 @@ export function stepRoadUser(
   blocked: Obstacle,
 ) {
   const walking = a.kind === "walker";
+  a.honk = false;
+  a.impact = 0;
+  if (!walking && a.hold <= 0) {
+    const closing = closingSpeed(a, player);
+    if (closing >= CONTACT_SPEED) {
+      // Người đi bộ có thân tròn (xem overlap): chỉ bấm còi và dừng, không tính là va chạm xe.
+      const driving = player.halfWidth !== player.halfLength;
+      a.impact = driving ? closing : 0;
+      a.honk = true;
+      a.hold = CONTACT_HOLD_SECONDS;
+      // Chỉ nảy lùi khi bị đâm từ phía trước; bị húc đuôi thì đứng lại.
+      const ahead =
+        (player.x - a.x) * Math.sin(a.yaw) + (player.z - a.z) * Math.cos(a.yaw);
+      a.recoil =
+        driving && ahead > 0 ? Math.min(MAX_RECOIL_SPEED, closing * RECOIL_SHARE) : 0;
+    }
+  }
+  if (a.hold > 0) {
+    a.hold = Math.max(0, a.hold - dt);
+    a.speed = 0;
+    a.waiting += dt;
+    const back = Math.min(a.offset, a.recoil * dt);
+    a.recoil = Math.max(0, a.recoil - RECOIL_DECEL * dt);
+    if (back > 0) {
+      const moved = { ...a, offset: a.offset - back };
+      place(moved);
+      if (!traffic.some((b) => b !== a && overlap(moved, b)) && !overlap(moved, player))
+        Object.assign(a, moved);
+    }
+    return;
+  }
   const turn = angle(a.leg.yaw - a.yaw);
-  const target = desiredSpeed(a, tracks, traffic, player);
+  const [target, emergency, playerUrgent] = desiredSpeed(a, tracks, traffic, player);
+  if (!walking && a.speed >= HORN_SPEED && playerUrgent) a.honk = true;
   const speed = Math.max(
-    walking ? 0 : a.speed - BRAKE * dt,
+    walking ? 0 : a.speed - (emergency ? EMERGENCY_BRAKE : BRAKE) * dt,
     Math.min(target, a.speed + dt * (walking ? 2 : 3.5)),
   );
   // Reject an obstructed connector before leaving the sidewalk. This
