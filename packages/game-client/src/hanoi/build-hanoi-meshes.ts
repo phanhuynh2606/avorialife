@@ -308,7 +308,8 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
   ));
   const medianMesh = merge(streets.medianCurbPaint.map(({ outline, red }) =>
     paintGeometry(raisedStrip(outline, MEDIAN_CURB_HEIGHT, HANOI_SURFACE.road),
-      red ? "#b7302c" : "#eee8d9"),
+      // Bó vỉa đá xám như dải phân cách Hà Nội; hai tông lệch nhẹ để thấy mạch nối từng viên.
+      red ? "#9a958b" : "#a8a397"),
   ));
   const medianHedges = merge([
     ...streets.medianHedges.map((ring) =>

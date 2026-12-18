@@ -337,8 +337,9 @@ export function planFlags(map: HanoiMap = HANOI_MAP) {
   // Giữ đèn chiếu vỉa hè, chừa biển trung tâm khỏi cụm cờ ngay phía trước.
   const lampFlags = festiveLamps.filter((lamp) =>
     distance({ x: lamp.x, y: lamp.z }, licenseCenterFront) > LICENSE_CENTER_SIGN_CLEARANCE,
-  ).map((lamp) =>
-    Array.from({ length: 4 }, (_, i) => {
+  // Cách 2 cột mới treo một cặp cờ (quốc kỳ + cờ Đảng) dọc theo phố; cụm 4 lá xoè trên mọi cột trông như cánh quạt.
+  ).filter((_, n) => n % 3 === 0).map((lamp) =>
+    [1, 3].map((i) => {
       const angle = lamp.yaw + Math.PI / 4 + i * Math.PI / 2;
       const outward = { x: Math.sin(angle), y: Math.cos(angle) };
       const direction = i === 0 || i === 3 ? 1 : -1;
@@ -346,7 +347,7 @@ export function planFlags(map: HanoiMap = HANOI_MAP) {
       return {
         anchor: { x: lamp.x, y: lamp.z },
         height: lamp.y + LAMP_FLAG.height,
-        kind: i % 2 === 0 ? FLAG_KIND.NATIONAL : FLAG_KIND.PARTY,
+        kind: i === 1 ? FLAG_KIND.NATIONAL : FLAG_KIND.PARTY,
         outward,
         fly,
         scale: 1,

@@ -7,6 +7,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Trong gara, bạn có thể xoay xe, thử màu sơn và mâm rồi so sánh thông số trước khi nâng cấp.",
       "Đồng hồ lái mới hiển thị tốc độ, tốc độ tối đa và quãng đường còn đi được.",
       "Dải phân cách giữa đường phố Hà Nội có thảm cỏ, các bụi cây trồng tách lẻ và cây sấu nhỏ trồng cách quãng.",
+      "Bó vỉa dải phân cách đổi sang đá xám. Cờ trên cột đèn chỉ còn một cặp, cách hai cột mới treo một lần. Vệt sáng dưới đèn đường ban đêm dịu hơn.",
     ],
   },
   {
