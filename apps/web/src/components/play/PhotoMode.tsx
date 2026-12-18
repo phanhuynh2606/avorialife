@@ -9,6 +9,8 @@ const PHOTO_VIEWS = [
   { label: "Trên cao", angle: Math.PI * 0.8, elevation: 1, radius: 8 },
 ] as const;
 
+const CAPTURE_TIMEOUT_MS = 3000;
+
 interface PhotoModeProps {
   bridge: GameBridge;
 }
@@ -134,7 +136,7 @@ export function PhotoMode({ bridge }: PhotoModeProps) {
                     photo.hideNames = e.target.checked;
                   }}
                 />{" "}
-                Ẩn tên
+                Ẩn tên người chơi
               </label>
               <button onClick={() => close()}>Thoát</button>
             </div>
@@ -166,6 +168,12 @@ export function PhotoMode({ bridge }: PhotoModeProps) {
                     setBusy(true);
                     setStatus("Đang lưu…");
                     photo.capture = download;
+                    // Tab bị ẩn hoặc cảnh tạm dừng vẽ thì không có khung để chụp.
+                    setTimeout(() => {
+                      if (photo.capture !== download) return;
+                      delete photo.capture;
+                      download(null);
+                    }, CAPTURE_TIMEOUT_MS);
                   }}
                 >
                   Chụp PNG

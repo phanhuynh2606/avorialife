@@ -63,6 +63,8 @@ const SIDES: Partial<Record<VehicleCode, [Face, Face]>> = {
   ],
 };
 
+const warmed = new WeakSet<object>();
+
 export function mirrorGeometry({
   kind,
   eye,
@@ -156,13 +158,12 @@ export function RearMirrors({
   const rear = useMemo(() => new T.PerspectiveCamera(40, 2, 0.25, 34), []);
   useDispose(target, (t) => t.dispose());
   useDispose(geometry, (g) => g?.dispose());
-  const warmed = useRef(false);
   useFrame(({ gl: renderer, scene, camera }) => {
     const gl: unknown = renderer;
     if (!(gl instanceof T.WebGPURenderer)) return;
-    if (!warmed.current && vehicle.current) {
-      // Biên dịch nền cảnh vào target gương trước khi vào ghế lái.
-      warmed.current = true;
+    if (!warmed.has(gl) && vehicle.current) {
+      // Biên dịch nền cảnh vào target gương một lần mỗi renderer; duyệt cả phố mỗi lần lên xe tốn CPU.
+      warmed.add(gl);
       void precompile(gl as never, scene, rear, scene);
     }
     const car = vehicle.current;

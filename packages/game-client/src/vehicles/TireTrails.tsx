@@ -31,7 +31,7 @@ export function createPool(rain = false) {
     slot.age = 0;
     slot.mark = !!from;
     slot.dust = dust;
-    slot.spray = rain && !from && !dust;
+    slot.spray = pool.rain && !from && !dust;
     slot.center.copy(point);
     if (from) {
       const dx = point.x - from.x,
@@ -59,7 +59,8 @@ export function createPool(rain = false) {
       );
     }
   }
-  return { slots, emit, rain };
+  const pool = { slots, emit, rain };
+  return pool;
 }
 
 const Trails = createContext<ReturnType<typeof createPool> | null>(null);
@@ -85,6 +86,7 @@ export function tireSampler(
     puff: 0,
   }));
   let ready = false,
+    retry = 0,
     previous = 0,
     yaw = 0,
     turning = 0;
@@ -92,6 +94,9 @@ export function tireSampler(
     const car = body.current;
     if (!car || dt <= 0) return;
     if (!ready) {
+      // Xe chưa tách bánh: thử lại mỗi giây thay vì duyệt cây GLB mỗi khung.
+      if ((retry -= dt) > 0) return;
+      retry = 1;
       // Một số GLB đảo tên trước/sau. Trục sau luôn nằm phía -Z trong hệ xe.
       for (const c of contacts) {
         for (const axle of ["r", "f"]) {
@@ -162,10 +167,9 @@ interface TireTrailsProps {
   children: ReactNode;
 }
 export function TireTrails({ rain, enabled, children }: TireTrailsProps) {
-  const pool = useMemo(
-    () => (enabled ? createPool(rain) : null),
-    [enabled, rain],
-  );
+  // Đổi thời tiết chỉ bật/tắt nước bắn, không dựng lại pool làm mất vệt bánh đang có.
+  const pool = useMemo(() => (enabled ? createPool() : null), [enabled]);
+  if (pool) pool.rain = rain;
   return (
     <Trails.Provider value={pool}>
       {children}

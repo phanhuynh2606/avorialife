@@ -68,6 +68,9 @@ function createBatch(
   };
 }
 
+// Chỉ sáng đèn phanh khi giảm tốc rõ, tránh nhấp nháy theo dao động nhỏ khi bám đuôi.
+const BRAKE_LIGHT_DECEL = 1.5;
+
 interface HanoiAmbientProps {
   paths: HanoiAmbientPaths;
   tier: Tier;
@@ -265,7 +268,7 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
           index,
           actor.traveled,
           actor.steering,
-          Number(actor.speed < previousSpeed),
+          Number(previousSpeed - actor.speed > BRAKE_LIGHT_DECEL * delta),
         );
         // Ghi các actor trong bán kính 25 m quanh người chơi vào bảng va chạm động (toạ độ thế giới)
         const wx = x + origin.x,
