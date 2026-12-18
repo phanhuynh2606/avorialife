@@ -195,7 +195,7 @@ it.each(Object.values(DRIVING_LICENSE))(
       expect(marks).toHaveBeenCalledWith(expect.objectContaining({
         type: "drivingCourse", theoryX: DRIVING_STATIONS[license].theory.x,
       }));
-      unsubscribe();
+      marks.mockClear();
       const wrong =
         license === DRIVING_LICENSE.A1 ? DRIVING_LICENSE.B : DRIVING_LICENSE.A1;
       const sit = () =>
@@ -210,6 +210,9 @@ it.each(Object.values(DRIVING_LICENSE))(
       expect(sit().disabled).toBe(true);
       const { x, y } = DRIVING_STATIONS[license].theory;
       act(() => bridge.emit({ type: "cityMove", x, y: y + 0.47, heading: 0 }));
+      act(() => bridge.emit({ type: "cityMove", x, y: y + 0.47, heading: 0 }));
+      expect(marks).not.toHaveBeenCalledWith(expect.objectContaining({ type: "drivingCourse" }));
+      unsubscribe();
       await act(async () => sit().click());
       expect(seat).toHaveBeenLastCalledWith({ x, z: y, yaw: Math.PI });
       await act(async () =>

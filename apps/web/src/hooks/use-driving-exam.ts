@@ -173,7 +173,7 @@ export function useDrivingExam(
   const checkpoint = active?.next ?? 0;
   const deadlineAt = active?.deadlineAt;
   const yardStations = precinct && DRIVING_STATIONS[precinct];
-  const target = !inGround ? undefined
+  const destination = !inGround ? undefined
     : lobby ? phase === THEORY ? theoryStation
       : phase === SAFETY ? DRIVING_LOBBY_EXIT
       : completed ? DRIVING_GROUND.door : DRIVING_CHECK_IN
@@ -182,6 +182,8 @@ export function useDrivingExam(
       : first && drivingCourseYard(first, shownCourse?.layout)?.door
     : phase === SAFETY && !stations.riding ? yardStations?.pickup
     : shownCourse?.checkpoints[checkpoint];
+  const targetX = destination?.x;
+  const targetY = destination?.y;
   useEffect(() => {
     // Legacy attempts enter from the street and have no return station.
     if (interior === DRIVING_LEGACY.code && completed && !active)
@@ -191,7 +193,7 @@ export function useDrivingExam(
   useEffect(() => {
     bridge.send({
       type: "drivingCourse",
-      target,
+      target: targetX !== undefined && targetY !== undefined ? { x: targetX, y: targetY } : undefined,
       theoryX: lobby && phase === THEORY ? theoryStation.x : undefined,
       course:
         inGround &&
@@ -206,7 +208,8 @@ export function useDrivingExam(
     bridge,
     checkpoint,
     theoryStation,
-    target,
+    targetX,
+    targetY,
     shownCourse,
     completed,
     inGround,
@@ -260,7 +263,19 @@ export function useDrivingExam(
         riding: !!event.riding,
         position: event,
       };
-      setStations(next);
+      setStations((old) =>
+        old.checkIn === next.checkIn &&
+        old.yardDoor === next.yardDoor &&
+        old.theory === next.theory &&
+        old.pickup === next.pickup &&
+        old.start === next.start &&
+        old.return === next.return &&
+        old.riding === next.riding &&
+        old.position &&
+        Math.hypot(old.position.x - event.x, old.position.y - event.y) < 0.5 &&
+        Math.abs(old.position.heading - event.heading) < Math.PI / 36
+          ? old : next,
+      );
     };
     if (lastMove.current) update(lastMove.current);
     return bridge.onEvent(update);
@@ -399,7 +414,7 @@ export function useDrivingExam(
     precinct,
     yardCode,
     stations,
-    target,
+    target: destination,
     ride,
     lobby,
   };
