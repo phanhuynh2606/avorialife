@@ -84,6 +84,34 @@ it.each([
   },
 );
 
+it("restores the return step after reloading a graded B yard", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const attempt = {
+    id: crypto.randomUUID(), license: DRIVING_LICENSE.B,
+    course: DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses.B,
+    phase: DRIVING_EXAM_PHASE.FAILED, next: 0, deadlineAt: null,
+    retryAt: null, result: null, questions: [],
+  };
+  vi.mocked(api).mockResolvedValueOnce({
+    attempts: [attempt], licenses: [], serverNow: new Date().toISOString(),
+    offer: DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam,
+  });
+  const bridge = createGameBridge();
+  const root = createRoot(document.createElement("div"));
+  let state: ReturnType<typeof useDrivingExam>;
+  function Test() {
+    state = useDrivingExam(true, true, DRIVING_YARDS.B.code, true, false, false, bridge, vi.fn());
+    return null;
+  }
+  try {
+    await act(async () => root.render(<Test />));
+    expect(state!.completed?.id).toBe(attempt.id);
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each(Object.values(DRIVING_LICENSE))(
   "opens and reopens the correct %s desk without another movement, then submits",
   async (license) => {

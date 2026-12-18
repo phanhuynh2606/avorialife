@@ -83,7 +83,7 @@ export function useDrivingExam(
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [completed, setCompleted] = useState<DrivingExamView>();
+  const [result, setCompleted] = useState<DrivingExamView>();
   const lastMove = useRef<Extract<GameEvent, { type: "cityMove" }> | undefined>(undefined);
   useEffect(() => { lastMove.current = undefined; }, [bridge, interior]);
   const [stations, setStations] = useState(EMPTY_STATIONS);
@@ -158,6 +158,13 @@ export function useDrivingExam(
   const missingVehicle = !!(
     active && board?.missingVehicleReasons?.[active.license]
   );
+  // Reload can restore the yard after the server has already graded the attempt.
+  const completed = result ?? (!active && inGround && !lobby
+    ? board?.attempts.find(({ course }) => {
+        const first = course.checkpoints[0];
+        return first && drivingCourseYard(first, course.layout)?.code === interior;
+      })
+    : undefined);
   const course = active?.course;
   const shownCourse = course ?? (inGround ? completed?.course : undefined);
   const first = shownCourse?.checkpoints[0];

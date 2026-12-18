@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { DRIVING_YARDS, drivingGroundZone } from "@avoria/game-config";
 import { EventEmitter } from "node:events";
 import { RealtimeEvents } from "@avoria/contracts";
 import { CHAT_ACK_TIMEOUT_MS, createRealtimeClient } from "../src/lib/realtime";
@@ -46,6 +47,32 @@ function makeFakeSocket() {
 }
 
 describe("Web realtime chat client (R7)", () => {
+  it("reuses the exam resume key on reload and clears it on exit", () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: storage.get.bind(storage), setItem: storage.set.bind(storage), removeItem: storage.delete.bind(storage),
+    });
+    const join = () => {
+      const sock = makeFakeSocket();
+      const rt = createRealtimeClient({
+        onSnapshot: vi.fn(), onSpawn: vi.fn(), onMoved: vi.fn(), onDespawn: vi.fn(),
+        onCorrection: vi.fn(), onReplaced: vi.fn(), onReconnecting: vi.fn(), onError: vi.fn(),
+      }, () => sock as unknown as ReturnType<NonNullable<Parameters<typeof createRealtimeClient>[1]>>);
+      rt.joinZone();
+      return { sock, rt, payload: sock.emitted[0]!.payload };
+    };
+    try {
+      const previous = join();
+      previous.sock.emit(RealtimeEvents.ZONE_SNAPSHOT, { zoneId: drivingGroundZone("p", DRIVING_YARDS.B.code), players: [] });
+      previous.rt.dispose();
+      const restored = join();
+      expect(restored.payload).toEqual(previous.payload);
+      restored.sock.emit(RealtimeEvents.ZONE_SNAPSHOT, { zoneId: "city", players: [] });
+      expect(storage.size).toBe(0);
+      restored.rt.dispose();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("keeps nearby state across compact moves and drops it on despawn", () => {
     const sock = makeFakeSocket();
     const onMoved = vi.fn();
