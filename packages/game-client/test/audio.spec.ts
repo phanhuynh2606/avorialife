@@ -9,8 +9,34 @@ it("pans nearby horns along camera right and attenuates distant horns", async ()
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetModules();
+});
+
+it("defers the first mouse unlock on canvas until after paint", async () => {
+  const Context = vi.fn(function () {
+    return { createDynamicsCompressor: () => ({ threshold: {}, ratio: {}, connect: vi.fn() }),
+      createGain: () => ({ gain: {}, connect: vi.fn() }), state: "running" };
+  });
+  const listen = vi.fn();
+  class Canvas {}
+  vi.stubGlobal("HTMLCanvasElement", Canvas);
+  vi.stubGlobal("window", { AudioContext: Context, addEventListener: listen });
+  vi.stubGlobal("AudioContext", Context);
+  vi.stubGlobal("navigator", { userActivation: { isActive: true } });
+  vi.stubGlobal("document", new EventTarget());
+  const frame = vi.fn();
+  vi.stubGlobal("requestAnimationFrame", frame);
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  await import("../src/audio/output");
+  const down = listen.mock.calls.find(([name]) => name === "pointerdown")![1];
+  down({ isTrusted: true, pointerType: "mouse", target: new Canvas() });
+  expect(Context).not.toHaveBeenCalled();
+  frame.mock.calls[0]![0]();
+  expect(Context).not.toHaveBeenCalled();
+  vi.runAllTimers();
+  expect(Context).toHaveBeenCalledTimes(1);
 });
 
 it("mở một context sau thao tác, lưu âm lượng và giới hạn một động cơ", async () => {

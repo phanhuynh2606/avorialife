@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Lần nhấp chuột đầu tiên trong cảnh chơi phản hồi nhanh hơn.",
       "Gương chiếu hậu và đồng hồ tốc độ dùng ít tài nguyên đồ họa hơn khi bạn lái ô tô.",
       "Khi lái xe trong phố trên thiết bị dùng WebGPU, bạn có thể gặp ít khựng hình hơn.",
       "Đặt lại nhóm Đồ họa & Chơi sẽ đưa bản đồ nhỏ, khung chat và tên đường về vị trí ban đầu ngay.",

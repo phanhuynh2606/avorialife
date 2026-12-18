@@ -137,7 +137,14 @@ if (typeof window !== "undefined") {
   window.addEventListener(
     "pointerdown",
     (event) => {
-      if (event.isTrusted && event.pointerType === "mouse") unlock();
+      if (!event.isTrusted || event.pointerType !== "mouse") return;
+      // Let the first canvas click paint before opening the mixer and preloading sounds.
+      // A sound requested by the click itself still unlocks via getAudioOutput.
+      if (!context && event.target instanceof HTMLCanvasElement && navigator.userActivation?.isActive) {
+        requestAnimationFrame(() => setTimeout(unlock, 0));
+      } else {
+        unlock();
+      }
     },
     true,
   );
