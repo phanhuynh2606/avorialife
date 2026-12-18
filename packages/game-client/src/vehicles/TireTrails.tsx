@@ -12,11 +12,15 @@ import * as T from "three/webgpu";
 import { HANOI_SURFACE, TIRE_EFFECTS as FX } from "@avoria/game-config";
 import { citySurfaceHeight } from "../city-surface";
 
-export function createPool() {
+const SPRAY_SPEED = 8;
+const SPRAY_OPACITY = 0.23;
+
+export function createPool(rain = false) {
   const slots = Array.from({ length: FX.capacity }, () => ({
     center: new T.Vector3(),
     matrix: new T.Matrix4(),
     age: Infinity,
+    spray: false,
     dust: false,
     mark: false,
   }));
@@ -27,6 +31,7 @@ export function createPool() {
     slot.age = 0;
     slot.mark = !!from;
     slot.dust = dust;
+    slot.spray = rain && !from && !dust;
     slot.center.copy(point);
     if (from) {
       const dx = point.x - from.x,
@@ -54,7 +59,7 @@ export function createPool() {
       );
     }
   }
-  return { slots, emit };
+  return { slots, emit, rain };
 }
 
 const Trails = createContext<ReturnType<typeof createPool> | null>(null);
@@ -137,7 +142,11 @@ export function tireSampler(
       const sliding = skid && p.y === HANOI_SURFACE.road;
       if (c.valid && distance <= FX.maxGap) {
         if (sliding && c.last.y === p.y) pool.emit(p, false, c.last);
-        if ((dust || sliding) && c.puff <= 0) {
+        const spray =
+          pool.rain &&
+          p.y === HANOI_SURFACE.road &&
+          Math.abs(speed) >= SPRAY_SPEED;
+        if ((dust || sliding || spray) && c.puff <= 0) {
           pool.emit(p, dust);
           c.puff = FX.puffInterval;
         }
@@ -148,11 +157,15 @@ export function tireSampler(
   };
 }
 interface TireTrailsProps {
+  rain: boolean;
   enabled: boolean;
   children: ReactNode;
 }
-export function TireTrails({ enabled, children }: TireTrailsProps) {
-  const pool = useMemo(() => (enabled ? createPool() : null), [enabled]);
+export function TireTrails({ rain, enabled, children }: TireTrailsProps) {
+  const pool = useMemo(
+    () => (enabled ? createPool(rain) : null),
+    [enabled, rain],
+  );
   return (
     <Trails.Provider value={pool}>
       {children}
@@ -172,11 +185,14 @@ function TrailMesh({ pool }: { pool: ReturnType<typeof createPool> }) {
     const colorNode = attribute("tireTint", "vec4");
     const xy = uv().mul(2).sub(1);
     const haze = float(1).sub(xy.dot(xy)).max(0).pow(2);
+    // Kênh xanh dương bằng 1 dành cho nước. Tách màn sương thành tia từ điểm tiếp xúc.
+    const rays = xy.x.div(xy.y.add(1.25)).mul(36).sin().abs().pow(5);
+    const spray = haze.mul(rays.mul(0.8).add(0.2));
     const edge = float(1).sub(xy.x.abs().smoothstep(0.72, 1));
     const tread = edge.mul(xy.x.mul(15).cos().mul(0.14).add(0.86));
     // Alpha âm đánh dấu vệt cao su, alpha dương là khói hoặc bụi.
     const opacityNode = mix(
-      haze,
+      colorNode.z.greaterThan(0.9).select(spray, haze),
       tread,
       colorNode.w.lessThan(0).select(1, 0),
     ).mul(colorNode.w.abs());
@@ -201,19 +217,21 @@ function TrailMesh({ pool }: { pool: ReturnType<typeof createPool> }) {
         m.setMatrixAt(count, slot.matrix);
         tint.setXYZW(count, 0.009, 0.008, 0.008, -0.85 * (1 - age));
       } else {
-        const size = 0.55 + age * 1.6;
+        const size = slot.spray ? 0.72 + age * 1.25 : 0.55 + age * 1.6;
         matrix
           .makeRotationFromQuaternion(camera.quaternion)
           .scale(scale.setScalar(size));
         matrix.setPosition(
           slot.center.x,
-          slot.center.y + 0.16 + age * 0.68,
+          slot.center.y + 0.16 + (slot.spray ? age * (1 - age) : age * 0.68),
           slot.center.z,
         );
 
         m.setMatrixAt(count, matrix);
         const opacity = 0.48 * (1 - age);
-        if (slot.dust) tint.setXYZW(count, 0.68, 0.37, 0.14, opacity);
+        if (slot.spray)
+          tint.setXYZW(count, 0.65, 0.81, 1, SPRAY_OPACITY * (1 - age));
+        else if (slot.dust) tint.setXYZW(count, 0.68, 0.37, 0.14, opacity);
         else tint.setXYZW(count, 0.66, 0.69, 0.72, opacity);
       }
       count++;

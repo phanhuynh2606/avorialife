@@ -3,7 +3,7 @@ import { Group, Vector3 } from "three/webgpu";
 import { TIRE_EFFECTS, toHanoiWorld } from "@avoria/game-config";
 import { createPool, tireSampler } from "../src/vehicles/TireTrails";
 
-function carAt(x = 508.75) {
+function carAt(x = 508.75, rain = false) {
   const car = new Group();
   const pos = toHanoiWorld({ x, y: 270 });
   car.position.set(pos.x, 0, pos.y);
@@ -19,7 +19,7 @@ function carAt(x = 508.75) {
       car.add(wheel);
     }
   }
-  const pool = createPool();
+  const pool = createPool(rain);
   const sample = tireSampler({ current: car }, pool);
   sample(0.05, 15);
   car.position.z += 0.7;
@@ -29,6 +29,18 @@ function carAt(x = 508.75) {
     live: () => pool.slots.filter((slot) => slot.age === 0),
   };
 }
+
+it("đường mưa chỉ bắn nước từ hai bánh sau khi chạy nhanh", () => {
+  const { sample, car, live } = carAt(undefined, true);
+  sample(0.05, 5, 0, 0);
+  expect(live()).toHaveLength(0);
+  car.position.z += 0.7;
+  sample(0.05, 15, 0, 0);
+  expect(live()).toHaveLength(2);
+  expect(live().every((s) => s.spray && s.center.z < car.position.z)).toBe(
+    true,
+  );
+});
 
 it.each([
   [14, 15, 0],

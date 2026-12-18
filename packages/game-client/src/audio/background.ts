@@ -1,4 +1,5 @@
 import {
+  AMBIENCE,
   AUDIO_CONFIG,
   RADIO_CHANNELS,
   type AmbienceKey,
@@ -207,6 +208,25 @@ function syncMusic() {
     });
 }
 
+const CABIN_RAIN_GAIN = 0.42;
+const OPEN_RAIN_GAIN = 0.82;
+let rainGain = 1;
+
+export function setCabinRainGain(inside: boolean, open = false) {
+  const gain = inside ? (open ? OPEN_RAIN_GAIN : CABIN_RAIN_GAIN) : 1;
+  if (gain === rainGain) return;
+  rainGain = gain;
+  const layer = ambienceLayers.get(AMBIENCE.RAIN);
+  if (!layer?.loop || layer.stopping) return;
+  const loop = layer.loop;
+  const now = loop.source.context.currentTime;
+  loop.volume = AUDIO_CONFIG.ambienceGain * gain;
+  const current = loop.envelope.gain.value;
+  loop.envelope.gain.cancelScheduledValues(now);
+  loop.envelope.gain.setValueAtTime(current, now);
+  loop.envelope.gain.linearRampToValueAtTime(loop.volume, now + 0.3);
+}
+
 function syncAmbience() {
   const output = getAudioOutput("sfx");
   if (!output || output.context.state !== "running") return;
@@ -222,7 +242,7 @@ function syncAmbience() {
           layer.loop = startLoop(
             output,
             buffer,
-            AUDIO_CONFIG.ambienceGain,
+            AUDIO_CONFIG.ambienceGain * (key === AMBIENCE.RAIN ? rainGain : 1),
             AMBIENCE_FADE_SECONDS,
             true,
           );

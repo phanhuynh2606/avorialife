@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { AMBIENCE, AUDIO_CONFIG } from "@avoria/game-config";
 
 const audio = vi.hoisted(() => {
   const sources: Array<{
@@ -66,6 +67,27 @@ beforeEach(() => {
 const flush = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
+
+it("giảm riêng tiếng mưa trong cabin, kể cả khi âm thanh tải muộn", async () => {
+  const player = await import("../src/audio/background");
+  audio.load.mockResolvedValue({
+    numberOfChannels: 0,
+    length: 10,
+    sampleRate: 10,
+  });
+  player.setAmbience([AMBIENCE.CITY, AMBIENCE.RAIN]);
+  player.setCabinRainGain(true);
+  await flush();
+  const [city, rain] = audio.ramps;
+  const outside = AUDIO_CONFIG.ambienceGain;
+  expect(city).toHaveBeenCalledWith(outside, 11);
+  expect(rain).toHaveBeenCalledWith(outside * 0.42, 11);
+  player.setCabinRainGain(true, true);
+  expect(rain).toHaveBeenLastCalledWith(outside * 0.82, 10.3);
+  player.setCabinRainGain(false);
+  expect(rain).toHaveBeenLastCalledWith(outside, 10.3);
+  expect(city).toHaveBeenCalledTimes(1);
+});
 
 it("fetches BGM and radio without retaining decoded music in the sample cache", async () => {
   const player = await import("../src/audio/background");

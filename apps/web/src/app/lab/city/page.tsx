@@ -69,8 +69,18 @@ const overview = {
   y: WORLD_CONFIG.origin.y + WORLD_CONFIG.height / 2,
 };
 
+const LAB_RAIN = {
+  season: "SUMMER",
+  weather: {
+    code: "RAINY",
+    startsAt: "2026-01-01T00:00:00Z",
+    endsAt: "2027-01-01T00:00:00Z",
+  },
+} as const;
+
 export default function CityLab() {
   const bridge = useMemo(createGameBridge, []);
+  const [rain, setRain] = useState(false);
   const [forceWebGL, setForceWebGL] = useState(false);
   const [stats, setStats] = useState({
     backend: "",
@@ -99,6 +109,7 @@ export default function CityLab() {
   const [floor, setFloor] = useState(1);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    setRain(q.get("rain") === "1");
     setAt(q.get("at"));
     // ?room=<mã> (vd. khu_tro_choi) hoặc ?room=1 (phòng đầu): xem thẳng phòng trong nhà, không cần đăng nhập/realtime
     if (q.has("room")) {
@@ -242,6 +253,7 @@ export default function CityLab() {
       <GameCanvas
         key={`${gate}:${at ?? ""}:${forceWebGL}`}
         forceWebGL={forceWebGL}
+        weather={rain ? LAB_RAIN : undefined}
         initialQuality={quality}
         topDown={topDown}
         bridge={bridge}
@@ -294,6 +306,9 @@ export default function CityLab() {
             onChange={(e) => setForceWebGL(e.target.checked)}
           />{" "}
           WebGL2 fallback
+        </label>
+        <label>
+          <input type="checkbox" checked={rain} onChange={(e) => setRain(e.target.checked)} /> Mưa
         </label>
         <label style={{ marginLeft: 10 }}>
           <input

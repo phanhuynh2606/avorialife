@@ -6,7 +6,17 @@ import { Box3, Vector3 } from "three/webgpu";
 import { VEHICLES } from "@avoria/game-config";
 import { vehicleDriverWheel, vehicleWindshield } from "../src/vehicles";
 import { bodyPaint } from "../src/vehicles/DriverCabin";
+import { advanceWiper } from "../src/vehicles/WindshieldRain";
 import { mirrorGeometry } from "../src/vehicles/RearMirrors";
+
+it("cần gạt hoàn thành lượt quét rồi đỗ khi tạnh", () => {
+  let phase = advanceWiper(0, 0.1, true);
+  expect(phase).toBeGreaterThan(0);
+  expect(advanceWiper(phase, 0.1, false)).toBeGreaterThan(phase);
+  for (let i = 0; i < 20; i++) phase = advanceWiper(phase, 0.1, false);
+  expect(phase).toBe(0);
+  expect(advanceWiper(phase, 0.1, false)).toBe(0);
+});
 
 it("ba gương lấy đúng dải ảnh sau xe và không lật ngược chiều cao", () => {
   for (const [kind, vehicle] of Object.entries(VEHICLES)) {

@@ -16,6 +16,8 @@ import { usePrecompiled } from "../hooks/use-precompiled";
 // Tải và biên dịch cabin ẩn sau khi lên xe: lần bấm V đầu không còn khựng ~100 ms (STR-20).
 const CABIN_PRELOAD_DELAY_MS = 1500;
 
+import { setCabinRainGain } from "../audio/background";
+import { WindshieldRain } from "./WindshieldRain";
 import { CabinInterior } from "./CorsaInterior";
 import type { DriverWheel } from "./DriverArms";
 
@@ -28,6 +30,8 @@ export interface CabinStyle {
 }
 
 interface DriverCabinProps {
+  rain: boolean;
+  drops: boolean;
   night: number;
   view: RefObject<boolean>;
   speed: RefObject<number>;
@@ -51,11 +55,13 @@ export function DriverCabin(props: DriverCabinProps) {
   }, []);
   useLayoutEffect(
     () => () => {
+      setCabinRainGain(false);
       body.visible = true;
     },
     [body],
   );
   useFrame(() => {
+    setCabinRainGain(props.view.current, props.cabin.family === "classic");
     body.visible = !props.view.current;
     if (!loaded && props.view.current) setLoaded(true);
     if (group.current) group.current.visible = props.view.current;
@@ -69,6 +75,18 @@ export function DriverCabin(props: DriverCabinProps) {
         </group>
       )}
       <FullInterior {...props} />
+      <group
+        position={props.wheel.center}
+        rotation-y={Math.PI}
+        scale={props.cabin.scale}
+      >
+        <WindshieldRain
+          rain={props.rain}
+          drops={props.drops}
+          view={props.view}
+          family={props.cabin.family}
+        />
+      </group>
     </group>
   );
 }

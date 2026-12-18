@@ -670,7 +670,7 @@ export function City({
   return (
     <>
       <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
-        <HanoiGeometry map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
+        <HanoiGeometry rain={rain} map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
         <HanoiPerimeter bounds={HANOI_MAP.bounds} />
         {walkReady && <HanoiDetails
           bridge={bridge}

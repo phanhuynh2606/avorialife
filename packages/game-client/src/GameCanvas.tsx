@@ -543,7 +543,7 @@ export const GameCanvas = memo(function GameCanvas({
       }}
     >
       <VehicleEffects.Provider value={quality !== "Thấp"}>
-      <TireTrails enabled={place === "city" && quality !== "Thấp"}>
+      <TireTrails rain={outdoorWeather?.weather.code === WEATHER.RAINY} enabled={place === "city" && quality !== "Thấp"}>
       <ContactShadows enabled={place === "city" || Q.shadow === 0}>
       {place === "interior" && !hangHanh && !drivingGround && <color attach="background" args={["#334252"]} />}
       {place !== "interior" && (

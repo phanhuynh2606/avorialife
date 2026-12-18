@@ -133,6 +133,7 @@ function StreetSignboards({ chunks }: { chunks: readonly Chunk[] }) {
 
 export const HanoiGeometry = memo(function HanoiGeometry({
   map,
+  rain = false,
   lighting = false,
   night = 0,
   labDetail,
@@ -141,6 +142,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   onPartProgress,
 }: {
   map: HanoiMap;
+  rain?: boolean;
   lighting?: boolean;
   onReady?: () => void;
   onPartProgress?: (ratio: number) => void;
@@ -153,10 +155,13 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   const surfacesReady = useCitySurfacePixels();
   const meshes = useHanoiGeometry(map, labDetail, ambientTier !== undefined, surfacesReady ? onReady : undefined, onPartProgress);
   if (!surfacesReady) return null;
-  return <HanoiGround meshes={meshes} glow={glow} night={night} lighting={lighting} map={map} ambientTier={ambientTier} />;
+  return <HanoiGround rain={rain} meshes={meshes} glow={glow} night={night} lighting={lighting} map={map} ambientTier={ambientTier} />;
 });
 
-function HanoiGround({ meshes, glow, night, lighting, map, ambientTier }: {
+const WET_ROAD_ROUGHNESS = 0.38;
+
+function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: {
+  rain: boolean;
   meshes: ReturnType<typeof useHanoiGeometry>;
   glow: number;
   night: number;
@@ -275,7 +280,7 @@ function HanoiGround({ meshes, glow, night, lighting, map, ambientTier }: {
       ))}
       {meshes.surfaces.roadsBy.map(({ finish, geometry }) => (
         <mesh key={finish} geometry={geometry} receiveShadow>
-          <meshStandardMaterial map={districtTex[finish as keyof typeof districtTex]} roughness={0.92} />
+          <meshStandardMaterial map={districtTex[finish as keyof typeof districtTex]} roughness={rain ? WET_ROAD_ROUGHNESS : 0.92} color={rain ? "#d6e0e7" : "#ffffff"} />
         </mesh>
       ))}
       {meshes.geometry.markings && (

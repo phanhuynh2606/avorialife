@@ -177,6 +177,7 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
   const details = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return {
+      rain: params.get("rain") === "1",
       night: params.get("night") === "1" ? 1 : 0,
       customization: {
         ...FACTORY_PAINT,

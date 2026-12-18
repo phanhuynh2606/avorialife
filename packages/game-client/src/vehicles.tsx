@@ -720,6 +720,8 @@ function GlbVehicle({
         )}
         {driverViewRef && def.speedometer && def.cabin && def.driverWheel && (
           <DriverCabin
+            rain={rain}
+            drops={effects}
             key={kind}
             night={night}
             view={driverViewRef}
