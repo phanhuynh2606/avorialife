@@ -1,5 +1,6 @@
 "use client";
 
+import { resetHudPositions } from "../hud-drag";
 import { getDefaultAudioVolumes, setAudioVolume, type AudioBus } from "@avoria/game-client/audio";
 import { type GameBridge, CAMERA_FOV, COLOR_PRESETS, FPS_LIMITS, type QualityPreference } from "@avoria/game-client/bridge";
 import {
@@ -112,6 +113,7 @@ export function GameSettings({
   const canResetGroup = settingsTab === "play" || settingsTab === "controls" || settingsTab === "audio";
   const resetCurrentGroup = () => {
     if (settingsTab === "play") {
+      resetHudPositions();
       setPref({
         quality: DEFAULT_SETTINGS.quality,
         colorPreset: DEFAULT_SETTINGS.colorPreset,

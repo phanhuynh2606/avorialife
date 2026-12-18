@@ -1,6 +1,20 @@
+const hudKeys = {
+  minimap: "avoria.hud.minimap",
+  chat: "avoria.hud.chat",
+  street: "avoria.hud.street",
+};
+
+export function resetHudPositions() {
+  try {
+    for (const key of Object.values(hudKeys)) localStorage.removeItem(key);
+  } catch {
+    // Mounted widgets still reset when storage is unavailable.
+  }
+  window.dispatchEvent(new Event("avoria:hud-reset"));
+}
+
 // Each handle is a direct child of its widget. Keep pointer moves out of React.
-function dragHandle(name: string) {
-  const key = "avoria.hud." + name;
+function dragHandle(key: string) {
   return (handle: HTMLElement | null) => {
     const widget = handle?.parentElement;
     if (!handle || !widget) return;
@@ -91,7 +105,9 @@ function dragHandle(name: string) {
       },
       { signal },
     );
+    window.addEventListener("avoria:hud-reset", reset, { signal });
     function reset() {
+      drag = undefined;
       x = y = 0;
       place();
       save();
@@ -134,6 +150,6 @@ function dragHandle(name: string) {
   };
 }
 
-export const minimapHandle = dragHandle("minimap");
-export const chatHandle = dragHandle("chat");
-export const streetHandle = dragHandle("street");
+export const minimapHandle = dragHandle(hudKeys.minimap);
+export const chatHandle = dragHandle(hudKeys.chat);
+export const streetHandle = dragHandle(hudKeys.street);
