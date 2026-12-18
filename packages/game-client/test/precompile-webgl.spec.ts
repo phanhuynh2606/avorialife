@@ -181,6 +181,13 @@ it.each([
       progress,
       { cityRadius: 100 },
     );
+    if (expected > 1) {
+      expect(passes).toHaveLength(0);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(passes).toHaveLength(2);
+      [...meshes, hidden].forEach((mesh, index) => expect(mesh.material).toBe(materials[index]));
+      await vi.waitFor(() => expect(passes).toHaveLength(expected));
+    }
     expect(passes).toHaveLength(expected);
     expect(passes.flat()).toHaveLength(meshes.length);
     expect(new Set(passes.flat())).toEqual(new Set(meshes));

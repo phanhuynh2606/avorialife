@@ -4,6 +4,7 @@ import * as THREE from "three/webgpu";
 
 const CITY_WEBGPU_PASSES = 8;
 const CITY_WEBGL_PASSES = 4;
+const CITY_PASSES_PER_TASK = 2;
 
 type CompileProgress = (event: Pick<ProgressEvent, "loaded" | "total">) => void;
 type Compiler = {
@@ -248,11 +249,19 @@ export async function precompileSceneMeshes(
     });
     const pending: Promise<boolean>[] = [];
     const progress = Array<number>(passes).fill(0);
-    try {
-      for (let i = 0; i < passes; i++) {
+    for (let i = 0; i < passes; i++) {
+      if (passes > CITY_PASSES_PER_TASK && i % CITY_PASSES_PER_TASK === 0) {
+        // Separate scene traversal and each pair of pipeline submissions from the next paint.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        if (!active()) break;
+      }
+      try {
         // Mask materials instead of hiding parents so selected children and lights survive.
-        for (const [object, material, pass] of masked)
-          object.material = pass === i ? material : omitted;
+        for (const entry of masked) {
+          const [object, , pass] = entry;
+          entry[1] = object.material;
+          if (pass !== i) object.material = omitted;
+        }
         compileCalls++;
         pending.push(
           precompile(gl, scene, camera, scene, (event) => {
@@ -263,10 +272,10 @@ export async function precompileSceneMeshes(
             );
           }),
         );
+      } finally {
+        // compileAsync captures its render list synchronously; never keep a mask across frames.
+        for (const [object, material] of masked) object.material = material;
       }
-    } finally {
-      // compileAsync captures its render list synchronously; never keep a mask across frames.
-      for (const [object, material] of masked) object.material = material;
     }
     await Promise.all(pending);
     if (active()) onProgress(1);
