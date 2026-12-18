@@ -1,7 +1,7 @@
 import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec3, vertexColor } from "three/tsl";
+import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vertexColor } from "three/tsl";
 import type { HanoiMap } from "@avoria/game-config";
 import { createDistrictSurfaceTextures } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS } from "./hanoi-houses";
@@ -15,6 +15,28 @@ import type { Chunk } from "./geometry-cells";
 import { HanoiAmbient } from "./HanoiAmbient";
 
 export { buildHanoiMeshes, cityStreets } from "./build-hanoi-meshes";
+
+// Four 64px-wide tiles. Grout, plaster grain and edge occlusion share one channel.
+function tubePlasterAtlas() {
+  const data = new Uint8Array(256 * 128);
+  for (let y = 0; y < 128; y++) {
+    for (let x = 0; x < 256; x++) {
+      const tile = x >> 6;
+      const u = x % 64;
+      const gap = Math.min(u, 63 - u);
+      const edge = 1 - 0.72 * Math.exp(-gap / 2.4);
+      const grout = tile !== 0 && (y % (8 + tile * 2) === 0 || u % (8 + tile * 3) === 0);
+      const grain = ((Math.imul(x + y * 256, 0x9e3779b1) >>> 25) / 127 - 0.5) * 0.04;
+      data[y * 256 + x] = Math.round(255 * edge * ((grout ? 0.83 : 0.98) + grain));
+    }
+  }
+  const atlas = new THREE.DataTexture(data, 256, 128, THREE.RedFormat);
+  atlas.generateMipmaps = true;
+  atlas.minFilter = THREE.LinearMipmapLinearFilter;
+  atlas.magFilter = THREE.LinearFilter;
+  atlas.needsUpdate = true;
+  return atlas;
+}
 
 /** Tường nhà + cửa sổ vẽ bằng shader trên mọi mặt tường trơn (0 tam giác thêm); ô sáng về đêm theo `glow`. */
 function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
@@ -61,7 +83,20 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   const seed = bay.mul(12.9898).add(row.mul(78.233)).add(floor(L.add(0.5)).mul(3.17)).add(floor(top.add(0.5)).mul(1.7));
   const hash = fract(sin(seed.mod(628.3)).mul(43758.5453));
   const lit = step(hash, 0.42).mul(glass);
-  const wall = texture(maps.map).rgb.mul(vertexColor());
+  const atlas = tubePlasterAtlas();
+  const floors = flatFloors.negate().max(1);
+  const front = step(flatFloors, -1).mul(near);
+  const height = max(f.x, 3.3);
+  const y = positionWorld.y;
+  const plaster = texture(atlas, vec2(flatFront.y, y.div(height).clamp())).r;
+  const groundHeight = height.div(floors).mul(1.12).min(3.3);
+  const level = y.sub(groundHeight).mul(floors.sub(1)).div(height.sub(groundHeight).max(0.1));
+  const below = float(0.18).sub(level);
+  const balcony = step(1, flatFront.z).mul(step(2, floors))
+    .mul(oneMinus(step(1.5, flatFront.z.sub(1).add(floor(below.negate()).max(0)).mod(3))))
+    .mul(step(-0.1, level)).mul(step(level, floors.sub(1.82)));
+  const shade = oneMinus(smoothstep(0, 0.28, fract(below))).mul(balcony).mul(0.64);
+  const wall = texture(maps.map).rgb.mul(vertexColor()).mul(mix(float(1), plaster.mul(oneMinus(shade)), front));
   // Ẩm/rêu nhẹ chân tường (0..0.95 m) + mảng cũ theo vị trí thế giới để dãy phố hết bị trắng phẳng
   const damp = oneMinus(smoothstep(0.15, 0.95, positionWorld.y)).mul(0.18);
   let color = mix(wall, wall.mul(vec3(0.72, 0.76, 0.62)), damp);
@@ -80,7 +115,7 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   const spillPools = smoothstep(-0.3, 0.55, mx_noise_float(positionWorld.mul(0.18))).mul(0.8).add(0.2);
   const shopSpill = color.mul(vec3(1.0, 0.62, 0.22)).mul(spillBand).mul(spillPools).mul(glow).mul(0.42);
   m.emissiveNode = vec3(1, 0.78, 0.45).mul(lit).mul(glow).mul(0.95).add(shopSpill);
-  return { material: m, glow };
+  return { material: m, glow, atlas };
 }
 
 const WINDOW = { bay: 3.2, floor: 3.3, fadeFrom: 70, fadeTo: 110 } as const;
@@ -189,7 +224,7 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
   wallMaterial.glow.value = glow;
   waterMat.night.value = night;
   glintsMat.night.value = night;
-  useDispose(wallMaterial, (w) => w.material.dispose());
+  useDispose(wallMaterial, (w) => { w.material.dispose(); w.atlas.dispose(); });
   useDispose(waterMat, (w) => w.material.dispose());
   useDispose(glintsMat, (w) => w.material.dispose());
   useDispose(roadMaterial, (roadMaterial) => roadMaterial.dispose());

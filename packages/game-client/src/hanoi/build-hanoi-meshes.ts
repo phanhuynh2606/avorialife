@@ -17,7 +17,7 @@ const GROUND_CELL_SIZE = 32;
  * Mỗi tam giác tường đứng nhận (u dọc cạnh, độ dài cạnh, đỉnh nhà) để shader vẽ cửa sổ căn giữa cạnh;
  * mái, đáy và cạnh đã có mặt tiền chi tiết nhận 0 (không vẽ).
  */
-function finishBuilding(shape: THREE.BufferGeometry, poly: Polygon, top: number, faced: ReadonlySet<string>, covered: (e: number) => boolean, underside: boolean, simple?: { floors: number; windows: number; door: number }) {
+function finishBuilding(shape: THREE.BufferGeometry, poly: Polygon, top: number, faced: ReadonlySet<string>, covered: (e: number) => boolean, underside: boolean, tube: { clear: (edge: number) => boolean; windows: number; balcony: boolean; floors: number } | undefined, simple?: { floors: number; windows: number; door: number }) {
   const pos = shape.getAttribute("position"),
     nor = shape.getAttribute("normal");
   const out = new Float32Array(pos.count * 3);
@@ -44,7 +44,24 @@ function finishBuilding(shape: THREE.BufferGeometry, poly: Polygon, top: number,
         kept.length -= 3;
         break;
       }
-      if (faced.has(`${poly.id}:${e}`)) break;
+      if (faced.has(`${poly.id}:${e}`)) {
+        // Negative floor count marks a detailed front. Reuse the unused window parameters.
+        if (tube && L <= 7.92 && top > OPEN_SHOP.groundHeight) {
+          const floors = tube.floors || Math.round(top / 3.15);
+          const tile = Math.floor(houseHash(poly, 93) * 4);
+          const balcony = tube.balcony && tube.clear(e);
+          const color = shape.getAttribute("color");
+          for (let k = t; k < t + 3; k++) {
+            const u = ((pos.getX(k) - a.x) * ux + (pos.getZ(k) - a.y) * uy) / L;
+            out[k * 3] = top;
+            flatFront.set([-floors, (tile + 0.02 + u * 0.96) / 4, balcony ? tube.windows + 1 : 0], k * 3);
+            if (balcony && tube.windows !== 2 && floors > 1 && Math.abs(pos.getY(k) - OPEN_SHOP.groundHeight) < 0.01) {
+              color.setXYZ(k, color.getX(k) * 0.8, color.getY(k) * 0.8, color.getZ(k) * 0.8);
+            }
+          }
+        }
+        break;
+      }
       for (let k = t; k < t + 3; k++) {
         out.set([(pos.getX(k) - a.x) * ux + (pos.getZ(k) - a.y) * uy, L, top], k * 3);
         if (simple && e === poly.front) flatFront.set([simple.floors || Math.max(1, Math.round(top / 3.1)), simple.windows, simple.door], k * 3);
@@ -212,7 +229,9 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
     const flatFront = facades.flatFronts.get(poly.id);
     const wallPolygon = flatFront === undefined ? poly : { ...poly, front: flatFront };
     const simple = flatFront !== undefined || hasSimpleFacade(poly, alleyNames) ? styles.get(poly.id) : undefined;
-    buildings.push(finishBuilding(shape, wallPolygon, wallTop, facades.faced, (e) => covered(poly, e, from, to), from > 0, simple));
+    const style = styles.get(poly.id);
+    const tube = style?.kind === "tube" ? { windows: style.windows, floors: style.floors, balcony: style.balcony, clear: (edge: number) => facadeIsExposed(poly, edge, neighborsAt(poly.outline[edge]!, poly.outline[edge + 1]!, 0.72), 0.72) } : undefined;
+    buildings.push(finishBuilding(shape, wallPolygon, wallTop, facades.faced, (e) => covered(poly, e, from, to), from > 0, tube, simple));
   };
   for (const house of visibleBuildings) {
     const { height, wall: baseWall, roof, kind } = styles.get(house.id)!;
