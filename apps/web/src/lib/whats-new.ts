@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Nhà ống ở phố cổ có thêm vân tường và bóng đổ ở khe nhà, dưới ban công.",
       "Sương ở mức Thấp tan dần khi bạn lái xe đến gần. Trên máy tính, bạn nhìn xa hơn ở mức Trung và Cao.",
       "Sương ngoài phố thưa hơn, giúp bạn nhìn rõ nhà và biển hiệu từ xa.",
       "Lán Xe hiển thị riêng quãng đường còn đi được và quãng đường khi đầy bình hoặc đầy pin sau nâng cấp.",
