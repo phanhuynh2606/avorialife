@@ -36,7 +36,7 @@ export default function PhoneQa() {
  const unavailable = async () => ({ ok: false as const, error: "Dữ liệu kiểm thử." });
  return <PlayPhone
    bridge={bridge} inCity level={12} targetCode={target} onTargetCodeChange={setTarget}
-   onNotice={noop} onClose={noop} badges={{events:2,farm:1}} crabBadge
+   onNotice={noop} onClose={noop} badges={{events:2,farm:1,order:0}} crabBadge
    daily={{
      day: now.slice(0, 10), tutorial: [], side: [], story: null, plotMilestones: [], plotCount: 1,
      daily: { code: "fixture", quests: [

@@ -12,6 +12,7 @@ import { ShipperPanel } from "../ShipperPanel";
 import { PhoneFarmSummary } from "./PhoneFarmSummary";
 import { PhoneWallet } from "./PhoneWallet";
 import { PhoneToday } from "./PhoneToday";
+import { countDailyClaimable } from "../QuestPanel";
 import { NpcRidePanel } from "./NpcRidePanel";
 import { ShipperParcelPanel } from "./ShipperParcelPanel";
 import { Segmented } from "../ui";
@@ -23,7 +24,7 @@ interface PlayPhoneProps extends Omit<
   ComponentProps<typeof PhonePanel>,
   "apps" | "badges" | "crabLocked"
 > {
-  badges: Pick<ReturnType<typeof useBadges>["badges"], "events" | "farm">;
+  badges: Pick<ReturnType<typeof useBadges>["badges"], "events" | "farm" | "order">;
   hudBadges?: ComponentProps<typeof PhonePanel>["badges"];
   onUpgrade?: ComponentProps<typeof PhoneWallet>["onUpgrade"];
   today?: Omit<ComponentProps<typeof PhoneToday>, "daily">;
@@ -66,8 +67,9 @@ export function PlayPhone({
     <PhonePanel
       {...phone}
       badges={{
-        [PHONE_APP.TODAY]: profile && today ? badges.events + badges.farm + (today.ordersLeft ?? 0)
-          + (phone.daily?.daily.quests.filter((q) => !q.claimed).length ?? 0) : 0,
+        [PHONE_APP.TODAY]: profile && today
+          ? badges.events + badges.farm + badges.order + countDailyClaimable(phone.daily)
+          : 0,
         ...(profile && { [PHONE_APP.EVENTS]: badges.events, [PHONE_APP.FARM]: badges.farm }),
         ...hudBadges,
       }}

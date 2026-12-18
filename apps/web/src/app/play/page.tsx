@@ -228,14 +228,24 @@ export default function PlayPage() {
   });
   const returnToFarm = () => leaveCity();
   const homeAction = useRef<(() => void) | null>(null);
+  const requestHomeAction = (run: () => void) => {
+    homeAction.current = run;
+    if (place === "city") {
+      if (pendingCityExit) {
+        homeAction.current = null;
+        return;
+      }
+      leaveCity();
+    }
+    else if (visiting) goHome();
+    else {
+      homeAction.current = null;
+      run();
+    }
+  };
   const openAtHome = (run: () => void) => {
     closePhone();
-    if (place === "city") return leaveCity(() => { homeAction.current = run; });
-    if (visiting) {
-      homeAction.current = run;
-      return goHome();
-    }
-    run();
+    requestHomeAction(run);
   };
   const visitFarm = (visit: VisitFarmData) => {
     if (place === "farm") enterVisit(visit);
@@ -258,10 +268,11 @@ export default function PlayPage() {
   });
   // Khi đổi vườn, đợi lệnh đi cũ được xóa và cảnh nhà nhận điều khiển.
   useEffect(() => {
-    if (place !== "farm" || visiting || !dialogSceneReady || !farm) return;
+    if (place !== "farm" || !dialogSceneReady || !farm) return;
     const run = homeAction.current;
     homeAction.current = null;
-    run?.();
+    if (visiting) goHome();
+    else run?.();
   }, [place, visiting, dialogSceneReady, farm]);
   const {
     story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide,
