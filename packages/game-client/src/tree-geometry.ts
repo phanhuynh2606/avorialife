@@ -516,6 +516,14 @@ export function buildLeafy(o: { seed: number; trunkH: number; trunkR: number; br
   return finish();
 }
 
+/** Đoạn bụi cắt tỉa dài 1,2 m trên dải phân cách: ba cụm thẻ lá có lõi, nối liền khi đặt sát nhau. */
+export function buildHedge() {
+  const { add, rnd, finish } = makeKit(LEAFY_COLORS, 401);
+  const parts = { core: "core" as const, cards: "pointedCards" as const };
+  for (const x of [-0.4, 0, 0.4]) foliage(add, rnd, v(x, 0.32 + rnd() * 0.06, rnd() * 0.06), 0.36, parts, 0.8, 1.4);
+  return finish();
+}
+
 // ─────────────────────────────── KHẾ ───────────────────────────────
 // Bảng .img2threejs/starfruit_reference.png (bảng 2): cao 4,5 m, tán ~5,5 m rộng hơn cao. Thân xoắn nghiêng, tách ở
 // ~1,5 m thành 3 cành chính, mỗi cành tách tiếp 2 nhánh; đầu mỗi nhánh là 1 tầng lá kép lông chim dẹt, xoè, mép rủ;

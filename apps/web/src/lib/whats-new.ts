@@ -1,6 +1,13 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.19",
+    date: "19/12/2026",
+    items: [
+      "Dải phân cách giữa đường phố Hà Nội có hàng bụi cây lá xanh và cây sấu nhỏ trồng cách quãng.",
+    ],
+  },
+  {
     version: "2026.12.18",
     date: "18/12/2026",
     items: [

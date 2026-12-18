@@ -418,6 +418,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       <Suspense fallback={null}>
         {fallingLeaves && <FallingLeaves groups={details.treeGroups} />}
         <NearbyStreetTrees groups={details.treeGroups} onReady={onTreesReady} />
+        <StreetTrees kind="hedge" instances={details.medianShrubs} maxDistance={90} />
       </Suspense>
       <HanoiSkyline night={night} groups={details.treeGroups} />
       <HanoiModels night={night} />

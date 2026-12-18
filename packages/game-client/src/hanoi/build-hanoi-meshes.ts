@@ -6,7 +6,6 @@ import type { CameraFootprint } from "./camera-footprints";
 import { OPEN_SHOP, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed, indexFacadeNeighbors } from "./hanoi-houses";
 import { surfaceUV } from "./hanoi-surfaces";
 import { merge, paintGeometry } from "./geo-utils";
-import { buildMedianShrubs } from "./hanoi-median-shrubs";
 import { frontageGeometry } from "./frontage";
 import { buildLakeShoreDetails } from "./lake";
 import { alleyParapet, buildRoof, roofClutter, rooftop, stripQuad } from "./roofs";
@@ -315,7 +314,6 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
     ...streets.medianHedges.map((ring) =>
       paintGeometry(raisedStrip(ring, MEDIAN_PLANTER_HEIGHT, HANOI_SURFACE.sidewalk), "#9d9681"),
     ),
-    ...buildMedianShrubs(streets.medianHedges, HANOI_SURFACE.sidewalk + MEDIAN_PLANTER_HEIGHT),
   ]);
   const embankment: number[] = [];
   for (const water of map.water) {
