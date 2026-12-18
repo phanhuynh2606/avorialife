@@ -22,11 +22,21 @@ import { buildKitHouseGeometry } from "../src/hanoi/HanoiPropsLayer";
 import { buildCityDetailPlan } from "../src/hanoi/city-detail-plan";
 import { facadeIsExposed, hasSimpleFacade, houseHash, indexFacadeNeighbors, planHouseStyles, proceduralBuildings } from "../src/hanoi/hanoi-houses";
 import { frontageGeometry } from "../src/hanoi/frontage";
+import { createRoadMeshCut } from "../src/hanoi/road-cut";
 import { extendBuildingBase } from "../src/hanoi/geo-utils";
 import { buildI2tGeometry } from "../src/hanoi/i2t-parts";
 import { buildNhaOngGeometry } from "../src/hanoi/nha-ong";
 import { NHA_PHAP_VANG_PARTS } from "../src/hanoi/nha-phap-vang.generated";
 import { buildRoof } from "../src/hanoi/roofs";
+
+it("thu cả ban công sát đường và giữ nguyên mặt tiền quay vào sân", () => {
+  const cut = createRoadMeshCut([[
+    { x: -5, y: 0.6 }, { x: 5, y: 0.6 }, { x: 5, y: 4 }, { x: -5, y: 4 },
+  ]]);
+  const a = { x: -2, y: 0 }, b = { x: 2, y: 0 };
+  expect(cut.facadeScale(a, b, 0, 1)).toBeCloseTo(0.5, 1);
+  expect(cut.facadeScale(a, b, 0, -1)).toBe(1);
+});
 
 it("kéo chân tường xuống đất nhưng giữ nguyên bậc, mặt sàn và mái", () => {
   const { ground, sidewalk, footway, greenery } = HANOI_SURFACE;

@@ -171,7 +171,9 @@ export { planHanoiMapStreets as cityStreets } from "@avoria/game-config";
 export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFootprints?: CameraFootprint[]) {
   const buildings: THREE.BufferGeometry[] = [];
   const visibleBuildings = proceduralBuildings(map.buildings);
-  const facades = frontageGeometry({ ...map, buildings: visibleBuildings }, compactFacades);
+  const streets = planHanoiMapStreets(map);
+  const cutRoad = createRoadMeshCut(streets.roads);
+  const facades = frontageGeometry({ ...map, buildings: visibleBuildings }, compactFacades, cutRoad.facadeScale);
   const { styles, alleyNames } = facades;
   // khối đùn + tô màu: mái/đáy theo màu mái, tường tối dần sát đất (AO giả 28%) để nhà "đứng" xuống mặt đường
   // Tường bị khối OSM khác đè trùng (2 đa giác chung cạnh) không vẽ cửa sổ: 2 mặt trùng z-fight,
@@ -237,8 +239,6 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
     else if (pitched) buildings.push(pitched);
     else if (!minHeight && !simple) buildings.push(...roofClutter(house, height, wall));
   }
-  const streets = planHanoiMapStreets(map);
-  const cutRoad = createRoadMeshCut(streets.roads);
   const flatMesh = (rings: Point[][], height: number) => {
     const vertices: number[] = [];
     for (const ring of rings)

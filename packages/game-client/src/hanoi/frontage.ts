@@ -26,7 +26,8 @@ export function signGeometry(signIndex: number, width: number, x: number, y: num
   return g;
 }
 
-export function frontageGeometry(map: HanoiMap, compact = false) {
+export function frontageGeometry(map: HanoiMap, compact = false,
+  facadeScale?: (a: Point, b: Point, nx: number, ny: number) => number) {
   const parts: THREE.BufferGeometry[] = [];
   const glass: THREE.BufferGeometry[] = [];
   // ô kính/đèn sáng về đêm (vật liệu phát sáng riêng, cường độ theo độ tối)
@@ -158,6 +159,7 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
     const side = signedArea(house.outline) > 0 ? 1 : -1;
     const open = house.front === edge && isOpenShop(house);
     const angle = -Math.atan2(dz, dx);
+    const scale = facadeScale?.(a, b, dz * side, -dx * side) ?? 1;
     const add = (
       offset: number,
       y: number,
@@ -186,7 +188,8 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
         indicesByFace.set(key, index);
       }
       geometry.setIndex(index);
-      geometry.scale(w, h, d).rotateY(angle)
+      inset *= scale;
+      geometry.scale(w, h, d * scale).rotateY(angle)
         .translate(
           (a.x + b.x) / 2 + dx * offset + dz * side * inset,
           y,
@@ -215,9 +218,9 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
         const signWidth = Math.min(3, width * 0.72);
         signs.push(signGeometry(
           Math.floor(houseHash(house, 54 + edge) * HANOI_SHOP_SIGNS.length),
-          signWidth, (a.x + b.x) / 2 + dz * side * 0.21,
+          signWidth, (a.x + b.x) / 2 + dz * side * 0.21 * scale,
           Math.min(4.1, height * 0.58) - 0.37,
-          (a.y + b.y) / 2 - dx * side * 0.21, Math.atan2(dz * side, -dx * side),
+          (a.y + b.y) / 2 - dx * side * 0.21 * scale, Math.atan2(dz * side, -dx * side),
         ));
       }
       continue;
@@ -393,7 +396,7 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
       // biển hiệu trên cửa: nhà buôn mỗi 2 nhịp 1 biển; dãy phố cổ đã có biển tên tiệm ở HanoiSigns
 
       if (commercial && bay % 2 === 0 && !isOldQuarterSample(house)) {
-        const inset = 0.22;
+        const inset = 0.22 * scale;
         const signW = Math.min(2.6, Math.max(1.4, bayWidth * 0.8));
         signs.push(
           signGeometry(
