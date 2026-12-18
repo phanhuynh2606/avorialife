@@ -55,11 +55,21 @@ export interface GameplayConfigSnapshot {
   config: GameplayConfig;
 }
 
-const number = new Intl.NumberFormat("vi-VN");
-const percent = new Intl.NumberFormat("vi-VN", {
-  style: "percent",
-  maximumFractionDigits: 4,
-});
+let decimalFormat: Intl.NumberFormat | undefined;
+let percentFormat: Intl.NumberFormat | undefined;
+const number = {
+  get format() {
+    return (decimalFormat ??= new Intl.NumberFormat("vi-VN")).format;
+  },
+};
+const percent = {
+  get format() {
+    return (percentFormat ??= new Intl.NumberFormat("vi-VN", {
+      style: "percent",
+      maximumFractionDigits: 4,
+    })).format;
+  },
+};
 
 function duration(seconds: number) {
   const hours = Math.floor(seconds / 3600);

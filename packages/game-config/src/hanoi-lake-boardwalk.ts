@@ -161,20 +161,25 @@ export const LAKE_BOARDWALK_RAILS: Polygon[] = [...LAKE_BOARDWALK_PANELS, ...LAK
 });
 
 const key = (x: number, y: number) => `${x}:${y}`;
-const panelsByCell = new Map<string, Array<(typeof LAKE_BOARDWALK_PANELS)[number]>>();
-for (const panel of LAKE_BOARDWALK_PANELS) {
-  const { edge } = panel;
-  const xs = edge.map((p) => Math.floor(p.x / CELL_SIZE));
-  const ys = edge.map((p) => Math.floor(p.y / CELL_SIZE));
-  for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
-    for (let y = Math.min(...ys); y <= Math.max(...ys); y++) {
-      const cell = key(x, y);
-      const panels = panelsByCell.get(cell) ?? [];
-      panels.push(panel);
-      panelsByCell.set(cell, panels);
+function indexPanels() {
+  const panelsByCell = new Map<string, Array<(typeof LAKE_BOARDWALK_PANELS)[number]>>();
+  for (const panel of LAKE_BOARDWALK_PANELS) {
+    const { edge } = panel;
+    const xs = edge.map((p) => Math.floor(p.x / CELL_SIZE));
+    const ys = edge.map((p) => Math.floor(p.y / CELL_SIZE));
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
+      for (let y = Math.min(...ys); y <= Math.max(...ys); y++) {
+        const cell = key(x, y);
+        const panels = panelsByCell.get(cell) ?? [];
+        panels.push(panel);
+        panelsByCell.set(cell, panels);
+      }
     }
   }
+  return panelsByCell;
 }
+
+let panelIndex: ReturnType<typeof indexPanels> | undefined;
 
 export function lakeBoardwalkHeight(point: Point): number | undefined {
   const dx = point.x - westShore.x, dy = point.y - westShore.y;
@@ -182,7 +187,7 @@ export function lakeBoardwalkHeight(point: Point): number | undefined {
   if (depth >= ENTRY_START && depth <= ENTRY_END &&
       Math.abs(dx * Math.cos(westYaw) - dy * Math.sin(westYaw)) <= ENTRY_HALF_WIDTH)
     return entryHeight(depth);
-  const cell = panelsByCell.get(key(Math.floor(point.x / CELL_SIZE), Math.floor(point.y / CELL_SIZE)));
+  const cell = (panelIndex ??= indexPanels()).get(key(Math.floor(point.x / CELL_SIZE), Math.floor(point.y / CELL_SIZE)));
   if (!cell) return undefined;
   for (const { edge, stone } of cell) {
     if (stone) continue;

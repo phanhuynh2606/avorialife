@@ -143,7 +143,7 @@ const npcRide = z.object({
   rideCancelCooldownSeconds: positiveInt.max(3600).default(30),
 }).strict().default({});
 
-export const ShipperSchema = z
+const shipperFields = z
   .object({
     npcRide,
     unlockLevel: positiveInt.max(50),
@@ -285,12 +285,16 @@ export const ShipperSchema = z
     /** @deprecated 6 tuyến cố định cũ; giữ để đọc được config đã publish, không còn dùng. */
     routes: z.array(route).optional(),
   })
-  .strict()
-  .refine((cfg) => cfg.peakOfferWaitSeconds <= cfg.offerWaitSeconds, {
-    path: ["peakOfferWaitSeconds"],
-    message: "Giờ cao điểm phải có thời gian chờ ngắn hơn hoặc bằng giờ thường",
-  });
+  .strict();
 
+const validWait = (cfg: { peakOfferWaitSeconds: number; offerWaitSeconds: number }) =>
+  cfg.peakOfferWaitSeconds <= cfg.offerWaitSeconds;
+const waitError = {
+  path: ["peakOfferWaitSeconds"],
+  message: "Giờ cao điểm phải có thời gian chờ ngắn hơn hoặc bằng giờ thường",
+};
+
+export const ShipperSchema = shipperFields.refine(validWait, waitError);
 export type ShipperConfig = z.infer<typeof ShipperSchema>;
 export type ShipperVehicleTier =
   (typeof SHIPPER_VEHICLE_TIER)[keyof typeof SHIPPER_VEHICLE_TIER];
@@ -306,7 +310,7 @@ export function shipperVehicleAllowed(
   );
 }
 
-export const SHIPPER_CONFIG = ShipperSchema.parse({
+const defaults = shipperFields.omit({ drivingExam: true }).refine(validWait, waitError).parse({
   unlockLevel: 5,
   advancedUnlockLevel: ADVANCED_UNLOCK_LEVEL,
   bikeOrders: BIKE_ORDERS,
@@ -329,6 +333,18 @@ export const SHIPPER_CONFIG = ShipperSchema.parse({
   routeMeters: { min: 300, max: 1500 },
   maintenanceNoPenalty: true,
 });
+
+// Defer course collision checks only for the built-in exam.
+let exam: ShipperConfig["drivingExam"] | undefined;
+export const SHIPPER_CONFIG: ShipperConfig = {
+  ...defaults,
+  get drivingExam() {
+    return (exam ??= DrivingExamConfigSchema.parse(undefined));
+  },
+  set drivingExam(value) {
+    exam = value;
+  },
+};
 
 export const shipperUnlockLevel = (cfg: ShipperConfig, rank: ShipperClass) =>
   rank === SHIPPER_CLASS.BIKE ? cfg.unlockLevel : Math.max(cfg.unlockLevel, cfg.advancedUnlockLevel);

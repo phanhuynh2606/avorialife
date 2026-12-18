@@ -39,6 +39,13 @@ import {
   type VehicleCode,
 } from "../src";
 
+it("caches the same exam as a full default shipper parse", () => {
+  const shipper = DEFAULT_GAMEPLAY_CONFIG.shipper;
+  const { drivingExam, ...defaults } = shipper;
+  expect(shipper.drivingExam).toBe(drivingExam);
+  expect(drivingExam).toEqual(ShipperSchema.parse(defaults).drivingExam);
+});
+
 describe("config trung tâm sát hạch", () => {
   it("giữ vùng tương tác của quảng trường ngoài phần đường xe chạy", () => {
     const plaza = POIS.find((poi) => poi.code === "quang_truong")!;

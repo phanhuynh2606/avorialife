@@ -69,4 +69,6 @@ export function createHanoiRoadNames(roads: HanoiMap["roads"]) {
   };
 }
 
-export const hanoiRoadNameAt = createHanoiRoadNames(HANOI_MAP.roads);
+let roadNames: ReturnType<typeof createHanoiRoadNames> | undefined;
+export const hanoiRoadNameAt = (p: HanoiPoint) =>
+  (roadNames ??= createHanoiRoadNames(HANOI_MAP.roads))(p);
