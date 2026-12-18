@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Sau hướng dẫn, bạn sẽ thấy tin mới một lần cho mỗi bản cập nhật.",
       "Góp ý đã được đội phát triển trả lời có huy hiệu riêng để bạn dễ nhận ra.",
       "Khi viết góp ý, bạn có thể bình chọn ngay cho ý tưởng tương tự.",
       "Mỗi kiểu mâm trong gara có tên ngay dưới hình để bạn dễ chọn.",
