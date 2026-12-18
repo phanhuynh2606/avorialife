@@ -117,6 +117,7 @@ it("xem thử kiểu mâm ô tô miễn phí trước khi áp dụng", async () 
   )!;
   expect(apply.disabled).toBe(true);
   await act(async () => {
+    expect(style.textContent).toBe("Offroad");
     style.click();
   });
   expect(dialog.querySelector("canvas")?.dataset.rim).toBe("4");

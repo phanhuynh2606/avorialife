@@ -136,29 +136,32 @@ export function VehiclePreview({
                 {colors ? (
                   <i style={{ backgroundColor: colors[index] }} />
                 ) : key === "rimStyle" ? (
-                  <svg
-                    width="38"
-                    height="38"
-                    viewBox="-24 -24 48 48"
-                    aria-hidden="true"
-                  >
-                    <circle r="23" fill="#282d33" />
-                    <circle
-                      r="16"
-                      stroke="#ddd6c7"
-                      strokeWidth="3"
-                      fill="#393d41"
-                    />
-                    {Array.from({ length: spokes[index] ?? 5 }, (_, i) => (
-                      <path
-                        key={i}
-                        transform={`rotate(${(360 * i) / (spokes[index] ?? 5)})`}
-                        d="M-2 0L-3 -16H2L2 0Z"
-                        fill="#eee3cc"
+                  <>
+                    <svg
+                      width="38"
+                      height="38"
+                      viewBox="-24 -24 48 48"
+                      aria-hidden="true"
+                    >
+                      <circle r="23" fill="#282d33" />
+                      <circle
+                        r="16"
+                        stroke="#ddd6c7"
+                        strokeWidth="3"
+                        fill="#393d41"
                       />
-                    ))}
-                    <circle r="5" fill="#938573" stroke="white" />
-                  </svg>
+                      {Array.from({ length: spokes[index] ?? 5 }, (_, i) => (
+                        <path
+                          key={i}
+                          transform={`rotate(${(360 * i) / (spokes[index] ?? 5)})`}
+                          d="M-2 0L-3 -16H2L2 0Z"
+                          fill="#eee3cc"
+                        />
+                      ))}
+                      <circle r="5" fill="#938573" stroke="white" />
+                    </svg>
+                    {title}
+                  </>
                 ) : (
                   title
                 )}
