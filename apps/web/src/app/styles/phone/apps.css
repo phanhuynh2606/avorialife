@@ -17,6 +17,17 @@
   border-radius: 9px;
   background: #e3e3e9;
 }
+.ph-screen[data-app="mail"] .gpn-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  button {
+    flex: 1 0 max-content;
+    justify-content: center;
+    gap: 3px;
+    white-space: nowrap;
+  }
+}
+
 .ph-inline-body .gpn-tabs button {
   min-width: 0;
   min-height: 30px;

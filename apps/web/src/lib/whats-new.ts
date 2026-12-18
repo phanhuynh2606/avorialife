@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Tên các mục trong Hộp thư nằm gọn trên một dòng kể cả khi có số thư bên cạnh.",
       "Hộp thư và Thu mua vừa khung điện thoại hơn. Các mục Bạn bè, chữ trong Bếp và nhãn hạng xe cũng dễ đọc hơn.",
       "Hình nền bạn chọn giờ hiện sau lớp kính mờ khi mở các ứng dụng trên điện thoại.",
       "Hai thẻ trên điện thoại có nền kính mờ, hiển thị thời gian còn lại của thời tiết và vòng tiến độ nhiệm vụ.",
