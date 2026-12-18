@@ -312,7 +312,7 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
   ));
   const medianHedges = merge([
     ...streets.medianHedges.map((ring) =>
-      paintGeometry(raisedStrip(ring, MEDIAN_PLANTER_HEIGHT, HANOI_SURFACE.sidewalk), "#9d9681"),
+      paintGeometry(raisedStrip(ring, MEDIAN_PLANTER_HEIGHT, HANOI_SURFACE.sidewalk), "#5f7a3c"),
     ),
   ]);
   const embankment: number[] = [];

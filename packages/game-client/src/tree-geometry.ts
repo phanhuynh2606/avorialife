@@ -516,11 +516,11 @@ export function buildLeafy(o: { seed: number; trunkH: number; trunkR: number; br
   return finish();
 }
 
-/** Đoạn bụi cắt tỉa dài 1,2 m trên dải phân cách: ba cụm thẻ lá có lõi, nối liền khi đặt sát nhau. */
+/** Bụi tròn đứng riêng trên dải phân cách, rộng khoảng 0,9 m: hai cụm thẻ lá có lõi chồng lệch nhau. */
 export function buildHedge() {
   const { add, rnd, finish } = makeKit(LEAFY_COLORS, 401);
   const parts = { core: "core" as const, cards: "pointedCards" as const };
-  for (const x of [-0.4, 0, 0.4]) foliage(add, rnd, v(x, 0.32 + rnd() * 0.06, rnd() * 0.06), 0.36, parts, 0.8, 1.4);
+  for (const x of [-0.15, 0.15]) foliage(add, rnd, v(x, 0.4 + rnd() * 0.08, rnd() * 0.1), 0.42, parts, 1, 1.8);
   return finish();
 }
 

@@ -319,25 +319,19 @@ const planMedianTrees = () =>
     });
   });
 
-// Bụi cắt tỉa liền hàng dọc bồn giữa đường, mỗi đoạn 1,2 m xoay theo trục bồn.
-const HEDGE_STEP = 1.05;
+// Bụi tròn trồng tách lẻ một hàng giữa bồn, cách quãng để nhẹ cảnh và thấy rõ từng bụi.
+const SHRUB_STEP = 2.2;
 const planMedianShrubs = () =>
   planHanoiMapStreets(HANOI_MAP).medianHedges.flatMap((ring, r) => {
     const axis = medianHedgeAxis(ring);
-    const count = Math.ceil(axis.length / HEDGE_STEP);
-    const a = axis.at(0, 0), b = axis.at(1, 0);
-    // Trục x cục bộ của đoạn bụi quay theo Y thành (cos, -sin) trên mặt x/z.
-    const yaw = Math.atan2(-(b.y - a.y), b.x - a.x);
-    // Bồn rộng trồng hai hàng so le để phủ kín mặt đất, bồn hẹp một hàng giữa.
-    const rows = Math.abs(axis.width) > 1.3 ? [0.3, 0.7] : [0.5];
-    return rows.flatMap((row, k) =>
-      Array.from({ length: count }, (_, i) => axis.at((i + 0.5 + k * 0.5) * (axis.length / count), axis.width * row))
-        // Đầu bồn vát nhọn: bỏ đoạn mà tâm sát mép để lá không chìa ra làn xe.
-        .filter((p) => axis.clearance(p) > 0.2)
-        .map((p, i): StreetTreeInstance => {
-          const fit = Math.min(1.15, (2 * axis.clearance(p)) / 0.75);
-          return { position: [p.x, MEDIAN_SOIL, p.y], scale: fit * (0.92 + ((r + i * 3 + k) % 4) * 0.05), rotationY: yaw };
-        }));
+    const count = Math.floor(axis.length / SHRUB_STEP);
+    return Array.from({ length: count }, (_, i) => axis.at((i + 0.5) * (axis.length / count), axis.width / 2))
+      // Đầu bồn vát nhọn: bỏ bụi mà tâm sát mép để lá không chìa ra làn xe.
+      .filter((p) => axis.clearance(p) > 0.25)
+      .map((p, i): StreetTreeInstance => {
+        const fit = Math.min(1.1, (2 * axis.clearance(p)) / 0.9);
+        return { position: [p.x, MEDIAN_SOIL, p.y], scale: fit * (0.85 + ((r + i * 3) % 4) * 0.06), rotationY: (r * 5 + i) * 2.3 };
+      });
   });
 
 const planTreeGroups = () => [

@@ -23,12 +23,11 @@ describe("dải phân cách có cây thật", () => {
         if (a !== b) expect(Math.hypot(a.position[0] - b.position[0], a.position[2] - b.position[2])).toBeGreaterThan(10);
   });
 
-  it("bụi cây là các đoạn thẻ lá nối liền dọc bồn, không để hở giữa hai đoạn", () => {
+  it("bụi cây trồng tách lẻ trong bồn, cách nhau ít nhất 1,5 m", () => {
     const shrubs = buildCityDetailPlan().medianShrubs;
     expect(shrubs.length).toBeGreaterThan(50);
     for (const { position: [x, , z] } of shrubs) expect(hedges.some((r) => inside({ x, y: z }, r))).toBe(true);
-    // Đoạn bụi dài 1,2 m, mép lá chìa thêm khoảng 0,3 m: tâm liền kề cách nhau không quá 1,5 m thì hàng bụi liền.
     const gaps = shrubs.slice(1).map((s, i) => Math.hypot(s.position[0] - shrubs[i]!.position[0], s.position[2] - shrubs[i]!.position[2]));
-    expect(gaps.filter((g) => g < 2).every((g) => g <= 1.5)).toBe(true);
+    expect(Math.min(...gaps)).toBeGreaterThan(1.5);
   });
 });

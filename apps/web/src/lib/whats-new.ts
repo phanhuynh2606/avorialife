@@ -4,7 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
-      "Dải phân cách giữa đường phố Hà Nội có hàng bụi cây lá xanh và cây sấu nhỏ trồng cách quãng.",
+      "Dải phân cách giữa đường phố Hà Nội có thảm cỏ, các bụi cây trồng tách lẻ và cây sấu nhỏ trồng cách quãng.",
     ],
   },
   {
