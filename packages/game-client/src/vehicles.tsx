@@ -312,7 +312,7 @@ export function vehicleRiderSeat(code: VehicleCode) {
   if (open) return { x: open[0], y: open[1], z: open[2], visible: true };
   const kind = vehicleKindOf(code);
   const r = GRIPS[code]?.seat ?? VEHICLE_RIDER[kind];
-  return { x: 0, y: r.y, z: r.z, visible: kind !== "car" };
+  return { x: 0, y: r.y, z: r.z, visible: kind !== "car", eyeHeight: GRIPS[code]?.eyeHeight };
 }
 
 export const vehicleDriverWheel = (code: VehicleCode) => MODELS[code]?.driverWheel;
@@ -415,6 +415,7 @@ const GRIPS: Record<
     pivot?: [number, number, number];
     rest?: [number, number, number];
     seat?: { y: number; z: number };
+    eyeHeight?: number;
   }
 > = {
   bicycle: { grip: [0.185, 0.831, 0.115], pivot: [0, 0.752, 0.249] },
@@ -438,6 +439,8 @@ const GRIPS: Record<
     grip: [0.39, 1.088, 0.204],
     rest: [0.24, 0.305, 0],
     seat: { y: 0.05, z: -0.18 },
+    // Clear the tall instrument cluster while keeping both wide grips in frame.
+    eyeHeight: 1.6,
   },
   car: { grip: [0.13, 0.9, 0.36] },
 };

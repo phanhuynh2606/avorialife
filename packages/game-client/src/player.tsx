@@ -911,7 +911,7 @@ export function PlayerController({
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
     tires?.(dt, rideV.current, braking, steer.current);
-    if (avatarGroup.current) avatarGroup.current.visible = seatPose?.visible ?? true;
+    if (avatarGroup.current) avatarGroup.current.visible = showAvatar;
     if (!controls || freeCamRef.current || photo || !ridingRef.current || transition || drivingGround)
       playerVehicle.shotStart = -Infinity;
     if (!controls || freeCamRef.current) return;
@@ -928,7 +928,7 @@ export function PlayerController({
       framePhoto(camera, cameraTarget, yaw.current, photo, ridingRef.current && activeVehicle === "car");
     } else updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, outdoor, riding: ridingRef.current, activeVehicle,
       shake,
-      carCode, carZoom: carZoom.current, windshield: windshield.current, look: gamepad?.rear ? { side: 0, rear: true } : driverLook.current,
+      carCode, riderSeat, carZoom: carZoom.current, windshield: windshield.current, look: gamepad?.rear ? { side: 0, rear: true } : driverLook.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, fovDeg, walkView, reset, dt });
     let cutaway = false;
@@ -1004,6 +1004,8 @@ export function PlayerController({
         : "walk"
       : (oneShot?.clip ?? "idle"));
   const seatPose = riding && !rideTransition ? riderSeat : null;
+  // LocalDriver supplies both arms, including in open cars whose seated avatar is normally visible.
+  const showAvatar = !driverActive && (seatPose?.visible ?? true);
   const vaultSupport = act === FOOT_CLIP.VAULT ? foot.action?.vault?.support : undefined;
   const raincoat = rain && !indoor && !rideTransition && !seat ? (riding ? activeVehicle : "walk") : undefined;
   return (
@@ -1032,7 +1034,7 @@ export function PlayerController({
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
         <group
           ref={avatarGroup}
-          visible={seatPose ? seatPose.visible : true}
+          visible={showAvatar}
         >
           <Suspense fallback={null}>
             <PresetAvatar

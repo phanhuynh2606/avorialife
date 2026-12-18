@@ -4,7 +4,7 @@ import { CAR_BOUNDS, CAR_CAMERA, PLAYER_HEIGHT, type VehicleCode, type VehicleKi
 import type { RefObject } from "react";
 import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
-import { VEHICLE_RIDER } from "./vehicles";
+import { VEHICLE_RIDER, type vehicleRiderSeat } from "./vehicles";
 
 // Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~13° (gần ngang tầm mắt, thấy đường phía trước);
 // mái nhà/cổng (userData.camBlock) chắn giữa thì camera tự kéo lại gần thay vì chui vào trong mái.
@@ -35,12 +35,13 @@ const RIDE_VIEWS = [
   {
     first: true,
     fov: 66,
+    bikeFov: 89,
     dist: 2.3,
     polar: Math.PI / 2 - 0.34,
-    height: 1.29,
+    height: 1.47,
     carHeight: 1.32,
     ahead: 0,
-    eyeZ: 0.11,
+    eyeZ: -0.13,
   },
 ] as const;
 /** Màn hình dọc (điện thoại cầm đứng): góc ngang hẹp nên mở FOV dọc và lùi camera xe để vẫn thấy hai bên đường. */
@@ -107,6 +108,7 @@ interface PlayerCameraFrame {
   riding: boolean;
   activeVehicle: VehicleKind;
   carCode?: VehicleCode;
+  riderSeat?: ReturnType<typeof vehicleRiderSeat>;
   carZoom?: number;
   windshield: THREE.Object3D | null;
   look?: { side: number; rear: boolean };
@@ -139,6 +141,7 @@ export function updatePlayerCamera({
   riding,
   activeVehicle,
   carCode,
+  riderSeat,
   carZoom = 1,
   windshield,
   look,
@@ -192,10 +195,11 @@ export function updatePlayerCamera({
   const firstPolar = activeVehicle === "car" ? Math.PI / 2 - 0.225 : v1.polar;
   const fpDrop1 = v1.dist * Math.cos(firstPolar);
   const riderOffset = VEHICLE_RIDER[activeVehicle];
+  const seat = activeVehicle !== "car" && riderSeat ? riderSeat : riderOffset;
   const ahead3 = v3.ahead + sp * 0.5;
   const ahead1 = v1.dist * Math.sin(firstPolar);
   const ahead = ride
-    ? v1.eyeZ * u + riderOffset.z + ahead3 * (1 - u) + ahead1 * u
+    ? (v1.eyeZ + seat.z + ahead1) * u + (riderOffset.z + ahead3) * (1 - u)
     : 0;
   const bounds = activeVehicle === "car" ? CAR_BOUNDS[carCode ?? "car"] : undefined;
   // Dịch dọc trục nhìn để tăng tốc không đẩy đuôi xe ra khỏi khung.
@@ -205,9 +209,11 @@ export function updatePlayerCamera({
       extra * Math.cos(CAR_CAMERA.polar) -
       Math.max(0, 1 - carZoom) * CAR_CAMERA.clearance
     : v3.height;
-  const h1 = activeVehicle === "car" ? (windshield?.position.y ?? v1.carHeight) - riderOffset.y : v1.height;
+  const h1 = activeVehicle === "car"
+    ? windshield?.position.y ?? v1.carHeight
+    : seat.y + (riderSeat?.eyeHeight ?? v1.height);
   const targetY = ride
-    ? h3 * (1 - u) + (h1 - fpDrop1) * u + riderOffset.y
+    ? (h3 + riderOffset.y) * (1 - u) + (h1 - fpDrop1) * u
     : CAM.height;
   const persp = camera as THREE.PerspectiveCamera;
   const portrait = persp.aspect < 1;
@@ -215,7 +221,8 @@ export function updatePlayerCamera({
   const walkFov = fovDeg === undefined ? 40 : THREE.MathUtils.radToDeg(
     2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2) / (16 / 9)),
   );
-  const wantFov = (ride ? v3.fov + ((windshield ? 76 : v1.fov) - v3.fov) * u : walkFov) + (portrait ? PORTRAIT.fovAdd : 0);
+  const driverFov = activeVehicle !== "car" ? v1.bikeFov : windshield ? 76 : v1.fov;
+  const wantFov = (ride ? v3.fov + (driverFov - v3.fov) * u : walkFov) + (portrait ? PORTRAIT.fovAdd : 0);
   const wantNear = ride && u > 0.12 ? 0.05 : 0.35;
   if (
     Math.abs(persp.fov - wantFov) > 0.05 ||
@@ -238,8 +245,8 @@ export function updatePlayerCamera({
     windshield.rotation.y = THREE.MathUtils.damp(windshield.rotation.y, targetFirst ? (look?.side ?? 0) * 1.1 : 0, stable ? 5 : 9, dt);
     if (rear) {
       // Position behind the boot so opaque seat backs cannot block reversing.
-      windshield.parent!.localToWorld(glassEye.set(0, h1 + riderOffset.y, -2.6));
-      windshield.parent!.localToWorld(glassTarget.set(0, h1 + riderOffset.y - fpDrop1, -2.6 - ahead1));
+      windshield.parent!.localToWorld(glassEye.set(0, h1, -2.6));
+      windshield.parent!.localToWorld(glassTarget.set(0, h1 - fpDrop1, -2.6 - ahead1));
     } else {
       windshield.getWorldPosition(glassEye);
       windshield.localToWorld(glassTarget.set(0, -fpDrop1, ahead1));
