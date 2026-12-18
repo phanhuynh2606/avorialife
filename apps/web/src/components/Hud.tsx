@@ -22,6 +22,8 @@ import { MobileWalkControls } from "./play/MobileWalkControls";
 import { MobileContextAction } from "./play/MobileContextAction";
 import { LATEST_NEWS } from "../lib/whats-new";
 import { useCompactHud } from "../hooks/use-compact-hud";
+import { drivingPreferences } from "@avoria/game-client/drive-input";
+import { SupportPanel } from "./support/SupportPanel";
 import { GameSettings } from "./settings/GameSettings";
 import mapHud from "./city-map-hud.module.css";
 
@@ -199,6 +201,19 @@ export function Hud({
   chat?: HudChatProps;
 }) {
   const [settings, setSettings] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  useEffect(() => {
+    function report(event: KeyboardEvent) {
+      if (event.code !== "KeyL" || event.repeat || event.isComposing || event.defaultPrevented ||
+          event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+          document.querySelector('[aria-modal="true"]') ||
+          (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) ||
+          Object.values(drivingPreferences().keys).includes(event.code)) return;
+      setReporting(true);
+    }
+    window.addEventListener("keydown", report);
+    return () => window.removeEventListener("keydown", report);
+  }, []);
   const [prefs, setPrefs] = useState<PlayerSettings>(loadSettings);
   const radioChannel = useSetting("radioChannel");
   const setPref = useCallback((patch: Partial<PlayerSettings>) =>
@@ -611,7 +626,9 @@ export function Hud({
         showChatDot,
       )}
 
+      {reporting && <SupportPanel bridge={bridge} reportBug onClose={() => setReporting(false)} />}
       <GameSettings
+        bridge={bridge}
         open={settings}
         onClose={() => setSettings(false)}
         onLogout={onLogout}

@@ -3,13 +3,18 @@
 import {
   FEEDBACK_MAX_IMAGE_BYTES,
   FEEDBACK_MAX_IMAGES,
+  type SupportDiagnostics,
 } from "@avoria/contracts";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import type { CapturedFrame, GameBridge } from "@avoria/game-client/bridge";
+import { ScenePreview } from "./support/ScenePreview";
 import { GameSelect } from "./GameSelect";
 
 const MAX_IMAGE_EDGE = 1280;
 
 interface TicketFormProps<T extends string> {
+  bridge?: GameBridge;
+  initialCategory?: T;
   categories: readonly T[];
   categoryLabels: Record<T, string>;
   categoryLabel: string;
@@ -30,10 +35,13 @@ interface TicketFormProps<T extends string> {
     title: FormDataEntryValue | null;
     body: FormDataEntryValue | null;
     images: string[];
+    diagnostics?: SupportDiagnostics;
   }) => Promise<void>;
 }
 
 export function TicketForm<T extends string>({
+  bridge,
+  initialCategory,
   categories,
   categoryLabels,
   categoryLabel,
@@ -45,17 +53,57 @@ export function TicketForm<T extends string>({
   onSubmit,
 }: TicketFormProps<T>) {
   const submittingRef = useRef(false);
-  const [category, setCategory] = useState<T | "">(categories[0] ?? "");
+  const [category, setCategory] = useState<T | "">(
+    initialCategory ?? categories[0] ?? "",
+  );
+  const [scene, setScene] = useState<{
+    image: HTMLCanvasElement;
+    diagnostics: SupportDiagnostics;
+  }>();
+  const preview = useRef<HTMLCanvasElement>(null);
   const [images, setImages] = useState<string[]>([]);
   const [processing, setProcessing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  const count = images.length + Number(!!scene);
+  async function capture() {
+    if (!bridge || processing || count >= FEEDBACK_MAX_IMAGES) return;
+    setProcessing(true);
+    setError("");
+    try {
+      const frame = await new Promise<CapturedFrame | null>((resolve) => {
+        const timer = window.setTimeout(() => resolve(null), 5000);
+        bridge.send({
+          type: "captureFrame",
+          done: (result) => {
+            window.clearTimeout(timer);
+            resolve(result);
+          },
+        });
+      });
+      if (!frame)
+        throw new Error("Chưa chụp được cảnh. Hãy chờ tải xong rồi thử lại.");
+      const image = await resizeImage(new File([frame.blob], "cảnh game"));
+      setScene({
+        image,
+        diagnostics: {
+          ...frame.diagnostics,
+          build: process.env.NEXT_PUBLIC_GAME_BUILD ?? "local",
+        },
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không chụp được cảnh.");
+    } finally {
+      setProcessing(false);
+    }
+  }
+
   async function selectImages(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = "";
     if (!files.length) return;
-    if (files.length + images.length > FEEDBACK_MAX_IMAGES) {
+    if (files.length + count > FEEDBACK_MAX_IMAGES) {
       setError(`Chỉ có thể đính kèm tối đa ${FEEDBACK_MAX_IMAGES} ảnh.`);
       return;
     }
@@ -64,7 +112,8 @@ export function TicketForm<T extends string>({
     try {
       const resized: string[] = [];
       // Giải mã từng ảnh để giới hạn bộ nhớ với ảnh chụp độ phân giải cao.
-      for (const file of files) resized.push(await resizeImage(file));
+      for (const file of files)
+        resized.push(encodeImage(await resizeImage(file), file.name));
       setImages((previous) => [...previous, ...resized]);
     } catch (err) {
       setError(
@@ -88,11 +137,16 @@ export function TicketForm<T extends string>({
         category: data.get("category"),
         title: data.get("title"),
         body: data.get("body"),
-        images,
+        images:
+          scene && preview.current
+            ? [encodeImage(preview.current, "cảnh game"), ...images]
+            : images,
+        ...(scene && { diagnostics: scene.diagnostics }),
       });
       form.reset();
       setCategory(categories[0] ?? "");
       setImages([]);
+      setScene(undefined);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Chưa gửi được. Hãy thử lại.",
@@ -112,9 +166,15 @@ export function TicketForm<T extends string>({
           label={categoryLabel}
           name="category"
           value={category}
-          onValueChange={setCategory}
-          disabled={submitting}
-          options={categories.map((code) => ({ value: code, label: categoryLabels[code] }))}
+          onValueChange={(value) => {
+            setCategory(value);
+            if (value !== category) setScene(undefined);
+          }}
+          disabled={processing || submitting}
+          options={categories.map((code) => ({
+            value: code,
+            label: categoryLabels[code],
+          }))}
         />
       </label>
       <label>
@@ -138,15 +198,33 @@ export function TicketForm<T extends string>({
           disabled={submitting}
         />
       </label>
+      {bridge &&
+        category === "bug" &&
+        (scene ? (
+          <ScenePreview
+            image={scene.image}
+            diagnostics={scene.diagnostics}
+            canvas={preview}
+            disabled={submitting}
+            onRemove={() => setScene(undefined)}
+          />
+        ) : (
+          <button
+            type="button"
+            className="gpn-btn alt"
+            onClick={capture}
+            disabled={processing || submitting || count >= FEEDBACK_MAX_IMAGES}
+          >
+            Chụp cảnh và xem thông tin máy
+          </button>
+        ))}
       <label>
-        Ảnh đính kèm ({images.length}/{FEEDBACK_MAX_IMAGES})
+        Ảnh đính kèm ({count}/{FEEDBACK_MAX_IMAGES})
         <input
           type="file"
           accept="image/*"
           multiple
-          disabled={
-            processing || submitting || images.length >= FEEDBACK_MAX_IMAGES
-          }
+          disabled={processing || submitting || count >= FEEDBACK_MAX_IMAGES}
           onChange={selectImages}
         />
       </label>
@@ -177,7 +255,7 @@ export function TicketForm<T extends string>({
           {error}
         </p>
       )}
-      {processing && <p role="status">Đang thu nhỏ ảnh…</p>}
+      {processing && <p role="status">Đang xử lý ảnh…</p>}
       <div className={classNames.actions}>
         <button
           type="submit"
@@ -214,22 +292,26 @@ async function resizeImage(file: File) {
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Trình duyệt không hỗ trợ thu nhỏ ảnh.");
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    // Một số Safari trả PNG khi không mã hóa được WebP; JPEG cũng được API chấp nhận.
-    for (const quality of [0.8, 0.65, 0.5, 0.35]) {
-      const webp = canvas.toDataURL("image/webp", quality);
-      const data = webp.startsWith("data:image/webp;")
-        ? webp
-        : canvas.toDataURL("image/jpeg", quality);
-      if (
-        (data.length - data.indexOf(",") - 1) * 0.75 <=
-        FEEDBACK_MAX_IMAGE_BYTES
-      )
-        return data;
-    }
-    throw new Error(
-      `Ảnh ${file.name} vẫn quá lớn sau khi thu nhỏ. Hãy chọn ảnh khác.`,
-    );
+    return canvas;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+function encodeImage(canvas: HTMLCanvasElement, name: string) {
+  // Một số Safari trả PNG khi không mã hóa được WebP; JPEG cũng được API chấp nhận.
+  for (const quality of [0.8, 0.65, 0.5, 0.35]) {
+    const webp = canvas.toDataURL("image/webp", quality);
+    const data = webp.startsWith("data:image/webp;")
+      ? webp
+      : canvas.toDataURL("image/jpeg", quality);
+    if (
+      (data.length - data.indexOf(",") - 1) * 0.75 <=
+      FEEDBACK_MAX_IMAGE_BYTES
+    )
+      return data;
+  }
+  throw new Error(
+    `Ảnh ${name} vẫn quá lớn sau khi thu nhỏ. Hãy chọn ảnh khác.`,
+  );
 }

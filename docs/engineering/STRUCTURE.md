@@ -263,7 +263,7 @@ src/components/              # chỉ component
   <Tên>Panel.tsx             # bảng tính năng (Kitchen, Market, Barn, Quest, Mail…)
   play/                      # giao diện chỉ thuộc màn chơi (PlayLoading, PlayPanels, CityPoiSheet, ExpandPlotSheet, ChatReportSheet)
   settings/                  # Cài đặt trong game (GameSettings, AudioSettings)
-  support/                   # gửi và xem phiếu hỗ trợ riêng tư từ Cài đặt (SupportPanel)
+  support/                   # SupportPanel nhận phiếu riêng tư từ Cài đặt hoặc phím L. ScenePreview khoanh ảnh chụp canvas và xem dữ liệu kỹ thuật.
   TicketForm.tsx             # trường nhập và thu nhỏ ảnh dùng chung cho Góp ý và Hỗ trợ
   minigame/                  # MinigamePanel, MoleGame (solo), boards/<code>.tsx (đăng ký renderer trong boards/index.ts)
 src/hooks/use-*.ts           # mọi hook có file riêng

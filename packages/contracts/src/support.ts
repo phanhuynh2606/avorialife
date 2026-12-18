@@ -14,7 +14,6 @@ export const SUPPORT_STATUSES = ["NEW", "IN_PROGRESS", "DONE"] as const;
 export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number];
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
 
-// Gửi kèm header Idempotency-Key để bấm 2 lần không tạo 2 phiếu
 const metric = z.number().finite().nonnegative();
 export const SupportDiagnosticsSchema = z.object({
   build: z.string().max(64),
@@ -35,6 +34,7 @@ export const SupportDiagnosticsSchema = z.object({
 }).refine((value) => JSON.stringify(value).length <= 1024);
 export type SupportDiagnostics = z.infer<typeof SupportDiagnosticsSchema>;
 
+// Gửi kèm header Idempotency-Key để bấm 2 lần không tạo 2 phiếu
 export const SupportCreateSchema = z.object({
   diagnostics: SupportDiagnosticsSchema.optional(),
   category: z.enum(SUPPORT_CATEGORIES),

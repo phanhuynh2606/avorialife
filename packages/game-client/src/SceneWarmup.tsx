@@ -31,14 +31,14 @@ const WARM_BUDGET_MS = 4;
 export function rendererInfo(gl: THREE.WebGPURenderer) {
   const b = gl.backend as {
     isWebGPUBackend?: boolean;
-    adapter?: {
-      info?: { vendor?: string; architecture?: string; description?: string };
+    device?: {
+      adapterInfo?: { vendor?: string; architecture?: string; description?: string };
     };
     gl?: WebGLRenderingContext;
   };
   let gpu = "";
   if (b.isWebGPUBackend) {
-    const i = b.adapter?.info;
+    const i = b.device?.adapterInfo;
     gpu =
       i?.description || [i?.vendor, i?.architecture].filter(Boolean).join(" ");
   } else if (b.gl) {

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Trong Hỗ trợ → Lỗi, bạn có thể chụp cảnh, khoanh đỏ và xem thông tin thiết bị trước khi gửi. Nhấn L để mở nhanh nếu chưa dùng phím này để lái xe.",
       "Mở Hôm nay trên điện thoại để đến cây sắp chín, chăm vật nuôi đói, xem đơn hàng, nhiệm vụ và sự kiện.",
       "Ví thêm mục tiêu nâng nhà, nâng chuồng và tự ẩn xe bạn đã sở hữu.",
       "Trong Ví, chọn xe muốn mua để xem còn thiếu bao nhiêu Xu. Khi đủ tiền, bạn có thể bật chỉ đường đến cửa hàng.",

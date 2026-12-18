@@ -543,7 +543,7 @@ export const GameCanvas = memo(function GameCanvas({
         return r as never;
       }}
     >
-      <PhotoMode bridge={bridge} canRender={canRender}>
+      <PhotoMode bridge={bridge} canRender={canRender} zone={interior || place}>
       <VehicleEffects.Provider value={quality !== "Thấp"}>
       <TireTrails rain={outdoorWeather?.weather.code === WEATHER.RAINY} enabled={place === "city" && quality !== "Thấp"}>
       <ContactShadows enabled={place === "city" || Q.shadow === 0}>

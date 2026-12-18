@@ -1,7 +1,7 @@
 import type { BarnType, DrivingCourse, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
-import type { CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary, VehicleTransitionEvent, VehicleTransitionIntent } from "@avoria/contracts";
+import type { SupportDiagnostics, CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary, VehicleTransitionEvent, VehicleTransitionIntent } from "@avoria/contracts";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
@@ -73,7 +73,13 @@ export interface FishingView {
   caught: { code: string; weightKg: number; rare: boolean } | null;
 }
 
+export type CapturedFrame = {
+  blob: Blob;
+  diagnostics: Omit<SupportDiagnostics, "build">;
+};
+
 export type GameCommand =
+  | { type: "captureFrame"; done: (frame: CapturedFrame | null) => void }
   | { type: "setPhoto"; session: PhotoSession | null }
   | { type: "fishing"; view: FishingView | null }
   | { type: "setColorPreset"; preset: ColorPreset }
@@ -368,6 +374,15 @@ export function createGameBridge() {
 
   return {
     get photo() { return photo; },
+    get frameStats() {
+      const ready = last.get("ready");
+      const stats = last.get("fps");
+      if (ready?.type === "ready" && stats?.type === "fps") {
+        const { fps, frameP95Ms, stutterCount, quality } = stats;
+        return { fps, frameP95Ms, stutterCount, quality, backend: ready.backend, gpu: ready.gpu.slice(0, 256) };
+      }
+      return undefined;
+    },
     registerInteraction: (read: () => NearbyInteraction | null) => {
       interactions.add(read);
       return () => void interactions.delete(read);

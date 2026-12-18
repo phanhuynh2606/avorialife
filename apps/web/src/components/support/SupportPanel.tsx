@@ -7,6 +7,7 @@ import {
   type SupportTicketDetail,
   type SupportTicketView,
 } from "@avoria/contracts";
+import type { GameBridge } from "@avoria/game-client/bridge";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../lib/api";
 import { GiTiedScroll } from "../icons";
@@ -22,10 +23,12 @@ const TABS = [
 ];
 
 interface SupportPanelProps {
+  bridge?: GameBridge;
+  reportBug?: boolean;
   onClose: () => void;
 }
 
-export function SupportPanel({ onClose }: SupportPanelProps) {
+export function SupportPanel({ onClose, bridge, reportBug }: SupportPanelProps) {
   const [tab, setTab] = useState<string>(SUPPORT_TAB.SEND);
   const [sent, setSent] = useState(false);
   // Giữ 1 key cho bản nháp: gửi lại sau lỗi mạng không tạo phiếu thứ hai; gửi xong mới đổi key
@@ -47,6 +50,8 @@ export function SupportPanel({ onClose }: SupportPanelProps) {
         aria-label="Gửi phiếu"
       >
         <TicketForm
+          bridge={bridge}
+          initialCategory={reportBug ? "bug" : undefined}
           categories={SUPPORT_CATEGORIES}
           categoryLabels={SUPPORT_CATEGORY_LABELS}
           categoryLabel="Loại phiếu"

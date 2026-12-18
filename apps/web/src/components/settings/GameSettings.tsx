@@ -1,7 +1,7 @@
 "use client";
 
 import { getDefaultAudioVolumes, setAudioVolume, type AudioBus } from "@avoria/game-client/audio";
-import { CAMERA_FOV, COLOR_PRESETS, FPS_LIMITS, type QualityPreference } from "@avoria/game-client/bridge";
+import { type GameBridge, CAMERA_FOV, COLOR_PRESETS, FPS_LIMITS, type QualityPreference } from "@avoria/game-client/bridge";
 import {
   DEFAULT_DRIVING, DRIVE_ACTIONS, DRIVE_KEYS, bindDriveKey, drivingPreferences, saveDrivingPreferences,
 } from "@avoria/game-client/drive-input";
@@ -51,6 +51,7 @@ const QUALITIES = [
 type SettingsTabId = "play" | "controls" | "driving" | "audio" | "keys" | "notify" | "account" | "news";
 
 interface GameSettingsProps {
+  bridge?: GameBridge;
   open: boolean;
   onClose: () => void;
   onLogout: () => void;
@@ -68,6 +69,7 @@ interface GameSettingsProps {
 }
 
 export function GameSettings({
+  bridge,
   open,
   onClose,
   onLogout,
@@ -642,7 +644,7 @@ export function GameSettings({
           )}
         </GamePanel>
       ) : (
-        <SupportPanel onClose={() => setSupportOpen(false)} />
+        <SupportPanel bridge={bridge} onClose={() => setSupportOpen(false)} />
       )}
 
       {confirmLogout && (
