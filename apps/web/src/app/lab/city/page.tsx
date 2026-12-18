@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackgroundAudio } from "../../../hooks/use-background-audio";
 import dynamic from "next/dynamic";
 import type { Quality } from "@avoria/game-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -130,6 +131,7 @@ export default function CityLab() {
     ...cluster.spawn,
     heading: 0,
   });
+  useBackgroundAudio(bridge, place, rain, cluster.spawn);
   const [mapMode, setMapMode] = useState<"overview" | "near">("overview");
   const [target, setTarget] = useState<PoiDef | null>(null);
   const [route, setRoute] = useState<Point[]>([]);

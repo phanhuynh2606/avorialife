@@ -1,3 +1,4 @@
+import { useFrame } from "@react-three/fiber";
 import { useDispose } from "../hooks/use-dispose";
 import { useCitySurfacePixels } from "../hooks/use-city-surface-pixels";
 import { Character, SAMPLE_LOOKS } from "../character";
@@ -13,7 +14,7 @@ import { HanoiFlags, HanoiFlagMapContext } from "./street-flags";
 import { SidewalkLife } from "./sidewalk-life";
 import { useCityDetailPlan } from "../hooks/use-city-detail-plan";
 import { schedulePreparation } from "../preparation-frame";
-import { Children, memo, Suspense, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Children, memo, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HanoiStreetLife } from "./HanoiStreetLife";
 
@@ -289,6 +290,45 @@ function Sign({
   ));
 }
 
+function FallingLeaves({ groups }: { groups: ReturnType<typeof buildCityDetailPlan>["treeGroups"] }) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const trees = useMemo(() => groups.flatMap(({ instances }) => instances), [groups]);
+  const origin = useMemo(() => new THREE.Vector3(), []);
+  const leaf = useMemo(() => new THREE.Object3D(), []);
+  useFrame(({ camera, clock }) => {
+    const batch = mesh.current;
+    if (!batch) return;
+    batch.worldToLocal(origin.copy(camera.position));
+    let count = 0;
+    const time = clock.elapsedTime;
+    for (let i = 0; i < trees.length && count < 24; i++) {
+      const { position: [x, y, z], scale } = trees[i]!;
+      const d2 = (origin.x - x) ** 2 + (origin.z - z) ** 2;
+      if (d2 >= 18 ** 2) continue;
+      for (let j = 0; j < 3; j++) {
+        const seed = i * 1.618 + j * 2.1;
+        const phase = (time / (5 + j) + seed) % 1;
+        const angle = seed + time * 1.6;
+        leaf.position.set(x + Math.cos(seed) * 1.4 + Math.sin(angle) * 0.55,
+          y + 0.1 + (1 - phase) * 4 * scale, z + Math.sin(seed) * 1.6 + Math.cos(angle) * 0.4);
+        leaf.rotation.set(angle, seed, Math.sin(angle * 2));
+        const size = Math.min(1, phase * 8, (1 - phase) * 8, (324 - d2) / 140);
+        leaf.scale.set(size, size * 0.5, size);
+        leaf.updateMatrix();
+        batch.setMatrixAt(count++, leaf.matrix);
+      }
+    }
+    batch.count = count;
+    if (count) batch.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, 24]} frustumCulled={false}>
+      <circleGeometry args={[0.09, 4]} />
+      <meshStandardMaterial color="#bc983d" side={THREE.DoubleSide} />
+    </instancedMesh>
+  );
+}
+
 function NearbyStreetTrees({ groups, onReady }: { groups: ReturnType<typeof buildCityDetailPlan>["treeGroups"]; onReady: () => void }) {
   useEffect(onReady, [onReady]);
   return (
@@ -301,6 +341,7 @@ function NearbyStreetTrees({ groups, onReady }: { groups: ReturnType<typeof buil
 }
 
 export const HanoiDetails = memo(function HanoiDetails({
+  fallingLeaves = false,
   bridge,
   nearbyGate,
   night = 0,
@@ -311,6 +352,7 @@ export const HanoiDetails = memo(function HanoiDetails({
   onReady,
 }: {
   bridge?: GameBridge;
+  fallingLeaves?: boolean;
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
@@ -374,9 +416,10 @@ export const HanoiDetails = memo(function HanoiDetails({
       <HanoiFlags night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />
       <SidewalkLife placements={details.sidewalk} showVignettes={lampLights !== 0} />
       <Suspense fallback={null}>
+        {fallingLeaves && <FallingLeaves groups={details.treeGroups} />}
         <NearbyStreetTrees groups={details.treeGroups} onReady={onTreesReady} />
       </Suspense>
-      <HanoiSkyline night={night} />
+      <HanoiSkyline night={night} groups={details.treeGroups} />
       <HanoiModels night={night} />
       {HANOI_GATES.map((gate) => (
         <group

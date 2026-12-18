@@ -137,9 +137,9 @@ function startLoop(
 }
 
 function fadeOut(loop: Loop, onEnded?: () => void, fade = loop.fade) {
-  const { source, envelope, startedAt, volume } = loop;
+  const { source, envelope } = loop;
   const now = source.context.currentTime;
-  const currentVolume = volume * Math.min(1, (now - startedAt) / loop.fade);
+  const currentVolume = envelope.gain.value;
   envelope.gain.cancelScheduledValues(now);
   envelope.gain.setValueAtTime(currentVolume, now);
   envelope.gain.linearRampToValueAtTime(0, now + fade);
@@ -212,19 +212,57 @@ const CABIN_RAIN_GAIN = 0.42;
 const OPEN_RAIN_GAIN = 0.82;
 let rainGain = 1;
 
-export function setCabinRainGain(inside: boolean, open = false) {
-  const gain = inside ? (open ? OPEN_RAIN_GAIN : CABIN_RAIN_GAIN) : 1;
-  if (gain === rainGain) return;
-  rainGain = gain;
-  const layer = ambienceLayers.get(AMBIENCE.RAIN);
+let lakeMix = 0;
+
+function ambienceVolume(key: AmbienceKey) {
+  let gain = 1;
+  if (key === AMBIENCE.RAIN) gain = rainGain;
+  if (key === AMBIENCE.LAKE) gain = lakeMix;
+  if (key === AMBIENCE.CITY) gain = 1 - lakeMix;
+  return AUDIO_CONFIG.ambienceGain * gain;
+}
+
+function rampAmbience(key: AmbienceKey) {
+  const layer = ambienceLayers.get(key);
   if (!layer?.loop || layer.stopping) return;
   const loop = layer.loop;
   const now = loop.source.context.currentTime;
-  loop.volume = AUDIO_CONFIG.ambienceGain * gain;
+  loop.volume = ambienceVolume(key);
   const current = loop.envelope.gain.value;
   loop.envelope.gain.cancelScheduledValues(now);
   loop.envelope.gain.setValueAtTime(current, now);
   loop.envelope.gain.linearRampToValueAtTime(loop.volume, now + 0.3);
+}
+
+export function setCabinRainGain(inside: boolean, open = false) {
+  const gain = inside ? (open ? OPEN_RAIN_GAIN : CABIN_RAIN_GAIN) : 1;
+  if (gain === rainGain) return;
+  rainGain = gain;
+  rampAmbience(AMBIENCE.RAIN);
+}
+
+// Mix once per decoded lake recording, without modifying the shared sample.
+const birds = new WeakMap<AudioBuffer, AudioBuffer>();
+function lakeWithBirds(context: AudioContext, water: AudioBuffer) {
+  const cached = birds.get(water);
+  if (cached) return cached;
+  const { numberOfChannels, length, sampleRate } = water;
+  const mix = context.createBuffer(numberOfChannels, length, sampleRate);
+  for (let channel = 0; channel < numberOfChannels; channel++) {
+    const samples = mix.getChannelData(channel);
+    samples.set(water.getChannelData(channel));
+    for (const [start, pitch] of [[1, 2200], [1.21, 2700], [6.4, 1950]] as const) {
+      const offset = Math.round(start * sampleRate);
+      for (let i = 0; i < 0.15 * sampleRate && offset + i < length; i++) {
+        const t = i / sampleRate;
+        const envelope = Math.sin(Math.PI * t / 0.15) ** 2;
+        samples[offset + i] = samples[offset + i]! + 0.06 * envelope *
+          Math.sin(2 * Math.PI * t * (pitch + 2400 * t) + 2 * Math.sin(80 * t));
+      }
+    }
+  }
+  birds.set(water, mix);
+  return mix;
 }
 
 function syncAmbience() {
@@ -241,8 +279,8 @@ function syncAmbience() {
         if (buffer)
           layer.loop = startLoop(
             output,
-            buffer,
-            AUDIO_CONFIG.ambienceGain * (key === AMBIENCE.RAIN ? rainGain : 1),
+            key === AMBIENCE.LAKE ? lakeWithBirds(output.context, buffer) : buffer,
+            ambienceVolume(key),
             AMBIENCE_FADE_SECONDS,
             true,
           );
@@ -261,7 +299,12 @@ export function setMusic(mood: MusicMood): void {
   syncMusic();
 }
 
-export function setAmbience(keys: AmbienceKey[]): void {
+export function setAmbience(keys: AmbienceKey[], mix = keys.includes(AMBIENCE.LAKE) ? 1 : 0): void {
+  if (mix !== lakeMix) {
+    lakeMix = mix;
+    rampAmbience(AMBIENCE.CITY);
+    rampAmbience(AMBIENCE.LAKE);
+  }
   const next = new Set(keys);
   if (
     next.size === ambienceKeys.size &&

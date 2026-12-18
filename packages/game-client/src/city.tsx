@@ -673,6 +673,7 @@ export function City({
         <HanoiGeometry rain={rain} map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
         <HanoiPerimeter bounds={HANOI_MAP.bounds} />
         {walkReady && <HanoiDetails
+          fallingLeaves={ambientEnabled}
           bridge={bridge}
           night={night}
           lampLights={lampLights}

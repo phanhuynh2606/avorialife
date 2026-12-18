@@ -14,6 +14,7 @@ import { DONG_KINH_SQUARE } from "../src/hanoi/city-prop-placements";
 import { planHouseStyles, hasFlatRoof } from "../src/hanoi/hanoi-houses";
 import { EXTRA_LANDMARKS } from "../src/hanoi/landmarks-extended";
 import { expect, it } from "vitest";
+import { buildCityDetailPlan } from "../src/hanoi/city-detail-plan";
 import { buildSkyline } from "../src/hanoi/HanoiSkyline";
 import { HANOI_SKYLINE, LOW_ROOFS } from "../src/hanoi/skyline.generated";
 import { LANDMARK_TRIM } from "../src/hanoi/landmark-lighting";
@@ -27,7 +28,8 @@ it("keeps the far buildings off the lake and their geometry finite", () => {
   }
   for (const [x, z] of HANOI_SKYLINE)
     expect(x > 510 || x < -228 || z > 438 || z < -540).toBe(true);
-  const { shell, lights, trees } = buildSkyline();
+  const { treeGroups } = buildCityDetailPlan();
+  const { shell, lights, trees } = buildSkyline(treeGroups);
   const windows = lights.attributes.position!;
   for (let i = 0; i < windows.count; i++) {
     const x = windows.getX(i),
@@ -35,6 +37,8 @@ it("keeps the far buildings off the lake and their geometry finite", () => {
     if (Math.abs(x) < 190 && Math.abs(z) < 390)
       throw new Error("Ô sáng lệch khỏi khối nhà");
   }
+  trees.computeBoundingBox();
+  expect(trees.boundingBox!.min.y).toBeGreaterThan(0);
   shell.computeBoundingBox();
   expect(shell.boundingBox!.max.y).toBe(107);
   for (const mesh of [

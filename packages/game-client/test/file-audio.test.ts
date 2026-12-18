@@ -4,6 +4,7 @@ import { getAmbienceLoop } from "../src/audio/background";
 import {
   AMBIENCE,
   MUSIC_MOOD,
+  lakeAudioMix,
   selectBackgroundAudio,
 } from "../../game-config/src/audio";
 
@@ -60,6 +61,14 @@ describe("world background audio", () => {
     ]);
   });
 
+  it("fades from the east shore to the street without a step at the radius", () => {
+    const mix = (x: number) => lakeAudioMix({ x, y: 87 });
+    expect(mix(240)).toBeGreaterThan(mix(258));
+    expect(mix(258)).toBeGreaterThan(mix(270));
+    expect(mix(270)).toBeGreaterThan(0);
+    expect(mix(300)).toBe(0);
+  });
+
   it("layers lake and rain ambience over city ambience", () => {
     for (const point of [
       { x: 51, y: -33 },
@@ -67,6 +76,7 @@ describe("world background audio", () => {
     ]) {
       expect(selectBackgroundAudio(21, true, "city", point)).toEqual({
         mood: MUSIC_MOOD.RAIN,
+        lakeMix: expect.any(Number),
         ambience: [AMBIENCE.CITY, AMBIENCE.LAKE, AMBIENCE.RAIN],
       });
     }

@@ -6,6 +6,7 @@ import { disposeModelObjects } from "./dispose-model-objects";
 import { Suspense, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
 import { useStreetTreeInstances } from "./hooks/use-street-tree-instances";
+import { cameraPosition, dot, fract, positionWorld, screenCoordinate, smoothstep, varying, vec2 } from "three/tsl";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { makeKit, v } from "./kit";
@@ -546,6 +547,16 @@ interface StreetTreePartProps {
   maxDistance?: number;
   canopyBounds?: THREE.Box3;
 }
+// Complementary screen-door masks keep depth writes and avoid a transparent pass.
+// Finish before leaf cards enter the CPU culling band at 90?105 m.
+export function treeDetailMask(maxDistance?: number) {
+  const end = maxDistance === undefined ? 85 : maxDistance - 10;
+  const distance = positionWorld.xz.sub(cameraPosition.xz).length();
+  const fade = varying(smoothstep(maxDistance === undefined ? 69 : end - 35, end, distance));
+  const noise = fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.982);
+  return fract(noise).greaterThanEqual(fade);
+}
+
 function StreetTreePart({ part, geometry, instances, capacity, maxDistance, canopyBounds }: StreetTreePartProps) {
   const cards = part.endsWith("Cards");
   const leafUrl =
@@ -559,13 +570,17 @@ function StreetTreePart({ part, geometry, instances, capacity, maxDistance, cano
   const material = useMemo(() => {
     bark.colorSpace = leaf.colorSpace = THREE.SRGBColorSpace;
     bark.wrapS = bark.wrapT = THREE.RepeatWrapping;
-    return new THREE.MeshStandardMaterial({
+    const Material = maxDistance === undefined ? THREE.MeshStandardMaterial : THREE.MeshStandardNodeMaterial;
+    const material = new Material({
       map: cards ? leaf : BARK_PARTS.has(part) ? bark : null,
       vertexColors: true,
       alphaTest: cards ? 0.5 : 0,
       roughness: 0.95,
     });
-  }, [bark, leaf, cards, part]);
+    if (material instanceof THREE.MeshStandardNodeMaterial)
+      material.maskNode = treeDetailMask(cards ? undefined : maxDistance);
+    return material;
+  }, [bark, leaf, cards, part, maxDistance]);
   useDispose(material, (material) => material.dispose());
   const mesh = useStreetTreeInstances(instances, cards, source, material, capacity, maxDistance, canopyBounds);
   useDisposeMeshes(() => [mesh.current]);

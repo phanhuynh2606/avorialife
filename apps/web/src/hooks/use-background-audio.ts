@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { setAmbience, setMusic, setRadioAvailable } from "@avoria/game-client/audio";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import {
+  fromHanoiWorld,
   getAudioGameHour,
   HOUR_MS,
   selectBackgroundAudio,
@@ -30,10 +31,10 @@ export function useBackgroundAudio(
         getAudioGameHour(Date.now()),
         raining,
         place,
-        position.current,
+        position.current && fromHanoiWorld(position.current),
       );
       setMusic(audio.mood);
-      setAmbience(audio.ambience);
+      setAmbience(audio.ambience, audio.lakeMix);
     };
     update();
     if (!place) return;

@@ -3,17 +3,19 @@ import {
   cameraProjectionMatrix,
   modelViewMatrix,
   positionLocal,
-  smoothstep,
   vec4,
 } from "three/tsl";
 import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
-import { OSM_PARK_TREES } from "./osm-park-trees";
+import { treeDetailMask } from "../trees";
+import type { buildCityDetailPlan } from "./city-detail-plan";
 import { kit } from "./landmark-kit";
 
 import { HANOI_SKYLINE, LOW_ROOFS } from "./skyline.generated";
 
-export function buildSkyline() {
+type TreeGroups = ReturnType<typeof buildCityDetailPlan>["treeGroups"];
+
+export function buildSkyline(groups: TreeGroups) {
   const shell = kit(),
     lights = kit();
   const walls = [
@@ -90,31 +92,26 @@ export function buildSkyline() {
       }
     });
   }
-  // Leaf cards biến mất sau 90–105 m. Giữ đường viền tán theo các gốc OSM.
+  // Use the same roots as the near trees. The proxy stays above the trunk throughout the fade.
   const trees = kit();
-  for (const { points } of OSM_PARK_TREES) {
-    for (const [x, z] of points) {
-      const radius = 4.2 + Math.sin(x * 3 + z) * 1.25;
-      const green = Math.sin(x) > 0;
+  for (const { kind, instances } of groups) {
+    const tall = kind === "sau" || kind === "hoasua";
+    for (const { position: [x, y, z], scale, rotationY } of instances) {
+      const radius = (kind === "banyan" ? 6 : tall ? 2.7 : 3.6) * scale;
+      const height = y + (tall ? 5.8 : 4.5) * scale;
       trees.add(
         new THREE.IcosahedronGeometry(1)
-          .scale(radius * 1.55, radius * 0.74, radius * 1.5)
-          .translate(x, radius * 0.57, z),
-        green ? "#546c50" : "#495e52",
+          .rotateY(rotationY)
+          .scale(radius, 1.65 * scale, radius)
+          .translate(x, height, z),
+        Math.sin(x) > 0 ? "#546c50" : "#495e41",
       );
       trees.add(
         new THREE.IcosahedronGeometry(1)
-          .rotateZ(x)
-          .scale(radius * 1.13, radius * 0.84, radius)
-          .translate(x + Math.sin(z) * 2, radius * 1.22, z + 1),
-        green ? "#76936b" : "#668371",
-      );
-      trees.add(
-        new THREE.IcosahedronGeometry(1)
-          .rotateX(z)
-          .scale(radius, radius * 0.75, radius)
-          .translate(x - 2, radius * 0.98, z - 2),
-        green ? "#677e51" : "#587961",
+          .rotateY(-rotationY)
+          .scale(radius * 0.8, 1.45 * scale, radius * 0.75)
+          .translate(x + 0.3 * radius, height + scale, z),
+        Math.sin(z) > 0 ? "#76935b" : "#668361",
       );
     }
   }
@@ -123,36 +120,26 @@ export function buildSkyline() {
 
 // Đẩy riêng lớp nền ra sát far plane, giữ góc nhìn và parallax thật cả trên mobile.
 // z/w tăng theo khoảng cách, nằm sau đường phố và trước bầu trời.
-function distantMaterial(canopy = false) {
+function distantMaterial() {
   const m = new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false });
   const view = modelViewMatrix.mul(vec4(positionLocal, 1));
   const clip = cameraProjectionMatrix.mul(view);
-  if (canopy) {
-    const rise = smoothstep(68, 98, view.xyz.length());
-    const crown = modelViewMatrix.mul(
-      vec4(
-        positionLocal.x,
-        positionLocal.y.sub(rise.oneMinus().mul(15)),
-        positionLocal.z,
-        1,
-      ),
-    );
-    const projected = cameraProjectionMatrix.mul(crown);
-    m.vertexNode = vec4(projected.xy, projected.w.sub(0.65), projected.w);
-    return m;
-  }
   m.vertexNode = vec4(clip.xy, clip.w.sub(0.28), clip.w);
   return m;
 }
-export function HanoiSkyline({ night }: { night: number }) {
+interface HanoiSkylineProps {
+  night: number;
+  groups: TreeGroups;
+}
+
+export function HanoiSkyline({ night, groups }: HanoiSkylineProps) {
   const city = useMemo(
-    () => ({
-      ...buildSkyline(),
-      leaves: distantMaterial(true),
-      wall: distantMaterial(),
-      windows: distantMaterial(),
-    }),
-    [],
+    () => {
+      const leaves = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
+      leaves.maskNode = treeDetailMask().not();
+      return { ...buildSkyline(groups), leaves, wall: distantMaterial(), windows: distantMaterial() };
+    },
+    [groups],
   );
   useDispose(city, (parts) =>
     Object.values(parts).forEach((item) => item.dispose()),

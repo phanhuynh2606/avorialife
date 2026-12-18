@@ -12,6 +12,10 @@ const audio = vi.hoisted(() => {
   const context = {
     state: "running",
     currentTime: 10,
+    createBuffer: (_channels: number, length: number) => {
+      const data = new Float32Array(length);
+      return { numberOfChannels: 1, length, sampleRate: 8000, getChannelData: () => data };
+    },
     createBufferSource: () => {
       const source = {
         context,
@@ -87,6 +91,25 @@ it("giảm riêng tiếng mưa trong cabin, kể cả khi âm thanh tải muộn
   player.setCabinRainGain(false);
   expect(rain).toHaveBeenLastCalledWith(outside, 10.3);
   expect(city).toHaveBeenCalledTimes(1);
+});
+
+it("crossfades lake and street on the same loops even if the listener moves during loading", async () => {
+  const player = await import("../src/audio/background");
+  const water = audio.context.createBuffer(1, 16000);
+  audio.load.mockResolvedValue(water);
+  const keys = [AMBIENCE.CITY, AMBIENCE.LAKE];
+  player.setAmbience(keys, 0.1);
+  player.setAmbience(keys, 0.25);
+  await flush();
+  const [city, lake] = audio.ramps;
+  const gain = AUDIO_CONFIG.ambienceGain;
+  expect(city).toHaveBeenLastCalledWith(gain * 0.75, 11);
+  expect(lake).toHaveBeenLastCalledWith(gain * 0.25, 11);
+  player.setAmbience(keys, 0.75);
+  expect(city).toHaveBeenLastCalledWith(gain * 0.25, 10.3);
+  expect(lake).toHaveBeenLastCalledWith(gain * 0.75, 10.3);
+  expect(audio.sources).toHaveLength(2);
+  expect(water.getChannelData().every(value => value === 0)).toBe(true);
 });
 
 it("fetches BGM and radio without retaining decoded music in the sample cache", async () => {

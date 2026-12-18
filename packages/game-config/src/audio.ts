@@ -119,8 +119,9 @@ export type AmbienceKey = (typeof AMBIENCE)[keyof typeof AMBIENCE];
 
 const lakeShore = HANOI_MAP.water[0]?.outline ?? [];
 
-export function isNearAudioLake(point: Point) {
-  return lakeShore.some((a, index) => {
+export function lakeAudioMix(point: Point) {
+  let nearest = AUDIO_CONFIG.lakeRadiusM ** 2;
+  lakeShore.forEach((a, index) => {
     const b = lakeShore[(index + 1) % lakeShore.length]!;
     const dx = b.x - a.x;
     const dy = b.y - a.y;
@@ -134,13 +135,12 @@ export function isNearAudioLake(point: Point) {
           ),
         )
       : 0;
-    return (
-      Math.hypot(
-        point.x - a.x - fraction * dx,
-        point.y - a.y - fraction * dy,
-      ) <= AUDIO_CONFIG.lakeRadiusM
+    nearest = Math.min(nearest,
+      (point.x - a.x - fraction * dx) ** 2 + (point.y - a.y - fraction * dy) ** 2,
     );
   });
+  const t = 1 - Math.sqrt(nearest) / AUDIO_CONFIG.lakeRadiusM;
+  return t * t * (3 - 2 * t);
 }
 
 export function getAudioGameHour(now: number) {
@@ -152,7 +152,7 @@ export function selectBackgroundAudio(
   raining: boolean,
   place: "farm" | "city" | "interior" | null,
   position?: Point,
-): { mood: MusicMood; ambience: AmbienceKey[] } {
+): { mood: MusicMood; ambience: AmbienceKey[]; lakeMix?: number } {
   if (!place) return { mood: null, ambience: [] };
 
   const isDay =
@@ -168,10 +168,11 @@ export function selectBackgroundAudio(
   const ambience: AmbienceKey[] = [];
   if (place === "farm")
     ambience.push(isDay ? AMBIENCE.FARM_DAY : AMBIENCE.FARM_NIGHT);
+  const lakeMix = place === "city" && position ? lakeAudioMix(position) : 0;
   if (place === "city") {
     ambience.push(AMBIENCE.CITY);
-    if (position && isNearAudioLake(position)) ambience.push(AMBIENCE.LAKE);
+    if (lakeMix > 0) ambience.push(AMBIENCE.LAKE);
   }
   if (raining) ambience.push(AMBIENCE.RAIN);
-  return { mood, ambience };
+  return lakeMix ? { mood, ambience, lakeMix } : { mood, ambience };
 }
