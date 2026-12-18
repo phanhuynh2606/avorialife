@@ -98,6 +98,7 @@ import { createDrivePadReader } from "./hanoi/drive-controls";
 import { driveInput, moveCityVehicle, moveDrivingGroundVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
 import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
 import { cameraShake, signalImpact } from "./hanoi/ambient-effects";
+import { frameImpact } from "./hanoi/impact-camera";
 
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
 const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9;
@@ -905,8 +906,11 @@ export function PlayerController({
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
     tires?.(dt, rideV.current, braking, steer.current);
     if (avatarGroup.current) avatarGroup.current.visible = seatPose?.visible ?? true;
+    if (!controls || freeCamRef.current || photo || !ridingRef.current || transition || drivingGround)
+      playerVehicle.shotStart = -Infinity;
     if (!controls || freeCamRef.current) return;
     const reset = cameraReset.current;
+    const shake = cameraShake(playerVehicle, clock.elapsedTime);
     cameraReset.current = false;
     if (photo && camera instanceof THREE.PerspectiveCamera) {
       if (!restorePhoto.current) {
@@ -917,15 +921,21 @@ export function PlayerController({
       cameraTarget.set(renderPosition.x, surfaceHeight + vaultLift + 0.95, renderPosition.z);
       framePhoto(camera, cameraTarget, yaw.current, photo, ridingRef.current && activeVehicle === "car");
     } else updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, outdoor, riding: ridingRef.current, activeVehicle,
-      shake: cameraShake(playerVehicle, clock.elapsedTime),
+      shake,
       carCode, carZoom: carZoom.current, windshield: windshield.current, look: gamepad?.rear ? { side: 0, rear: true } : driverLook.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, fovDeg, walkView, reset, dt });
+    let cutaway = false;
     if (outdoor && camera instanceof THREE.PerspectiveCamera) {
-      if (!photo && (reset || viewBlend.current >= DRIVER_VIEW_READY)) cameraCollision.reset();
-      if (photo || viewBlend.current < DRIVER_VIEW_READY) {
+      if (!photo) {
+        controls.getTarget(cameraTarget, false);
+        cutaway = frameImpact(playerVehicle, camera, cameraTarget, renderPosition, surfaceHeight + shake,
+          clock.elapsedTime, firstPersonRef.current);
+        if (cutaway) firstPersonRef.current = false;
+      }
+      if (!photo && (reset || (!cutaway && viewBlend.current >= DRIVER_VIEW_READY))) cameraCollision.reset();
+      if (photo || cutaway || viewBlend.current < DRIVER_VIEW_READY) {
         cameraOrigin.set(renderPosition.x, surfaceHeight + vaultLift + CAM.height, renderPosition.z);
-        if (!photo) controls.getTarget(cameraTarget, false);
         cameraCollision.clip(camera, cameraOrigin, cameraTarget, dt);
         if (!firstPersonRef.current) scene.userData.streetCanopyTarget = cameraOrigin;
         // Khi mái quá sát, giấu avatar để giữ camera ở dưới mái mà tóc không che góc nhìn.
@@ -934,7 +944,7 @@ export function PlayerController({
       }
     }
     // Chỉ ẩn vỏ xe trong lúc camera đi xuyên qua cabin tới neo kính.
-    const ready = !photo && !!driverWheel && ridingRef.current && viewBlend.current >= DRIVER_VIEW_READY;
+    const ready = !photo && !cutaway && !!driverWheel && ridingRef.current && viewBlend.current >= DRIVER_VIEW_READY;
     if (ready !== inCabin) setInCabin(ready);
     hideBody.current = firstPersonRef.current && closedCar && viewBlend.current < DRIVER_VIEW_READY;
   });

@@ -675,7 +675,7 @@ function DrivingSettings() {
   }
   return (
     <div className={styles.list}>
-      <SettingRow label="Giảm rung camera" desc="Giữ khoảng nhìn ổn định khi tăng ga và làm êm chuyển động qua vỉa hè.">
+      <SettingRow label="Giảm rung camera" desc="Giữ góc nhìn ổn định khi tăng ga và qua vỉa hè. Tắt cảnh quay chậm và rung tay cầm khi va chạm.">
         <Switch label="Giảm rung camera" checked={prefs.reduceMotion}
           onChange={(reduceMotion) => update({ ...prefs, reduceMotion })} />
       </SettingRow>

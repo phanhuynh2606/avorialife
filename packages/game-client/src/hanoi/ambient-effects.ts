@@ -4,6 +4,7 @@ import { citySurfaceHeight } from "../city-surface";
 import type { createPool } from "../vehicles/TireTrails";
 import type { RoadUser } from "./ambient-traffic";
 import { drivingPreferences } from "./drive-controls";
+import { impactTime } from "./impact-camera";
 
 const SKID_SPEED = 3;
 const REAR_AXLE = 0.65;
@@ -76,7 +77,7 @@ const point = new Vector3();
 const from = new Vector3();
 type Pool = ReturnType<typeof createPool>;
 type Pose = { x: number; z: number; yaw: number };
-export const REST = { rockStart: -Infinity, pitch: 0, roll: 0 };
+export const REST = { rockStart: -Infinity, pitch: 0, roll: 0, rate: 1 };
 export const INITIAL_VISUALS = {
   ...REST,
   dip: 0,
@@ -108,7 +109,7 @@ export function applyRock(
   state: typeof REST,
   now: number,
 ) {
-  const age = now - state.rockStart;
+  const age = impactTime(now - state.rockStart, state.rate);
   const wave =
     age < ROCK_SECONDS
       ? Math.cos(age * ROCK_FREQUENCY) * Math.exp(-ROCK_DECAY * age)
@@ -125,7 +126,7 @@ export function brakeLight(actor: VisualActor, braking: boolean, now: number) {
 
 export function impactSmoke(
   pool: Pool,
-  actor: RoadUser,
+  actor: RoadUser & { rate?: number },
   player: Pose,
   origin: Vector3,
 ) {
@@ -141,7 +142,7 @@ export function impactSmoke(
     const angle = (i * Math.PI * 2) / count;
     point.x = x + PUFF_RADIUS * Math.cos(angle);
     point.z = z + PUFF_RADIUS * Math.sin(angle);
-    pool.emit(point, false);
+    pool.emit(point, false).rate = actor.rate ?? 1;
   }
 }
 

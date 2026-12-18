@@ -11,6 +11,7 @@ import { attribute, float, mix, uv } from "three/tsl";
 import * as T from "three/webgpu";
 import { HANOI_SURFACE, TIRE_EFFECTS as FX } from "@avoria/game-config";
 import { citySurfaceHeight } from "../city-surface";
+import { impactTime } from "../hanoi/impact-camera";
 
 const SPRAY_SPEED = 8;
 const SPRAY_OPACITY = 0.23;
@@ -20,6 +21,7 @@ export function createPool(rain = false) {
     center: new T.Vector3(),
     matrix: new T.Matrix4(),
     age: Infinity,
+    rate: 1,
     spray: false,
     dust: false,
     mark: false,
@@ -34,6 +36,7 @@ export function createPool(rain = false) {
     const slot = slots[next]!;
     next = (next + 1) % slots.length;
     slot.age = 0;
+    slot.rate = 1;
     slot.mark = !!from;
     slot.dust = dust;
     slot.spray = spray;
@@ -63,6 +66,7 @@ export function createPool(rain = false) {
         1,
       );
     }
+    return slot;
   }
   const pool = { slots, emit, rain };
   return pool;
@@ -223,8 +227,10 @@ function TrailMesh({ pool }: { pool: ReturnType<typeof createPool> }) {
     let count = 0;
     for (const slot of pool.slots) {
       const life = slot.mark ? FX.markSeconds : FX.puffSeconds;
-      if (slot.age >= life) continue;
-      const age = slot.age / life;
+      const elapsed =
+        slot.rate === 1 ? slot.age : impactTime(slot.age, slot.rate);
+      if (elapsed >= life) continue;
+      const age = elapsed / life;
       slot.age += dt;
       if (slot.mark) {
         m.setMatrixAt(count, slot.matrix);

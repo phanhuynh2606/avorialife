@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import * as controls from "../src/hanoi/drive-controls";
-import { Euler, Vector3 } from "three/webgpu";
+import { Euler, PerspectiveCamera, Vector3 } from "three/webgpu";
+import { beginImpactShot, frameImpact, impactTime, NO_SHOT } from "../src/hanoi/impact-camera";
 import { createPool } from "../src/vehicles/TireTrails";
 import { applyRock, brakeEffects, brakeLight, cameraShake, impactRock, impactSmoke, INITIAL_VISUALS, QUIET, signalImpact } from "../src/hanoi/ambient-effects";
 import type { HanoiAmbientTrack } from "@avoria/game-config";
@@ -326,6 +327,30 @@ it("caps camera shake, ignores a weaker duplicate and settles after 250 ms", () 
   expect(cameraShake(state, 1.25)).toBe(0);
 });
 
+it("keeps simulation time independent from the speed-based impact shot and releases the camera", () => {
+  const player = new Vector3(30, 0, 40);
+  const camera = new PerspectiveCamera(55, 1.6);
+  camera.position.set(34, 2, 34);
+  const target = new Vector3();
+  const shot = { ...NO_SHOT };
+  expect(beginImpactShot(shot, player, 0, 30, 45, 4, 0)).toBe(1);
+  expect(frameImpact(shot, camera, target, player, 0, 0, false)).toBe(false);
+  const medium = beginImpactShot(shot, player, 0, 30, 45, 6, 0);
+  const fast = beginImpactShot(shot, player, 0, 30, 45, 12, 1);
+  expect(impactTime(0.1, fast)).toBeLessThan(impactTime(0.1, medium));
+  expect(impactTime(0.1, medium)).toBeLessThan(0.1);
+  expect(frameImpact(shot, camera, target, player, 0, 1, true)).toBe(true);
+  expect(target.toArray()).toEqual([30, 0.85, 42.5]);
+  const start = camera.position.clone();
+  frameImpact(shot, camera, target, player, 0, 1.7, true);
+  expect(camera.position.y).toBeGreaterThan(start.y);
+  expect(camera.position.z).toBeGreaterThan(start.z);
+  expect(player.toArray()).toEqual([30, 0, 40]);
+  expect(frameImpact(shot, camera, target, player, 0, 2.5, true)).toBe(false);
+  beginImpactShot(shot, player, 0, 30, 45, 12, 3);
+  expect(frameImpact(shot, camera, target, player.setX(35), 0, 3.1, false)).toBe(false);
+});
+
 it("respects reduced motion and tolerates unavailable gamepad vibration", () => {
   const state = { ...QUIET };
   const playEffect = vi.fn().mockRejectedValue(new Error("disconnected"));
@@ -334,10 +359,12 @@ it("respects reduced motion and tolerates unavailable gamepad vibration", () => 
   vi.stubGlobal("navigator", { getGamepads: () => [pad] });
   vi.stubGlobal("document", { hasFocus: () => true });
   try {
-    preferences.mockReturnValueOnce({ ...controls.DEFAULT_DRIVING, reduceMotion: true });
+    preferences.mockReturnValue({ ...controls.DEFAULT_DRIVING, reduceMotion: true });
+    expect(beginImpactShot({ ...NO_SHOT }, new Vector3(), 0, 1, 2, 20, 0)).toBe(1);
     signalImpact(state, 9, 0);
     expect(cameraShake(state, 0)).toBe(0);
     expect(playEffect).not.toHaveBeenCalled();
+    preferences.mockReturnValue(controls.DEFAULT_DRIVING);
     signalImpact(state, 9, 1);
     expect(playEffect).toHaveBeenCalledWith("dual-rumble", {
       duration: 250, strongMagnitude: 0.75, weakMagnitude: 0.75,

@@ -27,6 +27,7 @@ import { bodyHitsProp } from "./prop-colliders";
 import { bodyHitsStreetTree } from "./street-tree-trunks";
 import { hitsBench } from "./hanoi-benches";
 import { playVehicleImpact } from "./vehicle-impact-audio";
+import { beginImpactShot } from "./impact-camera";
 import { useTirePool } from "../vehicles/TireTrails";
 import {
   applyRock,
@@ -254,6 +255,15 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
         const { x, z } = actor;
         if (actor.impact > 0) {
           playVehicleImpact();
+          actor.rate = vehicle.rate = beginImpactShot(
+            vehicle,
+            player,
+            actor.yaw,
+            x + origin.x,
+            z + origin.z,
+            actor.impact,
+            clock.elapsedTime,
+          );
           impactRock(actor, actor, playerBody, actor.impact, clock.elapsedTime);
           impactRock(
             vehicle,

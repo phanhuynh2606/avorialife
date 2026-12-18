@@ -3,8 +3,10 @@ import * as THREE from "three/webgpu";
 import type { VehicleCode } from "@avoria/game-config";
 import { FARM } from "../farm";
 import { QUIET, REST } from "../hanoi/ambient-effects";
+import { NO_SHOT } from "../hanoi/impact-camera";
 
-type PlayerVehicle = typeof REST &
+type PlayerVehicle = typeof NO_SHOT &
+  typeof REST &
   typeof QUIET & {
     code: VehicleCode | null;
     yaw: number;
@@ -15,6 +17,7 @@ export function usePlayerVehicle(): PlayerVehicle {
   const scene = useThree((s) => s.scene);
   return (scene.userData.playerVehicle ??= {
     ...REST,
+    ...NO_SHOT,
     ...QUIET,
     code: null,
     yaw: 0,
