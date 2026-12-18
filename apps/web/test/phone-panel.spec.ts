@@ -40,6 +40,16 @@ function renderPhone(screen: PhoneApp | null = null, crabBadge = false, badges?:
 }
 
 describe("Điện thoại", () => {
+  it("chỉ cho đổi thứ tự từ 15 ứng dụng, không tính liên kết Góp ý", () => {
+    const hudApps = { bag: "Túi", quests: "Nhiệm vụ", friends: "Bạn", chat: "Chat", mail: "Thư" };
+    const settings = { ...props, initialApp: PHONE_APP.SETTINGS, hudApps };
+    expect(renderToStaticMarkup(createElement(PhonePanel, settings))).not.toContain("Chỉnh trang chủ");
+    const html = renderToStaticMarkup(createElement(PhonePanel, {
+      ...settings, hudApps: { ...hudApps, kitchen: "Bếp" },
+    }));
+    expect(html).toContain("Ghim Chat lên đầu");
+  });
+
   it("có 9 app và hiện badge theo từng app cùng với offer Crab", () => {
     const html = renderPhone(null, true, { [PHONE_APP.EVENTS]: 2, [PHONE_APP.FARM]: 1, [PHONE_APP.GARAGE]: 0 });
     const labels = [

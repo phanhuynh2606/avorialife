@@ -19,8 +19,9 @@ export interface PlayerSettings {
   /** Điều khiển cảm ứng ngoài phố: nút bấm / vô lăng / joystick. */
   driveMode: DriveMode;
   /** Hiển thị cụm lái cảm ứng: tự động theo màn hình chạm / luôn bật / tắt. */
-  autoCollapseDrivingHud: boolean;
   touchControls: TouchControlMode;
+  /** Thu gọn nút xe và Chat mỗi lần lên xe trên màn hình nhỏ. */
+  autoCollapseDrivingHud: boolean;
   /** Người thuận tay trái: đổi bên cụm lái và cụm ga-phanh. */
   leftHand: boolean;
   /** Độ nhạy tay lái cảm ứng (0,5–1,5). */

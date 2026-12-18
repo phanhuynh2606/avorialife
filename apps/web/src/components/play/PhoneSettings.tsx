@@ -35,12 +35,32 @@ export function usePhoneWallpaper() {
 export function PhoneSettings({
   wallpaper,
   onWallpaper,
+  apps,
+  onMove,
 }: {
+  apps: { id: string; label: string }[];
+  onMove: (from: number, to: number) => void;
   wallpaper: PhoneWallpaper;
   onWallpaper: (id: PhoneWallpaper) => void;
 }) {
   return (
     <div>
+      {apps.length > 0 && (
+        <details className={styles.order}>
+          <summary>Chỉnh trang chủ</summary>
+          {apps.map(({ id, label }, index) => (
+            <div key={id}>
+              <span>{index + 1}. {label}</span>
+              <button type="button" disabled={!index} aria-label={`Ghim ${label} lên đầu`}
+                onClick={() => onMove(index, 0)}>Ghim</button>
+              <button type="button" disabled={!index} aria-label={`Đưa ${label} lên`}
+                onClick={() => onMove(index, index - 1)}>↑</button>
+              <button type="button" disabled={index === apps.length - 1} aria-label={`Đưa ${label} xuống`}
+                onClick={() => onMove(index, index + 1)}>↓</button>
+            </div>
+          ))}
+        </details>
+      )}
       <h3 className={styles.label}>Hình nền</h3>
       <div className={styles.grid} role="radiogroup" aria-label="Hình nền điện thoại">
         {PHONE_WALLPAPERS.map(({ id, name }) => (

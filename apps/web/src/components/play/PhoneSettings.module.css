@@ -1,3 +1,33 @@
+.order {
+  margin-bottom: 14px;
+  padding: 0 12px;
+  background: var(--phone-paper);
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--phone-ink);
+}
+.order summary {
+  padding: 14px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.order div {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--phone-line);
+}
+.order span { flex: 1; }
+.order button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--phone-action);
+  font-weight: 600;
+  cursor: pointer;
+}
+.order button:disabled { opacity: 0.35; cursor: default; }
+
 .label {
   margin: 6px 14px;
   color: var(--phone-muted);

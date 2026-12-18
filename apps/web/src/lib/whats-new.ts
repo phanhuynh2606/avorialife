@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Trong Cài đặt điện thoại, mở Chỉnh trang chủ để ghim ứng dụng lên đầu hoặc đổi thứ tự trên máy này.",
       "Khi lái xe trên điện thoại, chạm đồng hồ tốc độ để mở Chat và các nút xe. Bạn có thể tắt tự thu gọn trong Cài đặt → Điều khiển.",
       "Bấm nút trong game có tiếng nhấn nhẹ. Nhạc nền tự nhỏ đi khi phát giọng nói rồi trở lại mức bạn chọn.",
       "Còi xe trên phố nghe rõ bên trái hoặc phải theo góc nhìn và nhỏ dần khi xe ở xa.",

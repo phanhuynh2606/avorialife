@@ -113,6 +113,7 @@ const MAP_APP: AppSpec = {
   tagline: "Tìm đường quanh phố",
 };
 const DOCK_APPS = [PHONE_APP.CRAB, PHONE_APP.FARM] as const;
+const APP_ORDER_KEY = "avoria.phone.appOrder";
 const SCROLL_INDICATOR_IDLE_MS = 700;
 
 const HUD_APPS = [
@@ -210,6 +211,13 @@ export function PhonePanel({
   const scrollIndicatorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [mapAspect, setMapAspect] = useState(260 / 185);
   const [wallpaper, setWallpaper] = usePhoneWallpaper();
+  const [order, setOrder] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(APP_ORDER_KEY) ?? "[]");
+      if (Array.isArray(saved) && saved.every((id) => typeof id === "string")) setOrder(saved);
+    } catch {}
+  }, []);
   const [mapMode, setMapMode] = useState<"near" | "all">("near");
   const [jobsOnly, setJobsOnly] = useState(false);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
@@ -333,6 +341,22 @@ export function PhonePanel({
   const appContent = { ...apps, ...hudApps };
   const app: AppSpec | undefined = screen === PHONE_APP.MAP ? MAP_APP : HOME_APPS.find(({ id }) => id === screen)
     ?? hudAppsToShow.find(({ id }) => id === screen);
+  const gridApps = [...hudAppsToShow, ...HOME_APPS.filter((app) => app.id !== PHONE_APP.CRAB && app.id !== PHONE_APP.FARM)];
+  const canReorder = gridApps.length + DOCK_APPS.length + 1 >= 15; // Bản đồ nằm riêng trên dock.
+  if (canReorder && order.length) {
+    const rank = (id: PhoneApp) => order.includes(id) ? order.indexOf(id) : order.length;
+    gridApps.sort((a, b) => rank(a.id) - rank(b.id));
+  }
+  function moveApp(from: number, to: number) {
+    const next = gridApps.map(({ id }) => id);
+    next.splice(to, 0, ...next.splice(from, 1));
+    setOrder(next);
+    try {
+      localStorage.setItem(APP_ORDER_KEY, JSON.stringify(next));
+    } catch {
+      onNotice("Chỉ lưu thứ tự ứng dụng trong lần mở này.");
+    }
+  }
   const openApp = (id: PhoneApp) => {
     onAppOpen?.(id);
     setCurrentApp(id);
@@ -534,7 +558,8 @@ export function PhonePanel({
                         if (inCity) onClose();
                       }} />
                     ) : screen === PHONE_APP.SETTINGS ? (
-                      <PhoneSettings wallpaper={wallpaper} onWallpaper={setWallpaper} />
+                      <PhoneSettings wallpaper={wallpaper} onWallpaper={setWallpaper}
+                        apps={canReorder ? gridApps : []} onMove={moveApp} />
                     ) : screen === PHONE_APP.CRAB ? (
                       apps[screen](() => {
                         setMapMode("all");
@@ -557,7 +582,7 @@ export function PhonePanel({
                     <span className="ph-wic">{clock.night ? <Icon.moon /> : <Icon.sun />}</span>
                   </div>
                   <div className="ph-grid">
-                    {[...hudAppsToShow, ...HOME_APPS.filter((app) => app.id !== PHONE_APP.CRAB && app.id !== PHONE_APP.FARM)].map((app) => (
+                    {gridApps.map((app) => (
                       <PhoneAppButton
                         key={app.id}
                         app={app}
