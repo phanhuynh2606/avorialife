@@ -88,7 +88,8 @@ Có file nhưng chưa gắn vào thao tác nào. Gắn xong thì xoá dòng tư�
 | game_lose | Thua ván Cung Giải Trí | Chưa có hàm "thua" trong minigame-sfx |
 | cook_boil | Món luộc/nấu nước | Bếp chưa phân loại món |
 | farm_ripe | Cây vừa chín | Cần sự kiện cây chín phía client |
-| ui_click, ui_toggle | Bấm nút, bật/tắt trong Cài đặt | Chưa làm (cân nhắc kẻo ồn) |
+| ui_click | Bấm nút hoặc tab trong /play | Giãn cách 60 ms, tắt qua kênh SFX |
+| ui_toggle | Bật/tắt trong Cài đặt | Chưa dùng |
 | ui_notify | Thư/thông báo mới | Chưa làm |
 | veh_blinker | Xi nhan | Game chưa có xi nhan |
 | temple_bell | Đền/chùa | Chưa có địa điểm/sự kiện |

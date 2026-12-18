@@ -827,6 +827,7 @@ export default function PlayPage() {
           onChanged={setVehicleState}
           onToast={setToast}
           onToggleRide={() => bridge.send({ type: "toggleRide" })}
+          onChat={compactHud ? () => openPhone(PHONE_APP.CHAT) : undefined}
           onCycleView={() => bridge.send({ type: "cycleRideView" })}
           onNearestStation={(position, energy) => {
             const nearest = POIS.filter((poi) => FUEL_STATIONS[poi.code] === energy)

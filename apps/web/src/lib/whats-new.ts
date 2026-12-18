@@ -4,8 +4,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
-      "B?m n?t trong game c? ti?ng nh?n nh?. Nh?c n?n t? nh? ?i khi ph?t gi?ng n?i r?i tr? l?i m?c b?n ch?n.",
-      "C?i xe tr?n ph? nghe r? b?n tr?i ho?c ph?i theo g?c nh?n v? nh? d?n khi xe ? xa.",
+      "Khi lái xe trên điện thoại, chạm đồng hồ tốc độ để mở Chat và các nút xe. Bạn có thể tắt tự thu gọn trong Cài đặt → Điều khiển.",
+      "Bấm nút trong game có tiếng nhấn nhẹ. Nhạc nền tự nhỏ đi khi phát giọng nói rồi trở lại mức bạn chọn.",
+      "Còi xe trên phố nghe rõ bên trái hoặc phải theo góc nhìn và nhỏ dần khi xe ở xa.",
       "Ô tô cùng mẫu trên phố nay có nhiều màu sơn khác nhau.",
       "Âm thanh bớt chói khi nhiều tiếng phát cùng lúc. Thả thanh âm lượng để nghe thử từng kênh.",
       "Khi va mạnh với xe trên phố, camera xoay quanh hai xe trong khoảnh khắc quay chậm rồi trở về góc lái. Bật Giảm rung để giữ nguyên góc nhìn.",

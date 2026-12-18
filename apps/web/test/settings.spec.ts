@@ -27,6 +27,11 @@ it.each(["default", "sunny", "film", "unknown", null])("loads or repairs color p
   expect(loadSettings().colorPreset).toBe(colorPreset === "sunny" || colorPreset === "film" ? colorPreset : "default");
 });
 
+it.each([undefined, false, true, "false"])("loads driving HUD preference %s", (autoCollapseDrivingHud) => {
+  vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ autoCollapseDrivingHud }) });
+  expect(loadSettings().autoCollapseDrivingHud).toBe(autoCollapseDrivingHud !== false);
+});
+
 it("keeps a configured radio channel and repairs removed or invalid saved channels", () => {
   const storage = { getItem: vi.fn(() => '{"radioChannel":"pho-dem"}') };
   vi.stubGlobal("localStorage", storage);

@@ -19,6 +19,7 @@ export interface PlayerSettings {
   /** Điều khiển cảm ứng ngoài phố: nút bấm / vô lăng / joystick. */
   driveMode: DriveMode;
   /** Hiển thị cụm lái cảm ứng: tự động theo màn hình chạm / luôn bật / tắt. */
+  autoCollapseDrivingHud: boolean;
   touchControls: TouchControlMode;
   /** Người thuận tay trái: đổi bên cụm lái và cụm ga-phanh. */
   leftHand: boolean;
@@ -100,6 +101,7 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   invertY: false,
   seenNews: "",
   driveMode: "buttons",
+  autoCollapseDrivingHud: true,
   touchControls: "auto",
   leftHand: false,
   steerSens: 1,
@@ -131,6 +133,7 @@ export function loadSettings(): PlayerSettings {
     const quality = (["Thấp", "Trung", "Cao", "auto"] as const).find((preset) => preset === stored?.quality) ?? DEFAULT_SETTINGS.quality;
     return {
       ...DEFAULT_SETTINGS, ...stored, quality, limitFps,
+      autoCollapseDrivingHud: stored?.autoCollapseDrivingHud !== false,
       colorPreset: COLOR_PRESETS.find((preset) => preset === stored?.colorPreset) ?? DEFAULT_SETTINGS.colorPreset,
       radioChannel: RADIO_CHANNELS.find((channel) => channel.id === stored?.radioChannel)?.id ?? null,
       fovDeg: clampCameraFov(stored?.fovDeg),

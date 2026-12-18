@@ -394,6 +394,9 @@
     flex-wrap: wrap;
     width: 100%;
   }
+  .vhud-wrap:has(+ .hd2) .vhud-acts {
+    flex-wrap: wrap;
+  }
   .vhud-wrap:has(+ .hd2) .vhud-btn {
     min-height: 44px;
   }

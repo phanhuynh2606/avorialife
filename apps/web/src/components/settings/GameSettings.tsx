@@ -133,6 +133,7 @@ export function GameSettings({
     } else if (settingsTab === "controls") {
       setPref({
         touchControls: DEFAULT_SETTINGS.touchControls,
+        autoCollapseDrivingHud: DEFAULT_SETTINGS.autoCollapseDrivingHud,
         driveMode: DEFAULT_SETTINGS.driveMode,
         steerSens: DEFAULT_SETTINGS.steerSens,
         leftHand: DEFAULT_SETTINGS.leftHand,
@@ -425,6 +426,13 @@ export function GameSettings({
                     if (hit) setPref({ touchControls: hit.id });
                   }}
                 />
+              </SettingRow>
+              <SettingRow
+                label="Tự thu gọn khi lái xe"
+                desc="Trên màn hình cảm ứng, chạm đồng hồ tốc độ để mở Chat và các nút xe."
+              >
+                <Switch label="Tự thu gọn khi lái xe" checked={prefs.autoCollapseDrivingHud}
+                  onChange={(autoCollapseDrivingHud) => setPref({ autoCollapseDrivingHud })} />
               </SettingRow>
               <SettingRow
                 label="Kiểu lái cảm ứng"
