@@ -28,7 +28,7 @@ function stats(v: ReturnType<typeof upgradedVehicle>) {
     seconds
       ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
       : "—",
-    number.format((1 - v.slipMul) * 100) + "%",
+    number.format(v.slipMul * 100) + "%",
     number.format(v.brakeDistanceMul * 100) + "%",
   ];
 }
@@ -37,7 +37,7 @@ const labels = [
   "Tăng tốc",
   "Quãng đường",
   "Sạc (phút:giây)",
-  "Độ bám (giảm trượt)",
+  "Độ trượt",
   "Quãng phanh",
 ];
 
@@ -49,8 +49,11 @@ export function VehicleUpgrades({
   onBuy,
 }: VehicleUpgradesProps) {
   const [selected, setSelected] = useState<VehicleUpgradeGroup>("engine");
-  const groups = upgradeGroupsFor(def).filter(
-    (g) => owned.upgradePrices?.[g] !== undefined,
+  const available = upgradeGroupsFor(def);
+  const groups = (
+    ["engine", "brakes", "tires", "fuel", "charge"] as const
+  ).filter(
+    (g) => available.includes(g) && owned.upgradePrices?.[g] !== undefined,
   );
   const group = groups.includes(selected) ? selected : groups[0];
   if (!group) return null;
@@ -73,9 +76,16 @@ export function VehicleUpgrades({
     price && stats(upgradedVehicle(def, { ...upgrades, [group]: level + 1 }));
   return (
     <section className={styles.upgrades} aria-label="Nâng cấp xe">
+      <h3>Nâng cấp</h3>
       <div className={styles.groups}>
         {groups.map((g) => {
           const count = upgrades?.[g] ?? 0;
+          const index = { engine: 0, brakes: 5, tires: 4, fuel: 2, charge: 3 }[
+            g
+          ];
+          const after =
+            upgradePrices?.[g] &&
+            stats(upgradedVehicle(def, { ...upgrades, [g]: count + 1 }))[index];
           return (
             <button
               type="button"
@@ -89,61 +99,70 @@ export function VehicleUpgrades({
               }}
             >
               {names[g][0]}
-              <span aria-hidden="true">
-                {Array.from({ length: max }, (_, i) =>
-                  i < count ? "●" : "○",
-                ).join(" ")}
-                {upgradePrices?.[g] === null && " · Tối đa"}
+              <span>
+                {labels[index]} · Cấp {count}{" "}
+                {after ? "→ " + (count + 1) : "· Tối đa"}
               </span>
+              <strong>
+                {current[index]} {after && "→ " + after}
+              </strong>
+              <progress
+                value={after ? count + 1 : count}
+                max={max}
+                aria-label={names[g][0] + " sau nâng cấp"}
+              />
             </button>
           );
         })}
       </div>
-      <p>{names[group][1]}</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Chỉ số</th>
-            <th>Hiện tại</th>
-            <th>{next ? "Cấp " + (level + 1) : "Tối đa"}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {labels.map((label, i) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              <td>{current[i]}</td>
-              <td>
-                {next && next[i] !== current[i] ? (
-                  <strong>{next[i]}</strong>
-                ) : (
-                  (next?.[i] ?? "—")
-                )}
-              </td>
+      <details>
+        <summary>Xem chi phí nâng cấp · {names[group][0]}</summary>{" "}
+        <p>{names[group][1]}</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Chỉ số</th>
+              <th>Hiện tại</th>
+              <th>{next ? "Cấp " + (level + 1) : "Tối đa"}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <small>Tăng tốc và quãng phanh so với xe nguyên bản.</small>
-      {price && (
-        <div className={styles.actions}>
-          {(["GOLD", "GEMS"] as const).map((currency) => {
-            const cost = price[currency];
-            return cost ? (
-              <button
-                key={currency}
-                disabled={pending}
-                type="button"
-                className="gpn-btn sm"
-                onClick={() => onBuy(currency, group)}
-              >
-                Nâng · {cost.toLocaleString("vi-VN")}{" "}
-                {currency === "GOLD" ? "Xu" : "KC"}
-              </button>
-            ) : null;
-          })}
-        </div>
-      )}
+          </thead>
+          <tbody>
+            {labels.map((label, i) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td>{current[i]}</td>
+                <td>
+                  {next && next[i] !== current[i] ? (
+                    <strong>{next[i]}</strong>
+                  ) : (
+                    (next?.[i] ?? "—")
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <small>Tăng tốc và quãng phanh so với xe nguyên bản.</small>
+        {price && (
+          <div className={styles.actions}>
+            {(["GOLD", "GEMS"] as const).map((currency) => {
+              const cost = price[currency];
+              return cost ? (
+                <button
+                  key={currency}
+                  disabled={pending}
+                  type="button"
+                  className="gpn-btn sm"
+                  onClick={() => onBuy(currency, group)}
+                >
+                  Nâng · {cost.toLocaleString("vi-VN")}{" "}
+                  {currency === "GOLD" ? "Xu" : "KC"}
+                </button>
+              ) : null;
+            })}
+          </div>
+        )}
+      </details>
     </section>
   );
 }
