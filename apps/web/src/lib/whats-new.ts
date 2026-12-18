@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Đặt lại nhóm Đồ họa & Chơi sẽ đưa bản đồ nhỏ, khung chat và tên đường về vị trí ban đầu ngay.",
       "Ban công sát lòng đường được thu gọn để giữ mặt trước khi nhìn từ phố.",
+      "Khi vào vườn bằng WebGPU, trò chơi chuẩn bị đồ họa ngay trong màn chờ.",
       "Khi phố đông, bạn tốn ít dữ liệu mạng hơn để xem người khác di chuyển.",
       "Tên các mục trong Hộp thư nằm gọn trên một dòng kể cả khi có số thư bên cạnh.",
       "Hộp thư và Thu mua vừa khung điện thoại hơn. Các mục Bạn bè, chữ trong Bếp và nhãn hạng xe cũng dễ đọc hơn.",

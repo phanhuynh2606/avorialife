@@ -129,16 +129,16 @@ export function createRoadMeshCut(roads: HanoiPoint[][]) {
     let changed = false;
 
     // Mesh phố lưu XYZ liên tiếp. Đọc thẳng mảng để tránh hàng triệu lần gọi getter.
-    const xyz = position.array;
+    const xyz = position.itemSize === 3 && !("isInterleavedBufferAttribute" in position) && !position.normalized ? position.array : undefined;
     const overlaps = (start: number, end: number) => {
       let x0 = Infinity,
         y0 = Infinity,
         x1 = -Infinity,
         y1 = -Infinity;
       for (let j = start; j < end; j++) {
-        const offset = (indices ? indices[j]! : j) * 3,
-          x = xyz[offset]!,
-          y = xyz[offset + 2]!;
+        const id = indices ? indices[j]! : j,
+          x = xyz ? xyz[id * 3]! : position.getX(id),
+          y = xyz ? xyz[id * 3 + 2]! : position.getZ(id);
         x0 = Math.min(x0, x);
         x1 = Math.max(x1, x);
         y0 = Math.min(y0, y);
@@ -183,7 +183,11 @@ export function createRoadMeshCut(roads: HanoiPoint[][]) {
         const array = new Float32Array(
           (attr.count + inserted.length) * attr.itemSize,
         );
-        array.set(attr.array);
+        if ("isInterleavedBufferAttribute" in attr || attr.normalized) {
+          for (let i = 0; i < attr.count; i++)
+            for (let j = 0; j < attr.itemSize; j++)
+              array[i * attr.itemSize + j] = attr.getComponent(i, j);
+        } else array.set(attr.array);
         let offset = attr.count * attr.itemSize;
         for (const {
           source: [a, b, c],

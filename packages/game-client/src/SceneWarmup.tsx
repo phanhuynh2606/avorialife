@@ -172,7 +172,8 @@ export function SceneWarmup({
         return;
       }
       beginWarmup.current = null;
-      if (!prepared && (!webGPU || cityRadius > 0)) {
+      // Vườn cũng cần liên kết shader trước khi màn chờ nhường chỗ cho cảnh thật.
+      if (!prepared && (!webGPU || !indoor || cityRadius > 0)) {
         prepared = true;
         void precompileSceneMeshes(
           gl,
@@ -183,9 +184,8 @@ export function SceneWarmup({
             onProgress(
               warmupKey,
               64 + ratio * 14,
-              webGPU
-                ? "Đang chuẩn bị đường phố…"
-                : "Đang chuẩn bị đồ họa WebGL…",
+              !webGPU ? "Đang chuẩn bị đồ họa WebGL…" :
+                city ? "Đang chuẩn bị đường phố…" : "Đang chuẩn bị khu vườn…",
             );
           },
           { includeOffscreen: indoor, cityRadius },
@@ -197,7 +197,7 @@ export function SceneWarmup({
       onProgress(warmupKey, 78, "Đang chuẩn bị cảnh…");
       budget.current = budgetWarmRenders(
         gl,
-        city || !webGPU ? WARM_BUDGET_MS : undefined,
+        indoor && webGPU && !city ? undefined : WARM_BUDGET_MS,
       );
       completeFrame.current = false;
       waitFrames.current = 4;

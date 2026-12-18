@@ -1,6 +1,9 @@
 import { it, expect } from "vitest";
 import {
   BoxGeometry,
+  BufferGeometry,
+  InterleavedBuffer,
+  InterleavedBufferAttribute,
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
@@ -28,6 +31,21 @@ import { buildI2tGeometry } from "../src/hanoi/i2t-parts";
 import { buildNhaOngGeometry } from "../src/hanoi/nha-ong";
 import { NHA_PHAP_VANG_PARTS } from "../src/hanoi/nha-phap-vang.generated";
 import { buildRoof } from "../src/hanoi/roofs";
+
+it("cắt đúng XYZ khi vị trí xen kẽ dữ liệu khác", () => {
+  const data = new InterleavedBuffer(new Float32Array([
+    99, -1, 0, 0, 99, 1, 0, 0, 99, -1, 1, 0,
+  ]), 4);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new InterleavedBufferAttribute(data, 3, 1));
+  createRoadMeshCut([[
+    { x: 0, y: -1 }, { x: 2, y: -1 }, { x: 2, y: 1 }, { x: 0, y: 1 },
+  ]])(geometry);
+  const position = geometry.getAttribute("position");
+  expect(position.getX(0)).toBe(-1);
+  expect(geometry.index?.count).toBe(6);
+  for (const id of geometry.index!.array) expect(position.getX(id)).toBeLessThanOrEqual(0);
+});
 
 it("thu cả ban công sát đường và giữ nguyên mặt tiền quay vào sân", () => {
   const cut = createRoadMeshCut([[
