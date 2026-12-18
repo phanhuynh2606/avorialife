@@ -21,6 +21,7 @@ const NO_BADGES = { gift: 0, quest: 0, friend: 0, order: 0, mail: 0 };
  */
 export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: (message: string) => void) {
   const [badges, setBadges] = useState(NO_BADGES);
+  const [ordersLeft, setOrdersLeft] = useState<number>();
   const [daily, setDaily] = useState<DailyQuestResponse | null>(null);
   const [notifications, setNotifications] = useState<(NotificationFeed & { stale?: true }) | null>();
   const knownNotifications = useRef<Set<string> | null>(null);
@@ -78,6 +79,7 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
     if (messages.length) onToast(`✓ ${[...new Set(messages)].join(" · ")}`);
     let order: number | undefined;
     if (ordersRes) {
+      setOrdersLeft(ordersRes.unlocked ? ordersRes.orders.filter((o) => !o.delivered).length : 0);
       const counts: Record<string, number> = {};
       for (const it of invRes ?? fallbackItems() ?? []) counts[it.code] = (counts[it.code] ?? 0) + it.quantity;
       order = countDeliverableOrders(ordersRes, counts);
@@ -98,6 +100,6 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
       events: unread.filter((item) => item.kind === NOTIFICATION_KIND.EVENT_START).length,
       farm: unread.filter((item) => item.kind === NOTIFICATION_KIND.CROP_READY || item.kind === NOTIFICATION_KIND.DOG_HUNGRY).length,
     },
-    daily, notifications, refreshBadges, patchMailBadge,
+    daily, ordersLeft, notifications, refreshBadges, patchMailBadge,
   };
 }

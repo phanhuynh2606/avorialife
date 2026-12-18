@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Mở Hôm nay trên điện thoại để đến cây sắp chín, chăm vật nuôi đói, xem đơn hàng, nhiệm vụ và sự kiện.",
       "Ví thêm mục tiêu nâng nhà, nâng chuồng và tự ẩn xe bạn đã sở hữu.",
       "Trong Ví, chọn xe muốn mua để xem còn thiếu bao nhiêu Xu. Khi đủ tiền, bạn có thể bật chỉ đường đến cửa hàng.",
       "Trong Cài đặt điện thoại, mở Chỉnh trang chủ để ghim ứng dụng lên đầu hoặc đổi thứ tự trên máy này.",

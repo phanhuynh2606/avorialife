@@ -41,7 +41,6 @@ type House = { building: unknown; next: { level: number; costXu: number } | null
 
 interface PhoneWalletProps {
   owned?: readonly { kind: string }[];
-  barns?: readonly BarnView[];
   onUpgrade?: (barn?: BarnType) => void;
   onNavigate: (code: string) => void;
   profile: Pick<Profile, "id" | "gold" | "gems" | "tickets">;
@@ -49,15 +48,19 @@ interface PhoneWalletProps {
 
 type LedgerItem = WalletLedgerPage["items"][number];
 
-function SavingsGoal({ profile, onNavigate, owned, barns, onUpgrade }: PhoneWalletProps) {
+function SavingsGoal({ profile, onNavigate, owned, onUpgrade }: PhoneWalletProps) {
   const [house, setHouse] = useState<House>();
+  const [barns, setBarns] = useState<BarnView[]>();
+  const upgrades = !!onUpgrade;
   useEffect(() => {
-    if (!onUpgrade) return;
+    if (!upgrades) return;
     const controller = new AbortController();
+    void api<BarnView[]>("v1/livestock/barns", { signal: controller.signal })
+      .then(setBarns).catch(() => setBarns(undefined));
     void api<House>("v1/home/house", { signal: controller.signal })
       .then(setHouse).catch(() => setHouse(undefined));
     return () => controller.abort();
-  }, [profile.id, !!onUpgrade]);
+  }, [profile.id, upgrades]);
   const key = profile.id && `avoria.wallet.goal.${profile.id}`;
   const [choice, setChoice] = useState("");
   useEffect(() => {

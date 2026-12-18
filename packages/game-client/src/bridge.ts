@@ -103,7 +103,8 @@ export type GameCommand =
   | {
       type: "walkTo";
       id: number;
-      clip:
+      // Chỉ đường từ điện thoại không diễn động tác thu hoạch.
+      clip?:
         | "digging"
         | "planting"
         | "watering"

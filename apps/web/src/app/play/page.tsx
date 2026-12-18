@@ -87,7 +87,7 @@ export default function PlayPage() {
   const weather = useWorldWeather();
   const { farm, farmRef, visiting, visitingRef, setVisit, patchPlot, patchPlots, refreshFarm, refreshVisit, resendScene } = useFarm(bridge);
   const bagItems = useCallback(() => farmRef.current?.items, [farmRef]);
-  const { badges, daily, notifications, refreshBadges, patchMailBadge } = useBadges(bagItems, setToast);
+  const { badges, daily, ordersLeft, notifications, refreshBadges, patchMailBadge } = useBadges(bagItems, setToast);
   const [sideOpen, setSideOpen] = useState<string | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
@@ -227,10 +227,14 @@ export default function PlayPage() {
     onRideBalance: () => void load(),
   });
   const returnToFarm = () => leaveCity();
+  const homeAction = useRef<(() => void) | null>(null);
   const openAtHome = (run: () => void) => {
     closePhone();
-    if (place === "city") return leaveCity(run);
-    if (visiting) goHome();
+    if (place === "city") return leaveCity(() => { homeAction.current = run; });
+    if (visiting) {
+      homeAction.current = run;
+      return goHome();
+    }
     run();
   };
   const visitFarm = (visit: VisitFarmData) => {
@@ -252,6 +256,13 @@ export default function PlayPage() {
     place, destinationKnown, profilePending, farmPending, sceneReady,
     sceneLoading: !!sceneLoading, sceneFade: sceneFadePending,
   });
+  // Khi đổi vườn, đợi lệnh đi cũ được xóa và cảnh nhà nhận điều khiển.
+  useEffect(() => {
+    if (place !== "farm" || visiting || !dialogSceneReady || !farm) return;
+    const run = homeAction.current;
+    homeAction.current = null;
+    run?.();
+  }, [place, visiting, dialogSceneReady, farm]);
   const {
     story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide,
     guide, mapMarks, lastHighlight,
@@ -703,6 +714,18 @@ export default function PlayPage() {
 
   const renderPhone = (chatApp: React.ReactNode, chatBadge: boolean) => phoneOpen && createPortal(
     <PlayPhone
+      today={{
+        ordersLeft, serverOffset,
+        onOrders: () => { closeModals(); setOrdersOpen(true); },
+        onQuests: () => { closeModals(); setQuestOpen(true); },
+        onEvents: () => openPhone(PHONE_APP.EVENTS),
+        onBarn: (type) => openAtHome(() => setBarnOpen(type)),
+        onTree: (tree) => openAtHome(() => walkThen(() => setSelectedTree(tree), { tree })),
+        onPlot: (plotIndex) => openAtHome(() => walkThen(() => {
+          setPlotAt([window.innerWidth / 2, window.innerHeight / 2]);
+          setSelectedPlot(plotIndex);
+        }, { plotIndex })),
+      }}
       onUpgrade={(barn) => openAtHome(() => barn ? setBarnOpen(barn) : setHomeOpen(true))}
       key={String(phoneScreen)}
       initialApp={typeof phoneScreen === "string" ? phoneScreen : undefined}

@@ -11,15 +11,15 @@ interface PhoneFarmSummaryProps {
 }
 
 // Giữ cùng ưu tiên với bảng chuồng: lượt có sản phẩm được thu trước.
-const isHungry = (animal: BarnView["animals"][number]) => !animal.old && !animal.readyAt && !animal.pendingCycles;
+export const isHungry = (animal: BarnView["animals"][number]) => !animal.old && !animal.readyAt && !animal.pendingCycles;
 
 interface FarmSummary {
   plots: FarmPlotView[];
   barns: BarnView[];
-  trees: { code: string; name: string; owned: boolean; ripe: boolean }[];
+  trees: { code: string; name: string; owned: boolean; ripe: boolean; readyAt: string | null }[];
 }
 
-export function PhoneFarmSummary({ pets }: PhoneFarmSummaryProps) {
+export function usePhoneFarmSummary() {
   const [summary, setSummary] = useState<FarmSummary>();
   const [error, setError] = useState(false);
 
@@ -40,6 +40,11 @@ export function PhoneFarmSummary({ pets }: PhoneFarmSummaryProps) {
     return () => controller.abort();
   }, []);
 
+  return { summary, error };
+}
+
+export function PhoneFarmSummary({ pets }: PhoneFarmSummaryProps) {
+  const { summary, error } = usePhoneFarmSummary();
   if (error) return <p role="status">Không tải được vườn và chuồng.</p>;
   if (!summary) return <p role="status">Đang tải vườn và chuồng…</p>;
   const ripePlots = summary.plots.filter((plot) => plot.status === "READY");

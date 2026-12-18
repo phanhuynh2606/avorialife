@@ -24,7 +24,7 @@ export function usePlayerWalkAction(
     id: number;
     goal: THREE.Vector3;
     face: [number, number];
-    clip: AvatarClip;
+    clip?: AvatarClip;
     route: THREE.Vector3[];
     cur: THREE.Vector3 | null;
   } | null>(null);
@@ -40,7 +40,8 @@ export function usePlayerWalkAction(
     bridge?.emit({ type: "walkDone", id: w.id, ok });
     if (!ok) return;
     faceTo.current = w.face;
-    setOneShot((o) => ({ clip: w.clip, n: (o?.n ?? 0) + 1 }));
+    const clip = w.clip;
+    if (clip) setOneShot((o) => ({ clip, n: (o?.n ?? 0) + 1 }));
   };
   useEffect(
     () =>

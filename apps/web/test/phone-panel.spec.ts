@@ -9,6 +9,7 @@ import {
   type PhoneApp,
 } from "../src/components/PhonePanel";
 import { PhoneWallet } from "../src/components/play/PhoneWallet";
+import { harvestHint } from "../src/components/play/PhoneToday";
 
 vi.mock("react", async (importOriginal) => {
   const react = await importOriginal<typeof import("react")>();
@@ -30,6 +31,7 @@ const props: ComponentProps<typeof PhonePanel> = {
     [PHONE_APP.GARAGE]: "Xe của bạn",
     [PHONE_APP.GUILD]: "Danh bạ hợp tác xã",
     [PHONE_APP.WALLET]: "Lịch sử giao dịch",
+    [PHONE_APP.TODAY]: "Danh sách hôm nay",
   },
 };
 
@@ -40,8 +42,16 @@ function renderPhone(screen: PhoneApp | null = null, crabBadge = false, badges?:
 }
 
 describe("Điện thoại", () => {
+  it("nhắc trước 15 phút theo giờ máy chủ, không báo cây chưa có lịch", () => {
+    const now = Date.parse("2026-12-18T08:00:00Z");
+    expect(harvestHint(false, null, now)).toBeUndefined();
+    expect(harvestHint(false, "2026-12-18T08:15:01Z", now)).toBeUndefined();
+    expect(harvestHint(false, "2026-12-18T08:15:00Z", now)).toBe("Còn 15 phút");
+    expect(harvestHint(false, "2026-12-18T08:00:00Z", now)).toBe("Đến giờ thu hoạch");
+    expect(harvestHint(true, null, now)).toBe("Đã chín");
+  });
   it("chỉ cho đổi thứ tự từ 15 ứng dụng, không tính liên kết Góp ý", () => {
-    const hudApps = { bag: "Túi", quests: "Nhiệm vụ", friends: "Bạn", chat: "Chat", mail: "Thư" };
+    const hudApps = { bag: "Túi", quests: "Nhiệm vụ", friends: "Bạn", chat: "Chat" };
     const settings = { ...props, initialApp: PHONE_APP.SETTINGS, hudApps };
     expect(renderToStaticMarkup(createElement(PhonePanel, settings))).not.toContain("Chỉnh trang chủ");
     const html = renderToStaticMarkup(createElement(PhonePanel, {
@@ -50,13 +60,14 @@ describe("Điện thoại", () => {
     expect(html).toContain("Ghim Chat lên đầu");
   });
 
-  it("có 9 app và hiện badge theo từng app cùng với offer Crab", () => {
-    const html = renderPhone(null, true, { [PHONE_APP.EVENTS]: 2, [PHONE_APP.FARM]: 1, [PHONE_APP.GARAGE]: 0 });
+  it("có 10 app và hiện badge theo từng app cùng với offer Crab", () => {
+    const html = renderPhone(null, true, { [PHONE_APP.TODAY]: 1, [PHONE_APP.EVENTS]: 2, [PHONE_APP.FARM]: 1, [PHONE_APP.GARAGE]: 0 });
     const labels = [
       ...html.matchAll(/class="ph-app(?: dock)?" aria-label="([^"]+)"/g),
     ].map((match) => match[1]?.replaceAll("&amp;", "&"));
     // Lưới màn hình chính trước, rồi dock: Bản Đồ, Crab, Vườn & Thú.
     expect(labels).toEqual([
+      "Hôm nay, có thông báo mới",
       "Sự Kiện, có thông báo mới",
       "Khám phá",
       "Lán Xe",
@@ -67,7 +78,7 @@ describe("Điện thoại", () => {
       "Crab, có đơn mới",
       "Vườn & Thú, có thông báo mới",
     ]);
-    expect(html.match(/class="ph-badge"/g)).toHaveLength(3);
+    expect(html.match(/class="ph-badge"/g)).toHaveLength(4);
     expect(renderPhone()).not.toContain("ph-badge");
     expect(html).not.toMatch(
       /ph-pager|ph-dots|Hạt Giống|Thu Mua|Đơn Hàng|Nhiệm vụ|Bạn Bè|Hộp Thư|Chợ trời/,
@@ -75,6 +86,7 @@ describe("Điện thoại", () => {
   });
 
   it.each([
+    [PHONE_APP.TODAY, "Danh sách hôm nay"],
     [PHONE_APP.CRAB, "Bảng giao hàng"],
     [PHONE_APP.EVENTS, "Sự kiện Xóm Vườn"],
     [PHONE_APP.FARM, "Các cây đã chín"],

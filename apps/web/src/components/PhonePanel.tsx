@@ -33,6 +33,7 @@ import styles from "./PhonePanel.module.css";
 import type { DailyQuestResponse } from "./QuestPanel";
 
 export const PHONE_APP = {
+  TODAY: "today",
   CRAB: "crab",
   EVENTS: "events",
   DISCOVERY: "discovery",
@@ -67,6 +68,7 @@ interface AppSpec {
 }
 
 const HOME_APPS: AppSpec[] = [
+  { id: PHONE_APP.TODAY, icon: Icon.clock, tone: "ph-t-teal", label: "Hôm nay", brand: "Hôm nay làm gì?" },
   { id: PHONE_APP.CRAB, icon: Icon.crab, tone: "ph-t-rose", label: "Crab", brand: "Crab Tài xế", tagline: "Giao nhanh, chạy an toàn" },
   {
     id: PHONE_APP.EVENTS,

@@ -138,6 +138,14 @@
 }
 
 /* Ví: thẻ ngân hàng + sao kê. */
+.ph-inline-body .ph-today {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ph-today .gpn-btn { flex: none; }
+
 .ph-goal {
   display: grid;
   gap: 8px;
