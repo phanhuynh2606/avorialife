@@ -1,6 +1,6 @@
 // Đặt căn nhà đinh (nha-ong.ts) và đồ vật phố (street-props.ts) lên bản đồ Hoàn Kiếm.
 // Mỗi phần lưới vẽ bằng 1 InstancedMesh; đồ nhỏ chỉ hiện trong PROP_DISTANCE quanh camera.
-import { memo, useContext, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useContext, useEffect, useState, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, HANOI_OFFSET, planStreetLife, type HanoiPoint as Point } from "@avoria/game-config";
@@ -203,6 +203,7 @@ interface Part {
   material: THREE.Material;
   shadow?: boolean;
   camBlock?: boolean;
+  ownsGeometry?: boolean;
 }
 
 export function createPropBatchUpdate(
@@ -232,6 +233,11 @@ export function createPropBatchUpdate(
       mesh.count = shown;
       mesh.visible = shown > 0;
       if (changed) mesh.instanceMatrix.needsUpdate = true;
+      // The initial update includes every pose. Later camera culling only removes instances.
+      if (!camera && shown) {
+        mesh.computeBoundingBox();
+        mesh.boundingSphere = mesh.boundingBox!.getBoundingSphere(new THREE.Sphere());
+      }
     }
   };
 }
@@ -248,7 +254,6 @@ const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts
   useLayoutEffect(() => {
     update.current = createPropBatchUpdate(refs.current.filter((mesh) => mesh !== null), poses, maxDistance);
     update.current();
-    for (const mesh of refs.current) mesh?.computeBoundingSphere();
     last.current = -1;
   }, [parts, poses, maxDistance]);
   useFrame(({ camera, clock }) => {
@@ -282,27 +287,42 @@ const propSolidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughn
 /** Lô dựng bộ nhà ống img2threejs, để HanoiSigns gắn chữ biển đúng chỗ */
 export const hanoiKitLots = () => getPropLots().kitLots;
 
-export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, vignettes = true }: BenchSurroundings & { vignettes?: boolean }) {
-  const overview = useContext(HanoiFlagMapContext)?.compactOverview ?? false;
-  const plan = useMemo(() => planHanoiProps({ trees, sidewalk }), [trees, sidewalk]);
+export function HanoiPropColliders({ sidewalk, vignettes }: Pick<BenchSurroundings, "sidewalk"> & { vignettes: boolean }) {
   // Đồ phố chỉ dựng ở client nên không có trong HANOI_WALK: đăng ký chân món đang vẽ để người và xe không đi xuyên
   useLayoutEffect(() => {
     setPropBoxes(streetPropBoxes(sidewalk, vignettes));
     return () => setPropBoxes([]);
   }, [sidewalk, vignettes]);
-  const houses = useMemo(() => {
+  return null;
+}
+
+type Batch = { poses: THREE.Matrix4[]; distance: number; build: () => Part[] };
+
+function PropBatch({ batch }: { batch: Batch }) {
+  const parts = useMemo(batch.build, [batch]);
+  useDispose(parts, items => {
+    for (const part of items) if (part.ownsGeometry) part.geometry.dispose();
+  });
+  return <Instances parts={parts} poses={batch.poses} maxDistance={batch.distance} />;
+}
+
+export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, onBuilt }: BenchSurroundings & { onBuilt?: () => void }) {
+  const overview = useContext(HanoiFlagMapContext)?.compactOverview ?? false;
+  const plan = useMemo(() => planHanoiProps({ trees, sidewalk }), [trees, sidewalk]);
+  const batches = useMemo(() => {
+    const result: Batch[] = [];
     const solidMat = createNhaOngMaterial();
-    const variants = Object.keys(plan.nhaOng) as NhaOngVariant[];
-    return variants
-      .filter((v) => plan.nhaOng[v].length > 0)
-      .map((v) => {
+    for (const v of Object.keys(plan.nhaOng) as NhaOngVariant[]) {
+      const poses = plan.nhaOng[v];
+      if (!poses.length) continue;
+      result.push({ poses, distance: HOUSE_DISTANCE, build: () => {
         const g = buildNhaOngGeometry(v, overview && v !== "goi-dau");
         const solid = extendBuildingBase(
           g.solid.clone(),
           HANOI_SURFACE.sidewalk,
         );
         const parts: Part[] = [
-          { geometry: solid, material: solidMat, shadow: true, camBlock: true },
+          { geometry: solid, material: solidMat, shadow: true, camBlock: true, ownsGeometry: true },
           { geometry: g.glass, material: glassMat },
           { geometry: g.glow, material: glowMat },
         ];
@@ -312,56 +332,48 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, 
             material: createFoliageMaterial(),
             shadow: true,
           });
-        return { v, parts, solid };
-      });
-  }, [plan.nhaOng, overview]);
-  useDispose(houses, (items) => items.forEach(({ solid }) => solid.dispose()));
-  const salonParts = useMemo<Part[]>(() => {
-    const k = buildSalonKiosk();
-    return [
-      { geometry: k.solid, material: propSolidMat, shadow: true },
-      { geometry: k.foliage, material: createFoliageMaterial() },
-    ];
-  }, []);
-  const kitParts = useMemo<Part[][]>(
-    () =>
-      KIT_HOUSES.map((parts) => {
+        return parts;
+      } });
+    }
+    result.push({ poses: plan.salon, distance: HOUSE_DISTANCE, build: () => {
+      const k = buildSalonKiosk();
+      return [
+        { geometry: k.solid, material: propSolidMat, shadow: true },
+        { geometry: k.foliage, material: createFoliageMaterial() },
+      ];
+    } });
+    KIT_HOUSES.forEach((parts, i) => {
+      result.push({ poses: plan.kit[i]!, distance: HOUSE_DISTANCE, build: () => {
         const geometry = buildKitHouseGeometry(parts, overview);
         extendBuildingBase(geometry, HANOI_SURFACE.sidewalk);
-        return [
-          { geometry, material: propSolidMat, shadow: true, camBlock: true },
-        ];
-      }),
-    [overview],
-  );
-  useDispose(kitParts, (kits) => kits.flat().forEach(({ geometry }) => geometry.dispose()));
-  const propParts = useMemo(
-    () => (Object.keys(plan.props) as StreetPropId[])
-      .filter((id) => !overview || id === STONE_BENCH)
-      .map((id) => {
+        return [{ geometry, material: propSolidMat, shadow: true, camBlock: true, ownsGeometry: true }];
+      } });
+    });
+    for (const id of Object.keys(plan.props) as StreetPropId[]) {
+      if (overview && id !== STONE_BENCH) continue;
+      result.push({ poses: plan.props[id], distance: PROP_DISTANCE, build: () => {
         const g = buildStreetProp(id);
         const parts: Part[] = [{ geometry: g.solid, material: propSolidMat, shadow: true }];
         if (g.cards.getAttribute("position").count) {
           parts.push({ geometry: g.cards, material: createFoliageMaterial(PROPS_ATLAS_URL) });
         }
         if (g.glass) parts.push({ geometry: g.glass, material: glassMat });
-        return { id, parts };
-      }),
-    [plan, overview],
-  );
-  return (
-    <>
-      {/* shortcut: ngoài HOUSE_DISTANCE lô bị trống thay vì về khối procedural; cần LOD nếu sương mù bị giảm */}
-      {houses.map(({ v, parts }) => (
-        <Instances key={v} parts={parts} poses={plan.nhaOng[v]} maxDistance={HOUSE_DISTANCE} />
-      ))}
-      <Instances parts={salonParts} poses={plan.salon} maxDistance={HOUSE_DISTANCE} />
-      {kitParts.map((parts, i) => (
-        <Instances key={i} parts={parts} poses={plan.kit[i]!} maxDistance={HOUSE_DISTANCE} />
-      ))}
-      {propParts.map(({ id, parts }) => (
-        <Instances key={id} parts={parts} poses={plan.props[id]} maxDistance={PROP_DISTANCE} />
-      ))}
-    </>
-  );
+        return parts;
+      } });
+    }
+    return result;
+  }, [plan, overview]);
+  const [count, setCount] = useState(1);
+  useEffect(() => {
+    if (!onBuilt) return;
+    if (count >= batches.length) {
+      onBuilt();
+      return;
+    }
+    const frame = requestAnimationFrame(() => setCount(count + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [batches.length, count, onBuilt]);
+  return batches.slice(0, onBuilt ? count : batches.length).map((batch, i) => (
+    <PropBatch key={i} batch={batch} />
+  ));
 });
