@@ -2,7 +2,8 @@ import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useState, type RefObject } from "react";
 import * as THREE from "three/webgpu";
 
-const CITY_PARALLEL_PASSES = 8;
+const CITY_WEBGPU_PASSES = 16;
+const CITY_WEBGL_PASSES = 8;
 const CITY_PASSES_PER_TASK = 2;
 
 type CompileProgress = (event: Pick<ProgressEvent, "loaded" | "total">) => void;
@@ -367,9 +368,10 @@ export async function precompileSceneMeshes(
     if (!active() || objects.length === 0) return;
     // Three r186 awaits each pipeline in a pass. Overlap a bounded number of city passes.
     // WebGLBackend.parallel holds KHR_parallel_shader_compile after initialization.
-    const limit =
-      webGPU || (backend?.isWebGLBackend && backend.parallel)
-        ? CITY_PARALLEL_PASSES
+    const limit = webGPU
+      ? CITY_WEBGPU_PASSES
+      : backend?.isWebGLBackend && backend.parallel
+        ? CITY_WEBGL_PASSES
         : 1;
     const passes = city ? Math.min(limit, objects.length) : 1;
     const selected = new Map(objects.map((object, i) => [object, i % passes]));

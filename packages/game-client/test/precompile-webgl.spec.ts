@@ -283,7 +283,7 @@ it("prepares every selected mesh, including duplicate shader families, in one sc
 });
 
 it.each([
-  { backend: { isWebGPUBackend: true }, expected: 8 },
+  { backend: { isWebGPUBackend: true }, expected: 16 },
   { backend: { isWebGLBackend: true, parallel: {} }, expected: 8 },
   { backend: { isWebGLBackend: true, parallel: null }, expected: 1 },
 ])(
@@ -291,7 +291,7 @@ it.each([
   async ({ backend, expected }) => {
     const scene = new Scene();
     const camera = new PerspectiveCamera();
-    const meshes = Array.from({ length: 9 }, () => new Mesh(new BoxGeometry()));
+    const meshes = Array.from({ length: 17 }, () => new Mesh(new BoxGeometry()));
     const hidden = new Mesh(new BoxGeometry());
     hidden.visible = false;
     scene.add(hidden, ...meshes);

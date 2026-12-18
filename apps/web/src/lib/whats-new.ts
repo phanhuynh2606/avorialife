@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "19/12/2026",
     items: [
       "Khi gửi góp ý, bạn có thể chọn ảnh đính kèm bằng nút Chọn ảnh.",
+      "Vào phố Hà Nội nhanh hơn trên máy dùng WebGPU.",
       "Giảm khựng hình khi lái xe qua dãy nhà ống ở Hà Nội.",
       "GPS làm sáng thẻ chỉ đường và hiện mũi tên trái hoặc phải khi sắp rẽ.",
       "Sau hướng dẫn, bạn sẽ thấy tin mới một lần cho mỗi bản cập nhật.",
