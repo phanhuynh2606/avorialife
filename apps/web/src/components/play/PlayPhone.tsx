@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
+import { api } from "../../lib/api";
+import type { BarnView } from "../BarnPanel";
 import { CITY_MAP_POIS, distance, FUEL_STATIONS, SPAWN_POINT, VEHICLES } from "@avoria/game-config";
 import type { useBadges } from "../../hooks/use-badges";
 import { GaragePanel } from "../GaragePanel";
@@ -24,6 +26,7 @@ interface PlayPhoneProps extends Omit<
 > {
   badges: Pick<ReturnType<typeof useBadges>["badges"], "events" | "farm">;
   hudBadges?: ComponentProps<typeof PhonePanel>["badges"];
+  onUpgrade?: ComponentProps<typeof PhoneWallet>["onUpgrade"];
   profile: Pick<Profile, "id" | "level" | "gold" | "gems" | "tickets"> | null;
   pets: ComponentProps<typeof PhoneFarmSummary>["pets"];
   crab: Omit<ComponentProps<typeof ShipperPanel>, "onClose" | "embedded" | "onNavigate">;
@@ -35,6 +38,7 @@ interface PlayPhoneProps extends Omit<
 export function PlayPhone({
   badges,
   hudBadges,
+  onUpgrade,
   profile,
   pets,
   crab,
@@ -44,6 +48,14 @@ export function PlayPhone({
   ...phone
 }: PlayPhoneProps) {
   const signIn = <p>Đăng nhập để sử dụng ứng dụng này.</p>;
+  const [barns, setBarns] = useState<BarnView[]>();
+  useEffect(() => {
+    if (!profile?.id) return;
+    const controller = new AbortController();
+    void api<BarnView[]>("v1/livestock/barns", { signal: controller.signal })
+      .then(setBarns).catch(() => setBarns(undefined));
+    return () => controller.abort();
+  }, [profile?.id]);
   const [crabScreen, setCrabScreen] = useState<typeof CRAB_SCREEN[keyof typeof CRAB_SCREEN]>(ride ? CRAB_SCREEN.RIDE : CRAB_SCREEN.PARCEL);
   const [walletScreen, setWalletScreen] = useState<typeof WALLET_SCREEN[keyof typeof WALLET_SCREEN]>(WALLET_SCREEN.LEDGER);
   const energy = garage.state.active ? VEHICLES[garage.state.active]?.energy : undefined;
@@ -110,7 +122,8 @@ export function PlayPhone({
           <>
             <Segmented label="Ví và Chợ trời" value={walletScreen} options={Object.values(WALLET_SCREEN)} onChange={setWalletScreen} />
             {walletScreen === WALLET_SCREEN.LEDGER
-              ? <PhoneWallet profile={profile} onNavigate={navigateToPoi} />
+              ? <PhoneWallet profile={profile} onNavigate={navigateToPoi}
+                  owned={garage.state.vehicles} barns={barns} onUpgrade={onUpgrade} />
               : <MarketPanel onClose={phone.onClose} onChanged={onChanged} embedded />}
           </>
         ) : (

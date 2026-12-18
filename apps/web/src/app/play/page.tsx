@@ -227,6 +227,12 @@ export default function PlayPage() {
     onRideBalance: () => void load(),
   });
   const returnToFarm = () => leaveCity();
+  const openAtHome = (run: () => void) => {
+    closePhone();
+    if (place === "city") return leaveCity(run);
+    if (visiting) goHome();
+    run();
+  };
   const visitFarm = (visit: VisitFarmData) => {
     if (place === "farm") enterVisit(visit);
     else leaveCity(() => enterVisit(visit));
@@ -697,6 +703,7 @@ export default function PlayPage() {
 
   const renderPhone = (chatApp: React.ReactNode, chatBadge: boolean) => phoneOpen && createPortal(
     <PlayPhone
+      onUpgrade={(barn) => openAtHome(() => barn ? setBarnOpen(barn) : setHomeOpen(true))}
       key={String(phoneScreen)}
       initialApp={typeof phoneScreen === "string" ? phoneScreen : undefined}
       suspended={!!reportMsg}
