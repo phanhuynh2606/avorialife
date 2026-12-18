@@ -97,6 +97,7 @@ import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-
 import { createDrivePadReader } from "./hanoi/drive-controls";
 import { driveInput, moveCityVehicle, moveDrivingGroundVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
 import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
+import { cameraShake, signalImpact } from "./hanoi/ambient-effects";
 
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
 const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9;
@@ -493,7 +494,7 @@ export function PlayerController({
   usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding);
 
   const restorePhoto = useRef<(() => void) | null>(null);
-  useFrame(({ camera, scene }, dt) => {
+  useFrame(({ camera, scene, clock }, dt) => {
     let photo = bridge?.photo;
     if (photo && (!outdoor || target.current || fishingView || npcRideRef.current || rideTransition || Math.abs(rideV.current) > 0.05)) {
       photo.cancel("Hãy dừng hẳn ở ngoài phố trước khi chụp ảnh.");
@@ -775,7 +776,10 @@ export function PlayerController({
         ? 1 - (1 - motion.speedScale) * tune.curbLossMul
         : motion.speedScale;
       if (motion.blockedBy && speedBefore - Math.abs(rideV.current) >= 1) {
-        if (motion.blockedBy === VEHICLE_BLOCK.OBSTACLE) playVehicleImpact();
+        if (motion.blockedBy === VEHICLE_BLOCK.OBSTACLE) {
+          playVehicleImpact();
+          signalImpact(playerVehicle, speedBefore, clock.elapsedTime);
+        }
         markVehicleMovement("client", {
           reason: motion.blockedBy, x: from.x, z: from.y, vehicle: mountedCode.current,
           beforeKmh: speedBefore * 3.6, afterKmh: Math.abs(rideV.current) * 3.6,
@@ -913,6 +917,7 @@ export function PlayerController({
       cameraTarget.set(renderPosition.x, surfaceHeight + vaultLift + 0.95, renderPosition.z);
       framePhoto(camera, cameraTarget, yaw.current, photo, ridingRef.current && activeVehicle === "car");
     } else updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, outdoor, riding: ridingRef.current, activeVehicle,
+      shake: cameraShake(playerVehicle, clock.elapsedTime),
       carCode, carZoom: carZoom.current, windshield: windshield.current, look: gamepad?.rear ? { side: 0, rear: true } : driverLook.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, fovDeg, walkView, reset, dt });

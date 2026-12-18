@@ -8,7 +8,7 @@ const audit = vi.hoisted(() => ({
   ready: false,
   prepared: [] as THREE.Object3D[],
   frames: [] as ((
-    state: { camera: THREE.PerspectiveCamera },
+    state: { camera: THREE.PerspectiveCamera; clock: { elapsedTime: number } },
     dt: number,
   ) => void)[],
   cleanup: [] as (() => void)[],
@@ -26,6 +26,7 @@ vi.mock("react", () => ({
 vi.mock("@react-three/fiber", () => ({
   useFrame: (frame: (typeof audit.frames)[number]) => audit.frames.push(frame),
 }));
+vi.mock("../src/vehicles/TireTrails", () => ({ useTirePool: () => null }));
 vi.mock("../src/hooks/use-precompiled", () => ({
   usePrecompiled: (object: THREE.Object3D) => {
     audit.prepared.push(object);
@@ -68,8 +69,20 @@ it("prepares the entire traffic group before showing or animating its instances"
   meshes.forEach((mesh) => {
     mesh.count = 1;
   });
-  audit.frames[0]!({ camera: new THREE.PerspectiveCamera() }, 0.1);
+  audit.frames[0]!(
+    { camera: new THREE.PerspectiveCamera(), clock: { elapsedTime: 0 } },
+    0.1,
+  );
   expect(meshes.map((mesh) => mesh.count)).toEqual([1, 1, 1]);
+});
+
+it("keeps cars and motorbikes on low quality without the pedestrian batch", () => {
+  const element = HanoiAmbient({
+    paths: { vehicles: [], walkers: [] },
+    tier: "Thấp",
+  });
+  const { object } = element.props as { object: THREE.Group };
+  expect(object.children).toHaveLength(2);
 });
 
 it("shows the traffic group only after its preparation finishes", () => {
@@ -105,7 +118,8 @@ it("reduces traffic off-screen between rush hours without rebuilding the fleet",
   const counts = () =>
     object.children.map((mesh) => (mesh as THREE.InstancedMesh).count);
   const camera = new THREE.PerspectiveCamera(100, 1);
-  const step = () => audit.frames[0]!({ camera }, 0.25);
+  const step = () =>
+    audit.frames[0]!({ camera, clock: { elapsedTime: 0 } }, 0.25);
   const clock = vi.spyOn(Date.prototype, "getUTCHours").mockReturnValue(1);
   let seed = 1209;
   const random = vi.spyOn(Math, "random").mockImplementation(() => {

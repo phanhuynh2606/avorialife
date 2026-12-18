@@ -25,13 +25,18 @@ export function createPool(rain = false) {
     mark: false,
   }));
   let next = 0;
-  function emit(point: T.Vector3, dust: boolean, from?: T.Vector3) {
+  function emit(
+    point: T.Vector3,
+    dust: boolean,
+    from?: T.Vector3,
+    spray = false,
+  ) {
     const slot = slots[next]!;
     next = (next + 1) % slots.length;
     slot.age = 0;
     slot.mark = !!from;
     slot.dust = dust;
-    slot.spray = pool.rain && !from && !dust;
+    slot.spray = spray;
     slot.center.copy(point);
     if (from) {
       const dx = point.x - from.x,
@@ -65,8 +70,12 @@ export function createPool(rain = false) {
 
 const Trails = createContext<ReturnType<typeof createPool> | null>(null);
 
+export function useTirePool() {
+  return useContext(Trails);
+}
+
 export function useTireTrails(body: RefObject<T.Group | null>, code?: string) {
-  const pool = useContext(Trails);
+  const pool = useTirePool();
   return useMemo(
     () => (pool && code ? tireSampler(body, pool) : undefined),
     [pool, body, code],
@@ -152,7 +161,7 @@ export function tireSampler(
           p.y === HANOI_SURFACE.road &&
           Math.abs(speed) >= SPRAY_SPEED;
         if ((dust || sliding || spray) && c.puff <= 0) {
-          pool.emit(p, dust);
+          pool.emit(p, dust, undefined, pool.rain && !dust);
           c.puff = FX.puffInterval;
         }
       }

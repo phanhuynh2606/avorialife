@@ -358,7 +358,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Ghế đá Hà Nội | `street-props.ts` dựng mẫu ghế chung. `hanoi-benches.ts` chọn vị trí khô ráo và chừa khoảng cách tới cây, nhà, trụ đèn và đồ trên vỉa hè. |
 | Ngồi ghế | `player.tsx` chọn ghế gần nhất theo cảnh. `interior/constants.ts` dùng chung vị trí ghế chờ sát hạch cho tương tác và mô hình. `MobileContextAction.tsx` hiện nút. `apps/web/src/hooks/use-sit-shortcut.ts` xử lý phím E cho ghế nghỉ và bàn thi. |
 | Nhân vật/động tác | skill `avoria-avatar-pipeline` |
-| Giao thông nền Hà Nội | `game-config/src/hanoi-ambient-paths.ts` tạo làn, vỉa hè và lối qua đường theo vạch sơn. Trong `game-client/src/hanoi/`, `ambient-traffic.ts` xử lý di chuyển và nhường đường, `ambient-wheels.ts` gắn trục bánh và tạo chuyển động bằng TSL cho `HanoiAmbient.tsx` và `NpcRideDrivers.tsx`. |
+| Giao thông nền Hà Nội | `game-config/src/hanoi-ambient-paths.ts` tạo làn, vỉa hè và lối qua đường theo vạch sơn. Trong `game-client/src/hanoi/`, `ambient-traffic.ts` xử lý di chuyển và nhường đường, `ambient-wheels.ts` gắn trục bánh và tạo chuyển động bằng TSL cho `HanoiAmbient.tsx` và `NpcRideDrivers.tsx`. `ambient-effects.ts` tính vệt phanh, khói và góc rung khi va chạm cho `HanoiAmbient.tsx` và `LocalRide.tsx`. |
 | NPC dịch vụ ngoài phố | `game-client/src/city.tsx` giữ model và nameplate đã tải trong suốt vòng đời cảnh phố. NPC hiện khi vào trong 60 m và ẩn khi cách từ 72 m. |
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Giám sát job worker | `apps/admin/src/app/monitoring/page.tsx` đọc Admin API `ops/queues`. Allowlist dùng chung với worker nằm trong `packages/contracts/src/ops.ts`. |

@@ -1,4 +1,8 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import * as controls from "../src/hanoi/drive-controls";
+import { Euler, Vector3 } from "three/webgpu";
+import { createPool } from "../src/vehicles/TireTrails";
+import { applyRock, brakeEffects, brakeLight, cameraShake, impactRock, impactSmoke, INITIAL_VISUALS, QUIET, signalImpact } from "../src/hanoi/ambient-effects";
 import type { HanoiAmbientTrack } from "@avoria/game-config";
 import {
   ambientDensity,
@@ -225,6 +229,7 @@ it("brakes hard and honks when the player's car cuts in close, without the bodie
   for (let frame = 0; frame < 90; frame++) {
     const previous = car.speed;
     stepRoadUser(car, [road], [car], cut, 1 / 30, clear);
+    if ((previous - car.speed) * 30 > 6.01) expect(car.skidding).toBe(true);
     peak = Math.max(peak, (previous - car.speed) * 30);
     honked ||= car.honk;
     expect(overlap(car, cut)).toBe(false);
@@ -244,12 +249,103 @@ it("reacts to the player's car ramming it: impact, stop and a short recoil", () 
   const before = car.z;
   stepRoadUser(car, [road], [car], ram, 1 / 30, clear);
   expect(car.impact).toBeGreaterThan(5);
+  expect(car.skidding).toBe(false);
   expect(car.honk).toBe(true);
   run([car], [road], 1, { ...ram, speed: 0 });
   expect(car.z).toBeLessThan(before - 0.2);
   expect(car.speed).toBe(0);
   run([car], [road], 3);
   expect(car.z).toBeGreaterThan(before);
+});
+
+it.each(["car", "motorbike"] as const)("samples both rear tracks in world space for %s and breaks them at 3 m/s", (kind) => {
+  const actor = { ...spawnRoadUser(kind, lane(0, 0, 0, 200), 0), ...INITIAL_VISUALS, skidding: true, speed: 8 };
+  const pool = createPool();
+  const origin = new Vector3(30, 0, -50);
+  actor.yaw = Math.PI / 2;
+  brakeEffects(actor, pool, origin, 0.05);
+  expect(actor.dip).toBeGreaterThan(0);
+  const marks = pool.slots.filter((s) => s.mark);
+  expect(marks).toHaveLength(2);
+  expect(marks[0]!.center.x).toBeCloseTo(29.8 - actor.halfLength * 0.65);
+  expect(marks[0]!.center.z).toBeGreaterThan(-50);
+  expect(marks[1]!.center.z).toBeLessThan(-50);
+  expect(pool.slots.filter((s) => !s.mark && s.age === 0)).toHaveLength(2);
+  actor.speed = 3;
+  brakeEffects(actor, pool, origin, 0.05);
+  actor.speed = 8;
+  actor.x += 1;
+  brakeEffects(actor, pool, origin, 0.05);
+  const resumed = pool.slots.filter((s) => s.mark);
+  expect(resumed).toHaveLength(4);
+  expect(resumed[2]!.center.x - marks[0]!.center.x).toBeCloseTo(1);
+});
+
+it("scales impact smoke at the midpoint and rocks the vehicles in opposite directions", () => {
+  const actor = spawnRoadUser("car", lane(0, 0, 0, 200), 0);
+  const player = { x: 2, z: 0, yaw: 0 };
+  for (const [speed, count] of [[2, 2], [30, 6]] as const) {
+    const pool = createPool(true);
+    actor.impact = speed;
+    impactSmoke(pool, actor, player, new Vector3(10, 0, 20));
+    const smoke = pool.slots.filter((s) => s.age === 0 && !s.spray);
+    expect(smoke).toHaveLength(count);
+    expect(smoke.reduce((sum, s) => sum + s.center.x, 0) / count).toBeCloseTo(11);
+  }
+  const rock = { ...INITIAL_VISUALS };
+  impactRock(rock, actor, player, 8, 1);
+  const rotation = new Euler();
+  applyRock(rotation, 0, 0, rock, 1);
+  expect(rotation.z).toBeLessThan(0);
+  impactRock(rock, player, actor, 8, 1);
+  expect(rock.roll).toBeCloseTo(-rotation.z);
+  applyRock(rotation, 0, 0, rock, 1.6);
+  expect(rotation.z).toBe(0);
+});
+
+it("flashes twice per second only during vehicle contact hold, even without a tire pool", () => {
+  const car = { ...spawnRoadUser("car", lane(0,0,0,200), 0), ...INITIAL_VISUALS, hold: 1 };
+  expect(brakeLight(car, false, 1)).toBe(false);
+  car.rockStart = 1;
+  expect([1, 1.25, 1.5, 1.75].map(t => brakeLight(car, false, t))).toEqual([true, false, true, false]);
+  car.hold = 0;
+  car.skidding = true;
+  brakeEffects(car, null, new Vector3(), 0.05);
+  expect(car.dip).toBeGreaterThan(0);
+  expect(brakeLight(car, false, 2)).toBe(false);
+});
+
+it("caps camera shake, ignores a weaker duplicate and settles after 250 ms", () => {
+  const state = { ...QUIET };
+  signalImpact(state, 6, 0);
+  const half = cameraShake(state, 0);
+  signalImpact(state, 30, 1);
+  signalImpact(state, 2, 1.05);
+  expect(cameraShake(state, 1)).toBeCloseTo(2 * half);
+  expect(half).toBeGreaterThan(0);
+  expect(cameraShake(state, 1.25)).toBe(0);
+});
+
+it("respects reduced motion and tolerates unavailable gamepad vibration", () => {
+  const state = { ...QUIET };
+  const playEffect = vi.fn().mockRejectedValue(new Error("disconnected"));
+  const pad = { connected: true, mapping: "standard", vibrationActuator: { playEffect } };
+  const preferences = vi.spyOn(controls, "drivingPreferences");
+  vi.stubGlobal("navigator", { getGamepads: () => [pad] });
+  vi.stubGlobal("document", { hasFocus: () => true });
+  try {
+    preferences.mockReturnValueOnce({ ...controls.DEFAULT_DRIVING, reduceMotion: true });
+    signalImpact(state, 9, 0);
+    expect(cameraShake(state, 0)).toBe(0);
+    expect(playEffect).not.toHaveBeenCalled();
+    signalImpact(state, 9, 1);
+    expect(playEffect).toHaveBeenCalledWith("dual-rumble", {
+      duration: 250, strongMagnitude: 0.75, weakMagnitude: 0.75,
+    });
+  } finally {
+    preferences.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });
 
 it("only stops and honks for a walking player, without counting a vehicle impact", () => {

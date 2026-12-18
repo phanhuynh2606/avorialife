@@ -2,16 +2,24 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import type { VehicleCode } from "@avoria/game-config";
 import { FARM } from "../farm";
+import { QUIET, REST } from "../hanoi/ambient-effects";
 
-interface PlayerVehicle {
-  code: VehicleCode | null;
-  yaw: number;
-  speed: number;
-}
+type PlayerVehicle = typeof REST &
+  typeof QUIET & {
+    code: VehicleCode | null;
+    yaw: number;
+    speed: number;
+  };
 
 export function usePlayerVehicle(): PlayerVehicle {
   const scene = useThree((s) => s.scene);
-  return (scene.userData.playerVehicle ??= { code: null, yaw: 0, speed: 0 });
+  return (scene.userData.playerVehicle ??= {
+    ...REST,
+    ...QUIET,
+    code: null,
+    yaw: 0,
+    speed: 0,
+  });
 }
 
 /**

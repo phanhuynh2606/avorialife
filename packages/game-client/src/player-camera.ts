@@ -96,6 +96,7 @@ const blendEye = new THREE.Vector3();
 const blendTarget = new THREE.Vector3();
 
 interface PlayerCameraFrame {
+  shake?: number;
   controls: CameraControlsImpl;
   camera: THREE.Camera;
   pos: THREE.Vector3;
@@ -127,6 +128,7 @@ interface PlayerCameraFrame {
 }
 
 export function updatePlayerCamera({
+  shake = 0,
   controls,
   camera,
   pos,
@@ -172,6 +174,7 @@ export function updatePlayerCamera({
       (Math.abs(speed) - cameraRideSpeed.current) * (1 - Math.exp(-8 * dt))
     : 0;
   const stable = ride && drivingPreferences().reduceMotion;
+  const bounce = ride && !stable ? shake : 0;
   const sp = stable ? 0 : cameraRideSpeed.current;
   const targetFirst = !!ride && RIDE_VIEWS[rideView.current]!.first;
   // Ô tô kín: cắt thẳng vào/ra ghế lái, vì đường camera xuyên qua vỏ xe chỉ thấy cảnh trống không thấy xe.
@@ -246,6 +249,8 @@ export function updatePlayerCamera({
       glassEye.y += offset;
       glassTarget.y += offset;
     }
+    glassEye.y += bounce;
+    glassTarget.y += bounce;
     if (u >= DRIVER_VIEW_READY) {
       controls.setLookAt(glassEye.x, glassEye.y, glassEye.z, glassTarget.x, glassTarget.y, glassTarget.z, false);
       controls.update(0);
@@ -259,7 +264,7 @@ export function updatePlayerCamera({
     // In first person, keep the camera at the rider's eye as the vehicle changes height.
     controls.moveTo(
       pos.x + Math.sin(yaw) * ahead,
-      targetY + cameraSurfaceHeight.current * (1 - u) + surfaceHeight * u,
+      targetY + cameraSurfaceHeight.current * (1 - u) + surfaceHeight * u + bounce,
       pos.z + Math.cos(yaw) * ahead,
       false,
     );

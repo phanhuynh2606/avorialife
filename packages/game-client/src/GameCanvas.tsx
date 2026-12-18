@@ -608,7 +608,7 @@ export const GameCanvas = memo(function GameCanvas({
             landmarkRange={Q.landmarkRange}
             landmarkShadow={Q.landmarkShadow}
             streamLandmarks={warmedKey === rendered.key}
-            ambientTier={quality === "Thấp" ? undefined : quality}
+            ambientTier={quality}
             onGeometryReady={onCityGeometryReady}
             onGeometryProgress={onCityGeometryProgress}
           />

@@ -147,7 +147,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   onReady?: () => void;
   onPartProgress?: (ratio: number) => void;
   labDetail?: "overview" | "street";
-  ambientTier?: "Trung" | "Cao";
+  ambientTier?: import("../world").Quality;
   /** 0 = ngày, 1 = đêm hẳn: cửa sổ có người, đèn tuýp tiệm bật dần */
   night?: number;
 }) {
@@ -167,7 +167,7 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
   night: number;
   lighting: boolean;
   map: HanoiMap;
-  ambientTier?: "Trung" | "Cao";
+  ambientTier?: import("../world").Quality;
 }) {
   const surfaces = useMemo(
     () => ({

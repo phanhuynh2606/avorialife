@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Xe trên phố chúi đầu khi phanh gấp, có thêm vệt lốp và khói ở mức Trung và Cao. Khi va chạm, hai xe lắc nhẹ, xe kia nháy đèn hậu. Bật Giảm rung để tắt rung camera và tay cầm.",
       "Xe trên phố phanh gấp và bấm còi khi bị tạt đầu sát. Đâm vào xe khác sẽ nghe tiếng va, xe kia khựng lại và nảy lùi một chút.",
       "Ngoài phố, dừng lại rồi bấm máy ảnh để chụp cùng bạn bè, đổi góc nhìn, ẩn tên và tải ảnh PNG về máy.",
       "Cây phố chuyển cảnh mượt hơn, có lá rơi ở đồ họa Trung và Cao. Càng gần Hồ Gươm, tiếng xe càng dịu để bạn nghe tiếng nước và chim hót.",

@@ -27,6 +27,16 @@ import { bodyHitsProp } from "./prop-colliders";
 import { bodyHitsStreetTree } from "./street-tree-trunks";
 import { hitsBench } from "./hanoi-benches";
 import { playVehicleImpact } from "./vehicle-impact-audio";
+import { useTirePool } from "../vehicles/TireTrails";
+import {
+  applyRock,
+  brakeEffects,
+  impactRock,
+  impactSmoke,
+  INITIAL_VISUALS,
+  brakeLight,
+  signalImpact,
+} from "./ambient-effects";
 import { playSfx } from "../audio/sfx";
 
 const TIERS = {
@@ -39,10 +49,11 @@ const VEHICLE_URLS = [
 ];
 const WHITE = new THREE.Color("white");
 type Tier = keyof typeof TIERS;
-interface Actor extends RoadUser {
-  color: THREE.Color;
-  variant: number;
-}
+type Actor = RoadUser &
+  typeof INITIAL_VISUALS & {
+    color: THREE.Color;
+    variant: number;
+  };
 const KINDS = ["car", "motorbike", "walker"] as const;
 const SPAWN_DISTANCE = 32;
 const SPAWN_INTERVAL = 0.25;
@@ -78,17 +89,21 @@ let hornReady = 0;
 
 interface HanoiAmbientProps {
   paths: HanoiAmbientPaths;
-  tier: Tier;
+  tier: import("../world").Quality;
 }
 
-export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
+export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
+  const tier = quality === "Thấp" ? "Trung" : quality;
   const player = usePlayerPos();
   const vehicle = usePlayerVehicle();
+  const pool = useTirePool();
   const models = useAmbientVehicleModels(VEHICLE_URLS);
   // Adding a mesh to a second Group removes it from its original parent.
   // Build both in one memo so StrictMode cannot steal the first group's meshes.
   const { batches, group } = useMemo(() => {
-    const batches = KINDS.map((kind) =>
+    const batches = KINDS.filter(
+      (kind) => quality !== "Thấp" || kind !== "walker",
+    ).map((kind) =>
       createBatch(
         kind,
         tier,
@@ -106,7 +121,7 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
       ...batches.flatMap(({ variants }) => variants.map(({ mesh }) => mesh)),
     );
     return { batches, group: root };
-  }, [tier, paths, models]);
+  }, [tier, quality, paths, models]);
   const ready = usePrecompiled(group);
   const world = useMemo(
     () => ({
@@ -212,6 +227,7 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
             continue;
           const actor = {
             ...spawnRoadUser(kind, track, t),
+            ...INITIAL_VISUALS,
             color:
               AMBIENT_COLORS[
                 Math.floor(Math.random() * AMBIENT_COLORS.length)
@@ -236,7 +252,21 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
           pedestrianBlocked,
         );
         const { x, z } = actor;
-        if (actor.impact) playVehicleImpact();
+        if (actor.impact > 0) {
+          playVehicleImpact();
+          impactRock(actor, actor, playerBody, actor.impact, clock.elapsedTime);
+          impactRock(
+            vehicle,
+            playerBody,
+            actor,
+            actor.impact,
+            clock.elapsedTime,
+          );
+          signalImpact(vehicle, actor.impact, clock.elapsedTime);
+          if (pool) impactSmoke(pool, actor, playerBody, origin);
+        } else if (actor.hold <= 0) {
+          actor.rockStart = -Infinity;
+        }
         // Một còi mỗi lần, chỉ xe ở gần người chơi mới nghe được.
         if (
           actor.honk &&
@@ -273,7 +303,14 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
           actor.leg.crossing ? hanoiFootHeight({ x, y: z }) : height,
           z,
         );
-        pose.rotation.y = actor.yaw;
+        if (kind !== "walker") brakeEffects(actor, pool, origin, delta);
+        applyRock(
+          pose.rotation,
+          actor.yaw,
+          actor.dip,
+          actor,
+          clock.elapsedTime,
+        );
         pose.updateMatrix();
         const { mesh, motion, textured } = variants[actor.variant]!;
         const index = mesh.count++;
@@ -283,7 +320,13 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
           index,
           actor.traveled,
           actor.steering,
-          Number(previousSpeed - actor.speed > BRAKE_LIGHT_DECEL * delta),
+          Number(
+            brakeLight(
+              actor,
+              previousSpeed - actor.speed > BRAKE_LIGHT_DECEL * delta,
+              clock.elapsedTime,
+            ),
+          ),
         );
         // Ghi các actor trong bán kính 25 m quanh người chơi vào bảng va chạm động (toạ độ thế giới)
         const wx = x + origin.x,

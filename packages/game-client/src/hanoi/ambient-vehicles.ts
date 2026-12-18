@@ -1,5 +1,12 @@
 import * as THREE from "three/webgpu";
-import { attribute, mix, positionLocal, texture, vertexColor } from "three/tsl";
+import {
+  attribute,
+  mix,
+  positionGeometry,
+  texture,
+  vec3,
+  vertexColor,
+} from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   AmbientMaterial,
@@ -7,6 +14,25 @@ import {
   bindCarWheels,
 } from "./ambient-wheels";
 import { createAmbientMesh, type AmbientKind } from "./ambient-models";
+
+const BRAKE_BOOST = 3;
+const TAIL_IDLE = 0.15;
+const BRAKE_RED = vec3(BRAKE_BOOST, 0.04, 0.01);
+// Vùng phản quang đo trên các GLB thiếu vật liệu Bright ở đuôi (mét, trục +Z hướng trước).
+const CAR_TAIL = {
+  x: 0.67,
+  y: 0.95,
+  z: -1.92,
+  halfWidth: 0.16,
+  halfHeight: 0.07,
+};
+const BIKE_TAIL = {
+  x: 0,
+  y: 0.6,
+  z: -0.55,
+  halfWidth: 0.11,
+  halfHeight: 0.055,
+};
 
 // The bicycle is unlit, while the other GLBs use PBR materials.
 export function isAmbientModelMesh(
@@ -31,6 +57,7 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   scene.updateMatrixWorld(true);
   const bicycle = !!scene.getObjectByName("crank");
   const parts: THREE.BufferGeometry[] = [];
+  let hasRearLight = false;
   let map: THREE.Texture | null = null;
   scene.traverse((object) => {
     if (!isAmbientModelMesh(object)) return;
@@ -68,7 +95,9 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
     const joints = new Float32Array(vertices * 4);
     const surface = new Float32Array(vertices * 3);
     const bright = source.name === "Bright" ? 1.8 : 0;
+    const positions = geometry.getAttribute("position");
     for (let i = 0; i < vertices; i++) {
+      if (bright && positions.getZ(i) < 0) hasRearLight = true;
       joints.set(
         [joint.y, joint.z, wheel ? 1 / (bicycle ? 0.2856 : 0.271) : 0, joint.x],
         i * 4,
@@ -136,11 +165,20 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   material.colorNode = mix(color, vertexColor().rgb, surface.x);
   material.roughnessNode = surface.z;
   const braking = attribute<"vec3">("ambientMotion", "vec3").z;
-  const brakeBoost = 3;
-  const rear = positionLocal.z.lessThan(0);
-  material.emissiveNode = color
+  // positionLocal đã qua instanceMatrix nên sẽ nhận nhầm đầu/đuôi khi xe đổi hướng.
+  const rear = positionGeometry.z.lessThan(0);
+  let emission = color
     .mul(surface.y)
-    .mul(rear.select(braking.mul(brakeBoost).add(1), 1));
+    .mul(rear.select(braking.mul(BRAKE_BOOST).add(TAIL_IDLE), 1));
+  if (!hasRearLight) {
+    const tail = twoWheeler ? BIKE_TAIL : CAR_TAIL;
+    const reflector = positionGeometry.z
+      .lessThan(tail.z)
+      .and(positionGeometry.y.sub(tail.y).abs().lessThan(tail.halfHeight))
+      .and(positionGeometry.x.abs().sub(tail.x).abs().lessThan(tail.halfWidth));
+    emission = emission.add(reflector.select(BRAKE_RED.mul(braking), vec3(0)));
+  }
+  material.emissiveNode = emission;
   animateWheels(material);
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = `hanoi-ambient-${scene.name}`;

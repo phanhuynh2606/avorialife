@@ -1,4 +1,8 @@
-import { Suspense, useEffect, useState, type ComponentProps } from "react";
+import { Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
+import { useFrame } from "@react-three/fiber";
+import type { Group } from "three/webgpu";
+import { usePlayerVehicle } from "./hooks/use-player-pos";
+import { applyRock } from "./hanoi/ambient-effects";
 import { FISHING_CONFIG, POIS } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { NPC_ACTION } from "./npc-animation";
@@ -25,6 +29,12 @@ export function LocalRide({
   careerTier: number;
 }) {
   const [load, setLoad] = useState({ carrying: false, bulky: false });
+  const shell = useRef<Group>(null);
+  const player = usePlayerVehicle();
+  useFrame(({ clock }) => {
+    if (!shell.current) return;
+    applyRock(shell.current.rotation, 0, 0, player, clock.elapsedTime);
+  });
   useEffect(
     () =>
       bridge?.onCommand((command) => {
@@ -34,11 +44,11 @@ export function LocalRide({
   );
 
   return (
-    <>
+    <group ref={shell}>
       <VehicleMesh {...vehicle} bulky={load.bulky && vehicleKindOf(vehicle.kind) === "car"} />
       {shipperOnDuty && !load.carrying && <ShipperCargoBox vehicle={vehicle.kind} skin={cargoBoxSkin} careerTier={careerTier} />}
       {load.carrying && showPassenger && <ShipperPassenger vehicle={vehicle.kind} />}
-    </>
+    </group>
   );
 }
 

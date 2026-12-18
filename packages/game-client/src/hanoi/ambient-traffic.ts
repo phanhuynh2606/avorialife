@@ -64,7 +64,8 @@ export interface RoadUser extends Body {
   steering: number;
   waiting: number;
   priorityUntil: number;
-  /** Sự kiện của bước vừa chạy, HanoiAmbient đọc để phát còi và tiếng va. */
+  /** Tín hiệu âm thanh và hình ảnh của bước vừa chạy. */
+  skidding: boolean;
   honk: boolean;
   impact: number;
   hold: number;
@@ -99,6 +100,7 @@ export function spawnRoadUser(
     waiting: 0,
     priorityUntil: 0,
     honk: false,
+    skidding: false,
     impact: 0,
     hold: 0,
     recoil: 0,
@@ -367,6 +369,7 @@ export function stepRoadUser(
 ) {
   const walking = a.kind === "walker";
   a.honk = false;
+  a.skidding = false;
   a.impact = 0;
   if (!walking && a.hold <= 0) {
     const closing = closingSpeed(a, player);
@@ -399,6 +402,7 @@ export function stepRoadUser(
   }
   const turn = angle(a.leg.yaw - a.yaw);
   const [target, emergency, playerUrgent] = desiredSpeed(a, tracks, traffic, player);
+  a.skidding = !walking && emergency;
   if (!walking && a.speed >= HORN_SPEED && playerUrgent) a.honk = true;
   const speed = Math.max(
     walking ? 0 : a.speed - (emergency ? EMERGENCY_BRAKE : BRAKE) * dt,
