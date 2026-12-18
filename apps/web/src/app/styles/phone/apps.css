@@ -143,6 +143,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  overflow-wrap: anywhere;
 }
 .ph-today .gpn-btn { flex: none; }
 
@@ -169,9 +170,9 @@
   border-radius: 16px;
   color: #fff;
   background:
-    radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.07), transparent 55%),
-    linear-gradient(135deg, #1d3aa8, #5026b6 70%, #7132b5);
-  box-shadow: 0 6px 14px rgba(45, 40, 150, 0.28);
+    radial-gradient(circle at 100% 0%, #ffffff52, transparent 55%),
+    linear-gradient(135deg, #3732a8dc, #602abae6 70%, #923de0cc);
+  box-shadow: var(--phone-glass);
 }
 .ph-bankcard header {
   display: flex;
@@ -314,4 +315,71 @@
   --crab-muted: var(--phone-muted);
   --crab-muted-opacity: 1;
   --crab-success: #1b6540;
+}
+
+/* Làm nhòe một lớp duy nhất để cuộn thẻ không phải lọc lại hình nền. */
+.ph-screen[data-app]:not([data-app="crab"]) {
+  position: relative;
+  isolation: isolate;
+  --phone-bg: #07172b52;
+  --phone-paper: #ffffff1c;
+  --phone-ink: white;
+  --phone-muted: #f0f5ff;
+  --phone-line: #ffffff40;
+  --phone-action: #aaffd8;
+  --phone-blue: #b6e7ff;
+  --phone-nav: #ffffff17;
+  --phone-glass: inset 0 1px #ffffff70, inset 0 0 0 1px #ffffff30, 0 4px 12px #06112924;
+  background: #142536;
+  text-shadow: 0 1px 3px #061129aa;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--ph-wall) center / cover;
+    filter: blur(30px) brightness(.65);
+    pointer-events: none;
+  }
+  .ph-map-head { border-bottom-color: var(--phone-line); }
+  :is(.ph-inline-body > article, .ph-inline-body > details, .ph-goal, .ph-wallet-day ul, .ph-map-card, .ph-map-list,
+      .gpn-section, .gpn-ocard, .gpn-fcard, .gpn-notif-card, .gpn-podium-card, .ph-farm-stats > div) {
+    box-shadow: var(--phone-glass);
+  }
+  :is(.lg-seg, .ph-map-filters, .gpn-tabs) {
+    background: var(--phone-bg);
+    box-shadow: var(--phone-glass);
+    border-radius: 24px;
+    button { border-radius: inherit; }
+    button:is([aria-pressed="true"], [aria-selected="true"]) {
+      color: white;
+      background: #ffffff38;
+      box-shadow: var(--phone-glass);
+    }
+  }
+  :is(.gpn-btn:not(.alt, .danger), .ph-map-go:not(.stop), .vh-btn-go, .lg-alert .actions button[data-role]):enabled {
+    background: linear-gradient(#18a66bd9, #006340ed);
+    color: white;
+    box-shadow: var(--phone-glass);
+  }
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea, .game-select-trigger) {
+    color: white;
+    background: var(--phone-bg);
+    border: 1px solid var(--phone-line);
+    &::placeholder { color: #ffffffce; }
+  }
+  :is(.gpn-btn, .vh-btn-go):disabled {
+    background: #15263980;
+    color: #ffffffbd;
+  }
+  option { background: #183549; color: white; }
+  :focus-visible { outline: 2px solid #bcffdf; outline-offset: -2px; }
+  .ph-map-mode, .ph-map-view .cm-selected-poi-label { --phone-paper: #102c44e6; }
+  .ph-map-row.active { background: #ffffff36; }
+  .gpn-podium-card .gpn-podium-rank { color: #164569; }
+  .ph-farm-stats b, .ph-inline-body > article > strong { color: white; }
+  .ph-farm-stats .warn b { color: #ffdfad; }
+  .ph-wallet-amount .in { color: #acffda; }
+  .ph-wallet-amount .out { color: #ffcfcb; }
 }

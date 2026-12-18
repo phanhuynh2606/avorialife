@@ -2,6 +2,7 @@
   margin-bottom: 14px;
   padding: 0 12px;
   background: var(--phone-paper);
+  box-shadow: var(--phone-glass);
   border-radius: 14px;
   font-size: 13px;
   color: var(--phone-ink);
@@ -43,7 +44,7 @@
   padding: 12px;
   border-radius: 14px;
   background: var(--phone-paper);
-  box-shadow: 0 1px 2px rgba(20, 20, 40, 0.06);
+  box-shadow: var(--phone-glass);
 }
 .opt {
   display: grid;

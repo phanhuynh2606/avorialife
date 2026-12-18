@@ -402,7 +402,7 @@ export function PhonePanel({
             className={screen ? "ph-screen" : `ph-screen ${styles.wall}`}
             data-app={screen ?? undefined}
             onScrollCapture={showScrollIndicator}
-            style={screen ? undefined : { "--ph-wall": `url(${wallpaperUrl(wallpaper)})` } as React.CSSProperties}
+            style={{ "--ph-wall": `url(${wallpaperUrl(wallpaper)})` } as React.CSSProperties}
           >
             <div className="ph-top-bar">
               <time className="num">{clock.text}</time>
