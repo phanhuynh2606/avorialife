@@ -53,7 +53,23 @@ export function previewVolume(bus: AudioBus) {
   if (output) tone(output, PREVIEW_HZ, PREVIEW_HZ, PREVIEW_SECONDS, PREVIEW_GAIN, "sine");
 }
 
-export function playSfx(name: SfxName) {
+export function hornMix(
+  dx: number,
+  dz: number,
+  rightX: number,
+  rightZ: number,
+) {
+  const distance = Math.hypot(dx, dz);
+  return {
+    pan: Math.max(
+      -1,
+      Math.min(1, (dx * rightX + dz * rightZ) / Math.max(1, distance)),
+    ),
+    volume: 1 / (1 + distance / 10),
+  };
+}
+
+export function playSfx(name: SfxName, mix?: ReturnType<typeof hornMix>) {
   if (!getAudioVolumes().sfx) return;
   const output = getAudioOutput("sfx");
   if (!output) return;
@@ -82,6 +98,14 @@ export function playSfx(name: SfxName) {
       );
       break;
     case "horn":
+      if (mix) {
+        const panner = output.context.createStereoPanner();
+        panner.pan.value = mix.pan;
+        const gain = output.context.createGain();
+        gain.gain.value = mix.volume;
+        gain.connect(panner).connect(output.gain);
+        output.gain = gain;
+      }
       tone(output, 370, 350, 0.24, 0.13, "square");
       tone(output, 465, 440, 0.24, 0.08, "triangle");
       break;

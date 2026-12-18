@@ -38,7 +38,7 @@ import {
   brakeLight,
   signalImpact,
 } from "./ambient-effects";
-import { playSfx } from "../audio/sfx";
+import { hornMix, playSfx } from "../audio/sfx";
 
 const TIERS = {
   Trung: { radius: 245, car: 7, motorbike: 12, walker: 18 },
@@ -284,7 +284,8 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
           Math.hypot(x - playerBody.x, z - playerBody.z) < NPC_HORN_RANGE
         ) {
           hornReady = clock.elapsedTime + NPC_HORN_COOLDOWN;
-          playSfx("horn");
+          const basis = camera.matrixWorld.elements;
+          playSfx("horn", hornMix(x - eye.x, z - eye.z, basis[0], basis[2]));
         }
         const range = Math.hypot(x - eye.x, z - eye.z);
         if (range > radius) {

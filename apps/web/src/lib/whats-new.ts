@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "C?i xe tr?n ph? nghe r? b?n tr?i ho?c ph?i theo g?c nh?n v? nh? d?n khi xe ? xa.",
       "Ô tô cùng mẫu trên phố nay có nhiều màu sơn khác nhau.",
       "Âm thanh bớt chói khi nhiều tiếng phát cùng lúc. Thả thanh âm lượng để nghe thử từng kênh.",
       "Khi va mạnh với xe trên phố, camera xoay quanh hai xe trong khoảnh khắc quay chậm rồi trở về góc lái. Bật Giảm rung để giữ nguyên góc nhìn.",

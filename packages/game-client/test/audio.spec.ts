@@ -1,5 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 
+it("pans nearby horns along camera right and attenuates distant horns", async () => {
+  const { hornMix } = await import("../src/audio/sfx");
+  expect(hornMix(0, 0, 1, 0)).toEqual({ pan: 0, volume: 1 });
+  expect(hornMix(10, 0, 1, 0)).toEqual({ pan: 1, volume: 0.5 });
+  expect(hornMix(10, 0, -1, 0).pan).toBe(-1);
+  expect(hornMix(0, 20, 0, -1).volume).toBeLessThan(0.5);
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetModules();
@@ -19,7 +27,11 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
     start: vi.fn(),
     stop: vi.fn(),
   });
-  const master = { connect: vi.fn(), threshold: { value: 0 }, ratio: { value: 0 } };
+  const master = {
+    connect: vi.fn(),
+    threshold: { value: 0 },
+    ratio: { value: 0 },
+  };
   const context = {
     createDynamicsCompressor: vi.fn(() => master),
     destination: {},
@@ -86,7 +98,13 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   const bike = audio.createEngine("bicycle");
   const motorbike = audio.createEngine("motorbike");
   const car = audio.createEngine("jeep");
-  for (const code of ["ebike", "car", "scooter_ev", "sedan_ev", "supercar_ev"] as const) {
+  for (const code of [
+    "ebike",
+    "car",
+    "scooter_ev",
+    "sedan_ev",
+    "supercar_ev",
+  ] as const) {
     const engine = audio.createEngine(code);
     engine.setSpeed(10, 10);
     engine.stop();
@@ -106,7 +124,9 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   car.setSpeed(5, 10);
   expect(context.createBiquadFilter).toHaveBeenCalledTimes(2);
   const pitch = () =>
-    context.createOscillator.mock.results.at(-1)!.value.frequency.setTargetAtTime.mock.calls.at(-1)![0];
+    context.createOscillator.mock.results
+      .at(-1)!
+      .value.frequency.setTargetAtTime.mock.calls.at(-1)![0];
   const carHz = pitch();
   car.stop();
   const sport = audio.createEngine("sport");
