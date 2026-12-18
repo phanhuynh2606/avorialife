@@ -90,8 +90,12 @@ export function DrivingGround({
   const def = INTERIORS[code];
   const bYard = def?.kind === DRIVING_GROUND.kind && def.yard === "B";
   useRoomDoor(bridge, code, bYard ? drivingRampHeight : true);
+  const [guide, setGuide] = useState<{ theoryX?: number; target?: { x: number; y: number } }>({});
+  const { theoryX, target } = guide;
+  useEffect(() => bridge.onCommand((command) => {
+    if (command.type === "drivingCourse") setGuide(command);
+  }), [bridge]);
   if (def?.kind !== DRIVING_GROUND.kind) return null;
-  const { x, y, w, h } = def.bounds;
   const lobby = code === DRIVING_GROUND.code;
   const precinct = lobby ? DRIVING_PRECINCTS.reception : def.yard ? DRIVING_PRECINCTS[def.yard] : undefined;
   const formerB = code === DRIVING_FORMER_B.code;
@@ -104,11 +108,7 @@ export function DrivingGround({
           ? FORMER_B_DETAIL
           : B_DETAIL
         : undefined;
-  const [guide, setGuide] = useState<{ theoryX?: number; target?: { x: number; y: number } }>({});
-  const { theoryX, target } = guide;
-  useEffect(() => bridge.onCommand((command) => {
-    if (command.type === "drivingCourse") setGuide(command);
-  }), [bridge]);
+  const { x, y, w, h } = def.bounds;
   const markers = lobby
     ? [door, DRIVING_CHECK_IN, DRIVING_LOBBY_EXIT, ...Object.values(DRIVING_STATIONS).map(({ theory }) => theory).filter(({ x }) => theoryX === undefined || x === theoryX)]
     : def.yard
@@ -157,7 +157,7 @@ export function DrivingGround({
         </>
       )}
       {target && (
-        <mesh position={[target.x, 2.45, target.y]} rotation-x={Math.PI} renderOrder={100}>
+        <mesh position={[target.x, theoryX === undefined ? 2.45 : 1.7, target.y]} scale={theoryX === undefined ? 1 : 0.6} rotation-x={Math.PI} renderOrder={100}>
           <coneGeometry args={[0.35, 0.75, 8]} />
           <meshBasicMaterial color="#ffca36" depthTest={false} depthWrite={false} transparent />
         </mesh>
