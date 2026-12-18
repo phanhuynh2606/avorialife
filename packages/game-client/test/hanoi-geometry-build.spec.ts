@@ -1,4 +1,5 @@
 import { it, expect } from "vitest";
+import { orderCityParts } from "../src/hooks/use-hanoi-geometry";
 import {
   BoxGeometry,
   BufferGeometry,
@@ -13,6 +14,7 @@ import {
 import {
   GAME_HALL_BUILDING,
   HANOI_MAP,
+  HANOI_OFFSET,
   HANOI_SURFACE,
   SERVICE_BUILDINGS,
   TEA_SHOP_POI,
@@ -31,6 +33,16 @@ import { buildI2tGeometry } from "../src/hanoi/i2t-parts";
 import { buildNhaOngGeometry } from "../src/hanoi/nha-ong";
 import { NHA_PHAP_VANG_PARTS } from "../src/hanoi/nha-phap-vang.generated";
 import { buildRoof } from "../src/hanoi/roofs";
+
+it("attaches shared surfaces and nearby cells first without changing cached order", () => {
+  const far = { layer: "windows", cell: [0, 0] as [number, number] };
+  const near = { layer: "windows", cell: [-200, 40] as [number, number] };
+  const road = { layer: "roadsBy" };
+  const parts = [far, near, road];
+  const player = { x: HANOI_OFFSET.x - 200, z: HANOI_OFFSET.y + 40 };
+  expect(orderCityParts(parts, player)).toEqual([road, near, far]);
+  expect(parts).toEqual([far, near, road]);
+});
 
 it("cắt đúng XYZ khi vị trí xen kẽ dữ liệu khác", () => {
   const data = new InterleavedBuffer(new Float32Array([

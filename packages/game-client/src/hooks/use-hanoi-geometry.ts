@@ -1,4 +1,4 @@
-import { planHanoiAmbientPaths, type HanoiAmbientPaths, type HanoiMap } from "@avoria/game-config";
+import { HANOI_OFFSET, planHanoiAmbientPaths, type HanoiAmbientPaths, type HanoiMap } from "@avoria/game-config";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type * as THREE from "three/webgpu";
 import type { CameraFootprint } from "../hanoi/camera-footprints";
@@ -11,6 +11,7 @@ import {
 } from "../hanoi/hanoi-geometry-data";
 import { geometryArrays, restoreGeometry } from "../geometry-transfer";
 import { useDispose } from "./use-dispose";
+import { usePlayerPos } from "./use-player-pos";
 import { loadHanoiGeometry } from "../hanoi/geometry-resource";
 import { schedulePreparation } from "../preparation-frame";
 
@@ -40,7 +41,18 @@ function synchronousSnapshot(map: HanoiMap, detail: HanoiDetail): Snapshot {
   return snapshot;
 }
 
+export function orderCityParts<T extends { layer: string; cell?: [number, number] }>(
+  parts: readonly T[], player: { x: number; z: number },
+) {
+  const x = player.x - HANOI_OFFSET.x;
+  const z = player.z - HANOI_OFFSET.y;
+  const distance = ({ cell }: T) => cell ? (cell[0] - x) ** 2 + (cell[1] - z) ** 2 : -1;
+  // Keep shared surfaces first and leave the worker cache in its original order.
+  return [...parts].sort((a, b) => distance(a) - distance(b));
+}
+
 export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: boolean, onReady?: () => void, onPartProgress?: (ratio: number) => void) {
+  const player = usePlayerPos();
   const reportProgress = useEffectEvent((ratio: number) => onPartProgress?.(ratio));
   const request = useMemo(() => ({
     snapshot: typeof Worker === "undefined"
@@ -85,7 +97,7 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
       const resource = loadHanoiGeometry(map, detail, ambient, lowMemory);
       void resource.promise.then(data => {
         if (!active) return;
-        request.queue = data.parts;
+        request.queue = orderCityParts(data.parts, player);
         request.cameraFootprints = data.cameraFootprints;
         if (data.ambient) setPaths({ owner: request, data: data.ambient });
         performance.measure("hanoi-geometry-worker", { start, end: performance.now(), detail: { buildMs: data.buildMs, parts: request.queue.length, bytes: data.bytes } });
@@ -110,11 +122,11 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
       while (request.next < queue.length) {
         const part = queue[request.next]!;
         const size = geometryArrays(part).reduce((total, attr) => total + attr.array.byteLength, 0);
-        if (!hidden && request.next > next && bytes + size > 768 * 1024) break;
+        if (!hidden && request.next > next && bytes + size > 8 * 1024 * 1024) break;
         addPart(nextSnapshot, part);
         request.next++;
         bytes += size;
-        if (!hidden && (request.next - next === 12 || performance.now() - start >= 2)) break;
+        if (!hidden && (request.next - next === 28 || performance.now() - start >= 2)) break;
       }
       request.slices++;
       reportProgress(queue.length ? request.next / queue.length : 1);
@@ -129,7 +141,7 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
       publish({ owner: request, snapshot: nextSnapshot });
       if (!nextSnapshot.ready) cancelAttachment = schedulePreparation(attach, 8);
     }
-  }, [map, detail, ambient, request]);
+  }, [map, detail, ambient, request, player]);
 
   useEffect(() => {
     if (snapshot.ready) onReady?.();
