@@ -18,6 +18,13 @@ type Compiler = {
   ) => Promise<unknown>;
 };
 
+// R3F types the canvas as WebGLRenderer, while this app uses Three's common renderer.
+function hasTargets(
+  gl: Compiler,
+): gl is Compiler & Pick<PassCompiler, "getRenderTarget" | "setRenderTarget"> {
+  return "getRenderTarget" in gl && "setRenderTarget" in gl;
+}
+
 const scenePassCompilers = new WeakMap<
   Compiler,
   NonNullable<Compiler["compileAsync"]>
@@ -74,7 +81,8 @@ export function registerScenePass(
   scenePassCompilers.set(renderer, compile);
   scenePassTargets.set(renderer, target);
   return () => {
-    if (scenePassTargets.get(renderer) === target) scenePassTargets.delete(renderer);
+    if (scenePassTargets.get(renderer) === target)
+      scenePassTargets.delete(renderer);
     if (scenePassCompilers.get(renderer) === compile)
       scenePassCompilers.delete(renderer);
   };
@@ -90,6 +98,7 @@ export async function precompile(
   camera: THREE.Camera,
   scene?: THREE.Scene,
   onProgress?: CompileProgress,
+  shadows = object !== scene,
 ) {
   if (typeof gl.compileAsync !== "function") return false;
   // r186 giữ khóa đèn theo info.calls nhưng compileAsync không tăng bộ đếm này.
@@ -123,6 +132,47 @@ export async function precompile(
     pending = compilePass
       ? compilePass(object, camera, scene, onProgress)
       : gl.compileAsync(object, camera, scene, onProgress);
+    if (shadows && scene && hasTargets(gl)) {
+      const jobs = [pending];
+      const target = gl.getRenderTarget();
+      const override = scene.overrideMaterial;
+      const masked: [THREE.Mesh, THREE.Mesh["material"]][] = [];
+      try {
+        scene.traverseVisible((node) => {
+          if (!(
+            node instanceof THREE.DirectionalLight &&
+            node.castShadow &&
+            node.shadow.map
+          ))
+            return;
+          // Three caches its shadow override per light. Compile against the real depth target.
+          if (jobs.length === 1) {
+            for (const [child] of saved) {
+              if (
+                !("material" in child) ||
+                child.castShadow ||
+                child.parent?.userData.hanoiShadowCaster
+              )
+                continue;
+              const mesh = child as THREE.Mesh;
+              masked.push([mesh, mesh.material]);
+              mesh.material = [];
+            }
+          }
+          scene.overrideMaterial = new THREE.ShadowNode(
+            node,
+            node.shadow,
+          ).getShadowMaterial();
+          gl.setRenderTarget(node.shadow.map);
+          jobs.push(gl.compileAsync!(object, node.shadow.camera, scene));
+        });
+      } finally {
+        for (const [mesh, material] of masked) mesh.material = material;
+        scene.overrideMaterial = override;
+        gl.setRenderTarget(target);
+      }
+      if (jobs.length > 1) pending = Promise.all(jobs);
+    }
   } finally {
     for (const [o, visible, culled] of saved) {
       o.visible = visible;
@@ -143,7 +193,7 @@ export async function precompile(
   }
 }
 
-/** Prepare nearby city meshes and keep the visible pass and hidden instance pools on both backends. */
+/** Prepare all city meshes and keep the visible pass and hidden instance pools on both backends. */
 export async function precompileSceneMeshes(
   gl: Compiler,
   scene: THREE.Scene,
@@ -152,10 +202,10 @@ export async function precompileSceneMeshes(
   onProgress: (ratio: number) => void,
   {
     includeOffscreen = false,
-    cityRadius = 0,
+    city = false,
   }: {
     includeOffscreen?: boolean;
-    cityRadius?: number;
+    city?: boolean;
   } = {},
 ) {
   const objects: THREE.Object3D[] = [];
@@ -170,25 +220,13 @@ export async function precompileSceneMeshes(
     camera.coordinateSystem,
     camera.reversedDepth,
   );
-  // Quay đầu xe có thể đưa cả bờ hồ phía sau camera vào khung trong một lượt.
-  const eye = camera.getWorldPosition(new THREE.Vector3());
-  const sphere = new THREE.Sphere();
-  const nearby = (object: THREE.Object3D) => {
-    if (!(object instanceof THREE.Mesh)) return false;
-    // Instance pools are selected separately, even outside the camera radius.
-    const bounds = object.geometry;
-    if (!bounds.boundingSphere) bounds.computeBoundingSphere();
-    if (!bounds.boundingSphere) return false;
-    sphere.copy(bounds.boundingSphere).applyMatrix4(object.matrixWorld);
-    return !sphere.isEmpty() && sphere.distanceToPoint(eye) <= cityRadius;
-  };
   const visible = new Set<THREE.Object3D>();
   scene.traverseVisible((object) => visible.add(object));
   const candidates: THREE.Object3D[] = [];
   scene.traverse((object) => candidates.push(object));
   let sliceStart = started;
   for (const object of candidates) {
-    if (cityRadius > 0 && performance.now() - sliceStart >= 8) {
+    if (city && performance.now() - sliceStart >= 8) {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       if (!active()) return;
       sliceStart = performance.now();
@@ -215,11 +253,11 @@ export async function precompileSceneMeshes(
         (object as THREE.Sprite).isSprite ||
         (object as THREE.Line).isLine ||
         (object as THREE.Points).isPoints) &&
-      (pooled ||
+      (city ||
+        pooled ||
         (visible.has(object) &&
           (includeOffscreen ||
             !object.frustumCulled ||
-            (cityRadius > 0 && nearby(object)) ||
             frustum.intersectsObject(object))))
     )
       objects.push(object);
@@ -242,7 +280,7 @@ export async function precompileSceneMeshes(
       : backend?.isWebGLBackend && backend.parallel
         ? CITY_WEBGL_PASSES
         : 1;
-    const passes = cityRadius > 0 ? Math.min(limit, objects.length) : 1;
+    const passes = city ? Math.min(limit, objects.length) : 1;
     const selected = new Map(objects.map((object, i) => [object, i % passes]));
     type Drawable = THREE.Object3D & {
       material: THREE.Material | THREE.Material[];
@@ -272,13 +310,20 @@ export async function precompileSceneMeshes(
         }
         compileCalls++;
         pending.push(
-          precompile(gl, scene, camera, scene, (event) => {
-            if (!active() || !event.total) return;
-            progress[i] = event.loaded / event.total;
-            onProgress(
-              progress.reduce((sum, value) => sum + value, 0) / passes,
-            );
-          }),
+          precompile(
+            gl,
+            scene,
+            camera,
+            scene,
+            (event) => {
+              if (!active() || !event.total) return;
+              progress[i] = event.loaded / event.total;
+              onProgress(
+                progress.reduce((sum, value) => sum + value, 0) / passes,
+              );
+            },
+            city,
+          ),
         );
       } finally {
         // compileAsync captures its render list synchronously; never keep a mask across frames.

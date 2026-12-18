@@ -70,7 +70,7 @@ export function ChunkedMesh({
     });
   });
   return (
-    <group ref={group} name={name} userData={name ? { hanoiLayer: name } : undefined}>
+    <group ref={group} name={name} userData={name ? { hanoiLayer: name, hanoiShadowCaster: castShadow } : { hanoiShadowCaster: castShadow }}>
       {chunks.map((c, i) => (
         <mesh
           key={i}

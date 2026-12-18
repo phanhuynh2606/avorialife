@@ -8,7 +8,7 @@ import {
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { type FpsLimit, type GameBridge } from "./bridge";
-import { QUALITY, renderQuality, type Quality } from "./world";
+import { renderQuality, type Quality } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
 import {
@@ -22,8 +22,6 @@ import {
   subscribeAvatarLoadProgress,
 } from "./avatar/asset-progress";
 
-// Giới hạn ở tầm nhìn landmark mức Cao để tránh tải cả bản đồ khi quay xe.
-const MAX_CITY_WARMUP_RADIUS = QUALITY.Cao.landmarkRange;
 // Các lượt vẽ bóng đồng bộ còn chiếm GPU sau khi renderObject trả về.
 const WARM_BUDGET_MS = 4;
 
@@ -141,12 +139,6 @@ export function SceneWarmup({
     let finished = false;
     const webGPU = (gl.backend as { isWebGPUBackend?: boolean })
       .isWebGPUBackend;
-    const cityRadius = city
-      ? Math.min(
-          MAX_CITY_WARMUP_RADIUS,
-          renderQuality(quality, mobile).cityFog[1],
-        )
-      : 0;
     let prepared = false;
     let finishFrame = 0;
     const finish = (painted: boolean) => {
@@ -173,7 +165,7 @@ export function SceneWarmup({
       }
       beginWarmup.current = null;
       // Vườn cũng cần liên kết shader trước khi màn chờ nhường chỗ cho cảnh thật.
-      if (!prepared && (!webGPU || !indoor || cityRadius > 0)) {
+      if (!prepared && (!webGPU || !indoor || city)) {
         prepared = true;
         void precompileSceneMeshes(
           gl,
@@ -188,7 +180,7 @@ export function SceneWarmup({
                 city ? "Đang chuẩn bị đường phố…" : "Đang chuẩn bị khu vườn…",
             );
           },
-          { includeOffscreen: indoor, cityRadius },
+          { includeOffscreen: indoor, city },
         ).then(warmFrames, warmFrames);
         return;
       }
