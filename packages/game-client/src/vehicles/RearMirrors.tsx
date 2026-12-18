@@ -6,6 +6,50 @@ import type { CabinStyle } from "./DriverCabin";
 import { useDispose } from "../hooks/use-dispose";
 import { precompile, scenePassTarget } from "../hooks/use-precompiled";
 
+const MIRROR_FAR = 34;
+const MIRROR_INTERVAL = 4;
+
+export function createMirrorFilter(camera: T.PerspectiveCamera) {
+  const hidden: T.Object3D[] = [];
+  const matrix = new T.Matrix4();
+  const sphere = new T.Sphere();
+  const frustum = new T.Frustum();
+
+  function inView(mesh: T.InstancedMesh) {
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    // Một lô có thể trải khắp phố. Giữ cả lô nếu gương thấy dù chỉ một thân hoặc tán.
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      matrix.premultiply(mesh.matrixWorld);
+      sphere.copy(mesh.geometry.boundingSphere!).applyMatrix4(matrix);
+      if (frustum.intersectsSphere(sphere)) return true;
+    }
+    return false;
+  }
+
+  function visit(object: T.Object3D) {
+    if (object.name === "hanoi-skyline" ||
+        (object instanceof T.InstancedMesh &&
+          object.parent?.name.startsWith("hanoi:street-trees:") && !inView(object))) {
+      hidden.push(object);
+      object.visible = false;
+    }
+  }
+
+  return {
+    apply(scene: T.Scene) {
+      camera.updateMatrixWorld();
+      matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem);
+      scene.traverseVisible(visit);
+    },
+    restore() {
+      for (const object of hidden) object.visible = true;
+      hidden.length = 0;
+    },
+  };
+}
+
 // Tâm kính, góc xoay vào trong và kích thước đo trên hood_view (m).
 // Hai xe dùng exterior của cabin đã được đổi sang hệ trục thân xe (+Z về trước).
 type Face = [
@@ -155,7 +199,8 @@ export function RearMirrors({
     copy.setSize(256, 128);
     return copy;
   }, [gl]);
-  const rear = useMemo(() => new T.PerspectiveCamera(40, 2, 0.25, 34), []);
+  const rear = useMemo(() => new T.PerspectiveCamera(40, 2, 0.25, MIRROR_FAR), []);
+  const filter = useMemo(() => createMirrorFilter(rear), [rear]);
   useDispose(target, (t) => t.dispose());
   useDispose(geometry, (g) => g?.dispose());
   useFrame(({ gl: renderer, scene, camera }) => {
@@ -173,22 +218,39 @@ export function RearMirrors({
       frame.current = 0;
       return;
     }
-    if (frame.current++ % 3) return;
+    if (frame.current > 0) {
+      frame.current--;
+      return;
+    }
+    const sun = scene.getObjectByProperty("isDirectionalLight", true);
+    const shadow = sun instanceof T.DirectionalLight && sun.castShadow ? sun.shadow : null;
+    // Ở mức Trung, lệch một khung để gương không tranh lượt cập nhật bóng của camera chính.
+    if (shadow && !shadow.autoUpdate && shadow.needsUpdate && shadow.map) return;
     car.localToWorld(rear.position.set(eye[0], eye[1], eye[2] - 0.18));
     car.getWorldQuaternion(rear.quaternion);
     // Phím nhìn sau vẫn giữ view.current trong city nhưng camera đã ra sau cốp.
     if (Math.abs(camera.quaternion.dot(rear.quaternion)) > Math.SQRT1_2) return;
     rear.rotateX(-0.105);
+    frame.current = MIRROR_INTERVAL - 1;
     const previous = gl.getRenderTarget();
     const { toneMapping, outputColorSpace } = gl;
+    const auto = shadow?.autoUpdate ?? false;
+    const pending = shadow?.needsUpdate ?? false;
     car.visible = false;
     try {
+      if (shadow) shadow.autoUpdate = shadow.needsUpdate = false;
+      filter.apply(scene);
       // Cùng thiết lập với lượt vẽ chính (tuyến hậu kỳ tự tone map) nên khóa pipeline trùng nhau.
       gl.toneMapping = T.NoToneMapping;
       gl.outputColorSpace = T.ColorManagement.workingColorSpace;
       gl.setRenderTarget(target);
       gl.render(scene, rear);
     } finally {
+      filter.restore();
+      if (shadow) {
+        shadow.autoUpdate = auto;
+        shadow.needsUpdate = pending;
+      }
       gl.setRenderTarget(previous);
       gl.toneMapping = toneMapping;
       gl.outputColorSpace = outputColorSpace;

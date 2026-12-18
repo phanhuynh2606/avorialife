@@ -2,12 +2,44 @@ import { readFileSync } from "node:fs";
 import { it, expect } from "vitest";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { Box3, Vector3 } from "three/webgpu";
+import { Box3, BoxGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from "three/webgpu";
 import { VEHICLES } from "@avoria/game-config";
 import { vehicleDriverWheel, vehicleWindshield } from "../src/vehicles";
 import { bodyPaint } from "../src/vehicles/DriverCabin";
 import { advanceWiper } from "../src/vehicles/WindshieldRain";
-import { mirrorGeometry } from "../src/vehicles/RearMirrors";
+import { createMirrorFilter, mirrorGeometry } from "../src/vehicles/RearMirrors";
+
+it("gương giữ lô cây có cây gần và trả đúng trạng thái cho camera chính", () => {
+  const scene = new Scene();
+  const trees = new Group();
+  trees.name = "hanoi:street-trees:sau";
+  trees.position.x = 205;
+  const skyline = new Group();
+  skyline.name = "hanoi-skyline";
+  const near = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 2);
+  const far = new InstancedMesh(near.geometry, near.material, 1);
+  const hidden = new InstancedMesh(near.geometry, near.material, 1);
+  hidden.visible = false;
+  trees.add(near, far, hidden);
+  scene.add(trees, skyline);
+  scene.updateMatrixWorld();
+  const away = new Matrix4().makeTranslation(0, 0, -100);
+  far.setMatrixAt(0, away);
+  near.setMatrixAt(0, away);
+  near.setMatrixAt(1, new Matrix4().makeTranslation(0, 0, -10));
+  const camera = new PerspectiveCamera(40, 2, 0.25, 34);
+  camera.position.x = 205;
+  const filter = createMirrorFilter(camera);
+  filter.apply(scene);
+  expect([near.visible, far.visible, skyline.visible]).toEqual([true, false, false]);
+  filter.restore();
+  expect([far.visible, skyline.visible, hidden.visible]).toEqual([true, true, false]);
+  near.dispose();
+  far.dispose();
+  hidden.dispose();
+  near.geometry.dispose();
+  near.material.dispose();
+});
 
 it("cần gạt hoàn thành lượt quét rồi đỗ khi tạnh", () => {
   let phase = advanceWiper(0, 0.1, true);

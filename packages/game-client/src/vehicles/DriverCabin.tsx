@@ -170,6 +170,9 @@ function Speedometer({ speed, view, position, night }: DriverCabinProps) {
     canvas.width = 384;
     canvas.height = 110;
     const map = new THREE.CanvasTexture(canvas);
+    // Màn hình nhỏ trong cabin chỉ cần lấy mẫu trực tiếp khi số tốc độ đổi.
+    map.generateMipmaps = false;
+    map.minFilter = THREE.LinearFilter;
     map.colorSpace = THREE.SRGBColorSpace;
     return { map, ctx: canvas.getContext("2d")!, last: "" };
   }, []);
