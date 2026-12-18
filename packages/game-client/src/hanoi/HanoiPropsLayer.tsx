@@ -259,7 +259,7 @@ const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts
   if (!poses.length) return null;
   return (
     <group ref={group} name="props/nha-ong" userData={{ hanoiLayer: "props/nha-ong" }}>
-      {parts.map((p, i) => (
+      {parts.map((p, i) => !p.geometry.attributes.position?.count ? null : (
         <instancedMesh
           key={i}
           ref={(m) => void (refs.current[i] = m)}

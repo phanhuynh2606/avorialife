@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Giảm khựng hình khi lái xe qua dãy nhà ống ở Hà Nội.",
       "GPS làm sáng thẻ chỉ đường và hiện mũi tên trái hoặc phải khi sắp rẽ.",
       "Sau hướng dẫn, bạn sẽ thấy tin mới một lần cho mỗi bản cập nhật.",
       "Góp ý đã được đội phát triển trả lời có huy hiệu riêng để bạn dễ nhận ra.",
