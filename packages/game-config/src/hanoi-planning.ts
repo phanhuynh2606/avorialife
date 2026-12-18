@@ -250,57 +250,6 @@ export function planHanoiMap(map: HanoiMap): HanoiMap {
     return extendRoad(road);
   });
 
-  const mouths = new Set(hanoiAccess.mouths);
-  const buildings: HanoiMap["buildings"] = [
-    ...map.buildings,
-    ...hanoiAccess.courtHouses,
-    ...hanoiAccess.networkHouses,
-  ].flatMap((source) => {
-    // Cầu Gỗ và đầu Đinh Tiên Hoàng là hai dãy gộp, tile ghi mặc định 5 m.
-    // Ước lượng 4 và 3 tầng theo ảnh, giữ nguyên chu vi thông ngõ của từng dãy.
-    if (source.id === 280 || source.id === 330) {
-      const row: HanoiMap["buildings"][number] = {
-        ...source, height: source.id === 280 ? 13.6 : 10.4, mappedFacade: "arcade",
-      };
-      return [row];
-    }
-    const height = MAPPED_HEIGHTS[source.id];
-    // Các lô trong danh sách đã kiểm tra cả đường, công trình thay thế và ngõ đi bộ.
-    const house: HanoiMap["buildings"][number] = height === undefined ? source : {
-      ...source, height,
-      mappedFacade: source.id === 547 ? "international"
-        : source.id === 536 ? "coffee-club"
-        : source.id === 546 ? "terrace"
-        : source.id === 531 || source.id === 533 ? "arcade"
-        : height >= 19 ? "office" : "street",
-      hidden3d: false,
-    };
-    if (mouths.has(house.id)) return [];
-    // The landmark GLBs replace the generic meshes; hanoi-layout can override collision.
-    if (KEM_LOTS.has(house.id) || LAKE_LANDMARK_GLB_BUILDING_IDS.has(house.id)) return [{ ...house, glb: true }];
-    const perimeter = LANDMARK_NEIGHBOR_OUTLINES[house.id];
-    if (perimeter) {
-      const outline = perimeter.map(([x, y]) => ({ x, y }));
-      return [{ ...house, outline: [...outline, outline[0]!], front: house.mappedFacade ? house.front : 0 }];
-    }
-    if (!house.fill) {
-      const entrance = hanoiAccess.rearFronts[house.id];
-      return entrance ? [{ ...house, front: entrance.front }] : [house];
-    }
-    const access = hanoiAccess.fronts[house.id];
-    return access
-      ? [
-          {
-            ...house,
-            outline: hanoiAccess.moved[house.id] ?? house.outline,
-            height: hanoiAccess.alleyHeights[house.id] ?? house.height,
-            inner: false,
-            front: access.front,
-          },
-        ]
-      : [];
-  });
-
   return {
     ...map,
     pois: (map.pois ?? []).map((poi) => poi.name.normalize("NFC") === "Kem Tràng Tiền"
@@ -380,6 +329,61 @@ export function planHanoiMap(map: HanoiMap): HanoiMap {
         id: -22000 - index,
       })),
     ],
-    buildings: [...buildings, ...LE_LAI_ALLEY_HOUSES, ...LE_THAI_TO_ALLEY_HOUSES],
+    buildings: planBuildings(map.buildings),
   };
+}
+
+export function planBuildings(sourceBuildings: HanoiMap["buildings"]): HanoiMap["buildings"] {
+  const mouths = new Set(hanoiAccess.mouths);
+  const buildings: HanoiMap["buildings"] = [
+    ...sourceBuildings,
+    ...hanoiAccess.courtHouses,
+    ...hanoiAccess.networkHouses,
+  ].flatMap((source) => {
+    // Cầu Gỗ và đầu Đinh Tiên Hoàng là hai dãy gộp, tile ghi mặc định 5 m.
+    // Ước lượng 4 và 3 tầng theo ảnh, giữ nguyên chu vi thông ngõ của từng dãy.
+    if (source.id === 280 || source.id === 330) {
+      const row: HanoiMap["buildings"][number] = {
+        ...source, height: source.id === 280 ? 13.6 : 10.4, mappedFacade: "arcade",
+      };
+      return [row];
+    }
+    const height = MAPPED_HEIGHTS[source.id];
+    // Các lô trong danh sách đã kiểm tra cả đường, công trình thay thế và ngõ đi bộ.
+    const house: HanoiMap["buildings"][number] = height === undefined ? source : {
+      ...source, height,
+      mappedFacade: source.id === 547 ? "international"
+        : source.id === 536 ? "coffee-club"
+        : source.id === 546 ? "terrace"
+        : source.id === 531 || source.id === 533 ? "arcade"
+        : height >= 19 ? "office" : "street",
+      hidden3d: false,
+    };
+    if (mouths.has(house.id)) return [];
+    // The landmark GLBs replace the generic meshes; hanoi-layout can override collision.
+    if (KEM_LOTS.has(house.id) || LAKE_LANDMARK_GLB_BUILDING_IDS.has(house.id)) return [{ ...house, glb: true }];
+    const perimeter = LANDMARK_NEIGHBOR_OUTLINES[house.id];
+    if (perimeter) {
+      const outline = perimeter.map(([x, y]) => ({ x, y }));
+      return [{ ...house, outline: [...outline, outline[0]!], front: house.mappedFacade ? house.front : 0 }];
+    }
+    if (!house.fill) {
+      const entrance = hanoiAccess.rearFronts[house.id];
+      return entrance ? [{ ...house, front: entrance.front }] : [house];
+    }
+    const access = hanoiAccess.fronts[house.id];
+    return access
+      ? [
+          {
+            ...house,
+            outline: hanoiAccess.moved[house.id] ?? house.outline,
+            height: hanoiAccess.alleyHeights[house.id] ?? house.height,
+            inner: false,
+            front: access.front,
+          },
+        ]
+      : [];
+  });
+
+  return [...buildings, ...LE_LAI_ALLEY_HOUSES, ...LE_THAI_TO_ALLEY_HOUSES];
 }

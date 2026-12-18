@@ -2,7 +2,7 @@ import { BIKE_SHOP_LOT_ID, CHO_TROI_LOT_ID, NHA_VAN_HOA_LOT_ID, SALON_LOT_ID, TI
 import { bridgeFootHeight } from "./hanoi-bridge";
 import { frontageFloor } from "./hanoi-frontage-height";
 import { ADJUSTED_LANDMARK_OBSTACLES, HANOI_WELCOME_ARCH_PIERS, PARK_LANDMARK_OBSTACLES, pavilionFootHeight } from "./hanoi-landmark-layout";
-import { HANOI_MAP, type HanoiMap } from "./hanoi-map";
+import { HANOI_MAP, serviceBuilding, type HanoiMap } from "./hanoi-map";
 import { hanoiPerimeterBounds, perimeterWalls } from "./hanoi-perimeter";
 import { DEN_BA_KIEU_BUILDING_ID, DEN_NGOC_SON_BUILDING_ID, DINH_NAM_HUONG_BUILDING_ID, DINH_NAM_HUONG_OBSTACLES, DINH_TRAN_BA_BUILDING_ID, HANOI_LANDMARK_POSE, hanoiAccess, namHuongEntranceRise } from "./hanoi-planning";
 import { HANOI_STREET_POST, planStreetLife as planStreetLifeForMap } from "./hanoi-street-life";
@@ -371,7 +371,7 @@ const lotCenter = (id: string) => {
 
 /** Lô dịch vụ gắn với footprint OSM. */
 const frontage = (id: number, along = 0, out = 0) => {
-  const h = HANOI_MAP.buildings.find((b) => b.id === id)!;
+  const h = serviceBuilding(id);
   const a = h.outline[h.front!]!, b = h.outline[h.front! + 1]!;
   const yaw = Math.atan2(b.y - a.y, a.x - b.x);
   return { front: { x: (a.x + b.x) / 2 + along * Math.cos(yaw) + out * Math.sin(yaw),

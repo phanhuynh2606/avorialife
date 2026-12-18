@@ -719,7 +719,8 @@ export * from "./farm-npcs";
 export * from "./tutorial";
 export * from "./loading-tips";
 
-export * from "./hanoi-map";
+export { HANOI_BASE_MAP, HANOI_MAP } from "./hanoi-map";
+export type { HanoiLot, HanoiMap, HanoiPlot, HanoiPoi, HanoiPoint, HanoiPolygon } from "./hanoi-map";
 export { DONG_KINH_SQUARE, FOUNTAIN_SCALE, hanoiAccess, HANOI_LANDMARK_POSE, NAM_HUONG_POSE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, planHanoiMap } from "./hanoi-planning";
 export { perimeterWalls, planHanoiPerimeter } from "./hanoi-perimeter";
 export * from "./hanoi-layout";

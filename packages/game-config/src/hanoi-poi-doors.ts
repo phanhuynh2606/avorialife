@@ -1,6 +1,6 @@
 import { frontFrame, VAN_PHONG_PHUONG_LOT_ID } from "./hanoi-house-footprints";
 import { CONVENIENCE_STORES, courtPoint, HANOI_GATES, HANOI_STALLS, HANOI_SURFACE, SERVICE_BUILDINGS, serviceBuildingFrame, serviceLots, STALL_Z } from "./hanoi-layout";
-import { HANOI_MAP } from "./hanoi-map";
+import { serviceBuilding } from "./hanoi-map";
 import { LICENSE_CENTER_CODE, type Point } from "./world";
 
 interface PoiDoorArea {
@@ -57,7 +57,7 @@ function stallAreas(index: 0 | 1): PoiDoorArea[] {
   );
 }
 
-const ward = HANOI_MAP.buildings.find(({ id }) => id === VAN_PHONG_PHUONG_LOT_ID)!;
+const ward = serviceBuilding(VAN_PHONG_PHUONG_LOT_ID);
 const { a, b, ux, uy, nx, ny } = frontFrame(ward);
 const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 const along = ward.outline.map(({ x, y }) => (x - midpoint.x) * ux + (y - midpoint.y) * uy);

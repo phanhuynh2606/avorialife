@@ -1,7 +1,9 @@
+import { serviceBuilding } from "../src/hanoi-map";
 import { describe, expect, it } from "vitest";
 import {
   DONG_KINH_SQUARE,
   HANOI_BASE_MAP,
+  NPC_HOUSE_LOT_IDS,
   HANOI_DISCOVERIES,
   HANOI_MAP,
   HANOI_PARK_LANDMARKS,
@@ -374,6 +376,10 @@ describe("Hanoi main city", () => {
   });
   it("uses the planned layout from the import snapshot and reversible world coordinates", () => {
     expect(HANOI_BASE_MAP).toEqual(snapshot);
+    expect(HANOI_MAP.buildings).toBe(HANOI_MAP.buildings);
+    for (const id of NPC_HOUSE_LOT_IDS) {
+      expect(serviceBuilding(id)).toEqual(HANOI_MAP.buildings.find((house) => house.id === id));
+    }
     expect(HANOI_MAP).toEqual(planHanoiMap(HANOI_BASE_MAP));
     expect(fromHanoiWorld(toHanoiWorld(THE_HUC.shore))).toEqual(THE_HUC.shore);
     expect(zoneAt(SPAWN_POINT)).toBe(SPAWN_POINT.zoneId);

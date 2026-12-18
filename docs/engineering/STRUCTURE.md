@@ -64,6 +64,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `hanoi-vehicle-collision.ts` lưu footprint theo GLB và quét vị trí, góc xoay của xe. `hanoi-walk.ts` truy vấn vật cản, `hanoi-world.ts` cung cấp cùng một hàm kiểm tra cho client và realtime.
 - `withFountainAccess` trong `hanoi-road-graph.ts` nối cung phía bắc của vòng xuyến vào đồ thị chỉ đường của `hanoi-world.ts`. Tuyến xe NPC vẫn dùng dữ liệu phố gốc.
 - `planHanoiMapStreets` trong `hanoi-layout.ts` cấp cùng polygon dải phân cách cho renderer và bộ va chạm xe, kể cả các khoảng cắt tại giao lộ.
+- `hanoi-map.ts` đọc trước các lô dịch vụ cho `hanoi-layout.ts` và `hanoi-poi-doors.ts`. Khi truy cập `buildings`, bản đồ mới đọc toàn bộ nhà và dùng `planBuildings` trong `hanoi-planning.ts` để quy hoạch. `scripts/hanoi-frontage.py` ghi từng lô theo ID trong `buildingRows`.
 - `hanoi-frontage-height.ts` tính cao độ sân và bậc cửa theo hệ trục công trình. `hanoiFootHeight` dùng kết quả này cùng với mặt đường bên dưới.
 - `createHanoiRoadCut` trong `hanoi-street-layout.ts` dùng đa giác lòng đường đã dựng để `road-cut.ts` cắt tam giác nhà, nền, cỏ và sân ngay trong worker hình học phố.
 - `hanoi-house-footprints.ts` cấp ranh tầng trệt lùi vào cho cả mesh và va chạm cửa hàng. `hanoi-station-layout.ts` cấp lối xe vào, dốc nối mặt đường với sân và các khối đặc để dựng cảnh và kiểm tra va chạm tại cây xăng, trạm sạc.

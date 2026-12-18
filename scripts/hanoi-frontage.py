@@ -783,6 +783,7 @@ def fill_blocks(d, buildings, reserved, source, accessible=(), released=None, ac
 
 
 PREFIX = "JSON.parse(" + chr(10) + "  "
+ROWS = ",\n);\nconst buildingRows = "
 
 
 def hide_overlaps(d, buildings):
@@ -826,21 +827,42 @@ def hide_overlaps(d, buildings):
     return len(hidden)
 
 
+def read_map_source(text):
+    # Bản cũ lưu chung nhà trong JSON, bản mới tách từng lô để đọc theo ID.
+    start = text.index(PREFIX) + len(PREFIX)
+    body, size = json.JSONDecoder().raw_decode(text[start:])
+    data = json.loads(body)
+    end = start + size
+    if text.startswith(ROWS, end):
+        rows, size = json.JSONDecoder().raw_decode(text[end + len(ROWS):])
+        end += len(ROWS) + size
+        data["buildings"] = [json.loads(row.split("\t", 1)[1]) for row in rows.split("\n")[1:]]
+    if not data["buildings"]:
+        raise ValueError("Missing Hanoi building data")
+    return data, start, end
+
+
+def write_map_source(path, text, start, end, data):
+    def compact(value):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+    if ROWS not in text[start:end]:
+        raise ValueError("Expected split Hanoi map output format")
+    rows = "".join(f"\n{house['id']}\t{compact(house)}" for house in data["buildings"])
+    body = compact(compact({**data, "buildings": []})) + ROWS + compact(rows)
+    with open(path, "w", encoding="utf-8") as out:
+        out.write(text[:start] + body + text[end:])
+
+
 def fill_existing(map_ts, reserved_path, osm_path, revise_from=None, trim_only=False):
     """Chạy riêng bước lấp lên hanoi-map.ts có sẵn, dùng footprint OSM gốc làm mật độ."""
     s = open(map_ts, encoding="utf-8").read()
-    key = "export const HANOI_BASE_MAP: HanoiMap = "
-    i = s.index(key) + len(key)
-    # dữ liệu nằm trong JSON.parse("…") — chuỗi JSON lồng trong chuỗi
-    lit, end = json.JSONDecoder().raw_decode(s[i + len(PREFIX):])
-    end += len(PREFIX)
-    d = json.loads(lit)
+    d, start, end = read_map_source(s)
     if revise_from:
         with open(revise_from, encoding="utf-8-sig") as baseline:
-            previous = baseline.read().replace("export const HANOI_MAP: HanoiMap = ", key).split(key + PREFIX, 1)[1]
-            d = revise_existing_alleys(json.loads(json.JSONDecoder().raw_decode(previous)[0]), reserved_path, osm_path, trim_only)
-        body = json.dumps(json.dumps(d, ensure_ascii=False, separators=(",", ":")), ensure_ascii=False)
-        open(map_ts, "w", encoding="utf-8").write(s[:i] + PREFIX + body + s[i + end:])
+            previous, _, _ = read_map_source(baseline.read())
+            d = revise_existing_alleys(previous, reserved_path, osm_path, trim_only)
+        write_map_source(map_ts, s, start, end, d)
         return
     keep = [h for h in d["buildings"] if not h.get("fill")]
     hidden = hide_overlaps(d, keep)
@@ -857,8 +879,7 @@ def fill_existing(map_ts, reserved_path, osm_path, revise_from=None, trim_only=F
     next_id = max(h["id"] for h in keep) + 1
     keep.extend({**h, "id": i} for i, h in enumerate(fill, next_id))
     d["buildings"] = keep
-    body = json.dumps(json.dumps(d, ensure_ascii=False, separators=(",", ":")), ensure_ascii=False)
-    open(map_ts, "w", encoding="utf-8").write(s[:i] + PREFIX + body + s[i + end:])
+    write_map_source(map_ts, s, start, end, d)
 
 
 def revise_existing_alleys(d, reserved_path, osm_path, trim_only=False):
