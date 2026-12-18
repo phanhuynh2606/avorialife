@@ -184,7 +184,15 @@ export async function precompileSceneMeshes(
   };
   const visible = new Set<THREE.Object3D>();
   scene.traverseVisible((object) => visible.add(object));
-  scene.traverse((object) => {
+  const candidates: THREE.Object3D[] = [];
+  scene.traverse((object) => candidates.push(object));
+  let sliceStart = started;
+  for (const object of candidates) {
+    if (cityRadius > 0 && performance.now() - sliceStart >= 8) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      if (!active()) return;
+      sliceStart = performance.now();
+    }
     // Three keys instance pipelines by object identity; a hidden pool needs its own warm-up before culling reveals it.
     const pooled =
       (object as THREE.InstancedMesh).isInstancedMesh ||
@@ -200,7 +208,7 @@ export async function precompileSceneMeshes(
           (material) => !(material as THREE.NodeMaterial).vertexNode,
         )
       )
-        return;
+        continue;
     }
     if (
       ((object as THREE.Mesh).isMesh ||
@@ -211,11 +219,11 @@ export async function precompileSceneMeshes(
         (visible.has(object) &&
           (includeOffscreen ||
             !object.frustumCulled ||
-            frustum.intersectsObject(object) ||
-            (cityRadius > 0 && nearby(object)))))
+            (cityRadius > 0 && nearby(object)) ||
+            frustum.intersectsObject(object))))
     )
       objects.push(object);
-  });
+  }
   const backend = gl.backend as
     | {
         isWebGPUBackend?: boolean;

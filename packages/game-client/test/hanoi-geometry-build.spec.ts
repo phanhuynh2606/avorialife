@@ -15,6 +15,7 @@ import {
   GAME_HALL_BUILDING,
   HANOI_MAP,
   HANOI_OFFSET,
+  SPAWN_POINT,
   HANOI_SURFACE,
   SERVICE_BUILDINGS,
   TEA_SHOP_POI,
@@ -41,6 +42,8 @@ it("attaches shared surfaces and nearby cells first without changing cached orde
   const parts = [far, near, road];
   const player = { x: HANOI_OFFSET.x - 200, z: HANOI_OFFSET.y + 40 };
   expect(orderCityParts(parts, player)).toEqual([road, near, far]);
+  const gate = { layer: "windows", cell: [SPAWN_POINT.x - HANOI_OFFSET.x, SPAWN_POINT.y - HANOI_OFFSET.y] as [number, number] };
+  expect(orderCityParts([near, gate], { x: SPAWN_POINT.x, z: SPAWN_POINT.y })[0]).toBe(gate);
   expect(parts).toEqual([far, near, road]);
 });
 

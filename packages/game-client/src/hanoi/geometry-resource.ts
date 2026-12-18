@@ -13,6 +13,7 @@ type Entry = {
   detail: HanoiDetail;
   ambient: boolean;
   demanded: boolean;
+  stopExpiry?: () => void;
   promise: Promise<Result>;
   cancel: () => void;
 };
@@ -31,7 +32,10 @@ export function loadHanoiGeometry(
     cached.detail === detail &&
     cached.ambient === ambient
   ) {
-    if (!speculative) cached.demanded = true;
+    if (!speculative) {
+      cached.demanded = true;
+      cached.stopExpiry?.();
+    }
     return cached;
   }
   const worker = new Worker(
@@ -58,8 +62,10 @@ export function loadHanoiGeometry(
           (sum, buffer) => sum + buffer.byteLength,
           0,
         );
-        if (bytes > (lowMemory ? 24 : 192) * 1024 ** 2 && cached === entry)
+        if (bytes > (lowMemory ? 24 : 192) * 1024 ** 2 && cached === entry) {
+          entry.stopExpiry?.();
           cached = undefined;
+        }
         worker.terminate();
         resolve({ ...parts, ambient: paths, bytes });
       };
@@ -70,6 +76,7 @@ export function loadHanoiGeometry(
         } else if ("ambient" in data) finish(data.ambient);
       };
       const fail = () => {
+        entry.stopExpiry?.();
         if (cached === entry) cached = undefined;
         worker.terminate();
         reject(new Error("Không dựng được dữ liệu phố trong worker"));
@@ -82,6 +89,7 @@ export function loadHanoiGeometry(
     }),
     cancel() {
       if (entry.demanded) return;
+      entry.stopExpiry?.();
       if (cached === entry) cached = undefined;
       worker.terminate();
       rejectPending(new Error("Dừng chuẩn bị phố khi máy bận"));
@@ -96,6 +104,18 @@ export function loadHanoiGeometry(
       detail,
       ambient,
     });
+    if (speculative && typeof document !== "undefined") {
+      const onVisibility = () => {
+        if (document.hidden) entry.cancel();
+      };
+      const timer = setTimeout(entry.cancel, 10 * 60_000);
+      document.addEventListener("visibilitychange", onVisibility);
+      entry.stopExpiry = () => {
+        clearTimeout(timer);
+        document.removeEventListener("visibilitychange", onVisibility);
+        delete entry.stopExpiry;
+      };
+    }
   } catch (error) {
     if (cached === entry) cached = undefined;
     worker.terminate();

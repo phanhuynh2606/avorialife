@@ -26,7 +26,7 @@ import {
 } from "@avoria/game-config";
 import { isNhaOngLot } from "./hanoi-houses";
 import { hanoiKitLots, KIT_SIGNS } from "./HanoiPropsLayer";
-import { planDistrictSigns } from "./district-signs";
+import { planDistrictSigns, type DistrictSign } from "./district-signs";
 import { TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
 import { ALLEY_SIGN_RANGE, planHanoiAlleySigns, type AlleySignPositions } from "./alley-signs";
@@ -72,7 +72,7 @@ const SHOP_COLORS = [
   { bg: "#f6ecd2", fg: "#17685f" }, // kem chữ teal (biển hộp đèn showroom)
 ];
 
-export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: AlleySignPositions, hideNamHuongPlaque = false): Sign[] {
+export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: AlleySignPositions, hideNamHuongPlaque = false, districtSigns = planDistrictSigns(map)): Sign[] {
   const out: Sign[] = planHanoiAlleySigns(map.roads, alleySignPositions);
   const surfaceAt = map.roads === HANOI_MAP.roads ? hanoiSurfaceAt : indexHanoiStreets(map.roads);
   const signed = new Set<number>();
@@ -264,7 +264,7 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
     });
   }
   // biển tiệm theo khu (district-signs.ts): tên đúng nghề từng phố, biển dọc/ngang chồng nhau ở phố cổ, gọn ở phố Pháp
-  for (const d of planDistrictSigns(map))
+  for (const d of districtSigns)
     out.push({ text: d.text, x: d.x, z: d.z, y: d.y, yaw: d.yaw, w: d.w, h: d.h, plaque: false, shop: true, bg: d.bg, fg: d.fg, vertical: d.vertical });
 
   // chữ biển bộ nhà ống img2threejs (khối biển trong mẫu chỉ là tấm màu trơn)
@@ -347,9 +347,10 @@ const signPlans = new WeakMap<object, Map<boolean, Sign[]>>();
 
 export const HanoiSigns = memo(function HanoiSigns({
   night = 0,
+  districtSigns,
   hideNamHuongPlaque = false,
   onReady,
-}: { night?: number; hideNamHuongPlaque?: boolean; onReady?: () => void }) {
+}: { districtSigns?: DistrictSign[]; night?: number; hideNamHuongPlaque?: boolean; onReady?: () => void }) {
   const map = useContext(HanoiFlagMapContext);
   const [prepared, setPrepared] = useState<{
     map: HanoiMap; hidden: boolean; signs: Sign[]; texts: string[];
@@ -357,7 +358,7 @@ export const HanoiSigns = memo(function HanoiSigns({
   }>();
   useEffect(() => {
     const byMap = signPlans.get(map) ?? signPlans.set(map, new Map()).get(map)!;
-    const signs = byMap.get(hideNamHuongPlaque) ?? byMap.set(hideNamHuongPlaque, planHanoiSigns(map, map.alleySignPositions, hideNamHuongPlaque)).get(hideNamHuongPlaque)!;
+    const signs = byMap.get(hideNamHuongPlaque) ?? byMap.set(hideNamHuongPlaque, planHanoiSigns(map, map.alleySignPositions, hideNamHuongPlaque, districtSigns)).get(hideNamHuongPlaque)!;
     const texts = [...new Set(signs.filter((s) => s.text).map(label))];
     const drawing = createSignAtlas(texts);
     let cancel = schedulePreparation(advance);
@@ -373,7 +374,7 @@ export const HanoiSigns = memo(function HanoiSigns({
       cancel = schedulePreparation(advance);
     }
     return () => cancel();
-  }, [map, hideNamHuongPlaque]);
+  }, [map, hideNamHuongPlaque, districtSigns]);
   useEffect(() => {
     if (prepared?.map === map && prepared.hidden === hideNamHuongPlaque) onReady?.();
   }, [prepared, map, hideNamHuongPlaque, onReady]);

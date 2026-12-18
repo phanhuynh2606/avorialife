@@ -17,6 +17,7 @@ class FakeWorker {
   }
 }
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   FakeWorker.instances = [];
 });
@@ -67,4 +68,25 @@ it("drops oversized low-memory data after delivering it to the current scene", a
   });
   expect((await first.promise).bytes).toBe(28 * 1024 ** 2);
   expect(loadHanoiGeometry(map, undefined, false, true)).not.toBe(first);
+});
+
+it.each(["timeout", "hidden"])("evicts an unused preload on %s", async (reason) => {
+  vi.resetModules();
+  vi.stubGlobal("Worker", FakeWorker);
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal("document", page);
+  const { loadHanoiGeometry } = await import("../src/hanoi/geometry-resource");
+  const { HANOI_MAP: map } = await import("@avoria/game-config");
+  vi.useFakeTimers();
+  const first = loadHanoiGeometry(map, undefined, false, false, true);
+  FakeWorker.instances[0]!.send({ parts: [], cameraFootprints: [], buildMs: 1 });
+  await first.promise;
+  page.dispatchEvent(new Event("visibilitychange"));
+  expect(loadHanoiGeometry(map, undefined, false, false, true)).toBe(first);
+  if (reason === "hidden") {
+    page.hidden = true;
+    page.dispatchEvent(new Event("visibilitychange"));
+  } else vi.advanceTimersByTime(600_000);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(loadHanoiGeometry(map, undefined, false, false)).not.toBe(first);
 });

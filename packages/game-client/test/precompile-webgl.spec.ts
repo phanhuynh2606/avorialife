@@ -36,6 +36,27 @@ function compiledMeshes(object: Object3D) {
   return meshes;
 }
 
+it("allows cancellation between city selection batches before masking the scene", async () => {
+  const scene = new Scene();
+  const mesh = new Mesh(new BoxGeometry());
+  scene.add(mesh);
+  const compileAsync = vi.fn();
+  vi.spyOn(performance, "now").mockReturnValueOnce(0).mockReturnValue(10);
+  let active = true;
+  const pending = precompileSceneMeshes(
+    { compileAsync },
+    scene,
+    new PerspectiveCamera(),
+    () => active,
+    vi.fn(),
+    { cityRadius: 100 },
+  );
+  active = false;
+  await pending;
+  expect(compileAsync).not.toHaveBeenCalled();
+  expect(mesh.visible).toBe(true);
+});
+
 it("warms nearby streets behind the camera without uploading the entire city", async () => {
   const scene = new Scene();
   const camera = new PerspectiveCamera();

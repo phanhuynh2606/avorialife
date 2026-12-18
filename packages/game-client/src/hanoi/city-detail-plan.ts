@@ -4,6 +4,7 @@ import {
   serviceBuildingFrame, serviceLots, type HanoiMap,
 } from "@avoria/game-config";
 import type { StreetTreeInstance, TreeKind } from "../trees";
+import { planDistrictSigns } from "./district-signs";
 import { planDistrictTrees } from "./street-trees-plan";
 import { OSM_PARK_TREES } from "./osm-park-trees";
 import { treeBenchObstacle } from "./hanoi-benches";
@@ -325,6 +326,7 @@ const serviceApproachBenchObstacles = NPC_EXTERIORS.flatMap((building) =>
 
 export function buildCityDetailPlan(map: HanoiMap = HANOI_MAP) {
   return {
+    districtSigns: planDistrictSigns(map),
     sidewalk: planSidewalkLife(map),
     treeGroups: getTreeGroups(),
     benchObstacles: [...hanoiBenchTreeObstacles(), ...serviceApproachBenchObstacles],

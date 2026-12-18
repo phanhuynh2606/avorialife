@@ -7,43 +7,62 @@ import { loadHanoiGeometry } from "../hanoi/geometry-resource";
 export function useCityPreload(bridge: GameBridge, enabled: boolean) {
   const attempted = useRef(false);
   useEffect(() => {
-    const connection = (
-      navigator as Navigator & { connection?: { saveData?: boolean } }
-    ).connection;
+    const { connection, deviceMemory } = navigator as Navigator & {
+      connection?: { saveData?: boolean };
+      deviceMemory?: number;
+    };
     if (
       !enabled ||
       attempted.current ||
       connection?.saveData ||
+      (deviceMemory !== undefined && deviceMemory < 8) ||
       typeof Worker === "undefined"
     )
       return;
-    let stable = 0;
     let baseline = 0;
+    let samples = 0;
+    let slow = 0;
+    let idle: number | undefined;
     let resource: ReturnType<typeof loadHanoiGeometry> | undefined;
-    const unsubscribe = bridge.onEvent((event) => {
-      if (event.type !== "fps" || document.hidden) return;
-      if (resource) {
-        if (event.fps < baseline * 0.8) {
-          resource.cancel();
-          resource = undefined;
-        }
-        return;
-      }
-      if (attempted.current) return;
-      if (event.fps < 30 || event.frameP95Ms > 40) {
-        stable = 0;
-        return;
-      }
-      baseline = stable ? Math.min(baseline, event.fps) : event.fps;
-      if (++stable < 3) return;
+    const start = () => {
+      idle = undefined;
+      if (document.hidden) return;
       attempted.current = true;
       try {
         resource = loadHanoiGeometry(HANOI_MAP, "street", true, false, true);
-        void resource.promise.catch(() => {});
+        void resource.promise.then(
+          ({ bytes, buildMs }) => {
+            resource = undefined;
+            performance.mark("hanoi-geometry-preloaded", {
+              detail: { bytes, buildMs },
+            });
+          },
+          () => {
+            resource = undefined;
+          },
+        );
       } catch {
-        // Lượt vào phố bình thường vẫn có đường dựng không cần Worker.
+        // Normal city entry can still build without a worker.
       }
+    };
+    const unsubscribe = bridge.onEvent((event) => {
+      if (event.type !== "fps" || document.hidden) return;
+      if (resource) {
+        slow = event.fps < baseline * 0.8 ? slow + 1 : 0;
+        if (slow >= 2) resource.cancel();
+        return;
+      }
+      if (attempted.current || idle !== undefined || !event.fps) return;
+      // The first FPS sample may still include the loading overlay.
+      baseline = samples ? Math.min(baseline, event.fps) : event.fps;
+      if (++samples < 3) return;
+      if (typeof requestIdleCallback === "function")
+        idle = requestIdleCallback(start);
+      else if (event.fps >= 30 && event.frameP95Ms <= 40) start();
     });
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
   }, [bridge, enabled]);
 }
