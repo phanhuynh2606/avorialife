@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { ConflictException, NotFoundException } from "@nestjs/common";
+import { SupportCreateSchema } from "@avoria/contracts";
 import { SupportService } from "../src/modules/support/support.service";
 
 const admin = { sub: "a1", email: "a@x", role: "OWNER", typ: "admin" } as const;
@@ -15,6 +16,24 @@ const mailTx = () => ({
 });
 
 describe("Phiếu hỗ trợ", () => {
+  it("giới hạn dữ liệu cảnh và chỉ trả ở chi tiết Admin", async () => {
+    const diagnostics = {
+      build: "local", zone: "city", x: -2, y: 3, quality: "Cao", fps: 60,
+      frameP95Ms: 22, stutterCount: 0, gpu: "test", backend: "WebGL2",
+      width: 375, height: 812, dpr: 2,
+    };
+    const ticket = { ...row({ category: "bug" }), images: [], diagnostics };
+    const parsed = SupportCreateSchema.parse({ ...ticket, diagnostics: { ...diagnostics, chat: "private" } });
+    expect(parsed.diagnostics).toEqual(diagnostics);
+    expect(SupportCreateSchema.safeParse({ ...ticket, category: "account" }).success).toBe(false);
+    expect(SupportCreateSchema.safeParse({ ...ticket, diagnostics: { ...diagnostics, gpu: "x".repeat(257) } }).success).toBe(false);
+    const db = { supportTicket: { findUnique: async () => ticket, findFirst: async () => ticket } };
+    type Dependencies = ConstructorParameters<typeof SupportService>;
+    const svc = new SupportService(db as unknown as Dependencies[0], config as unknown as Dependencies[1]);
+    expect((await svc.adminDetail("t1")).diagnostics).toEqual(diagnostics);
+    expect(await svc.detail("p_1", "t1")).not.toHaveProperty("diagnostics");
+  });
+
   it("chặn quá 3 phiếu/ngày", async () => {
     const tx = { $queryRaw: vi.fn(), supportTicket: { count: vi.fn().mockResolvedValue(3), create: vi.fn() } };
     const svc = new SupportService({ $transaction: (cb: any) => cb(tx) } as any, config as any);

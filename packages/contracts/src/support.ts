@@ -15,12 +15,33 @@ export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number];
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
 
 // Gửi kèm header Idempotency-Key để bấm 2 lần không tạo 2 phiếu
+const metric = z.number().finite().nonnegative();
+export const SupportDiagnosticsSchema = z.object({
+  build: z.string().max(64),
+  zone: z.string().max(64),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  poi: z.string().max(80).optional(),
+  vehicle: z.string().max(64).optional(),
+  quality: z.string().max(32),
+  fps: metric,
+  frameP95Ms: metric,
+  stutterCount: metric.int(),
+  gpu: z.string().max(256),
+  backend: z.enum(["WebGPU", "WebGL2"]),
+  width: metric.int(),
+  height: metric.int(),
+  dpr: metric,
+}).refine((value) => JSON.stringify(value).length <= 1024);
+export type SupportDiagnostics = z.infer<typeof SupportDiagnosticsSchema>;
+
 export const SupportCreateSchema = z.object({
+  diagnostics: SupportDiagnosticsSchema.optional(),
   category: z.enum(SUPPORT_CATEGORIES),
   title: z.string().trim().min(5).max(120),
   body: z.string().trim().min(10).max(2000),
   images: z.array(imageDataUrl).max(FEEDBACK_MAX_IMAGES).default([]),
-});
+}).refine((value) => !value.diagnostics || value.category === "bug");
 export type SupportCreate = z.infer<typeof SupportCreateSchema>;
 
 export interface SupportCompensation {
@@ -50,6 +71,7 @@ export interface AdminSupportTicket extends SupportTicketView {
   playerName: string;
 }
 export interface AdminSupportTicketDetail extends AdminSupportTicket {
+  diagnostics?: SupportDiagnostics;
   images: string[];
 }
 

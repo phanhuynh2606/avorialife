@@ -1846,6 +1846,7 @@ model SupportTicket {
   imageTypes   String[] @map("image_types")
   adminReply   String?  @map("admin_reply")
   compensation Json?
+  diagnostics  Json?
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 

@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, type SupportTicket } from "@avoria/database";
+import { SupportDiagnosticsSchema } from "@avoria/contracts";
 import type {
   AdminSupportListQuery,
   AdminSupportListResponse,
@@ -28,7 +29,7 @@ const DAILY_LIMIT = 3;
 const ADMIN_PAGE = 50;
 
 // Ảnh (bytea) chỉ kéo khi xem chi tiết
-type Row = Omit<SupportTicket, "images">;
+type Row = Omit<SupportTicket, "images" | "diagnostics">;
 const listSelect = {
   id: true, playerId: true, category: true, status: true, title: true, body: true,
   imageTypes: true, adminReply: true, compensation: true, createdAt: true, updatedAt: true,
@@ -81,6 +82,7 @@ export class SupportService {
           category: input.category,
           title: input.title,
           body: input.body,
+          diagnostics: input.diagnostics,
           images: images.map((i) => i.bytes),
           imageTypes: images.map((i) => i.type),
         },
@@ -128,7 +130,11 @@ export class SupportService {
       include: { player: { select: { displayName: true } } },
     });
     if (!t) throw new NotFoundException("Không có phiếu này");
-    return { ...adminView(t), images: dataUrls(t.images, t.imageTypes) };
+    return {
+      ...adminView(t),
+      images: dataUrls(t.images, t.imageTypes),
+      diagnostics: SupportDiagnosticsSchema.safeParse(t.diagnostics).data,
+    };
   }
 
   /** Đổi trạng thái/trả lời; có câu trả lời mới thì gửi thư báo vào Hộp thư người chơi. */
