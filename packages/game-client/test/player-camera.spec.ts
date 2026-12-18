@@ -4,7 +4,26 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as THREE from "three/webgpu";
 import { expect, it, vi } from "vitest";
 import { createCameraCollision } from "../src/hooks/use-camera-colliders";
-import { CAM, isCameraTooCloseToAvatar, updatePlayerCamera } from "../src/player-camera";
+import { beginPhoto, framePhoto, CAM, isCameraTooCloseToAvatar, updatePlayerCamera } from "../src/player-camera";
+
+it("bounds photo orbits and restores the previous view and lens", () => {
+  const camera = new THREE.PerspectiveCamera(76, 1, 0.035, 100);
+  camera.position.set(3, 4, 5);
+  camera.lookAt(1, 2, 0);
+  const before = camera.clone();
+  const restore = beginPhoto(camera);
+  const target = new THREE.Vector3(8, 1, 9);
+  const photo = { angle: 0, elevation: 0, radius: 100, hideNames: true, cancel: vi.fn() };
+  framePhoto(camera, target, Math.PI / 2, photo, false);
+  expect(camera.position.distanceTo(target)).toBeCloseTo(10);
+  expect(camera.position.x).toBeCloseTo(18);
+  framePhoto(camera, target, 0, { ...photo, radius: -1 }, true);
+  expect(camera.position.distanceTo(target)).toBeCloseTo(4);
+  restore();
+  expect(camera.position).toEqual(before.position);
+  expect(camera.quaternion.equals(before.quaternion)).toBe(true);
+  expect(camera.projectionMatrix).toEqual(before.projectionMatrix);
+});
 
 it("eases the camera over a curb while walking and settles after the player stops", () => {
   const camera = new THREE.PerspectiveCamera(40, 1, 0.35, 100);

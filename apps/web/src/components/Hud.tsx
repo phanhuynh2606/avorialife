@@ -4,6 +4,7 @@
 // cột phải giữa các tính năng chính, trên giữa dải mẹo, trái dưới chat. HUD chỉ đọc số từ API và gửi lệnh qua bridge.
 import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import { PhotoMode } from "./play/PhotoMode";
 import { GiCycle, GiHouse } from "./icons";
 import { WeatherWidget } from "./play/WeatherWidget";
 import type { WorldWeather } from "@avoria/contracts";
@@ -441,6 +442,7 @@ export function Hud({
         <div id="city-status" />
       </section>
 
+      {compact && outdoorRiding && <div className="hd2-sys hd2-ride-photo"><PhotoMode bridge={bridge} /></div>}
       <div className="hd2-mobile-tools">
         <span className="hd2-mobile-xu"><Icon.coin /> <b className="num">{fmt(Number(profile.gold))}</b> Xu</span>
         <div className="hd2-mobile-buttons">
@@ -545,6 +547,7 @@ export function Hud({
           <div className="hd2-col hd2-shortcuts">
             {outdoorPosition && (
               <div className="hd2-sys hd2-camera-action">
+                {!(compact && outdoorRiding) && <PhotoMode bridge={bridge} />}
                 <button
                   type="button"
                   className="sq"

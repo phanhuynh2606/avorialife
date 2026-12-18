@@ -1,3 +1,4 @@
+import { TakingPhoto } from "./PhotoMode";
 import { PET_MODELS } from "@avoria/assets-manifest";
 import {
   getPetGait,
@@ -14,6 +15,7 @@ import {
   Suspense,
   useEffect,
   useId,
+  useContext,
   useMemo,
   useRef,
   useState,
@@ -234,7 +236,8 @@ export function PetLabel({ name, sub, scale = 1 }: { name: string; sub: string; 
     plate.material.map?.dispose();
     plate.material.dispose();
   });
-  if (!shown) return null;
+  const takingPhoto = useContext(TakingPhoto);
+  if (!shown || takingPhoto) return null;
   return <primitive object={plate} position={[0, LABEL_BASE_Y * scale + LABEL_GAP, 0]} />;
 }
 

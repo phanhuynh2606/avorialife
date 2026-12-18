@@ -1,5 +1,6 @@
+import { TakingPhoto } from "./PhotoMode";
 import { useDispose } from "./hooks/use-dispose";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { EMOTES, type EmoteCode } from "@avoria/game-config";
 
@@ -194,7 +195,7 @@ function SingleSprite({ sprite, y }: { sprite: THREE.Sprite; y: number }) {
       sprite.material.map?.dispose();
       sprite.material.dispose();
     });
-  return <primitive object={sprite} position={[0, y, 0]} />;
+  return <primitive visible={!useContext(TakingPhoto)} object={sprite} position={[0, y, 0]} />;
 }
 
 /** Bong bóng chat & emote gắn trên đầu nhân vật; tự hủy texture/material khi thay hoặc unmount. */

@@ -74,6 +74,7 @@ export interface FishingView {
 }
 
 export type GameCommand =
+  | { type: "setPhoto"; session: PhotoSession | null }
   | { type: "fishing"; view: FishingView | null }
   | { type: "setColorPreset"; preset: ColorPreset }
   | { type: "setQuality"; quality: QualityPreference }
@@ -326,8 +327,18 @@ export type GameEvent =
 
 type Listener<T> = (msg: T) => void;
 
+export interface PhotoSession {
+  angle: number;
+  elevation: number;
+  radius: number;
+  hideNames: boolean;
+  capture?: (blob: Blob | null) => void;
+  cancel: (message: string) => void;
+}
+
 /** Kênh 2 chiều giữa HUD (React) và cảnh 3D: HUD không đụng vào object Three.js, cảnh không đụng vào state React. */
 export function createGameBridge() {
+  let photo: PhotoSession | null = null;
   const toGame = new Set<Listener<GameCommand>>();
   const toHud = new Set<Listener<GameEvent>>();
   const sub = <T>(set: Set<Listener<T>>, fn: Listener<T>) => {
@@ -355,6 +366,7 @@ export function createGameBridge() {
   }
 
   return {
+    get photo() { return photo; },
     registerInteraction: (read: () => NearbyInteraction | null) => {
       interactions.add(read);
       return () => void interactions.delete(read);
@@ -369,6 +381,7 @@ export function createGameBridge() {
       if (nearest?.id === id && nearest.kind === kind) nearest.activate();
     },
     send: (cmd: GameCommand) => {
+      if (cmd.type === "setPhoto") photo = cmd.session;
       if (
         cmd.type === "setColorPreset" ||
         cmd.type === "setFarm" ||

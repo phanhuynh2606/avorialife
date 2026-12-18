@@ -1,5 +1,5 @@
 import { drivingPreferences } from "./hanoi/drive-controls";
-import type { WalkView } from "./bridge";
+import type { PhotoSession, WalkView } from "./bridge";
 import { CAR_BOUNDS, CAR_CAMERA, PLAYER_HEIGHT, type VehicleCode, type VehicleKind } from "@avoria/game-config";
 import type { RefObject } from "react";
 import CameraControlsImpl from "camera-controls";
@@ -45,6 +45,36 @@ const RIDE_VIEWS = [
 ] as const;
 /** Màn hình dọc (điện thoại cầm đứng): góc ngang hẹp nên mở FOV dọc và lùi camera xe để vẫn thấy hai bên đường. */
 const PORTRAIT = { fovAdd: 16, rideDist: 1.2 };
+
+// Giữ nguyên CameraControls và chế độ lái trong lúc mượn camera để chụp.
+export function beginPhoto(camera: THREE.PerspectiveCamera) {
+  const position = camera.position.clone();
+  const rotation = camera.quaternion.clone();
+  const { fov, near } = camera;
+  return () => {
+    camera.position.copy(position);
+    camera.quaternion.copy(rotation);
+    camera.fov = fov;
+    camera.near = near;
+    camera.updateProjectionMatrix();
+  };
+}
+
+export function framePhoto(camera: THREE.PerspectiveCamera, target: THREE.Vector3, yaw: number,
+  photo: PhotoSession, car: boolean) {
+  // Cùng một thao tác zoom cần chừa khoảng trống cho cả thân xe.
+  const zoom = THREE.MathUtils.clamp(photo.radius, 1.6, 10);
+  const radius = car ? THREE.MathUtils.mapLinear(zoom, 1.6, 10, 4, 10) : zoom;
+  const elevation = THREE.MathUtils.clamp(photo.elevation, 0, 1.45);
+  camera.position.setFromSphericalCoords(radius, Math.PI / 2 - elevation, yaw + photo.angle).add(target);
+  camera.lookAt(target);
+  const fov = camera.aspect < 1 ? 64 : 44;
+  if (camera.fov !== fov || camera.near !== 0.1) {
+    camera.fov = fov;
+    camera.near = 0.1;
+    camera.updateProjectionMatrix();
+  }
+}
 
 export const CAM = {
   closeDistance: 3,

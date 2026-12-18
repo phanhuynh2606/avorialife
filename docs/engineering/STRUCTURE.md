@@ -121,6 +121,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 ### `packages/game-client` — Three.js + React Three Fiber, WebGPU/TSL và WebGL2 dự phòng
 
+- `PhotoMode.tsx` chụp canvas sau render và ẩn nhãn trong cảnh. `player-camera.ts` giới hạn góc chụp, bán kính và trả camera. Nút HUD và thao tác tải PNG nằm ở `apps/web/src/components/play/PhotoMode.tsx`.
 - `vehicles/CarDetails.tsx` gắn mâm, má phanh và ống xả vào ô tô. `scripts/build-rims.py` xuất `apps/web/public/models/vehicles/rims.glb` dùng chung.
 - `vehicles/RearMirrors.tsx` dùng chung một render target cho ba gương ở ghế lái. Khi thay GLB, kiểm tra lại mặt kính trên cabin và `hood_view`.
 - `vehicles/WindshieldRain.tsx` vẽ giọt và cần gạt trên CanvasTexture theo hệ trục cabin. Dùng `?rain=1` trong lab thành phố hoặc khi lái ở lab xe.

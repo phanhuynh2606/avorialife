@@ -1,9 +1,10 @@
 // Cảnh ngoài phố (task 53 + 23): nền đất, sông Bến Sen, phố tĩnh (cityBuildings), NPC theo lịch giờ VN, người chơi khác,
 // luồng sáng "Về Vườn" ở Cổng Xóm Vườn. Bấm NPC hoặc đứng trong vùng POI bấm E → bridge "openCityPoi" cho HUD mở bảng.
+import { TakingPhoto } from "./PhotoMode";
 import { useDispose } from "./hooks/use-dispose";
 import { setDynamicGroup } from "./dynamic-colliders";
 import { useContactShadow } from "./ContactShadows";
-import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { RIDE_PHASE } from "@avoria/contracts";
@@ -101,7 +102,7 @@ function CityNpcPlate({ name, subtitle, labels }: { name: string; subtitle: stri
     return new THREE.Sprite(source.material).copy(source);
   }, [name, subtitle, labels]);
   useDispose(plate, (sprite) => { if (!labels) disposePlate(sprite); });
-  return <primitive object={plate} position={[0, 1.95, 0]} />;
+  return <primitive visible={!useContext(TakingPhoto)} object={plate} position={[0, 1.95, 0]} />;
 }
 
 
@@ -656,6 +657,7 @@ export function City({
   night: number;
   maxNear?: number;
 }) {
+  const takingPhoto = useContext(TakingPhoto);
   const ambientEnabled = ambientTier !== undefined;
   const walkReady = useCityWalkReady();
   const readiness = useMemo(() => ({ geometry: false, details: false }), [ambientEnabled]);
@@ -684,12 +686,14 @@ export function City({
         />}
       </group>
       <CityNpcs bridge={bridge} rain={rain} />
-      <CityWorkMarkers />
+      <group visible={!takingPhoto}><CityWorkMarkers /></group>
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />
       <NpcRideDrivers bridge={bridge} />
       <PoiKey bridge={bridge} />
-      <PoiZones bridge={bridge} />
-      <NavTrail bridge={bridge} />
+      <group visible={!takingPhoto}>
+        <PoiZones bridge={bridge} />
+        <NavTrail bridge={bridge} />
+      </group>
       {/* Cửa phòng: giữ bảng tên trên lối vào và mở phòng khi bước vào vạch xanh. */}
       {Object.values(INTERIORS).map((r) => {
         if (r.kind === DRIVING_GROUND.kind) return null;

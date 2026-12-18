@@ -170,6 +170,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
       plate.material.dispose();
     });
   useFrame((_, dt) => {
+    plate.visible = !bridge.photo?.hideNames;
     if (shipperOnDuty !== !!r.shipperOnDuty) setShipperOnDuty(!!r.shipperOnDuty);
     if (shipperPassenger !== !!r.shipperPassenger) setShipperPassenger(!!r.shipperPassenger);
     if (shipperCargoBoxSkin !== r.shipperCargoBoxSkin) setShipperCargoBoxSkin(r.shipperCargoBoxSkin);

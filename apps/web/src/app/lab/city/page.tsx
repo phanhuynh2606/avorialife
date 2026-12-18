@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import type { Quality } from "@avoria/game-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { PhotoMode } from "../../../components/play/PhotoMode";
 import { COLOR_PRESETS, createGameBridge, type ColorPreset } from "@avoria/game-client/bridge";
 import { floorArrival,
   DRIVING_GROUND,
@@ -268,6 +269,7 @@ export default function CityLab() {
         citySpawn={place === "interior" ? INTERIORS[room]!.spawn : hangHanhReturn.current ?? cluster.spawn}
       />
       <div className={styles.controls}>
+        {place === "city" && !topDown && <div className="hd2-sys"><PhotoMode bridge={bridge} /></div>}
         <h1>{place === "interior" && room === HANG_HANH ? INTERIORS[room]!.name : "Hà Nội · Bản đồ thử"}</h1>
         <p>Dùng WASD hoặc bấm mặt đường để đi.</p>
         <p>

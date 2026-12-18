@@ -265,6 +265,13 @@
     position: static;
   }
 
+  .hd2-ride-photo {
+    position: absolute;
+    top: calc(var(--safe-top) + var(--mobile-map-top) + var(--mobile-map-size) + 8px);
+    right: var(--safe-right);
+    pointer-events: auto;
+  }
+
   .hd2 ~ .cm-hud {
     --cm-top: calc(var(--safe-top) + var(--mobile-map-top));
     --cm-right: var(--safe-right);

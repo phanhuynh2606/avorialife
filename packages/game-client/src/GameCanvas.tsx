@@ -17,6 +17,7 @@ import { CITY_GATE, Surroundings } from "./surroundings";
 import { Lamps } from "./lamps";
 import { PondWater } from "./pond";
 import { HomePets, setPetNamesShown, type PetReaction } from "./PetCompanion";
+import { PhotoMode } from "./PhotoMode";
 import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
 import { City } from "./city";
@@ -542,6 +543,7 @@ export const GameCanvas = memo(function GameCanvas({
         return r as never;
       }}
     >
+      <PhotoMode bridge={bridge} canRender={canRender}>
       <VehicleEffects.Provider value={quality !== "Thấp"}>
       <TireTrails rain={outdoorWeather?.weather.code === WEATHER.RAINY} enabled={place === "city" && quality !== "Thấp"}>
       <ContactShadows enabled={place === "city" || Q.shadow === 0}>
@@ -720,6 +722,7 @@ export const GameCanvas = memo(function GameCanvas({
       </ContactShadows>
       </TireTrails>
       </VehicleEffects.Provider>
+      </PhotoMode>
       <DirectSceneRender active={!envEffects || (!Q.ao && !Q.grade)} canRender={canRender} />
       <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} indoor={place === "interior"} city={place === "city"} onDowngrade={onDowngrade} />
     </Canvas>
