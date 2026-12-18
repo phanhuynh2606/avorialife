@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // Tăng khi đổi payload không tương thích; server từ chối client lệch phiên bản
-export const REALTIME_PROTOCOL_VERSION = 1;
+export const REALTIME_PROTOCOL_VERSION = 2;
 
 export const RealtimeEvents = {
   LANDMARK_DISCOVERED: "city:discovered",
@@ -17,6 +17,7 @@ export const RealtimeEvents = {
   ZONE_LEAVE: "zone:leave",
   ZONE_SNAPSHOT: "zone:snapshot",
   PLAYER_MOVE: "player:move",
+  PLAYER_STATE: "player:state",
   PLAYER_MOVED: "player:moved",
   VEHICLE_TRANSITION: "vehicle:transition",
   PLAYER_MARRIAGE: "player:marriage",

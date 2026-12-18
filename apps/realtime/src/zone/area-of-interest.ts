@@ -1,4 +1,5 @@
 import {
+  encodeMoveYaw,
   RealtimeEvents,
   type PlayerDespawnEvent,
   type PlayerMovedEvent,
@@ -57,7 +58,7 @@ export function crossedInto(current: ZoneId, p: Position): ZoneId | null {
 export function createPositionPublisher(
   socket: GameSocket,
   deps: {
-    stateOf(data: SocketData, metadata?: boolean): RealtimePlayerState;
+    stateOf(data: SocketData): RealtimePlayerState;
     setCell(socket: GameSocket): boolean;
     leaveZone(socket: GameSocket, previous: Position): void;
     enterZone(
@@ -87,6 +88,7 @@ export function createPositionPublisher(
     target: Position,
     now: number,
     lifecycle: number,
+    ridingChanged = false,
   ) => {
     const d = socket.data;
     const inside = d.interior?.code;
@@ -144,9 +146,15 @@ export function createPositionPublisher(
       writePresence(d);
     if (now - d.checkpointAt > WORLD_CONFIG.checkpointIntervalSeconds * 1000)
       saveCheckpoint(d);
-    socket.to(nearbyRooms(d.zoneId, target)).emit(RealtimeEvents.PLAYER_MOVED, {
-      ...stateOf(d, false),
-      timestamp: now,
+    const nearby = socket.to(nearbyRooms(d.zoneId, target));
+    if (ridingChanged) nearby.emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
+    nearby.emit(RealtimeEvents.PLAYER_MOVED, {
+      id: d.playerId,
+      x: Math.round(target.x * 20) / 20,
+      y: Math.round(target.y * 20) / 20,
+      yaw: encodeMoveYaw(d.riding ? d.vehicleYaw : d.npcRideYaw),
+      riding: !!d.riding,
+      t: now,
     } satisfies PlayerMovedEvent);
   };
 }

@@ -12,7 +12,6 @@ import {
   ZoneJoinIntentSchema,
   type CommandErrorEvent,
   type PlayerDespawnEvent,
-  type PlayerMovedEvent,
   type PlayerMarriageEvent,
   type RealtimeMarriage,
   type MarriageCelebration,
@@ -158,10 +157,7 @@ export function createRealtimeServer(
             before?.tier === after?.tier && before?.passengerVisit === after?.passengerVisit)) continue;
         const d = socket.data;
         if (!d.interior && d.zoneId && d.pos) {
-          socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
-            ...stateOf(d, false),
-            timestamp: Date.now(),
-          } satisfies PlayerMovedEvent);
+          socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
         }
       }
     }, function* () {
@@ -179,9 +175,7 @@ export function createRealtimeServer(
         const socket = online.get(playerId);
         const d = socket?.data;
         if (socket && d?.zoneId && d.pos) {
-          socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
-            ...stateOf(d, false), timestamp: Date.now(),
-          } satisfies PlayerMovedEvent);
+          socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
         }
       }
     }, zoneResume.hasCityVisit));
@@ -259,7 +253,7 @@ export function createRealtimeServer(
         if (d.guildTag === tag && d.guildBadge === badge) continue;
         d.guildTag = tag;
         d.guildBadge = badge;
-        s.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_SPAWN, stateOf(d));
+        s.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
       }
     }).catch(() => undefined).finally(() => { guildRefreshPending = false; });
   }, opts.presenceRefreshMs ?? PRESENCE_REFRESH_MS);
@@ -309,7 +303,7 @@ export function createRealtimeServer(
     socket.disconnect(true);
   };
 
-  const stateOf = (d: SocketData, metadata = true): RealtimePlayerState => ({
+  const stateOf = (d: SocketData): RealtimePlayerState => ({
     playerId: d.playerId,
     username: d.username,
     x: d.pos?.x ?? null,
@@ -329,9 +323,9 @@ export function createRealtimeServer(
     vehiclePaint: d.riding ? d.vehiclePaint : undefined,
     vehicleUpgrades: d.riding ? d.vehicleUpgrades : undefined,
     vehiclePlate: d.riding ? d.vehiclePlate : undefined,
-    ...(metadata ? { guildTag: d.guildTag, guildBadge: d.guildBadge } : {}),
-    ...(metadata && d.look ? { look: d.look } : {}),
-    ...(metadata && d.marriage ? d.marriage : {}),
+    guildTag: d.guildTag, guildBadge: d.guildBadge,
+    ...(d.look ? { look: d.look } : {}),
+    ...(d.marriage ? d.marriage : {}),
     petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
     petName: d.interior ? null : d.walkingPet?.name ?? null,
     petScale: d.interior ? null : d.walkingPet?.scale ?? null,
@@ -360,10 +354,7 @@ export function createRealtimeServer(
     if (!d.zoneId || !d.pos) return;
     writePresence(d);
     if (broadcast) {
-      socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
-        ...stateOf(d, false),
-        timestamp: Date.now(),
-      } satisfies PlayerMovedEvent);
+      socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
     }
   });
 
@@ -524,7 +515,7 @@ export function createRealtimeServer(
         return fail(
           socket,
           "BAD_JOIN",
-          `zone:join cần protocolVersion ${REALTIME_PROTOCOL_VERSION}`,
+          "Hãy tải lại trang để cập nhật phiên bản trò chơi.",
         );
       if (socket.data.zoneId || socket.data.joining)
         return fail(
@@ -771,11 +762,7 @@ export function createRealtimeServer(
       if (!socket || !(await loadWalkingPet(socket))) return;
       const { data } = socket;
       if (online.get(playerId) !== socket || data.interior || !data.zoneId || !data.pos) return;
-      socket.to(nearbyRooms(data.zoneId, data.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
-        ...stateOf(data),
-        look: undefined,
-        timestamp: Date.now(),
-      } satisfies PlayerMovedEvent);
+      socket.to(nearbyRooms(data.zoneId, data.pos)).emit(RealtimeEvents.PLAYER_STATE, stateOf(data));
     },
     showPetReaction(event: PetReactionEvent) {
       const socket = online.get(event.playerId);

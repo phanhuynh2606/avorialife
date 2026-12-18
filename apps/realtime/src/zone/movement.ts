@@ -52,6 +52,7 @@ export function registerMovement(
       target: Position,
       now: number,
       lifecycle: number,
+      ridingChanged: boolean,
     ): Promise<void>;
   },
 ) {
@@ -265,6 +266,7 @@ export function registerMovement(
       );
     }
     d.vehicleYaw = vehicleYaw;
+    const ridingChanged = !!d.riding !== riding;
     if (d.riding !== riding) {
       d.riding = riding;
       await writePresence(d);
@@ -286,7 +288,7 @@ export function registerMovement(
         void flushFuel(socket);
     }
 
-    await publishPosition(prevPos, target, now, lifecycle);
+    await publishPosition(prevPos, target, now, lifecycle, ridingChanged);
   };
   const enqueue = (operation: () => void | Promise<void>) => {
     const lifecycle = socket.data.lifecycle;

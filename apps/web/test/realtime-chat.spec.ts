@@ -46,6 +46,28 @@ function makeFakeSocket() {
 }
 
 describe("Web realtime chat client (R7)", () => {
+  it("keeps nearby state across compact moves and drops it on despawn", () => {
+    const sock = makeFakeSocket();
+    const onMoved = vi.fn();
+    const rt = createRealtimeClient({
+      onSnapshot: vi.fn(), onSpawn: vi.fn(), onMoved, onDespawn: vi.fn(),
+      onCorrection: vi.fn(), onReplaced: vi.fn(), onReconnecting: vi.fn(), onError: vi.fn(),
+    }, () => sock as unknown as ReturnType<NonNullable<Parameters<typeof createRealtimeClient>[1]>>);
+    rt.joinZone();
+    const player = { playerId: "p", username: "An", x: 1, y: 1 };
+    const move = { id: "p", x: 1.2, y: 1, yaw: 192, riding: false, t: 1 };
+    sock.emit(RealtimeEvents.ZONE_SNAPSHOT, { zoneId: "city", self: { x: 0, y: 0 }, players: [player] });
+    sock.emit(RealtimeEvents.PLAYER_MOVED, move);
+    expect(onMoved).toHaveBeenCalledWith(expect.objectContaining({ username: "An", x: 1.2, npcRideYaw: -Math.PI / 2 }));
+    sock.emit(RealtimeEvents.PLAYER_STATE, { ...player, vehicle: "bicycle", riding: true });
+    sock.emit(RealtimeEvents.PLAYER_MOVED, { ...move, riding: true });
+    expect(onMoved).toHaveBeenLastCalledWith(expect.objectContaining({ vehicle: "bicycle", vehicleYaw: -Math.PI / 2, npcRideYaw: undefined }));
+    sock.emit(RealtimeEvents.PLAYER_DESPAWN, { playerId: "p" });
+    sock.emit(RealtimeEvents.PLAYER_MOVED, move);
+    expect(onMoved).toHaveBeenCalledTimes(2);
+    rt.dispose();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });

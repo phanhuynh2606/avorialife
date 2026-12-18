@@ -595,7 +595,7 @@ export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 
 export * from "./pets";
 
-/** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:moved. */
+/** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:state. */
 export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   npcRideYaw?: number;
   shipperOnDuty?: boolean;
@@ -634,8 +634,22 @@ export interface ZoneSnapshotEvent {
   self: { x: number; y: number; marriage?: RealtimeMarriage; riding?: boolean; vehicleYaw?: number };
   players: RealtimePlayerState[];
 }
-export interface PlayerMovedEvent extends RealtimePlayerState {
-  timestamp: number;
+export interface PlayerMovedEvent {
+  id: string;
+  x: number;
+  y: number;
+  /** 0..255 over one turn. Null on foot, non-null without riding for NPC passengers. */
+  yaw: number | null;
+  riding: boolean;
+  t: number;
+}
+
+export function encodeMoveYaw(yaw: number | undefined) {
+  return yaw === undefined ? null : Math.round(yaw * 128 / Math.PI) & 255;
+}
+
+export function decodeMoveYaw(yaw: number | null) {
+  return yaw === null ? undefined : (yaw >= 128 ? yaw - 256 : yaw) * Math.PI / 128;
 }
 export interface PlayerDespawnEvent {
   playerId: string;

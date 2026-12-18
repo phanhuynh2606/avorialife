@@ -1,3 +1,4 @@
+import { decodeMoveYaw, encodeMoveYaw } from "@avoria/contracts";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -354,7 +355,10 @@ describe("Zone Gateway (task 21)", () => {
 
     const moved = once<PlayerMovedEvent>(observer, RealtimeEvents.PLAYER_MOVED);
     vault(landing.x, landing.y);
-    expect(await moved).toMatchObject({ playerId: "vault-rider", ...landing });
+    const pose = await moved;
+    expect(pose.id).toBe("vault-rider");
+    expect(Math.abs(pose.x - landing.x)).toBeLessThanOrEqual(0.025001);
+    expect(Math.abs(pose.y - landing.y)).toBeLessThanOrEqual(0.025001);
     player.close();
     observer.close();
   });
@@ -474,7 +478,7 @@ describe("Zone Gateway (task 21)", () => {
         petSpecies: "corgi", petName: "Bắp", petId: pet.id,
       });
       walkingPetLoad.mockRejectedValueOnce(new Error("DB tạm lỗi"));
-      const changed = once<PlayerMovedEvent>(neighbor, RealtimeEvents.PLAYER_MOVED);
+      const changed = once<RealtimePlayerState>(neighbor, RealtimeEvents.PLAYER_STATE);
       walkingPets.set(ownerId, { ...pet, name: "Đậu", accessory: PET_ACCESSORY.COLLAR });
       await rtHandle.reloadWalkingPet(ownerId);
       const moved = await changed;
@@ -499,7 +503,7 @@ describe("Zone Gateway (task 21)", () => {
         newcomer.close();
       }
 
-      const removed = once<PlayerMovedEvent>(neighbor, RealtimeEvents.PLAYER_MOVED);
+      const removed = once<RealtimePlayerState>(neighbor, RealtimeEvents.PLAYER_STATE);
       walkingPets.delete(ownerId);
       await rtHandle.reloadWalkingPet(ownerId);
       expect(await removed).toMatchObject({ petSpecies: null, petName: null });
@@ -513,8 +517,8 @@ describe("Zone Gateway (task 21)", () => {
   it("sai protocolVersion bị từ chối", async () => {
     const s = client({ token: token("pv") });
     const err = once(s, RealtimeEvents.COMMAND_ERROR);
-    s.emit(RealtimeEvents.ZONE_JOIN, { protocolVersion: 999 });
-    expect((await err).code).toBe("BAD_JOIN");
+    s.emit(RealtimeEvents.ZONE_JOIN, { protocolVersion: 1 });
+    expect(await err).toMatchObject({ code: "BAD_JOIN", error: expect.stringContaining("tải lại") });
     expect(onZoneJoin).not.toHaveBeenCalledWith("pv");
   });
 
@@ -806,7 +810,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     // gói thứ 2 tới gần như cùng lúc: trước đây bị coi là vượt tốc độ và kéo lùi
     move(s, SPAWN_POINT.x, SPAWN_POINT.y - 1);
     await sleep(300);
-    expect(seen).toContain(SPAWN_POINT.y - 1);
+    expect(seen).toContain(Math.round((SPAWN_POINT.y - 1) * 20) / 20);
     const fix = once(s, RealtimeEvents.MOVEMENT_CORRECTION);
     move(s, SPAWN_POINT.x, SPAWN_POINT.y - 3);
     expect(await fix).toMatchObject({ reason: "speed", y: SPAWN_POINT.y - 1 });
@@ -820,7 +824,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await join(runner);
     await join(observer);
     await sleep(1000);
-    const moved = once<{ playerId: string; riding: boolean; y: number }>(
+    const moved = once<PlayerMovedEvent>(
       observer,
       RealtimeEvents.PLAYER_MOVED,
     );
@@ -834,7 +838,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     move(runner, SPAWN_POINT.x, SPAWN_POINT.y - 2.8, true);
     expect(await result).toMatchObject({
       kind: "moved",
-      value: { playerId: "runner", riding: false, y: SPAWN_POINT.y - 2.8 },
+      value: { id: "runner", riding: false, y: Math.round((SPAWN_POINT.y - 2.8) * 20) / 20 },
     });
     const fix = once(runner, RealtimeEvents.MOVEMENT_CORRECTION);
     move(runner, SPAWN_POINT.x, SPAWN_POINT.y - 20);
@@ -870,7 +874,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const walked = once<PlayerMovedEvent>(b, RealtimeEvents.PLAYER_MOVED);
     await sleep(150);
     move(a, snapA.self.x, snapA.self.y + 0.1, true);
-    expect(await walked).toMatchObject({ playerId: "si1", riding: false });
+    expect(await walked).toMatchObject({ id: "si1", riding: false });
 
     // đi xuyên bục xe bị kéo lại
     const fix = once(a, RealtimeEvents.MOVEMENT_CORRECTION);
@@ -948,7 +952,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const moved = once<PlayerMovedEvent>(observer, RealtimeEvents.PLAYER_MOVED);
     await sleep(150);
     move(rider, start.self.x, start.self.y, true, 0);
-    expect(await moved).toMatchObject({ playerId, riding: true });
+    expect(await moved).toMatchObject({ id: playerId, riding: true });
     const { cityVisit } = JSON.parse(store.get(presenceKey(playerId))!);
     expect(cityVisit).toBeTruthy();
     const gone = once(observer, RealtimeEvents.PLAYER_DESPAWN);
@@ -1137,7 +1141,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const got = once<any>(w, RealtimeEvents.PLAYER_MOVED);
     await sleep(1300);
     move(e, 354.5, 45);
-    expect((await got).playerId).toBe("be");
+    expect((await got).id).toBe("be");
   });
 
   it("AOI: người ở xa > 2 ô không nhận player:moved, người gần thì nhận", async () => {
@@ -1155,7 +1159,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const nearGot = once(near, RealtimeEvents.PLAYER_MOVED);
     await sleep(700);
     move(mover, 26, 185);
-    expect((await nearGot).playerId).toBe("mover");
+    expect((await nearGot).id).toBe("mover");
     await sleep(100);
     expect(farGot).toBe(false);
   });
@@ -1309,7 +1313,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     expect(snapshot.players).toContainEqual(expect.objectContaining({
       playerId: "biker", guildTag: "RUA", guildBadge: GUILD_BADGE.GOLD,
     }));
-    const refreshed = once<RealtimePlayerState>(obs, RealtimeEvents.PLAYER_SPAWN);
+    const refreshed = once<RealtimePlayerState>(obs, RealtimeEvents.PLAYER_STATE);
     affiliation = null;
     expect(await refreshed).toMatchObject({ playerId: "biker", guildTag: null, guildBadge: null });
     boughtBike = true;
@@ -1318,18 +1322,20 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(1000);
     let corrected = false;
     c.on(RealtimeEvents.MOVEMENT_CORRECTION, () => (corrected = true));
+    const state = once<RealtimePlayerState>(obs, RealtimeEvents.PLAYER_STATE);
     const movedByBiker = once<PlayerMovedEvent>(
       obs,
       RealtimeEvents.PLAYER_MOVED,
     );
     move(c, SPAWN_POINT.x + 3.5, SPAWN_POINT.y, true, 1.4);
-    const bikerMove = await movedByBiker;
+    const packet = await movedByBiker;
+    expect(packet).toEqual({ id: "biker", x: expect.any(Number), y: expect.any(Number), yaw: encodeMoveYaw(1.4), riding: true, t: expect.any(Number) });
+    expect(Math.abs(decodeMoveYaw(packet.yaw)! - 1.4)).toBeLessThan(Math.PI / 256);
+    const bikerMove = await state;
     expect(bikerMove.riding).toBe(true);
     expect(bikerMove).toHaveProperty("vehiclePaint", { paint: 1, finish: 0, stripe: 0, rim: 2, rimStyle: 0 });
     expect(bikerMove).toHaveProperty("vehiclePlate", "29-H1 003.45");
     expect(bikerMove.vehicleYaw).toBe(1.4);
-    expect(bikerMove).not.toHaveProperty("guildTag");
-    expect(bikerMove).not.toHaveProperty("guildBadge");
     expect((bikerMove as { vehicle?: string }).vehicle).toBe("motorbike");
     expect(corrected).toBe(false);
     // Người chưa có xe cố gửi riding: true vẫn bị ép về false
@@ -1340,11 +1346,11 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     move(obs, SPAWN_POINT.x + 0.5, SPAWN_POINT.y, true, 1.4);
     const walk = await movedByObs;
     expect(walk.riding).toBe(false);
-    expect(walk).not.toHaveProperty("vehicleYaw");
+    expect(walk.yaw).toBeNull();
     observerCar = true;
     await rt2.reloadVehicle("obs");
     await sleep(250);
-    const otherMove = once<PlayerMovedEvent>(c, RealtimeEvents.PLAYER_MOVED);
+    const otherMove = once<RealtimePlayerState>(c, RealtimeEvents.PLAYER_STATE);
     move(obs, SPAWN_POINT.x + 1, SPAWN_POINT.y, true);
     expect(await otherMove).toMatchObject({
       playerId: "obs", vehicle: "car", vehiclePaint: { paint: 5, rim: 1, rimStyle: 4 },
@@ -1370,7 +1376,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(1000);
     move(c, SPAWN_POINT.x + 10.3, SPAWN_POINT.y, true);
     expect(await corr).toMatchObject({ reason: "speed" });
-    const putAway = once<PlayerMovedEvent>(obs, RealtimeEvents.PLAYER_MOVED);
+    const putAway = once<RealtimePlayerState>(obs, RealtimeEvents.PLAYER_STATE);
     boughtBike = false;
     await rt2.reloadVehicle("biker");
     expect(await putAway).toMatchObject({ playerId: "biker", vehicle: null, riding: false });
@@ -1564,7 +1570,7 @@ describe("Chat zone, emote & moderation (Task 54 / R2, R6, R7)", () => {
     // Chuyển DB sang BANNED nhưng KHÔNG gọi kickPlayer (giả lập mất pub/sub)
     let obsReceivedMoved = false;
     observer.on(RealtimeEvents.PLAYER_MOVED, (ev: any) => {
-      if (ev.playerId === "ban_move") obsReceivedMoved = true;
+      if (ev.id === "ban_move") obsReceivedMoved = true;
     });
     const moverErr = once<any>(mover, RealtimeEvents.COMMAND_ERROR);
     const moverDisc = once(mover, "disconnect");

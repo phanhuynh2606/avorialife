@@ -22,6 +22,7 @@ import {
   type PlayerMarriageEvent,
   type PlayerDespawnEvent,
   type PlayerEmoteEvent,
+  decodeMoveYaw,
   type PlayerMovedEvent,
   type RealtimePlayerState,
   type RideDestination,
@@ -52,7 +53,7 @@ export type MinigameReply = { ok: true; tableId?: string } | { ok: false; code: 
 export interface RealtimeHandlers {
   onSnapshot: (snap: ZoneSnapshotEvent) => void;
   onSpawn: (p: RealtimePlayerState) => void;
-  onMoved: (p: PlayerMovedEvent) => void;
+  onMoved: (p: RealtimePlayerState) => void;
   onDespawn: (p: PlayerDespawnEvent) => void;
   onMarriage?: (event: PlayerMarriageEvent) => void;
   onMarriageCelebration?: (event: MarriageCelebration) => void;
@@ -212,10 +213,13 @@ export function createRealtimeClient(
     handlers.onError("Không kết nối được khu phố.");
   });
 
+  const nearby = new Map<string, RealtimePlayerState>();
   socket.on(RealtimeEvents.ZONE_SNAPSHOT, (snapshot: ZoneSnapshotEvent) => {
     if (!wantJoin) return;
     const joined = awaitingSnapshot;
     awaitingSnapshot = false;
+    nearby.clear();
+    for (const p of snapshot.players) nearby.set(p.playerId, p);
     handlers.onSnapshot(snapshot);
     handlers.onReconnecting(false);
     // Đọc lại bàn sau khi server đã khôi phục chỗ đứng trong sảnh.
@@ -225,12 +229,28 @@ export function createRealtimeClient(
     const event = LandmarkDiscoveredSchema.safeParse(data);
     if (event.success) handlers.onDiscovery?.(event.data);
   });
-  socket.on(RealtimeEvents.PLAYER_SPAWN, handlers.onSpawn);
-  socket.on(RealtimeEvents.PLAYER_MOVED, handlers.onMoved);
+  const updatePlayer = (p: RealtimePlayerState) => {
+    nearby.set(p.playerId, p);
+    handlers.onSpawn(p);
+  };
+  socket.on(RealtimeEvents.PLAYER_SPAWN, updatePlayer);
+  socket.on(RealtimeEvents.PLAYER_STATE, updatePlayer);
+  socket.on(RealtimeEvents.PLAYER_MOVED, ({ id, x, y, yaw, riding }: PlayerMovedEvent) => {
+    const player = nearby.get(id);
+    if (!player) return;
+    handlers.onMoved({
+      ...player, x, y, riding,
+      vehicleYaw: riding ? decodeMoveYaw(yaw) : undefined,
+      npcRideYaw: riding ? undefined : decodeMoveYaw(yaw),
+    });
+  });
   socket.on(RealtimeEvents.VEHICLE_TRANSITION, (event: VehicleTransitionEvent) => {
     if (!awaitingSnapshot) handlers.onVehicleTransition?.(event);
   });
-  socket.on(RealtimeEvents.PLAYER_DESPAWN, handlers.onDespawn);
+  socket.on(RealtimeEvents.PLAYER_DESPAWN, (event: PlayerDespawnEvent) => {
+    nearby.delete(event.playerId);
+    handlers.onDespawn(event);
+  });
   socket.on(RealtimeEvents.PLAYER_MARRIAGE, (event: PlayerMarriageEvent) => handlers.onMarriage?.(event));
   socket.on(RealtimeEvents.MARRIAGE_CELEBRATION, (event: MarriageCelebration) => handlers.onMarriageCelebration?.(event));
   socket.on(RealtimeEvents.MOVEMENT_CORRECTION, handlers.onCorrection);
