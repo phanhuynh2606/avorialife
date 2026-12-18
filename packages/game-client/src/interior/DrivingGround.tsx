@@ -104,9 +104,10 @@ export function DrivingGround({
           ? FORMER_B_DETAIL
           : B_DETAIL
         : undefined;
-  const [theoryX, setTheoryX] = useState<number>();
+  const [guide, setGuide] = useState<{ theoryX?: number; target?: { x: number; y: number } }>({});
+  const { theoryX, target } = guide;
   useEffect(() => bridge.onCommand((command) => {
-    if (command.type === "drivingCourse") setTheoryX(command.theoryX);
+    if (command.type === "drivingCourse") setGuide(command);
   }), [bridge]);
   const markers = lobby
     ? [door, DRIVING_CHECK_IN, DRIVING_LOBBY_EXIT, ...Object.values(DRIVING_STATIONS).map(({ theory }) => theory).filter(({ x }) => theoryX === undefined || x === theoryX)]
@@ -154,6 +155,12 @@ export function DrivingGround({
             signs={lobby ? [...GATE_SIGNS, ...detail.signs.filter(sign => theoryX === undefined || !sign.title.startsWith("PHÒNG THI") || sign.at[0] === theoryX)] : detail.signs}
           />
         </>
+      )}
+      {target && (
+        <mesh position={[target.x, 2.45, target.y]} rotation-x={Math.PI} renderOrder={100}>
+          <coneGeometry args={[0.35, 0.75, 8]} />
+          <meshBasicMaterial color="#ffca36" depthTest={false} depthWrite={false} transparent />
+        </mesh>
       )}
       {markers.map((door) => (
         <mesh

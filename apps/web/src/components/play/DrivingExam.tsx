@@ -317,6 +317,11 @@ export function DrivingExamHud({
       stage?.kind ?? (isA1 ? DRIVING_STAGE.FIGURE_EIGHT : DRIVING_STAGE.S_BEND)
     ];
   const theory = attempt.phase === THEORY;
+  const { position } = exam.stations;
+  const dx = (exam.target?.x ?? 0) - (position?.x ?? 0);
+  const dy = (exam.target?.y ?? 0) - (position?.y ?? 0);
+  const distance = Math.hypot(dx, dy);
+  const scale = 22 / Math.max(distance, 8);
   const canSit = theory && exam.lobby && exam.stations.theory && !vehicleReason;
   useSitShortcut(canSit ? onTheory : undefined);
   const step = practicing || returning ? 2 : theory ? 0 : 1;
@@ -377,6 +382,17 @@ export function DrivingExamHud({
                   : "Chuẩn bị thực hành"}
           </small>
         </span>
+        {position && exam.target && (
+          <svg width="64" height="64" viewBox="-32 -32 64 64" role="img" aria-label={`Mục tiêu cách ${Math.round(distance)} m`}>
+            <circle r="30" fill="#102637" stroke="#80caba" />
+            <g transform={`rotate(${position.heading * 180 / Math.PI})`}>
+              <path d="M-28 0H28 M0 -28V28" stroke="#406269" />
+              <line x2={dx * scale} y2={dy * scale} stroke="#ffca36" strokeDasharray="3 2" />
+              <circle cx={dx * scale} cy={dy * scale} r="5" fill="#ffca36" />
+            </g>
+            <path d="M0 -7L5 5L0 3L-5 5Z" fill="white" />
+          </svg>
+        )}
         {practicing && remaining > 0 && (
           <span
             className={`${styles.timer} ${seconds <= 15 ? styles.urgent : ""}`}
@@ -421,6 +437,14 @@ export function DrivingExamHud({
       inGround ||
       vehicleReason ? (
         <div className={styles.actions}>
+          {exam.busy ? <small>Đang xử lý…</small> :
+            theory && inGround && !canSit ? <small>Chưa ở bàn {attempt.license}.</small> :
+            returning && exam.stations.riding && !exam.stations.return ? <small>Chưa tới ô trả xe.</small> :
+            attempt.phase === SAFETY && modern && inGround && (
+              exam.lobby ? !exam.stations.yardDoor && <small>Chưa tới lối ra sân.</small>
+              : exam.stations.riding ? !exam.stations.start && <small>Chưa tới vạch xuất phát.</small>
+              : !exam.stations.pickup && <small>Chưa tới ô nhận xe.</small>
+            )}
           {theory && !vehicleReason && (modern || exam.lobby) && (
             <button
               type="button"
