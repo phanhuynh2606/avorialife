@@ -13,6 +13,7 @@ import {
   type SupportCompensatePreview,
   type SupportStatus,
 } from "@avoria/contracts";
+import { POIS, VEHICLES } from "@avoria/game-config";
 import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import { adminApi } from "../../lib/admin-api";
@@ -315,6 +316,13 @@ function TicketEditor({
   const [savedUpdates, setSavedUpdates] = useState(0);
   const compensation = ticket.compensation;
   const scene = ticket.diagnostics;
+  const poi =
+    scene?.poi && (POIS.find((p) => p.code === scene.poi)?.name ?? scene.poi);
+  const vehicle =
+    scene?.vehicle &&
+    (Object.hasOwn(VEHICLES, scene.vehicle)
+      ? (VEHICLES[scene.vehicle]?.name ?? scene.vehicle)
+      : scene.vehicle);
 
   async function submitUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -396,8 +404,8 @@ function TicketEditor({
             </h3>
             <p>
               {scene.zone} · ({scene.x.toFixed(2)}, {scene.y.toFixed(2)})
-              {scene.poi && ` · Gần ${scene.poi}`}
-              {scene.vehicle && ` · Xe ${scene.vehicle}`}
+              {poi && ` · Gần ${poi}`}
+              {vehicle && ` · ${vehicle}`}
             </p>
             <p>
               {scene.quality} · {scene.fps} FPS · P95{" "}
