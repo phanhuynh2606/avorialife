@@ -1,6 +1,6 @@
 import {
   HANOI_MAP, HANOI_SURFACE, HANOI_GATES, GATE_Z, COURT_PLANTERS, PARK_TREES,
-  NPC_EXTERIORS, courtPoint, hanoiSurfaceAt, perimeterWalls, planHanoiMapStreets,
+  NPC_EXTERIORS, courtPoint, hanoiSurfaceAt, perimeterWalls, planHanoiMapStreets, HANOI_WELCOME_ARCHES,
   serviceBuildingFrame, serviceLots, type HanoiMap,
 } from "@avoria/game-config";
 import type { StreetTreeInstance, TreeKind } from "../trees";
@@ -313,10 +313,21 @@ const planMedianTrees = () =>
     const axis = medianHedgeAxis(ring);
     const count = Math.floor(axis.length / MEDIAN_TREE_STEP);
     if (!count || Math.abs(axis.width) < MEDIAN_TREE_MIN_WIDTH) return [];
-    return Array.from({ length: count }, (_, i): StreetTreeInstance => {
-      const p = axis.at(((i + 0.5) * axis.length) / count, axis.width / 2);
-      return { position: [p.x, MEDIAN_SOIL, p.y], scale: 0.56 + ((r + i) % 3) * 0.05, rotationY: (r * 7 + i) * 1.9 };
-    });
+    return Array.from({ length: count }, (_, i) => axis.at(((i + 0.5) * axis.length) / count, axis.width / 2))
+      .filter((p) => !underWelcomeArch(p))
+      .map((p, i): StreetTreeInstance => ({
+        position: [p.x, MEDIAN_SOIL, p.y], scale: 0.56 + ((r + i) % 3) * 0.05, rotationY: (r * 7 + i) * 1.9,
+      }));
+  });
+
+// Tán cây không mọc xuyên dầm cổng chào bắc ngang đại lộ.
+const ARCH_TREE_CLEAR = 1.5;
+const underWelcomeArch = (p: { x: number; y: number }) =>
+  HANOI_WELCOME_ARCHES.some(({ x, y, rotY, span }) => {
+    const dx = p.x - x, dy = p.y - y;
+    const along = dx * Math.sin(rotY) + dy * Math.cos(rotY);
+    const lateral = dx * Math.cos(rotY) - dy * Math.sin(rotY);
+    return Math.abs(along) < 2 + ARCH_TREE_CLEAR && Math.abs(lateral) < span / 2 + ARCH_TREE_CLEAR;
   });
 
 // Bụi tròn trồng tách lẻ một hàng giữa bồn, cách quãng để nhẹ cảnh và thấy rõ từng bụi.
