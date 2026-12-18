@@ -600,16 +600,24 @@ export function PhonePanel({
                 <div className={hudAppsToShow.length ? `ph-page ${styles.hudLauncher}` : "ph-page"}>
                   <div className={styles.widgets}>
                     <button type="button" className={styles.widget} onClick={() => openApp(PHONE_APP.FARM)}>
-                      <small><ForecastIcon /> {code ? WEATHER_NAMES[code] : "Xóm Vườn"}</small>
-                      <strong>{!weather ? clock.text : minutes && minutes > 0 ? `Còn ${minutes} phút` : "Đang cập nhật"}</strong>
+                      <ForecastIcon />
+                      <strong className={styles.time}>{!weather ? clock.text : minutes && minutes > 0 ? `${minutes} phút` : "Đang cập nhật"}</strong>
+                      <small>{code ? WEATHER_NAMES[code] : "Xóm Vườn"}</small>
                       <span>{!weather ? (clock.night ? "Trời tối" : "Ban ngày") :
                         code === WEATHER.HEATWAVE ? "Đất khô nhanh, nhớ tưới" :
                         code === WEATHER.RAINY ? "Mưa tự tưới đất khô" : "Xem vườn"}</span>
                     </button>
                     <button type="button" className={styles.widget} onClick={() => openApp(delivery ? PHONE_APP.CRAB : PHONE_APP.TODAY)}>
-                      <small>{delivery ? "Crab" : "Hoạt động"}</small>
+                      {delivery ? <Icon.crab /> : quest && quest.target > 0 ? (
+                        <svg viewBox="0 0 36 36" fill="none" strokeWidth="4" aria-hidden="true">
+                          <circle cx="18" cy="18" r="15" stroke="#ffffff55" />
+                          <circle cx="18" cy="18" r="15" stroke="#92ffcb" strokeLinecap="round"
+                            transform="rotate(-90 18 18)" pathLength="1"
+                            strokeDasharray={`${Math.min(1, Math.max(0, quest.progress / quest.target))} 1`} />
+                        </svg>
+                      ) : <Icon.quests />}
                       <strong>{delivery ?? quest?.name ?? "Hôm nay"}</strong>
-                      <span>{delivery ? "Xem đơn" : quest ? (quest.claimable ? "Nhận thưởng" : `${quest.progress}/${quest.target}`) : "Xem việc cần làm"}</span>
+                      <span>{delivery ? "Crab · Xem đơn" : quest ? (quest.claimable ? "Nhận thưởng" : `${quest.progress}/${quest.target}`) : "Xem việc cần làm"}</span>
                     </button>
                   </div>
                   <div className="ph-grid">

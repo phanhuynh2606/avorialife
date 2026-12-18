@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Hai thẻ trên điện thoại có nền kính mờ, hiển thị thời gian còn lại của thời tiết và vòng tiến độ nhiệm vụ.",
       "Khi xoay ngang, điện thoại đặt hai thẻ bên trái và bốn ứng dụng cố định bên phải. Vuốt giữa màn hình để xem thêm ứng dụng.",
       "Bạn có thể kéo tiêu đề bản đồ nhỏ, khung chat và tên đường trên màn hình lớn. Nhấp đúp để đưa từng mục về chỗ cũ.",
       "Điện thoại hiển thị thời tiết và việc đang làm. Crab, Bản Đồ, Bạn bè và Hộp thư nằm ở hàng dưới khi cầm dọc.",
