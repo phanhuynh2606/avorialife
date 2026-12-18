@@ -7,6 +7,34 @@ import { createInstanceSlots, markInstanceSlot } from "./use-nearby-instances";
 // Chừa phần vai nhân vật và mép near plane khi camera lọt sát vào tán.
 const CANOPY_CLEARANCE = 0.28;
 
+export function limitTreeShadows(mesh: THREE.InstancedMesh) {
+  const matrix = new THREE.Matrix4();
+  const sphere = new THREE.Sphere();
+  const frustum = new THREE.Frustum();
+  const geometry = mesh.geometry;
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  const before = mesh.onBeforeShadow;
+  const after = mesh.onAfterShadow;
+  let count = mesh.count;
+  mesh.onBeforeShadow = (_, _scene, _camera, lightCamera) => {
+    count = mesh.count;
+    matrix.multiplyMatrices(lightCamera.projectionMatrix, lightCamera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(matrix, lightCamera.coordinateSystem, lightCamera.reversedDepth);
+    // Chỉ cắt đuôi lô để không đổi thứ tự cây hoặc tải lại ma trận lên GPU.
+    while (mesh.count > 0) {
+      mesh.getMatrixAt(mesh.count - 1, matrix);
+      sphere.copy(geometry.boundingSphere!).applyMatrix4(matrix.premultiply(mesh.matrixWorld));
+      if (frustum.intersectsSphere(sphere)) break;
+      mesh.count--;
+    }
+  };
+  mesh.onAfterShadow = () => { mesh.count = count; };
+  return () => {
+    mesh.onBeforeShadow = before;
+    mesh.onAfterShadow = after;
+  };
+}
+
 export function createTreeBatchUpdate(
   mesh: THREE.InstancedMesh,
   trees: readonly StreetTreeInstance[],
@@ -116,7 +144,9 @@ export function useStreetTreeInstances(
     };
     refresh.current();
     if (!dynamic) target.computeBoundingSphere();
+    const restore = !cards && maxDistance !== undefined ? limitTreeShadows(target) : undefined;
     return () => {
+      restore?.();
       refresh.current = undefined;
     };
   }, [trees, cards, geometry, material, capacity, camera, scene, maxDistance, canopyBounds, dynamic]);

@@ -1,8 +1,28 @@
 import { expect, it, vi } from "vitest";
 import * as THREE from "three/webgpu";
 import { createNearbyInstanceCuller } from "../src/hooks/use-nearby-instances";
-import { createTreeBatchUpdate } from "../src/hooks/use-street-tree-instances";
+import { createTreeBatchUpdate, limitTreeShadows } from "../src/hooks/use-street-tree-instances";
 import { createPropBatchUpdate } from "../src/hanoi/HanoiPropsLayer";
+
+it("chỉ bỏ cây cuối lô ngoài vùng bóng và trả đủ cây cho cảnh chính", () => {
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 3);
+  mesh.position.set(100, 0, -5);
+  mesh.updateMatrixWorld();
+  const camera = new THREE.OrthographicCamera(-2, 2, 2, -2, 1, 10);
+  const matrix = new THREE.Matrix4();
+  [0, -97, -80].forEach((x, i) => mesh.setMatrixAt(i, matrix.makeScale(2, 2, 2).setPosition(x, 0, 0)));
+  const before = mesh.onBeforeShadow;
+  const restore = limitTreeShadows(mesh);
+  for (const [total, visible] of [[3, 2], [1, 0]] as const) {
+    mesh.count = total;
+    Reflect.apply(mesh.onBeforeShadow, mesh, [null, null, null, camera]);
+    expect(mesh.count).toBe(visible);
+    Reflect.apply(mesh.onAfterShadow, mesh, []);
+    expect(mesh.count).toBe(total);
+  }
+  restore();
+  expect(mesh.onBeforeShadow).toBe(before);
+});
 
 it("hides a canopy around the camera or on the sightline and restores it when the sightline clears", () => {
   const geometry = new THREE.BoxGeometry();
