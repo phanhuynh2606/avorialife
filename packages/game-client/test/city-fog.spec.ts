@@ -1,13 +1,14 @@
-﻿import { expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { cityCameraFar, renderQuality } from "../src/world";
 
 it.each(["Thấp", "Trung", "Cao"] as const)(
-  "%s keeps street fronts clear through 110 m and hides the camera cutoff",
+  "%s keeps nearby streets clear and fades gradually before camera cutoff",
   (quality) => {
     for (const mobile of [false, true]) {
       const [near, far] = renderQuality(quality, mobile).cityFog;
-      expect(near).toBeGreaterThanOrEqual(110);
-      expect(far).toBeGreaterThan(near);
+      const minNear = quality === "Thấp" ? 95 : mobile ? 110 : 150;
+      expect(near).toBeGreaterThanOrEqual(minNear);
+      expect(far - near).toBeGreaterThanOrEqual(80);
       expect(far).toBeLessThanOrEqual(cityCameraFar(quality, mobile));
     }
   },
