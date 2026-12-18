@@ -13,6 +13,7 @@ import { GameSelect } from "./GameSelect";
 const MAX_IMAGE_EDGE = 1280;
 
 interface TicketFormProps<T extends string> {
+  titleHint?: (title: string) => React.ReactNode;
   bridge?: GameBridge;
   initialCategory?: T;
   categories: readonly T[];
@@ -40,6 +41,7 @@ interface TicketFormProps<T extends string> {
 }
 
 export function TicketForm<T extends string>({
+  titleHint,
   bridge,
   initialCategory,
   categories,
@@ -52,6 +54,7 @@ export function TicketForm<T extends string>({
   onCancel,
   onSubmit,
 }: TicketFormProps<T>) {
+  const [title, setTitle] = useState("");
   const submittingRef = useRef(false);
   const [category, setCategory] = useState<T | "">(
     initialCategory ?? categories[0] ?? "",
@@ -181,12 +184,16 @@ export function TicketForm<T extends string>({
         Tiêu đề
         <input
           name="title"
+          onChange={
+            titleHint ? (e) => setTitle(e.currentTarget.value) : undefined
+          }
           required
           minLength={5}
           maxLength={120}
           disabled={submitting}
         />
       </label>
+      {titleHint?.(title)}
       <label>
         Nội dung
         <textarea

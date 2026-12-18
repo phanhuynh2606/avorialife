@@ -24,3 +24,18 @@ export const FEEDBACK_LOGIN = "/login?next=/gop-y";
 export function feedbackImage(id: string, index: number) {
   return `${API_URL}/${FEEDBACK_ROUTES.BASE}/${FEEDBACK_ROUTES.IMAGE.replace(":id", encodeURIComponent(id)).replace(":index", String(index))}`;
 }
+
+export function matchesTitle(title: string, query: string) {
+  const normalize = (value: string) =>
+    value
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .replaceAll("đ", "d")
+      .trim()
+      .replace(/\s+/g, " ");
+  const candidate = normalize(title);
+  return normalize(query)
+    .split(" ")
+    .every((word) => candidate.includes(word));
+}

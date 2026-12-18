@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Khi viết góp ý, bạn có thể bình chọn ngay cho ý tưởng tương tự.",
       "Mỗi kiểu mâm trong gara có tên ngay dưới hình để bạn dễ chọn.",
       "Trong gara, bạn có thể xoay xe, thử màu sơn và mâm rồi so sánh thông số trước khi nâng cấp.",
       "Đồng hồ lái mới hiển thị tốc độ, tốc độ tối đa và quãng đường còn đi được.",

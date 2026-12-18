@@ -12,15 +12,21 @@ import { FEEDBACK_CATEGORY_LABELS, FEEDBACK_LOGIN } from "./constants";
 import styles from "./feedback.module.css";
 
 interface FeedbackFormProps {
+  titleHint: (title: string) => React.ReactNode;
   onCancel: () => void;
   onCreated: () => void;
 }
 
-export function FeedbackForm({ onCancel, onCreated }: FeedbackFormProps) {
+export function FeedbackForm({
+  onCancel,
+  onCreated,
+  titleHint,
+}: FeedbackFormProps) {
   const router = useRouter();
 
   return (
     <TicketForm
+      titleHint={titleHint}
       categories={FEEDBACK_CATEGORIES}
       categoryLabels={FEEDBACK_CATEGORY_LABELS}
       categoryLabel="Loại góp ý"

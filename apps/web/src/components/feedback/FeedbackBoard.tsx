@@ -9,6 +9,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, api, hasSession, refreshSession } from "../../lib/api";
+import { matchesTitle } from "./constants";
 import { FeedbackForm } from "./FeedbackForm";
 import {
   FEEDBACK_CATEGORY_LABELS,
@@ -81,6 +82,13 @@ export function FeedbackBoard() {
       </div>
       {formOpen && (
         <FeedbackForm
+          titleHint={(title) => (
+            <Suggestions
+              title={title.trim()}
+              signedIn={signedIn}
+              onReload={() => setRevision((v) => v + 1)}
+            />
+          )}
           onCancel={() => setFormOpen(false)}
           onCreated={onCreated}
         />
@@ -117,7 +125,10 @@ export function FeedbackBoard() {
               onValueChange={setCategory}
               options={[
                 { value: "", label: "Tất cả" },
-                ...FEEDBACK_CATEGORIES.map((code) => ({ value: code, label: FEEDBACK_CATEGORY_LABELS[code] })),
+                ...FEEDBACK_CATEGORIES.map((code) => ({
+                  value: code,
+                  label: FEEDBACK_CATEGORY_LABELS[code],
+                })),
               ]}
             />
           </label>
@@ -146,14 +157,41 @@ export function FeedbackBoard() {
   );
 }
 
+function Suggestions({
+  title,
+  signedIn,
+  onReload,
+}: Pick<FeedbackListProps, "signedIn" | "onReload"> & { title: string }) {
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(title), 300);
+    return () => clearTimeout(timer);
+  }, [title]);
+  return title.length >= 4 && query === title ? (
+    <FeedbackList
+      url={FEEDBACK_ROUTES.BASE + "?sort=top"}
+      mine={false}
+      signedIn={signedIn}
+      onReload={onReload}
+      query={query}
+    />
+  ) : null;
+}
 interface FeedbackListProps {
+  query?: string;
   url: string;
   mine: boolean;
   signedIn: boolean | null;
   onReload: () => void;
 }
 
-function FeedbackList({ url, mine, signedIn, onReload }: FeedbackListProps) {
+function FeedbackList({
+  url,
+  mine,
+  signedIn,
+  onReload,
+  query,
+}: FeedbackListProps) {
   const router = useRouter();
   const [page, setPage] = useState<FeedbackListResponse | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -216,6 +254,7 @@ function FeedbackList({ url, mine, signedIn, onReload }: FeedbackListProps) {
         `${FEEDBACK_ROUTES.BASE}/${FEEDBACK_ROUTES.VOTE.replace(":id", encodeURIComponent(id))}`,
         { method: "POST" },
       );
+      if (query) onReload();
       setPage(
         (previous) =>
           previous && {
@@ -237,8 +276,17 @@ function FeedbackList({ url, mine, signedIn, onReload }: FeedbackListProps) {
     }
   }
 
+  const items = query
+    ? page?.items.filter((item) => matchesTitle(item.title, query)).slice(0, 3)
+    : page?.items;
+  if (query && !items?.length) return null;
   return (
     <>
+      {query && (
+        <p role="status">
+          Đã có góp ý giống vậy? Bình chọn cho nó để được ưu tiên hơn:
+        </p>
+      )}
       {error && (
         <p role="alert" className={styles.error}>
           {error}
@@ -251,7 +299,7 @@ function FeedbackList({ url, mine, signedIn, onReload }: FeedbackListProps) {
         </button>
       )}
       {page?.items.length === 0 && <p>Chưa có góp ý nào trong mục này.</p>}
-      {page?.items.map((item) => (
+      {items?.map((item) => (
         <article key={item.id} className={styles.note}>
           <button
             type="button"
@@ -263,52 +311,64 @@ function FeedbackList({ url, mine, signedIn, onReload }: FeedbackListProps) {
             ↑ {item.votes}
           </button>
           <div>
-            <div className={styles.labels}>
-              <span>{FEEDBACK_CATEGORY_LABELS[item.category]}</span>
-              <span>{FEEDBACK_STATUS_LABELS[item.status]}</span>
-            </div>
-            <h2>{item.title}</h2>
-            <small>
-              {item.author} ·{" "}
-              <time dateTime={item.createdAt}>
-                {new Date(item.createdAt).toLocaleDateString("vi-VN", {
-                  timeZone: "Asia/Ho_Chi_Minh",
-                })}
-              </time>
-            </small>
-            <p className={styles.message}>{item.body}</p>
-            {item.imageCount > 0 && (
-              <div className={styles.images}>
-                {Array.from({ length: item.imageCount }, (_, index) => {
-                  const src = feedbackImage(item.id, index);
-                  return (
-                    <a key={src} href={src} target="_blank" rel="noreferrer">
-                      <img
-                        src={src}
-                        alt={`Ảnh đính kèm ${index + 1}`}
-                        loading="lazy"
-                      />
-                    </a>
-                  );
-                })}
-              </div>
-            )}
-            {item.adminReply && (
-              <aside className={styles.reply}>
-                <strong>Phản hồi của Admin</strong>
-                <p className={styles.message}>{item.adminReply}</p>
-              </aside>
-            )}
-            {item.rewardXu > 0 && (
-              <p>
-                Đã thưởng {item.rewardXu.toLocaleString("vi-VN")} Xu qua Hộp
-                thư.
-              </p>
-            )}
+            {query ? (
+              <strong>{item.title}</strong>
+            ) : (
+              <>
+                {" "}
+                <div className={styles.labels}>
+                  <span>{FEEDBACK_CATEGORY_LABELS[item.category]}</span>
+                  <span>{FEEDBACK_STATUS_LABELS[item.status]}</span>
+                </div>
+                <h2>{item.title}</h2>
+                <small>
+                  {item.author} ·{" "}
+                  <time dateTime={item.createdAt}>
+                    {new Date(item.createdAt).toLocaleDateString("vi-VN", {
+                      timeZone: "Asia/Ho_Chi_Minh",
+                    })}
+                  </time>
+                </small>
+                <p className={styles.message}>{item.body}</p>
+                {item.imageCount > 0 && (
+                  <div className={styles.images}>
+                    {Array.from({ length: item.imageCount }, (_, index) => {
+                      const src = feedbackImage(item.id, index);
+                      return (
+                        <a
+                          key={src}
+                          href={src}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <img
+                            src={src}
+                            alt={`Ảnh đính kèm ${index + 1}`}
+                            loading="lazy"
+                          />
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+                {item.adminReply && (
+                  <aside className={styles.reply}>
+                    <strong>Phản hồi của Admin</strong>
+                    <p className={styles.message}>{item.adminReply}</p>
+                  </aside>
+                )}
+                {item.rewardXu > 0 && (
+                  <p>
+                    Đã thưởng {item.rewardXu.toLocaleString("vi-VN")} Xu qua Hộp
+                    thư.
+                  </p>
+                )}
+              </>
+            )}{" "}
           </div>
         </article>
       ))}
-      {cursor && (
+      {!query && cursor && (
         <button
           type="button"
           disabled={busy !== null}
