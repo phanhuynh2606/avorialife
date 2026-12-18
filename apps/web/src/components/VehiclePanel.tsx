@@ -81,6 +81,7 @@ export function VehicleShop({
   const vehicles = Object.entries(VEHICLES).filter(([, v]) => v.soldAt === shop);
   function renderCard([kind, v]: [VehicleCode, VehicleDef]) {
     const owned = state.vehicles.find((x) => x.kind === kind);
+    const stats = upgradedVehicle(v, owned?.upgrades);
     const register = () => run(async () => {
       setDrawing(kind);
       try {
@@ -134,8 +135,8 @@ export function VehicleShop({
         </div>
         <b className="vh-name">{v.name}</b>
         <div className="vh-stats">
-          <span><VehIcon.speed /> {Math.round(upgradedVehicle(v, owned?.upgrades).speed * 3.6)} km/h</span>
-          <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {v.rangeM ? formatDistance(v.rangeM) : ENERGY_LABEL[v.energy]}</span>
+          <span><VehIcon.speed /> {Math.round(stats.speed * 3.6)} km/h</span>
+          <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {stats.rangeM ? formatDistance(stats.rangeM) : ENERGY_LABEL[v.energy]}</span>
         </div>
         {owned && plateSeries(v).length > 0 && (
           owned.plate ? <PlateDetails vehicle={owned} /> :
@@ -251,8 +252,9 @@ export function FuelStation({
   const fuel = FUEL_STATIONS[code]!;
   const active = state.vehicles.find((v) => v.kind === state.active);
   const charging = useChargeLeft(active?.chargeUntil);
-  const def = active ? (VEHICLES[active.kind] ?? null) : null;
-  const cost = active ? refuelCost(active.kind, active.fuelM) : 0;
+  const base = active && VEHICLES[active.kind];
+  const def = base && upgradedVehicle(base, active?.upgrades);
+  const cost = active && def ? refuelCost(active.kind, active.fuelM, { [active.kind]: def }) : 0;
   return (
     <div className="gpn-qlist">
       <p>
@@ -266,7 +268,7 @@ export function FuelStation({
       ) : (
         <>
           <p>
-            {def.name}: còn {formatDistance(active!.fuelM)} / {formatDistance(def.rangeM)}
+            {def.name}: còn {formatDistance(active!.fuelM)} / {fuel === "electric" ? "Đầy pin" : "Đầy bình"} {formatDistance(def.rangeM)}
           </p>
           <button
             type="button"
@@ -377,12 +379,13 @@ export function VehicleGauge({
     return () => window.removeEventListener("keydown", onKey);
   }, [state.vehicles.length, callerOpen]);
   if (!state.vehicles.length) return null;
-  const def = active ? (VEHICLES[active.kind] ?? null) : null;
+  const base = active && VEHICLES[active.kind];
+  const def = base && upgradedVehicle(base, active?.upgrades);
   const ratio = def && def.rangeM ? active!.fuelM / def.rangeM : 1;
   const low = ratio < FUEL_CONFIG.lowRatio;
   const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
   const speed = Math.abs(kmh);
-  const max = def ? Math.round(upgradedVehicle(def, active?.upgrades).speed * 3.6) : 0;
+  const max = def ? Math.round(def.speed * 3.6) : 0;
   const progress = max ? Math.min(1, speed / max) : 0;
   const energy = def?.rangeM && def.energy !== "none" && active && Number.isFinite(active.fuelM)
     ? `${def.energy === "petrol" ? "Xăng" : "Pin"} · ${formatDistance(active.fuelM)}` : "";
@@ -434,7 +437,8 @@ export function VehicleGauge({
               </span>
             </button>
             {state.vehicles.map((v) => {
-              const vDef = VEHICLES[v.kind];
+              const model = VEHICLES[v.kind];
+              const vDef = model && upgradedVehicle(model, v.upgrades);
               const isCurrent = state.active === v.kind;
               const isCharging = !!v.chargeUntil && new Date(v.chargeUntil).getTime() > Date.now();
               const vPct = vDef?.rangeM ? Math.max(0, Math.min(100, Math.round((v.fuelM / vDef.rangeM) * 100))) : 100;
@@ -451,7 +455,7 @@ export function VehicleGauge({
                     <b>{vDef?.name ?? v.kind}</b>
                     {v.plate && <small>{v.plate}</small>}
                     <small>
-                      {vDef ? `${Math.round(upgradedVehicle(vDef, v.upgrades).speed * 3.6)} km/h` : ""}
+                      {vDef ? `${Math.round(vDef.speed * 3.6)} km/h` : ""}
                       {vDef && vDef.energy !== "none"
                         ? isCharging
                           ? " · Đang sạc"
