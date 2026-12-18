@@ -3,6 +3,10 @@ import { HANOI_MAP } from "@avoria/game-config";
 import type { GameBridge } from "../bridge";
 import { loadHanoiGeometry } from "../hanoi/geometry-resource";
 
+export function canPreloadCity(fps: number, frameP95Ms: number) {
+  return fps >= 30 && frameP95Ms <= 40;
+}
+
 /** Chỉ dựng dữ liệu worker khi vườn đã ổn định; dừng nếu tranh CPU với khung hình. */
 export function useCityPreload(bridge: GameBridge, enabled: boolean) {
   const attempted = useRef(false);
@@ -52,13 +56,20 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
         if (slow >= 2) resource.cancel();
         return;
       }
-      if (attempted.current || idle !== undefined || !event.fps) return;
+      if (attempted.current) return;
+      if (!canPreloadCity(event.fps, event.frameP95Ms)) {
+        samples = 0;
+        if (idle !== undefined) cancelIdleCallback(idle);
+        idle = undefined;
+        return;
+      }
+      if (idle !== undefined) return;
       // The first FPS sample may still include the loading overlay.
       baseline = samples ? Math.min(baseline, event.fps) : event.fps;
       if (++samples < 3) return;
       if (typeof requestIdleCallback === "function")
         idle = requestIdleCallback(start);
-      else if (event.fps >= 30 && event.frameP95Ms <= 40) start();
+      else start();
     });
     return () => {
       unsubscribe();
