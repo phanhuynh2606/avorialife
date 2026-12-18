@@ -1,5 +1,5 @@
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
-import { getAudioOutput, getAudioVolumes, type AudioBus, type AudioOutput } from "./output";
+import { trackVoice, getAudioOutput, getAudioVolumes, type AudioBus, type AudioOutput } from "./output";
 
 export {
   getAudioOutput,
@@ -40,6 +40,7 @@ function tone(
     envelope.disconnect();
   };
   oscillator.start(start);
+  trackVoice(oscillator, gain);
   oscillator.stop(start + duration);
 }
 

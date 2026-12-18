@@ -95,6 +95,20 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   expect(chat?.gain.gain.setTargetAtTime).toHaveBeenCalledWith(0.0625, 0, 0.02);
   expect(audio.getAudioVolumes().sfx).toBe(0);
 
+  const { trackVoice } = await import("../src/audio/output");
+  const music = audio.getAudioOutput("music")!.gain.gain.setTargetAtTime;
+  const voice = audio.getAudioOutput("voice")!.gain;
+  const first = new EventTarget() as AudioScheduledSourceNode;
+  const second = new EventTarget() as AudioScheduledSourceNode;
+  trackVoice(first, voice);
+  trackVoice(second, voice);
+  expect(music).toHaveBeenLastCalledWith(0.5, 0, 0.02);
+  audio.setAudioVolume("music", 0.5);
+  first.dispatchEvent(new Event("ended"));
+  expect(music).toHaveBeenLastCalledWith(0.125, 0, 0.02);
+  second.dispatchEvent(new Event("ended"));
+  expect(music).toHaveBeenLastCalledWith(0.25, 0, 0.02);
+
   const bike = audio.createEngine("bicycle");
   const motorbike = audio.createEngine("motorbike");
   const car = audio.createEngine("jeep");

@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { setAmbience, setMusic, setRadioAvailable } from "@avoria/game-client/audio";
+import {
+  playSound,
+  setAmbience,
+  setMusic,
+  setRadioAvailable,
+} from "@avoria/game-client/audio";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import {
   fromHanoiWorld,
@@ -18,6 +23,26 @@ export function useBackgroundAudio(
   raining: boolean,
   citySpawn?: Position,
 ) {
+  useEffect(() => {
+    let lastClick = -Infinity;
+    const click = (event: MouseEvent) => {
+      if (
+        !(event.target instanceof Element) ||
+        !event.target.closest(
+          'button:not(:disabled), [role="button"], [role="tab"]',
+        ) ||
+        event.target.closest('[aria-disabled="true"]')
+      )
+        return;
+      const now = performance.now();
+      if (now - lastClick < 60) return;
+      lastClick = now;
+      playSound("ui_click");
+    };
+    document.addEventListener("click", click, true);
+    return () => document.removeEventListener("click", click, true);
+  }, []);
+
   const position = useRef<Position | undefined>(undefined);
 
   useEffect(() => {

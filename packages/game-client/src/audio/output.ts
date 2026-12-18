@@ -38,12 +38,36 @@ function validVolume(value: unknown, fallback: number) {
     : fallback;
 }
 
+let activeVoices = 0;
+
+function updateGain(bus: AudioBus) {
+  if (!context || !buses) return;
+  const duck = bus === "music" && activeVoices && volumes.voice > 0;
+  buses[bus].gain.setTargetAtTime(
+    volumes[bus] ** 2 * (duck ? 0.5 : 1),
+    context.currentTime,
+    0.02,
+  );
+}
+
+export function trackVoice(source: AudioScheduledSourceNode, output: GainNode) {
+  if (output !== buses?.voice) return;
+  if (++activeVoices === 1) updateGain("music");
+  source.addEventListener(
+    "ended",
+    () => {
+      if (--activeVoices === 0) updateGain("music");
+    },
+    { once: true },
+  );
+}
+
 export function setAudioVolume(bus: AudioBus, value: number) {
   const next = validVolume(value, volumes[bus]);
   if (next === volumes[bus]) return;
   volumes = { ...volumes, [bus]: next };
-  if (context && buses)
-    buses[bus].gain.setTargetAtTime(next * next, context.currentTime, 0.02);
+  updateGain(bus);
+  if (bus === "voice" && activeVoices) updateGain("music");
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(volumes));
   } catch {

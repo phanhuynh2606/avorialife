@@ -1,4 +1,4 @@
-import { getAudioOutput, getAudioVolumes, onAudioReady } from "./output";
+import { trackVoice, getAudioOutput, getAudioVolumes, onAudioReady } from "./output";
 
 const FOOTSTEPS = {
   step_dirt: ["step_dirt_1", "step_dirt_2", "step_dirt_3"],
@@ -114,10 +114,10 @@ function soundUrl(sample: string) {
 
 export function playSound(
   name: SoundName,
-  opts?: { volume?: number; rate?: number },
+  opts?: { volume?: number; rate?: number; bus?: "voice" },
 ): void {
   const volume = opts?.volume ?? 1;
-  const bus = name === "ui_notify" ? "chat" : "sfx";
+  const bus = opts?.bus ?? (name === "ui_notify" ? "chat" : "sfx");
   const rate = opts?.rate ?? 1 + (Math.random() * 2 - 1) * PITCH_VARIATION;
   if (
     !getAudioVolumes()[bus] ||
@@ -156,6 +156,7 @@ export function playSound(
         envelope.disconnect();
       };
       source.start();
+      trackVoice(source, gain);
     })
     .catch(() => undefined);
 }
