@@ -175,3 +175,10 @@
 @media (max-width: 420px) {
   .vhud-grid { grid-template-columns: 1fr; }
 }
+.vhud-dial{position:fixed;right:76px;bottom:177px;width:212px;height:212px;z-index:25;padding:0;cursor:pointer;border-radius:50%;background:linear-gradient(145deg,#efffff4a,#18233798 40%,#182433ae 80%,#f8feff38);backdrop-filter:blur(19px) saturate(1.5);box-shadow:0 8px 22px #0005,inset 0 1px 2px #fffe,inset 1px -1px 3px #fff6, inset 0 0 16px #fff2;border:1px solid #fff6;color:white;font-family:'Segoe UI',sans-serif}
+.vhud-dial svg{fill:white;width:100%;height:100%;filter:drop-shadow(0 1px 2px #0006)}
+.vhud-dial text{text-anchor:middle;font-weight:600}
+@media(max-width:700px){.vhud-dial{width:162px;height:162px;right:14px;bottom:auto;top:22px;background:linear-gradient(145deg,#354756a6,#162437cb)}}
+@media (max-height:600px) {
+ .vhud-dial {width:min(144px,34vh);height:min(144px,34vh);right:12px;top:27vh;bottom:auto}
+}
