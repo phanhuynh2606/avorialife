@@ -1,4 +1,4 @@
-import { Suspense, useMemo } from "react";
+import { Suspense, useMemo, useEffect, useState } from "react";
 import { Clone, useGLTF } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -104,8 +104,12 @@ export function DrivingGround({
           ? FORMER_B_DETAIL
           : B_DETAIL
         : undefined;
+  const [theoryX, setTheoryX] = useState<number>();
+  useEffect(() => bridge.onCommand((command) => {
+    if (command.type === "drivingCourse") setTheoryX(command.theoryX);
+  }), [bridge]);
   const markers = lobby
-    ? [door, DRIVING_CHECK_IN, DRIVING_LOBBY_EXIT, ...Object.values(DRIVING_STATIONS).map(({ theory }) => theory)]
+    ? [door, DRIVING_CHECK_IN, DRIVING_LOBBY_EXIT, ...Object.values(DRIVING_STATIONS).map(({ theory }) => theory).filter(({ x }) => theoryX === undefined || x === theoryX)]
     : def.yard
       ? [
           def.door,
@@ -147,7 +151,7 @@ export function DrivingGround({
             {!lowDetail && <StreetTrees kind="bang" instances={detail.bang} />}
           </Suspense>
           <DrivingGroundSigns
-            signs={lobby ? [...GATE_SIGNS, ...detail.signs] : detail.signs}
+            signs={lobby ? [...GATE_SIGNS, ...detail.signs.filter(sign => theoryX === undefined || !sign.title.startsWith("PHÒNG THI") || sign.at[0] === theoryX)] : detail.signs}
           />
         </>
       )}

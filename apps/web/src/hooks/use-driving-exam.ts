@@ -27,7 +27,7 @@ import {
   drivingCoursePrecinct,
   atDrivingStation,
 } from "@avoria/game-config";
-import type { GameBridge } from "@avoria/game-client/bridge";
+import type { GameBridge, GameEvent } from "@avoria/game-client/bridge";
 import { api, ApiError, idempotentApi } from "../lib/api";
 
 const path = ApiRoutes.DRIVING_EXAM.BASE;
@@ -83,6 +83,8 @@ export function useDrivingExam(
   const [busy, setBusy] = useState(false);
   const [offset, setOffset] = useState(0);
   const [completed, setCompleted] = useState<DrivingExamView>();
+  const lastMove = useRef<Extract<GameEvent, { type: "cityMove" }> | undefined>(undefined);
+  useEffect(() => { lastMove.current = undefined; }, [bridge, interior]);
   const [stations, setStations] = useState(EMPTY_STATIONS);
   const busyRef = useRef(false);
   const applied = useRef(0);
@@ -178,6 +180,7 @@ export function useDrivingExam(
   useEffect(() => {
     bridge.send({
       type: "drivingCourse",
+      theoryX: lobby && phase === THEORY ? theoryStation.x : undefined,
       course:
         inGround &&
         !lobby &&
@@ -190,6 +193,7 @@ export function useDrivingExam(
   }, [
     bridge,
     checkpoint,
+    theoryStation,
     shownCourse,
     completed,
     inGround,
@@ -215,8 +219,9 @@ export function useDrivingExam(
       yardCode === DRIVING_FORMER_B.code
         ? DRIVING_FORMER_B_RETURN
         : zone && zone.return;
-    return bridge.onEvent((event) => {
+    const update = (event: GameEvent) => {
       if (event.type !== "cityMove") return;
+      lastMove.current = event;
       const next = {
         checkIn: lobby && atDrivingStation(event, DRIVING_CHECK_IN),
         yardDoor: lobby && atDrivingStation(event, DRIVING_LOBBY_EXIT),
@@ -252,7 +257,9 @@ export function useDrivingExam(
           ? old
           : next,
       );
-    });
+    };
+    if (lastMove.current) update(lastMove.current);
+    return bridge.onEvent(update);
   }, [
     bridge,
     startX,
