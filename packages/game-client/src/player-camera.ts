@@ -144,10 +144,13 @@ export function updatePlayerCamera({
   const stable = ride && drivingPreferences().reduceMotion;
   const sp = stable ? 0 : cameraRideSpeed.current;
   const targetFirst = !!ride && RIDE_VIEWS[rideView.current]!.first;
-  viewBlend.current = ride
-    ? viewBlend.current +
-      ((targetFirst ? 1 : 0) - viewBlend.current) * (1 - Math.exp(-8 * dt))
-    : 0;
+  // Ô tô kín: cắt thẳng vào/ra ghế lái, vì đường camera xuyên qua vỏ xe chỉ thấy cảnh trống không thấy xe.
+  viewBlend.current = !ride
+    ? 0
+    : activeVehicle === "car"
+      ? targetFirst ? 1 : 0
+      : viewBlend.current +
+        ((targetFirst ? 1 : 0) - viewBlend.current) * (1 - Math.exp(-8 * dt));
   const u = viewBlend.current;
   const v3 = RIDE_VIEWS[0];
   const v1 = RIDE_VIEWS[1];

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Bấm V khi lái ô tô giờ vào thẳng ghế lái, không còn khựng khoảng 2 giây ở lần đầu và không còn lúc chỉ thấy cảnh mà không thấy xe.",
       "Khi trời mưa, ô tô tự gạt nước, tiếng mưa dịu đi trong cabin và bánh xe bắn nước trên đường ướt ở đồ họa Trung hoặc Cao.",
       "Xe trên phố giữ khoảng cách, giảm tốc khi bạn dừng phía trước và nhường nhau ở giao lộ.",
       "Ở góc ghế lái, bạn có thể nhìn xe phía sau qua gương giữa và hai gương bên khi chọn đồ họa Trung hoặc Cao.",

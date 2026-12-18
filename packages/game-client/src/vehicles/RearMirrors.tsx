@@ -1,9 +1,10 @@
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, type RefObject } from "react";
 import * as T from "three/webgpu";
 import type { VehicleCode } from "@avoria/game-config";
 import type { CabinStyle } from "./DriverCabin";
 import { useDispose } from "../hooks/use-dispose";
+import { precompile, scenePassTarget } from "../hooks/use-precompiled";
 
 // Tâm kính, góc xoay vào trong và kích thước đo trên hood_view (m).
 // Hai xe dùng exterior của cabin đã được đổi sang hệ trục thân xe (+Z về trước).
@@ -143,13 +144,27 @@ export function RearMirrors({
     () => mirrorGeometry({ kind, eye, lift, cabin, center }),
     [kind, eye, lift, cabin, center],
   );
-  const target = useMemo(() => new T.RenderTarget(256, 128), []);
+  const gl = useThree((s) => s.gl);
+  // Target khác định dạng lượt vẽ chính bắt GPU biên dịch lại pipeline cả phố ở lần V đầu (đơ ~2 s).
+  const target = useMemo(() => {
+    const main = scenePassTarget(gl);
+    if (!main) return new T.RenderTarget(256, 128);
+    const copy = main.clone();
+    copy.setSize(256, 128);
+    return copy;
+  }, [gl]);
   const rear = useMemo(() => new T.PerspectiveCamera(40, 2, 0.25, 34), []);
   useDispose(target, (t) => t.dispose());
   useDispose(geometry, (g) => g?.dispose());
+  const warmed = useRef(false);
   useFrame(({ gl: renderer, scene, camera }) => {
     const gl: unknown = renderer;
     if (!(gl instanceof T.WebGPURenderer)) return;
+    if (!warmed.current && vehicle.current) {
+      // Biên dịch nền cảnh vào target gương trước khi vào ghế lái.
+      warmed.current = true;
+      void precompile(gl as never, scene, rear, scene);
+    }
     const car = vehicle.current;
     if (!group.current || !car) return;
     group.current.visible = view.current;
@@ -164,12 +179,18 @@ export function RearMirrors({
     if (Math.abs(camera.quaternion.dot(rear.quaternion)) > Math.SQRT1_2) return;
     rear.rotateX(-0.105);
     const previous = gl.getRenderTarget();
+    const { toneMapping, outputColorSpace } = gl;
     car.visible = false;
     try {
+      // Cùng thiết lập với lượt vẽ chính (tuyến hậu kỳ tự tone map) nên khóa pipeline trùng nhau.
+      gl.toneMapping = T.NoToneMapping;
+      gl.outputColorSpace = T.ColorManagement.workingColorSpace;
       gl.setRenderTarget(target);
       gl.render(scene, rear);
     } finally {
       gl.setRenderTarget(previous);
+      gl.toneMapping = toneMapping;
+      gl.outputColorSpace = outputColorSpace;
       car.visible = true;
     }
   });

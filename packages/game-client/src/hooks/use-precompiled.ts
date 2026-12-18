@@ -21,6 +21,11 @@ const scenePassCompilers = new WeakMap<
   Compiler,
   NonNullable<Compiler["compileAsync"]>
 >();
+const scenePassTargets = new WeakMap<object, THREE.RenderTarget>();
+/** Lượt vẽ phụ (gương) dùng cùng định dạng target với lượt vẽ chính để tái dùng pipeline đã biên dịch. */
+export function scenePassTarget(renderer: object) {
+  return scenePassTargets.get(renderer);
+}
 const pendingCompiles = new WeakMap<Compiler, Set<Promise<unknown>>>();
 export function hasPendingSceneCompiles(renderer: Compiler) {
   return (pendingCompiles.get(renderer)?.size ?? 0) > 0;
@@ -66,7 +71,9 @@ export function registerScenePass(
     }
   };
   scenePassCompilers.set(renderer, compile);
+  scenePassTargets.set(renderer, target);
   return () => {
+    if (scenePassTargets.get(renderer) === target) scenePassTargets.delete(renderer);
     if (scenePassCompilers.get(renderer) === compile)
       scenePassCompilers.delete(renderer);
   };
