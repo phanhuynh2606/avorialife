@@ -133,7 +133,7 @@
 }
 
 @media (orientation: landscape) and (height <= 500px) {
-  :global(.ph-frame).hudFrame:not(:global(.ph-expanded)) {
+  :global(.ph-frame).hudFrame:not(:global(.ph-expanded)):not(:has(.wall)) {
     width: min(576px, calc(100vw - 48px));
     border-radius: 36px;
   }
@@ -142,27 +142,89 @@
     aspect-ratio: auto;
     border-radius: 24px;
   }
-  .hudLauncher {
-    grid-template-rows: auto;
+}
+
+/* Lưới cuộn riêng để các nút cố định luôn nằm ngoài vùng vuốt. */
+@media (orientation: landscape) {
+  /* Giữ tỉ lệ iPhone Duo khi mở, kể cả trên màn hình thấp. */
+  :global(.ph-frame):has(.wall) {
+    width: min(784px, calc(100vw - 48px), calc((100dvh - 36px) * 1.4));
+    aspect-ratio: 1.4;
+    padding: 4px;
+    border-width: 2px;
+    border-radius: 30px;
   }
-  .hudLauncher :global(.ph-grid) {
-    grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+  :global(.ph-screen).wall {
+    aspect-ratio: auto;
+    height: 100%;
+    border-radius: 24px;
+    padding: 18px 2cqw 0;
+    grid-template-columns: 26% minmax(0, 1fr) clamp(54px, 13cqw, 78px);
+    grid-template-rows: auto minmax(0, 1fr) 8px 14px;
+    gap: 2px 1.5cqw;
+  }
+  .wall :global(.ph-page),
+  .wall :global(.ph-launcher-footer) { display: contents; }
+  .wall :global(.ph-top-bar) {
+    grid-area: 1 / 3;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 0 0 6px;
+    gap: 3px;
+  }
+  .wall :global(.ph-island) {
+    position: absolute;
+    left: 50%;
+    top: 6px;
+    transform: translateX(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(#283451 10%, #07080e 42%);
+  }
+  .widgets {
+    grid-area: 1 / 1 / 3;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .widget {
+    overflow: auto;
+    padding: clamp(8px, 2cqw, 16px);
+  }
+  .wall :global(.ph-grid) {
+    grid-area: 1 / 2 / 3;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-content: space-evenly;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 0;
     gap: 4px;
   }
-  .hudLauncher :global(.ph-app) {
+  .wall :global(.ph-app) {
     gap: 3px;
     padding-block: 2px;
   }
-  .hudFrame :global(.ph-dock) {
-    padding-block: 5px;
+  .wall :global(.ph-dock) {
+    grid-area: 2 / 3 / 4;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    padding: 5px;
   }
-  .hudLauncher .widget {
-    grid-template-columns: auto 1fr;
-    grid-template-rows: auto auto;
-    padding: 6px 12px;
+  .wall :global(.ph-page-dot) { grid-area: 3 / 1 / 4 / -1; }
+  .wall :global(.ph-gesture) {
+    grid-area: 4 / 1 / 5 / -1;
+    height: 14px;
   }
-  .hudLauncher .widget span { grid-column: 1 / -1; }
-  .hudLauncher .widgets {
-    gap: 6px;
+  @container (width < 610px) {
+    .wall :global(.ph-grid) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2px;
+    }
+    .wall :global(.ph-tile) { width: clamp(32px, 7.5cqw, 42px); }
+    .wall :global(.ph-app strong) { font-size: 10px; }
+    .wall :global(.ph-sig) { gap: 3px; }
+    .widget { padding: 7px; }
+    .widget small, .widget span { font-size: 11px; }
+    .widget strong { font-size: 14px; }
   }
 }

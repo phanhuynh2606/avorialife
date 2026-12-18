@@ -600,9 +600,10 @@ export function PhonePanel({
                 <div className={hudAppsToShow.length ? `ph-page ${styles.hudLauncher}` : "ph-page"}>
                   <div className={styles.widgets}>
                     <button type="button" className={styles.widget} onClick={() => openApp(PHONE_APP.FARM)}>
-                      <small><ForecastIcon /> {code ? WEATHER_NAMES[code] : "Thời tiết"}</small>
-                      <strong>{minutes && minutes > 0 ? `Còn ${minutes} phút` : "Đang cập nhật"}</strong>
-                      <span>{code === WEATHER.HEATWAVE ? "Đất khô nhanh, nhớ tưới" :
+                      <small><ForecastIcon /> {code ? WEATHER_NAMES[code] : "Xóm Vườn"}</small>
+                      <strong>{!weather ? clock.text : minutes && minutes > 0 ? `Còn ${minutes} phút` : "Đang cập nhật"}</strong>
+                      <span>{!weather ? (clock.night ? "Trời tối" : "Ban ngày") :
+                        code === WEATHER.HEATWAVE ? "Đất khô nhanh, nhớ tưới" :
                         code === WEATHER.RAINY ? "Mưa tự tưới đất khô" : "Xem vườn"}</span>
                     </button>
                     <button type="button" className={styles.widget} onClick={() => openApp(delivery ? PHONE_APP.CRAB : PHONE_APP.TODAY)}>
