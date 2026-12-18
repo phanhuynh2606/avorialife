@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Trung tâm cấp xe máy thi A1 và ô tô thi B. Bạn không cần sở hữu xe và không tốn nhiên liệu cá nhân.",
       "Mũi tên vàng và bản đồ nhỏ chỉ điểm đến trong trung tâm. Nút chưa dùng được có lời nhắc bên cạnh.",
       "Khi thi lý thuyết, vòng xanh và biển phòng chỉ hiện ở bàn đúng hạng.",
       "Bấm chuột xuống mặt đất không còn làm nhân vật đi tới; đi lại bằng W A S D hoặc cần điều khiển trên điện thoại.",

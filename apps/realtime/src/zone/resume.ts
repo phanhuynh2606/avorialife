@@ -78,15 +78,11 @@ export function createZoneResume() {
 
 export function canResumeZone(
   state: ResumeState,
-  data: SocketData,
+  _data: SocketData,
   roomSize: (zoneId: string) => number,
 ) {
   if (!state.interior) return true;
-  if (state.interior.exam)
-    return (
-      data.vehicle === state.interior.exam.vehicle &&
-      Date.now() >= data.chargeUntil
-    );
+  if (state.interior.exam) return true;
   const interior = INTERIORS[state.interior.code];
   return (
     !!interior &&

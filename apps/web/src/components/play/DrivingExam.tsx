@@ -157,7 +157,7 @@ export function DrivingExamPanel({
               Sai câu điểm liệt sẽ trượt dù đủ điểm. Thực hành tối đa{" "}
               {board.offer.practicalSeconds} giây với A1 và{" "}
               {board.offer.practicalSecondsB ?? board.offer.practicalSeconds}{" "}
-              giây với B. Chọn xe đúng hạng trước khi đăng ký thi.
+              giây với B. Trung tâm cấp xe thi theo hạng.
             </p>
             {Object.values(DRIVING_LICENSE).map((license) => {
               const previous = board.attempts.find(
@@ -198,8 +198,8 @@ export function DrivingExamPanel({
                       <p>
                         {vehicleReason ??
                           (license === DRIVING_LICENSE.A1
-                            ? "Dùng xe máy hoặc xe điện của bạn."
-                            : "Dùng ô tô của bạn.")}
+                            ? "Thi bằng xe máy của trung tâm."
+                            : "Thi bằng ô tô của trung tâm.")}
                       </p>
                       {previous?.phase === FAILED && (
                         <p className="gpn-hint">
@@ -344,15 +344,13 @@ export function DrivingExamHud({
             ? exam.lobby
               ? modern
                 ? `Đi tới Lối ra sân để vào sân hạng ${attempt.license}.`
-                : "Lượt thi này dùng sân cũ. Hãy ra cổng chính và lên xe trước khi vào lại."
+                : "Lượt thi này dùng sân cũ. Hãy ra cổng chính rồi vào lại để nhận xe thi."
               : modern && !exam.stations.riding
                 ? "Qua khu chờ tới vòng xanh Nhận xe."
                 : "Dừng xe trong vòng vàng rồi bắt đầu chạy sa hình."
             : modern
               ? "Vào sảnh rồi đi tới Lối ra sân."
-              : isA1
-                ? "Lên xe máy hoặc xe điện, dừng ở vòng xanh trước vòm bên phải."
-                : "Lên ô tô, dừng ở vòng xanh trước vòm bên phải."
+              : "Vào cổng chính để nhận xe thi của trung tâm."
           : remaining === 0
             ? "Đang chấm kết quả…"
             : attempt.next === 0

@@ -250,49 +250,10 @@ it.each([
   },
 );
 
-it.each([
-  ["A1", ["bicycle"], "Cần có xe máy hoặc xe điện để thi bằng A1"],
-  ["A1", ["bicycle", "car"], "Cần có xe máy hoặc xe điện để thi bằng A1"],
-  ["B", ["bicycle", "motorbike"], "Cần có ô tô để thi bằng B"],
-] as const)(
-  "từ chối đăng ký %s khi chỉ có xe sai hạng",
-  async (license, kinds, message) => {
-    const { service, tx } = fixture([...kinds]);
-    await expect(
-      service.start("player", license, "missing"),
-    ).rejects.toMatchObject({
-      status: 400,
-      message,
-    });
-    expect(tx.playerVehicle.findMany).toHaveBeenCalledWith({
-      where: { playerId: "player" },
-      select: { kind: true },
-    });
-    expect(tx.drivingExamAttempt.create).not.toHaveBeenCalled();
-    expect(charge).not.toHaveBeenCalled();
-    expect(
-      DrivingExamBoardSchema.parse(await service.board("player"))
-        .missingVehicleReasons,
-    ).toMatchObject({ [license]: message });
-  },
-);
-
-it("yêu cầu chọn đúng hạng xe trước khi đăng ký và thu lệ phí", async () => {
-  const { service, player, tx } = fixture(["motorbike", "car"], "car");
-  await expect(
-    service.start("player", "A1", "needs-motorbike"),
-  ).rejects.toMatchObject({
-    status: 400,
-    message: "Chọn xe đúng hạng bằng trước khi đăng ký sát hạch",
-  });
-  expect(tx.drivingExamAttempt.create).not.toHaveBeenCalled();
-  expect(charge).not.toHaveBeenCalled();
-  player.activeVehicle = "motorbike";
-  await expect(
-    service.start("player", "A1", "needs-motorbike"),
-  ).resolves.toMatchObject({
-    phase: DRIVING_EXAM_PHASE.THEORY,
-  });
+it.each(["A1", "B"])("đăng ký %s không cần xe cá nhân", async (license) => {
+  const { service, tx } = fixture([]);
+  await expect(service.start("player", license, "no-car")).resolves.toMatchObject({ license });
+  expect(tx.playerVehicle.findMany).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -372,7 +333,7 @@ it("dùng lại lượt đã thu phí kể cả khi lượt cũ đã đóng; req
   expect(charge).toHaveBeenCalledTimes(2);
 });
 
-it("báo thiếu xe và vẫn cho bỏ lượt sau khi đã qua lý thuyết", async () => {
+it("không yêu cầu xe và vẫn cho bỏ lượt sau khi đã qua lý thuyết", async () => {
   const ownedKinds = ["motorbike"];
   const { service, snapshot, goToTheory } = fixture(ownedKinds);
   const { id } = await service.start("player", "A1", "lost-vehicle");
@@ -387,7 +348,7 @@ it("báo thiếu xe và vẫn cho bỏ lượt sau khi đã qua lý thuyết", a
   expect(board.attempts).toMatchObject([
     { id, phase: DRIVING_EXAM_PHASE.SAFETY },
   ]);
-  expect(board.missingVehicleReasons).toHaveProperty("A1");
+  expect(board.missingVehicleReasons).toBeUndefined();
   expect(
     await service.advance("player", { action: ABANDON, attemptId: id }),
   ).toMatchObject({ phase: FAILED, result: "abandoned" });
@@ -476,7 +437,7 @@ it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi h
   goToStart(id, "car");
   await expect(
     service.advance("player", { action: SAFETY, attemptId: id }),
-  ).rejects.toThrow("Hãy lên xe máy hoặc xe điện");
+  ).rejects.toThrow("Hãy nhận xe thi của trung tâm");
   goToStart(id);
   expect(
     (await service.advance("player", { action: SAFETY, attemptId: id })).phase,

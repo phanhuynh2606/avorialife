@@ -32,9 +32,7 @@ import {
   DrivingExamSnapshotSchema,
   DrivingLicenseSchema,
   LICENSE_CENTER_POI,
-  SHIPPER_CLASS,
-  shipperClassForVehicle,
-  type VehicleDef,
+  EXAM_VEHICLES,
 } from "@avoria/game-config";
 import { drawDrivingTheory } from "@avoria/game-config/driving-theory";
 import {
@@ -51,30 +49,8 @@ import { GameConfigService } from "../game-config/game-config.service";
 
 const { THEORY, SAFETY, PRACTICE, FAILED, PASSED } = DrivingExamPhase;
 const activePhases = [THEORY, SAFETY, PRACTICE];
-const VEHICLE_REQUIREMENTS = {
-  [DRIVING_LICENSE.A1]: {
-    kind: SHIPPER_CLASS.MOTO,
-    message: "Cần có xe máy hoặc xe điện để thi bằng A1",
-  },
-  [DRIVING_LICENSE.B]: {
-    kind: SHIPPER_CLASS.CAR,
-    message: "Cần có ô tô để thi bằng B",
-  },
-};
 const isActive = (attempt: DrivingExamAttempt) =>
   attempt.phase !== FAILED && attempt.phase !== PASSED;
-
-async function ownedVehicleClasses(
-  db: Prisma.TransactionClient,
-  playerId: string,
-  fleet: Record<string, VehicleDef>,
-) {
-  const owned = await db.playerVehicle.findMany({
-    where: { playerId },
-    select: { kind: true },
-  });
-  return new Set(owned.map(({ kind }) => shipperClassForVehicle(fleet[kind])));
-}
 
 type Snapshot = ReturnType<typeof DrivingExamSnapshotSchema.parse>;
 const examPresence = z.object({
@@ -128,13 +104,8 @@ export class LicenseService {
   ) {}
 
   async board(playerId: string): Promise<DrivingExamBoard> {
-    const [{ data }, ownedClasses, player, attempts] = await Promise.all([
+    const [{ data }, player, attempts] = await Promise.all([
       this.config.get("shipper"),
-      this.config
-        .get("vehicles")
-        .then(({ data: fleet }) =>
-          ownedVehicleClasses(this.db, playerId, fleet),
-        ),
       this.db.player.findUniqueOrThrow({
         where: { id: playerId },
         select: { drivingLicenses: true },
@@ -175,11 +146,6 @@ export class LicenseService {
     );
     return {
       attempts: views,
-      missingVehicleReasons: Object.fromEntries(
-        Object.entries(VEHICLE_REQUIREMENTS)
-          .filter(([, requirement]) => !ownedClasses.has(requirement.kind))
-          .map(([license, requirement]) => [license, requirement.message]),
-      ),
       licenses: [
         ...new Set([
           ...player.drivingLicenses,
@@ -206,10 +172,7 @@ export class LicenseService {
     const license = DrivingLicenseSchema.safeParse(code);
     if (!license.success)
       throw new BadRequestException("Hạng bằng lái không hợp lệ");
-    const [{ data }, { data: fleet }] = await Promise.all([
-      this.config.get("shipper"),
-      this.config.get("vehicles"),
-    ]);
+    const { data } = await this.config.get("shipper");
     const cfg = data.drivingExam;
     return this.db.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
@@ -252,17 +215,6 @@ export class LicenseService {
       if (eligibility === "cooldown")
         throw new BadRequestException(
           "Chưa hết thời gian chờ. Xem thời gian còn lại trong bảng Trung tâm sát hạch",
-        );
-      const requirement = VEHICLE_REQUIREMENTS[license.data];
-      const ownedClasses = await ownedVehicleClasses(tx, playerId, fleet);
-      if (!ownedClasses.has(requirement.kind))
-        throw new BadRequestException(requirement.message);
-      if (
-        !player.activeVehicle ||
-        shipperClassForVehicle(fleet[player.activeVehicle]) !== requirement.kind
-      )
-        throw new BadRequestException(
-          "Chọn xe đúng hạng bằng trước khi đăng ký sát hạch",
         );
       if (drivingCoursePrecinct(cfg.courses[license.data].checkpoints[0]!)) {
         await this.assertLobbyStation(
@@ -440,28 +392,15 @@ export class LicenseService {
   }
 
   private async startPractice(attempt: DrivingExamAttempt, snapshot: Snapshot) {
-    const [raw, { data: fleet }] = await Promise.all([
-      this.redis.get("presence:" + attempt.playerId),
-      this.config.get("vehicles"),
-    ]);
+    const raw = await this.redis.get("presence:" + attempt.playerId);
     const parsed = examPresence.safeParse(raw ? JSON.parse(raw) : null);
     const presence = parsed.success ? parsed.data.exam : null;
     if (presence?.attemptId !== attempt.id)
       throw new BadRequestException("Hãy vào Bãi sát hạch để bắt đầu");
-    const code = presence?.vehicle;
-    const kind =
-      code && Object.hasOwn(fleet, code)
-        ? shipperClassForVehicle(fleet[code])
-        : null;
-    const expected =
-      VEHICLE_REQUIREMENTS[DrivingLicenseSchema.parse(attempt.license)].kind;
+    const expected = EXAM_VEHICLES[DrivingLicenseSchema.parse(attempt.license)];
     const start = snapshot.course.checkpoints[0]!;
-    if (kind !== expected)
-      throw new BadRequestException(
-        expected === SHIPPER_CLASS.MOTO
-          ? "Hãy lên xe máy hoặc xe điện để thi A1"
-          : "Hãy lên ô tô để thi bằng B",
-      );
+    if (presence.vehicle !== expected)
+      throw new BadRequestException("Hãy nhận xe thi của trung tâm");
     if (
       Math.hypot(presence.x - start.x, presence.y - start.y) >
       snapshot.course.checkpointRadiusM

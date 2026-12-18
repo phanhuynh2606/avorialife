@@ -145,7 +145,7 @@ export function createRealtimeServer(
       const d = online.get(playerId)?.data;
       const attemptId = d?.interior?.exam?.id;
       if (!attemptId || !d?.cityVisit || !d.pos || d.zoneId !== drivingGroundZone(playerId, d.interior?.code)) return null;
-      return { ...d.pos, attemptId, cityVisit: d.cityVisit, meters: 0, vehicle: d.riding ? d.vehicle ?? null : null };
+      return { ...d.pos, attemptId, cityVisit: d.cityVisit, meters: 0, vehicle: d.riding ? d.interior?.exam?.vehicle ?? null : null };
     }, (nextDuty) => {
       const previous = shipperDuty;
       shipperDuty = nextDuty;
@@ -319,10 +319,10 @@ export function createRealtimeServer(
     shipperCargoBoxSkin: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
       ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
     ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
-    vehicle: d.riding ? (d.vehicle ?? null) : null,
-    vehiclePaint: d.riding ? d.vehiclePaint : undefined,
-    vehicleUpgrades: d.riding ? d.vehicleUpgrades : undefined,
-    vehiclePlate: d.riding ? d.vehiclePlate : undefined,
+    vehicle: d.riding ? (d.interior?.exam?.vehicle ?? d.vehicle ?? null) : null,
+    vehiclePaint: d.riding && !d.interior?.exam ? d.vehiclePaint : undefined,
+    vehicleUpgrades: d.riding && !d.interior?.exam ? d.vehicleUpgrades : undefined,
+    vehiclePlate: d.riding && !d.interior?.exam ? d.vehiclePlate : undefined,
     guildTag: d.guildTag, guildBadge: d.guildBadge,
     ...(d.look ? { look: d.look } : {}),
     ...(d.marriage ? d.marriage : {}),
@@ -371,7 +371,7 @@ export function createRealtimeServer(
           d.interior
             ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true, interiorCode: d.interior.code,
                 riding: !!d.riding, ...(d.interior.code === DRIVING_GROUND.code && d.pos ? { lobby: d.pos } : {}), ...(d.interior.exam && d.pos && d.zoneId === drivingGroundZone(d.playerId, d.interior.code)
-                  ? { exam: { ...d.pos, attemptId: d.interior.exam.id, cityVisit: d.cityVisit, vehicle: d.riding ? d.vehicle : null } }
+                  ? { exam: { ...d.pos, attemptId: d.interior.exam.id, cityVisit: d.cityVisit, vehicle: d.riding ? d.interior.exam.vehicle : null } }
                   : {}) }
             : { zoneId: d.zoneId ?? null, x: d.pos?.x ?? null, y: d.pos?.y ?? null,
                 cityVisit: d.cityVisit, riding: !!d.riding, vehicle: d.riding ? d.vehicle : null },
@@ -582,8 +582,8 @@ export function createRealtimeServer(
         socket.data.cityVisit = restore?.cityVisit;
         socket.data.shipperMeters = restore?.shipperMeters;
         socket.data.riding = !!restore?.riding &&
-          !!socket.data.vehicle && socket.data.vehicle === restore.vehicle &&
-          Date.now() >= socket.data.chargeUntil;
+          (!!restore.interior?.exam || (!!socket.data.vehicle && socket.data.vehicle === restore.vehicle &&
+          Date.now() >= socket.data.chargeUntil));
         socket.data.vehicleYaw = socket.data.riding ? restore?.vehicleYaw : undefined;
         socket.data.lastMoveAt = Date.now();
         await enterZone(socket, restore?.zoneId ?? zoneAt(position)!, lifecycle);
@@ -653,15 +653,12 @@ export function createRealtimeServer(
       examEntry: async (s, destination) => {
         await waitForMovement();
         const d = s.data;
-        const vehicle = d.vehicle;
         const license = opts.shipper?.license;
         if (!license || !d.cityVisit) return null;
-        const entry = await license.entry(d.playerId, vehicle ?? null, opts.vehicleConfig ? await opts.vehicleConfig.get() : VEHICLES, !!d.riding, destination);
+        const entry = await license.entry(d.playerId, opts.vehicleConfig ? await opts.vehicleConfig.get() : VEHICLES, destination);
         if (!entry || typeof entry === "string") return entry;
-        if (d.vehicle !== entry.vehicle || (entry.riding && !d.riding) || Date.now() < d.chargeUntil)
-          return "Hãy lên lại xe đúng hạng bằng rồi thử vào bãi";
-        if (!d.vehicle || !(entry.riding
-          ? drivingGroundWalkable(entry.spawn, d.vehicle, destination)
+        if (!(entry.riding
+          ? drivingGroundWalkable(entry.spawn, entry.vehicle, destination)
           : interiorWalkable(destination, entry.spawn)))
           return "Chưa đặt được vị trí vào trung tâm. Hãy thử lại";
         return { ...entry, zoneId: drivingGroundZone(d.playerId, destination) };

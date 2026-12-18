@@ -7,7 +7,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { isHudPhoneApp, PHONE_APP, type PhoneApp } from "../../components/PhonePanel";
@@ -315,6 +315,10 @@ export default function PlayPage() {
     onDrivingExamChanged,
   );
   const visibleExam = drivingExam.active ?? (inDrivingGround ? drivingExam.completed : undefined);
+  const examRoom = interior ? INTERIORS[interior] : undefined;
+  const examVehicle = examRoom?.kind === DRIVING_GROUND.kind && examRoom.yard
+    ? EXAM_VEHICLES[examRoom.yard]
+    : inDrivingGround && !inDrivingLobby && visibleExam ? EXAM_VEHICLES[visibleExam.license === DRIVING_LICENSE.A1 ? DRIVING_LICENSE.A1 : DRIVING_LICENSE.B] : undefined;
   const roadExam = place === "city" && (!interior || inDrivingGround) && !cityPoi && !drivingExamOpen && visibleExam &&
     (inDrivingLobby || drivingExam.precinct || visibleExam.phase === DRIVING_EXAM_PHASE.SAFETY || visibleExam.phase === DRIVING_EXAM_PHASE.PRACTICE)
     ? visibleExam : null;
@@ -837,12 +841,12 @@ export default function PlayPage() {
           interiorRoom={interiorRoom}
           citySpawn={citySpawn}
           // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
-          vehiclePaint={activeVehicle?.customization}
-          vehicleUpgrades={activeVehicle?.upgrades}
-          vehiclePlate={activeVehicle?.plate}
-          vehicle={activeCharging > 0 ? null : vehicleState.active}
+          vehiclePaint={examVehicle ? undefined : activeVehicle?.customization}
+          vehicleUpgrades={examVehicle ? undefined : activeVehicle?.upgrades}
+          vehiclePlate={examVehicle ? undefined : activeVehicle?.plate}
+          vehicle={examVehicle ?? (activeCharging > 0 ? null : vehicleState.active)}
           hasCar={vehicleState.vehicles.some((v) => VEHICLES[v.kind]?.kind === "car")}
-          fuelM={activeVehicle?.fuelM}
+          fuelM={examVehicle ? undefined : activeVehicle?.fuelM}
           autoRide={autoRideCity}
           guardDog={guardDog}
           homePets={visiting ? visiting.pets : homePets}
@@ -859,7 +863,7 @@ export default function PlayPage() {
           paused={paused3d || singleTab.inactive}
         />
       )}
-      {place === "city" && (
+      {place === "city" && !inDrivingGround && (
         <VehicleGauge
           bridge={bridge}
           state={vehicleState}

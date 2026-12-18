@@ -7,6 +7,7 @@ import {
   type ShipperPathSample,
 } from "@avoria/domain";
 import {
+  EXAM_VEHICLES,
   DRIVING_LICENSE,
   DRIVING_LEGACY,
   DRIVING_FORMER_B,
@@ -61,9 +62,7 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
   return {
     async entry(
       playerId: string,
-      vehicle: string | null,
       vehicles: Record<string, VehicleDef>,
-      riding: boolean,
       destination: string,
     ) {
       const attempt = await db.drivingExamAttempt.findFirst({
@@ -101,14 +100,13 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
         attempt.license === DRIVING_LICENSE.A1
           ? SHIPPER_CLASS.MOTO
           : SHIPPER_CLASS.CAR;
+      const vehicle = attempt.license === DRIVING_LICENSE.A1 ? EXAM_VEHICLES.A1 : EXAM_VEHICLES.B;
       if (
         !vehicle ||
         !Object.hasOwn(vehicles, vehicle) ||
         shipperClassForVehicle(vehicles[vehicle]) !== expected
       )
-        return expected === SHIPPER_CLASS.MOTO
-          ? "Xuống xe, chọn và lên xe máy hoặc xe điện để thi A1"
-          : "Xuống xe, chọn và lên ô tô để thi bằng B";
+        return "Xe thi của trung tâm chưa sẵn sàng";
       if (precinct && yard)
         return {
           attemptId: attempt.id,
@@ -123,8 +121,8 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
               ? DRIVING_FORMER_B_RETURN
               : DRIVING_STATIONS[precinct].return,
         };
-      if (!riding || attempt.phase !== DrivingExamPhase.SAFETY)
-        return "Hãy hoàn thành lý thuyết và lên xe đúng hạng bằng trước khi vào bãi";
+      if (attempt.phase !== DrivingExamPhase.SAFETY)
+        return "Hãy hoàn thành lý thuyết trước khi vào bãi";
       return {
         attemptId: attempt.id,
         vehicle,
@@ -140,7 +138,6 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
           id: attemptId,
           phase: {
             in: [
-              DrivingExamPhase.SAFETY,
               DrivingExamPhase.PASSED,
               DrivingExamPhase.FAILED,
             ],

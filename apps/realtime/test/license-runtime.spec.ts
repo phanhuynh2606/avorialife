@@ -155,11 +155,16 @@ it.each([
       {} as Redis,
     );
     const enter = (code: string) =>
-      runtime.entry("player", vehicle, vehicles, false, code);
+      runtime.entry("player", vehicles, code);
     await expect(enter(DRIVING_YARDS[license].code)).resolves.toEqual(
       expect.any(String),
     );
     row.phase = "SAFETY";
+    findFirst.mockResolvedValueOnce(null);
+    expect(await runtime.canReturn("player", row.id)).toBe(false);
+    expect(findFirst).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ phase: { in: ["PASSED", "FAILED"] } }),
+    }));
     await expect(enter(DRIVING_YARDS[other].code)).resolves.toEqual(
       expect.any(String),
     );
@@ -210,10 +215,10 @@ it("giữ lượt B đã trả phí trên mặt bằng B trước đây", async 
     {} as Redis,
   );
   await expect(
-    runtime.entry("player", "car", vehicles, false, DRIVING_YARDS.B.code),
+    runtime.entry("player", vehicles, DRIVING_YARDS.B.code),
   ).resolves.toEqual(expect.any(String));
   await expect(
-    runtime.entry("player", "car", vehicles, false, DRIVING_FORMER_B.code),
+    runtime.entry("player", vehicles, DRIVING_FORMER_B.code),
   ).resolves.toMatchObject({
     attemptId: "attempt",
     spawn: DRIVING_FORMER_B.spawn,
