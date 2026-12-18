@@ -2,7 +2,7 @@
 // ẩn ô chi tiết ở xa (maxDistance) và chỉ đổ bóng các ô gần camera (shadowDistance).
 import { useDispose } from "../hooks/use-dispose";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 
 import { CHUNK, splitByCell, type Chunk } from "./geometry-cells";
@@ -37,10 +37,20 @@ export function ChunkedMesh({
   const chunks = readyChunks ?? localChunks;
   useDispose(localChunks, (cs) => cs.forEach((c) => c.geometry.dispose()));
   const group = useRef<THREE.Group>(null);
+  const webGPU = useThree(({ gl }) =>
+    "backend" in gl && (gl.backend as { isWebGPUBackend?: boolean })?.isWebGPUBackend === true,
+  );
   const refs = useRef<(THREE.Mesh | null)[]>([]);
   const since = useRef<number>(CHUNK.checkEvery);
   const origin = useMemo(() => new THREE.Vector3(), []);
-  useLayoutEffect(() => { since.current = CHUNK.checkEvery; }, [chunks]);
+  useLayoutEffect(() => {
+    since.current = CHUNK.checkEvery;
+    // Các ô đã chứa tọa độ phố và cùng gốc cố định, chỉ cần tính ma trận thế giới lúc gắn.
+    const layer = group.current;
+    if (!webGPU || !layer) return;
+    layer.updateWorldMatrix(true, false);
+    for (const mesh of layer.children) mesh.matrixWorld.copy(layer.matrixWorld);
+  }, [chunks, webGPU]);
   useFrame(({ camera }, dt) => {
     if ((since.current += dt) < CHUNK.checkEvery || !group.current) return;
     since.current = 0;
@@ -61,6 +71,7 @@ export function ChunkedMesh({
         <mesh
           key={i}
           matrixAutoUpdate={false}
+          matrixWorldAutoUpdate={!webGPU}
           ref={(m) => {
             refs.current[i] = m;
           }}

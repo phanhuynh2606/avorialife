@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Khi lái xe trong phố trên thiết bị dùng WebGPU, bạn có thể gặp ít khựng hình hơn.",
       "Đặt lại nhóm Đồ họa & Chơi sẽ đưa bản đồ nhỏ, khung chat và tên đường về vị trí ban đầu ngay.",
       "Ban công sát lòng đường được thu gọn để giữ mặt trước khi nhìn từ phố.",
       "Khi vào vườn bằng WebGPU, trò chơi chuẩn bị đồ họa ngay trong màn chờ.",
