@@ -177,7 +177,11 @@ export function RearMirrors({
   return (
     <group ref={group} visible={false}>
       <mesh geometry={geometry}>
-        <meshBasicMaterial map={target.texture} />
+        {/* r186 có thể tạo binding từ texture gương xe trước sau khi target đã hủy. */}
+        <meshBasicMaterial
+          map={target.texture}
+          customProgramCacheKey={() => target.texture.uuid}
+        />
       </mesh>
       {kind === "classic" && (
         <group position={[0, eye[1] + 0.035, eye[2] + 0.63]} rotation-y={-0.22}>

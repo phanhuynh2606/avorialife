@@ -153,6 +153,8 @@ function CabinFallback({ body }: Pick<DriverCabinProps, "body">) {
     () => body.getObjectByName("driver_cabin")?.clone(),
     [body],
   );
+  // Bản sao dùng chung geometry và material với thân xe.
+  useDispose(cabin, (root) => root?.traverse((node) => node.dispose()));
   return cabin ? (
     <group position={body.position}>
       <primitive object={cabin} />

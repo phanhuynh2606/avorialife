@@ -1,9 +1,10 @@
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { diffuseColor, uniform, vec3 } from "three/tsl";
 import * as THREE from "three/webgpu";
 import type { VehicleCode } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
+import { waitForSceneCompiles } from "../hooks/use-precompiled";
 import type { DriverWheel } from "./DriverArms";
 import type { CabinStyle } from "./DriverCabin";
 
@@ -38,6 +39,7 @@ export function CabinInterior({
   paint = "#526372",
   kind,
 }: CabinInteriorProps) {
+  const gl = useThree((state) => state.gl);
   const { rim, interior } = useMemo(() => {
     const rim = model.getObjectByName("steering_wheel")!;
     return {
@@ -63,6 +65,7 @@ export function CabinInterior({
   }, [light, night]);
   useLayoutEffect(() => {
     const restore: (() => void)[] = [];
+    const materials: THREE.Material[] = [];
     for (const region of [...interior, rim]) {
       const name = region.name;
       if (name === "exterior") continue;
@@ -108,16 +111,20 @@ export function CabinInterior({
             .mul(light);
         }
         mesh.material = material;
+        materials.push(material);
         restore.push(() => {
           mesh.material = original;
-          material.dispose();
         });
       });
     }
     return () => {
       for (const reset of restore) reset();
+      // r186 tạo RenderObject lần lượt qua nhiều frame, kể cả sau khi cabin đã gỡ.
+      void waitForSceneCompiles(gl).then(() => {
+        for (const material of materials) material.dispose();
+      });
     };
-  }, [interior, rim, light, cabin, kind, paint]);
+  }, [interior, rim, light, cabin, kind, paint, gl]);
   useFrame(() => {
     rim.rotation.z = (steer?.current ?? 0) * 0.82;
   });
