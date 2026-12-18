@@ -1026,6 +1026,7 @@ export default function PlayPage() {
           initialPos={citySpawn}
           hasVehicle={vehicleState.vehicles.length > 0}
           hidden={
+            showLoading ||
             mapOpen ||
             phoneOpen ||
             !!cityPoi ||

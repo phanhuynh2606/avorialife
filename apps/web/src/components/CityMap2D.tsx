@@ -21,13 +21,15 @@ const polyPoints = (pts: readonly Point[]) =>
 const TERRAIN_PIXELS_PER_METER = 3;
 let terrainImage: Promise<string | undefined> | undefined;
 
-function bakeTerrain() {
+async function bakeTerrain() {
+  // Let the loading screen paint before rasterizing the shared map.
+  await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
   const { origin, width, height } = WORLD_CONFIG;
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(width * TERRAIN_PIXELS_PER_METER);
   canvas.height = Math.ceil(height * TERRAIN_PIXELS_PER_METER);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return Promise.resolve(undefined);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return undefined;
   ctx.fillStyle = "#e4e2c6";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.scale(canvas.width / width, canvas.height / height);

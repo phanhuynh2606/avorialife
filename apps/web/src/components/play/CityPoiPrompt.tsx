@@ -69,8 +69,15 @@ export function CityPoiPrompt({
   onOpenShipper,
 }: CityPoiPromptProps) {
   const [pos, setPos] = useState<Point>(initialPos);
+  const [mounted, setMounted] = useState(false);
   const [showParkNotice, setShowParkNotice] = useState(false);
   const inPark = inParkArea(pos);
+
+  // The first POI lookup builds the collision index if the scene hasn't warmed it yet.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     setPos(initialPos);
@@ -94,7 +101,7 @@ export function CityPoiPrompt({
     return () => clearTimeout(timer);
   }, [inPark]);
 
-  if (hidden) return null;
+  if (!mounted || hidden) return null;
   const nearest = nearestCityPoi(pos);
   const shortcut = cityPoiShortcut(nearest, inPark);
   const shipperPoi =
