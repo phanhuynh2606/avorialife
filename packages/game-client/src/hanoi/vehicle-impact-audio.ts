@@ -5,7 +5,7 @@ import { getAudioVolumes } from "../audio/sfx";
 let impactAudio: HTMLAudioElement | undefined;
 
 export function playVehicleImpact() {
-  const volume = getAudioVolumes().sfx * 0.24;
+  const volume = getAudioVolumes().sfx ** 2 * 0.24;
   if (!volume) return;
   impactAudio ??= new Audio(VEHICLE_IMPACT_AUDIO);
   if (!impactAudio.paused) return;

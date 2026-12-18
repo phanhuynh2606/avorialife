@@ -70,6 +70,7 @@ export function Slider({
   max,
   step = 1,
   onChange,
+  onCommit,
   label,
 }: {
   value: number;
@@ -77,8 +78,14 @@ export function Slider({
   max: number;
   step?: number;
   onChange: (v: number) => void;
+  onCommit?: () => void;
   label: string;
 }) {
+  const changed = useRef(false);
+  function commit() {
+    if (changed.current) onCommit?.();
+    changed.current = false;
+  }
   const p = ((value - min) / (max - min)) * 100;
   return (
     <input
@@ -89,7 +96,16 @@ export function Slider({
       max={max}
       step={step}
       value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
+      onChange={(e) => {
+        changed.current = true;
+        onChange(Number(e.target.value));
+      }}
+      onPointerDown={(e) => {
+        if (onCommit) e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerUp={commit}
+      onPointerCancel={() => { changed.current = false; }}
+      onKeyUp={commit}
       style={{ "--p": `${p}%` } as React.CSSProperties}
     />
   );

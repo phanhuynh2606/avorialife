@@ -19,7 +19,9 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
     start: vi.fn(),
     stop: vi.fn(),
   });
+  const master = { connect: vi.fn(), threshold: { value: 0 }, ratio: { value: 0 } };
   const context = {
+    createDynamicsCompressor: vi.fn(() => master),
     destination: {},
     currentTime: 0,
     state: "running",
@@ -54,11 +56,13 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   expect(Context).not.toHaveBeenCalled();
   activation.isActive = true;
   const sfx = audio.getAudioOutput("sfx");
-  expect(sfx?.gain.gain.value).toBe(0.4);
+  expect(master.connect).toHaveBeenCalledWith(context.destination);
+  expect(sfx?.gain.connect).toHaveBeenCalledWith(master);
+  expect(sfx?.gain.gain.value).toBeCloseTo(0.16);
   expect(audio.getAudioOutput("voice")?.gain).not.toBe(sfx?.gain);
   const engine = audio.getAudioOutput("engine");
   expect(engine?.gain).not.toBe(sfx?.gain);
-  expect(engine?.gain.gain.value).toBe(0.4);
+  expect(engine?.gain.gain.value).toBeCloseTo(0.16);
   expect(Context).toHaveBeenCalledTimes(1);
   const listener = vi.fn();
   const unsubscribe = audio.subscribeAudioVolumes(listener);
@@ -74,9 +78,9 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   expect(audio.getAudioVolumes().engine).toBe(0.4);
   const chat = audio.getAudioOutput("chat");
   expect(chat?.gain).not.toBe(sfx?.gain);
-  expect(chat?.gain.gain.value).toBe(0.4);
+  expect(chat?.gain.gain.value).toBeCloseTo(0.16);
   audio.setAudioVolume("chat", 0.25);
-  expect(chat?.gain.gain.setTargetAtTime).toHaveBeenCalledWith(0.25, 0, 0.02);
+  expect(chat?.gain.gain.setTargetAtTime).toHaveBeenCalledWith(0.0625, 0, 0.02);
   expect(audio.getAudioVolumes().sfx).toBe(0);
 
   const bike = audio.createEngine("bicycle");

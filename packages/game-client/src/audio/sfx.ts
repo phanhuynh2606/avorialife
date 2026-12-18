@@ -1,5 +1,5 @@
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
-import { getAudioOutput, getAudioVolumes, type AudioOutput } from "./output";
+import { getAudioOutput, getAudioVolumes, type AudioBus, type AudioOutput } from "./output";
 
 export {
   getAudioOutput,
@@ -41,6 +41,16 @@ function tone(
   };
   oscillator.start(start);
   oscillator.stop(start + duration);
+}
+
+const PREVIEW_HZ = 660;
+const PREVIEW_SECONDS = 0.16;
+const PREVIEW_GAIN = 0.16;
+
+export function previewVolume(bus: AudioBus) {
+  if (!getAudioVolumes()[bus]) return;
+  const output = getAudioOutput(bus);
+  if (output) tone(output, PREVIEW_HZ, PREVIEW_HZ, PREVIEW_SECONDS, PREVIEW_GAIN, "sine");
 }
 
 export function playSfx(name: SfxName) {

@@ -3,6 +3,7 @@
 import {
   getAudioVolumes,
   getDefaultAudioVolumes,
+  previewVolume,
   setAudioVolume,
   subscribeAudioVolumes,
   type AudioBus,
@@ -52,6 +53,7 @@ export function AudioSettings({
                   max={100}
                   value={pct}
                   onChange={(value) => setAudioVolume(bus, value / 100)}
+                  onCommit={() => previewVolume(bus)}
                 />
                 <span className={`${styles.numBox} num`}>{pct}%</span>
               </div>

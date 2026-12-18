@@ -1,5 +1,7 @@
 const DEFAULT_VOLUMES = { music: 1, sfx: 1, voice: 1, engine: 1, chat: 1 };
 const STORAGE_KEY = "avoria.audio.volumes";
+const MASTER_THRESHOLD_DB = -12;
+const MASTER_RATIO = 4;
 export type AudioBus = keyof typeof DEFAULT_VOLUMES;
 const BUS_NAMES: AudioBus[] = ["music", "sfx", "voice", "engine", "chat"];
 type Volumes = Readonly<typeof DEFAULT_VOLUMES>;
@@ -41,7 +43,7 @@ export function setAudioVolume(bus: AudioBus, value: number) {
   if (next === volumes[bus]) return;
   volumes = { ...volumes, [bus]: next };
   if (context && buses)
-    buses[bus].gain.setTargetAtTime(next, context.currentTime, 0.02);
+    buses[bus].gain.setTargetAtTime(next * next, context.currentTime, 0.02);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(volumes));
   } catch {
@@ -63,7 +65,9 @@ function unlock() {
     if (!context) {
       if (!window.AudioContext) return;
       context = new AudioContext();
-      const master = context.createGain();
+      const master = context.createDynamicsCompressor();
+      master.threshold.value = MASTER_THRESHOLD_DB;
+      master.ratio.value = MASTER_RATIO;
       master.connect(context.destination);
       buses = {
         music: context.createGain(),
@@ -73,7 +77,7 @@ function unlock() {
         chat: context.createGain(),
       };
       for (const name of BUS_NAMES) {
-        buses[name].gain.value = volumes[name];
+        buses[name].gain.value = volumes[name] ** 2;
         buses[name].connect(master);
       }
       document.addEventListener("visibilitychange", syncVisibility);
