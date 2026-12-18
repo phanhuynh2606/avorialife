@@ -396,7 +396,7 @@ export function PlayerController({
   const wantLean = useRef(0);
   const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
   const mountedCode = useRef<VehicleCode | null>(null);
-  const { sendPosition, syncCam, correctionOffset } = useCityPlayerSync(bridge, city, pos, yaw, rideV, target, setRiding, drivingGround && autoRide);
+  const { sendPosition, syncCam, correctionOffset } = useCityPlayerSync(bridge, city, pos, yaw, rideV, target, setRiding, drivingGround && autoRide, drivingGround ? undefined : mountedCode);
   const { npcRideRef, npcPassenger, fishing } = useCityActivity(bridge, outdoor, () => {
     setMoving(false);
     target.current = null;
@@ -759,6 +759,7 @@ export function PlayerController({
       } else dir.normalize();
     }
     const go = dir.lengthSq() > 0;
+    let contactSpeed: number | undefined;
     if (go && mountedCode.current) {
       const from = { x: pos.x, y: pos.z, yaw: oldYaw };
       const turn = vehicleYawDelta(oldYaw, Math.atan2(dir.x, dir.z));
@@ -772,6 +773,11 @@ export function PlayerController({
       pos.set(motion.pose.x, 0, motion.pose.y);
       yaw.current = motion.pose.yaw;
       const speedBefore = Math.abs(rideV.current);
+      // Xe nền cần tốc độ có dấu trước va chạm để kích hoạt STR-08 ngay cả khi xe đã dừng.
+      if ("npcContact" in motion && motion.npcContact) {
+        contactSpeed = rideV.current;
+        correctionOffset.set(0, 0, 0);
+      }
       // Lốp nâng cấp chỉ bớt phần tốc mất khi cán vỉa, va vật cản vẫn dừng như cũ.
       rideV.current *= motion.blockedBy === VEHICLE_BLOCK.CURB
         ? 1 - (1 - motion.speedScale) * tune.curbLossMul
@@ -900,7 +906,7 @@ export function PlayerController({
     playerPos.copy(pos);
     playerVehicle.code = mountedCode.current;
     playerVehicle.yaw = yaw.current;
-    playerVehicle.speed = rideV.current;
+    playerVehicle.speed = contactSpeed ?? rideV.current;
     // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");

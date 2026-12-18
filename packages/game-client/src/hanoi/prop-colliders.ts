@@ -129,10 +129,11 @@ export function propOutline(box: PropBox): Point[] {
 }
 
 /** Khung xe (theo HANOI_VEHICLE_FOOTPRINTS) chạm chân món đồ hoặc ghế đá nào không. */
-export function vehicleHitsProp(pose: VehiclePose, code: VehicleCode) {
+export function vehicleHitsProp(pose: VehiclePose, code: VehicleCode, from?: VehiclePose) {
   const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[code]!;
   const rect = vehicleRect(pose, code);
-  return near(pose.x, pose.y, Math.hypot(half, Math.max(rear, front)), false).some((entry) =>
-    overlaps(rect, propRect(entry)),
-  );
+  return near(pose.x, pose.y, Math.hypot(half, Math.max(rear, front)), false).some((entry) => {
+    const box = propRect(entry);
+    return overlaps(rect, box) && (!from || !overlaps(vehicleRect(from, code), box));
+  });
 }

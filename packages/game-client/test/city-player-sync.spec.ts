@@ -1,4 +1,7 @@
 import { Vector3 } from "three/webgpu";
+import { useEffect } from "react";
+import { toHanoiWorld, HANOI_VEHICLE_FOOTPRINTS } from "@avoria/game-config";
+import { setDynamicGroup, vehicleHitsDynamic } from "../src/dynamic-colliders";
 import { expect, it, vi } from "vitest";
 import {
   correctedRideSpeed,
@@ -12,10 +15,31 @@ import { useRideRequest } from "../src/hooks/use-ride-request";
 vi.mock("react", () => ({
   useCallback: <T>(fn: T) => fn,
   useState: <T>(initial: T) => [initial, vi.fn()],
-  useEffect: () => undefined,
+  useEffect: vi.fn(),
   useMemo: <T>(create: () => T) => create(),
   useRef: <T>(current: T) => ({ current }),
 }));
+
+it("tách xe ngay khi cityCorrection đặt xe vào NPC dù chưa có thao tác lái", () => {
+  const bridge = createGameBridge();
+  const { x, y } = toHanoiWorld({ x: 130, y: 420 });
+  const front = HANOI_VEHICLE_FOOTPRINTS.supercar![2];
+  const pos = new Vector3(x, 0, y - front - 0.2);
+  const speed = { current: 12 };
+  const halfD = 2.8;
+  setDynamicGroup("ambient", [{ kind: "box", x, z: y + halfD, halfD, halfL: 1.12, yaw: 0, height: 1.65 }]);
+  try {
+    vi.mocked(useEffect).mockImplementationOnce((effect) => { effect(); });
+    const sync = useCityPlayerSync(bridge, true, pos, { current: 0 }, speed, { current: null }, vi.fn(), false, { current: "supercar" });
+    bridge.send({ type: "cityCorrection", sequence: 1, riding: true, reason: MOVEMENT_CORRECTION_REASON.SPEED, x, y: y - front + 0.4 });
+    expect(pos.z).toBeGreaterThan(y - front - 0.1);
+    expect(vehicleHitsDynamic({ x: pos.x, y: pos.z, yaw: 0 }, "supercar")).toBe(false);
+    expect(sync.correctionOffset.length()).toBe(0);
+    expect(speed.current).toBe(0);
+  } finally {
+    setDynamicGroup("ambient", []);
+  }
+});
 
 it("sends the seat and landing with their new riding state before React rerenders", () => {
   const bridge = createGameBridge();

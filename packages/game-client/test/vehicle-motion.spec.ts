@@ -2,6 +2,54 @@ import { expect, it } from "vitest";
 import { courtPoint, FUEL_STATIONS, HANOI_VEHICLE_FOOTPRINTS, HANOI_MAP, HANOI_SURFACE, hanoiSurfaceAt, hanoiWorldHeight, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH, sweepHanoiVehicle, toHanoiWorld } from "@avoria/game-config";
 import { setPropBoxes, setVehicleBoxes, vehicleHitsProp, type PropBox } from "../src/hanoi/prop-colliders";
 import { moveCityVehicle } from "../src/hanoi/vehicle-motion";
+import { setDynamicGroup, vehicleHitsDynamic } from "../src/dynamic-colliders";
+
+const OPEN = { ...toHanoiWorld({ x: 130, y: 420 }), yaw: 0 };
+const NPC = { kind: "box", x: OPEN.x, z: OPEN.y + 5, halfL: 1.12, halfD: 2.8, yaw: 0, height: 1.65 } as const;
+const SUPER = "supercar";
+
+it("không đẩy xe vào vật phía sau và chỉ cho lùi ra khi đường trống", () => {
+  const rear = HANOI_VEHICLE_FOOTPRINTS[SUPER]![1];
+  const barrier = { kind: "circle", x: OPEN.x, z: OPEN.y - rear - 0.32, r: 0.3, height: 1.6 } as const;
+  try {
+    setDynamicGroup("ambient", [NPC, barrier]);
+    const reverse = { ...OPEN, y: OPEN.y - 0.5 };
+    expect(moveCityVehicle(OPEN, reverse, SUPER, false)).toMatchObject({ pose: OPEN, speedScale: 0 });
+    setDynamicGroup("ambient", [NPC]);
+    const exit = moveCityVehicle(OPEN, reverse, SUPER, false);
+    expect(exit.speedScale).toBe(1);
+    expect(vehicleHitsDynamic(exit.pose, SUPER)).toBe(false);
+  } finally {
+    setDynamicGroup("ambient", []);
+  }
+});
+
+it("đang kẹt ghế vẫn bị xe NPC phía trước chặn", () => {
+  const ahead = { ...NPC, z: NPC.z + 0.5 };
+  setVehicleBoxes([{ x: OPEN.x, z: OPEN.y, halfL: 0.4, halfD: 0.4, yaw: 0 }]);
+  setDynamicGroup("ambient", [ahead]);
+  try {
+    const hit = moveCityVehicle(OPEN, { ...OPEN, y: OPEN.y + 1 }, SUPER, false);
+    expect(hit.speedScale).toBe(0);
+    expect(vehicleHitsDynamic(hit.pose, SUPER)).toBe(false);
+  } finally {
+    setVehicleBoxes([]);
+    setDynamicGroup("ambient", []);
+  }
+});
+
+it("va vào sườn nghiêng 45 độ chỉ giữ phần vận tốc trượt chiếu lên hướng lái", () => {
+  const [half, , front] = HANOI_VEHICLE_FOOTPRINTS[SUPER]!;
+  const offset = (NPC.halfL + (half + front) / Math.SQRT2 + 0.2) / Math.SQRT2;
+  setDynamicGroup("ambient", [{ ...NPC, x: OPEN.x - offset, z: OPEN.y + offset, yaw: Math.PI / 4 }]);
+  try {
+    const hit = moveCityVehicle(OPEN, { ...OPEN, y: OPEN.y + 1 }, SUPER, false);
+    expect(hit.speedScale).toBeCloseTo(0.5);
+    expect(vehicleHitsDynamic(hit.pose, SUPER)).toBe(false);
+  } finally {
+    setDynamicGroup("ambient", []);
+  }
+});
 
 it("stops at a street prop or a bench on the driveway and still lets a vehicle already inside drive out", () => {
   const lot = (HANOI_MAP.lots ?? []).find(({ id }) => id in FUEL_STATIONS)!;

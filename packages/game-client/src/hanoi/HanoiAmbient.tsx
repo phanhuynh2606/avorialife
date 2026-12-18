@@ -226,14 +226,15 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
             (kind === "walker" && pedestrianBlocked(x, z))
           )
             continue;
+          const variant = Math.floor(Math.random() * variants.length);
           const actor = {
-            ...spawnRoadUser(kind, track, t),
+            ...spawnRoadUser(kind, track, t, kind === "walker" ? null : variants[variant]!.geometry.boundingBox),
             ...INITIAL_VISUALS,
             color:
               AMBIENT_COLORS[
                 Math.floor(Math.random() * AMBIENT_COLORS.length)
               ]!,
-            variant: Math.floor(Math.random() * variants.length),
+            variant,
           };
           actors.push(actor);
           traffic.push(actor);

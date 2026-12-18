@@ -57,14 +57,21 @@ function circleTouchesRect(rect: Rect, x: number, z: number, r: number) {
   return a * a + b * b < r * r;
 }
 
-function rectsOverlap(a: Rect, b: Rect) {
+function rectContact(a: Rect, b: Rect) {
+  let depth = Infinity, x = 0, y = 0;
   for (const rect of [a, b])
     for (const [nx, nz] of [[rect.ax, rect.az], [-rect.az, rect.ax]] as const) {
-      const gap = Math.abs((b.x - a.x) * nx + (b.z - a.z) * nz);
+      const gap = (a.x - b.x) * nx + (a.z - b.z) * nz;
       const reach = (q: Rect) => q.ha * Math.abs(q.ax * nx + q.az * nz) + q.hb * Math.abs(-q.az * nx + q.ax * nz);
-      if (gap > reach(a) + reach(b)) return false;
+      const penetration = reach(a) + reach(b) - Math.abs(gap);
+      if (penetration < 0) return null;
+      if (penetration < depth) {
+        depth = penetration;
+        x = gap < 0 ? -nx : nx;
+        y = gap < 0 ? -nz : nz;
+      }
     }
-  return true;
+  return { depth, x, y };
 }
 
 function bodyTouches(c: DynamicCollider, x: number, z: number, r: number) {
@@ -114,12 +121,21 @@ export function dynamicOutline(c: DynamicCollider): Point[] {
 
 /** Khung xe chạm thực thể động nào không (NPC, người chơi khác, xe NPC, tài xế, thú cưng). */
 export function vehicleHitsDynamic(pose: VehiclePose, code: VehicleCode) {
+  return vehicleDynamicHit(pose, code) !== null;
+}
+
+export function vehicleDynamicHit(pose: VehiclePose, code: VehicleCode, ignore?: DynamicCollider) {
   const rect = vehicleRect(pose, code);
-  for (const list of groups.values()) {
+  for (const [name, list] of groups) {
     for (const c of list) {
-      if (c.kind === "circle" ? circleTouchesRect(rect, c.x, c.z, c.r) : rectsOverlap(rect, boxRect(c)))
-        return true;
+      if (c === ignore) continue;
+      if (c.kind === "circle") {
+        if (circleTouchesRect(rect, c.x, c.z, c.r)) return { collider: c, normal: null };
+      } else {
+        const contact = rectContact(rect, boxRect(c));
+        if (contact) return { collider: c, normal: name === "ambient" ? contact : null };
+      }
     }
   }
-  return false;
+  return null;
 }
