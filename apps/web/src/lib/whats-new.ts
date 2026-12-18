@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Trong Ví, chọn xe muốn mua để xem còn thiếu bao nhiêu Xu. Khi đủ tiền, bạn có thể bật chỉ đường đến cửa hàng.",
       "Trong Cài đặt điện thoại, mở Chỉnh trang chủ để ghim ứng dụng lên đầu hoặc đổi thứ tự trên máy này.",
       "Khi lái xe trên điện thoại, chạm đồng hồ tốc độ để mở Chat và các nút xe. Bạn có thể tắt tự thu gọn trong Cài đặt → Điều khiển.",
       "Bấm nút trong game có tiếng nhấn nhẹ. Nhạc nền tự nhỏ đi khi phát giọng nói rồi trở lại mức bạn chọn.",

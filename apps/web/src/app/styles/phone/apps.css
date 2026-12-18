@@ -138,6 +138,21 @@
 }
 
 /* Ví: thẻ ngân hàng + sao kê. */
+.ph-goal {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--phone-paper);
+  font-size: 13px;
+}
+.ph-goal h3 { margin: 0; }
+.ph-goal progress {
+  width: 100%;
+  accent-color: var(--phone-action);
+}
+
 .ph-bankcard {
   position: relative;
   display: grid;

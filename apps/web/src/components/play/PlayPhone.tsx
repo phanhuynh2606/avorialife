@@ -110,7 +110,7 @@ export function PlayPhone({
           <>
             <Segmented label="Ví và Chợ trời" value={walletScreen} options={Object.values(WALLET_SCREEN)} onChange={setWalletScreen} />
             {walletScreen === WALLET_SCREEN.LEDGER
-              ? <PhoneWallet profile={profile} />
+              ? <PhoneWallet profile={profile} onNavigate={navigateToPoi} />
               : <MarketPanel onClose={phone.onClose} onChanged={onChanged} embedded />}
           </>
         ) : (

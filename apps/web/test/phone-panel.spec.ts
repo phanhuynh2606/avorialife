@@ -119,7 +119,9 @@ describe("Điện thoại", () => {
   });
 
   it("Ví có bộ lọc tiếng Việt với Tất cả được chọn ban đầu", () => {
-    const html = renderToStaticMarkup(createElement(PhoneWallet, { profile: { gold: "0", gems: 0, tickets: 0 } }));
+    const html = renderToStaticMarkup(createElement(PhoneWallet, { onNavigate: vi.fn(), profile: { gold: "0", gems: 0, tickets: 0 } }));
+    expect(html).toContain("Mục tiêu tiết kiệm");
+    expect(html).not.toContain("Chỉ đường đến cửa hàng");
     expect(html).toContain('aria-pressed="true">Tất cả</button>');
     expect(html).toContain('aria-pressed="false">Vào</button>');
     expect(html).toContain('aria-pressed="false">Ra</button>');
@@ -137,7 +139,7 @@ describe("Điện thoại", () => {
         ],
         nextCursor: null,
       }, vi.fn()]);
-      const html = renderToStaticMarkup(createElement(PhoneWallet, { profile: { gold: "600", gems: 1, tickets: 0 } }));
+      const html = renderToStaticMarkup(createElement(PhoneWallet, { onNavigate: vi.fn(), profile: { gold: "600", gems: 1, tickets: 0 } }));
       expect(html).toMatch(/Hôm nay.*Đổi tiền.*Hôm qua.*Nhận thưởng.*05\/12.*Mua vé/);
       expect(html).toContain("−300 Xu");
       expect(html).toContain("+1 Ngọc");

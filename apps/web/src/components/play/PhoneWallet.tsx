@@ -7,10 +7,11 @@ import {
   type WalletLedgerPage,
   type WalletLedgerDirection,
 } from "@avoria/contracts";
-import { DAY_MS, getGameDayKey } from "@avoria/game-config";
+import { DAY_MS, getGameDayKey, VEHICLES, CITY_MAP_POIS } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import type { Profile } from "../Hud";
+import { GameSelect } from "../GameSelect";
 import { Segmented } from "../ui";
 
 const CURRENCIES = [
@@ -31,13 +32,66 @@ const DIRECTION_LABELS = {
   [WALLET_LEDGER_DIRECTION.OUT]: "Ra",
 };
 
+const goals = Object.entries(VEHICLES)
+  .filter(([, vehicle]) => vehicle.priceXu > 0 && CITY_MAP_POIS.some((poi) => poi.code === vehicle.soldAt))
+  .sort(([, a], [, b]) => a.priceXu - b.priceXu);
+const goalOptions = [
+  { value: "", label: "Chọn xe muốn mua" },
+  ...goals.map(([value, vehicle]) => ({
+    value, label: `${vehicle.name} · ${NUMBER_FORMAT.format(vehicle.priceXu)} Xu`,
+  })),
+];
+
 interface PhoneWalletProps {
-  profile: Pick<Profile, "gold" | "gems" | "tickets">;
+  onNavigate: (code: string) => void;
+  profile: Pick<Profile, "id" | "gold" | "gems" | "tickets">;
 }
 
 type LedgerItem = WalletLedgerPage["items"][number];
 
-export function PhoneWallet({ profile }: PhoneWalletProps) {
+function SavingsGoal({ profile, onNavigate }: PhoneWalletProps) {
+  const key = profile.id && `avoria.wallet.goal.${profile.id}`;
+  const [choice, setChoice] = useState("");
+  useEffect(() => {
+    try {
+      setChoice(key ? localStorage.getItem(key) ?? "" : "");
+    } catch {
+      setChoice("");
+    }
+  }, [key]);
+  const selected = goals.find(([id]) => id === choice);
+  const vehicle = selected?.[1];
+  const balance = BigInt(profile.gold ?? 0);
+  function choose(id: string) {
+    setChoice(id);
+    if (!key) return;
+    try {
+      localStorage.setItem(key, id);
+    } catch {
+      // Vẫn theo dõi được khi trình duyệt chặn lưu trữ.
+    }
+  }
+  return (
+    <section className="ph-goal">
+      <h3>Mục tiêu tiết kiệm</h3>
+      <GameSelect label="Mục tiêu tiết kiệm" value={selected?.[0] ?? ""}
+        options={goalOptions} onValueChange={choose} />
+      {vehicle && (
+        <>
+          <progress aria-label="Tiến độ tiết kiệm" max={vehicle.priceXu}
+            value={balance >= vehicle.priceXu ? vehicle.priceXu : Number(balance)} />
+          {balance >= vehicle.priceXu ? (
+            <button type="button" className="gpn-btn" onClick={() => onNavigate(vehicle.soldAt)}>
+              Đủ Xu · Chỉ đường đến cửa hàng
+            </button>
+          ) : <span>Còn thiếu {NUMBER_FORMAT.format(BigInt(vehicle.priceXu) - balance)} Xu</span>}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function PhoneWallet({ profile, onNavigate }: PhoneWalletProps) {
   const [page, setPage] = useState<WalletLedgerPage>();
   const [cursor, setCursor] = useState<string | null>(null);
   const [direction, setDirection] = useState<WalletLedgerDirection>(WALLET_LEDGER_DIRECTION.ALL);
@@ -116,6 +170,7 @@ export function PhoneWallet({ profile }: PhoneWalletProps) {
           ))}
         </dl>
       </section>
+      <SavingsGoal profile={profile} onNavigate={onNavigate} />
       <h3>Lịch sử giao dịch</h3>
       <Segmented label="Lọc giao dịch theo chiều" value={direction} options={Object.values(WALLET_LEDGER_DIRECTION)} labels={DIRECTION_LABELS} onChange={changeDirection} />
       {[...groups].map(([day, items]) => (
