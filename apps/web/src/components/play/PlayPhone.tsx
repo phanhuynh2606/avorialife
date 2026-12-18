@@ -12,7 +12,6 @@ import { ShipperPanel } from "../ShipperPanel";
 import { PhoneFarmSummary } from "./PhoneFarmSummary";
 import { PhoneWallet } from "./PhoneWallet";
 import { PhoneToday } from "./PhoneToday";
-import { countDailyClaimable } from "../QuestPanel";
 import { NpcRidePanel } from "./NpcRidePanel";
 import { ShipperParcelPanel } from "./ShipperParcelPanel";
 import { Segmented } from "../ui";
@@ -68,7 +67,7 @@ export function PlayPhone({
       {...phone}
       badges={{
         [PHONE_APP.TODAY]: profile && today
-          ? badges.events + badges.farm + badges.order + countDailyClaimable(phone.daily)
+          ? badges.events + badges.farm + badges.order + (phone.daily?.daily.quests.filter((q) => q.claimable).length ?? 0)
           : 0,
         ...(profile && { [PHONE_APP.EVENTS]: badges.events, [PHONE_APP.FARM]: badges.farm }),
         ...hudBadges,
