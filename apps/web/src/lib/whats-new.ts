@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Bấm chuột xuống mặt đất không còn làm nhân vật đi tới; đi lại bằng W A S D hoặc cần điều khiển trên điện thoại.",
       "Cuối phố Hà Nội lại được sương che kín, không còn lộ vệt trắng và khối nhà nền lệch màu lúc chạng vạng.",
       "Nhà ống ở phố cổ có thêm vân tường và bóng đổ ở khe nhà, dưới ban công.",
       "Sương ở mức Thấp tan dần khi bạn lái xe đến gần. Trên máy tính, bạn nhìn xa hơn ở mức Trung và Cao.",

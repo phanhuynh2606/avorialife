@@ -32,7 +32,6 @@ const KEYBINDS: [string, string][] = [
   ["W A S D / ←↑↓→", "Đi lại theo hướng camera"],
   ["Space", "Nhảy tại chỗ / chống tay vượt vật cản thấp"],
   ["Kéo chuột / chạm kéo", "Xoay camera · lăn chuột để gần/xa"],
-  ["Bấm mặt đất", "Đi tới chỗ bấm"],
   ["E", "Mở ô đất gần nhất trong vườn / nói chuyện"],
   ["B", "Lên xe ngoài phố · đổi phím xuống xe ở mục Lái xe"],
   ["O", "Chuyển kênh radio khi ngồi trên xe (gồm Tắt)"],
