@@ -404,6 +404,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `components/notifications/NotificationFeedPanel.tsx` | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở bảng bằng nút chuông. |
 | Có gì mới | [whats-new.ts](../../apps/web/src/lib/whats-new.ts) cung cấp `WHATS_NEW` cho GameSettings và trang chủ. Hud dùng `LATEST_NEWS`. |
 | `components/play/MobileWalkControls.tsx`, `hooks/use-touch-controls.ts` | Nhận thao tác trên canvas và đổi giữa joystick đi bộ với cụm lái theo trạng thái lên xe. |
+| `components/hud-drag.ts` | Lưu vị trí bản đồ nhỏ, chat và tên đường theo máy khi màn hình rộng hơn 600 px. |
 | `hooks/use-compact-hud.ts`, `app/hud-responsive.css` | Media query chung cho bố cục HUD mobile, minimap và thời lượng thông báo trong `components/play/PlayToast.tsx`. |
 | `components/PhonePanel.tsx`, `components/play/PlayPhone.tsx`, `components/play/HudChat.tsx` | Màn hình Điện thoại dùng lại các panel HUD trên mobile. Chat khu vực dùng chung giữa HUD desktop và app Chat. |
 | `components/play/MobileContextAction.tsx`, `game-client/src/hooks/use-context-interaction.ts` | Hiện hành động trong tầm gần nhất từ bridge và kiểm tra lại mục tiêu lúc chạm. |

@@ -10,6 +10,15 @@
   position: static;
 }
 
+@media (width > 600px) {
+  .street,
+  .dragHandle {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+}
+
 .street {
   display: block;
   min-width: 0;

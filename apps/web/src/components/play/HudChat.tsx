@@ -1,5 +1,6 @@
 "use client";
 
+import { chatHandle } from "../hud-drag";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import type { ChatMessageEvent } from "@avoria/contracts";
@@ -104,7 +105,7 @@ export function HudChat({
         ["--chat-fs" as string]: `${chatSize}px`,
       }}
     >
-      <div className="hd2-chat-head">
+      <div className={`hd2-chat-head ${embedded ? "" : mapHud.dragHandle}`} ref={embedded ? undefined : chatHandle}>
         <span className="line dim">
           <Icon.chat />{" "}
           {showChatDot && (

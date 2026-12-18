@@ -1,5 +1,6 @@
 "use client";
 
+import { minimapHandle } from "./hud-drag";
 import { useEffect, useRef, useState } from "react";
 import { formatDistance, type PoiDef, type Point } from "@avoria/game-config";
 import { useSetting } from "../lib/settings";
@@ -87,7 +88,7 @@ export function CityMinimap({
 
   return (
     <div className="cm-mini-card">
-      <div className="cm-mini-head">
+      <div className={`cm-mini-head ${styles.dragHandle}`} ref={minimapHandle}>
         <span className="cm-mini-dot" aria-hidden />
         <div className="cm-mini-title">
           <b>Bản đồ nhỏ</b>

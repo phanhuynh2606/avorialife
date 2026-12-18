@@ -2,6 +2,7 @@
 
 // HUD trang chơi kiểu web game: trái trên tài nguyên + hồ sơ, phải trên đồng hồ/hộp thư/cài đặt + nhiệm vụ/quà,
 // cột phải giữa các tính năng chính, trên giữa dải mẹo, trái dưới chat. HUD chỉ đọc số từ API và gửi lệnh qua bridge.
+import { streetHandle } from "./hud-drag";
 import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { PhotoMode } from "./play/PhotoMode";
@@ -441,7 +442,7 @@ export function Hud({
             </div>
             {outdoorPosition && !visiting && (
               <div className={mapHud.streetStack}>
-                <span className={mapHud.street} role="status" aria-label="Đường đang đi">
+                <span ref={streetHandle} className={mapHud.street} role="status" aria-label="Đường đang đi">
                   <span className={mapHud.streetLabel} key={streetName}>
                     <Icon.place />
                     <span>{streetName ?? "Hà Nội"}</span>
