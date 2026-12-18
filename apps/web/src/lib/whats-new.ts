@@ -4,6 +4,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Ô tô cùng mẫu trên phố nay có nhiều màu sơn khác nhau.",
+      "Âm thanh bớt chói khi nhiều tiếng phát cùng lúc. Thả thanh âm lượng để nghe thử từng kênh.",
+      "Khi va mạnh với xe trên phố, camera xoay quanh hai xe trong khoảnh khắc quay chậm rồi trở về góc lái. Bật Giảm rung để giữ nguyên góc nhìn.",
       "Xe trên phố chúi đầu khi phanh gấp, có thêm vệt lốp và khói ở mức Trung và Cao. Khi va chạm, hai xe lắc nhẹ, xe kia nháy đèn hậu. Bật Giảm rung để tắt rung camera và tay cầm.",
       "Xe trên phố phanh gấp và bấm còi khi bị tạt đầu sát. Đâm vào xe khác sẽ nghe tiếng va, xe kia khựng lại và nảy lùi một chút.",
       "Ngoài phố, dừng lại rồi bấm máy ảnh để chụp cùng bạn bè, đổi góc nhìn, ẩn tên và tải ảnh PNG về máy.",
