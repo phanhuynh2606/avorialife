@@ -76,6 +76,9 @@
   gap: 8px;
   min-inline-size: 0;
 }
+.form label {
+  grid-template-columns: minmax(0, 1fr);
+}
 .form h2,
 .note h2 {
   margin: 0;
@@ -93,6 +96,15 @@
   padding: 3px 8px;
   font-size: 0.8rem;
   color: #482e18;
+}
+
+.labels .answered {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff4dc;
+  background: #146453;
+  font-weight: 700;
 }
 
 .message {

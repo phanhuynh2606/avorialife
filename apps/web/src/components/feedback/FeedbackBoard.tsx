@@ -276,6 +276,7 @@ function FeedbackList({
     }
   }
 
+  // shortcut: chỉ lọc trang đầu, cần API tìm kiếm khi số góp ý lớn
   const items = query
     ? page?.items.filter((item) => matchesTitle(item.title, query)).slice(0, 3)
     : page?.items;
@@ -315,10 +316,15 @@ function FeedbackList({
               <strong>{item.title}</strong>
             ) : (
               <>
-                {" "}
                 <div className={styles.labels}>
                   <span>{FEEDBACK_CATEGORY_LABELS[item.category]}</span>
                   <span>{FEEDBACK_STATUS_LABELS[item.status]}</span>
+                  {item.adminReply && (
+                    <span className={styles.answered}>
+                      <img src="/icons/dev-reply.webp" width={24} height={24} alt="" />
+                      Đội phát triển đã trả lời
+                    </span>
+                  )}
                 </div>
                 <h2>{item.title}</h2>
                 <small>
