@@ -106,10 +106,10 @@ export const QUALITY: Record<
     cityFog: readonly [number, number];
   }
 > = {
-  Thấp: { mpx: 0.7, dpr: 1, minScale: 0.55, shadow: 0, shadowRefresh: 0, ao: false, grade: false, groundSegs: 96, grassTufts: 800, farmSpotLights: 0, farmPortLights: false, landmarkRange: 120, landmarkShadow: 0, cityFog: [60, 175] },
-  Trung: { mpx: 1.1, dpr: 1.25, minScale: 0.65, shadow: 1024, shadowRefresh: 2, ao: false, grade: true, groundSegs: 120, grassTufts: 2200, farmSpotLights: 2, farmPortLights: true, landmarkRange: 160, landmarkShadow: 55, cityFog: [80, 415] },
+  Thấp: { mpx: 0.7, dpr: 1, minScale: 0.55, shadow: 0, shadowRefresh: 0, ao: false, grade: false, groundSegs: 96, grassTufts: 800, farmSpotLights: 0, farmPortLights: false, landmarkRange: 120, landmarkShadow: 0, cityFog: [110, 175] },
+  Trung: { mpx: 1.1, dpr: 1.25, minScale: 0.65, shadow: 1024, shadowRefresh: 2, ao: false, grade: true, groundSegs: 120, grassTufts: 2200, farmSpotLights: 2, farmPortLights: true, landmarkRange: 160, landmarkShadow: 55, cityFog: [125, 415] },
   // shadow 1024 trên khung ±20 m đạt ~3,9 cm/texel; cùng shadow size với Trung để đổi preset không biên dịch lại toàn bộ shader bóng
-  Cao: { mpx: 1.6, dpr: 1.5, minScale: 0.75, shadow: 1024, shadowRefresh: 1, ao: true, grade: true, groundSegs: 140, grassTufts: 2800, farmSpotLights: 4, farmPortLights: true, landmarkRange: 260, landmarkShadow: 80, cityFog: [110, 470] },
+  Cao: { mpx: 1.6, dpr: 1.5, minScale: 0.75, shadow: 1024, shadowRefresh: 1, ao: true, grade: true, groundSegs: 140, grassTufts: 2800, farmSpotLights: 4, farmPortLights: true, landmarkRange: 260, landmarkShadow: 80, cityFog: [145, 470] },
 };
 
 const MOBILE_CITY_FAR = { Thấp: 175, Trung: 195 } as const;
@@ -120,7 +120,7 @@ const MOBILE_MEDIUM_QUALITY = {
   grade: false,
   landmarkRange: 135,
   landmarkShadow: 35,
-  cityFog: [65, 175],
+  cityFog: [110, MOBILE_CITY_FAR.Trung],
 } satisfies (typeof QUALITY)["Trung"];
 
 export function renderQuality(quality: Quality, mobile: boolean) {

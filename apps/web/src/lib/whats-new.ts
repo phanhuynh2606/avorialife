@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Sương ngoài phố thưa hơn, giúp bạn nhìn rõ nhà và biển hiệu từ xa.",
       "Lán Xe hiển thị riêng quãng đường còn đi được và quãng đường khi đầy bình hoặc đầy pin sau nâng cấp.",
       "Khi lái xe trên màn hình dọc, bản đồ nhỏ không còn che đồng hồ tốc độ.",
       "Khi gửi góp ý, bạn có thể chọn ảnh đính kèm bằng nút Chọn ảnh.",
