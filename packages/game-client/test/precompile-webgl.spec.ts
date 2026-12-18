@@ -284,7 +284,7 @@ it("prepares every selected mesh, including duplicate shader families, in one sc
 
 it.each([
   { backend: { isWebGPUBackend: true }, expected: 8 },
-  { backend: { isWebGLBackend: true, parallel: {} }, expected: 4 },
+  { backend: { isWebGLBackend: true, parallel: {} }, expected: 8 },
   { backend: { isWebGLBackend: true, parallel: null }, expected: 1 },
 ])(
   "warms each city object once across $expected passes and restores materials before yielding",

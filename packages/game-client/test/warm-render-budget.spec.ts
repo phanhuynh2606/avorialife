@@ -2,6 +2,51 @@ import { expect, it, vi } from "vitest";
 import * as THREE from "three/webgpu";
 import { budgetWarmRenders, waitForWarmGpu } from "../src/warm-render-budget";
 
+it.each(["finish", "cancel"])(
+  "restores instance pools and shadow callbacks on %s",
+  (mode) => {
+    const scene = new THREE.Scene();
+    const pool = new THREE.InstancedMesh(undefined, undefined, 1);
+    pool.castShadow = true;
+    pool.visible = false;
+    const hidden = new THREE.InstancedMesh(undefined, undefined, 1);
+    hidden.visible = false;
+    scene.add(pool, hidden);
+    const before = (scene.onBeforeRender = vi.fn());
+    const after = (scene.onAfterRender = vi.fn());
+    const budget = budgetWarmRenders(
+      { renderObject: vi.fn(), getRenderTarget: () => null },
+      8,
+      scene,
+    );
+    budget.begin();
+    Reflect.apply(scene.onBeforeRender, scene, []);
+    expect(pool.visible).toBe(false);
+    const sun = new THREE.DirectionalLight();
+    scene.overrideMaterial = new THREE.ShadowNode(
+      sun,
+      sun.shadow,
+    ).getShadowMaterial();
+    Reflect.apply(scene.onBeforeRender, scene, []);
+    expect([pool.visible, pool.frustumCulled, hidden.visible]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    Reflect.apply(scene.onAfterRender, scene, []);
+    expect([pool.visible, pool.frustumCulled]).toEqual([false, true]);
+    Reflect.apply(scene.onBeforeRender, scene, []);
+    if (mode === "finish") expect(budget.end()).toBe(true);
+    else budget.dispose();
+    expect([pool.visible, pool.frustumCulled]).toEqual([false, true]);
+    expect(scene.onBeforeRender).toBe(before);
+    expect(scene.onAfterRender).toBe(after);
+    expect(before).toHaveBeenCalledTimes(3);
+    expect(after).toHaveBeenCalledOnce();
+    budget.dispose();
+  },
+);
+
 it("waits for submitted WebGPU work before publishing readiness", async () => {
   let complete!: () => void;
   const submitted = new Promise<void>((resolve) => {

@@ -138,8 +138,9 @@ export function SceneWarmup({
     let cancelled = false;
     let warming = false;
     let finished = false;
-    const webGPU = (gl.backend as { isWebGPUBackend?: boolean })
-      .isWebGPUBackend;
+    const backend = gl.backend as { isWebGPUBackend?: boolean; isWebGLBackend?: boolean; parallel?: unknown };
+    const webGPU = backend.isWebGPUBackend;
+    const parallelCity = city && backend.isWebGLBackend && backend.parallel;
     const queue = city ? cityWarmupQueue(gl, scene, camera) : undefined;
     let prepared = false;
     let finishFrame = 0;
@@ -162,7 +163,8 @@ export function SceneWarmup({
     const warmFrames = () => {
       if (cancelled || warming) return;
       if (!prepared) onProgress(warmupKey, 64, "Đang chuẩn bị đồ họa…");
-      if (hasPendingSceneCompiles(gl)) {
+      // Overlap city and model submissions, then join both before the first warm draw.
+      if ((!parallelCity || prepared) && hasPendingSceneCompiles(gl)) {
         beginWarmup.current = warmFrames;
         return;
       }
@@ -193,6 +195,7 @@ export function SceneWarmup({
       budget.current = budgetWarmRenders(
         gl,
         indoor && webGPU && !city ? undefined : WARM_BUDGET_MS,
+        city && !webGPU ? scene : undefined,
       );
       completeFrame.current = false;
       waitFrames.current = 4;

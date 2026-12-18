@@ -18,6 +18,7 @@ export function budgetWarmRenders(
     debug?: Pick<THREE.WebGPURenderer["debug"], "onNodeBuilderCreated">;
   },
   budgetMs = 16,
+  shadowScene?: THREE.Scene,
 ) {
   const original = renderer.renderObject;
   const seen = new Set<string>();
@@ -25,6 +26,50 @@ export function budgetWarmRenders(
   const layouts = new WeakMap<THREE.BufferGeometry, string>();
   let spentMs = 0;
   let active = false;
+  // Three r186 restores the override before async compilation. Warm instance-specific
+  // pipelines with their actual source material in the nested shadow pass.
+  const saved: [THREE.Object3D, boolean, boolean][] = [];
+  function restoreCasters() {
+    for (const [mesh, visible, culled] of saved) {
+      mesh.visible = visible;
+      mesh.frustumCulled = culled;
+    }
+    saved.length = 0;
+  }
+  const before = shadowScene?.onBeforeRender;
+  const after = shadowScene?.onAfterRender;
+  function finishShadows() {
+    if (shadowScene && before && after) {
+      shadowScene.onBeforeRender = before;
+      shadowScene.onAfterRender = after;
+      shadowScene = undefined;
+    }
+  }
+  if (shadowScene && before && after) {
+    shadowScene.onBeforeRender = function (...args) {
+      before.apply(this, args);
+      const material = shadowScene?.overrideMaterial;
+      if (
+        !active ||
+        !shadowScene ||
+        !material ||
+        !("isShadowPassMaterial" in material) ||
+        !material.isShadowPassMaterial
+      )
+        return;
+      shadowScene.traverse((mesh) => {
+        if (!mesh.castShadow || !(mesh as THREE.InstancedMesh).isInstancedMesh)
+          return;
+        saved.push([mesh, mesh.visible, mesh.frustumCulled]);
+        mesh.visible = true;
+        mesh.frustumCulled = false;
+      });
+    };
+    shadowScene.onAfterRender = function (...args) {
+      restoreCasters();
+      after.apply(this, args);
+    };
+  }
   let added = 0;
   let skipped = 0;
   let current: { key: string; known: boolean } | undefined;
@@ -91,13 +136,18 @@ export function budgetWarmRenders(
       spentMs = 0;
     },
     end() {
+      restoreCasters();
       active = false;
+      // Leave the final verification frames with normal culling and a clean shadow map.
+      if (!skipped) finishShadows();
       return skipped === 0;
     },
     progress() {
       return encountered.size ? seen.size / encountered.size : 0;
     },
     dispose() {
+      restoreCasters();
+      finishShadows();
       active = false;
       renderer.renderObject = original;
       if (renderer.debug)
