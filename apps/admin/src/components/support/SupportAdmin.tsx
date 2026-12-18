@@ -296,7 +296,7 @@ function TicketDetail(props: Omit<TicketEditorProps, "ticket">) {
       {...props}
       ticket={ticket}
       onSave={(updated, message) => {
-        setTicket({ ...updated, images: ticket.images });
+        setTicket({ ...ticket, ...updated });
         props.onSave(updated, message);
       }}
     />
@@ -314,6 +314,7 @@ function TicketEditor({
   const [updateError, setUpdateError] = useState("");
   const [savedUpdates, setSavedUpdates] = useState(0);
   const compensation = ticket.compensation;
+  const scene = ticket.diagnostics;
 
   async function submitUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -388,6 +389,29 @@ function TicketEditor({
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
           {ticket.body}
         </p>
+        {scene && (
+          <section className="space-y-1 rounded-md border bg-muted p-3 text-sm [overflow-wrap:anywhere]">
+            <h3 className="font-semibold">
+              Thông tin cảnh từ thiết bị người chơi
+            </h3>
+            <p>
+              {scene.zone} · ({scene.x.toFixed(2)}, {scene.y.toFixed(2)})
+              {scene.poi && ` · Gần ${scene.poi}`}
+              {scene.vehicle && ` · Xe ${scene.vehicle}`}
+            </p>
+            <p>
+              {scene.quality} · {scene.fps} FPS · P95{" "}
+              {scene.frameP95Ms.toFixed(1)} ms · {scene.stutterCount} lần khựng
+            </p>
+            <p>
+              {scene.backend} · {scene.gpu || "Không có tên GPU"}
+            </p>
+            <p className="text-muted-foreground">
+              {scene.width} × {scene.height} px · DPR {scene.dpr} · Bản dựng{" "}
+              {scene.build}
+            </p>
+          </section>
+        )}
         {ticket.images.map((src, index) => (
           <Image
             key={index}
