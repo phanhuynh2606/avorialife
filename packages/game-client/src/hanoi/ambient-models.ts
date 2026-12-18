@@ -181,5 +181,5 @@ export function createAmbientMesh(
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.setColorAt(0, AMBIENT_COLORS[0]!);
   mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
-  return { mesh, motion, geometry, material, capacity: count, textured: false };
+  return { mesh, motion, geometry, material, paint: undefined, capacity: count, textured: false };
 }

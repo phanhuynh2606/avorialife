@@ -322,10 +322,12 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
           clock.elapsedTime,
         );
         pose.updateMatrix();
-        const { mesh, motion, textured } = variants[actor.variant]!;
+        const { mesh, motion, paint, textured } = variants[actor.variant]!;
         const index = mesh.count++;
         mesh.setMatrixAt(index, pose.matrix);
-        mesh.setColorAt(index, textured ? WHITE : actor.color);
+        if (paint)
+          paint.setXYZ(index, actor.color.r, actor.color.g, actor.color.b);
+        else mesh.setColorAt(index, textured ? WHITE : actor.color);
         motion.setXYZ(
           index,
           actor.traveled,
@@ -364,10 +366,10 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
         actors[count++] = actor;
       }
       actors.length = count;
-      for (const { mesh, motion } of variants)
+      for (const { mesh, motion, paint } of variants)
         if (mesh.count > 0) {
           mesh.instanceMatrix.needsUpdate = true;
-          mesh.instanceColor!.needsUpdate = true;
+          (paint ?? mesh.instanceColor!).needsUpdate = true;
           motion.needsUpdate = true;
         }
     }

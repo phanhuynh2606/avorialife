@@ -16,6 +16,18 @@ import {
 import { createAmbientMesh, type AmbientKind } from "./ambient-models";
 
 const BRAKE_BOOST = 3;
+// Ô màu thân xe trong atlas chung, tính từ góc trên trái. Mâm và kính có thể dùng cùng ô.
+const ATLAS_COLUMNS = 25;
+const ATLAS_ROWS = 18;
+const BODY_SWATCH: Record<string, readonly [number, number]> = {
+  "npc_lp2.glb": [0, 9],
+  "npc_lp3.glb": [24, 8],
+  "npc_lp4.glb": [24, 7],
+  "npc_lp7.glb": [16, 11],
+  "npc_lp8.glb": [0, 10],
+  "npc_lp9.glb": [24, 7],
+  "npc_lp10.glb": [24, 17],
+};
 const TAIL_IDLE = 0.15;
 const BRAKE_RED = vec3(BRAKE_BOOST, 0.04, 0.01);
 // Vùng phản quang đo trên các GLB thiếu vật liệu Bright ở đuôi (mét, trục +Z hướng trước).
@@ -56,6 +68,7 @@ export function isAmbientModelMesh(
 export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   scene.updateMatrixWorld(true);
   const bicycle = !!scene.getObjectByName("crank");
+  const swatch = BODY_SWATCH[scene.name];
   const parts: THREE.BufferGeometry[] = [];
   let hasRearLight = false;
   let map: THREE.Texture | null = null;
@@ -107,7 +120,20 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
         i * 3,
       );
     }
-    if (source.name === "Texture") bindCarWheels(geometry, joints);
+    if (source.name === "Texture") {
+      bindCarWheels(geometry, joints);
+      if (swatch) {
+        const uv = geometry.getAttribute("uv");
+        for (let i = 0; i < vertices; i++) {
+          if (
+            !joints[i * 4 + 2] &&
+            Math.floor(uv.getX(i) * ATLAS_COLUMNS) === swatch[0] &&
+            Math.floor(uv.getY(i) * ATLAS_ROWS) === swatch[1]
+          )
+            surface[i * 3] = 1;
+        }
+      }
+    }
     geometry.setAttribute("ambientJoint", new THREE.BufferAttribute(joints, 4));
     geometry.setAttribute(
       "ambientSurface",
@@ -162,7 +188,19 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   });
   const surface = attribute<"vec3">("ambientSurface", "vec3");
   const color = texture(map).rgb;
-  material.colorNode = mix(color, vertexColor().rgb, surface.x);
+  // instanceColor nhân màu cả xe, nên chỉ trộn màu sơn trên phần thân đã đánh dấu.
+  const paint = swatch
+    ? new THREE.InstancedBufferAttribute(
+        new Float32Array(count * 3),
+        3,
+      ).setUsage(THREE.DynamicDrawUsage)
+    : undefined;
+  if (paint) geometry.setAttribute("ambientPaint", paint);
+  material.colorNode = mix(
+    color,
+    paint ? attribute<"vec3">("ambientPaint", "vec3") : vertexColor().rgb,
+    surface.x,
+  );
   material.roughnessNode = surface.z;
   const braking = attribute<"vec3">("ambientMotion", "vec3").z;
   // positionLocal đã qua instanceMatrix nên sẽ nhận nhầm đầu/đuôi khi xe đổi hướng.
@@ -185,10 +223,19 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   mesh.count = 0;
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  // White instance colors preserve the original paint, tires and glass of all seven car variants.
-  mesh.setColorAt(0, new THREE.Color("white"));
-  mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
-  return { mesh, geometry, material, motion, capacity: count, textured: true };
+  if (!paint) {
+    mesh.setColorAt(0, new THREE.Color("white"));
+    mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+  }
+  return {
+    mesh,
+    geometry,
+    material,
+    motion,
+    paint,
+    capacity: count,
+    textured: true,
+  };
 }
 
 export function createAmbientFleet(

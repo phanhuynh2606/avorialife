@@ -134,6 +134,7 @@ it.each(AMBIENT_VEHICLE_MODELS.car)(
       Uint8Array.from(bytes).buffer,
       "",
     );
+    scene.name = url.split("/").at(-1)!;
     const batch = createAmbientVehicleMesh(scene, 2);
     const joints = batch.geometry.getAttribute("ambientJoint");
     const axes = new Map<string, number>();
@@ -146,6 +147,16 @@ it.each(AMBIENT_VEHICLE_MODELS.car)(
     expect(Math.min(...axes.values())).toBeGreaterThan(400);
     expect(batch.motion.itemSize).toBe(3);
     const surface = batch.geometry.getAttribute("ambientSurface");
+    expect(batch.paint?.count).toBe(2);
+    expect(batch.mesh.instanceColor).toBeNull();
+    let painted = 0;
+    for (let i = 0; i < surface.count; i++) {
+      if (!surface.getX(i)) continue;
+      painted++;
+      expect(joints.getZ(i)).toBe(0);
+      expect(surface.getY(i)).toBe(0);
+    }
+    expect(painted).toBeGreaterThan(0);
     const positions = batch.geometry.getAttribute("position");
     let rearLights = 0;
     for (let i = 0; i < surface.count; i++)
