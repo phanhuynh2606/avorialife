@@ -14,7 +14,7 @@ import { approachBench, stepBench, type BenchMove } from "./bench-transition";
 import { GARDEN_BENCH_SEATS } from "./surroundings";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { VaultHand } from "./avatar/VaultHand";
-import { usePlayerPos } from "./hooks/use-player-pos";
+import { usePlayerPos, usePlayerVehicle } from "./hooks/use-player-pos";
 import { bicycleClipShift, useBicycleTransition } from "./hooks/use-bicycle-transition";
 import { useRideRequest } from "./hooks/use-ride-request";
 import { useFootAnimation, VAULT_PLAYBACK_RATE } from "./hooks/use-foot-animation";
@@ -341,6 +341,7 @@ export function PlayerController({
   const shadowGround = useRef(0);
   useContactShadow(body, riding ? activeVehicle : undefined, shadowGround);
   const playerPos = usePlayerPos();
+  const playerVehicle = usePlayerVehicle();
   const pos = useMemo(
     () =>
       spawn
@@ -492,6 +493,7 @@ export function PlayerController({
   usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding);
 
   useFrame(({ camera, scene }, dt) => {
+    playerVehicle.code = null;
     scene.userData.streetCanopyTarget = undefined;
     if (fishingView && !npcRideRef.current) {
       // Flush the last step onto the deck even if the previous movement was throttled.
@@ -874,6 +876,9 @@ export function PlayerController({
     shadowGround.current = body.current?.position.y ?? surfaceHeight;
     if (body.current) body.current.position.y += vaultLift;
     playerPos.copy(pos);
+    playerVehicle.code = mountedCode.current;
+    playerVehicle.yaw = yaw.current;
+    playerVehicle.speed = rideV.current;
     // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");

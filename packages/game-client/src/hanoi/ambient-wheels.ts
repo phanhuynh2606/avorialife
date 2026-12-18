@@ -80,7 +80,7 @@ export class AmbientMaterial extends THREE.MeshStandardNodeMaterial {
 // +Z is forward. Roll in the wheel frame before steering about its own Y axis.
 export function animateWheels(material: AmbientMaterial) {
   const joint = attribute<"vec4">("ambientJoint", "vec4");
-  const motion = attribute<"vec2">("ambientMotion", "vec2");
+  const motion = attribute<"vec3">("ambientMotion", "vec3");
   const roll = motion.x.mul(joint.z);
   const steer = joint.y
     .greaterThan(0)

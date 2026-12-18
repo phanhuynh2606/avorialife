@@ -9,6 +9,12 @@ type Leg = Omit<HanoiAmbientTrack, "links">;
 const SPEED = { car: 9, motorbike: 10, walker: 1.35 };
 const LENGTH = { car: 2.8, motorbike: 1.05, walker: 0.3 };
 const WIDTH = { car: 1.12, motorbike: 0.38, walker: 0.3 };
+const HEADWAY_SECONDS = 0.85;
+const LEAD_SPEED_WEIGHT = 0.3;
+const BRAKE = 6;
+const MAX_YIELD_SECONDS = 3;
+const ARRIVAL_TOLERANCE = 0.45;
+const JUNCTION_BUFFER = 3.2;
 
 /** Cùng lịch mặc định với Crab, chỉ điều chỉnh số instance trong giới hạn đồ họa. */
 export function ambientDensity(hour: number) {
@@ -30,6 +36,7 @@ export function ambientDensity(hour: number) {
 }
 
 interface Body {
+  speed?: number;
   x: number;
   z: number;
   yaw: number;
@@ -46,6 +53,7 @@ export interface RoadUser extends Body {
   speed: number;
   steering: number;
   waiting: number;
+  priorityUntil: number;
 }
 type Obstacle = (x: number, z: number) => boolean;
 const angle = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
@@ -74,6 +82,7 @@ export function spawnRoadUser(
     steering: 0,
     traveled: 0,
     waiting: 0,
+    priorityUntil: 0,
   };
 }
 
@@ -156,6 +165,25 @@ function exitYaw(a: RoadUser, tracks: HanoiAmbientTrack[]) {
   );
 }
 
+function yieldsAtJunction(
+  a: RoadUser,
+  b: RoadUser,
+  traffic: RoadUser[],
+  ta: number,
+  tb: number,
+  det: number,
+) {
+  const first = a.priorityUntil > a.traveled;
+  const second = b.priorityUntil > b.traveled;
+  if (first !== second) return second;
+  if (!first) {
+    if (Math.abs(ta - tb) > ARRIVAL_TOLERANCE) return ta > tb;
+    // With +Z forward, traffic approaching from the right travels along +X.
+    if (Math.abs(det) >= 0.12) return det < 0;
+  }
+  return traffic.indexOf(a) > traffic.indexOf(b);
+}
+
 function desiredSpeed(
   a: RoadUser,
   tracks: HanoiAmbientTrack[],
@@ -192,9 +220,16 @@ function desiredSpeed(
       b.halfLength * c -
       b.halfWidth * s -
       (walking ? 0.15 : 0.65);
-    limit = Math.min(limit, Math.max(0, gap * 1.5 + Math.max(0, speed) * 0.8));
+    const lead = Math.max(0, speed);
+    if (walking) {
+      limit = Math.min(limit, Math.max(0, gap * 1.5 + lead * 0.8));
+      return;
+    }
+    const safe = Math.sqrt(lead * lead + 2 * BRAKE * Math.max(0, gap));
+    const follow = gap / HEADWAY_SECONDS + lead * LEAD_SPEED_WEIGHT;
+    limit = Math.min(limit, safe, Math.max(0, follow));
   }
-  yieldTo(player, 0);
+  yieldTo(player, (player.speed ?? 0) * Math.cos(player.yaw - a.leg.yaw));
   for (const b of traffic) {
     if (a === b) continue;
     const dx = b.x - a.x,
@@ -203,6 +238,7 @@ function desiredSpeed(
     const bx = Math.sin(b.leg.yaw),
       bz = Math.cos(b.leg.yaw);
     const dot = fx * bx + fz * bz;
+    const det = fx * bz - fz * bx;
     if (
       !walking &&
       b.kind !== "walker" &&
@@ -219,13 +255,18 @@ function desiredSpeed(
       if (
         !inside &&
         (otherInside ||
-          otherRemaining < remaining ||
-          (remaining === otherRemaining &&
-            traffic.indexOf(a) > traffic.indexOf(b)))
+          yieldsAtJunction(
+            a,
+            b,
+            traffic,
+            remaining / SPEED[a.kind],
+            otherRemaining / SPEED[b.kind],
+            det,
+          ))
       ) {
         limit = Math.min(
           limit,
-          Math.max(0, (remaining - a.halfLength - 3.2) * 1.5),
+          Math.max(0, remaining - a.halfLength - JUNCTION_BUFFER),
         );
         continue;
       }
@@ -234,8 +275,7 @@ function desiredSpeed(
     if (a.leg.crossing && b.kind !== "walker" && b.speed < 0.1) continue;
     yieldTo(b, b.speed * dot);
     // Compare arrival windows at an upcoming conflict point. A person
-    // already crossing has priority. Equal arrivals use stable fleet order.
-    const det = fx * bz - fz * bx;
+    // already crossing has priority.
     if (Math.abs(det) < 0.12) continue;
     const da = (dx * bz - dz * bx) / det,
       db = (dx * fz - dz * fx) / det;
@@ -258,9 +298,11 @@ function desiredSpeed(
     const yields =
       a.leg.crossing !== b.leg.crossing
         ? b.leg.crossing
-        : Math.abs(ta - tb) < 0.15
-          ? traffic.indexOf(a) > traffic.indexOf(b)
-          : ta > tb;
+        : !walking && b.kind !== "walker"
+          ? yieldsAtJunction(a, b, traffic, ta, tb, det)
+          : Math.abs(ta - tb) < 0.15
+            ? traffic.indexOf(a) > traffic.indexOf(b)
+            : ta > tb;
     if (yields)
       limit = Math.min(
         limit,
@@ -281,7 +323,10 @@ export function stepRoadUser(
   const walking = a.kind === "walker";
   const turn = angle(a.leg.yaw - a.yaw);
   const target = desiredSpeed(a, tracks, traffic, player);
-  const speed = Math.min(target, a.speed + dt * (walking ? 2 : 3.5));
+  const speed = Math.max(
+    walking ? 0 : a.speed - BRAKE * dt,
+    Math.min(target, a.speed + dt * (walking ? 2 : 3.5)),
+  );
   // Reject an obstructed connector before leaving the sidewalk. This
   // includes street furniture registered after the worker planned the path.
   if (
@@ -357,6 +402,9 @@ export function stepRoadUser(
     (Math.max(-0.52, Math.min(0.52, steer)) - a.steering) *
     (1 - Math.exp(-dt * 12));
   a.waiting = a.speed < 0.05 ? a.waiting + dt : 0;
+  // Keep the tie-break through acceleration, without bypassing occupied footprints.
+  if (!walking && a.waiting >= MAX_YIELD_SECONDS)
+    a.priorityUntil = a.traveled + 2 * (a.halfLength + JUNCTION_BUFFER);
   if (walking && (obstacle || a.waiting > 1.5) && Math.abs(turn) < 1) {
     reverse(a, tracks);
     a.waiting = 0;

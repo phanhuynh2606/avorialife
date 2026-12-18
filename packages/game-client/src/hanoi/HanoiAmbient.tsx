@@ -4,6 +4,7 @@ import * as THREE from "three/webgpu";
 import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import {
   HANOI_SURFACE,
+  HANOI_VEHICLE_FOOTPRINTS,
   HANOI_WALK,
   type HanoiAmbientPaths,
   hanoiFootHeight,
@@ -11,7 +12,7 @@ import {
 import { setDynamicGroup, type DynamicCollider } from "../dynamic-colliders";
 import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
-import { usePlayerPos } from "../hooks/use-player-pos";
+import { usePlayerPos, usePlayerVehicle } from "../hooks/use-player-pos";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 import { vnHour } from "../world";
 import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
@@ -74,6 +75,7 @@ interface HanoiAmbientProps {
 
 export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
   const player = usePlayerPos();
+  const vehicle = usePlayerVehicle();
   const models = useAmbientVehicleModels(VEHICLE_URLS);
   // Adding a mesh to a second Group removes it from its original parent.
   // Build both in one memo so StrictMode cannot steal the first group's meshes.
@@ -147,12 +149,18 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
         hitsBench(wx, wz)
       );
     };
+    const footprint = vehicle.code
+      ? HANOI_VEHICLE_FOOTPRINTS[vehicle.code]
+      : undefined;
+    const [halfWidth, rear, front] = footprint ?? [0.36, 0.36, 0.36];
+    const center = (front - rear) / 2;
     const playerBody = {
-      x: player.x - origin.x,
-      z: player.z - origin.z,
-      halfWidth: 0.36,
-      halfLength: 0.36,
-      yaw: 0,
+      x: player.x - origin.x + Math.sin(vehicle.yaw) * center,
+      z: player.z - origin.z + Math.cos(vehicle.yaw) * center,
+      halfWidth,
+      halfLength: (rear + front) / 2,
+      yaw: vehicle.code ? vehicle.yaw : 0,
+      speed: vehicle.code ? vehicle.speed : 0,
     };
     const delta = Math.min(dt, 0.05);
     for (const {
@@ -210,6 +218,7 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
       let count = 0;
       let surplus = actors.length - target;
       for (const actor of actors) {
+        const previousSpeed = actor.speed;
         stepRoadUser(
           actor,
           tracks,
@@ -252,7 +261,12 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
         const index = mesh.count++;
         mesh.setMatrixAt(index, pose.matrix);
         mesh.setColorAt(index, textured ? WHITE : actor.color);
-        motion.setXY(index, actor.traveled, actor.steering);
+        motion.setXYZ(
+          index,
+          actor.traveled,
+          actor.steering,
+          Number(actor.speed < previousSpeed),
+        );
         // Ghi các actor trong bán kính 25 m quanh người chơi vào bảng va chạm động (toạ độ thế giới)
         const wx = x + origin.x,
           wz = z + origin.z;
@@ -265,25 +279,15 @@ export function HanoiAmbient({ paths, tier }: HanoiAmbientProps) {
               r: 0.28,
               height: 1.65,
             });
-          else if (kind === "car")
-            nearby.push({
-              kind: "box",
-              x: wx,
-              z: wz,
-              halfL: 0.9,
-              halfD: 2.1,
-              yaw: actor.yaw,
-              height: 1.65,
-            });
           else
             nearby.push({
               kind: "box",
               x: wx,
               z: wz,
-              halfL: 0.36,
-              halfD: 0.92,
+              halfL: actor.halfWidth,
+              halfD: actor.halfLength,
               yaw: actor.yaw,
-              height: 1.35,
+              height: kind === "car" ? 1.65 : 1.35,
             });
         }
         actors[count++] = actor;

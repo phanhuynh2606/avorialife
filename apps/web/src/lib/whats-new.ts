@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Xe trên phố giữ khoảng cách, giảm tốc khi bạn dừng phía trước và nhường nhau ở giao lộ.",
       "Ở góc ghế lái, bạn có thể nhìn xe phía sau qua gương giữa và hai gương bên khi chọn đồ họa Trung hoặc Cao.",
       "Khi lái ô tô ban đêm, đồng hồ, nút bấm và viền taplô sáng dịu để bạn dễ nhìn hơn.",
       "Trong Cài đặt → Lái xe, bạn có thể giảm rung camera, đổi phím và chỉnh vùng chết cho tay cầm chơi game.",

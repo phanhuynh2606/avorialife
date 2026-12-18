@@ -146,8 +146,8 @@ export function createAmbientMesh(
   const geometry = mergeGeometries(parts)!;
   parts.forEach((piece) => piece.dispose());
   const motion = new THREE.InstancedBufferAttribute(
-    new Float32Array(count * 2),
-    2,
+    new Float32Array(count * 3),
+    3,
   ).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute("ambientMotion", motion);
   const material = new AmbientMaterial({
@@ -156,7 +156,7 @@ export function createAmbientMesh(
   });
   if (kind !== "walker") animateWheels(material);
   else {
-    const traveled = attribute<"vec2">("ambientMotion", "vec2").x;
+    const traveled = attribute<"vec3">("ambientMotion", "vec3").x;
     const joint = attribute<"vec4">("ambientJoint", "vec4");
     const swing = sin(traveled.mul(5.7)).mul(0.54);
     const angle = joint.z.mul(swing);

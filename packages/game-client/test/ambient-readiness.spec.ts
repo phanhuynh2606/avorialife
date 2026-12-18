@@ -34,6 +34,7 @@ vi.mock("../src/hooks/use-precompiled", () => ({
 }));
 vi.mock("../src/hooks/use-player-pos", () => ({
   usePlayerPos: () => new THREE.Vector3(),
+  usePlayerVehicle: () => ({ code: null, yaw: 0, speed: 0 }),
 }));
 vi.mock("../src/hooks/use-ambient-vehicle-models", () => ({
   useAmbientVehicleModels: () => [],

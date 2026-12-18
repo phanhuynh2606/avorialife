@@ -145,3 +145,70 @@ it("takes the sidewalk instead of entering a crossing with a blocked exit", () =
   expect(walker.x).toBe(-4);
   expect(walker.z).toBeGreaterThan(3);
 });
+
+it("brakes progressively behind a stopped car and resumes when it leaves", () => {
+  const road = lane(0, 0, 0, 200);
+  const car = spawnRoadUser("car", road, 0);
+  const player = { ...away, x: 0, z: 24, halfWidth: 1, halfLength: 2.5 };
+  let peak = 0;
+  for (let frame = 0; frame < 180; frame++) {
+    const previous = car.speed;
+    stepRoadUser(car, [road], [car], player, 1 / 30, clear);
+    peak = Math.max(peak, (previous - car.speed) * 30);
+    expect(overlap(car, player)).toBe(false);
+  }
+  expect(peak).toBeLessThanOrEqual(6.01);
+  expect(car.speed).toBeLessThan(0.05);
+  run([car], [road], 4);
+  expect(car.z).toBeGreaterThan(player.z);
+});
+
+it("gives the car on the right priority regardless of fleet order", () => {
+  const roads = [lane(0, -60, 0, 60), lane(-60, 0, 60, 0, 1)];
+  const cars = roads.map((road) => spawnRoadUser("car", road, 0.35));
+  run(cars, roads, 2.3);
+  expect(cars[1]!.x).toBeGreaterThan(0);
+  expect(cars[0]!.z).toBeLessThan(-3);
+});
+
+it("clears four simultaneous approaches without overlap or starvation", () => {
+  const roads = [
+    lane(-2, -40, -2, -3, 4),
+    lane(-40, 2, -3, 2, 5),
+    lane(2, 40, 2, 3, 6),
+    lane(40, -2, 3, -2, 7),
+  ];
+  const exits = [
+    lane(-2, 3, -2, 200, 4),
+    lane(3, 2, 200, 2, 5),
+    lane(2, -3, 2, -200, 6),
+    lane(-3, -2, -200, -2, 7),
+  ];
+  const cars = roads.map((road, i) => {
+    road.end = 1;
+    const exit = exits[i]!;
+    road.links[0]!.turn = lane(road.b.x, road.b.y, exit.a.x, exit.a.y);
+    return spawnRoadUser("car", road, 0.5);
+  });
+  run(cars, [...roads, ...exits], 22);
+  for (const car of cars) {
+    expect(car.traveled).toBeGreaterThan(30);
+    expect(car.speed).toBeGreaterThan(1);
+  }
+});
+
+it("keeps a wider gap at higher speed behind the player's moving car", () => {
+  function gap(speed: number) {
+    const road = lane(0, 0, 0, 200);
+    const car = spawnRoadUser("car", road, 0);
+    const player = { ...away, x: 0, z: 15, halfWidth: 1, halfLength: 2, speed };
+    for (let frame = 0; frame < 360; frame++) {
+      player.z += speed / 30;
+      stepRoadUser(car, [road], [car], player, 1 / 30, clear);
+      expect(overlap(car, player)).toBe(false);
+    }
+    expect(car.speed).toBeCloseTo(speed, 1);
+    return player.z - car.z;
+  }
+  expect(gap(7)).toBeGreaterThan(gap(3));
+});

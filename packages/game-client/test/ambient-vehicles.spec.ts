@@ -144,7 +144,14 @@ it.each(AMBIENT_VEHICLE_MODELS.car)(
     }
     expect(axes.size).toBe(4);
     expect(Math.min(...axes.values())).toBeGreaterThan(400);
-    expect(batch.motion.itemSize).toBe(2);
+    expect(batch.motion.itemSize).toBe(3);
+    const surface = batch.geometry.getAttribute("ambientSurface");
+    const positions = batch.geometry.getAttribute("position");
+    let rearLights = 0;
+    for (let i = 0; i < surface.count; i++)
+      if (surface.getY(i) > 0 && positions.getZ(i) < 0) rearLights++;
+    // lp2 has only front-facing Bright geometry.
+    expect(rearLights > 0).toBe(!url.endsWith("/npc_lp2.glb"));
     expect(batch.geometry.groups).toHaveLength(0);
     disposeAmbientFleet([batch]);
     texture.dispose();

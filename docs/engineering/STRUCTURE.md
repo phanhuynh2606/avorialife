@@ -407,7 +407,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `usePlayProfile` (`hooks/use-play-profile.ts`) | Khôi phục phiên và đồng bộ hồ sơ, ví, xe, nhà và thú cưng cho `/play` |
 | `ItemIcon`, `icons.tsx`, `svgIcons.tsx` | Icon đồ vật/HUD |
 
-**Game client**: `useDispose` (bắt buộc cho geometry/material tự tạo), `usePlayerPos`, `useClipPlayback`, `buildToolGroup` (`tools.tsx`), `createGameBridge`.
+**Game client**: `useDispose` (bắt buộc cho geometry/material tự tạo), `usePlayerPos`, `usePlayerVehicle` (xe đang lái, hướng và vận tốc cho giao thông Hà Nội), `useClipPlayback`, `buildToolGroup` (`tools.tsx`), `createGameBridge`.
 
 - `game-client/src/SceneWarmup.tsx` quản lý biên dịch và khung hình chuẩn bị trước khi tắt màn chờ. `hanoi/geometry-resource.ts` giữ một kết quả worker phố có giới hạn bộ nhớ trong phiên; `hooks/use-city-preload.ts` chuẩn bị dữ liệu khi vườn ổn định và máy không bật tiết kiệm dữ liệu.
 - `hooks/use-city-surface-pixels.ts` chờ worker dựng pixel mặt đường, các kiểu lát nền và phong hóa tường trước khi gắn các lớp dùng chúng. `farm/FarmMount.tsx` chia nhóm nhà, NPC, người chơi qua các khung hình; `warm-render-budget.ts` chia lượt vẽ đầu theo ngân sách và biến thể ánh sáng/pass.

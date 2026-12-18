@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { attribute, mix, texture, vertexColor } from "three/tsl";
+import { attribute, mix, positionLocal, texture, vertexColor } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   AmbientMaterial,
@@ -123,8 +123,8 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
       `NPC vehicle has no textured geometry: ${scene.name}, parts=${parts.length}, map=${!!map}`,
     );
   const motion = new THREE.InstancedBufferAttribute(
-    new Float32Array(count * 2),
-    2,
+    new Float32Array(count * 3),
+    3,
   ).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute("ambientMotion", motion);
   const material = new AmbientMaterial({
@@ -135,7 +135,12 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   const color = texture(map).rgb;
   material.colorNode = mix(color, vertexColor().rgb, surface.x);
   material.roughnessNode = surface.z;
-  material.emissiveNode = color.mul(surface.y);
+  const braking = attribute<"vec3">("ambientMotion", "vec3").z;
+  const brakeBoost = 3;
+  const rear = positionLocal.z.lessThan(0);
+  material.emissiveNode = color
+    .mul(surface.y)
+    .mul(rear.select(braking.mul(brakeBoost).add(1), 1));
   animateWheels(material);
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = `hanoi-ambient-${scene.name}`;

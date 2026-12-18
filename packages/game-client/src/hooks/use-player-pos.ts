@@ -1,6 +1,18 @@
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
+import type { VehicleCode } from "@avoria/game-config";
 import { FARM } from "../farm";
+
+interface PlayerVehicle {
+  code: VehicleCode | null;
+  yaw: number;
+  speed: number;
+}
+
+export function usePlayerVehicle(): PlayerVehicle {
+  const scene = useThree((s) => s.scene);
+  return (scene.userData.playerVehicle ??= { code: null, yaw: 0, speed: 0 });
+}
 
 /**
  * Vị trí người chơi của cảnh đang chạy (gắn vào scene.userData, mỗi Canvas 1 bản riêng) để NPC quay mặt nhìn theo
