@@ -9,7 +9,7 @@ import {
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import { playSfx } from "@avoria/game-client/audio";
-import { formatWalkBikeEta } from "../lib/city-navigation";
+import { formatWalkBikeEta, upcomingTurn } from "../lib/city-navigation";
 import { useSetting } from "../lib/settings";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, matchesMapFilter, matchesMapSearch, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
@@ -258,6 +258,7 @@ export function CityPoiNav({
   }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, setTargetCode, parking, parcelPoi, npcRideRoute]);
 
   const nextSegment = closestRouteSegment(pos, activeRoute).next;
+  const direction = routeTarget && upcomingTurn(pos, activeRoute, nextSegment);
   useEffect(() => {
     if (!inCity || (!target && !shipperTarget)) {
       lastGuidanceCue.current = undefined;
@@ -265,20 +266,16 @@ export function CityPoiNav({
     }
     const delivery = shipperTarget ? CITY_MAP_POIS.find((poi) => poi.code === shipperTarget) : undefined;
     const turn = activeRoute[nextSegment];
-    const before = activeRoute[nextSegment - 1];
-    const after = activeRoute[nextSegment + 1];
     let cue: string | undefined;
     if (delivery && hasReachedCityNavigationTarget(pos, delivery, pos.riding, [])) {
       cue = `delivery:${delivery.code}`;
-    } else if (target && before && turn && after && distance(pos, turn) <= 18) {
-      const a = Math.atan2(turn.y - before.y, turn.x - before.x);
-      const b = Math.atan2(after.y - turn.y, after.x - turn.x);
-      if (Math.cos(b - a) < Math.SQRT1_2) cue = `${target.code}:${turn.x},${turn.y}`;
+    } else if (target && turn && direction) {
+      cue = `${target.code}:${turn.x},${turn.y}`;
     }
     if (!cue || cue === lastGuidanceCue.current) return;
     lastGuidanceCue.current = cue;
     if (gpsSound) playSfx("bell");
-  }, [inCity, target, shipperTarget, pos, activeRoute, nextSegment, gpsSound]);
+  }, [inCity, target, shipperTarget, pos, activeRoute, nextSegment, direction, gpsSound]);
 
   useEffect(() => {
     bridge.send({
@@ -429,21 +426,14 @@ export function CityPoiNav({
           </div>
 
           {routeTarget && (
-            <div className="cm-route-card" role="status">
-              <span
-                aria-hidden
-                className="city-nav-arrow"
-                style={{ transform: `rotate(${arrowDeg}deg)` }}
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                >
-                  <path d="M12 3l7.5 14.5-7.5-3.5-7.5 3.5z" />
-                </svg>
-              </span>
+            <div className={direction ? "cm-route-card turning" : "cm-route-card"} role="status">
+              <img
+                src={`/icons/gps-${direction || "straight"}.webp`}
+                alt={direction === "left" ? "Sắp rẽ trái" : direction === "right" ? "Sắp rẽ phải" : "Hướng đi"}
+                width={30}
+                height={30}
+                style={{ transform: direction ? undefined : `rotate(${arrowDeg}deg)` }}
+              />
               <div className="cm-route-txt">
                 <b>{routeTarget.name}</b>
                 <small className="num">
