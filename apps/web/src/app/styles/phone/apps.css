@@ -383,3 +383,36 @@
   .ph-wallet-amount .in { color: #acffda; }
   .ph-wallet-amount .out { color: #ffcfcb; }
 }
+
+/* Chia đều bốn mục để Vườn không đứng lẻ khi có huy hiệu lời mời. */
+.ph-screen[data-app="friends"] .gpn-tabs:has(> button:nth-child(4):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  button { justify-content: center; }
+}
+
+.ph-screen[data-app="garage"] .vh-card .vh-tier {
+  background: #13263dcc;
+  color: white;
+}
+
+.ph-screen[data-app="kitchen"] {
+  .kc-stoves, .kc-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+  .kc-card, .kc-stove:not(.on) {
+    background: var(--phone-bg);
+    color: var(--phone-ink);
+    border-color: var(--phone-line);
+    box-shadow: var(--phone-glass);
+  }
+  .kc-card.locked, .kc-stove.locked { opacity: 1; }
+  .kc-meta { flex-wrap: wrap; }
+  .kc-head small, .kc-sinfo small { color: var(--phone-muted); }
+  .kc-ings em { color: var(--phone-action); }
+  .kc-ings li.short em { color: #ffcebc; }
+}
+
+/* Khung điện thoại vẫn hẹp khi cửa sổ máy tính đủ rộng cho hai cột. */
+@container (width <= 680px) {
+  .ph-inline-body :is(.gpn-mwrap, .gpn-shop) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
