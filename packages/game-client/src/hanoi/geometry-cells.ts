@@ -12,6 +12,18 @@ export const CHUNK = {
   checkEvery: 0.4,
 } as const;
 
+// Hai lớp cửa sổ dùng cùng tên để kính sáng và tối đổi tầm nhìn cùng lúc.
+const CHECK_ORDER = ["buildings", "windows", "flags", "contact", "frontages", "signs"];
+
+export function chunkCheckPhase(name = "") {
+  return Math.max(0, CHECK_ORDER.indexOf(name)) / CHECK_ORDER.length;
+}
+
+// Dùng đồng hồ chung để các lớp không dồn lịch sau một khung chậm.
+export function chunkCheckCycle(elapsed: number, phase: number) {
+  return Math.floor(elapsed / CHUNK.checkEvery + phase);
+}
+
 export interface Chunk {
   geometry: THREE.BufferGeometry;
   cx: number;

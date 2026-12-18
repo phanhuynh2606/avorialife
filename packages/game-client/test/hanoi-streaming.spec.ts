@@ -4,6 +4,28 @@ import { npcInRange } from "../src/city";
 import { buildHanoiGeometryData } from "../src/hanoi/hanoi-geometry-data";
 import { geometryArrays, restoreGeometry } from "../src/geometry-transfer";
 import { landmarkLookaheadScore } from "../src/hanoi/landmark-lookahead";
+import { CHUNK, chunkCheckCycle, chunkCheckPhase } from "../src/hanoi/geometry-cells";
+
+it("rải kiểm tra các lớp động trong mỗi chu kỳ, giữ hai lớp cửa sổ cùng pha", () => {
+  const layers = ["buildings", "windows", "windows", "flags", "contact", "frontages", "signs"];
+  const phases = layers.map(chunkCheckPhase);
+  const checks = phases.map(() => 0);
+  const last = phases.map(Math.floor);
+  const frames = 12;
+  for (let frame = 1; frame <= frames; frame++) {
+    const elapsed = frame * CHUNK.checkEvery / frames;
+    const changed = phases.map((phase, i) => {
+      const cycle = chunkCheckCycle(elapsed, phase);
+      if (cycle === last[i]) return false;
+      last[i] = cycle;
+      checks[i] = checks[i]! + 1;
+      return true;
+    });
+    expect(changed.filter(Boolean).length).toBeLessThanOrEqual(2);
+    expect(changed[1]).toBe(changed[2]);
+  }
+  expect(checks).toEqual(layers.map(() => 1));
+});
 
 it("transfers typed arrays and restores city cells without copying them or recomputing bounds", () => {
   const mainRoad = HANOI_MAP.roads.find(({ kind }) => kind === "primary")!;

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Khi bạn lái xe, trò chơi cập nhật các lớp cảnh phố vào những thời điểm khác nhau để giảm khựng hình.",
       "Khi ra phố, màn chờ hiện sớm hơn trong lúc trò chơi chuẩn bị bản đồ nhỏ.",
       "Lần nhấp chuột đầu tiên trong cảnh chơi phản hồi nhanh hơn.",
       "Gương chiếu hậu và đồng hồ tốc độ dùng ít tài nguyên đồ họa hơn khi bạn lái ô tô.",
