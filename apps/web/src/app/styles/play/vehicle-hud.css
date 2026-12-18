@@ -182,3 +182,13 @@
 @media (max-height:600px) {
  .vhud-dial {width:min(144px,34vh);height:min(144px,34vh);right:12px;top:27vh;bottom:auto}
 }
+
+@media (orientation: portrait) and (max-width: 700px) {
+  .vhud-dial {
+    width: min(144px, 38vw);
+    height: min(144px, 38vw);
+    top: calc(64px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    right: auto;
+  }
+}
