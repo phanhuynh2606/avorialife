@@ -19,6 +19,7 @@ import { BAMBOO_SPOTS, FARM, HD, HW, PATH, PLOT, courtyard, pondFloor, plotCente
 import { buildYardGeometry } from "./farm/yard-geometry";
 import { restoreGeometry } from "./geometry-transfer";
 import type { FarmGeometryResponse } from "./farm/farm-geometry";
+import { keepYardWorkerForCity } from "./hanoi/geometry-resource";
 
 export { FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, POND_LEVEL, houseFootprint, innerFences, insidePond, pondFloor } from "./farm/layout";
 
@@ -322,7 +323,8 @@ export function Yard({ unlocked = 6, houseLevel = 1, quality = "Trung", onReady 
       worker.onmessage = ({ data }: MessageEvent<FarmGeometryResponse>) => {
         if (data.kind !== "yard") return;
         publish(data.geos.map(([part, geometry]) => [part, restoreGeometry(geometry)] as const));
-        worker?.terminate();
+        if (worker) keepYardWorkerForCity(worker);
+        worker = undefined;
       };
       worker.onerror = fallback;
       worker.onmessageerror = fallback;

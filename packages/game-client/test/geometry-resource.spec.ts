@@ -29,6 +29,26 @@ afterEach(() => {
   FakeWorker.instances = [];
 });
 
+it("expires an unused yard worker and cancels expiry when the city takes ownership", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("Worker", FakeWorker);
+  const { keepYardWorkerForCity, loadHanoiGeometry } = await import("../src/hanoi/geometry-resource");
+  const expired = new Worker("yard");
+  keepYardWorkerForCity(expired);
+  vi.advanceTimersByTime(30_000);
+  expect(expired.terminate).toHaveBeenCalledOnce();
+
+  const yard = new Worker("yard");
+  keepYardWorkerForCity(yard);
+  const city = loadHanoiGeometry({ ...HANOI_MAP }, undefined, false, false);
+  vi.advanceTimersByTime(30_000);
+  expect(yard.terminate).not.toHaveBeenCalled();
+  expect(yard.postMessage).toHaveBeenCalledWith(expect.objectContaining({ kind: "city" }));
+  FakeWorker.instances[1]!.send({ parts: [], cameraFootprints: [], buildMs: 1 });
+  await city.promise;
+  expect(yard.terminate).toHaveBeenCalledOnce();
+});
+
 it("reuses transferred city arrays on a second visit and a demanded preload survives cancellation", async () => {
   vi.stubGlobal("Worker", FakeWorker);
   const { loadHanoiGeometry } = await import("../src/hanoi/geometry-resource");
