@@ -304,9 +304,8 @@ function PropBatch({ batch }: { batch: Batch }) {
   return <Instances parts={parts} poses={batch.poses} maxDistance={batch.distance} />;
 }
 
-export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, benches, onBuilt }: BenchSurroundings & { onBuilt?: () => void }) {
+export const HanoiPropsLayer = memo(function HanoiPropsLayer({ plan, onBuilt }: { plan: ReturnType<typeof planHanoiProps>; onBuilt?: () => void }) {
   const overview = useContext(HanoiFlagMapContext)?.compactOverview ?? false;
-  const plan = useMemo(() => planHanoiProps({ trees, sidewalk, benches }), [trees, sidewalk, benches]);
   const batches = useMemo(() => {
     const result: Batch[] = [];
     const solidMat = createNhaOngMaterial();

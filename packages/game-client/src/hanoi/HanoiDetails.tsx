@@ -19,7 +19,7 @@ import { Children, memo, Suspense, useContext, useEffect, useMemo, useRef, useSt
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HanoiStreetLife } from "./HanoiStreetLife";
 
-import { HanoiPropColliders, HanoiPropsLayer } from "./HanoiPropsLayer";
+import { HanoiPropColliders, HanoiPropsLayer, planHanoiProps } from "./HanoiPropsLayer";
 import {
   HanoiLandmarks,
   LANDMARK_MOUNT_R,
@@ -369,6 +369,12 @@ export const HanoiDetails = memo(function HanoiDetails({
   const map = useContext(HanoiFlagMapContext);
   const [deferred] = useState(deferDetails);
   const details = useCityDetailPlan(map, deferred);
+  // Register bench seats and vehicle collision before the deferred meshes appear.
+  const props = useMemo(() => details && planHanoiProps({
+    trees: details.benchObstacles,
+    sidewalk: details.sidewalk,
+    benches: details.benches,
+  }), [details]);
   useDispose(geometry, (g) => g?.dispose());
   const surfacesReady = useCitySurfacePixels();
   const [mounted, setMounted] = useState(false);
@@ -392,7 +398,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       </DeferredLayer>
     );
   }
-  if (!surfacesReady || !details) return null;
+  if (!surfacesReady || !details || !props) return null;
   return (
     <DetailsMount onReady={onMounted}>
       <ChunkedMesh name="details" geometry={geometry}>
@@ -420,7 +426,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       </group>)}
       <>
         <HanoiPropColliders sidewalk={details.sidewalk} vignettes={lampLights !== 0} />
-        {layer(1, <HanoiPropsLayer benches={details.benches} trees={details.benchObstacles} sidewalk={details.sidewalk} onBuilt={deferred ? onPropsBuilt : undefined} />, propsBuilt)}
+        {layer(1, <HanoiPropsLayer plan={props} onBuilt={deferred ? onPropsBuilt : undefined} />, propsBuilt)}
       </>
       {layer(2, <HanoiLandmarks
         bridge={bridge}
