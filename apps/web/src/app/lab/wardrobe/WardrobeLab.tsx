@@ -41,10 +41,19 @@ function Item({ body, file }: { body: THREE.Object3D; file: string }) {
 }
 
 function Avatar({ items, clip }: { items: string[]; clip: string }) {
-  const { scene } = useGLTF(DIR + "base-male.glb", true);
+  const { scene } = useGLTF(new URLSearchParams(window.location.search).get("base") ?? DIR + "base-male.glb", true);
   const { animations } = useGLTF(ANIMS);
   const model = useMemo(() => clone(scene), [scene]);
-  const { actions } = useAnimations(animations, model);
+  // anims.glb ghi vị trí khớp theo tỉ lệ male_01: giữ riêng Hips.position, xương khác chỉ xoay để không kéo méo thân base mới
+  const clips = useMemo(
+    () => animations.map((a) => {
+      const c = a.clone();
+      c.tracks = c.tracks.filter((t) => !t.name.endsWith(".position") || t.name.endsWith("Hips.position"));
+      return c;
+    }),
+    [animations],
+  );
+  const { actions } = useAnimations(clips, model);
   useEffect(() => {
     const a = actions[clip];
     a?.reset().fadeIn(0.2).play();
@@ -79,7 +88,7 @@ export default function WardrobeLab() {
   return (
     <main style={{ position: "fixed", inset: 0 }}>
       <Canvas
-        camera={{ position: [1.6, 1.4, 2.6], fov: 40 }}
+        camera={{ position: (q.get("cam")?.split(",").map(Number) ?? [1.6, 1.4, 2.6]) as [number, number, number], fov: 40 }}
         gl={async (props) => {
           const r = new THREE.WebGPURenderer({ ...(props as object), antialias: true, forceWebGL: q.has("webgl") });
           await r.init();
