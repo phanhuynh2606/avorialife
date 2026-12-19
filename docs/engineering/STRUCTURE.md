@@ -149,6 +149,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Biểu tượng câu cá nằm ở `apps/web/public/icons/actions/fishing-*.webp`. Cụm lái cảm ứng dùng `apps/web/public/icons/vehicle/drive-*.webp` qua `mobile-drive.module.css`.
 - `hanoi/camera-footprints.ts` lập chỉ mục va chạm cho camera ngoài phố từ footprint và chiều cao do worker dựng phố cung cấp. `hooks/use-camera-colliders.ts` dùng chỉ mục đó, hộp nhà ống instanced và mesh landmark gần camera.
 - `world.tsx` đăng ký render target của scene pass với `hooks/use-precompiled.ts` để cảnh và mô hình tải dọc đường dùng cùng render context khi warm-up và khi vẽ.
+- `scheduleBackgroundCompile` trong `hooks/use-precompiled.ts` hạ ưu tiên biên dịch các lớp chi tiết và công trình Hà Nội tải dọc đường khi trình duyệt hỗ trợ.
 - `hanoi/sidewalk-plan.ts` chừa lối đi giữa sạp và bàn ghế theo kích thước dùng chung với `hanoi/HanoiPropsLayer.tsx`. `bench-transition.ts` xử lý lúc tới ghế, ngồi xuống và đứng dậy.
 - `interior/DrivingGround.tsx` và `player.tsx` lấy vị trí quầy, bàn thi và ghế chờ từ `packages/game-config/src/driving-ground-layout.ts`. `interiors.ts` dùng cùng bố trí để kiểm tra va chạm trên client và realtime.
 - `hanoi/vehicle-motion.ts` xử lý ga, lái, quét đoạn đường xe đi và trượt dọc vật cản. `hooks/use-city-player-sync.ts` gửi vị trí và hướng thân xe qua bridge, `hooks/use-player-movement-keys.ts` quản lý phím di chuyển.

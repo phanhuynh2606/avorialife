@@ -6,6 +6,15 @@ const CITY_WEBGPU_PASSES = 16;
 const CITY_WEBGL_PASSES = 8;
 const CITY_PASSES_PER_TASK = 2;
 
+// Three's scheduler.yield() inherits the priority between shader stages.
+export function scheduleBackgroundCompile(compile: () => Promise<void>) {
+  const { scheduler } = window as Window & {
+    scheduler?: { postTask(task: typeof compile, options: { priority: "background" }): Promise<void> };
+  };
+  if (scheduler?.postTask) void scheduler.postTask(compile, { priority: "background" });
+  else void compile();
+}
+
 type CompileProgress = (event: Pick<ProgressEvent, "loaded" | "total">) => void;
 type Compiler = {
   info?: object;

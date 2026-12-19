@@ -22,6 +22,7 @@ import {
   hasPendingSceneCompiles,
   precompile,
   precompileSceneMeshes,
+  scheduleBackgroundCompile,
   setCellVisible,
   waitForSceneCompiles,
 } from "../src/hooks/use-precompiled";
@@ -30,6 +31,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+it("queues streamed shaders at background priority and falls back without postTask", () => {
+  const compile = vi.fn(async () => {});
+  const postTask = vi.fn();
+  vi.stubGlobal("window", { scheduler: { postTask } });
+  scheduleBackgroundCompile(compile);
+  expect(postTask).toHaveBeenCalledWith(compile, { priority: "background" });
+  expect(compile).not.toHaveBeenCalled();
+  vi.stubGlobal("window", {});
+  scheduleBackgroundCompile(compile);
+  expect(compile).toHaveBeenCalledOnce();
 });
 
 it("keeps a distant duplicate hidden until its idle compile finishes", async () => {

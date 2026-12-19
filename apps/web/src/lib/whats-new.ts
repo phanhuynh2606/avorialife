@@ -4,7 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
-      "Ở mức Thấp trên điện thoại, xe chạy mượt hơn khi nhà cửa và đồ vật ven đường hiện dần ở Hà Nội.",
+      "Giảm khựng khi lái xe qua các công trình ở Hà Nội, nhất là trên điện thoại ở mức Thấp.",
       "Trên điện thoại ở mức Thấp, bạn có thể vào phố Hà Nội sớm hơn. Một số chi tiết đường phố sẽ hiện dần.",
       "Mũi tên ở ghế thi nhỏ và thấp hơn để dễ đọc biển phòng.",
       "Tải lại trang trong cùng tab có thể trở về sân thi khi phiên còn hiệu lực. Xe cá nhân đang sạc vẫn đỗ khi bạn ra phố.",

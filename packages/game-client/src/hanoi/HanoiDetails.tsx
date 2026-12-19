@@ -1,4 +1,4 @@
-import { precompile } from "../hooks/use-precompiled";
+import { precompile, scheduleBackgroundCompile } from "../hooks/use-precompiled";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useDispose } from "../hooks/use-dispose";
 import { useCitySurfacePixels } from "../hooks/use-city-surface-pixels";
@@ -540,12 +540,7 @@ function DeferredLayer({ active, children, onReady, built }: {
       setReady(true);
       onReady();
     };
-    // Three's scheduler.yield() inherits the priority between shader stages.
-    const { scheduler } = window as Window & {
-      scheduler?: { postTask(task: typeof compile, options: { priority: "background" }): Promise<void> };
-    };
-    if (scheduler?.postTask) void scheduler.postTask(compile, { priority: "background" });
-    else void compile();
+    scheduleBackgroundCompile(compile);
     return () => { cancelled = true; };
   }, [get, mounted, built, onReady]);
   return mounted ? <group ref={group} visible={ready}>{children}</group> : null;
