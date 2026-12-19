@@ -16,7 +16,6 @@ import { NHA_TRANG_SAN_THUONG_PARTS } from "./nha-trang-san-thuong.generated";
 import { HanoiFlagMapContext } from "./street-flags";
 import { useDispose } from "../hooks/use-dispose";
 import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
-import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
 import { createInstanceSlots, markInstanceSlot } from "../hooks/use-nearby-instances";
 import {
   CAFE_HALF,
@@ -26,7 +25,7 @@ import {
   type SidewalkPlacement,
 } from "./sidewalk-plan";
 import { CITY_PROP_BOXES } from "./city-prop-placements";
-import { planHanoiBenches, setBenchSeats, type BenchObstacle } from "./hanoi-benches";
+import { planStreetBenches, setBenchSeats, type BenchObstacle } from "./hanoi-benches";
 import { setPropBoxes, type PropBox } from "./prop-colliders";
 
 // bộ nhà ống img2threejs theo docs/references/landmark-houses/08–11 (rộng 4 m, sâu 9 m)
@@ -68,6 +67,7 @@ const pose = (x: number, y: number, z: number, yaw: number, sx = 1, sz = 1) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(sx, 1, sz));
 
 type BenchSurroundings = {
+  benches?: ReturnType<typeof planStreetBenches>;
   trees: readonly BenchObstacle[];
   sidewalk: SidewalkPlacement[];
 };
@@ -147,18 +147,16 @@ const STREET_PROP_KIND = { "ganh-hang": "vendor", "xe-dap-hoa": "bicycle", "xe-b
 let propLots: ReturnType<typeof planPropLots> | undefined;
 const getPropLots = () => (propLots ??= planPropLots());
 
+export function benchCandidates() {
+  const { streetSpots, vendors } = getPropLots();
+  return { streetSpots, vendors };
+}
+
 export function planHanoiProps(surroundings?: BenchSurroundings) {
   const { streetSpots, vendors, ...lots } = getPropLots();
   if (!surroundings) return lots;
   const props = { ...lots.props, [STONE_BENCH]: [] as THREE.Matrix4[] };
-  const benches = planHanoiBenches(streetSpots, [
-    ...surroundings.trees,
-    ...vendors,
-    ...surroundings.sidewalk.map(({ x, z, length, depth }) => ({ x, y: z, radius: Math.hypot(length, depth) / 2 })),
-    ...CITY_PROPS.map(({ position: [x, , y], size }) => ({ x, y, radius: size / Math.SQRT2 })),
-    ...POLYFORK_BINS.map(([x, , y]) => ({ x, y, radius: 0.4 })),
-    ...POLYFORK_MOPEDS.map(([x, , y]) => ({ x, y, radius: 1.1 })),
-  ]);
+  const benches = surroundings.benches ?? planStreetBenches({ streetSpots, vendors }, surroundings);
   for (const { id, position, rotationY } of benches) {
     props[id].push(pose(...position, rotationY));
   }
@@ -306,9 +304,9 @@ function PropBatch({ batch }: { batch: Batch }) {
   return <Instances parts={parts} poses={batch.poses} maxDistance={batch.distance} />;
 }
 
-export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, onBuilt }: BenchSurroundings & { onBuilt?: () => void }) {
+export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, benches, onBuilt }: BenchSurroundings & { onBuilt?: () => void }) {
   const overview = useContext(HanoiFlagMapContext)?.compactOverview ?? false;
-  const plan = useMemo(() => planHanoiProps({ trees, sidewalk }), [trees, sidewalk]);
+  const plan = useMemo(() => planHanoiProps({ trees, sidewalk, benches }), [trees, sidewalk, benches]);
   const batches = useMemo(() => {
     const result: Batch[] = [];
     const solidMat = createNhaOngMaterial();

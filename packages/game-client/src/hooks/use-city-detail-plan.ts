@@ -3,11 +3,13 @@ import { buildNhaOngGeometry, NHA_ONG_SIZE, type NhaOngVariant } from "../hanoi/
 import { HANOI_MAP, type HanoiMap } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { buildCityDetailPlan } from "../hanoi/city-detail-plan";
-type Plan = ReturnType<typeof buildCityDetailPlan> & { skyline?: SkylineData };
+import { benchCandidates } from "../hanoi/HanoiPropsLayer";
+import type { planStreetBenches } from "../hanoi/hanoi-benches";
+type Plan = ReturnType<typeof buildCityDetailPlan> & { skyline?: SkylineData; benches?: ReturnType<typeof planStreetBenches> };
 
 const plans = new WeakMap<HanoiMap, Promise<Plan>>();
 
-function loadPlan(map: HanoiMap) {
+function loadPlan(map: HanoiMap, deferred: boolean) {
   let pending = plans.get(map);
   if (pending) return pending;
   pending = new Promise<Plan>(resolve => {
@@ -33,7 +35,7 @@ function loadPlan(map: HanoiMap) {
         fallback();
       };
       worker.onmessageerror = fallback;
-      worker.postMessage({ kind: "details", map: map === HANOI_MAP ? undefined : map });
+      worker.postMessage({ kind: "details", candidates: deferred ? benchCandidates() : undefined, map: map === HANOI_MAP ? undefined : map });
     } catch {
       fallback();
     }
@@ -42,11 +44,11 @@ function loadPlan(map: HanoiMap) {
   return pending;
 }
 
-export function useCityDetailPlan(map: HanoiMap & { compactOverview?: boolean }) {
+export function useCityDetailPlan(map: HanoiMap & { compactOverview?: boolean }, deferred = false) {
   const [result, setResult] = useState<{ map: HanoiMap; plan: Plan }>();
   useEffect(() => {
     let active = true;
-    void loadPlan(map).then(plan => {
+    void loadPlan(map, deferred).then(plan => {
       if (active) setResult({ map, plan });
     });
     // Populate the existing house cache one variant per turn while the details worker runs.
@@ -59,6 +61,6 @@ export function useCityDetailPlan(map: HanoiMap & { compactOverview?: boolean })
     };
     let timer = setTimeout(warm, 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [map]);
+  }, [map, deferred]);
   return result?.map === map ? result.plan : undefined;
 }

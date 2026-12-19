@@ -367,7 +367,8 @@ export const HanoiDetails = memo(function HanoiDetails({
 }) {
   const geometry = useMemo(buildDetails, []);
   const map = useContext(HanoiFlagMapContext);
-  const details = useCityDetailPlan(map);
+  const [deferred] = useState(deferDetails);
+  const details = useCityDetailPlan(map, deferred);
   useDispose(geometry, (g) => g?.dispose());
   const surfacesReady = useCitySurfacePixels();
   const [mounted, setMounted] = useState(false);
@@ -379,7 +380,6 @@ export const HanoiDetails = memo(function HanoiDetails({
   const onMounted = useMemo(() => () => setMounted(true), []);
   const onTreesReady = useMemo(() => () => setTreesReady(true), []);
   const onSignsReady = useMemo(() => () => setSignsReady(true), []);
-  const [deferred] = useState(deferDetails);
   const [propsBuilt, setPropsBuilt] = useState(false);
   const onPropsBuilt = useMemo(() => () => setPropsBuilt(true), []);
   const [nextLayer, setNextLayer] = useState(0);
@@ -420,7 +420,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       </group>)}
       <>
         <HanoiPropColliders sidewalk={details.sidewalk} vignettes={lampLights !== 0} />
-        {layer(1, <HanoiPropsLayer trees={details.benchObstacles} sidewalk={details.sidewalk} onBuilt={deferred ? onPropsBuilt : undefined} />, propsBuilt)}
+        {layer(1, <HanoiPropsLayer benches={details.benches} trees={details.benchObstacles} sidewalk={details.sidewalk} onBuilt={deferred ? onPropsBuilt : undefined} />, propsBuilt)}
       </>
       {layer(2, <HanoiLandmarks
         bridge={bridge}
