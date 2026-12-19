@@ -11,6 +11,7 @@ extend(THREE as never);
 
 // Thử base nam đồ rời (game-v3): cùng xương male_01 nên chạy thẳng anims.glb, chưa nối vào PresetAvatar.
 const DIR = "/models/characters/wardrobe/";
+const MALE01 = "/models/characters/male_01.glb";
 const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";
 const HAIRS = ["", "hair-original", "hair-fluffy", "hair-wolf", "hair-bun", "hair-curly", "hair-layer", "hair-messy", "hair-sidepart", "hair-twoblock", "hair-undercut"];
 const SHOES = ["", "sandals-slide", "sandals-flipflop"];
@@ -44,20 +45,48 @@ function Item({ body, file }: { body: THREE.Object3D; file: string }) {
 function Avatar({ items, clip }: { items: string[]; clip: string }) {
   const { scene } = useGLTF(new URLSearchParams(window.location.search).get("base") ?? DIR + "base-male.glb", true);
   const { animations } = useGLTF(ANIMS);
+  const ref = useGLTF(MALE01, true).scene;
   const model = useMemo(() => clone(scene), [scene]);
   // anims.glb ghi vị trí khớp theo tỉ lệ male_01: giữ riêng Hips.position, xương khác chỉ xoay để không kéo méo thân base mới
-  const clips = useMemo(
-    () => animations.map((a) => {
+  const clips = useMemo(() => {
+    // Xương bàn chân base giữ phẳng (male_01 nghiêng theo đế giày): bù lệch tư thế nghỉ C = Wm⁻¹·Wo,
+    // local mới = C(cha)⁻¹ · q · C(xương), nếu không cổ chân bị vặn khi đi.
+    const fix = new Map<string, { parent: THREE.Quaternion; self: THREE.Quaternion }>();
+    model.updateMatrixWorld(true);
+    ref.updateMatrixWorld(true);
+    const offset = (name: string) => {
+      const o = model.getObjectByName(name), m = ref.getObjectByName(name);
+      if (!o || !m) return new THREE.Quaternion();
+      return m.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
+    };
+    model.traverse((b) => {
+      if (!(b as THREE.Bone).isBone || !b.parent) return;
+      const self = offset(b.name), parent = offset(b.parent.name);
+      if (self.angleTo(new THREE.Quaternion()) > 0.01 || parent.angleTo(new THREE.Quaternion()) > 0.01) fix.set(b.name, { parent: parent.invert(), self });
+    });
+    const q = new THREE.Quaternion();
+    return animations.map((a) => {
       const c = a.clone();
-      c.tracks = c.tracks.filter((t) => !t.name.endsWith(".position") || t.name.endsWith("Hips.position"));
+      c.tracks = c.tracks.filter((t) =>
+        (!t.name.endsWith(".position") || t.name.endsWith("Hips.position")) && !/Toe(Base|_End)\.quaternion$/.test(t.name),
+      );
+      for (const t of c.tracks) {
+        const f = t.name.endsWith(".quaternion") && fix.get(t.name.slice(0, -".quaternion".length));
+        if (!f) continue;
+        for (let i = 0; i < t.values.length; i += 4) {
+          q.fromArray(t.values, i).premultiply(f.parent).multiply(f.self).toArray(t.values, i);
+        }
+      }
       return c;
-    }),
-    [animations],
-  );
+    });
+  }, [animations, model, ref]);
   const { actions } = useAnimations(clips, model);
   useEffect(() => {
     const a = actions[clip];
     a?.reset().fadeIn(0.2).play();
+    // ?t=0.4 dừng clip ở tỉ lệ thời lượng đó để chụp đối chứng cùng khung
+    const t = new URLSearchParams(window.location.search).get("t");
+    if (a && t) { a.time = a.getClip().duration * Number(t); a.paused = true; a.weight = 1; }
     return () => void a?.fadeOut(0.2);
   }, [actions, clip]);
   useEffect(() => {
