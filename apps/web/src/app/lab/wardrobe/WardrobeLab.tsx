@@ -67,10 +67,13 @@ function Avatar({ items, clip }: { items: string[]; clip: string }) {
       if (self.angleTo(new THREE.Quaternion()) > 0.01 || parent.angleTo(new THREE.Quaternion()) > 0.01) fix.set(b.name, { parent: parent.invert(), self });
     });
     const q = new THREE.Quaternion();
+    const q0 = new URLSearchParams(window.location.search);
     return animations.map((a) => {
       const c = a.clone();
       c.tracks = c.tracks.filter((t) =>
-        (!t.name.endsWith(".position") || t.name.endsWith("Hips.position")) && !/Toe(Base|_End)\.quaternion$/.test(t.name),
+        (!t.name.endsWith(".position") || t.name.endsWith("Hips.position")) && !/Toe(Base|_End)\.quaternion$/.test(t.name)
+        // như PresetAvatar: bỏ kênh ngón tay, ngón giữ tư thế thả lỏng
+        && (q0.has("fingers") || !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name)),
       );
       for (const t of c.tracks) {
         const f = t.name.endsWith(".quaternion") && fix.get(t.name.slice(0, -".quaternion".length));
