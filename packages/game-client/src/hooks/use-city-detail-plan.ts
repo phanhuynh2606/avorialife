@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { buildCityDetailPlan } from "../hanoi/city-detail-plan";
 import { benchCandidates } from "../hanoi/HanoiPropsLayer";
 import type { planStreetBenches } from "../hanoi/hanoi-benches";
-type Plan = ReturnType<typeof buildCityDetailPlan> & { skyline?: SkylineData; benches?: ReturnType<typeof planStreetBenches> };
+import type { GeometryData } from "../geometry-transfer";
+type Plan = ReturnType<typeof buildCityDetailPlan> & { flags?: GeometryData; skyline?: SkylineData; benches?: ReturnType<typeof planStreetBenches> };
 
 const plans = new WeakMap<HanoiMap, Promise<Plan>>();
 

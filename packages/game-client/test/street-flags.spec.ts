@@ -10,7 +10,17 @@ import {
 } from "@avoria/game-config";
 import { expect, it } from "vitest";
 import { HANOI_DISTRICT, hanoiDistrict } from "../src/hanoi/hanoi-houses";
-import { planFlags } from "../src/hanoi/street-flags";
+import { buildFlagGeometry, planFlags } from "../src/hanoi/street-flag-geometry";
+import { packGeometry, restoreGeometry } from "../src/geometry-transfer";
+
+it("keeps low-detail flag geometry intact across worker transfer", () => {
+  const geometry = buildFlagGeometry(planFlags(), true)!;
+  const restored = restoreGeometry(structuredClone(packGeometry(geometry)));
+  expect(restored.getAttribute("position").count).toBe(geometry.getAttribute("position").count);
+  expect(restored.boundingSphere).toEqual(geometry.boundingSphere);
+  restored.dispose();
+  geometry.dispose();
+});
 
 it("hangs one national + party pair on every third eligible boulevard lamp", () => {
   const { lamps, festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk);

@@ -432,7 +432,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       <ServiceBuildings />
       <GameHall />
       <HanoiSigns districtSigns={details.districtSigns} night={night} hideNamHuongPlaque onReady={onSignsReady} />
-      {layer(3, <HanoiFlags night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />)}
+      {layer(3, <HanoiFlags prepared={details.flags} night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />)}
       {layer(4, <SidewalkLife placements={details.sidewalk} showVignettes={lampLights !== 0} />)}
       <Suspense fallback={null}>
         {fallingLeaves && <FallingLeaves groups={details.treeGroups} />}

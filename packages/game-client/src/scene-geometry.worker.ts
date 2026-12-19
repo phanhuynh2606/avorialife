@@ -1,7 +1,8 @@
 import { packSkyline, type SkylineData } from "./hanoi/skyline";
 import { HANOI_MAP, planHanoiAmbientPaths } from "@avoria/game-config";
 import { buildFarmGeometry, type FarmGeometryRequest, type FarmGeometryResponse } from "./farm/farm-geometry";
-import { geometryArrays } from "./geometry-transfer";
+import { buildFlagGeometry, planFlags } from "./hanoi/street-flag-geometry";
+import { geometryArrays, packGeometry, type GeometryData } from "./geometry-transfer";
 import type { CameraFootprint } from "./hanoi/camera-footprints";
 import {
   buildHanoiGeometryData,
@@ -18,7 +19,7 @@ import { buildHangHanhData, hangHanhBuffers, type HangHanhData } from "./hanoi/h
 
 type SurfaceRequest = { kind: "surfaces"; textures: HanoiSurfaceKind[] };
 type SidewalkRequest = { kind: "details"; candidates?: Parameters<typeof planStreetBenches>[0]; map?: HanoiMap };
-type SidewalkResponse = { details: ReturnType<typeof buildCityDetailPlan> & { skyline: SkylineData; benches?: ReturnType<typeof planStreetBenches> } };
+type SidewalkResponse = { details: ReturnType<typeof buildCityDetailPlan> & { flags?: GeometryData; skyline: SkylineData; benches?: ReturnType<typeof planStreetBenches> } };
 export type HanoiSurfaceResponse = { texture: HanoiSurfaceKind; pixels: ReturnType<typeof buildSurfacePixels> };
 export type CityExtraSurfaceResponse = { district: ReturnType<typeof buildDistrictSurfacePixels>; weather: Uint8Array };
 
@@ -36,9 +37,12 @@ worker.onmessage = ({ data }) => {
   if (data.kind === "details") {
     const details = buildCityDetailPlan(data.map);
     const benches = data.candidates && planStreetBenches(data.candidates, { trees: details.benchObstacles, sidewalk: details.sidewalk });
+    const geometry = data.candidates && buildFlagGeometry(planFlags(data.map), true);
+    const flags = geometry ? packGeometry(geometry) : undefined;
     const skyline = packSkyline(details.treeGroups);
     const buffers = Object.values(skyline).flatMap(geometryArrays).map(({ array }) => array.buffer as ArrayBuffer);
-    worker.postMessage({ details: { ...details, benches, skyline } }, buffers);
+    if (flags) buffers.push(...geometryArrays(flags).map(({ array }) => array.buffer as ArrayBuffer));
+    worker.postMessage({ details: { ...details, benches, flags, skyline } }, buffers);
     return;
   }
   if (data.kind === "surfaces") {
