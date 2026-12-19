@@ -11,7 +11,7 @@ extend(THREE as never);
 // Thử base nam đồ rời (game-v3): cùng xương male_01 nên chạy thẳng anims.glb, chưa nối vào PresetAvatar.
 const DIR = "/models/characters/wardrobe/";
 const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";
-const HAIRS = ["", "hair-fluffy", "hair-wolf", "hair-bun", "hair-curly"];
+const HAIRS = ["", "hair-fluffy", "hair-wolf", "hair-bun", "hair-curly", "hair-layer", "hair-messy", "hair-sidepart", "hair-twoblock", "hair-undercut"];
 const CLIPS = ["idle", "walk", "run", "waving", "digging", "planting", "watering", "pick_fruit", "jumping"];
 // vùng da bị đồ che kín -> ẩn để da không xuyên qua vải khi cử động
 const HIDES: Record<string, string[]> = { tee: ["Body_Torso"], shorts: ["Body_Hips"] };
