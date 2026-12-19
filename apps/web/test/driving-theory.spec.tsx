@@ -253,6 +253,7 @@ it.each(Object.values(DRIVING_LICENSE))(
         window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE" }));
       });
       expect(seat).toHaveBeenLastCalledWith({ x, z: y, yaw: Math.PI });
+      expect(document.querySelector("dialog[open] time")?.textContent).toMatch(/\d+:\d+/);
       const submit = document.querySelector<HTMLButtonElement>(
         'button[type="submit"]',
       )!;

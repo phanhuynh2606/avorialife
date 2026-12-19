@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   DRIVING_EXAM_ACTION,
@@ -62,6 +62,29 @@ export function DrivingExamPanel({
   const activeVehicleReason =
     active && board?.missingVehicleReasons?.[active.license];
 
+  if (
+    active?.phase === THEORY &&
+    !activeVehicleReason &&
+    ((!exam.precinct && !exam.lobby) || (inGround && exam.stations.theory))
+  ) {
+    return (
+      <TheoryPaper
+        key={active.id}
+        attempt={active}
+        busy={busy}
+        error={error}
+        onClose={onClose}
+        onSubmit={(answers) => {
+          void run({ action: SUBMIT, attemptId: active.id, answers }).then(
+            (result) => {
+              if (result?.phase === SAFETY) onClose();
+            },
+          );
+        }}
+      />
+    );
+  }
+
   return (
     <Sheet title="Trung tâm sát hạch" icon={<Icon.orders />} onClose={onClose}>
       <div className="gpn-qlist">
@@ -101,25 +124,6 @@ export function DrivingExamPanel({
                 ? `Đóng bảng để tới bàn giữa phòng ${active.license}`
                 : "Vào sảnh check-in"}
             </button>
-          )}
-        {active?.phase === THEORY &&
-          !activeVehicleReason &&
-          ((!exam.precinct && !exam.lobby) ||
-            (inGround && exam.stations.theory)) && (
-            <TheoryPaper
-              key={active.id}
-              attempt={active}
-              busy={busy}
-              onSubmit={(answers) => {
-                void run({
-                  action: SUBMIT,
-                  attemptId: active.id,
-                  answers,
-                }).then((result) => {
-                  if (result?.phase === SAFETY) onClose();
-                });
-              }}
-            />
           )}
         {(active?.phase === SAFETY || active?.phase === PRACTICE) &&
           !activeVehicleReason && (
@@ -381,11 +385,22 @@ export function DrivingExamHud({
           </small>
         </span>
         {position && exam.target && (
-          <svg width="64" height="64" viewBox="-32 -32 64 64" role="img" aria-label={`Mục tiêu cách ${Math.round(distance)} m`}>
+          <svg
+            width="64"
+            height="64"
+            viewBox="-32 -32 64 64"
+            role="img"
+            aria-label={`Mục tiêu cách ${Math.round(distance)} m`}
+          >
             <circle r="30" fill="#102637" stroke="#80caba" />
-            <g transform={`rotate(${position.heading * 180 / Math.PI})`}>
+            <g transform={`rotate(${(position.heading * 180) / Math.PI})`}>
               <path d="M-28 0H28 M0 -28V28" stroke="#406269" />
-              <line x2={dx * scale} y2={dy * scale} stroke="#ffca36" strokeDasharray="3 2" />
+              <line
+                x2={dx * scale}
+                y2={dy * scale}
+                stroke="#ffca36"
+                strokeDasharray="3 2"
+              />
               <circle cx={dx * scale} cy={dy * scale} r="5" fill="#ffca36" />
             </g>
             <path d="M0 -7L5 5L0 3L-5 5Z" fill="white" />
@@ -435,14 +450,24 @@ export function DrivingExamHud({
       inGround ||
       vehicleReason ? (
         <div className={styles.actions}>
-          {exam.busy ? <small>Đang xử lý…</small> :
-            theory && inGround && !canSit ? <small>Chưa ở bàn {attempt.license}.</small> :
-            returning && exam.stations.riding && !exam.stations.return ? <small>Chưa tới ô trả xe.</small> :
-            attempt.phase === SAFETY && modern && inGround && (
-              exam.lobby ? !exam.stations.yardDoor && <small>Chưa tới lối ra sân.</small>
-              : exam.stations.riding ? !exam.stations.start && <small>Chưa tới vạch xuất phát.</small>
-              : !exam.stations.pickup && <small>Chưa tới ô nhận xe.</small>
-            )}
+          {exam.busy ? (
+            <small>Đang xử lý…</small>
+          ) : theory && inGround && !canSit ? (
+            <small>Chưa ở bàn {attempt.license}.</small>
+          ) : returning && exam.stations.riding && !exam.stations.return ? (
+            <small>Chưa tới ô trả xe.</small>
+          ) : (
+            attempt.phase === SAFETY &&
+            modern &&
+            inGround &&
+            (exam.lobby
+              ? !exam.stations.yardDoor && <small>Chưa tới lối ra sân.</small>
+              : exam.stations.riding
+                ? !exam.stations.start && (
+                    <small>Chưa tới vạch xuất phát.</small>
+                  )
+                : !exam.stations.pickup && <small>Chưa tới ô nhận xe.</small>)
+          )}
           {theory && !vehicleReason && (modern || exam.lobby) && (
             <button
               type="button"
@@ -567,10 +592,26 @@ export function drivingExamOutcome(attempt: DrivingExamView) {
 interface TheoryPaperProps {
   attempt: DrivingExamView;
   busy: boolean;
+  onClose(): void;
+  error: string | null;
   onSubmit(answers: number[]): void;
 }
 
-function TheoryPaper({ attempt, busy, onSubmit }: TheoryPaperProps) {
+function TheoryPaper({
+  attempt,
+  busy,
+  error,
+  onClose,
+  onSubmit,
+}: TheoryPaperProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [opened] = useState(Date.now);
+  const elapsed = Math.max(0, Math.floor((useClock(0) - opened) / 1000));
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(false);
@@ -582,105 +623,145 @@ function TheoryPaper({ attempt, busy, onSubmit }: TheoryPaperProps) {
     setIndex(next);
   }
   return (
-    <form
-      className="gpn-qlist"
-      onSubmit={(event) => {
+    <dialog
+      ref={dialog}
+      className={styles.terminal}
+      aria-label="Thi lý thuyết lái xe"
+      onCancel={(event) => {
         event.preventDefault();
-        if (!busy && done === questions.length)
-          onSubmit(questions.map((_, i) => answers[i]!));
+        if (!busy) onClose();
       }}
     >
-      <strong>
-        Hạng {attempt.license} · Đã chọn {done}/{questions.length} câu
-      </strong>
-      <div className="gpn-row-wrap" role="group" aria-label="Chọn câu hỏi">
-        {questions.map((_, i) => (
-          <button
-            key={i}
-            type="button"
-            className={i === index ? "gpn-btn sm" : "gpn-btn sm alt"}
-            aria-current={i === index ? "step" : undefined}
-            aria-label={`Câu ${i + 1}, ${answers[i] === undefined ? "chưa trả lời" : "đã trả lời"}`}
-            onClick={() => go(i)}
-          >
-            {i + 1}
-            {answers[i] !== undefined && " ✓"}
-          </button>
-        ))}
-      </div>
-      <fieldset key={index} className={`gpn-section ${styles.question}`}>
-        <legend aria-live="polite">
-          Câu {index + 1}
-          {question.critical && " (điểm liệt)"} · {question.text}
-        </legend>
-        {question.image && (
-          <div className={styles.figure}>
-            <button
-              type="button"
-              aria-pressed={zoom}
-              onClick={() => setZoom(!zoom)}
-            >
-              <img
-                src={question.image}
-                alt={`Hình minh họa câu ${index + 1}`}
-              />
-              {zoom ? "Thu nhỏ" : "Phóng to hình"}
-            </button>
-          </div>
-        )}
-        <div className="gpn-qlist">
-          {question.options.map((option, j) => (
-            <label key={j} className="gpn-check-row">
-              <input
-                type="radio"
-                name={`exam-${index}`}
-                checked={answers[index] === j}
-                disabled={busy}
-                onChange={() => setAnswers((prev) => ({ ...prev, [index]: j }))}
-              />
-              {option}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="gpn-row-wrap">
-        <button
-          type="button"
-          className="gpn-btn sm alt"
-          disabled={index === 0}
-          onClick={() => go(index - 1)}
-        >
-          Câu trước
-        </button>
-        {index + 1 < questions.length ? (
-          <button
-            type="button"
-            className="gpn-btn sm"
-            onClick={() => go(index + 1)}
-          >
-            Câu tiếp
-          </button>
-        ) : (
-          done < questions.length && (
-            <button
-              type="button"
-              className="gpn-btn sm"
-              onClick={() =>
-                go(questions.findIndex((_, i) => answers[i] === undefined))
-              }
-            >
-              Tới câu chưa làm
-            </button>
-          )
-        )}
-      </div>
-      <button
-        type="submit"
-        className="gpn-btn"
-        disabled={busy || done !== questions.length}
+      <form
+        className={styles.paper}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy && done === questions.length)
+            onSubmit(questions.map((_, i) => answers[i]!));
+        }}
       >
-        Nộp bài lý thuyết
-      </button>
-    </form>
+        <header>
+          <b>{attempt.license}</b>
+          <strong>Thi lý thuyết lái xe</strong>
+          <time aria-label="Thời gian đã làm">
+            <span>Thời gian đã làm </span>
+            {String(Math.floor(elapsed / 60)).padStart(2, "0")}:
+            {String(elapsed % 60).padStart(2, "0")}
+          </time>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
+        </header>
+        <main>
+          <aside>
+            <strong>Danh sách câu hỏi</strong>
+            <span>
+              Đã trả lời {done}/{questions.length} câu
+            </span>
+            <progress
+              aria-label="Số câu đã trả lời"
+              value={done}
+              max={questions.length}
+            />
+            <div role="group" aria-label="Chọn câu hỏi">
+              {questions.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  data-answered={answers[i] !== undefined}
+                  aria-current={i === index ? "step" : undefined}
+                  aria-label={`Câu ${i + 1}, ${answers[i] === undefined ? "chưa trả lời" : "đã trả lời"}`}
+                  onClick={() => go(i)}
+                >
+                  {i + 1}
+                  {answers[i] !== undefined && " ✓"}
+                </button>
+              ))}
+            </div>
+          </aside>
+          <fieldset key={index} className={styles.question}>
+            <legend aria-live="polite">
+              Câu {index + 1}
+              {question.critical && " (điểm liệt)"} · {question.text}
+            </legend>
+            {question.image && (
+              <div className={styles.figure}>
+                <button
+                  type="button"
+                  aria-pressed={zoom}
+                  onClick={() => setZoom(!zoom)}
+                >
+                  <img
+                    src={question.image}
+                    alt={`Hình minh họa câu ${index + 1}`}
+                  />
+                  {zoom ? "Thu nhỏ" : "Phóng to hình"}
+                </button>
+              </div>
+            )}
+            <div className={styles.options}>
+              {question.options.map((option, j) => (
+                <label key={j}>
+                  <input
+                    type="radio"
+                    name={`exam-${index}`}
+                    checked={answers[index] === j}
+                    disabled={busy}
+                    onChange={() =>
+                      setAnswers((prev) => ({ ...prev, [index]: j }))
+                    }
+                  />
+                  {option}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </main>
+        <footer>
+          {index > 0 && (
+            <button type="button" onClick={() => go(index - 1)}>
+              Câu trước
+            </button>
+          )}
+          {index + 1 < questions.length ? (
+            <button
+              type="button"
+              className={styles.next}
+              onClick={() => go(index + 1)}
+            >
+              Câu tiếp
+            </button>
+          ) : (
+            done < questions.length && (
+              <button
+                type="button"
+                className={styles.next}
+                onClick={() =>
+                  go(questions.findIndex((_, i) => answers[i] === undefined))
+                }
+              >
+                Tới câu chưa làm
+              </button>
+            )
+          )}
+          <span aria-live="polite">
+            {busy
+              ? "Đang nộp bài…"
+              : done < questions.length
+                ? `Còn ${questions.length - done} câu chưa trả lời`
+                : "Đã trả lời đủ"}
+          </span>
+          {error && <strong role="alert">{error}</strong>}
+          <button type="submit" disabled={busy || done !== questions.length}>
+            Nộp bài
+          </button>
+        </footer>
+      </form>
+    </dialog>
   );
 }

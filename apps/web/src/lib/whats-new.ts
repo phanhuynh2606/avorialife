@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Đề thi lý thuyết mở toàn màn hình, giúp bạn phóng to hình và xem lại các câu chưa trả lời.",
       "Giảm khựng khi lái xe qua các công trình ở Hà Nội, nhất là trên điện thoại ở mức Thấp.",
       "Trên điện thoại ở mức Thấp, bạn có thể vào phố Hà Nội sớm hơn. Một số chi tiết đường phố sẽ hiện dần.",
       "Mũi tên ở ghế thi nhỏ và thấp hơn để dễ đọc biển phòng.",
