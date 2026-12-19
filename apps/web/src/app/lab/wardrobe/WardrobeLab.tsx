@@ -12,6 +12,8 @@ extend(THREE as never);
 // Thử base nam đồ rời (game-v3): cùng xương male_01 nên chạy thẳng anims.glb, chưa nối vào PresetAvatar.
 const DIR = "/models/characters/wardrobe/";
 const MALE01 = "/models/characters/male_01.glb";
+// tỉ lệ giữ lại góc xoay cổ chân khi đi/chạy (thử trong lab, chưa chốt)
+const FOOT_SWING = Number(new URLSearchParams(globalThis.location?.search).get("foot") ?? 0.5);
 const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";
 const HAIRS = ["", "hair-original", "hair-fluffy", "hair-wolf", "hair-bun", "hair-curly", "hair-layer", "hair-messy", "hair-sidepart", "hair-twoblock", "hair-undercut"];
 const SHOES = ["", "sandals-slide", "sandals-flipflop"];
@@ -75,6 +77,17 @@ function Avatar({ items, clip }: { items: string[]; clip: string }) {
         if (!f) continue;
         for (let i = 0; i < t.values.length; i += 4) {
           q.fromArray(t.values, i).premultiply(f.parent).multiply(f.self).toArray(t.values, i);
+        }
+      }
+      // Clip làm cho giày đế dày: chân nhấc lên chúc mũi rất sâu, chân trần/dép lộ cổ chân gập -> giảm còn FOOT_SWING biên độ quanh tư thế nghỉ
+      if (a.name === "walk" || a.name === "run") {
+        for (const t of c.tracks) {
+          const bone = /(Left|Right)Foot\.quaternion$/.test(t.name) && model.getObjectByName(t.name.slice(0, -".quaternion".length));
+          if (!bone) continue;
+          for (let i = 0; i < t.values.length; i += 4) {
+            q.fromArray(t.values, i);
+            q.copy(bone.quaternion).slerp(q, FOOT_SWING).toArray(t.values, i);
+          }
         }
       }
       return c;
