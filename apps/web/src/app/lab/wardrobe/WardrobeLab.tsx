@@ -1,10 +1,11 @@
 "use client";
 
-import { Canvas, extend } from "@react-three/fiber";
+import { Canvas, extend, useThree } from "@react-three/fiber";
 import { OrbitControls, useAnimations, useGLTF } from "@react-three/drei";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import * as THREE from "three/webgpu";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 extend(THREE as never);
 
@@ -76,6 +77,19 @@ function Avatar({ items, clip }: { items: string[]; clip: string }) {
   );
 }
 
+// ánh sáng môi trường dịu như viewport Blender; thiếu nó da lộ rõ nếp normal map và cạnh lưới
+function SoftEnv() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl as unknown as THREE.WebGPURenderer);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    scene.environmentIntensity = 0.55;
+    return () => { scene.environment = null; env.dispose(); pmrem.dispose(); };
+  }, [gl, scene]);
+  return null;
+}
+
 export default function WardrobeLab() {
   const q = new URLSearchParams(window.location.search);
   const [clip, setClip] = useState(q.get("clip") ?? "idle");
@@ -97,12 +111,12 @@ export default function WardrobeLab() {
       >
         <color attach="background" args={["#e3efda"]} />
         {/* đèn dịu: hemi 2 + nắng 2 làm áo cam/quần navy bạc màu so với render Codex */}
-        <hemisphereLight args={["#ffffff", "#b6c8a8", 0.9]} />
-        <directionalLight position={[3, 5, 4]} intensity={1.8} />
+        <SoftEnv />
+        <directionalLight position={[3, 5, 4]} intensity={0.8} />
         <Suspense fallback={null}>
           <Avatar items={items} clip={clip} />
         </Suspense>
-        <OrbitControls target={[0, 0.9, 0]} />
+        <OrbitControls target={(q.get("tgt")?.split(",").map(Number) ?? [0, 0.9, 0]) as [number, number, number]} />
       </Canvas>
       <div style={{ position: "absolute", left: 8, top: 8, maxWidth: 420, fontSize: 13 }}>
         <div>{CLIPS.map((c) => <button key={c} style={btn(c === clip)} onClick={() => setClip(c)}>{c}</button>)}</div>
