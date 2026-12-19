@@ -11,7 +11,8 @@ extend(THREE as never);
 // Thử base nam đồ rời (game-v3): cùng xương male_01 nên chạy thẳng anims.glb, chưa nối vào PresetAvatar.
 const DIR = "/models/characters/wardrobe/";
 const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";
-const HAIRS = ["", "hair-fluffy", "hair-wolf", "hair-bun", "hair-curly", "hair-layer", "hair-messy", "hair-sidepart", "hair-twoblock", "hair-undercut"];
+const HAIRS = ["", "hair-original", "hair-fluffy", "hair-wolf", "hair-bun", "hair-curly", "hair-layer", "hair-messy", "hair-sidepart", "hair-twoblock", "hair-undercut"];
+const SHOES = ["", "sandals-slide", "sandals-flipflop"];
 const CLIPS = ["idle", "walk", "run", "waving", "digging", "planting", "watering", "pick_fruit", "jumping"];
 // vùng da bị đồ che kín -> ẩn để da không xuyên qua vải khi cử động
 const HIDES: Record<string, string[]> = { tee: ["Body_Torso"], shorts: ["Body_Hips"] };
@@ -69,11 +70,11 @@ function Avatar({ items, clip }: { items: string[]; clip: string }) {
 export default function WardrobeLab() {
   const q = new URLSearchParams(window.location.search);
   const [clip, setClip] = useState(q.get("clip") ?? "idle");
-  const [hair, setHair] = useState(q.get("hair") ?? "hair-fluffy");
+  const [hair, setHair] = useState(q.get("hair") ?? "hair-original");
   const [tee, setTee] = useState(q.get("tee") !== "0");
   const [shorts, setShorts] = useState(q.get("shorts") !== "0");
-  const [sandals, setSandals] = useState(q.get("sandals") !== "0");
-  const items = [tee && "tee", shorts && "shorts", sandals && "sandals-flipflop", hair].filter(Boolean) as string[];
+  const [shoes, setShoes] = useState(q.get("shoes") ?? "sandals-slide");
+  const items = [tee && "tee", shorts && "shorts", shoes, hair].filter(Boolean) as string[];
   const btn = (on: boolean) => ({ padding: "4px 8px", margin: 2, background: on ? "#7cc142" : "#fff6e6", border: "1px solid #7a3f1d", borderRadius: 6 });
   return (
     <main style={{ position: "fixed", inset: 0 }}>
@@ -86,8 +87,9 @@ export default function WardrobeLab() {
         }}
       >
         <color attach="background" args={["#e3efda"]} />
-        <hemisphereLight args={["#ffffff", "#b6c8a8", 2]} />
-        <directionalLight position={[3, 5, 4]} intensity={2} />
+        {/* đèn dịu: hemi 2 + nắng 2 làm áo cam/quần navy bạc màu so với render Codex */}
+        <hemisphereLight args={["#ffffff", "#b6c8a8", 0.9]} />
+        <directionalLight position={[3, 5, 4]} intensity={1.8} />
         <Suspense fallback={null}>
           <Avatar items={items} clip={clip} />
         </Suspense>
@@ -99,7 +101,8 @@ export default function WardrobeLab() {
         <div>
           <button style={btn(tee)} onClick={() => setTee(!tee)}>áo</button>
           <button style={btn(shorts)} onClick={() => setShorts(!shorts)}>quần</button>
-          <button style={btn(sandals)} onClick={() => setSandals(!sandals)}>dép</button>
+        </div>
+        <div>{SHOES.map((s) => <button key={s} style={btn(s === shoes)} onClick={() => setShoes(s)}>{s || "chân trần"}</button>)}
         </div>
       </div>
     </main>
