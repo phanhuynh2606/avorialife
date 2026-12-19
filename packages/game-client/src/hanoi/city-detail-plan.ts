@@ -1,6 +1,6 @@
 import {
   HANOI_MAP, HANOI_SURFACE, HANOI_GATES, GATE_Z, COURT_PLANTERS, PARK_TREES,
-  NPC_EXTERIORS, courtPoint, hanoiSurfaceAt, perimeterWalls,
+  NPC_EXTERIORS, courtPoint, hanoiSurfaceAt, perimeterWalls, planHanoiMapStreets, HANOI_WELCOME_ARCHES,
   serviceBuildingFrame, serviceLots, type HanoiMap,
 } from "@avoria/game-config";
 import type { StreetTreeInstance, TreeKind } from "../trees";
@@ -10,6 +10,7 @@ import { OSM_PARK_TREES } from "./osm-park-trees";
 import { treeBenchObstacle } from "./hanoi-benches";
 import { perimeterTreeInstances } from "./perimeter-trees";
 import { planSidewalkLife } from "./sidewalk-plan";
+import { medianHedgeAxis } from "./hanoi-median-shrubs";
 
 const LAKE_WILLOWS = [
   [47, -43],
@@ -302,7 +303,52 @@ const planDecorTrees = () => mergeTreeGroups([
   },
 ]);
 
-const planTreeGroups = () => [{ kind: "sau" as const, instances: planStreetTrees() }, ...planDecorTrees()];
+// Dải phân cách Hà Nội: hàng cây thân gỗ nhỏ mọc giữa bụi cắt tỉa, cách quãng để tán không chạm nhau.
+const MEDIAN_TREE_STEP = 16;
+const MEDIAN_TREE_MIN_WIDTH = 0.8;
+// Mặt bồn cây = mặt hè + thành bồn 0,12 m (MEDIAN_PLANTER_HEIGHT trong build-hanoi-meshes).
+const MEDIAN_SOIL = HANOI_SURFACE.sidewalk + 0.12;
+const planMedianTrees = () =>
+  planHanoiMapStreets(HANOI_MAP).medianHedges.flatMap((ring, r) => {
+    const axis = medianHedgeAxis(ring);
+    const count = Math.floor(axis.length / MEDIAN_TREE_STEP);
+    if (!count || Math.abs(axis.width) < MEDIAN_TREE_MIN_WIDTH) return [];
+    return Array.from({ length: count }, (_, i) => axis.at(((i + 0.5) * axis.length) / count, axis.width / 2))
+      .filter((p) => !underWelcomeArch(p))
+      .map((p, i): StreetTreeInstance => ({
+        position: [p.x, MEDIAN_SOIL, p.y], scale: 0.56 + ((r + i) % 3) * 0.05, rotationY: (r * 7 + i) * 1.9,
+      }));
+  });
+
+// Tán cây không mọc xuyên dầm cổng chào bắc ngang đại lộ.
+const ARCH_TREE_CLEAR = 1.5;
+const underWelcomeArch = (p: { x: number; y: number }) =>
+  HANOI_WELCOME_ARCHES.some(({ x, y, rotY, span }) => {
+    const dx = p.x - x, dy = p.y - y;
+    const along = dx * Math.sin(rotY) + dy * Math.cos(rotY);
+    const lateral = dx * Math.cos(rotY) - dy * Math.sin(rotY);
+    return Math.abs(along) < 2 + ARCH_TREE_CLEAR && Math.abs(lateral) < span / 2 + ARCH_TREE_CLEAR;
+  });
+
+// Bụi tròn trồng tách lẻ một hàng giữa bồn, cách quãng để nhẹ cảnh và thấy rõ từng bụi.
+const SHRUB_STEP = 2.2;
+const planMedianShrubs = () =>
+  planHanoiMapStreets(HANOI_MAP).medianHedges.flatMap((ring, r) => {
+    const axis = medianHedgeAxis(ring);
+    const count = Math.floor(axis.length / SHRUB_STEP);
+    return Array.from({ length: count }, (_, i) => axis.at((i + 0.5) * (axis.length / count), axis.width / 2))
+      // Đầu bồn vát nhọn: bỏ bụi mà tâm sát mép để lá không chìa ra làn xe.
+      .filter((p) => axis.clearance(p) > 0.25)
+      .map((p, i): StreetTreeInstance => {
+        const fit = Math.min(1.1, (2 * axis.clearance(p)) / 0.9);
+        return { position: [p.x, MEDIAN_SOIL, p.y], scale: fit * (0.85 + ((r + i * 3) % 4) * 0.06), rotationY: (r * 5 + i) * 2.3 };
+      });
+  });
+
+const planTreeGroups = () => [
+  { kind: "sau" as const, instances: [...planStreetTrees(), ...planMedianTrees()] },
+  ...planDecorTrees(),
+];
 let treeGroups: ReturnType<typeof planTreeGroups> | undefined;
 const getTreeGroups = () => (treeGroups ??= planTreeGroups());
 
@@ -327,6 +373,7 @@ const serviceApproachBenchObstacles = NPC_EXTERIORS.flatMap((building) =>
 export function buildCityDetailPlan(map: HanoiMap = HANOI_MAP) {
   return {
     districtSigns: planDistrictSigns(map),
+    medianShrubs: planMedianShrubs(),
     sidewalk: planSidewalkLife(map),
     treeGroups: getTreeGroups(),
     benchObstacles: [...hanoiBenchTreeObstacles(), ...serviceApproachBenchObstacles],

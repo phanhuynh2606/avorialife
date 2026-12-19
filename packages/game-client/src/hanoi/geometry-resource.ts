@@ -18,6 +18,21 @@ type Entry = {
   cancel: () => void;
 };
 let cached: Entry | undefined;
+let idleYard: { worker: Worker; timer: ReturnType<typeof setTimeout> } | undefined;
+
+// Vườn và phố dùng cùng module worker. Chỉ giữ một worker đã trả hết buffer trong lúc vào vườn.
+export function keepYardWorkerForCity(worker: Worker) {
+  if (cached || idleYard) {
+    worker.terminate();
+    return;
+  }
+  worker.onmessage = worker.onerror = worker.onmessageerror = null;
+  const timer = setTimeout(() => {
+    worker.terminate();
+    idleYard = undefined;
+  }, 30_000);
+  idleYard = { worker, timer };
+}
 
 /** Một biến thể phố trong phiên; không giữ thêm bản sao các buffer đã chuyển từ worker. */
 export function loadHanoiGeometry(
@@ -38,10 +53,14 @@ export function loadHanoiGeometry(
     }
     return cached;
   }
-  const worker = new Worker(
+  const worker = idleYard?.worker ?? new Worker(
     new URL("../scene-geometry.worker.js", import.meta.url),
     { type: "module" },
   );
+  if (idleYard) {
+    clearTimeout(idleYard.timer);
+    idleYard = undefined;
+  }
   let rejectPending: (reason: Error) => void;
   const entry: Entry = {
     map,

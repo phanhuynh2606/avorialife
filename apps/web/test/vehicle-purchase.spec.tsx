@@ -108,16 +108,17 @@ it("xem thử kiểu mâm ô tô miễn phí trước khi áp dụng", async () 
   );
   await act(async () => host.querySelector("button")!.click());
   const dialog = document.querySelector("dialog")!;
-  const style = Array.from(dialog.querySelectorAll("select")).find((select) =>
-    select.textContent?.includes("Offroad"),
+  expect(dialog.querySelector("select")).toBeNull();
+  const style = dialog.querySelector<HTMLButtonElement>(
+    '[aria-label="Kiểu mâm · Offroad"]',
   )!;
   const apply = Array.from(dialog.querySelectorAll("button")).find((button) =>
     button.textContent?.endsWith("Xu"),
   )!;
   expect(apply.disabled).toBe(true);
   await act(async () => {
-    style.value = "4";
-    style.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(style.textContent).toBe("Offroad");
+    style.click();
   });
   expect(dialog.querySelector("canvas")?.dataset.rim).toBe("4");
   expect(idempotentApi).not.toHaveBeenCalled();
@@ -164,7 +165,9 @@ it("nâng theo giá server, ẩn nhóm vắng và chặn nhóm tối đa", async
         .find((btn) => btn.textContent?.startsWith(text))!
         .click();
     });
-  await click("Nâng cấp");
+  expect(dialog.querySelector("progress")).toBeTruthy();
+  expect(dialog.querySelector("select")).toBeNull();
+  expect(dialog.querySelector("button strong")?.textContent).toContain("km/h →");
   expect(dialog.textContent).not.toContain("Phanh");
   expect(dialog.textContent).toContain("321 Xu");
   expect(dialog.querySelector("tbody")?.textContent).toContain("140%");

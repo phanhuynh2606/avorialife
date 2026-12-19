@@ -61,7 +61,7 @@ export function createVehicleRuntime(
         const chargeUntil = vehicle?.chargeUntil?.getTime() ?? 0;
         const changed = (data.vehicle ?? null) !== (vehicle?.kind ?? null);
         const dismounted =
-          !!data.riding && (chargeUntil > Date.now() || changed);
+          !!data.riding && !data.interior?.exam && (chargeUntil > Date.now() || changed);
         if (changed) void flushFuel(socket);
         if (dismounted) {
           data.riding = false;

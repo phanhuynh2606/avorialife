@@ -12,7 +12,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { makeKit, v } from "./kit";
 
 import {
-  buildBanana, buildBanyan, buildLeafy, buildOrchard, buildPapaya, buildStarfruit,
+  buildBanana, buildBanyan, buildHedge, buildLeafy, buildOrchard, buildPapaya, buildStarfruit,
   card, curveTube, foliage, STARFRUIT_ANCHORS, UP,
 } from "./tree-geometry";
 
@@ -370,6 +370,7 @@ const BUILDERS = {
   longan: () => buildLeafy({ seed: 83, trunkH: 1.4, trunkR: 0.24, branches: 5, reach: 2.4, crownR: 1.7, flat: 0.55, dark: true }),
   sau: () => buildLeafy({ seed: 97, trunkH: 4.2, trunkR: 0.22, branches: 3, reach: 1.2, crownR: 1.8, flat: 0.8, dark: false }),
   willow: buildWillow,
+  hedge: buildHedge,
   // cây ăn quả mua trong vườn (bảng .img2threejs/ref_apple.png, ref_orange.png)
   apple: () => buildOrchard({ seed: 307, cards: "appleCards", fruit: "#d42a22", fruitR: 0.09, forkH: 1.1, arms: 5, armLen: 1.25, crownH: 3.0, padR: 0.8, fruits: 34, trunkR: 0.24, lowPads: false, fruitDrop: 0.45 }),
   orange: () => buildOrchard({ seed: 311, cards: "orangeCards", fruit: "#f2911a", fruitR: 0.1, forkH: 1.35, arms: 6, armLen: 0.6, crownH: 3.0, padR: 0.78, fruits: 40, trunkR: 0.15, lowPads: false, fruitDrop: 0.1 }),

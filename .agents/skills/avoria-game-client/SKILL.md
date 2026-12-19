@@ -44,6 +44,7 @@ Do NOT use for authoritative gameplay logic (prices, inventory verification, XP 
 
 ## Completion checklist
 
+- [ ] Va chạm xe với NPC, nhà và người đi bộ phải kiểm tra cả phát hiện lẫn tách chồng lấn. Đo hộp theo model sau biến đổi, thử tốc độ tối đa sau nâng cấp, đâm thẳng, chéo, đuôi và hiệu chỉnh vị trí từ server. Khi tách phải kiểm tra đường đẩy và giữ hiệu ứng theo tốc độ trước va chạm.
 - [ ] Renders correctly on WebGPU and WebGL2 fallback; no WebGL-only helpers.
 - [ ] Repeated objects instanced; budgets per Art Bible respected.
 - [ ] Quality tier FPS measured (integrated + discrete GPU) and recorded.

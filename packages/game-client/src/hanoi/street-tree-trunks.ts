@@ -27,12 +27,14 @@ export const bodyHitsStreetTree = (x: number, y: number, r: number) =>
   trunksNear(x, y, r + TRUNK_R).some((t) => Math.hypot(t.x - x, t.y - y) < r + TRUNK_R);
 
 /** Khung xe (theo HANOI_VEHICLE_FOOTPRINTS) chồng lên gốc cây ven phố. */
-export function vehicleHitsStreetTree(pose: VehiclePose, code: VehicleCode) {
+export function vehicleHitsStreetTree(pose: VehiclePose, code: VehicleCode, from?: VehiclePose) {
   const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[code]!;
-  const sin = Math.sin(pose.yaw), cos = Math.cos(pose.yaw);
-  return trunksNear(pose.x, pose.y, Math.max(rear, front) + half + TRUNK_R).some((t) => {
-    const dx = t.x - pose.x, dy = t.y - pose.y;
+  function touches(p: VehiclePose, t: { x: number; y: number }) {
+    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+    const dx = t.x - p.x, dy = t.y - p.y;
     const along = dx * sin + dy * cos, side = dx * cos - dy * sin;
     return Math.abs(side) < half + TRUNK_R && along > -rear - TRUNK_R && along < front + TRUNK_R;
-  });
+  }
+  return trunksNear(pose.x, pose.y, Math.max(rear, front) + half + TRUNK_R)
+    .some((t) => touches(pose, t) && (!from || !touches(from, t)));
 }

@@ -82,6 +82,7 @@ export function spawnRoadUser(
   kind: AmbientKind,
   track: HanoiAmbientTrack,
   t: number,
+  bounds?: { min: { x: number; z: number }; max: { x: number; z: number } } | null,
 ): RoadUser {
   return {
     kind,
@@ -92,8 +93,9 @@ export function spawnRoadUser(
     yaw: track.yaw,
     x: track.a.x + (track.b.x - track.a.x) * t,
     z: track.a.y + (track.b.y - track.a.y) * t,
-    halfLength: LENGTH[kind],
-    halfWidth: WIDTH[kind],
+    // Giữ khoảng nhường đường cũ, chỉ nới khi thân xe thật vượt ra ngoài.
+    halfLength: bounds ? Math.max(LENGTH[kind], -bounds.min.z, bounds.max.z) : LENGTH[kind],
+    halfWidth: bounds ? Math.max(WIDTH[kind], -bounds.min.x, bounds.max.x) : WIDTH[kind],
     speed: SPEED[kind],
     steering: 0,
     traveled: 0,

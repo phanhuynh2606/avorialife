@@ -10,9 +10,12 @@ import {
   type VehiclePose,
 } from "@avoria/game-config";
 import { citySurfaceHeight } from "../city-surface";
-import { vehicleHitsDynamic } from "../dynamic-colliders";
+import { vehicleDynamicHit, type DynamicCollider } from "../dynamic-colliders";
 import { vehicleHitsStreetTree } from "./street-tree-trunks";
 import { vehicleHitsProp } from "./prop-colliders";
+
+// Chừa khe nhỏ vì SAT coi hai mép bằng nhau là đang chạm.
+const SEPARATION_GAP = 0.002;
 
 export const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
 
@@ -24,29 +27,66 @@ export function moveDrivingGroundVehicle(from: VehiclePose, to: VehiclePose, cod
 
 export { driveInput } from "./drive-input";
 
+function separateVehicle(
+  from: VehiclePose,
+  code: VehicleCode,
+  collider: DynamicCollider,
+  normal: { x: number; y: number; depth: number },
+) {
+  const distance = normal.depth + SEPARATION_GAP;
+  const out = { x: from.x + normal.x * distance, y: from.y + normal.y * distance, yaw: from.yaw };
+  if (sweepHanoiVehicle(from, out, code).hit) return from;
+  const push = sweepVehicle(from, out, HANOI_VEHICLE_FOOTPRINTS[code]!, (p) =>
+    vehicleHitsStreetTree(p, code) || vehicleHitsProp(p, code) || vehicleDynamicHit(p, code, collider)
+      ? { tangent: null } : null);
+  return push.hit ? from : out;
+}
+
 export function moveCityVehicle(
   from: VehiclePose,
   to: VehiclePose,
   code: VehicleCode,
   curb: boolean,
 ) {
+  const initial = vehicleDynamicHit(from, code);
+  if (initial?.normal) {
+    const pose = separateVehicle(from, code, initial.collider, initial.normal);
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const outward = dx * initial.normal.x + dy * initial.normal.y;
+    if (pose === from || outward <= 0) {
+      const along = initial.normal.x * Math.cos(from.yaw) - initial.normal.y * Math.sin(from.yaw);
+      const speedScale = pose === from || (dx === 0 && dy === 0) ? 0 : along * along;
+      return { pose, speedScale, blockedBy: VEHICLE_BLOCK.OBSTACLE, npcContact: true };
+    }
+    from = pose;
+    to = { x: pose.x + dx, y: pose.y + dy, yaw: to.yaw };
+  }
   const motion = moveOnMap(from, to, code, curb);
-  // Đâm gốc cây, ghế đá, đồ phố hay thực thể động (NPC, xe NPC, người chơi khác, thú cưng) thì dừng ngay trước chỗ chạm;
-  // đang kẹt sẵn trong đó thì vẫn cho đi ra
-  const stuck = (p: VehiclePose) =>
-    vehicleHitsStreetTree(p, code) || vehicleHitsProp(p, code) || vehicleHitsDynamic(p, code);
+  // Khi vừa lên xe sát đồ phố, chỉ bỏ qua đúng vật đang kẹt để vẫn chặn xe phía trước.
+  const ignore = initial?.normal ? undefined : initial?.collider;
   const sweep = sweepVehicle(
     from,
     motion.pose,
     HANOI_VEHICLE_FOOTPRINTS[code]!,
-    (p) => (stuck(p) ? { tangent: null } : null),
+    (p) => {
+      if (vehicleHitsStreetTree(p, code, from) || vehicleHitsProp(p, code, from)) return { tangent: null };
+      const hit = vehicleDynamicHit(p, code, ignore);
+      if (!hit) return null;
+      const n = hit.normal;
+      return { tangent: n ? { x: -n.y, y: n.x } : null };
+    },
   );
-  if (sweep.hit && !stuck(from))
+  if (sweep.hit) {
+    const t = sweep.hit.tangent;
+    // Xe chỉ lưu tốc dọc thân, chiếu phần vận tốc trượt theo tiếp tuyến về trục xe.
+    const along = t ? t.x * Math.sin(sweep.pose.yaw) + t.y * Math.cos(sweep.pose.yaw) : 0;
     return {
       pose: sweep.pose,
-      speedScale: 0,
+      speedScale: motion.speedScale * along * along,
       blockedBy: VEHICLE_BLOCK.OBSTACLE,
+      npcContact: !!t,
     };
+  }
   return motion;
 }
 

@@ -13,6 +13,7 @@ import { GameSelect } from "./GameSelect";
 const MAX_IMAGE_EDGE = 1280;
 
 interface TicketFormProps<T extends string> {
+  titleHint?: (title: string) => React.ReactNode;
   bridge?: GameBridge;
   initialCategory?: T;
   categories: readonly T[];
@@ -24,6 +25,7 @@ interface TicketFormProps<T extends string> {
   classNames: {
     form?: string;
     images?: string;
+    picker?: string;
     error?: string;
     actions?: string;
     submit?: string;
@@ -40,6 +42,7 @@ interface TicketFormProps<T extends string> {
 }
 
 export function TicketForm<T extends string>({
+  titleHint,
   bridge,
   initialCategory,
   categories,
@@ -52,6 +55,7 @@ export function TicketForm<T extends string>({
   onCancel,
   onSubmit,
 }: TicketFormProps<T>) {
+  const [title, setTitle] = useState("");
   const submittingRef = useRef(false);
   const [category, setCategory] = useState<T | "">(
     initialCategory ?? categories[0] ?? "",
@@ -181,12 +185,16 @@ export function TicketForm<T extends string>({
         Tiêu đề
         <input
           name="title"
+          onChange={
+            titleHint ? (e) => setTitle(e.currentTarget.value) : undefined
+          }
           required
           minLength={5}
           maxLength={120}
           disabled={submitting}
         />
       </label>
+      {titleHint?.(title)}
       <label>
         Nội dung
         <textarea
@@ -220,6 +228,12 @@ export function TicketForm<T extends string>({
         ))}
       <label>
         Ảnh đính kèm ({count}/{FEEDBACK_MAX_IMAGES})
+        {classNames.picker && (
+          <span className={classNames.picker}>
+            <strong>Chọn ảnh</strong>
+            {images.length ? `Đã chọn ${images.length} ảnh` : "Chưa chọn ảnh"}
+          </span>
+        )}
         <input
           type="file"
           accept="image/*"

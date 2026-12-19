@@ -7,6 +7,8 @@ import {
   FACTORY_PAINT,
   VEHICLES,
   PAINT_NAMES,
+  PAINT_COLORS,
+  RIM_COLORS,
   PAINT_FINISHES,
   PAINT_STRIPES,
   RIM_NAMES,
@@ -60,7 +62,7 @@ export function VehiclePreview({
   const [draft, setDraft] = useState(current);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
-  const [upgrading, setUpgrading] = useState(false);
+
   const def = VEHICLES[kind];
   const canUpgrade =
     def && owned?.upgradePrices && Object.keys(owned.upgradePrices).length > 0;
@@ -104,6 +106,71 @@ export function VehiclePreview({
       setPending(false);
     }
   }
+  const spokes = [5, 6, 12, 4, 8];
+  const choices = options
+    .slice(0, car ? options.length : 2)
+    .sort(([a], [b]) => Number(a === "rim") - Number(b === "rim"))
+    .map(([key, label, values]) => {
+      const colors =
+        key === "paint" ? PAINT_COLORS : key === "rim" ? RIM_COLORS : null;
+      return (
+        <div key={key} className={styles.choice}>
+          <b>
+            {label}
+            <span>{values[draft[key]]}</span>
+          </b>
+          <div>
+            {values.map((title, index) => (
+              <button
+                type="button"
+                key={title}
+                disabled={pending}
+                aria-label={label + " · " + title}
+                title={title}
+                aria-pressed={draft[key] === index}
+                onClick={() => {
+                  setMessage("");
+                  setDraft({ ...draft, [key]: index });
+                }}
+              >
+                {colors ? (
+                  <i style={{ backgroundColor: colors[index] }} />
+                ) : key === "rimStyle" ? (
+                  <>
+                    <svg
+                      width="38"
+                      height="38"
+                      viewBox="-24 -24 48 48"
+                      aria-hidden="true"
+                    >
+                      <circle r="23" fill="#282d33" />
+                      <circle
+                        r="16"
+                        stroke="#ddd6c7"
+                        strokeWidth="3"
+                        fill="#393d41"
+                      />
+                      {Array.from({ length: spokes[index] ?? 5 }, (_, i) => (
+                        <path
+                          key={i}
+                          transform={`rotate(${(360 * i) / (spokes[index] ?? 5)})`}
+                          d="M-2 0L-3 -16H2L2 0Z"
+                          fill="#eee3cc"
+                        />
+                      ))}
+                      <circle r="5" fill="#938573" stroke="white" />
+                    </svg>
+                    {title}
+                  </>
+                ) : (
+                  title
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    });
   return (
     <>
       <button
@@ -112,7 +179,6 @@ export function VehiclePreview({
         aria-label={`Xem 360° ${name}`}
         aria-haspopup="dialog"
         onClick={() => {
-          setUpgrading(false);
           setDraft(current);
           setMessage("");
           setOpen(true);
@@ -125,7 +191,7 @@ export function VehiclePreview({
           <dialog
             ref={showPreview}
             className={styles.panel}
-            data-upgrading={!!canUpgrade && upgrading}
+
             aria-label={name}
             onKeyDown={(event) => event.stopPropagation()}
             onClose={() => setOpen(false)}
@@ -136,24 +202,6 @@ export function VehiclePreview({
                 <button className="gpn-btn alt sm">Đóng</button>
               </form>
             </header>
-            {canUpgrade && (
-              <div className={styles.tabs}>
-                {["Sơn và mâm", "Nâng cấp"].map((label, i) => (
-                  <button
-                    key={label}
-                    type="button"
-                    disabled={pending}
-                    aria-pressed={upgrading === (i === 1)}
-                    onClick={() => {
-                      setUpgrading(i === 1);
-                      setMessage("");
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
             <div className={styles.preview}>
               <img src={`/images/vehicles/${kind}.webp`} alt={name} />
               <PreviewBoundary>
@@ -164,67 +212,51 @@ export function VehiclePreview({
                 />
               </PreviewBoundary>
             </div>
-            {canUpgrade && upgrading && owned && def ? (
-              <VehicleUpgrades
-                def={def}
-                owned={owned}
-                pending={pending}
-                onSelect={() => setMessage("")}
-                onBuy={apply}
-              />
-            ) : (
-              <>
-                <div className={styles.paint}>
-                  {options
-                    .slice(0, car ? options.length : 2)
-                    .map(([key, label, values]) => (
-                      <label key={key}>
-                        {label}
-                        <select
-                          value={draft[key]}
-                          disabled={pending}
-                          onChange={(e) => {
-                            setMessage("");
-                            setDraft({
-                              ...draft,
-                              [key]: Number(e.target.value),
-                            });
-                          }}
-                        >
-                          {values.map((name, index) => (
-                            <option value={index} key={name}>
-                              {name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
-                </div>
-                <div className={styles.actions}>
-                  {owned?.paintPrice ? (
-                    (["GOLD", "GEMS"] as const).map((currency) => {
-                      const price = owned.paintPrice?.[currency];
-                      return price ? (
-                        <button
-                          key={currency}
-                          type="button"
-                          className="gpn-btn sm"
-                          disabled={!changed || pending}
-                          onClick={() => void apply(currency)}
-                        >
-                          Áp dụng · {price.toLocaleString("vi-VN")}{" "}
-                          {currency === "GOLD" ? "Xu" : "KC"}
-                        </button>
-                      ) : null;
-                    })
-                  ) : (
-                    <small>Xem thử miễn phí · Mua xe để lưu</small>
-                  )}
-                </div>
-                {customization}
-              </>
-            )}
-            {message && <p role="status">{message}</p>}
+            <section className={styles.tools}>
+              <h2>
+                Độ xe{" "}
+                <small>{changed ? "Đang xem thử" : "Góc nhìn 360°"}</small>
+              </h2>
+              {choices.slice(0, 2)}
+              {car && (
+                <details className={styles.more}>
+                  <summary>Bề mặt, sọc và màu mâm</summary>
+                  {choices.slice(2)}
+                </details>
+              )}
+              <div className={styles.actions}>
+                {owned?.paintPrice ? (
+                  (["GOLD", "GEMS"] as const).map((currency) => {
+                    const price = owned.paintPrice?.[currency];
+                    return price ? (
+                      <button
+                        key={currency}
+                        type="button"
+                        className="gpn-btn sm"
+                        disabled={!changed || pending}
+                        onClick={() => void apply(currency)}
+                      >
+                        Áp dụng · {price.toLocaleString("vi-VN")}{" "}
+                        {currency === "GOLD" ? "Xu" : "KC"}
+                      </button>
+                    ) : null;
+                  })
+                ) : (
+                  <small>Xem thử miễn phí · Mua xe để lưu</small>
+                )}
+              </div>
+              {customization}
+              {canUpgrade && owned && def && (
+                <VehicleUpgrades
+                  def={def}
+                  owned={owned}
+                  pending={pending}
+                  onSelect={() => setMessage("")}
+                  onBuy={apply}
+                />
+              )}
+              {message && <p role="status">{message}</p>}
+            </section>
           </dialog>,
           document.body,
         )}

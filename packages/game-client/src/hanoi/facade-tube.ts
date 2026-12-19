@@ -259,7 +259,7 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
       const cage = style === 0;
       const depth = cage ? 0.54 : 0.67;
       const railHeight = floorHeight * 0.28;
-      add(0, sill, depth / 2, balconyWidth, 0.15, depth, T.concrete);
+      add(0, sill, depth / 2, balconyWidth, 0.15, depth, "#64574c");
       if (cage) {
         const cageHeight = windowHeight + floorHeight * 0.05;
         const top = sill + cageHeight;

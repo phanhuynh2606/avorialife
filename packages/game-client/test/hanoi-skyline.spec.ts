@@ -15,7 +15,7 @@ import { planHouseStyles, hasFlatRoof } from "../src/hanoi/hanoi-houses";
 import { EXTRA_LANDMARKS } from "../src/hanoi/landmarks-extended";
 import { expect, it } from "vitest";
 import { buildCityDetailPlan } from "../src/hanoi/city-detail-plan";
-import { buildSkyline } from "../src/hanoi/HanoiSkyline";
+import { packSkyline, restoreSkyline } from "../src/hanoi/skyline";
 import { HANOI_SKYLINE, LOW_ROOFS } from "../src/hanoi/skyline.generated";
 import { LANDMARK_TRIM } from "../src/hanoi/landmark-lighting";
 import { retailFront } from "../src/hanoi/facade-retail";
@@ -29,7 +29,7 @@ it("keeps the far buildings off the lake and their geometry finite", () => {
   for (const [x, z] of HANOI_SKYLINE)
     expect(x > 510 || x < -228 || z > 438 || z < -540).toBe(true);
   const { treeGroups } = buildCityDetailPlan();
-  const { shell, lights, trees } = buildSkyline(treeGroups);
+  const { shell, lights, trees } = restoreSkyline(structuredClone(packSkyline(treeGroups)));
   const windows = lights.attributes.position!;
   for (let i = 0; i < windows.count; i++) {
     const x = windows.getX(i),

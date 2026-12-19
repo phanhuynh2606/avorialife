@@ -84,6 +84,34 @@ it.each([
   },
 );
 
+it("restores the return step after reloading a graded B yard", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const attempt = {
+    id: crypto.randomUUID(), license: DRIVING_LICENSE.B,
+    course: DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses.B,
+    phase: DRIVING_EXAM_PHASE.FAILED, next: 0, deadlineAt: null,
+    retryAt: null, result: null, questions: [],
+  };
+  vi.mocked(api).mockResolvedValueOnce({
+    attempts: [attempt], licenses: [], serverNow: new Date().toISOString(),
+    offer: DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam,
+  });
+  const bridge = createGameBridge();
+  const root = createRoot(document.createElement("div"));
+  let state: ReturnType<typeof useDrivingExam>;
+  function Test() {
+    state = useDrivingExam(true, true, DRIVING_YARDS.B.code, true, false, false, bridge, vi.fn());
+    return null;
+  }
+  try {
+    await act(async () => root.render(<Test />));
+    expect(state!.completed?.id).toBe(attempt.id);
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each(Object.values(DRIVING_LICENSE))(
   "opens and reopens the correct %s desk without another movement, then submits",
   async (license) => {
@@ -190,6 +218,12 @@ it.each(Object.values(DRIVING_LICENSE))(
       expect(document.querySelector("aside")?.textContent).toContain(
         "Ngồi vào bàn thi",
       );
+      const marks = vi.fn();
+      const unsubscribe = bridge.onCommand(command => marks(command));
+      expect(marks).toHaveBeenCalledWith(expect.objectContaining({
+        type: "drivingCourse", theoryX: DRIVING_STATIONS[license].theory.x,
+      }));
+      marks.mockClear();
       const wrong =
         license === DRIVING_LICENSE.A1 ? DRIVING_LICENSE.B : DRIVING_LICENSE.A1;
       const sit = () =>
@@ -203,7 +237,10 @@ it.each(Object.values(DRIVING_LICENSE))(
       );
       expect(sit().disabled).toBe(true);
       const { x, y } = DRIVING_STATIONS[license].theory;
-      act(() => bridge.emit({ type: "cityMove", x, y, heading: 0 }));
+      act(() => bridge.emit({ type: "cityMove", x, y: y + 0.47, heading: 0 }));
+      act(() => bridge.emit({ type: "cityMove", x, y: y + 0.47, heading: 0 }));
+      expect(marks).not.toHaveBeenCalledWith(expect.objectContaining({ type: "drivingCourse" }));
+      unsubscribe();
       await act(async () => sit().click());
       expect(seat).toHaveBeenLastCalledWith({ x, z: y, yaw: Math.PI });
       await act(async () =>
@@ -216,6 +253,7 @@ it.each(Object.values(DRIVING_LICENSE))(
         window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE" }));
       });
       expect(seat).toHaveBeenLastCalledWith({ x, z: y, yaw: Math.PI });
+      expect(document.querySelector("dialog[open] time")?.textContent).toMatch(/\d+:\d+/);
       const submit = document.querySelector<HTMLButtonElement>(
         'button[type="submit"]',
       )!;

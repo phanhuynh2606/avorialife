@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
   BoxGeometry,
+  DirectionalLight,
+  RenderTarget,
+  ShadowNode,
   BufferGeometry,
   Group,
   InstancedMesh,
@@ -15,15 +18,84 @@ import {
   type Object3D,
 } from "three/webgpu";
 import {
+  cityWarmupQueue,
   hasPendingSceneCompiles,
   precompile,
   precompileSceneMeshes,
+  scheduleBackgroundCompile,
+  setCellVisible,
   waitForSceneCompiles,
 } from "../src/hooks/use-precompiled";
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+it("queues streamed shaders at background priority and falls back without postTask", () => {
+  const compile = vi.fn(async () => {});
+  const postTask = vi.fn();
+  vi.stubGlobal("window", { scheduler: { postTask } });
+  scheduleBackgroundCompile(compile);
+  expect(postTask).toHaveBeenCalledWith(compile, { priority: "background" });
+  expect(compile).not.toHaveBeenCalled();
+  vi.stubGlobal("window", {});
+  scheduleBackgroundCompile(compile);
+  expect(compile).toHaveBeenCalledOnce();
+});
+
+it("keeps a distant duplicate hidden until its idle compile finishes", async () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera();
+  const layer = new Group();
+  layer.userData.hanoiShadowCaster = false;
+  const near = new Mesh(new BoxGeometry());
+  const far = new Mesh(near.geometry, near.material);
+  far.position.x = 5000;
+  const caster = new Mesh(near.geometry, near.material);
+  caster.castShadow = true;
+  caster.visible = false;
+  layer.add(near, far, caster);
+  scene.add(layer);
+  let idle!: IdleRequestCallback;
+  vi.stubGlobal("requestIdleCallback", (fn: IdleRequestCallback) => {
+    idle = fn;
+    return 1;
+  });
+  vi.stubGlobal("cancelIdleCallback", vi.fn());
+  const submitted: Object3D[] = [];
+  let release!: () => void;
+  const gl = {
+    compileAsync: async (root: Object3D) => {
+      submitted.push(...compiledMeshes(root));
+      if (root === far)
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+    },
+  };
+  const queue = cityWarmupQueue(gl, scene, camera);
+  await precompileSceneMeshes(gl, scene, camera, () => true, vi.fn(), {
+    city: true,
+    queue,
+  });
+  expect(submitted).toEqual([near, caster]);
+  queue.start();
+  setCellVisible(far, true);
+  expect(far.visible).toBe(false);
+  idle({ didTimeout: false, timeRemaining: () => 8 });
+  expect(submitted.at(-1)).toBe(far);
+  expect(far.visible).toBe(false);
+  release();
+  await waitForSceneCompiles(gl);
+  expect(far.visible).toBe(true);
+  queue.defer(far);
+  setCellVisible(far, false);
+  queue.dispose();
+  expect(far.visible).toBe(false);
+  setCellVisible(far, true);
+  expect(far.visible).toBe(true);
 });
 
 function compiledMeshes(object: Object3D) {
@@ -49,7 +121,7 @@ it("allows cancellation between city selection batches before masking the scene"
     new PerspectiveCamera(),
     () => active,
     vi.fn(),
-    { cityRadius: 100 },
+    { city: true },
   );
   active = false;
   await pending;
@@ -57,7 +129,7 @@ it("allows cancellation between city selection batches before masking the scene"
   expect(mesh.visible).toBe(true);
 });
 
-it("warms nearby streets behind the camera without uploading the entire city", async () => {
+it("warms hidden and distant streets before the camera reaches them", async () => {
   const scene = new Scene();
   const camera = new PerspectiveCamera();
   camera.position.x = 500;
@@ -86,9 +158,9 @@ it("warms nearby streets behind the camera without uploading the entire city", a
     camera,
     () => true,
     vi.fn(),
-    { cityRadius: 100 },
+    { city: true },
   );
-  expect(prepared).toEqual([[near, instances]]);
+  expect(prepared).toEqual([[near, far, hidden, instances]]);
   expect(hidden.visible).toBe(false);
   expect(near.frustumCulled).toBe(true);
   expect(compiledMeshes(scene)).toEqual([near, far, instances]);
@@ -103,9 +175,66 @@ it("warms nearby streets behind the camera without uploading the entire city", a
     camera,
     () => true,
     vi.fn(),
-    { cityRadius: 100 },
+    { city: true },
   );
-  expect(prepared[1]).toEqual([near, instances, ahead]);
+  expect(prepared[1]).toEqual([near, far, hidden, instances, ahead]);
+});
+
+it("covers every city material and warms hidden casters on the light's depth target", async () => {
+  const scene = new Scene();
+  const sun = new DirectionalLight();
+  sun.castShadow = true;
+  const depth = new RenderTarget();
+  sun.shadow.map = depth;
+  const group = new Group();
+  group.visible = false;
+  const tree = new Mesh(new BoxGeometry());
+  tree.castShadow = true;
+  const sign = new Mesh(new BoxGeometry());
+  sign.position.x = 5000;
+  group.add(tree, sign);
+  scene.add(sun, group);
+  const color = new RenderTarget();
+  let target = color;
+  const programs = new Set();
+  const casters: Object3D[] = [];
+  const compiler = {
+    getRenderTarget: () => target,
+    setRenderTarget: (next: RenderTarget | null) => {
+      target = next ?? color;
+    },
+    compileAsync: async (root: Object3D) => {
+      for (const mesh of compiledMeshes(root)) {
+        if (
+          target === depth &&
+          scene.overrideMaterial ===
+            new ShadowNode(sun, sun.shadow).getShadowMaterial()
+        )
+          casters.push(mesh);
+        else programs.add((mesh as Mesh).material);
+      }
+    },
+  };
+  await precompileSceneMeshes(
+    compiler,
+    scene,
+    new PerspectiveCamera(),
+    () => true,
+    vi.fn(),
+    { city: true },
+  );
+  expect(programs).toEqual(new Set([tree.material, sign.material]));
+  expect(casters).toEqual([tree]);
+  expect(target).toBe(color);
+  expect(scene.overrideMaterial).toBeNull();
+  expect(group.visible).toBe(false);
+  const late = new Mesh(new BoxGeometry());
+  late.castShadow = true;
+  late.visible = false;
+  await precompile(compiler, late, new PerspectiveCamera(), scene);
+  expect(casters).toContain(late);
+  expect(programs.has(late.material)).toBe(true);
+  expect(late.visible).toBe(false);
 });
 
 it("prepares separate buffers of late model meshes sharing the same shader", async () => {
@@ -167,15 +296,15 @@ it("prepares every selected mesh, including duplicate shader families, in one sc
 });
 
 it.each([
-  { backend: { isWebGPUBackend: true }, expected: 8 },
-  { backend: { isWebGLBackend: true, parallel: {} }, expected: 4 },
+  { backend: { isWebGPUBackend: true }, expected: 16 },
+  { backend: { isWebGLBackend: true, parallel: {} }, expected: 8 },
   { backend: { isWebGLBackend: true, parallel: null }, expected: 1 },
 ])(
   "warms each city object once across $expected passes and restores materials before yielding",
   async ({ backend, expected }) => {
     const scene = new Scene();
     const camera = new PerspectiveCamera();
-    const meshes = Array.from({ length: 9 }, () => new Mesh(new BoxGeometry()));
+    const meshes = Array.from({ length: 17 }, () => new Mesh(new BoxGeometry()));
     const hidden = new Mesh(new BoxGeometry());
     hidden.visible = false;
     scene.add(hidden, ...meshes);
@@ -200,18 +329,20 @@ it.each([
       camera,
       () => true,
       progress,
-      { cityRadius: 100 },
+      { city: true },
     );
     if (expected > 1) {
       expect(passes).toHaveLength(0);
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(passes).toHaveLength(2);
-      [...meshes, hidden].forEach((mesh, index) => expect(mesh.material).toBe(materials[index]));
+      [...meshes, hidden].forEach((mesh, index) =>
+        expect(mesh.material).toBe(materials[index]),
+      );
       await vi.waitFor(() => expect(passes).toHaveLength(expected));
     }
     expect(passes).toHaveLength(expected);
-    expect(passes.flat()).toHaveLength(meshes.length);
-    expect(new Set(passes.flat())).toEqual(new Set(meshes));
+    expect(passes.flat()).toHaveLength(meshes.length + 1);
+    expect(new Set(passes.flat())).toEqual(new Set([...meshes, hidden]));
     [...meshes, hidden].forEach((mesh, index) =>
       expect(mesh.material).toBe(materials[index]),
     );
@@ -245,7 +376,7 @@ it("keeps the target alive until the last WebGPU pass settles after leaving the 
     new PerspectiveCamera(),
     () => active,
     progress,
-    { cityRadius: 100 },
+    { city: true },
   );
   active = false;
   const dispose = vi.fn();

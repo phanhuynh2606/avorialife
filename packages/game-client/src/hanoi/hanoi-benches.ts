@@ -14,7 +14,8 @@ import {
 } from "@avoria/game-config";
 import type { StreetTreeInstance, TreeKind } from "../trees";
 import { BENCH_FRONT } from "../avatar/constants";
-import { CITY_BENCH_SPOTS, DONG_KINH_SQUARE, FOUNTAIN_SCALE } from "./city-prop-placements";
+import type { SidewalkPlacement } from "./sidewalk-plan";
+import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS, CITY_BENCH_SPOTS, DONG_KINH_SQUARE, FOUNTAIN_SCALE } from "./city-prop-placements";
 import { STONE_BENCH } from "./street-props";
 import { setVehicleBoxes } from "./prop-colliders";
 
@@ -88,6 +89,20 @@ function lakesideSpots(): BenchSpot[] {
     walked += length;
   }
   return spots;
+}
+
+export function planStreetBenches(
+  { streetSpots, vendors }: { streetSpots: readonly BenchSpot[]; vendors: readonly BenchObstacle[] },
+  surroundings: { trees: readonly BenchObstacle[]; sidewalk: readonly SidewalkPlacement[] },
+) {
+  return planHanoiBenches(streetSpots, [
+    ...surroundings.trees,
+    ...vendors,
+    ...surroundings.sidewalk.map(({ x, z, length, depth }) => ({ x, y: z, radius: Math.hypot(length, depth) / 2 })),
+    ...CITY_PROPS.map(({ position: [x, , y], size }) => ({ x, y, radius: size / Math.SQRT2 })),
+    ...POLYFORK_BINS.map(([x, , y]) => ({ x, y, radius: 0.4 })),
+    ...POLYFORK_MOPEDS.map(([x, , y]) => ({ x, y, radius: 1.1 })),
+  ]);
 }
 
 export function planHanoiBenches(

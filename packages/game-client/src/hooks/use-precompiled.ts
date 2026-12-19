@@ -2,9 +2,18 @@ import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useState, type RefObject } from "react";
 import * as THREE from "three/webgpu";
 
-const CITY_WEBGPU_PASSES = 8;
-const CITY_WEBGL_PASSES = 4;
+const CITY_WEBGPU_PASSES = 16;
+const CITY_WEBGL_PASSES = 8;
 const CITY_PASSES_PER_TASK = 2;
+
+// Three's scheduler.yield() inherits the priority between shader stages.
+export function scheduleBackgroundCompile(compile: () => Promise<void>) {
+  const { scheduler } = window as Window & {
+    scheduler?: { postTask(task: typeof compile, options: { priority: "background" }): Promise<void> };
+  };
+  if (scheduler?.postTask) void scheduler.postTask(compile, { priority: "background" });
+  else void compile();
+}
 
 type CompileProgress = (event: Pick<ProgressEvent, "loaded" | "total">) => void;
 type Compiler = {
@@ -17,6 +26,13 @@ type Compiler = {
     onProgress?: CompileProgress,
   ) => Promise<unknown>;
 };
+
+// R3F types the canvas as WebGLRenderer, while this app uses Three's common renderer.
+function hasTargets(
+  gl: Compiler,
+): gl is Compiler & Pick<PassCompiler, "getRenderTarget" | "setRenderTarget"> {
+  return "getRenderTarget" in gl && "setRenderTarget" in gl;
+}
 
 const scenePassCompilers = new WeakMap<
   Compiler,
@@ -74,7 +90,8 @@ export function registerScenePass(
   scenePassCompilers.set(renderer, compile);
   scenePassTargets.set(renderer, target);
   return () => {
-    if (scenePassTargets.get(renderer) === target) scenePassTargets.delete(renderer);
+    if (scenePassTargets.get(renderer) === target)
+      scenePassTargets.delete(renderer);
     if (scenePassCompilers.get(renderer) === compile)
       scenePassCompilers.delete(renderer);
   };
@@ -90,6 +107,7 @@ export async function precompile(
   camera: THREE.Camera,
   scene?: THREE.Scene,
   onProgress?: CompileProgress,
+  shadows = object !== scene,
 ) {
   if (typeof gl.compileAsync !== "function") return false;
   // r186 giữ khóa đèn theo info.calls nhưng compileAsync không tăng bộ đếm này.
@@ -123,6 +141,47 @@ export async function precompile(
     pending = compilePass
       ? compilePass(object, camera, scene, onProgress)
       : gl.compileAsync(object, camera, scene, onProgress);
+    if (shadows && scene && hasTargets(gl)) {
+      const jobs = [pending];
+      const target = gl.getRenderTarget();
+      const override = scene.overrideMaterial;
+      const masked: [THREE.Mesh, THREE.Mesh["material"]][] = [];
+      try {
+        scene.traverseVisible((node) => {
+          if (!(
+            node instanceof THREE.DirectionalLight &&
+            node.castShadow &&
+            node.shadow.map
+          ))
+            return;
+          // Three caches its shadow override per light. Compile against the real depth target.
+          if (jobs.length === 1) {
+            for (const [child] of saved) {
+              if (
+                !("material" in child) ||
+                child.castShadow ||
+                child.parent?.userData.hanoiShadowCaster
+              )
+                continue;
+              const mesh = child as THREE.Mesh;
+              masked.push([mesh, mesh.material]);
+              mesh.material = [];
+            }
+          }
+          scene.overrideMaterial = new THREE.ShadowNode(
+            node,
+            node.shadow,
+          ).getShadowMaterial();
+          gl.setRenderTarget(node.shadow.map);
+          jobs.push(gl.compileAsync!(object, node.shadow.camera, scene));
+        });
+      } finally {
+        for (const [mesh, material] of masked) mesh.material = material;
+        scene.overrideMaterial = override;
+        gl.setRenderTarget(target);
+      }
+      if (jobs.length > 1) pending = Promise.all(jobs);
+    }
   } finally {
     for (const [o, visible, culled] of saved) {
       o.visible = visible;
@@ -143,7 +202,81 @@ export async function precompile(
   }
 }
 
-/** Prepare nearby city meshes and keep the visible pass and hidden instance pools on both backends. */
+// Remember the latest culling decision while a distant cell waits for its pipeline.
+const waiting = new WeakMap<THREE.Mesh, { visible: boolean }>();
+
+export function setCellVisible(mesh: THREE.Mesh, visible: boolean) {
+  const pending = waiting.get(mesh);
+  if (pending) pending.visible = visible;
+  else mesh.visible = visible;
+}
+
+export function cityWarmupQueue(
+  gl: Compiler,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+) {
+  const cells = new Map<THREE.Mesh, { visible: boolean }>();
+  let cancel: (() => void) | undefined;
+  let stopped = false;
+  function release(mesh: THREE.Mesh) {
+    const entry = cells.get(mesh);
+    if (!entry || waiting.get(mesh) !== entry) return;
+    mesh.visible = entry.visible;
+    waiting.delete(mesh);
+    cells.delete(mesh);
+  }
+  function schedule() {
+    if (stopped || !cells.size) return;
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(run, { timeout: 200 });
+      cancel = () => cancelIdleCallback(id);
+    } else {
+      const id = setTimeout(run, 16);
+      cancel = () => clearTimeout(id);
+    }
+  }
+  function run(deadline?: IdleDeadline) {
+    const start = performance.now();
+    const batch: Promise<void>[] = [];
+    for (const mesh of cells.keys()) {
+      if (
+        batch.length &&
+        (batch.length >= 8 ||
+          performance.now() - start >= 8 ||
+          (deadline && deadline.timeRemaining() < 1))
+      )
+        break;
+      if (mesh.parent?.parent == null) {
+        release(mesh);
+        continue;
+      }
+      batch.push(
+        precompile(gl, mesh, camera, scene, undefined, false).then(
+          () => release(mesh),
+          () => release(mesh),
+        ),
+      );
+    }
+    void Promise.all(batch).then(schedule);
+  }
+  return {
+    defer(mesh: THREE.Mesh) {
+      const entry = { visible: mesh.visible };
+      cells.set(mesh, entry);
+      waiting.set(mesh, entry);
+      mesh.visible = false;
+    },
+    start: schedule,
+    dispose() {
+      stopped = true;
+      cancel?.();
+      for (const mesh of cells.keys()) release(mesh);
+    },
+  };
+}
+
+/** Prepare city shadow casters, instance pools and a representative of each material. */
 export async function precompileSceneMeshes(
   gl: Compiler,
   scene: THREE.Scene,
@@ -152,10 +285,12 @@ export async function precompileSceneMeshes(
   onProgress: (ratio: number) => void,
   {
     includeOffscreen = false,
-    cityRadius = 0,
+    city = false,
+    queue,
   }: {
     includeOffscreen?: boolean;
-    cityRadius?: number;
+    city?: boolean;
+    queue?: ReturnType<typeof cityWarmupQueue>;
   } = {},
 ) {
   const objects: THREE.Object3D[] = [];
@@ -170,28 +305,33 @@ export async function precompileSceneMeshes(
     camera.coordinateSystem,
     camera.reversedDepth,
   );
-  // Quay đầu xe có thể đưa cả bờ hồ phía sau camera vào khung trong một lượt.
-  const eye = camera.getWorldPosition(new THREE.Vector3());
-  const sphere = new THREE.Sphere();
-  const nearby = (object: THREE.Object3D) => {
-    if (!(object instanceof THREE.Mesh)) return false;
-    // Instance pools are selected separately, even outside the camera radius.
-    const bounds = object.geometry;
-    if (!bounds.boundingSphere) bounds.computeBoundingSphere();
-    if (!bounds.boundingSphere) return false;
-    sphere.copy(bounds.boundingSphere).applyMatrix4(object.matrixWorld);
-    return !sphere.isEmpty() && sphere.distanceToPoint(eye) <= cityRadius;
-  };
   const visible = new Set<THREE.Object3D>();
   scene.traverseVisible((object) => visible.add(object));
   const candidates: THREE.Object3D[] = [];
   scene.traverse((object) => candidates.push(object));
+  const materials = new Set<THREE.Material>();
   let sliceStart = started;
   for (const object of candidates) {
-    if (cityRadius > 0 && performance.now() - sliceStart >= 8) {
+    if (city && performance.now() - sliceStart >= 8) {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       if (!active()) return;
       sliceStart = performance.now();
+    }
+    if (
+      queue &&
+      object instanceof THREE.Mesh &&
+      object.parent?.userData.hanoiShadowCaster === false &&
+      !object.castShadow &&
+      !Array.isArray(object.material)
+    ) {
+      if (
+        materials.has(object.material) &&
+        (!visible.has(object) || !frustum.intersectsObject(object))
+      ) {
+        queue.defer(object);
+        continue;
+      }
+      materials.add(object.material);
     }
     // Three keys instance pipelines by object identity; a hidden pool needs its own warm-up before culling reveals it.
     const pooled =
@@ -215,11 +355,11 @@ export async function precompileSceneMeshes(
         (object as THREE.Sprite).isSprite ||
         (object as THREE.Line).isLine ||
         (object as THREE.Points).isPoints) &&
-      (pooled ||
+      (city ||
+        pooled ||
         (visible.has(object) &&
           (includeOffscreen ||
             !object.frustumCulled ||
-            (cityRadius > 0 && nearby(object)) ||
             frustum.intersectsObject(object))))
     )
       objects.push(object);
@@ -242,7 +382,7 @@ export async function precompileSceneMeshes(
       : backend?.isWebGLBackend && backend.parallel
         ? CITY_WEBGL_PASSES
         : 1;
-    const passes = cityRadius > 0 ? Math.min(limit, objects.length) : 1;
+    const passes = city ? Math.min(limit, objects.length) : 1;
     const selected = new Map(objects.map((object, i) => [object, i % passes]));
     type Drawable = THREE.Object3D & {
       material: THREE.Material | THREE.Material[];
@@ -272,13 +412,20 @@ export async function precompileSceneMeshes(
         }
         compileCalls++;
         pending.push(
-          precompile(gl, scene, camera, scene, (event) => {
-            if (!active() || !event.total) return;
-            progress[i] = event.loaded / event.total;
-            onProgress(
-              progress.reduce((sum, value) => sum + value, 0) / passes,
-            );
-          }),
+          precompile(
+            gl,
+            scene,
+            camera,
+            scene,
+            (event) => {
+              if (!active() || !event.total) return;
+              progress[i] = event.loaded / event.total;
+              onProgress(
+                progress.reduce((sum, value) => sum + value, 0) / passes,
+              );
+            },
+            city,
+          ),
         );
       } finally {
         // compileAsync captures its render list synchronously; never keep a mask across frames.

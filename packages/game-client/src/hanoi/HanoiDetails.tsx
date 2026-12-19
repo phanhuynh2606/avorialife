@@ -1,4 +1,5 @@
-import { useFrame } from "@react-three/fiber";
+import { precompile, scheduleBackgroundCompile } from "../hooks/use-precompiled";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useDispose } from "../hooks/use-dispose";
 import { useCitySurfacePixels } from "../hooks/use-city-surface-pixels";
 import { Character, SAMPLE_LOOKS } from "../character";
@@ -14,11 +15,12 @@ import { HanoiFlags, HanoiFlagMapContext } from "./street-flags";
 import { SidewalkLife } from "./sidewalk-life";
 import { useCityDetailPlan } from "../hooks/use-city-detail-plan";
 import { schedulePreparation } from "../preparation-frame";
-import { Children, memo, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, memo, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HanoiStreetLife } from "./HanoiStreetLife";
 
-import { HanoiPropsLayer } from "./HanoiPropsLayer";
+import { setBenchSeats } from "./hanoi-benches";
+import { HanoiPropColliders, HanoiPropsLayer, planHanoiProps } from "./HanoiPropsLayer";
 import {
   HanoiLandmarks,
   LANDMARK_MOUNT_R,
@@ -348,6 +350,7 @@ export const HanoiDetails = memo(function HanoiDetails({
   lampLights,
   landmarkRange = LANDMARK_MOUNT_R,
   landmarkShadow = LANDMARK_SHADOW_R,
+  deferDetails,
   streamLandmarks,
   onReady,
 }: {
@@ -356,6 +359,7 @@ export const HanoiDetails = memo(function HanoiDetails({
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
+  deferDetails?: boolean;
   streamLandmarks?: boolean;
   onReady?: () => void;
   nearbyGate?: HanoiGate["id"];
@@ -364,7 +368,19 @@ export const HanoiDetails = memo(function HanoiDetails({
 }) {
   const geometry = useMemo(buildDetails, []);
   const map = useContext(HanoiFlagMapContext);
-  const details = useCityDetailPlan(map);
+  const [deferred] = useState(deferDetails);
+  const details = useCityDetailPlan(map, deferred);
+  // Register bench seats and vehicle collision before the deferred meshes appear.
+  const props = useMemo(() => details && planHanoiProps({
+    trees: details.benchObstacles,
+    sidewalk: details.sidewalk,
+    benches: details.benches,
+  }), [details]);
+  useLayoutEffect(() => {
+    if (!props) return;
+    setBenchSeats(props.seats);
+    return () => setBenchSeats([]);
+  }, [props]);
   useDispose(geometry, (g) => g?.dispose());
   const surfacesReady = useCitySurfacePixels();
   const [mounted, setMounted] = useState(false);
@@ -376,7 +392,19 @@ export const HanoiDetails = memo(function HanoiDetails({
   const onMounted = useMemo(() => () => setMounted(true), []);
   const onTreesReady = useMemo(() => () => setTreesReady(true), []);
   const onSignsReady = useMemo(() => () => setSignsReady(true), []);
-  if (!surfacesReady || !details) return null;
+  const [propsBuilt, setPropsBuilt] = useState(false);
+  const onPropsBuilt = useMemo(() => () => setPropsBuilt(true), []);
+  const [nextLayer, setNextLayer] = useState(0);
+  const advance = useMemo(() => () => setNextLayer(index => index + 1), []);
+  function layer(index: number, child: ReactNode, built = true) {
+    if (!deferred) return child;
+    return (
+      <DeferredLayer built={built} active={!!streamLandmarks && index <= nextLayer} onReady={advance}>
+        {child}
+      </DeferredLayer>
+    );
+  }
+  if (!surfacesReady || !details || !props) return null;
   return (
     <DetailsMount onReady={onMounted}>
       <ChunkedMesh name="details" geometry={geometry}>
@@ -399,28 +427,32 @@ export const HanoiDetails = memo(function HanoiDetails({
         />
       ))}
       </group>
-      <group name="street life" userData={{ hanoiLayer: "street life" }}>
+      {layer(0, <group name="street life" userData={{ hanoiLayer: "street life" }}>
         <HanoiStreetLife night={night} lampLights={lampLights} />
-      </group>
-      <HanoiPropsLayer trees={details.benchObstacles} sidewalk={details.sidewalk} vignettes={lampLights !== 0} />
-      <HanoiLandmarks
+      </group>)}
+      <>
+        <HanoiPropColliders sidewalk={details.sidewalk} vignettes={lampLights !== 0} />
+        {layer(1, <HanoiPropsLayer plan={props} onBuilt={deferred ? onPropsBuilt : undefined} />, propsBuilt)}
+      </>
+      {layer(2, <HanoiLandmarks
         bridge={bridge}
         night={night}
         mountRange={landmarkRange}
         shadowRange={landmarkShadow}
         streamEnabled={streamLandmarks}
-      />
+      />)}
       <ServiceBuildings />
       <GameHall />
       <HanoiSigns districtSigns={details.districtSigns} night={night} hideNamHuongPlaque onReady={onSignsReady} />
-      <HanoiFlags night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />
-      <SidewalkLife placements={details.sidewalk} showVignettes={lampLights !== 0} />
+      {layer(3, <HanoiFlags prepared={details.flags} night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />)}
+      {layer(4, <SidewalkLife placements={details.sidewalk} showVignettes={lampLights !== 0} />)}
       <Suspense fallback={null}>
         {fallingLeaves && <FallingLeaves groups={details.treeGroups} />}
         <NearbyStreetTrees groups={details.treeGroups} onReady={onTreesReady} />
+        <StreetTrees kind="hedge" instances={details.medianShrubs} maxDistance={90} />
       </Suspense>
-      <HanoiSkyline night={night} groups={details.treeGroups} />
-      <HanoiModels night={night} />
+      {layer(5, <HanoiSkyline data={details.skyline} night={night} groups={details.treeGroups} />)}
+      {layer(6, <HanoiModels night={night} />)}
       {HANOI_GATES.map((gate) => (
         <group
           key={gate.id}
@@ -479,4 +511,43 @@ function DetailsMount({ children, onReady }: { children: ReactNode; onReady: () 
     return schedulePreparation(() => setCount(document.hidden ? parts.length : count + 1));
   }, [count, parts.length, onReady]);
   return parts.slice(0, count);
+}
+
+function DeferredLayer({ active, children, onReady, built }: {
+  built: boolean;
+  active: boolean;
+  children: ReactNode;
+  onReady: () => void;
+}) {
+  const get = useThree(state => state.get);
+  const group = useRef<THREE.Group>(null);
+  const [mounted, setMounted] = useState(false);
+  const [ready, setReady] = useState(false);
+  const frames = useRef(0);
+  useFrame(() => {
+    if (active && !mounted && ++frames.current === 4) setMounted(true);
+  });
+  useEffect(() => {
+    if (!mounted || !built || !group.current) return;
+    let cancelled = false;
+    const { gl, camera, scene } = get();
+    const layer = group.current;
+    const compile = async () => {
+      if (cancelled) return;
+      // Three sorts by geometry, even when the instance batch already has bounds.
+      layer.traverse(mesh => {
+        if (!(mesh instanceof THREE.InstancedMesh)) return;
+        const geometry = mesh.geometry;
+        if (!geometry.boundingSphere && geometry.boundingBox)
+          geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
+      });
+      await precompile(gl, layer, camera, scene, undefined, false);
+      if (cancelled) return;
+      setReady(true);
+      onReady();
+    };
+    scheduleBackgroundCompile(compile);
+    return () => { cancelled = true; };
+  }, [get, mounted, built, onReady]);
+  return mounted ? <group ref={group} visible={ready}>{children}</group> : null;
 }

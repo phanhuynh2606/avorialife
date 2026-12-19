@@ -21,6 +21,7 @@ import { loadSettings, playbackSettings, saveSettings, useSetting, type PlayerSe
 import { HudChat, type HudChatProps } from "./play/HudChat";
 import { MobileWalkControls } from "./play/MobileWalkControls";
 import { MobileContextAction } from "./play/MobileContextAction";
+import { NewsPopup } from "./settings/NewsPopup";
 import { LATEST_NEWS } from "../lib/whats-new";
 import { useCompactHud } from "../hooks/use-compact-hud";
 import { drivingPreferences } from "@avoria/game-client/drive-input";
@@ -146,6 +147,7 @@ export function Hud({
   orderBadge,
   mailBadge,
   notificationBadge,
+  newsReady = false,
   tutorialFinished = false,
   locationName = "Vườn nhà",
   outdoorPosition,
@@ -194,6 +196,7 @@ export function Hud({
   orderBadge?: number;
   mailBadge?: number;
   notificationBadge?: number;
+  newsReady?: boolean;
   tutorialFinished?: boolean;
   locationName?: string;
   outdoorPosition?: Point;
@@ -628,6 +631,9 @@ export function Hud({
       )}
 
       {reporting && <SupportPanel bridge={bridge} reportBug onClose={() => setReporting(false)} />}
+      {newsReady && tutorialFinished && !settings && !reporting && (
+        <NewsPopup seenNews={prefs.seenNews} setPref={setPref} />
+      )}
       <GameSettings
         bridge={bridge}
         open={settings}

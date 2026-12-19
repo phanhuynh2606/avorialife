@@ -27,13 +27,14 @@ import {
   drivingCoursePrecinct,
   atDrivingStation,
 } from "@avoria/game-config";
-import type { GameBridge } from "@avoria/game-client/bridge";
+import type { GameBridge, GameEvent } from "@avoria/game-client/bridge";
 import { api, ApiError, idempotentApi } from "../lib/api";
 
 const path = ApiRoutes.DRIVING_EXAM.BASE;
 const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
 const STATUS_INTERVAL_MS = 1000;
 const EMPTY_STATIONS = {
+  position: undefined as Extract<GameEvent, { type: "cityMove" }> | undefined,
   checkIn: false,
   yardDoor: false,
   theory: false,
@@ -82,7 +83,9 @@ export function useDrivingExam(
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [completed, setCompleted] = useState<DrivingExamView>();
+  const [result, setCompleted] = useState<DrivingExamView>();
+  const lastMove = useRef<Extract<GameEvent, { type: "cityMove" }> | undefined>(undefined);
+  useEffect(() => { lastMove.current = undefined; }, [bridge, interior]);
   const [stations, setStations] = useState(EMPTY_STATIONS);
   const busyRef = useRef(false);
   const applied = useRef(0);
@@ -155,6 +158,13 @@ export function useDrivingExam(
   const missingVehicle = !!(
     active && board?.missingVehicleReasons?.[active.license]
   );
+  // Reload can restore the yard after the server has already graded the attempt.
+  const completed = result ?? (!active && inGround && !lobby
+    ? board?.attempts.find(({ course }) => {
+        const first = course.checkpoints[0];
+        return first && drivingCourseYard(first, course.layout)?.code === interior;
+      })
+    : undefined);
   const course = active?.course;
   const shownCourse = course ?? (inGround ? completed?.course : undefined);
   const first = shownCourse?.checkpoints[0];
@@ -169,6 +179,18 @@ export function useDrivingExam(
       : DRIVING_STATIONS.A1.theory;
   const checkpoint = active?.next ?? 0;
   const deadlineAt = active?.deadlineAt;
+  const yardStations = precinct && DRIVING_STATIONS[precinct];
+  const destination = !inGround ? undefined
+    : lobby ? phase === THEORY ? theoryStation
+      : phase === SAFETY ? DRIVING_LOBBY_EXIT
+      : completed ? DRIVING_GROUND.door : DRIVING_CHECK_IN
+    : completed ? stations.riding
+      ? yardCode === DRIVING_FORMER_B.code ? DRIVING_FORMER_B_RETURN : yardStations?.return
+      : first && drivingCourseYard(first, shownCourse?.layout)?.door
+    : phase === SAFETY && !stations.riding ? yardStations?.pickup
+    : shownCourse?.checkpoints[checkpoint];
+  const targetX = destination?.x;
+  const targetY = destination?.y;
   useEffect(() => {
     // Legacy attempts enter from the street and have no return station.
     if (interior === DRIVING_LEGACY.code && completed && !active)
@@ -178,6 +200,8 @@ export function useDrivingExam(
   useEffect(() => {
     bridge.send({
       type: "drivingCourse",
+      target: targetX !== undefined && targetY !== undefined ? { x: targetX, y: targetY } : undefined,
+      theoryX: lobby && phase === THEORY ? theoryStation.x : undefined,
       course:
         inGround &&
         !lobby &&
@@ -190,6 +214,9 @@ export function useDrivingExam(
   }, [
     bridge,
     checkpoint,
+    theoryStation,
+    targetX,
+    targetY,
     shownCourse,
     completed,
     inGround,
@@ -215,8 +242,9 @@ export function useDrivingExam(
       yardCode === DRIVING_FORMER_B.code
         ? DRIVING_FORMER_B_RETURN
         : zone && zone.return;
-    return bridge.onEvent((event) => {
+    const update = (event: GameEvent) => {
       if (event.type !== "cityMove") return;
+      lastMove.current = event;
       const next = {
         checkIn: lobby && atDrivingStation(event, DRIVING_CHECK_IN),
         yardDoor: lobby && atDrivingStation(event, DRIVING_LOBBY_EXIT),
@@ -240,6 +268,7 @@ export function useDrivingExam(
           atDrivingStation(event, returnStation)
         ),
         riding: !!event.riding,
+        position: event,
       };
       setStations((old) =>
         old.checkIn === next.checkIn &&
@@ -248,11 +277,15 @@ export function useDrivingExam(
         old.pickup === next.pickup &&
         old.start === next.start &&
         old.return === next.return &&
-        old.riding === next.riding
-          ? old
-          : next,
+        old.riding === next.riding &&
+        old.position &&
+        Math.hypot(old.position.x - event.x, old.position.y - event.y) < 0.5 &&
+        Math.abs(old.position.heading - event.heading) < Math.PI / 36
+          ? old : next,
       );
-    });
+    };
+    if (lastMove.current) update(lastMove.current);
+    return bridge.onEvent(update);
   }, [
     bridge,
     startX,
@@ -388,6 +421,7 @@ export function useDrivingExam(
     precinct,
     yardCode,
     stations,
+    target: destination,
     ride,
     lobby,
   };

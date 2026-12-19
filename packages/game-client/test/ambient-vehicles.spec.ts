@@ -4,6 +4,7 @@ import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
+import { spawnRoadUser } from "../src/hanoi/ambient-traffic";
 import {
   createAmbientFleet,
   createAmbientVehicleMesh,
@@ -136,6 +137,12 @@ it.each(AMBIENT_VEHICLE_MODELS.car)(
     );
     scene.name = url.split("/").at(-1)!;
     const batch = createAmbientVehicleMesh(scene, 2);
+    const npc = spawnRoadUser("car", {
+      a: { x: 0, y: 0 }, b: { x: 0, y: 10 }, yaw: 0, length: 10, links: [{ to: 0 }],
+    }, 0, batch.geometry.boundingBox);
+    const bounds = new THREE.Box3().setFromObject(scene, true);
+    expect(npc.halfWidth).toBeGreaterThanOrEqual(Math.max(-bounds.min.x, bounds.max.x) - 1e-5);
+    expect(npc.halfLength).toBeGreaterThanOrEqual(Math.max(-bounds.min.z, bounds.max.z) - 1e-5);
     const joints = batch.geometry.getAttribute("ambientJoint");
     const axes = new Map<string, number>();
     for (let i = 0; i < joints.count; i++) {

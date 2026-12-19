@@ -16,6 +16,7 @@ import { POI_SERVICE, VEHICLE_SHOP_POI, type Point } from "./world";
 export const DRIVING_LICENSE = { A1: "A1", B: "B" } as const;
 export type DrivingLicense =
   (typeof DRIVING_LICENSE)[keyof typeof DRIVING_LICENSE];
+export const EXAM_VEHICLES = { A1: "motorbike", B: "car" } as const;
 export const DrivingLicenseSchema = z.nativeEnum(DRIVING_LICENSE);
 export const DRIVING_EXAM_SHOP_POI = {
   [DRIVING_LICENSE.A1]: VEHICLE_SHOP_POI.CHU_BAY,

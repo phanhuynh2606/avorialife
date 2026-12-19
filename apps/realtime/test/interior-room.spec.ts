@@ -100,6 +100,20 @@ it("kiểm tra vòng xanh sau khi realtime nhận vị trí đang chờ xử lý
   expect(data.zoneId).toBe(drivingGroundZone("player"));
 });
 
+it("ra phố đi bộ nếu xe cá nhân đang sạc khi kết thúc thi", async () => {
+  const data: InteriorSocketData = {
+    pos: LICENSE_CENTER_POI.at, zoneId: LICENSE_CENTER_POI.zoneId,
+    vehicle: "ebike", riding: true, vehicleYaw: 2, lifecycle: 0, lastMoveAt: 0,
+  };
+  const { handlers } = driver(data);
+  await handlers.get(RealtimeEvents.INTERIOR_ENTER)!({ code: DRIVING_GROUND.code });
+  expect(data.interior?.exam?.vehicle).toBe("motorbike");
+  data.chargeUntil = Date.now() + 60000;
+  await handlers.get(RealtimeEvents.INTERIOR_LEAVE)!();
+  expect(data).toMatchObject({ riding: false, vehicle: "ebike", zoneId: LICENSE_CENTER_POI.zoneId });
+  expect(data.vehicleYaw).toBeUndefined();
+});
+
 it("giữ xe và hướng ở cửa khi vào/ra bãi thi riêng", async () => {
   const data = {
     pos: LICENSE_CENTER_POI.at,

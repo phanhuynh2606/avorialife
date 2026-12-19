@@ -516,6 +516,14 @@ export function buildLeafy(o: { seed: number; trunkH: number; trunkR: number; br
   return finish();
 }
 
+/** Bụi tròn đứng riêng trên dải phân cách, rộng khoảng 0,9 m: hai cụm thẻ lá có lõi chồng lệch nhau. */
+export function buildHedge() {
+  const { add, rnd, finish } = makeKit(LEAFY_COLORS, 401);
+  const parts = { core: "core" as const, cards: "pointedCards" as const };
+  for (const x of [-0.15, 0.15]) foliage(add, rnd, v(x, 0.4 + rnd() * 0.08, rnd() * 0.1), 0.42, parts, 1, 1.8);
+  return finish();
+}
+
 // ─────────────────────────────── KHẾ ───────────────────────────────
 // Bảng .img2threejs/starfruit_reference.png (bảng 2): cao 4,5 m, tán ~5,5 m rộng hơn cao. Thân xoắn nghiêng, tách ở
 // ~1,5 m thành 3 cành chính, mỗi cành tách tiếp 2 nhánh; đầu mỗi nhánh là 1 tầng lá kép lông chim dẹt, xoè, mép rủ;

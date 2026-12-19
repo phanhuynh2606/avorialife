@@ -17,7 +17,7 @@ import {
   DONG_KINH_SQUARE,
 } from "../src/hanoi/city-prop-placements";
 import { hanoiBenchTreeObstacles } from "../src/hanoi/city-detail-plan";
-import { planHanoiProps } from "../src/hanoi/HanoiPropsLayer";
+import { benchCandidates, planHanoiProps } from "../src/hanoi/HanoiPropsLayer";
 import {
   BENCH_CLEARANCE,
   BENCH_HALF_DEPTH,
@@ -26,6 +26,7 @@ import {
   BENCH_RADIUS,
   benchFront,
   hitsBench,
+  planStreetBenches,
   treeBenchObstacle,
   type BenchObstacle,
 } from "../src/hanoi/hanoi-benches";
@@ -44,6 +45,12 @@ const props = planHanoiProps({
   sidewalk,
 }).props;
 const benches = props[STONE_BENCH];
+it("restores the same bench poses from the details worker as the fallback", () => {
+  const surroundings = { trees: hanoiBenchTreeObstacles(), sidewalk };
+  const planned = planStreetBenches(structuredClone(benchCandidates()), surroundings);
+  const restored = planHanoiProps({ ...surroundings, benches: structuredClone(planned) });
+  expect(restored.props[STONE_BENCH]).toEqual(benches);
+});
 const model = buildStreetProp(STONE_BENCH).solid;
 model.computeBoundingBox();
 const bounds = model.boundingBox!;

@@ -10,9 +10,19 @@ import {
 } from "@avoria/game-config";
 import { expect, it } from "vitest";
 import { HANOI_DISTRICT, hanoiDistrict } from "../src/hanoi/hanoi-houses";
-import { planFlags } from "../src/hanoi/street-flags";
+import { buildFlagGeometry, planFlags } from "../src/hanoi/street-flag-geometry";
+import { packGeometry, restoreGeometry } from "../src/geometry-transfer";
 
-it("mounts four alternating flags on each eligible boulevard lamp", () => {
+it("keeps low-detail flag geometry intact across worker transfer", () => {
+  const geometry = buildFlagGeometry(planFlags(), true)!;
+  const restored = restoreGeometry(structuredClone(packGeometry(geometry)));
+  expect(restored.getAttribute("position").count).toBe(geometry.getAttribute("position").count);
+  expect(restored.boundingSphere).toEqual(geometry.boundingSphere);
+  restored.dispose();
+  geometry.dispose();
+});
+
+it("hangs one national + party pair on every third eligible boulevard lamp", () => {
   const { lamps, festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk);
   const { lampFlags } = planFlags();
   const center = serviceBuildingFrame(
@@ -23,28 +33,20 @@ it("mounts four alternating flags on each eligible boulevard lamp", () => {
     Math.hypot(b.x - center.x, b.z - center.y) ? a : b,
   );
   expect(lamps).toContain(nearest);
-  const flaggedLamps = festiveLamps.filter((lamp) => lamp !== nearest);
+  // Cụm 4 lá xoè trên mọi cột trông như cánh quạt (PO 18/12): chỉ còn một cặp, cách 2 cột.
+  const flaggedLamps = festiveLamps.filter((lamp) => lamp !== nearest).filter((_, n) => n % 3 === 0);
   expect(lampFlags).toHaveLength(flaggedLamps.length);
   expect(lampFlags.length).toBeGreaterThan(10);
-  expect(lampFlags.length).toBeLessThan(lamps.length);
-  for (const [i, cluster] of lampFlags.entries()) {
+  for (const [i, pair] of lampFlags.entries()) {
     const lamp = flaggedLamps[i]!;
-    expect(lamps).toContain(lamp);
-    expect(cluster.map(({ kind }) => kind)).toEqual([
-      "national",
-      "party",
-      "national",
-      "party",
-    ]);
+    expect(pair.map(({ kind }) => kind)).toEqual(["national", "party"]);
     expect(hanoiSurfaceAt({ x: lamp.x, y: lamp.z })).toBe("sidewalk");
-    for (const [j, flag] of cluster.entries()) {
+    for (const flag of pair) {
       expect(flag.anchor).toEqual({ x: lamp.x, y: lamp.z });
       expect(flag.height - lamp.y).toBeGreaterThan(2.5);
-      const adjacent = cluster[(j + 1) % 4]!.outward;
-      expect(
-        flag.outward.x * adjacent.x + flag.outward.y * adjacent.y,
-      ).toBeCloseTo(0);
     }
+    // Hai lá quay lưng vào nhau thay vì xoè vuông góc.
+    expect(pair[0]!.outward.x * pair[1]!.outward.x + pair[0]!.outward.y * pair[1]!.outward.y).toBeCloseTo(-1);
   }
 });
 

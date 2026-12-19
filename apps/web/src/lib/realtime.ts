@@ -1,3 +1,4 @@
+import { interiorOfZone, isDrivingInterior } from "@avoria/game-config";
 import { ShipperOfferEventSchema, type ShipperOfferEvent } from "@avoria/contracts";
 // Kết nối Socket.IO tới apps/realtime: tự gửi zone:join khi nối/nối lại, refresh token khi hết hạn, xử lý SESSION_REPLACED / BAN / chat ack.
 import { io, type Socket } from "socket.io-client";
@@ -85,6 +86,13 @@ export function createRealtimeClient(
   let seq = 0;
   let handshakeToken: string | null = null;
   let resumeKey: string | undefined;
+  const examResume = "avoria.examResume";
+  function rememberExam(inExam: boolean) {
+    try {
+      if (inExam && resumeKey) sessionStorage.setItem(examResume, resumeKey);
+      else sessionStorage.removeItem(examResume);
+    } catch { /* Storage disabled. Socket reconnect still uses the in-memory key. */ }
+  }
   let probing = false;
   let awaitingSnapshot = false;
   let recoveringAuth = false;
@@ -220,6 +228,7 @@ export function createRealtimeClient(
     awaitingSnapshot = false;
     nearby.clear();
     for (const p of snapshot.players) nearby.set(p.playerId, p);
+    rememberExam(isDrivingInterior(interiorOfZone(snapshot.zoneId)?.code));
     handlers.onSnapshot(snapshot);
     handlers.onReconnecting(false);
     // Đọc lại bàn sau khi server đã khôi phục chỗ đứng trong sảnh.
@@ -313,6 +322,10 @@ export function createRealtimeClient(
     joinZone: () => {
       wantJoin = true;
       retried = false;
+      try {
+        const saved = sessionStorage.getItem(examResume);
+        if (saved && /^[0-9a-f]{32}$/.test(saved)) resumeKey ??= saved;
+      } catch { /* Storage disabled. */ }
       resumeKey ??= Array.from(crypto.getRandomValues(new Uint32Array(4)),
         (part) => part.toString(16).padStart(8, "0")).join("");
       if (isOffline()) offline();
@@ -321,6 +334,7 @@ export function createRealtimeClient(
     },
     leaveZone: () => {
       wantJoin = false;
+      rememberExam(false);
       resumeKey = undefined;
       handlers.onReconnecting(false);
       if (socket.connected) socket.emit(RealtimeEvents.ZONE_LEAVE);

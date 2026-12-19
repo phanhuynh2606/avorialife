@@ -84,6 +84,7 @@ Vietnamese labels with diacritics are significantly longer than English. Popups 
 
 Each rule stops a bug class the PO has already reported. Check every screen of the same kind, not only the one you touch.
 
+- **Guide each step.** Mark the current destination in the scene and on the minimap. Show why a button is disabled beside it and how to enable it (19/12/2026).
 - **Keep the chosen display mode.** A mode the player picks or the device sets (landscape phone, expanded panel, tab) must survive navigation inside the same panel. Opening an app from a landscape phone must not switch it to portrait (18/12/2026).
 - **Label every number.** A bare value such as "69 phút" or "2/5" needs words that say what it counts: "Còn 69 phút", "Thu hoạch 2/5" (18/12/2026).
 - **Show gameplay values from the gameplay source.** Speed, range, price and limits must come from the same function the game uses, such as `upgradedVehicle` or `vehicleSpeed`. Do not recompute them from base config: the HUD once showed "73 km/h · max 70" for an upgraded car (18/12/2026).

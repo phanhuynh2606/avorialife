@@ -104,7 +104,7 @@ class Model:
         obj = bpy.data.objects.new("SM_TrungTamSatHach", bpy.data.meshes.new("TrungTamSatHach"))
         bpy.context.collection.objects.link(obj)
         obj.data.materials.append(surface("SatHach_Paint", .78))
-        obj.data.materials.append(surface("SatHach_Glass", .24, warm_emission=.08))
+        obj.data.materials.append(surface("SatHach_Glass", .24, warm_emission=.15))
         obj.data.materials.append(surface("SatHach_Sign", .78, warm_emission=.25))
         combined = bmesh.new()
         color_layer = combined.loops.layers.float_color.new("COLOR_0")
@@ -142,7 +142,7 @@ def ground_floor(model):
         for z in (.19, .42, 3.9):
             box("Cream", (x, y - .12, z), (.56, .29, .16))
 
-    # The opening itself remains empty through to the red-and-white at-grade yard.
+    # Keep the driving lane clear up to the rear doors.
     for i in range(20):
         a, b = (math.pi * j / 20 for j in (i, i + 1))
 
@@ -179,10 +179,38 @@ def ground_floor(model):
         x = ARCH_X + side * 2.39
         for i in range(8):
             box(("Red", "White")[i % 2], (x, -2.64 + i * .9, .086), (.24, .9, .12))
+    # Cửa kính chia ô, lam gỗ, biển chỉ dẫn và đèn dưới vòm
+    box("Cream", (4, 4.17, 2.25), (8.35, .04, 4.48))
+    for i in range(-3,4):
+        x = 4+i*1.09
+        box("Teal", (x,4.11,1.09),(1.08,.08,2.16))
+        box("GlassLight" if abs(i)>1 else "Glass", (x,4.055,1.28),(.98,.04,1.49))
+        box("Brass",(x,4.015,.51),(.98,.025,.06))
+        box("Cream",(x,4.015,1.78),(.98,.025,.04))
+        for j in range(4):
+            box("Tile",(x-.4+j*.26,4.055,3.72),(.165,.08,1.24))
+    for side in (-1,1):
+        x = 4+side*2.42
+        box("Teal",(x,4.06,2.61),(.52,.14,.85))
+        box("Sign", (x,3.97,2.61),(.27,.06,.58))
+        box("Brass",(4+side*.47,3.99,1.13),(.04,.07,.55))
+        box("Cream",(x,0,1.55),(.22,7.65,3.1))
+        for z in (.38,1.04):
+            box("Teal",(x-side*.12,0,z),(.06,7.65,.12))
+        for yp in (-3,-.9,1.2,3.3):
+            box("Teal",(x,yp,1.55),(.35,.25,3.1))
+            box("Brass",(x,yp,2.94),(.41,.32,.13))
+            box("Sign", (x-side*.2,yp,2.45),(.1,.23,.46))
+            box("White",(4+side*1.86,yp,.044),(.095,1.92,.015))
+    for yp in (-2,0,2):
+        box("Cream",(4,yp,4.48),(3.2,.31,.13))
+        box("Sign", (4,yp,4.38),(2.86,.19,.08))
+    for yp in (-2.6,-.25,2.1):
+        model.prism("White",[(3.46,.052),(4.54,.052),(4,.06)],yp,yp+.08)
     # Tầm mắt ở vạch xanh nhìn vào trong vòm, thấp hơn biển chính ngoài phố.
-    box("Teal", (ARCH_X, 4.15, 2.6), (4.25, .05, .84))
-    model.lettering("TRUNG TÂM SÁT HẠCH", (ARCH_X, 4.118, 2.74), 3.95, .32, "Sign")
-    model.lettering("LỐI VÀO SA HÌNH A1 · B", (ARCH_X, 4.118, 2.42), 3.95, .19, "Sign")
+    box("Teal", (ARCH_X, 4.03, 2.6), (4.25, .05, .84))
+    model.lettering("TRUNG TÂM SÁT HẠCH", (ARCH_X, 3.99, 2.78), 3.95, .32, "Sign")
+    model.lettering("LỐI VÀO SA HÌNH A1 · B", (ARCH_X, 3.99, 2.41), 3.95, .30, "Sign")
 
 
 def upper_floor(model):

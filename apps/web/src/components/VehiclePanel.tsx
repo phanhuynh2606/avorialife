@@ -81,6 +81,7 @@ export function VehicleShop({
   const vehicles = Object.entries(VEHICLES).filter(([, v]) => v.soldAt === shop);
   function renderCard([kind, v]: [VehicleCode, VehicleDef]) {
     const owned = state.vehicles.find((x) => x.kind === kind);
+    const stats = upgradedVehicle(v, owned?.upgrades);
     const register = () => run(async () => {
       setDrawing(kind);
       try {
@@ -134,8 +135,8 @@ export function VehicleShop({
         </div>
         <b className="vh-name">{v.name}</b>
         <div className="vh-stats">
-          <span><VehIcon.speed /> {Math.round(upgradedVehicle(v, owned?.upgrades).speed * 3.6)} km/h</span>
-          <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {v.rangeM ? formatDistance(v.rangeM) : ENERGY_LABEL[v.energy]}</span>
+          <span><VehIcon.speed /> {Math.round(stats.speed * 3.6)} km/h</span>
+          <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {stats.rangeM ? formatDistance(stats.rangeM) : ENERGY_LABEL[v.energy]}</span>
         </div>
         {owned && plateSeries(v).length > 0 && (
           owned.plate ? <PlateDetails vehicle={owned} /> :
@@ -251,8 +252,9 @@ export function FuelStation({
   const fuel = FUEL_STATIONS[code]!;
   const active = state.vehicles.find((v) => v.kind === state.active);
   const charging = useChargeLeft(active?.chargeUntil);
-  const def = active ? (VEHICLES[active.kind] ?? null) : null;
-  const cost = active ? refuelCost(active.kind, active.fuelM) : 0;
+  const base = active && VEHICLES[active.kind];
+  const def = base && upgradedVehicle(base, active?.upgrades);
+  const cost = active && def ? refuelCost(active.kind, active.fuelM, { [active.kind]: def }) : 0;
   return (
     <div className="gpn-qlist">
       <p>
@@ -266,7 +268,7 @@ export function FuelStation({
       ) : (
         <>
           <p>
-            {def.name}: còn {formatDistance(active!.fuelM)} / {formatDistance(def.rangeM)}
+            {def.name}: còn {formatDistance(active!.fuelM)} / {fuel === "electric" ? "Đầy pin" : "Đầy bình"} {formatDistance(def.rangeM)}
           </p>
           <button
             type="button"
@@ -377,18 +379,41 @@ export function VehicleGauge({
     return () => window.removeEventListener("keydown", onKey);
   }, [state.vehicles.length, callerOpen]);
   if (!state.vehicles.length) return null;
-  const def = active ? (VEHICLES[active.kind] ?? null) : null;
+  const base = active && VEHICLES[active.kind];
+  const def = base && upgradedVehicle(base, active?.upgrades);
   const ratio = def && def.rangeM ? active!.fuelM / def.rangeM : 1;
   const low = ratio < FUEL_CONFIG.lowRatio;
   const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+  const speed = Math.abs(kmh);
+  const max = def ? Math.round(def.speed * 3.6) : 0;
+  const progress = max ? Math.min(1, speed / max) : 0;
+  const energy = def?.rangeM && def.energy !== "none" && active && Number.isFinite(active.fuelM)
+    ? `${def.energy === "petrol" ? "Xăng" : "Pin"} · ${formatDistance(active.fuelM)}` : "";
   return (
+    <>
+    {riding && def && (
+      <button type="button" className="vhud-dial" aria-expanded={mobileDetails}
+        aria-label={`Tốc độ ${speed} km/h, tối đa ${max} km/h. ${energy}. Chi tiết xe`}
+        onClick={() => setMobileDetails(!mobileDetails)}>
+        <svg viewBox="0 0 220 220">
+        <defs><linearGradient id="vehicleArc"><stop stopColor="#53edcd"/><stop offset="1" stopColor="#8addff"/></linearGradient></defs>
+        <circle cx="110" cy="110" r="96" fill="none" stroke="#ffffff30" strokeWidth="7" pathLength="360" strokeDasharray="244 360" transform="rotate(148 110 110)" strokeLinecap="round"/>
+        <circle cx="110" cy="110" r="96" fill="none" stroke="url(#vehicleArc)" strokeWidth="7" pathLength="360" strokeDasharray={`${244 * progress} 360`} transform="rotate(148 110 110)" strokeLinecap="round"/>
+        {Array.from({ length: 41 }, (_, i) => (
+         <path key={i} transform={`rotate(${-122 + i * 6.1} 110 110)`} d={i % 5 ? "M110 21v4" : "M110 21v8"} stroke={i / 40 < progress ? "#b4fff9" : "#ffffff80"} strokeWidth={i % 5 ? 1 : 2} />
+        ))}<path transform="rotate(122 110 110)" d="M110 9v15" stroke="#ffb374" strokeWidth="5" strokeLinecap="round"/>
+        <text x="110" y="55" fontSize="16">Tốc độ</text>
+        <text x="108" y="117" fontWeight={700} letterSpacing="-3" fontSize="76">{speed}</text>
+        <text x="110" y="139" fontSize="18">km/h</text>
+        <text x="110" y="164" fontSize="16" fill="#ffd1a4">Tối đa {max} km/h</text>
+        <text x="110" y="186" fontSize="16">{energy}</text>
+        {energy && <><rect x="83" y="193" width="54" height="4" rx="2" fill="#fff5"/><rect x="83" y="193" width={54 * pct / 100} height="4" rx="2" fill="#7cf8dc"/>
+        </>}
+        </svg>
+      </button>
+    )}
     <div className="vhud-wrap" data-vehicle-details={riding && mobileDetails ? "" : undefined}>
       <VehicleRadio riding={riding} onToast={onToast} />
-      {riding && (
-        <button type="button" className="vhud-mobile-speed" aria-expanded={mobileDetails} aria-label={`${Math.abs(kmh)} km/h, chi tiết xe`} onClick={() => setMobileDetails(!mobileDetails)}>
-          <b className="num">{Math.abs(kmh)}</b> km/h
-        </button>
-      )}
       {callerOpen && (
         <div className="vhud-caller" role="dialog" aria-label="Gọi xe nhanh">
           <div className="vhud-caller-head">
@@ -412,7 +437,8 @@ export function VehicleGauge({
               </span>
             </button>
             {state.vehicles.map((v) => {
-              const vDef = VEHICLES[v.kind];
+              const model = VEHICLES[v.kind];
+              const vDef = model && upgradedVehicle(model, v.upgrades);
               const isCurrent = state.active === v.kind;
               const isCharging = !!v.chargeUntil && new Date(v.chargeUntil).getTime() > Date.now();
               const vPct = vDef?.rangeM ? Math.max(0, Math.min(100, Math.round((v.fuelM / vDef.rangeM) * 100))) : 100;
@@ -429,7 +455,7 @@ export function VehicleGauge({
                     <b>{vDef?.name ?? v.kind}</b>
                     {v.plate && <small>{v.plate}</small>}
                     <small>
-                      {vDef ? `${Math.round(upgradedVehicle(vDef, v.upgrades).speed * 3.6)} km/h` : ""}
+                      {vDef ? `${Math.round(vDef.speed * 3.6)} km/h` : ""}
                       {vDef && vDef.energy !== "none"
                         ? isCharging
                           ? " · Đang sạc"
@@ -456,10 +482,10 @@ export function VehicleGauge({
         <div className="vhud-info">
           <div className="vhud-top">
             <span className="vhud-name">{def ? def.name : "Đang đi bộ"}</span>
-            {def && (
+            {def && !riding && (
               <span className="vhud-speed">
                 <b>{kmh}</b>
-                <small>km/h · tối đa {Math.round(upgradedVehicle(def, active?.upgrades).speed * 3.6)}</small>
+                <small>km/h · tối đa {max}</small>
               </span>
             )}
           </div>
@@ -532,6 +558,7 @@ export function VehicleGauge({
         </div>
       </div>
     </div>
+    </>
   );
 }
 

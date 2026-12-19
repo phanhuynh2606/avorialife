@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Vector3 } from "three/webgpu";
-import { vehicleYawDelta } from "@avoria/game-config";
+import { vehicleYawDelta, type VehicleCode } from "@avoria/game-config";
+import { moveCityVehicle } from "../hanoi/vehicle-motion";
 import {
   MOVEMENT_CORRECTION_REASON,
   type MovementCorrectionReason,
@@ -67,6 +68,7 @@ export function useCityPlayerSync(
   target: RefObject<Vector3 | null>,
   setRiding: (riding: boolean) => void,
   restoreMounted = false,
+  mountedCode?: RefObject<VehicleCode | null>,
 ) {
   const restoringMount = useRef(restoreMounted);
   const sent = useRef<{
@@ -109,7 +111,6 @@ export function useCityPlayerSync(
           reason,
           speedBefore,
         );
-        // Collision and outgoing positions use the authoritative pose immediately.
         pos.set(c.x, 0, c.y);
         target.current = null;
         if (c.vehicleYaw !== undefined) yaw.current = c.vehicleYaw;
@@ -121,6 +122,16 @@ export function useCityPlayerSync(
             reason,
             shortCorrection,
           );
+        // Server không có xe nền của client. Tách ngay cả khi xe vừa bị đặt lại và chưa có ga.
+        if (c.type === "cityCorrection" && c.riding !== false && mountedCode?.current) {
+          const at = { x: c.x, y: c.y, yaw: yaw.current };
+          const motion = moveCityVehicle(at, at, mountedCode.current, false);
+          if ("npcContact" in motion && motion.npcContact) {
+            pos.set(motion.pose.x, 0, motion.pose.y);
+            correctionOffset.set(0, 0, 0);
+            rideV.current = 0;
+          }
+        }
         if (
           c.type === "cityCorrection" &&
           (c.riding !== undefined || speedBefore !== 0)
@@ -135,7 +146,7 @@ export function useCityPlayerSync(
         }
         syncCam.current = true;
       }),
-    [bridge, city, pos, yaw, rideV, target, setRiding, correctionOffset],
+    [bridge, city, pos, yaw, rideV, target, setRiding, correctionOffset, mountedCode],
   );
 
   // "land" gửi kèm cờ vault cho rào nằm trong HANOI_WALK; "client-land" chỉ gửi vị trí đáp ngay (đồ client/trong nhà server vốn coi là đường thông)

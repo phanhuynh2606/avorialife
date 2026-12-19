@@ -5,8 +5,6 @@ import { Vector3 } from "three/webgpu";
 import type { GameBridge } from "./bridge";
 import { cityRoute } from "./player-walk";
 
-const CLICK_SLOP = 6;
-
 interface PlayerGroundProps {
   bridge?: GameBridge;
   city: boolean;
@@ -18,6 +16,7 @@ interface PlayerGroundProps {
   canMove: (x: number, z: number) => boolean;
 }
 
+// Chuột bấm đất không còn đi tới (PO 19/12); chỉ giữ chạm 350 ms trên điện thoại mới tự đi.
 export function PlayerGround({
   bridge,
   city,
@@ -81,9 +80,6 @@ export function PlayerGround({
           : [0, 0.001, 0]
       }
       onPointerDown={onPointerDown}
-      onClick={(event) => {
-        if (event.delta <= CLICK_SLOP) moveTo(event.point);
-      }}
       visible={false}
     >
       <planeGeometry

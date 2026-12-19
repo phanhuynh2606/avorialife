@@ -201,14 +201,14 @@
 .cm-route-x:hover {
   background: #c94435;
 }
-.city-nav-arrow {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  border-radius: 50%;
-  background: #4caf3a;
-  color: #fff;
-  transition: transform 80ms linear;
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .cm-route-card.turning {
+    animation: gps-turn 650ms ease-in-out 2;
+  }
+}
+@keyframes gps-turn {
+  50% {
+    border-color: #ffd45a;
+    box-shadow: 0 0 12px #ffd45a88;
+  }
 }

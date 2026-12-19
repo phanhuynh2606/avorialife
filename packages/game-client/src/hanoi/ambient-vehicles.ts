@@ -218,6 +218,8 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   }
   material.emissiveNode = emission;
   animateWheels(material);
+  // Đo sau khi gộp để hộp chứa cả các bộ phận đã biến đổi theo node GLB.
+  geometry.computeBoundingBox();
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = `hanoi-ambient-${scene.name}`;
   mesh.count = 0;

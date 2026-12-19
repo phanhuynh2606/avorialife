@@ -4,7 +4,9 @@ import { Euler, PerspectiveCamera, Vector3 } from "three/webgpu";
 import { beginImpactShot, frameImpact, impactTime, NO_SHOT } from "../src/hanoi/impact-camera";
 import { createPool } from "../src/vehicles/TireTrails";
 import { applyRock, brakeEffects, brakeLight, cameraShake, impactRock, impactSmoke, INITIAL_VISUALS, QUIET, signalImpact } from "../src/hanoi/ambient-effects";
-import type { HanoiAmbientTrack } from "@avoria/game-config";
+import { HANOI_VEHICLE_FOOTPRINTS, maxUpgradeLevel, toHanoiWorld, vehicleSpeed, type HanoiAmbientTrack } from "@avoria/game-config";
+import { setDynamicGroup, vehicleHitsDynamic } from "../src/dynamic-colliders";
+import { moveCityVehicle } from "../src/hanoi/vehicle-motion";
 import {
   ambientDensity,
   overlap,
@@ -47,6 +49,74 @@ function lane(
 }
 const away = { x: 300, z: 300, yaw: 0, halfWidth: 0.36, halfLength: 0.36 };
 const clear = () => false;
+const CAR = "supercar";
+const MAX_FRAME = 0.05;
+const MAX_PENETRATION = 0.1;
+const CONTACT_POINT = toHanoiWorld({ x: 130, y: 420 });
+const MAX_SPEED = vehicleSpeed(CAR, 1, undefined, { engine: maxUpgradeLevel() });
+const CASES = [
+  ["đối đầu", Math.PI],
+  ["chéo", 3 * Math.PI / 4],
+  ["đuôi", 0],
+] as const;
+
+function crashAtMaxSpeed(yaw: number, gap: number) {
+  const [halfWidth, rear, front] = HANOI_VEHICLE_FOOTPRINTS[CAR]!;
+  const dx = Math.sin(yaw), dz = Math.cos(yaw);
+  const track = lane(-dx, -dz, dx, dz);
+  const npc = spawnRoadUser("car", track, 0.5);
+  // Đặt góc gần nhất của xe chéo ngay trước tâm mũi siêu xe.
+  const corner = yaw === CASES[1][1] ? dx * npc.halfLength + dz * npc.halfWidth : 0;
+  const reach = Math.abs(dz) * npc.halfLength + Math.abs(dx) * npc.halfWidth;
+  npc.x = CONTACT_POINT.x - corner;
+  npc.z = CONTACT_POINT.y + reach;
+  for (const point of [track.a, track.b]) {
+    point.x += npc.x;
+    point.y += npc.z;
+  }
+  let pose = { x: CONTACT_POINT.x, y: CONTACT_POINT.y - front - gap, yaw: 0 };
+  let previous = Math.max(0, -gap);
+  try {
+    for (let frame = 0; frame < 1 / MAX_FRAME; frame++) {
+      setDynamicGroup("ambient", [{
+        kind: "box", x: npc.x, z: npc.z, yaw: npc.yaw,
+        halfL: npc.halfWidth, halfD: npc.halfLength, height: 1.65,
+      }]);
+      if (!frame) expect(vehicleHitsDynamic(pose, CAR)).toBe(gap < 0);
+      // Ép ga tối đa mỗi bước để kiểm tra xe không xuyên tiếp trong thời gian NPC đứng chờ.
+      const to = { ...pose, y: pose.y + MAX_SPEED * MAX_FRAME };
+      const motion = moveCityVehicle(pose, to, CAR, false);
+      pose = motion.pose;
+      const contact = "npcContact" in motion && motion.npcContact;
+      const player = {
+        x: pose.x, z: pose.y + (front - rear) / 2, yaw: pose.yaw, halfWidth,
+        halfLength: (front + rear) / 2, speed: contact ? MAX_SPEED : MAX_SPEED * motion.speedScale,
+      };
+      const depth = Math.max(0, pose.y + front - (npc.z - reach));
+      expect(depth).toBeLessThanOrEqual(MAX_PENETRATION);
+      expect(depth).toBeLessThanOrEqual(previous);
+      previous = depth;
+      stepRoadUser(npc, [track], [npc], player, MAX_FRAME, clear);
+      expect(overlap(npc, player)).toBe(false);
+      if (!frame) {
+        expect(contact).toBe(true);
+        expect(motion.speedScale).toBeLessThan(1);
+        expect(npc.impact).toBeGreaterThan(0);
+      } else expect(npc.impact).toBe(0);
+    }
+  } finally {
+    setDynamicGroup("ambient", []);
+  }
+}
+
+it.each(CASES)("siêu xe nâng tối đa đâm %s từ ngoài hộp", (_, yaw) => {
+  crashAtMaxSpeed(yaw, 0.5);
+});
+
+it.each(CASES)("siêu xe nâng tối đa đâm %s khi đã lồng 1 cm", (_, yaw) => {
+  crashAtMaxSpeed(yaw, -0.01);
+});
+
 function run(
   traffic: RoadUser[],
   tracks: HanoiAmbientTrack[],

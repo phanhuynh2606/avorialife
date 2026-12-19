@@ -19,7 +19,6 @@ import {
 import { expect, it } from "vitest";
 import { hanoiBenchTreeObstacles } from "../src/hanoi/city-detail-plan";
 import { cityStreets } from "../src/hanoi/HanoiGeometry";
-import { buildMedianShrubs } from "../src/hanoi/hanoi-median-shrubs";
 import { planDistrictTrees } from "../src/hanoi/street-trees-plan";
 
 it("lands arch piers on clear sidewalks and leaves the boulevard lanes open", () => {
@@ -208,34 +207,4 @@ it("opens the median planting strip around its lamp bases", () => {
       expect(sides.some((d) => d > 0) && sides.some((d) => d < 0)).toBe(true);
     }
   }
-});
-
-it("keeps the low foliage within the planter and varies its height and color", () => {
-  const shrubs = buildMedianShrubs(
-    [
-      [
-        { x: 0, y: 0 },
-        { x: 5, y: 0 },
-        { x: 5, y: 1.4 },
-        { x: 0, y: 1.4 },
-      ],
-    ],
-    0.34,
-  );
-  const heights = new Set<number>();
-  const greens = new Set<number>();
-  expect(shrubs.length).toBeGreaterThan(10);
-  for (const shrub of shrubs) {
-    shrub.computeBoundingBox();
-    const box = shrub.boundingBox!;
-    expect(box.min.x).toBeGreaterThanOrEqual(0);
-    expect(box.max.x).toBeLessThanOrEqual(5);
-    expect(box.min.z).toBeGreaterThanOrEqual(0);
-    expect(box.max.z).toBeLessThanOrEqual(1.4);
-    heights.add(box.max.y);
-    greens.add(shrub.getAttribute("color").getY(0));
-    shrub.dispose();
-  }
-  expect(heights.size).toBeGreaterThan(4);
-  expect(greens.size).toBeGreaterThan(1);
 });

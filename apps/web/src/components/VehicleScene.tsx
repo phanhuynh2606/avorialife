@@ -153,6 +153,20 @@ export default function VehicleScene({
             return renderer;
           }}
         >
+          <group scale={eye ? 3 : 1.55}>
+            <mesh position={[0, -0.055, 0]}>
+              <cylinderGeometry args={[1, 1, 0.1, 96]} />
+              <meshStandardMaterial
+                color="#a47750"
+                metalness={0.55}
+                roughness={0.32}
+              />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.003, 0]}>
+              <torusGeometry args={[0.975, 0.012, 8, 96]} />
+              <meshBasicMaterial color="#ffdf84" toneMapped={false} />
+            </mesh>
+          </group>
           <hemisphereLight args={["#ffffff", "#e8c497", 1.4]} />
           <directionalLight position={[3, 5, 4]} intensity={2.5} />
           <Suspense fallback={null}>

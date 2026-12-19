@@ -316,7 +316,7 @@ describe("Zone Gateway (task 21)", () => {
       move(socket, self.x, self.y, true, 0);
       socket.emit(RealtimeEvents.INTERIOR_ENTER, { code: DRIVING_GROUND.code });
       expect(await result).toMatchObject({ self: { riding: true } });
-      expect(entry).toHaveBeenCalledWith(playerId, "motorbike", expect.anything(), true, DRIVING_LEGACY.code);
+      expect(entry).toHaveBeenCalledWith(playerId, expect.anything(), DRIVING_LEGACY.code);
       expect(JSON.parse(store.get(presenceKey(playerId))!)).toMatchObject({
         riding: true, exam: { vehicle: "motorbike" },
       });

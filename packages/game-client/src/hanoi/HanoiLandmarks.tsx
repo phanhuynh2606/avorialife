@@ -44,7 +44,7 @@ import { LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
 import { fountainWaterMaterial } from "./lake";
 import { createWelcomeBanner, WELCOME_BANNER_MATERIAL } from "./hanoi-welcome-banner";
-import { precompile } from "../hooks/use-precompiled";
+import { precompile, scheduleBackgroundCompile } from "../hooks/use-precompiled";
 
 type LandmarkName = keyof typeof HANOI_MODELS | `npc_${(typeof NPC_EXTERIORS)[number]["code"]}`;
 const LANDMARK_MODELS: Readonly<Partial<Record<LandmarkName, string>>> = HANOI_MODELS;
@@ -198,7 +198,7 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
       const compiled = await precompile(gl, model, camera, targetScene);
       if (active) onReady(compiled);
     };
-    void prepare();
+    scheduleBackgroundCompile(prepare);
     return () => { active = false; };
   }, [get, model, onReady]);
 

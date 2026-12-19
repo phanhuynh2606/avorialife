@@ -90,8 +90,9 @@ function poolTexture() {
   c.width = c.height = 128;
   const g = c.getContext("2d")!;
   const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, "rgba(255,214,150,0.85)");
-  grad.addColorStop(0.45, "rgba(255,196,120,0.35)");
+  // Tâm dịu để vệt sáng đất không trắng loá cạnh đèn thật; mép kéo dài cho mềm.
+  grad.addColorStop(0, "rgba(255,214,150,0.32)");
+  grad.addColorStop(0.5, "rgba(255,196,120,0.14)");
   grad.addColorStop(1, "rgba(255,180,100,0)");
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);

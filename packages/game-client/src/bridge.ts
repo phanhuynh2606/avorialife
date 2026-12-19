@@ -183,6 +183,8 @@ export type GameCommand =
   | {
       type: "drivingCourse";
       course?: DrivingCourse;
+      theoryX?: number;
+      target?: { x: number; y: number };
       checkpoint: number;
       // Mốc chu kỳ đèn theo giờ máy người chơi (hạn thi đã trừ lệch giờ server).
       signalEpoch?: number;

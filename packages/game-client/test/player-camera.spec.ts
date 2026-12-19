@@ -3,6 +3,7 @@ import CameraControls from "camera-controls";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as THREE from "three/webgpu";
 import { expect, it, vi } from "vitest";
+import { vehicleGrip, vehicleRiderSeat } from "../src/vehicles";
 import { createCameraCollision } from "../src/hooks/use-camera-colliders";
 import { beginPhoto, framePhoto, CAM, isCameraTooCloseToAvatar, updatePlayerCamera } from "../src/player-camera";
 
@@ -116,6 +117,33 @@ function drivingCamera() {
   };
   return { frame, camera, moveTo };
 }
+
+it("keeps the adventure bike cluster below the road and both grips in frame", () => {
+  const { frame, camera, moveTo } = drivingCamera();
+  frame.activeVehicle = "motorbike";
+  frame.riderSeat = vehicleRiderSeat("adventure");
+  frame.rideView.current = frame.viewBlend.current = 1;
+  vi.mocked(frame.controls.rotateTo).mockImplementation(async (_, polar) => {
+    frame.controls.polarAngle = polar;
+  });
+  camera.aspect = 1.6;
+  for (let i = 0; i < 100; i++) updatePlayerCamera(frame);
+  const [x, y, z] = moveTo.mock.lastCall!;
+  const target = new THREE.Vector3(x, y, z);
+  const polar = vi.mocked(frame.controls.rotateTo).mock.lastCall![1];
+  const distance = vi.mocked(frame.controls.dollyTo).mock.lastCall![0];
+  const eye = target.clone().add(new THREE.Vector3(0, Math.cos(polar), -Math.sin(polar)).multiplyScalar(distance));
+  expect(eye.y - frame.surfaceHeight).toBeGreaterThan(1.55);
+  camera.position.copy(eye);
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  for (const side of [-1, 1] as const) {
+    const grip = vehicleGrip("adventure", side, 0, 0, new THREE.Vector3());
+    grip.y += frame.surfaceHeight;
+    grip.project(camera);
+    expect(Math.max(Math.abs(grip.x), Math.abs(grip.y), Math.abs(grip.z))).toBeLessThan(1);
+  }
+});
 
 it("frames tall cars higher and farther, keeping the rear in view at speed", () => {
   const measure = (carCode: string, carZoom = 1, speed = 0) => {

@@ -640,6 +640,7 @@ export function City({
   lampLights = 2,
   landmarkRange,
   landmarkShadow,
+  deferDetails,
   streamLandmarks,
   ambientTier,
   onGeometryReady,
@@ -648,6 +649,7 @@ export function City({
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
+  deferDetails?: boolean;
   streamLandmarks?: boolean;
   ambientTier?: import("./world").Quality;
   onGeometryReady?: () => void;
@@ -681,6 +683,7 @@ export function City({
           lampLights={lampLights}
           landmarkRange={landmarkRange}
           landmarkShadow={landmarkShadow}
+          deferDetails={deferDetails}
           streamLandmarks={streamLandmarks}
           onReady={detailsReady}
         />}

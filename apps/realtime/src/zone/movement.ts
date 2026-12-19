@@ -113,7 +113,7 @@ export function registerMovement(
       return;
     }
     if (exam?.pickup && parse.data.riding && !d.riding) {
-      const allowed = d.vehicle === exam.vehicle && await deps.shipper?.license?.canPickUp(playerId, exam.id, d.pos, exam.pickup);
+      const allowed = await deps.shipper?.license?.canPickUp(playerId, exam.id, d.pos, exam.pickup);
       if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
       if (!allowed) {
         socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, {
@@ -135,12 +135,13 @@ export function registerMovement(
     const distance = Math.hypot(target.x - d.pos.x, target.y - d.pos.y);
     // Xe đang cắm sạc chưa đi được
     const inside = d.interior?.code;
-    const examId = d.interior?.exam?.id;
+    const examId = exam?.id;
+    const driveVehicle = exam?.vehicle ?? d.vehicle;
     const riding =
       (!inside || !!examId) &&
       !!parse.data.riding &&
-      !!d.vehicle &&
-      Date.now() >= d.chargeUntil;
+      !!driveVehicle &&
+      (!!exam || Date.now() >= d.chargeUntil);
     // Xe hết xăng chỉ được dắt bộ, nhưng vẫn cho chạy bộ như người đi bộ
     const pet = inside ? null : d.walkingPet;
     const walkBonus =
@@ -151,7 +152,7 @@ export function registerMovement(
     );
     const speed = riding
       ? Math.min(
-          vehicleSpeed(d.vehicle!, d.fuelM, VEHICLES, d.vehicleUpgrades),
+          vehicleSpeed(driveVehicle!, exam ? Infinity : d.fuelM, VEHICLES, exam ? undefined : d.vehicleUpgrades),
           inside
             ? Infinity
             : (deps.shipper?.speedLimit?.(d.playerId) ?? Infinity),
@@ -169,7 +170,7 @@ export function registerMovement(
       : undefined;
     const fromYaw = d.riding ? (d.vehicleYaw ?? vehicleYaw) : vehicleYaw;
     const turnRate =
-      d.vehicle && VEHICLES[d.vehicle]?.kind === "car"
+      driveVehicle && VEHICLES[driveVehicle]?.kind === "car"
         ? RIDE_HANDLING.turnRate.car
         : RIDE_HANDLING.turnRate.twoWheels;
     const turnOk =
@@ -185,8 +186,8 @@ export function registerMovement(
         ? !inside && !riding && !d.riding && isCityVaultLanding(d.pos, target)
         : inside
           ? examId && riding
-            ? drivingGroundWalkable(d.pos, d.vehicle!, inside) &&
-              drivingGroundWalkable(target, d.vehicle!, inside)
+            ? drivingGroundWalkable(d.pos, driveVehicle!, inside) &&
+              drivingGroundWalkable(target, driveVehicle!, inside)
             : interiorWalkable(inside, d.pos, 0.3, d.interior!.room) &&
               interiorWalkable(inside, target, 0.3, d.interior!.room)
           : vehicleYaw !== undefined && fromYaw !== undefined
@@ -262,7 +263,7 @@ export function registerMovement(
           cityVisit: d.cityVisit,
           attemptId: examId,
         },
-        riding ? (d.vehicle ?? null) : null,
+        riding ? (driveVehicle ?? null) : null,
       );
     }
     d.vehicleYaw = vehicleYaw;
@@ -274,7 +275,7 @@ export function registerMovement(
     }
     deps.onMove();
     if (
-      riding &&
+      riding && !exam &&
       (VEHICLES[d.vehicle!]?.energy ?? "none") !== "none" &&
       d.fuelM > 0
     ) {

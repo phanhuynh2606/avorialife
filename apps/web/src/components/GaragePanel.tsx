@@ -28,9 +28,10 @@ function GarageCard({
   onSelect: () => void;
 }) {
   const { kind, fuelM, chargeUntil } = vehicle;
-  const def = VEHICLES[kind];
+  const base = VEHICLES[kind];
   const charging = useChargeLeft(chargeUntil);
-  if (!def) return null;
+  if (!base) return null;
+  const def = upgradedVehicle(base, vehicle.upgrades);
   const ratio = def.rangeM ? fuelM / def.rangeM : 1;
   const low = def.energy !== "none" && ratio < FUEL_CONFIG.lowRatio;
   return (
@@ -43,13 +44,13 @@ function GarageCard({
       </div>
       <b className="vh-name">{def.name}</b>
       <div className="vh-stats">
-        <span><VehIcon.speed /> {Math.round(upgradedVehicle(def, vehicle.upgrades).speed * 3.6)} km/h</span>
+        <span><VehIcon.speed /> {Math.round(def.speed * 3.6)} km/h</span>
         <span>
           {def.energy === "none"
             ? <><VehIcon.pedal /> Đạp chân</>
             : charging > 0
               ? <><VehIcon.charge /> Sạc {clock(charging)}</>
-              : <>{def.energy === "electric" ? <VehIcon.battery /> : <VehIcon.fuel />} {formatDistance(fuelM)} / {formatDistance(def.rangeM)}</>}
+              : <>{def.energy === "electric" ? <VehIcon.battery /> : <VehIcon.fuel />} Còn {formatDistance(fuelM)} / {def.energy === "electric" ? "Đầy pin" : "Đầy bình"} {formatDistance(def.rangeM)}</>}
         </span>
       </div>
       {vehicle.plate ? <PlateDetails vehicle={vehicle} /> : plateSeries(def).length > 0 && (

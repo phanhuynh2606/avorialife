@@ -165,6 +165,10 @@ it("keeps unchanged prop batches intact and updates every mesh part when a slot 
   const initial = versions();
   update(camera.setX(1));
   update(camera.setX(2));
+  for (const mesh of meshes) {
+    expect(mesh.boundingSphere?.containsPoint(new THREE.Vector3(20.5, 0, 0))).toBe(true);
+    expect(mesh.boundingSphere?.containsPoint(new THREE.Vector3(-0.5, 0, 0))).toBe(true);
+  }
   expect(versions()).toEqual(initial);
   expect(meshes.map((mesh) => mesh.count)).toEqual([1, 1]);
   for (const compute of bounds) expect(compute).not.toHaveBeenCalled();
