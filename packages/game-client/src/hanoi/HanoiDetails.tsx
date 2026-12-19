@@ -525,11 +525,27 @@ function DeferredLayer({ active, children, onReady, built }: {
     if (!mounted || !built || !group.current) return;
     let cancelled = false;
     const { gl, camera, scene } = get();
-    void precompile(gl, group.current, camera, scene, undefined, false).then(() => {
+    const layer = group.current;
+    const compile = async () => {
+      if (cancelled) return;
+      // Three sorts by geometry, even when the instance batch already has bounds.
+      layer.traverse(mesh => {
+        if (!(mesh instanceof THREE.InstancedMesh)) return;
+        const geometry = mesh.geometry;
+        if (!geometry.boundingSphere && geometry.boundingBox)
+          geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
+      });
+      await precompile(gl, layer, camera, scene, undefined, false);
       if (cancelled) return;
       setReady(true);
       onReady();
-    });
+    };
+    // Three's scheduler.yield() inherits the priority between shader stages.
+    const { scheduler } = window as Window & {
+      scheduler?: { postTask(task: typeof compile, options: { priority: "background" }): Promise<void> };
+    };
+    if (scheduler?.postTask) void scheduler.postTask(compile, { priority: "background" });
+    else void compile();
     return () => { cancelled = true; };
   }, [get, mounted, built, onReady]);
   return mounted ? <group ref={group} visible={ready}>{children}</group> : null;
