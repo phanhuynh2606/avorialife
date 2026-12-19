@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Cổng Trung tâm sát hạch trên phố Hai Bà Trưng có thêm cửa kính, đèn và vạch dẫn xe vào sân.",
       "Đề thi lý thuyết mở toàn màn hình, giúp bạn phóng to hình và xem lại các câu chưa trả lời.",
       "Giảm khựng khi lái xe qua các công trình ở Hà Nội, nhất là trên điện thoại ở mức Thấp.",
       "Trên điện thoại ở mức Thấp, bạn có thể vào phố Hà Nội sớm hơn. Một số chi tiết đường phố sẽ hiện dần.",
