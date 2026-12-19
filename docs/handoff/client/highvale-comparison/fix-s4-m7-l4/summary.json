@@ -1,0 +1,161 @@
+{
+  "setup": "Playwright Chrome headless, 960x620 DPR 1, /lab/city local 3198. Inject props tại PlayerController và đặt giờ GameCanvas trong bundle trình duyệt, camera cố định theo nhân vật. WebGL2 bằng cách ẩn navigator.gpu.",
+  "S4": {
+    "layout": "WebGPU, before-dusk.jpg và after-dusk.jpg, từ trái sang phải rồi xuống hàng, giờ VN.",
+    "before": {
+      "18:27": {
+        "sun": [
+          -29.79205370864779,
+          1.5,
+          10
+        ],
+        "color": "#ffb77f",
+        "intensity": 0.38149229532142853,
+        "hemi": 0.5814367058054315,
+        "hemiSky": "#b2c8e7",
+        "night": 0.4701495898313492,
+        "fog": "#b49b88"
+      },
+      "18:28": {
+        "sun": [
+          -29.776384549239662,
+          1.5,
+          10
+        ],
+        "color": "#ffb77f",
+        "intensity": 0.36901629099317695,
+        "hemi": 0.5885844166184924,
+        "hemiSky": "#b2c7e7",
+        "night": 0.48747737362058746,
+        "fog": "#b19986"
+      },
+      "18:29": {
+        "sun": [
+          29.76014849039145,
+          9,
+          -10
+        ],
+        "color": "#9fb4e0",
+        "intensity": 0.85,
+        "hemi": 0.5957282990741191,
+        "hemiSky": "#b1c7e6",
+        "night": 0.504795876543319,
+        "fog": "#af9684"
+      },
+      "18:30": {
+        "sun": [
+          29.74334584121431,
+          9,
+          -10
+        ],
+        "color": "#9fb4e0",
+        "intensity": 0.85,
+        "hemi": 0.6028682171630855,
+        "hemiSky": "#b1c7e6",
+        "night": 0.5221047688802071,
+        "fog": "#ac9482"
+      }
+    },
+    "after": {
+      "18:27": {
+        "sun": [
+          7.16631984228821,
+          5.0261219237351185,
+          30.597554217567463
+        ],
+        "color": "#d9b6b5",
+        "intensity": 0.7811194466780753,
+        "hemi": 0.5814367058054315,
+        "hemiSky": "#b2c8e7",
+        "night": 0.4701495898313492,
+        "fog": "#b69d89"
+      },
+      "18:28": {
+        "sun": [
+          8.82113210276297,
+          5.156080302154406,
+          30.14665330098522
+        ],
+        "color": "#d7b6b7",
+        "intensity": 0.7833720585706763,
+        "hemi": 0.5885844166184924,
+        "hemiSky": "#b2c7e7",
+        "night": 0.48747737362058746,
+        "fog": "#b29987"
+      },
+      "18:29": {
+        "sun": [
+          10.447234978504945,
+          5.2859690740748935,
+          29.606109495745155
+        ],
+        "color": "#d6b5b8",
+        "intensity": 0.7856234639506314,
+        "hemi": 0.5957282990741191,
+        "hemiSky": "#b1c7e6",
+        "night": 0.504795876543319,
+        "fog": "#ae9684"
+      },
+      "18:30": {
+        "sun": [
+          12.039739721369425,
+          5.415785766601553,
+          28.97777233107749
+        ],
+        "color": "#d4b5ba",
+        "intensity": 0.787873619954427,
+        "hemi": 0.6028682171630855,
+        "hemiSky": "#b1c7e6",
+        "night": 0.5221047688802071,
+        "fog": "#aa9281"
+      }
+    }
+  },
+  "M7": {
+    "layout": "before-gpu-bib.jpg, after-gpu-bib.jpg, after-gl-bib.jpg. Trên là Xe phượt, dưới là đi bộ. Trái ngang, phải trước. Sau sửa ẩn riêng xe ở ô trên phải để thấy ngực sau kính chắn gió. Cub cũng dùng pose cúi. Góc X của bib tính bằng radian.",
+    "after-gpu-bib": {
+      "ride0": 1.16725187922175,
+      "ride1": 1.1833518217698704,
+      "standing": -0.018923414417744405,
+      "walk0": 0.11422049631979037,
+      "walk1": 0.07165914298873198
+    },
+    "after-gl-bib": {
+      "ride0": 1.1824697268832856,
+      "ride1": 1.1748372030079444,
+      "standing": -0.017705803060329192,
+      "walk0": 0.11009223723191058,
+      "walk1": 0.07728842122986213
+    },
+    "cub-gpu-bib": {
+      "ride0": 1.1850093891781046,
+      "ride1": 1.1564189432969552,
+      "standing": -0.019553723766265425,
+      "walk0": 0.11899861360035265,
+      "walk1": 0.06276853458114867
+    }
+  },
+  "L4": {
+    "layout": "parked.jpg, WebGPU trước bên trái, sau bên phải. Hatchback engine=brakes=3, đếm instance hiện trong scene khi lái và sau toggleRide off.",
+    "before": {
+      "car": {
+        "red-calipers": 4,
+        "sport-exhaust": 2
+      },
+      "parked": {
+        "red-calipers": 0,
+        "sport-exhaust": 0
+      }
+    },
+    "after": {
+      "car": {
+        "red-calipers": 4,
+        "sport-exhaust": 2
+      },
+      "parked": {
+        "red-calipers": 4,
+        "sport-exhaust": 2
+      }
+    }
+  }
+}

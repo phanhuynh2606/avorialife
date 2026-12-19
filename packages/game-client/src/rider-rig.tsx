@@ -111,6 +111,18 @@ export function solveHandlebarGrip(
   h.quaternion.copy(f.getWorldQuaternion(_qp).invert().multiply(_qa));
 }
 
+// [hips, spine, spine1, spine2, head, turnLean] (rad): dựng thẳng hông từ clip lái ô tô rồi chia đều độ ngả theo từng xe.
+const DEFAULT_BIKE_POSTURE = [0.24, 0.14, 0.1, 0.04, -0.32, 0.18] as const;
+const BIKE_POSTURE: Partial<
+  Record<VehicleCode, readonly [number, number, number, number, number, number]>
+> = {
+  bicycle: [0.28, 0.24, 0.16, 0.08, -0.46, 0.14],
+  ebike: [0.28, 0.22, 0.14, 0.06, -0.42, 0.26],
+  motorbike: DEFAULT_BIKE_POSTURE,
+  scooter_ev: DEFAULT_BIKE_POSTURE,
+  adventure: [0.26, 0.18, 0.12, 0.06, -0.4, 0],
+};
+
 /**
  * Chỉnh xương SAU khi clip đã cập nhật (gắn ngay sau <Avatar> nên useFrame chạy sau mixer):
  * đang lái thì ngả thân người về trước để với tới tay lái tự nhiên, hai tay nắm đúng ghi-đông/vô-lăng và đầu ngoái theo hướng đánh lái;
@@ -145,6 +157,7 @@ export function RiderRig({
     if (!bones.current) {
       const get = (n: string) => rig.getObjectByName(`mixamorig${n}`);
       const b = {
+        hips: get("Hips"),
         head: get("Head"),
         spine: get("Spine"),
         spine1: get("Spine1"),
@@ -180,16 +193,27 @@ export function RiderRig({
       b.head!.scale.setScalar(hide.current ? 0.001 : 1);
       return;
     }
-    // Ngả thân người về trước theo dáng lái ngoài đời (xe 2 bánh ngả nhiều hơn ô tô) để vai tiến gần ghi-đông đủ tầm tay
+    // Dựng hông từ clip lái ô tô và chia đều độ ngả cột sống theo dáng từng xe hai bánh.
     const isCar = vehicleKindOf(vehicle) === "car";
     if (!bicycleTransition) {
-      const turn = isCar ? 0 : steer.current;
-      b.spine?.rotateX(isCar ? 0.1 : 0.96 + 0.21 * Math.abs(turn));
-      b.spine1?.rotateX(isCar ? 0.08 : 0.2);
-      b.spine2?.rotateX(isCar ? 0.08 : -0.08);
-      if (turn) b.spine2?.rotateY(turn * 0.42);
-      // Ngẩng đầu bù lại để vẫn nhìn thẳng mặt đường.
-      b.head!.rotateX(isCar ? -0.14 : -0.73 - 0.21 * Math.abs(turn));
+      if (isCar) {
+        b.spine?.rotateX(0.1);
+        b.spine1?.rotateX(0.08);
+        b.spine2?.rotateX(0.08);
+        b.head!.rotateX(-0.14);
+      } else {
+        const [hips, spine, spine1, spine2, head, turnLean] =
+          BIKE_POSTURE[vehicle] ?? DEFAULT_BIKE_POSTURE;
+        const turn = steer.current;
+        const extra = turnLean * Math.abs(turn);
+        b.hips?.rotateX(hips);
+        b.spine?.rotateX(spine + extra);
+        b.spine1?.rotateX(spine1 + extra * 0.5);
+        b.spine2?.rotateX(spine2);
+        if (turn) b.spine2?.rotateY(turn * 0.45);
+        // Ngẩng đầu bù lại để vẫn nhìn thẳng mặt đường.
+        b.head!.rotateX(head - extra * 1.2);
+      }
     }
     if (Math.abs(look.current) > 0.001) b.head!.rotateY(look.current);
     b.head!.scale.setScalar(hide.current ? 0.001 : 1);

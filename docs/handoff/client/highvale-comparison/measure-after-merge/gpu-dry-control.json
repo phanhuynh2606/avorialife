@@ -1,0 +1,82 @@
+{
+ "chrome": "160.0.8195.45",
+ "console": {
+  "error A tree hydrated but some attributes of the server rendered HTML didn't match the client pr                       width={34.295879945429746}\n                              height={34.295879945429746}\n                            >\n                      ...\n                      ...\n                    ...\n              ...\n    ...\n": 1,
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress StreetTreePart StreetTreePart": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress PropBatch PropBatch": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress GlbVehicle GlbVehicle": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress LandmarkModel LandmarkModel": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Raincoat Raincoat": 1
+ },
+ "markers": [],
+ "url": "http://127.0.0.1:3198/lab/city?at=508.75,290",
+ "avg": 16.14,
+ "p95": 26,
+ "hist": {
+  "3": 1,
+  "28": 4,
+  "4": 2,
+  "12": 9,
+  "17": 39,
+  "33": 1,
+  "16": 67,
+  "5": 5,
+  "25": 2,
+  "15": 39,
+  "18": 16,
+  "14": 20,
+  "19": 10,
+  "10": 2,
+  "13": 6,
+  "26": 2,
+  "11": 4,
+  "21": 1,
+  "27": 2,
+  "22": 2,
+  "23": 1,
+  "7": 1,
+  "20": 3,
+  "36": 1,
+  "30": 1,
+  "24": 2,
+  "9": 3,
+  "8": 2,
+  "29": 2
+ },
+ "city": {
+  "backend": "WebGPUBackend",
+  "cam": [
+   713.75,
+   2.8445367790117286,
+   821.3664784680466
+  ],
+  "geo": 1229,
+  "tex": 139,
+  "draw": 431,
+  "tri": 861528,
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    140,
+    0.92,
+    "ffffff",
+    4806
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    141,
+    0.92,
+    "ffffff",
+    4806
+   ]
+  ],
+  "hud": "WebGPU · 62 FPS · 431 draws · 861,538 triangles\nTrung · P95 18.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 125.0
+ },
+ "EW": [
+  6,
+  2
+ ]
+}

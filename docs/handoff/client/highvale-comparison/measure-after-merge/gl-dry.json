@@ -1,0 +1,441 @@
+{
+ "chrome": "160.0.8195.45",
+ "console": {
+  "error A tree hydrated but some attributes of the server rendered HTML didn't match the client pr                       width={34.295879945429746}\n                              height={34.295879945429746}\n                            >\n                      ...\n                      ...\n                    ...\n              ...\n    ...\n": 1,
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress PropBatch PropBatch": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress GlbVehicle GlbVehicle": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress StreetTreePart StreetTreePart": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress LandmarkModel LandmarkModel": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Raincoat Raincoat": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress BarkMesh BarkMesh": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress NpcModel NpcModel": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress CardsMesh CardsMesh": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Fireflies Fireflies": 1
+ },
+ "markers": [
+  "tubePlasterAtlas",
+  "const balcony =",
+  "asphaltColor",
+  "function PropBatch",
+  "benchSeats = seats",
+  "median hedges",
+  "riderSeat?.eyeHeight",
+  "function SceneWarmup",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats"
+ ],
+ "url": "http://127.0.0.1:3198/lab/city?at=508.75,290",
+ "avg": 16.144,
+ "p95": 20,
+ "hist": {
+  "4": 2,
+  "26": 2,
+  "16": 92,
+  "17": 45,
+  "13": 3,
+  "18": 17,
+  "10": 2,
+  "20": 4,
+  "6": 1,
+  "29": 2,
+  "14": 8,
+  "15": 58,
+  "19": 3,
+  "3": 2,
+  "30": 1,
+  "27": 1,
+  "12": 1,
+  "32": 1,
+  "9": 1,
+  "11": 1,
+  "33": 1,
+  "24": 1,
+  "7": 1
+ },
+ "city": {
+  "backend": "WebGLBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 432,
+  "tri": 859496,
+  "geo": 1238,
+  "tex": 137,
+  "dpr": 1.092509216843908,
+  "cam": [
+   713.75,
+   2.8445367790117286,
+   821.3664784680466
+  ],
+  "pose": {
+   "pos": [
+    713.75,
+    0,
+    816
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 1,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    140,
+    256,
+    0.92,
+    "ffffff",
+    4673
+   ],
+   [
+    141,
+    256,
+    0.92,
+    "ffffff",
+    4673
+   ]
+  ],
+  "hud": "WebGL2 · 62 FPS · 452 draws · 1,065,719 triangles\nTrung · P95 18.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 146.72
+ },
+ "EW": [
+  6,
+  2
+ ],
+ "other": {
+  "backend": "WebGLBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 439,
+  "tri": 878259,
+  "geo": 1337,
+  "tex": 137,
+  "dpr": 1.092509216843908,
+  "cam": [
+   701.1667,
+   2.8445367790117286,
+   961.4731784680466
+  ],
+  "pose": {
+   "pos": [
+    701.1667,
+    0,
+    956.1067
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 0,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    140,
+    256,
+    0.92,
+    "ffffff",
+    4673
+   ],
+   [
+    141,
+    256,
+    0.92,
+    "ffffff",
+    4673
+   ]
+  ],
+  "hud": "WebGL2 · 61 FPS · 427 draws · 689,858 triangles\nTrung · P95 18.0 ms · 2 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 140.82
+ },
+ "spawn": {
+  "backend": "WebGLBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 219,
+  "tri": 600427,
+  "geo": 255,
+  "tex": 78,
+  "dpr": 1.092509216843908,
+  "cam": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    18.26,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGL2 · 51 FPS · 219 draws · 600,427 triangles\nTrung · P95 18.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 86.59
+ },
+ "farm": {
+  "backend": "WebGLBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 212,
+  "tri": 599149,
+  "geo": 258,
+  "tex": 78,
+  "dpr": 1.092509216843908,
+  "cam": [
+   19.57699999999998,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    19.57699999999998,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGL2 · 62 FPS · 212 draws · 599,149 triangles\nTrung · P95 17.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 87.09
+ },
+ "low": {
+  "backend": "WebGLBackend",
+  "city": false,
+  "quality": "Thấp",
+  "warmed": true,
+  "loading": false,
+  "draw": 69,
+  "tri": 338718,
+  "geo": 260,
+  "tex": 75,
+  "dpr": 0.8715208609729954,
+  "cam": [
+   19.57699999999998,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    19.57699999999998,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGL2 · 54 FPS · 69 draws · 338,718 triangles\nThấp · P95 18.0 ms · 0 stutter · DPR 0.872 · Scale 1.00",
+  "heap": 93.84
+ },
+ "after6": {
+  "backend": "WebGLBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": false,
+  "loading": true,
+  "draw": 212,
+  "tri": 599149,
+  "geo": 259,
+  "tex": 78,
+  "dpr": 1.092509216843908,
+  "cam": [
+   19.57699999999998,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    19.57699999999998,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGL2 · 7 FPS · 80 draws · 200,355 triangles\nTrung · P95 0.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 112.48
+ },
+ "return": {
+  "backend": "WebGLBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 432,
+  "tri": 860730,
+  "geo": 1137,
+  "tex": 150,
+  "dpr": 1.092509216843908,
+  "cam": [
+   713.75,
+   2.8445367790117286,
+   821.3664784680466
+  ],
+  "pose": {
+   "pos": [
+    713.75,
+    0,
+    816
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 1,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    501,
+    256,
+    0.92,
+    "ffffff",
+    455202
+   ],
+   [
+    502,
+    256,
+    0.92,
+    "ffffff",
+    455202
+   ]
+  ],
+  "hud": "WebGL2 · 62 FPS · 432 draws · 860,730 triangles\nTrung · P95 18.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 121.21
+ },
+ "bike": {
+  "backend": "WebGLBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 535,
+  "tri": 985036,
+  "geo": 1234,
+  "tex": 152,
+  "dpr": 1.092509216843908,
+  "cam": [
+   713.75,
+   1.6961876764095294,
+   816.3275001376035
+  ],
+  "pose": {
+   "pos": [
+    713.75,
+    0,
+    816
+   ],
+   "eye": 1.6,
+   "h1": 1.6500000000000001,
+   "u": 0.9999999128817982,
+   "ride": true
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 1,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    501,
+    256,
+    0.92,
+    "ffffff",
+    455202
+   ],
+   [
+    502,
+    256,
+    0.92,
+    "ffffff",
+    455202
+   ]
+  ],
+  "hud": "WebGL2 · 63 FPS · 533 draws · 983,436 triangles\nTrung · P95 19.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 136.24
+ }
+}

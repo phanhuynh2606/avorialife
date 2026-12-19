@@ -1021,7 +1021,7 @@ export function PlayerController({
           <PetCompanion owner={body} ownerRunning={running || riding || npcPassenger} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} reaction={petReaction} accessory={walkingPet.accessory} />
         </PetHold>
       )}
-      {bicycleMode && parkedBicycle && !rideTransition && !riding && <ParkedVehicle customization={vehiclePaint} plate={vehiclePlate} bridge={bridge} code={activeCode} pose={parkedBicycle} />}
+      {bicycleMode && parkedBicycle && !rideTransition && !riding && <ParkedVehicle customization={vehiclePaint} upgrades={vehicleUpgrades} plate={vehiclePlate} bridge={bridge} code={activeCode} pose={parkedBicycle} />}
       <group ref={body} name="local-player">
         {riding && windshieldPosition && <object3D ref={windshield} position={windshieldPosition} name="windshield-camera" />}
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}

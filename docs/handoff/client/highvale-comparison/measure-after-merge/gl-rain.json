@@ -1,0 +1,180 @@
+{
+ "chrome": "160.0.8195.45",
+ "console": {
+  "error A tree hydrated but some attributes of the server rendered HTML didn't match the client pr                       width={34.295879945429746}\n                              height={34.295879945429746}\n                            >\n                      ...\n                      ...\n                    ...\n              ...\n    ...\n": 1,
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress StreetTreePart StreetTreePart": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Raincoat Raincoat": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress PropBatch PropBatch": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress GlbVehicle GlbVehicle": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress LandmarkModel LandmarkModel": 1
+ },
+ "markers": [
+  "tubePlasterAtlas",
+  "const balcony =",
+  "asphaltColor",
+  "function PropBatch",
+  "benchSeats = seats",
+  "median hedges",
+  "riderSeat?.eyeHeight",
+  "function SceneWarmup",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats"
+ ],
+ "url": "http://127.0.0.1:3198/lab/city?rain=1&at=508.75,290",
+ "avg": 19.416,
+ "p95": 35,
+ "hist": {
+  "6": 1,
+  "16": 69,
+  "28": 3,
+  "5": 1,
+  "26": 1,
+  "14": 17,
+  "20": 4,
+  "15": 43,
+  "17": 42,
+  "4": 1,
+  "47": 1,
+  "18": 17,
+  "12": 10,
+  "13": 10,
+  "35": 1,
+  "19": 5,
+  "9": 4,
+  "138": 1,
+  "10": 4,
+  "11": 1,
+  "174": 1,
+  "180": 1,
+  "96": 1,
+  "24": 1,
+  "34": 1,
+  "73": 1,
+  "67": 1,
+  "42": 1,
+  "93": 1,
+  "65": 1,
+  "31": 1,
+  "41": 1,
+  "32": 1,
+  "38": 1
+ },
+ "city": {
+  "backend": "WebGLBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 435,
+  "tri": 868934,
+  "geo": 1230,
+  "tex": 137,
+  "dpr": 1.092509216843908,
+  "cam": [
+   713.75,
+   2.8445367790117286,
+   821.3664784680466
+  ],
+  "pose": {
+   "pos": [
+    713.75,
+    0,
+    816
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 1,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    140,
+    256,
+    0.38,
+    "d6e0e7",
+    6247
+   ],
+   [
+    141,
+    256,
+    0.38,
+    "d6e0e7",
+    6247
+   ]
+  ],
+  "hud": "WebGL2 · 60 FPS · 455 draws · 1,075,445 triangles\nTrung · P95 35.0 ms · 3 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 132.14
+ },
+ "EW": [
+  6,
+  2
+ ],
+ "other": {
+  "backend": "WebGLBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 423,
+  "tri": 695064,
+  "geo": 1264,
+  "tex": 137,
+  "dpr": 1.092509216843908,
+  "cam": [
+   701.1667,
+   2.8445367790117286,
+   961.4731784680466
+  ],
+  "pose": {
+   "pos": [
+    701.1667,
+    0,
+    956.1067
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 0,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    140,
+    256,
+    0.38,
+    "d6e0e7",
+    6247
+   ],
+   [
+    141,
+    256,
+    0.38,
+    "d6e0e7",
+    6247
+   ]
+  ],
+  "hud": "WebGL2 · 26 FPS · 423 draws · 696,460 triangles\nTrung · P95 65.0 ms · 3 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 146.43
+ }
+}

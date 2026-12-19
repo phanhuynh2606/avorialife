@@ -15,7 +15,7 @@ Tài liệu ghi nhận kết quả rà soát chỉ đọc (static read-only bug 
 - **Đo runtime trước commit (local `127.0.0.1:3198` và tái hiện WebGL2 `127.0.0.1:3199`)**:
   - Xem chi tiết số liệu tại [measure-before-commit/summary.md](measure-before-commit/summary.md).
   - `gl-farm-after.jpg` (xanh `#d8ecf7`, 6,160 bytes) được Codex xác nhận là **Case A** (frame tạm khi `use-resolution-governor.ts:149` đổi DPR trong lúc màn chờ `SceneWarmup.tsx:178–196` chặn `Post` qua `canRender`), trùng SHA-256 ở `+1,5s`, WebGL2 tự hồi phục 219 draw từ `+3,3s` (`repro-gl-farm/gl-clean.json`); chênh `tex` 58→59 (86→87 ở lượt dài) do `ShadowMap` 1024 cấp sau `ShadowDepthTexture`.
-- **Còn mở (chưa sửa trong đợt này)**: `S4` (nhảy sáng chạng vạng), `M7` (bib shipper lấn bình xăng), `L4` (xe đỗ thiếu `upgrades`), và chưa ép race compile cho `H3`. Chưa đo lại sau push/Production.
+- **Còn mở (chưa sửa trong đợt này)**: đã sửa xong `S4`, `M7`, `L4` (xem [fix-s4-m7-l4/summary.json](fix-s4-m7-l4/summary.json), chưa commit). Ngoài ra có số đo sau merge [measure-after-merge/summary.md](measure-after-merge/summary.md) và đo cô lập [measure-isolated-e183ff80/summary.md](measure-isolated-e183ff80/summary.md). Còn lại `H3` chưa ép race compile và chưa kiểm tra Production.
 - **Liên kết**: [So sánh Highvale & TSL vs GLSL](README.md)
 
 ---
@@ -34,7 +34,7 @@ Tài liệu ghi nhận kết quả rà soát chỉ đọc (static read-only bug 
 | M4 | `NOT A BUG` | `FishingRig.tsx:440` đã `key` theo `code`; 7/7 GLB chỉ có `baseColorTexture`. |
 | M5 | `DEFERRED` | Giữ `samples` cũ khi đổi `aoOn`; cần đo chi phí đổi pipeline trước khi sửa. |
 | M6 | `FIXED` | `VehiclePlate.tsx:41-43` (giữ phần sau nhiều dấu cách, căn giữa biển 1 dòng). |
-| M7 | `CONFIRMED-NEEDS-RUNTIME` → `FAIL (runtime)` | `ShipperGear.tsx:74-78,107` chỉ bám vị trí; ảnh ngang WebGPU/WebGL2 (`gpu-bib-side.jpg`, `gl-bib-side.jpg`) xác nhận bib cam dựng thẳng dưới ngực và lấn bình xăng khi cúi lái. Chưa sửa trong đợt này. |
+| M7 | `FIXED` (đã bỏ bib + sửa dáng ngồi 5 xe) | `ShipperGear.tsx`: bỏ hẳn 2 khối hộp `bib` placeholder trước ngực (giữ mũ Crab GLB + thùng hàng sau xe GLB). Đồng thời sửa `rider-rig.tsx` + `vehicles.tsx` dựng thẳng hông từ clip lái ô tô và chia đều độ ngả `Spine/Spine1/Spine2` cho cả 5 xe hai bánh (`bikes-5-after.jpg`, `adventure-shipper-after.jpg`). |
 | M8 | `DEFERRED` | Heuristic nhả ga remote có chủ đích, chưa ghi nhận flicker thực tế. |
 | M9 | `FIXED` | `PhotoMode.tsx:24-50` (giữ ref + `done(null)` khi bị thay hoặc unmount). |
 | M10 | `FIXED` | `use-player-camera-controls.ts:62-69,122-125` (khởi tạo `close` 3 m đúng `walkView`). |
@@ -42,7 +42,7 @@ Tài liệu ghi nhận kết quả rà soát chỉ đọc (static read-only bug 
 | L1 | `NOT A BUG` | `reverse()` chỉ đảo walker trên đoạn đã đảo hai đầu nên chiều dài bằng nhau. |
 | L2 | `FIXED` (đã xác minh runtime) | `GameCanvas.tsx:408-427,495-515,558,657,715` (hủy rAF/timer, chặn recovery trùng, bỏ `key` trên `FarmMount` để không teleport khi đổi đồ họa). `gl-farm-after.jpg` xanh nhạt `#d8ecf7` đã xác nhận là **Case A** (frame tạm khi đổi DPR lúc đang loading, tự hồi phục 219 draw từ `+3,3s` ở `repro-gl-farm/`). |
 | L3 | `FIXED` | `player.tsx:497-501` (cleanup `beginPhoto` khôi phục pose và lens khi unmount). |
-| L4 | `DEFERRED` | Đã xác nhận `player.tsx:1016` cần truyền `upgrades={vehicleUpgrades}` qua `ParkedVehicle.tsx` tới `VehicleMesh` (ngoài phạm vi tách file song song, có thể làm tiếp rất nhanh). |
+| L4 | `FIXED` (đã xác minh runtime) | `ParkedVehicle.tsx` nhận `upgrades` và `player.tsx:1024` truyền `upgrades={vehicleUpgrades}`. Ảnh `parked.jpg` xác nhận Hatchback đỗ giữ đủ 4 kẹp phanh đỏ và 2 ống xả đôi. |
 | L5 | `NOT A BUG` | `VehicleLights.tsx:51-70` gán màu trước lượt draw đầu theo R3F. |
 | L6 | `FIXED` | `vehicles.tsx:515,551,880-886` + `CarDetails.tsx:15,64` (chọn đúng cache `logo`/`rims` theo prefix lỗi). |
 | L7 | `NOT A BUG` | `level` nằm giữa `sub` và `filter` đều được ngắt và bỏ ref. |
@@ -58,7 +58,7 @@ Tài liệu ghi nhận kết quả rà soát chỉ đọc (static read-only bug 
 | S1 | `CONFIRMED-NEEDS-RUNTIME` → `PASS (runtime)` | `WeatherRain.tsx`: vòng nước mưa mờ dần đúng (70/70 WebGPU, 80/80 WebGL2) và không lỗi `instanceColor`. |
 | S2 | `DEFERRED` → `PASS (runtime)` | `RoadMaterial` dùng `materialColor` theo từng material; đã kiểm tra cả `asphalt` và `patchedAsphalt` khô/mưa trên WebGPU và WebGL2 (roughness 0.92→0.38, mảng vá rõ, không lỗ/mặt đen). |
 | S3 | `DEFERRED` | Cơ chế `idle` tránh đếm FPS lúc đứng yên, cần đo thực tế trên mobile yếu. |
-| S4 | `CONFIRMED-NEEDS-RUNTIME` → `FAIL (runtime)` | `lightAt()` đổi hướng & nhảy cường độ `0.369 #ffb77f` → `0.85 #9fb4e0` tại 18:28→18:29 (`gpu-1828.jpg` → `gpu-1829.jpg`). Chưa sửa trong đợt này. |
+| S4 | `FIXED` (đã xác minh runtime) | `world.tsx:45-87,177-200`: xoay `sun` nửa vòng quanh trục đứng, lerp mượt màu/cường độ/`fogNight` và hòa `SkyMesh` opacity theo `1 - night`. Thêm `test/light-at.spec.ts` quét 1.440 phút × mọi mùa/thời tiết; WebGPU 18:28→18:29 từ `0.369→0.85` thành `0.783→0.786` (`after-dusk.jpg`). |
 | S5 | `NOT A BUG` | `BufferGeometry.dispose()` r186 giữ nguyên CPU attributes và WebGPU cache nạp lại được. |
 | S6 | `NOT A BUG` | `reversedDepthBuffer` mặc định `false`, không có override. |
 | S7 | `NOT A BUG` | Gán từ giá trị trước phép xoay, vô hại. |

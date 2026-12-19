@@ -10,7 +10,6 @@ const CRAB_RED = "#d64c32";
 const CRAB_ORANGE = "#f7824e";
 const TINT_MATERIAL = "MAT_CrabTint";
 const HEAD_BONE = /^(?:mixamorig:?)?Head$/;
-const CHEST_BONE = /^(?:mixamorig:?)?Spine2$/;
 
 // Mặt baga trong hệ tọa độ VehicleMesh, đo từ đáy bánh (+Z là đầu xe).
 const CARGO_MOUNTS: Partial<Record<VehicleCode, [number, number, number]>> = {
@@ -81,16 +80,13 @@ function followBone(group: Group | null, joint: Object3D | undefined, inverse: Q
 export function ShipperUniform({ avatar, careerTier = 0 }: ShipperUniformProps) {
   const color = SHIPPER_TIER_STYLES[careerTier - 1]?.color;
   const helmet = useRef<Group>(null);
-  const bib = useRef<Group>(null);
   const marker = useMemo(() => new Vector3(), []);
   const rotation = useMemo(() => new Quaternion(), []);
-  const { head, chest, headBindInverse } = useMemo(() => {
+  const { head, headBindInverse } = useMemo(() => {
     let head: Object3D | undefined;
-    let chest: Object3D | undefined;
     let skin: SkinnedMesh | undefined;
     avatar.traverse((object) => {
       if (HEAD_BONE.test(object.name)) head = object;
-      if (CHEST_BONE.test(object.name)) chest = object;
       if (!skin && object instanceof SkinnedMesh && object.skeleton.bones.some((joint) => HEAD_BONE.test(joint.name))) {
         skin = object;
       }
@@ -98,37 +94,21 @@ export function ShipperUniform({ avatar, careerTier = 0 }: ShipperUniformProps) 
     const index = skin?.skeleton.bones.findIndex((bone) => bone === head) ?? -1;
     const inverse = skin?.skeleton.boneInverses[index];
     const headBindInverse = inverse && new Quaternion().setFromRotationMatrix(inverse.clone().extractRotation(inverse));
-    return { head, chest, headBindInverse };
+    return { head, headBindInverse };
   }, [avatar]);
 
   useFrame(() => {
     if (head && helmet.current) helmet.current.visible = head.scale.x > 0.01;
     followBone(helmet.current, head, headBindInverse, marker, rotation);
-    followBone(bib.current, chest, undefined, marker, rotation);
   });
 
+  if (!head) return null;
   return (
-    <>
-      {head && (
-        <group ref={helmet} visible={false}>
-          <Suspense fallback={null}>
-            <ShipperGearModel url={SHIPPER_HELMET_MODEL} color={color ?? CRAB_RED} />
-          </Suspense>
-        </group>
-      )}
-      {chest && (
-        <group ref={bib}>
-          <mesh position={[0, -0.15, 0.082]} castShadow>
-            <boxGeometry args={[0.23, 0.18, 0.012]} />
-            <meshStandardMaterial color={color ?? CRAB_ORANGE} roughness={0.85} />
-          </mesh>
-          <mesh position={[0, -0.11, 0.089]}>
-            <boxGeometry args={[0.14, 0.035, 0.004]} />
-            <meshStandardMaterial color="#ffe2aa" roughness={0.85} />
-          </mesh>
-        </group>
-      )}
-    </>
+    <group ref={helmet} visible={false}>
+      <Suspense fallback={null}>
+        <ShipperGearModel url={SHIPPER_HELMET_MODEL} color={color ?? CRAB_RED} />
+      </Suspense>
+    </group>
   );
 }
 

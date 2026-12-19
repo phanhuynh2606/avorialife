@@ -1,0 +1,76 @@
+{
+ "chrome": "160.0.8195.45",
+ "console": {
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127": 1,
+  "warning THREE.WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.": 1
+ },
+ "markers": [],
+ "url": "http://127.0.0.1:3198/lab/vehicles?strada=1&drive=1&id=car",
+ "samples": [
+  {
+   "cam": [
+    50.67,
+    1.29,
+    0.365
+   ],
+   "geo": 62,
+   "tex": 17,
+   "backend": "WebGPUBackend",
+   "canvas": [
+    1280,
+    720
+   ],
+   "heap": 28.53,
+   "id": "car"
+  },
+  {
+   "cam": [
+    50.67,
+    1.29,
+    0.365
+   ],
+   "geo": 125,
+   "tex": 21,
+   "backend": "WebGPUBackend",
+   "canvas": [
+    1280,
+    720
+   ],
+   "heap": 31.24,
+   "id": "car"
+  },
+  {
+   "cam": [
+    50.67,
+    1.29,
+    0.365
+   ],
+   "geo": 125,
+   "tex": 21,
+   "backend": "WebGPUBackend",
+   "canvas": [
+    1280,
+    720
+   ],
+   "heap": 31.69,
+   "id": "car"
+  },
+  {
+   "cam": [
+    50.67,
+    1.29,
+    0.365
+   ],
+   "geo": 125,
+   "tex": 21,
+   "backend": "WebGPUBackend",
+   "canvas": [
+    1280,
+    720
+   ],
+   "heap": 31.96,
+   "id": "car"
+  }
+ ]
+}

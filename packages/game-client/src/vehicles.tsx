@@ -34,8 +34,8 @@ export { paintMaterial, retainPaint };
 export const CAR_CLIP_STAND = [1.32, -0.64] as const;
 
 export const VEHICLE_RIDER: Record<VehicleKind, { y: number; z: number }> = {
-  bicycle: { y: 0.02, z: -0.16 },
-  ebike: { y: 0.08, z: -0.178 },
+  bicycle: { y: 0.02, z: -0.18 },
+  ebike: { y: 0.08, z: -0.195 },
   motorbike: { y: 0.03, z: -0.09 },
   car: { y: 0.03, z: -0.28 },
 };
@@ -433,12 +433,12 @@ const GRIPS: Record<
     grip: [0.28, 0.989, 0.255],
     pivot: [0, 0.935, 0.34],
     rest: [0.16, 0.29, 0.12],
-    seat: { y: 0, z: -0.1 },
+    seat: { y: 0, z: -0.09 },
   },
   adventure: {
     grip: [0.39, 1.088, 0.204],
     rest: [0.24, 0.305, 0],
-    seat: { y: 0.05, z: -0.18 },
+    seat: { y: 0.05, z: -0.155 },
     // Clear the tall instrument cluster while keeping both wide grips in frame.
     eyeHeight: 1.6,
   },

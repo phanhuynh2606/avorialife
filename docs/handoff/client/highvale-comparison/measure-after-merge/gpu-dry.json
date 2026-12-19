@@ -1,0 +1,444 @@
+{
+ "chrome": "160.0.8195.45",
+ "console": {
+  "error A tree hydrated but some attributes of the server rendered HTML didn't match the client pr                       width={34.295879945429746}\n                              height={34.295879945429746}\n                            >\n                      ...\n                      ...\n                    ...\n              ...\n    ...\n": 1,
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress StreetTreePart StreetTreePart": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress PropBatch PropBatch": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress GlbVehicle GlbVehicle": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress LandmarkModel LandmarkModel": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Raincoat Raincoat": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress BarkMesh BarkMesh": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress NpcModel NpcModel": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress CardsMesh CardsMesh": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Fireflies Fireflies": 1
+ },
+ "markers": [
+  "tubePlasterAtlas",
+  "const balcony =",
+  "asphaltColor",
+  "function PropBatch",
+  "benchSeats = seats",
+  "median hedges",
+  "riderSeat?.eyeHeight",
+  "function SceneWarmup",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats"
+ ],
+ "url": "http://127.0.0.1:3198/lab/city?at=508.75,290",
+ "avg": 16.22,
+ "p95": 27,
+ "hist": {
+  "17": 43,
+  "13": 14,
+  "19": 13,
+  "15": 36,
+  "18": 18,
+  "4": 7,
+  "26": 6,
+  "16": 24,
+  "14": 27,
+  "5": 7,
+  "27": 6,
+  "12": 4,
+  "20": 10,
+  "11": 4,
+  "21": 4,
+  "3": 5,
+  "45": 1,
+  "8": 3,
+  "24": 3,
+  "29": 2,
+  "22": 1,
+  "25": 5,
+  "33": 3,
+  "9": 2,
+  "28": 1,
+  "6": 1
+ },
+ "city": {
+  "backend": "WebGPUBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 451,
+  "tri": 1067669,
+  "geo": 1232,
+  "tex": 137,
+  "dpr": 1.092509216843908,
+  "cam": [
+   713.75,
+   2.8445367790117286,
+   821.3664784680466
+  ],
+  "pose": {
+   "pos": [
+    713.75,
+    0,
+    816
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 1,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    140,
+    256,
+    0.92,
+    "ffffff",
+    4945
+   ],
+   [
+    141,
+    256,
+    0.92,
+    "ffffff",
+    4945
+   ]
+  ],
+  "hud": "WebGPU · 61 FPS · 431 draws · 861,446 triangles\nTrung · P95 18.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 120.05
+ },
+ "EW": [
+  6,
+  2
+ ],
+ "other": {
+  "backend": "WebGPUBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 0,
+  "tri": 0,
+  "geo": 1341,
+  "tex": 137,
+  "dpr": 1.092509216843908,
+  "cam": [
+   701.1667,
+   2.8445367790117286,
+   961.4731784680466
+  ],
+  "pose": {
+   "pos": [
+    701.1667,
+    0,
+    956.1067
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 0,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    140,
+    256,
+    0.92,
+    "ffffff",
+    4945
+   ],
+   [
+    141,
+    256,
+    0.92,
+    "ffffff",
+    4945
+   ]
+  ],
+  "hud": "WebGPU · 62 FPS · 439 draws · 877,235 triangles\nTrung · P95 18.0 ms · 1 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 145.03
+ },
+ "spawn": {
+  "backend": "WebGPUBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 219,
+  "tri": 600427,
+  "geo": 256,
+  "tex": 78,
+  "dpr": 1.092509216843908,
+  "cam": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    18.26,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGPU · 43 FPS · 219 draws · 600,427 triangles\nTrung · P95 17.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 80.95
+ },
+ "farm": {
+  "backend": "WebGPUBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 212,
+  "tri": 599149,
+  "geo": 259,
+  "tex": 78,
+  "dpr": 1.092509216843908,
+  "cam": [
+   19.554500000000044,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    19.554500000000044,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGPU · 62 FPS · 212 draws · 599,149 triangles\nTrung · P95 17.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 92.37
+ },
+ "low": {
+  "backend": "WebGPUBackend",
+  "city": false,
+  "quality": "Thấp",
+  "warmed": true,
+  "loading": false,
+  "draw": 69,
+  "tri": 338718,
+  "geo": 261,
+  "tex": 75,
+  "dpr": 0.8715208609729954,
+  "cam": [
+   19.554500000000044,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    19.554500000000044,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGPU · 61 FPS · 69 draws · 338,718 triangles\nThấp · P95 17.0 ms · 0 stutter · DPR 0.872 · Scale 1.00",
+  "heap": 81.99
+ },
+ "after6": {
+  "backend": "WebGPUBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 212,
+  "tri": 599149,
+  "geo": 260,
+  "tex": 78,
+  "dpr": 1.092509216843908,
+  "cam": [
+   19.554500000000044,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    19.554500000000044,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGPU · 62 FPS · 212 draws · 599,149 triangles\nTrung · P95 17.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 98.68
+ },
+ "return": {
+  "backend": "WebGPUBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 432,
+  "tri": 864036,
+  "geo": 1140,
+  "tex": 150,
+  "dpr": 1.092509216843908,
+  "cam": [
+   713.75,
+   2.8445367790117286,
+   821.3664784680466
+  ],
+  "pose": {
+   "pos": [
+    713.75,
+    0,
+    816
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 1,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    467,
+    256,
+    0.92,
+    "ffffff",
+    436083
+   ],
+   [
+    468,
+    256,
+    0.92,
+    "ffffff",
+    436083
+   ]
+  ],
+  "hud": "WebGPU · 62 FPS · 452 draws · 1,070,259 triangles\nTrung · P95 18.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 119.92
+ },
+ "bike": {
+  "backend": "WebGPUBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 559,
+  "tri": 1206216,
+  "geo": 1241,
+  "tex": 152,
+  "dpr": 1.092509216843908,
+  "cam": [
+   713.75,
+   1.696046949087001,
+   816.3271031723543
+  ],
+  "pose": {
+   "pos": [
+    713.75,
+    0,
+    816
+   ],
+   "eye": 1.6,
+   "h1": 1.6500000000000001,
+   "u": 0.9999999009855463,
+   "ride": true
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 1,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    467,
+    256,
+    0.92,
+    "ffffff",
+    436083
+   ],
+   [
+    468,
+    256,
+    0.92,
+    "ffffff",
+    436083
+   ]
+  ],
+  "hud": "WebGPU · 62 FPS · 536 draws · 988,808 triangles\nTrung · P95 19.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 112.43
+ }
+}

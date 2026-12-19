@@ -1,0 +1,629 @@
+{
+ "chrome": "160.0.8195.45",
+ "console": {
+  "error A tree hydrated but some attributes of the server rendered HTML didn't match the client pr                       width={34.295879945429746}\n                              height={34.295879945429746}\n                            >\n                      ...\n                      ...\n                    ...\n              ...\n    ...\n": 1,
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress StreetTreePart StreetTreePart": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress PropBatch PropBatch": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress GlbVehicle GlbVehicle": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress LandmarkModel LandmarkModel": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress BarkMesh BarkMesh": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress NpcModel NpcModel": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress CardsMesh CardsMesh": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Fireflies Fireflies": 1
+ },
+ "markers": [
+  "tubePlasterAtlas",
+  "const balcony =",
+  "asphaltColor",
+  "function PropBatch",
+  "benchSeats = seats",
+  "median hedges",
+  "riderSeat?.eyeHeight",
+  "function SceneWarmup",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats",
+  "const balcony =",
+  "benchSeats = seats"
+ ],
+ "info": {
+  "grouped": [
+   [
+    [
+     3,
+     27300,
+     332
+    ],
+    [
+     3,
+     72,
+     22
+    ],
+    [
+     3,
+     36,
+     23
+    ],
+    [
+     3,
+     3408,
+     334
+    ]
+   ],
+   [
+    [
+     5,
+     23160,
+     332
+    ],
+    [
+     5,
+     36,
+     22
+    ],
+    [
+     5,
+     3408,
+     334
+    ]
+   ],
+   [
+    [
+     3,
+     18600,
+     332
+    ],
+    [
+     3,
+     72,
+     22
+    ],
+    [
+     3,
+     36,
+     23
+    ],
+    [
+     3,
+     432,
+     334
+    ]
+   ],
+   [
+    [
+     18,
+     14652,
+     332
+    ],
+    [
+     18,
+     36,
+     22
+    ],
+    [
+     18,
+     36,
+     23
+    ]
+   ],
+   [
+    [
+     5,
+     15912,
+     24
+    ]
+   ],
+   [
+    [
+     6,
+     10872,
+     24
+    ]
+   ],
+   [
+    [
+     6,
+     12888,
+     24
+    ]
+   ],
+   [
+    [
+     5,
+     11808,
+     24
+    ]
+   ],
+   [
+    [
+     147,
+     4716,
+     24
+    ]
+   ],
+   [
+    [
+     11,
+     15696,
+     24
+    ],
+    [
+     11,
+     64,
+     335
+    ]
+   ],
+   [
+    [
+     5,
+     9768,
+     24
+    ],
+    [
+     5,
+     368,
+     335
+    ]
+   ],
+   [
+    [
+     1,
+     12696,
+     24
+    ],
+    [
+     1,
+     108,
+     22
+    ]
+   ]
+  ],
+  "checkPlan": {
+   "houses": [
+    3,
+    5,
+    3,
+    18
+   ],
+   "salon": [],
+   "kit": [
+    5,
+    6,
+    6,
+    5
+   ],
+   "props": [
+    147,
+    11,
+    5,
+    1
+   ]
+  },
+  "atlas": 1371,
+  "n": 504,
+  "targets": [
+   {
+    "x": 696.1900024414062,
+    "z": 192.98001098632812,
+    "nx": 0.13405451308693211,
+    "nz": -0.9909739590529235,
+    "floors": 3,
+    "variant": 3,
+    "uv": 0.24500015377998352
+   },
+   {
+    "x": 690.3500061035156,
+    "z": 192.19000244140625,
+    "nx": 0.13405451308693211,
+    "nz": -0.9909739590529235,
+    "floors": 3,
+    "variant": 3,
+    "uv": 0.005000259727239609
+   },
+   {
+    "x": 669.739990234375,
+    "z": 189.39999389648438,
+    "nx": 0.13396352205946535,
+    "nz": -0.9909862636572835,
+    "floors": 3,
+    "variant": 3,
+    "uv": 0.49499955773353577
+   },
+   {
+    "x": 663.9700012207031,
+    "z": 188.6199951171875,
+    "nx": 0.13396352205946535,
+    "nz": -0.9909862636572835,
+    "floors": 3,
+    "variant": 3,
+    "uv": 0.2550000250339508
+   },
+   {
+    "x": 656.6600036621094,
+    "z": 187.6300048828125,
+    "nx": 0.13428560090371197,
+    "nz": -0.9909426710914859,
+    "floors": 3,
+    "variant": 2,
+    "uv": 0.9950001835823059
+   },
+   {
+    "x": 650.239990234375,
+    "z": 186.760009765625,
+    "nx": 0.13428560090371197,
+    "nz": -0.9909426710914859,
+    "floors": 3,
+    "variant": 2,
+    "uv": 0.7549996972084045
+   },
+   {
+    "x": 644.3699951171875,
+    "z": 185.97000122070312,
+    "nx": 0.1340133073749448,
+    "nz": -0.9909795323044914,
+    "floors": 3,
+    "variant": 3,
+    "uv": 0.24499979615211487
+   },
+   {
+    "x": 638.75,
+    "z": 185.20999145507812,
+    "nx": 0.1340133073749448,
+    "nz": -0.9909795323044914,
+    "floors": 3,
+    "variant": 3,
+    "uv": 0.004999951459467411
+   },
+   {
+    "x": 620.0899963378906,
+    "z": 182.67999267578125,
+    "nx": 0.13443459809323755,
+    "nz": -0.9909224686298669,
+    "floors": 3,
+    "variant": 3,
+    "uv": 0.4949997663497925
+   },
+   {
+    "x": 674.0499877929688,
+    "z": 176.55999755859375,
+    "nx": -0.13421539802788987,
+    "nz": 0.9909521819604693,
+    "floors": 3,
+    "variant": 2,
+    "uv": 0.2450006604194641
+   },
+   {
+    "x": 649.5799865722656,
+    "z": 173.25,
+    "nx": -0.13341475694242952,
+    "nz": 0.991060292126565,
+    "floors": 3,
+    "variant": 3,
+    "uv": 0.25500062108039856
+   },
+   {
+    "x": 644.3800048828125,
+    "z": 172.54998779296875,
+    "nx": -0.13341475694242952,
+    "nz": 0.991060292126565,
+    "floors": 3,
+    "variant": 3,
+    "uv": 0.49499985575675964
+   }
+  ],
+  "shrubs": 110,
+  "plan": [
+   3,
+   5,
+   3,
+   18,
+   0,
+   5,
+   6,
+   6,
+   5,
+   147,
+   11,
+   5,
+   1
+  ]
+ },
+ "median": [
+  238,
+  2.6,
+  590,
+  231,
+  0.75,
+  596
+ ],
+ "wall0": [
+  697.5305475722756,
+  5.7,
+  183.0702713957989,
+  696.1900024414062,
+  5.7,
+  192.98001098632812
+ ],
+ "wall1": [
+  691.690551234385,
+  5.7,
+  182.28026285087702,
+  690.3500061035156,
+  5.7,
+  192.19000244140625
+ ],
+ "wall2": [
+  671.0796254549697,
+  5.7,
+  179.49013125991155,
+  669.739990234375,
+  5.7,
+  189.39999389648438
+ ],
+ "wall3": [
+  665.3096364412978,
+  5.7,
+  178.71013248061467,
+  663.9700012207031,
+  5.7,
+  188.6199951171875
+ ],
+ "bike": {
+  "backend": "WebGLBackend",
+  "city": true,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 537,
+  "tri": 987503,
+  "geo": 1356,
+  "tex": 163,
+  "dpr": 1.092509216843908,
+  "cam": [
+   713.75,
+   1.6960726443470735,
+   816.32717574782
+  ],
+  "pose": {
+   "pos": [
+    713.75,
+    0,
+    816
+   ],
+   "eye": 1.6,
+   "h1": 1.6500000000000001,
+   "u": 0.9999999017745018,
+   "ride": true
+  },
+  "seats": 147,
+  "expected": 12,
+  "groups": 12,
+  "meshes": 25,
+  "capacity": 215,
+  "visible": 1,
+  "hedges": 1,
+  "buildings": 1,
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    140,
+    256,
+    0.92,
+    "ffffff",
+    5229
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    141,
+    256,
+    0.92,
+    "ffffff",
+    5229
+   ]
+  ],
+  "hud": "WebGL2 · 61 FPS · 537 draws · 987,327 triangles\nTrung · P95 18.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 104.47
+ },
+ "farm": {
+  "backend": "WebGLBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 231,
+  "tri": 611267,
+  "geo": 269,
+  "tex": 101,
+  "dpr": 1.092509216843908,
+  "cam": [
+   17.43650000000001,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    17.43650000000001,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGL2 · 63 FPS · 231 draws · 611,267 triangles\nTrung · P95 17.0 ms · 1 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 79.2
+ },
+ "low": {
+  "backend": "WebGLBackend",
+  "city": false,
+  "quality": "Thấp",
+  "warmed": true,
+  "loading": false,
+  "draw": 88,
+  "tri": 350836,
+  "geo": 271,
+  "tex": 98,
+  "dpr": 0.8715208609729954,
+  "cam": [
+   17.43650000000001,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    17.43650000000001,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGL2 · 77 FPS · 0 draws · 0 triangles\nThấp · P95 0.0 ms · 0 stutter · DPR 0.872 · Scale 1.00",
+  "heap": 83.61
+ },
+ "after6": {
+  "backend": "WebGLBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 231,
+  "tri": 611267,
+  "geo": 270,
+  "tex": 101,
+  "dpr": 1.092509216843908,
+  "cam": [
+   17.43650000000001,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    17.43650000000001,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGL2 · 62 FPS · 231 draws · 611,267 triangles\nTrung · P95 17.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 99.37
+ },
+ "after10": {
+  "backend": "WebGLBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 231,
+  "tri": 611267,
+  "geo": 270,
+  "tex": 101,
+  "dpr": 1.092509216843908,
+  "cam": [
+   17.43650000000001,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    17.43650000000001,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGL2 · 62 FPS · 231 draws · 611,267 triangles\nTrung · P95 17.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 104.05
+ },
+ "stable": {
+  "backend": "WebGLBackend",
+  "city": false,
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "draw": 231,
+  "tri": 611267,
+  "geo": 270,
+  "tex": 101,
+  "dpr": 1.092509216843908,
+  "cam": [
+   17.43650000000001,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "pose": {
+   "pos": [
+    17.43650000000001,
+    0,
+    21
+   ],
+   "eye": null,
+   "h1": 1.49,
+   "u": 0,
+   "ride": false
+  },
+  "seats": 0,
+  "expected": 12,
+  "groups": 0,
+  "meshes": 0,
+  "capacity": 0,
+  "visible": 0,
+  "hedges": 0,
+  "buildings": 0,
+  "roads": [],
+  "hud": "WebGL2 · 63 FPS · 231 draws · 611,267 triangles\nTrung · P95 17.0 ms · 0 stutter · DPR 1.093 · Scale 1.00",
+  "heap": 105.71
+ }
+}
