@@ -1,0 +1,271 @@
+{
+ "farm": {
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 243,
+  "tex": 59,
+  "draw": 219,
+  "calls": 552,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1052,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 6352,
+  "bytes": 182053,
+  "pixel": [
+   151,
+   172,
+   95
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    179,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ],
+   [
+    181,
+    "ShadowMap",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "low": {
+  "quality": "Thấp",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 245,
+  "tex": 56,
+  "draw": 76,
+  "calls": 863,
+  "pixelRatio": 0.8715208609729954,
+  "frame": 1272,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 3461,
+  "bytes": 169580,
+  "pixel": [
+   65,
+   87,
+   25
+  ],
+  "uniform": false,
+  "shadow": []
+ },
+ "0.5": {
+  "quality": "Trung",
+  "warmed": false,
+  "loading": true,
+  "backend": "WebGLBackend",
+  "geo": 243,
+  "tex": 58,
+  "draw": 0,
+  "calls": 876,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1303,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 507,
+  "bytes": 42509,
+  "pixel": [
+   216,
+   236,
+   247
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "1.5": {
+  "quality": "Trung",
+  "warmed": false,
+  "loading": true,
+  "backend": "WebGLBackend",
+  "geo": 243,
+  "tex": 58,
+  "draw": 0,
+  "calls": 876,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1365,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 1508,
+  "bytes": 41937,
+  "pixel": [
+   216,
+   236,
+   247
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "3.3": {
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 244,
+  "tex": 59,
+  "draw": 219,
+  "calls": 972,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1457,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 3308,
+  "bytes": 182238,
+  "pixel": [
+   146,
+   182,
+   94
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ],
+   [
+    326,
+    "ShadowMap",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "6": {
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 244,
+  "tex": 59,
+  "draw": 219,
+  "calls": 1476,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1625,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 6007,
+  "bytes": 182100,
+  "pixel": [
+   151,
+   167,
+   104
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ],
+   [
+    326,
+    "ShadowMap",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "10": {
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 244,
+  "tex": 59,
+  "draw": 219,
+  "calls": 2226,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1875,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 10009,
+  "bytes": 182165,
+  "pixel": [
+   154,
+   171,
+   101
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ],
+   [
+    326,
+    "ShadowMap",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "errors": [
+  "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` o",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress BarkMesh BarkMesh",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress CardsMesh CardsMesh",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Fireflies Fireflies",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress GlbVehicle GlbVehicle",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress HanoiPropsLayer HanoiPropsLayer",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress NpcModel NpcModel",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress StreetTreePart StreetTreePart"
+ ],
+ "setup": {
+  "route": "/lab/city?at=508.75,290 -> bridge.emit(returnFarm)",
+  "clock": "2026-12-20T12:00:00+07:00",
+  "viewport": "1280x720",
+  "browser": "Playwright Chromium headless",
+  "chunk": "packages_game-client_dist_0azb79xle45l2._.js",
+  "hud": true,
+  "loading": "sceneLoading event, no lab overlay",
+  "shadow": "gl.info createTexture/destroyTexture tracked in browser, dimensions at creation",
+  "ms": "from returnFarm / low / back to medium, sampled before screenshot"
+ }
+}

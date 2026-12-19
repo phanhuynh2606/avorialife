@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { createContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CITY_MAP_POIS, distance } from "@avoria/game-config";
 import { usePlayerPos, usePlayerVehicle } from "./hooks/use-player-pos";
 import type { GameBridge, GameCommand } from "./bridge";
@@ -21,21 +21,33 @@ export function PhotoMode({
 }: PhotoModeProps) {
   const position = usePlayerPos();
   const vehicle = usePlayerVehicle();
-  const [request, setRequest] =
-    useState<Extract<GameCommand, { type: "captureFrame" }>>();
+  const pending = useRef<Extract<GameCommand, { type: "captureFrame" }> | null>(null);
+  const [takingFrame, setTakingFrame] = useState(false);
   const [active, setActive] = useState(!!bridge.photo);
-  useEffect(
-    () =>
-      bridge.onCommand((command) => {
-        if (command.type === "captureFrame") setRequest(command);
-        if (command.type === "setPhoto") setActive(!!command.session);
-      }),
-    [bridge],
-  );
+  useEffect(() => {
+    const off = bridge.onCommand((command) => {
+      if (command.type === "captureFrame") {
+        const previous = pending.current;
+        pending.current = command;
+        setTakingFrame(true);
+        previous?.done(null);
+      }
+      if (command.type === "setPhoto") setActive(!!command.session);
+    });
+    return () => {
+      off();
+      const request = pending.current;
+      pending.current = null;
+      setTakingFrame(false);
+      request?.done(null);
+    };
+  }, [bridge]);
   // Sau cả hai đường render, trước khi trình duyệt xóa drawing buffer.
   useFrame(({ gl }) => {
-    if (request && canRender()) {
-      setRequest(undefined);
+    const request = pending.current;
+    if (takingFrame && request && canRender()) {
+      pending.current = null;
+      setTakingFrame(false);
       const stats = bridge.frameStats;
       if (!stats) return request.done(null);
       const at = { x: position.x, y: position.z };
@@ -78,7 +90,7 @@ export function PhotoMode({
     }
   }, 2);
   return (
-    <TakingPhoto.Provider value={active || !!request}>
+    <TakingPhoto.Provider value={active || takingFrame}>
       {children}
     </TakingPhoto.Provider>
   );

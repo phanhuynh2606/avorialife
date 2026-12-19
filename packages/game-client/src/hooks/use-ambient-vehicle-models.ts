@@ -1,19 +1,31 @@
+import { useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as THREE from "three/webgpu";
 import { isAmbientModelMesh } from "../hanoi/ambient-vehicles";
+import { waitForSceneCompiles } from "./use-precompiled";
+
+interface VehicleModels {
+  gl: object;
+  urls: readonly string[];
+  scenes: (THREE.Group | undefined)[];
+}
+
+const EMPTY_MODELS: VehicleModels["scenes"] = [];
 
 /** Load outside Suspense so the city and its temporary traffic keep rendering. */
 export function useAmbientVehicleModels(urls: readonly string[]) {
-  const [models, setModels] = useState<(THREE.Group | undefined)[]>([]);
+  const gl = useThree((state) => state.gl);
+  const [models, setModels] = useState<VehicleModels>();
   useEffect(() => {
+    setModels(undefined);
     let cancelled = false;
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const loaded: THREE.Group[] = [];
     function dispose() {
       const textures = new Set<THREE.Texture>();
-      for (const scene of loaded)
+      for (const scene of loaded.splice(0))
         scene.traverse((object) => {
           if (!isAmbientModelMesh(object)) return;
           object.geometry.dispose();
@@ -36,12 +48,12 @@ export function useAmbientVehicleModels(urls: readonly string[]) {
       }),
     ).then((scenes) => {
       if (cancelled) dispose();
-      else setModels(scenes);
+      else setModels({ gl, urls, scenes });
     });
     return () => {
       cancelled = true;
-      dispose();
+      void waitForSceneCompiles(gl).then(dispose);
     };
-  }, [urls]);
-  return models;
+  }, [urls, gl]);
+  return models?.urls === urls && models.gl === gl ? models.scenes : EMPTY_MODELS;
 }

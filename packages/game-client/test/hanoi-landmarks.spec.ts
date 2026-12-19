@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three/webgpu";
-import { HANOI_WALK, hanoiSurfaceAt, toHanoiWorld } from "@avoria/game-config";
+import { HANOI_MAP, HANOI_WALK, hanoiSurfaceAt, toHanoiWorld } from "@avoria/game-config";
 import { buildBuuDien, buildMuaRoi, buildNhaTho, buildThapHoaPhong, buildTrangTienPlaza, buildTuongDaiLyThaiTo, LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "../src/hanoi/landmarks";
 import { EXTRA_LANDMARKS } from "../src/hanoi/landmarks-extended";
 import { planHanoiSigns } from "../src/hanoi/HanoiSigns";
@@ -99,6 +99,11 @@ describe("hanoi landmarks", () => {
   it("EXTRA_LANDMARKS đủ 14 mục, id duy nhất", () => {
     expect(EXTRA_LANDMARKS).toHaveLength(14);
     expect(new Set(EXTRA_LANDMARKS.map((l) => l.id)).size).toBe(14);
+  });
+
+  it("omits landmark plaques removed from the preview map", () => {
+    const signs = planHanoiSigns({ ...HANOI_MAP, landmarks: [] });
+    expect(signs.some((s) => s.plaque && s.text === "BƯU ĐIỆN HÀ NỘI")).toBe(false);
   });
 
   it("không có bảng tên công trình/công viên nào cắm cột xuống lòng đường", () => {

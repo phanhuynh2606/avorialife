@@ -8,7 +8,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import {
@@ -17,10 +17,10 @@ import {
   type VehicleKind,
 } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
-import { usePrecompiled } from "./hooks/use-precompiled";
+import { usePrecompiled, waitForSceneCompiles } from "./hooks/use-precompiled";
 import { paintMaterial, retainPaint } from "./vehicles/paint";
 import { RearMirrors } from "./vehicles/RearMirrors";
-import { VehicleEffects, CarDetails, type CarDetailProps } from "./vehicles/CarDetails";
+import { VehicleEffects, CarDetails, RIMS_URL, type CarDetailProps } from "./vehicles/CarDetails";
 import { DriverCabin, type CabinStyle } from "./vehicles/DriverCabin";
 import type { DriverWheel } from "./vehicles/DriverArms";
 import { VehiclePlate, type PlateMount } from "./vehicles/VehiclePlate";
@@ -512,6 +512,8 @@ function displayShadow(wheels: THREE.Object3D[]) {
   return texture;
 }
 
+const LOGO_URL = "/brand/logo.webp";
+
 function GlbVehicle({
   kind,
   plate,
@@ -546,7 +548,8 @@ function GlbVehicle({
 }) {
   const def = MODELS[kind]!;
   const { scene, scenes } = useGLTF(vehicleModelUrl(kind));
-  const logo = useTexture("/brand/logo.webp");
+  const logo = useTexture(LOGO_URL);
+  const gl = useThree((state) => state.gl);
   logo.colorSpace = THREE.SRGBColorSpace;
   const {
     root,
@@ -645,7 +648,12 @@ function GlbVehicle({
       roofY: bounds.max.y - bounds.min.y,
     };
   }, [scene, scenes, showroom, kind, customization]);
-  useLayoutEffect(()=>retainPaint(painted),[painted]);
+  useLayoutEffect(() => {
+    const release = retainPaint(painted);
+    return () => {
+      void waitForSceneCompiles(gl).then(release);
+    };
+  }, [painted, gl]);
   useDispose(finishes, (mats) =>
     mats.forEach((material) => material.dispose()),
   );
@@ -869,9 +877,12 @@ class VehicleLoadBoundary extends Component<VehicleLoadBoundaryProps> {
     return { failed: true };
   }
 
-  componentDidCatch() {
+  componentDidCatch(error: unknown) {
     // Loader giữ cả lỗi trong cache, nên xoá để lần bấm tiếp theo có thể thử lại.
-    useGLTF.clear(vehicleModelUrl(this.props.kind));
+    const message = error instanceof Error ? error.message : "";
+    if (message.startsWith(`Could not load ${RIMS_URL}:`)) useGLTF.clear(RIMS_URL);
+    else if (message.startsWith(`Could not load ${LOGO_URL}:`)) useTexture.clear(LOGO_URL);
+    else useGLTF.clear(vehicleModelUrl(this.props.kind));
     this.props.onLoadError();
   }
 

@@ -296,7 +296,7 @@ export function planDistrictSigns(map: HanoiMap = HANOI_MAP): DistrictSign[] {
       )
         return false;
       if (
-        HANOI_MAP.lots?.some(
+        map.lots?.some(
           ({ entrance }) =>
             Math.hypot(x - entrance.x, z - entrance.y) <
             PLACEMENT.walkWidth + w / 2,

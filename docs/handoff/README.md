@@ -47,6 +47,6 @@
 - [Strada · ghế lái, vô-lăng và 5 giai đoạn](vehicles/strada-reference.md)
 - [Xe điện](vehicles/ev-vehicles-review/REPORT.md) · [Nâng cấp xe](vehicles/vehicles-upgrade-review/REPORT.md) · [Ghế và chuyển động](vehicles/car-transitions-review/vehicle-seats.md) · [Sát hạch](vehicles/driving-ground-glare/README.md) · [Kiểm tra cửa lái](vehicles/car-transitions-review/door-matrix.md)
 - [Chú Bảy](city/chu-bay-shop-review/) · [Showroom](city/showroom-anh-khoa-visual-review/README.md) · [Tiệm may](city/tailor-shop/README.md) · [Cung Giải Trí](city/cung-giai-tri-visual-review/README.md)
-- [Hoạt ảnh nhân vật](client/character-animation-review.md) · [Dáng đi](client/gait-softness/README.md) · [Áo mưa, đèn và biển](client/raincoat-headlight-signs/) · [Âm thanh](client/audio/pixabay-manifest.md)
+- [Hoạt ảnh nhân vật](client/character-animation-review.md) · [Dáng đi](client/gait-softness/README.md) · [Áo mưa, đèn và biển](client/raincoat-headlight-signs/) · [Âm thanh](client/audio/pixabay-manifest.md) · [So sánh Highvale & TSL vs GLSL](client/highvale-comparison/README.md)
 
 [Báo cáo tháng 11](archive/) giữ lại lịch sử review, kế hoạch liên quan và các lần bàn giao trước.

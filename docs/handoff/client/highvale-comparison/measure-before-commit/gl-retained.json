@@ -1,0 +1,65 @@
+{
+ "console": {
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.": 1,
+  "warning THREE.WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.": 1
+ },
+ "records": [
+  [
+   31.63,
+   [
+    "WebGLBackend",
+    62,
+    17,
+    [
+     50.67,
+     1.29,
+     0.365
+    ],
+    "car"
+   ]
+  ],
+  [
+   35.29,
+   [
+    "WebGLBackend",
+    125,
+    21,
+    [
+     50.67,
+     1.29,
+     0.365
+    ],
+    "car"
+   ]
+  ],
+  [
+   35.78,
+   [
+    "WebGLBackend",
+    125,
+    21,
+    [
+     50.67,
+     1.29,
+     0.365
+    ],
+    "car"
+   ]
+  ],
+  [
+   36.02,
+   [
+    "WebGLBackend",
+    125,
+    21,
+    [
+     50.67,
+     1.29,
+     0.365
+    ],
+    "car"
+   ]
+  ]
+ ]
+}

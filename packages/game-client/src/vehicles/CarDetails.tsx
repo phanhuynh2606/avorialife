@@ -12,6 +12,7 @@ import { RIM_COLORS, type VehiclePaint } from "@avoria/game-config";
 import { playBackfire } from "../audio/sfx";
 
 export const VehicleEffects = createContext(true);
+export const RIMS_URL = "/models/vehicles/rims.glb";
 
 export interface CarDetailProps {
   upgrades?: { engine?: number; brakes?: number };
@@ -60,7 +61,7 @@ export function CarDetails({
   customization,
   upgrades,
 }: CarDetailsProps) {
-  const { nodes } = useGLTF("/models/vehicles/rims.glb");
+  const { nodes } = useGLTF(RIMS_URL);
   const effects = useContext(VehicleEffects);
   const rims = useRef<T.InstancedMesh>(null);
   const brakes = useRef<T.InstancedMesh>(null);

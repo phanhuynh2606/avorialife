@@ -68,7 +68,7 @@ describe("Hanoi district surfaces", () => {
     },
   );
 
-  it("generates opaque repeating surfaces and transparent paint and iron decals", () => {
+  it("generates opaque repeating surfaces", () => {
     const rasters: Uint8ClampedArray[] = [];
     vi.stubGlobal("document", {
       createElement: () => ({
@@ -92,12 +92,7 @@ describe("Hanoi district surfaces", () => {
       const raster = colors.get(key)!;
       const alpha = raster.filter((_, index) => index % 4 === 3);
       expect(new Set(raster).size).toBeGreaterThan(15);
-      if (key === "manhole" || key === "wornPaint") {
-        expect(alpha).toContain(0);
-        expect(alpha.some((value) => value > 140)).toBe(true);
-      } else {
-        expect(new Set(alpha)).toEqual(new Set([255]));
-      }
+      expect(new Set(alpha)).toEqual(new Set([255]));
       texture.dispose();
     }
   });

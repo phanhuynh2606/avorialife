@@ -1,7 +1,8 @@
+import { extend } from "@react-three/fiber";
 import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec3, vertexColor } from "three/tsl";
+import { attribute, cameraPosition, float, floor, fract, materialColor, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec3, vertexColor } from "three/tsl";
 import type { HanoiMap } from "@avoria/game-config";
 import { createDistrictSurfaceTextures } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS } from "./hanoi-houses";
@@ -85,16 +86,17 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
 
 const WINDOW = { bay: 3.2, floor: 3.3, fadeFrom: 70, fadeTo: 110 } as const;
 
+const RoadMaterial = extend(THREE.MeshStandardNodeMaterial);
+
 /** Nhựa đường + mảng vá lớn ~20 m (đậm/nhạt theo nhiễu thế giới) để mặt đường không lộ ô texture 4 m lặp lại. */
-function asphaltMaterial(maps: ReturnType<typeof surfaceTextures>) {
-  const m = new THREE.MeshStandardNodeMaterial({ ...maps, roughness: 0.96, side: THREE.DoubleSide });
+function asphaltColor() {
   const P = positionWorld.xz;
   const wear = mx_noise_float(P.mul(0.05)).mul(0.5).add(0.5);
   // mảng vá: vùng nhiễu tần thấp vượt ngưỡng thì sẫm hơn, mép sắc như nhựa mới trám
   const patch = smoothstep(0.42, 0.46, mx_noise_float(P.mul(0.035).add(17.3)));
   const shade = mix(float(0.86), float(1.08), wear).mul(mix(float(1), float(0.78), patch));
-  m.colorNode = texture(maps.map).rgb.mul(shade);
-  return m;
+  // materialColor đã nhân texture từng khu với màu theo thời tiết.
+  return materialColor.rgb.mul(shade);
 }
 
 /** Biển hiệu cửa hàng phố cổ treo trên tuyến phố mẫu, dùng chung 10 texture cache. */
@@ -172,7 +174,6 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
   const surfaces = useMemo(
     () => ({
       paving: surfaceTextures("paving"),
-      asphalt: surfaceTextures("asphalt"),
       ground: surfaceTextures("ground"),
       court: surfaceTextures("court"),
       plaster: surfaceTextures("plaster"),
@@ -180,7 +181,7 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
     }),
     [],
   );
-  const roadMaterial = useMemo(() => asphaltMaterial(surfaces.asphalt), [surfaces]);
+  const roadColor = useMemo(asphaltColor, []);
   const districtTex = useMemo(createDistrictSurfaceTextures, []);
   useDispose(districtTex, (t) => Object.values(t).forEach((x) => x.dispose()));
   const wallMaterial = useMemo(() => buildingMaterial(surfaces.plaster), [surfaces]);
@@ -192,7 +193,6 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
   useDispose(wallMaterial, (w) => w.material.dispose());
   useDispose(waterMat, (w) => w.material.dispose());
   useDispose(glintsMat, (w) => w.material.dispose());
-  useDispose(roadMaterial, (roadMaterial) => roadMaterial.dispose());
   const details = useMemo(() => ({
     contact: new THREE.MeshBasicMaterial({ name: "city-contact", vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }),
     windows: new THREE.MeshStandardMaterial({ name: "city-windows", vertexColors: true, roughness: 0.38, metalness: 0.08 }),
@@ -280,7 +280,12 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
       ))}
       {meshes.surfaces.roadsBy.map(({ finish, geometry }) => (
         <mesh key={finish} geometry={geometry} receiveShadow>
-          <meshStandardMaterial map={districtTex[finish as keyof typeof districtTex]} roughness={rain ? WET_ROAD_ROUGHNESS : 0.92} color={rain ? "#d6e0e7" : "#ffffff"} />
+          <RoadMaterial
+            map={districtTex[finish as keyof typeof districtTex]}
+            colorNode={roadColor}
+            roughness={rain ? WET_ROAD_ROUGHNESS : 0.92}
+            color={rain ? "#d6e0e7" : "#ffffff"}
+          />
         </mesh>
       ))}
       {meshes.geometry.markings && (

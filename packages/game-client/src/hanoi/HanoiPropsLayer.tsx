@@ -149,7 +149,7 @@ const getPropLots = () => (propLots ??= planPropLots());
 
 export function planHanoiProps(surroundings?: BenchSurroundings) {
   const { streetSpots, vendors, ...lots } = getPropLots();
-  if (!surroundings) return lots;
+  if (!surroundings) return { ...lots, seats: [] };
   const props = { ...lots.props, [STONE_BENCH]: [] as THREE.Matrix4[] };
   const benches = planHanoiBenches(streetSpots, [
     ...surroundings.trees,
@@ -163,8 +163,8 @@ export function planHanoiProps(surroundings?: BenchSurroundings) {
     props[id].push(pose(...position, rotationY));
   }
   // Lớp phố nằm trong group dời HANOI_OFFSET (city.tsx) nên đổi sang toạ độ thế giới của người chơi
-  setBenchSeats(benches.map(({ position: [x, , z], rotationY }) => ({ x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw: rotationY })));
-  return { ...lots, props };
+  const seats = benches.map(({ position: [x, , z], rotationY }) => ({ x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw: rotationY }));
+  return { ...lots, props, seats };
 }
 
 /** Chân mọi đồ phố dựng ở client (toạ độ thế giới): đồ vỉa hè chỉ tính món đang vẽ (`vignettes` = lampLights > 0), quán cóc, đồ rong và món đặt tay. */
@@ -285,13 +285,18 @@ export const hanoiKitLots = () => getPropLots().kitLots;
 export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, vignettes = true }: BenchSurroundings & { vignettes?: boolean }) {
   const overview = useContext(HanoiFlagMapContext)?.compactOverview ?? false;
   const plan = useMemo(() => planHanoiProps({ trees, sidewalk }), [trees, sidewalk]);
+  useLayoutEffect(() => {
+    setBenchSeats(plan.seats);
+    return () => setBenchSeats([]);
+  }, [plan.seats]);
   // Đồ phố chỉ dựng ở client nên không có trong HANOI_WALK: đăng ký chân món đang vẽ để người và xe không đi xuyên
   useLayoutEffect(() => {
     setPropBoxes(streetPropBoxes(sidewalk, vignettes));
     return () => setPropBoxes([]);
   }, [sidewalk, vignettes]);
+  const solidMat = useMemo(createNhaOngMaterial, []);
+  useDispose(solidMat, (mat) => mat.dispose());
   const houses = useMemo(() => {
-    const solidMat = createNhaOngMaterial();
     const variants = Object.keys(plan.nhaOng) as NhaOngVariant[];
     return variants
       .filter((v) => plan.nhaOng[v].length > 0)
@@ -314,7 +319,7 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk, 
           });
         return { v, parts, solid };
       });
-  }, [plan.nhaOng, overview]);
+  }, [plan.nhaOng, overview, solidMat]);
   useDispose(houses, (items) => items.forEach(({ solid }) => solid.dispose()));
   const salonParts = useMemo<Part[]>(() => {
     const k = buildSalonKiosk();

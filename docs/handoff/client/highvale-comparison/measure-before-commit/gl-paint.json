@@ -1,0 +1,72 @@
+{
+ "chrome": "160.0.8195.45",
+ "name": "gl-paint",
+ "console": {
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.": 1,
+  "warning THREE.WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.": 1
+ },
+ "url": "http://127.0.0.1:3198/lab/vehicles?strada=1&id=falco",
+ "before": {
+  "backend": "WebGLBackend",
+  "camera": [
+   4.000000000000002,
+   2.5,
+   5.000000000000003
+  ],
+  "canvas": [
+   1050,
+   720
+  ],
+  "draws": 0,
+  "triangles": 0,
+  "geometries": 6,
+  "textures": 5,
+  "roads": [],
+  "lights": [
+   [
+    2.5,
+    "ffffff",
+    [
+     3,
+     5,
+     4
+    ]
+   ]
+  ],
+  "rings": [],
+  "hud": "Thử vật liệu\n Sơn và kính mới\nFalco R\nHatchback\nSedan EV\nSUV\nSUV lớn\nJeep\nCoupe\nXe cổ\nMuscle\nThể thao\nSiêu xe\nSiêu xe điện\nLái thử ô tô\nStrada · thử nghiệm\nFalco R ·",
+  "heapMiB": 30.22
+ },
+ "after": {
+  "backend": "WebGLBackend",
+  "camera": [
+   4.000000000000003,
+   2.5000000000000004,
+   5.000000000000003
+  ],
+  "canvas": [
+   1050,
+   720
+  ],
+  "draws": 0,
+  "triangles": 0,
+  "geometries": 6,
+  "textures": 5,
+  "roads": [],
+  "lights": [
+   [
+    2.5,
+    "ffffff",
+    [
+     3,
+     5,
+     4
+    ]
+   ]
+  ],
+  "rings": [],
+  "hud": "Thử vật liệu\n Sơn và kính mới\nFalco R\nHatchback\nSedan EV\nSUV\nSUV lớn\nJeep\nCoupe\nXe cổ\nMuscle\nThể thao\nSiêu xe\nSiêu xe điện\nLái thử ô tô\nStrada · thử nghiệm\nFalco R ·",
+  "heapMiB": 34.63
+ }
+}

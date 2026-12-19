@@ -135,10 +135,8 @@ export function InstancedStreetProp({ id, items }: { id: StreetPropId; items: re
     [],
   );
 
-  useEffect(() => () => {
-    solidMat.dispose();
-    glassMat.dispose();
-  }, [solidMat, glassMat]);
+  useDispose(solidMat, (mat) => mat.dispose());
+  useDispose(glassMat, (mat) => mat.dispose());
 
   useLayoutEffect(() => {
     const dummy = new THREE.Object3D();
@@ -343,18 +341,16 @@ function PreparedHangHanhScene({
     return { wallMat, detailMat, sidewalkMat, asphaltMat, glassMat, litMat, signMat, interiorMat, emissivePropMat, waterMat, glintsMat };
   }, [built, uNight, uDusk]);
 
-  useEffect(() => {
-    return () => {
-      Object.values(built.buildings).forEach((v) => v instanceof THREE.BufferGeometry && v.dispose());
-      Object.values(built.env).forEach((v) => v instanceof THREE.BufferGeometry && v.dispose());
-      built.limeTex.dispose();
-      built.asphaltTex.dispose();
-      built.sidewalkTex.dispose();
-      built.signTex.dispose();
-      built.interiorTex.dispose();
-      Object.values(mats).forEach((m) => m.dispose());
-    };
-  }, [built, mats]);
+  useDispose(built, (scene) => {
+    Object.values(scene.buildings).forEach((v) => v instanceof THREE.BufferGeometry && v.dispose());
+    Object.values(scene.env).forEach((v) => v instanceof THREE.BufferGeometry && v.dispose());
+    scene.limeTex.dispose();
+    scene.asphaltTex.dispose();
+    scene.sidewalkTex.dispose();
+    scene.signTex.dispose();
+    scene.interiorTex.dispose();
+  });
+  useDispose(mats, (materials) => Object.values(materials).forEach((m) => m.dispose()));
 
   return (
     <>

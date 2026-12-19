@@ -19,7 +19,10 @@ const users = new WeakMap<T.Material, number>();
 
 export function retainPaint(materials: Set<T.Material>) {
   for (const m of materials) users.set(m, (users.get(m) ?? 0) + 1);
+  let released = false;
   return () => {
+    if (released) return;
+    released = true;
     for (const m of materials) {
       const left = (users.get(m) ?? 1) - 1;
       users.set(m, left);
@@ -115,6 +118,9 @@ export function paintMaterial(
     mask,
   );
   variants.set(key, new WeakRef(m));
+  m.addEventListener("dispose", () => {
+    if (variants.get(key)?.deref() === m) variants.delete(key);
+  });
   cache.set(source, variants);
   shared.add(m);
   return m;

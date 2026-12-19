@@ -75,7 +75,6 @@ const SHOP_COLORS = [
 export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: AlleySignPositions, hideNamHuongPlaque = false, districtSigns = planDistrictSigns(map)): Sign[] {
   const out: Sign[] = planHanoiAlleySigns(map.roads, alleySignPositions);
   const surfaceAt = map.roads === HANOI_MAP.roads ? hanoiSurfaceAt : indexHanoiStreets(map.roads);
-  const signed = new Set<number>();
   const vehicleRoads = map.roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
   const roads = vehicleRoads.filter((r) => r.name);
   const ends = new Map<string, { name: string; p: Point }[]>();
@@ -155,12 +154,12 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
     const cx = Math.cos(finalYaw),
       sz = Math.sin(finalYaw);
     const hitsRoad = (q: Point) =>
-      [-1.55, 0, 1.55].some((o) => hanoiSurfaceAt({ x: q.x + o * cx, y: q.y - o * sz }) === "road");
+      [-1.55, 0, 1.55].some((o) => surfaceAt({ x: q.x + o * cx, y: q.y - o * sz }) === "road");
     for (let step = 0; step < 10 && hitsRoad(pos); step++)
       pos = { x: pos.x + nx * 0.8, y: pos.y + ny * 0.8 };
     out.push({ text, x: pos.x, z: pos.y, y: hanoiFootHeight(pos) + PLAQUE.center, yaw: finalYaw, w: 3.4, h: 0.9, plaque: true });
   };
-  for (const l of HANOI_MAP.landmarks ?? []) {
+  for (const l of map.landmarks ?? []) {
     const name = LANDMARK_NAMES[l.id];
     if (!name) continue;
     const a = (l.angle * Math.PI) / 180;
@@ -250,7 +249,6 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
     // pháp tuyến ngoài (ra phố), biển nổi 0,3 m trước mặt tiền ở tầng 1
     const nx = uy,
       ny = -ux;
-    signed.add(best.h.id);
     out.push({
       text: name,
       x: (a.x + b.x) / 2 + nx * 0.3,

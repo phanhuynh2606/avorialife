@@ -1,0 +1,272 @@
+{
+ "farm": {
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 243,
+  "tex": 59,
+  "draw": 219,
+  "calls": 546,
+  "pixelRatio": 1.092509216843908,
+  "frame": 952,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 6088,
+  "bytes": 150662,
+  "pixel": [
+   142,
+   173,
+   103
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    179,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ],
+   [
+    181,
+    "ShadowMap",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "low": {
+  "quality": "Thấp",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 245,
+  "tex": 56,
+  "draw": 76,
+  "calls": 839,
+  "pixelRatio": 0.8715208609729954,
+  "frame": 1169,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 3485,
+  "bytes": 138774,
+  "pixel": [
+   71,
+   104,
+   33
+  ],
+  "uniform": false,
+  "shadow": []
+ },
+ "0.5": {
+  "quality": "Trung",
+  "warmed": false,
+  "loading": true,
+  "backend": "WebGLBackend",
+  "geo": 243,
+  "tex": 58,
+  "draw": 0,
+  "calls": 850,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1200,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 506,
+  "bytes": 6160,
+  "pixel": [
+   216,
+   236,
+   247
+  ],
+  "uniform": true,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "1.5": {
+  "quality": "Trung",
+  "warmed": false,
+  "loading": true,
+  "backend": "WebGLBackend",
+  "geo": 243,
+  "tex": 58,
+  "draw": 0,
+  "calls": 850,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1262,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 1506,
+  "bytes": 6160,
+  "pixel": [
+   216,
+   236,
+   247
+  ],
+  "uniform": true,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "3.3": {
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 244,
+  "tex": 59,
+  "draw": 219,
+  "calls": 1012,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1360,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 3308,
+  "bytes": 150589,
+  "pixel": [
+   143,
+   175,
+   92
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ],
+   [
+    326,
+    "ShadowMap",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "6": {
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 244,
+  "tex": 59,
+  "draw": 219,
+  "calls": 1516,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1528,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 6007,
+  "bytes": 150645,
+  "pixel": [
+   149,
+   177,
+   100
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ],
+   [
+    326,
+    "ShadowMap",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "10": {
+  "quality": "Trung",
+  "warmed": true,
+  "loading": false,
+  "backend": "WebGLBackend",
+  "geo": 244,
+  "tex": 59,
+  "draw": 219,
+  "calls": 2266,
+  "pixelRatio": 1.092509216843908,
+  "frame": 1778,
+  "pos": [
+   18.26,
+   2.8045367790117286,
+   26.366478468046626
+  ],
+  "ms": 10007,
+  "bytes": 150635,
+  "pixel": [
+   149,
+   177,
+   100
+  ],
+  "uniform": false,
+  "shadow": [
+   [
+    324,
+    "ShadowDepthTexture",
+    1024,
+    1024
+   ],
+   [
+    326,
+    "ShadowMap",
+    1024,
+    1024
+   ]
+  ]
+ },
+ "errors": [
+  "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` o",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress BarkMesh BarkMesh",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress CardsMesh CardsMesh",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Fireflies Fireflies",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress GlbVehicle GlbVehicle",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress HanoiPropsLayer HanoiPropsLayer",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress LandmarkModel LandmarkModel",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress NpcModel NpcModel",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress StreetTreePart StreetTreePart"
+ ],
+ "setup": {
+  "route": "/lab/city?at=508.75,290 -> bridge.emit(returnFarm)",
+  "clock": "2026-12-20T12:00:00+07:00",
+  "viewport": "1280x720",
+  "browser": "Playwright Chromium headless",
+  "chunk": "packages_game-client_dist_0azb79xle45l2._.js",
+  "hud": false,
+  "loading": "sceneLoading event, no lab overlay",
+  "shadow": "gl.info createTexture/destroyTexture tracked in browser, dimensions at creation",
+  "ms": "from returnFarm / low / back to medium, sampled before screenshot"
+ }
+}

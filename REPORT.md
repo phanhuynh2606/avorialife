@@ -2,6 +2,7 @@
 
 Mở ngày mới nhất và đọc từ cuối tệp. Mỗi mục ghi lại một lần bàn giao theo giờ Việt Nam.
 
+- [20/12/2026](docs/reports/2026-12-20.md)
 - [18/12/2026](docs/reports/2026-12-18.md)
 - [17/12/2026](docs/reports/2026-12-17.md)
 - [16/12/2026](docs/reports/2026-12-16.md)

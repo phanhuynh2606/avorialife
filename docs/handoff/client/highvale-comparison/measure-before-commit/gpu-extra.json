@@ -1,0 +1,876 @@
+{
+ "console": {
+  "error A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <SegmentViewNode type=\"page\" pagePath=\"lab/city/p...\">\n      <SegmentTrieNode>\n      <ClientPageRoot Component={function CityLab} serverProvidedParams={{...}}>\n        <CityLab params={Promise} searchParams={Promise}>\n          <main className=\"city-lab-m...\">\n            <LoadableComponent>\n            <div>\n            <details className=\"city-lab-m...\" open={true}>\n              <summary>\n              <div>\n              <div className=\"city-lab-m...\">\n                <CityMap2D center={{...}} zoom={1} aspect={2.4} route={[...]} pos={{...}} target={null} pois={[...]} ...>\n                  <svg viewBox=\"-882.30199...\" preserveAspectRatio=\"xMidYMid s...\" className=\"cm-svg\" ...>\n                    <g className={undefined} style={undefined}>\n                      <rect>\n                      <MapTerrain>\n                      <g>\n                      <g>\n                      <g role=\"button\" aria-label=\"Cổng Xóm Vườn\" tabIndex={0} style={{cursor:\"po...\"}} ...>\n                        <Leader from={{...}} to={{...}} w={1.9786084583901773}>\n                          <g pointerEvents=\"none\">\n                            <line\n                              x1={130.05412919040864}\n                              y1={394.21335064820045}\n+                             x2={101.5571134304886}\n-                             x2=\"101.55711343048863\"\n                              y2={402.50615867032593}\n                              stroke=\"#1f150a\"\n                              strokeWidth={1.9786084583901773}\n                              strokeDasharray=\"3.9572169167803546 2.967912687585266\"\n                              opacity={0.7}\n                            >\n                            ...\n                        <IconPin at={{...}} r={16.488403819918144} ring=\"#58c44a\" href=\"/icons/map...\">\n                          <g opacity={1}>\n                            <circle\n+                             cx={101.5571134304886}\n-                             cx=\"101.55711343048863\"\n                              cy={402.50615867032593}\n                              r={16.488403819918144}\n                              fill=\"#58c44a\"\n                              stroke=\"#1f150a\"\n                              strokeWidth={1.9786084583901773}\n                            >\n                            <image\n                              href=\"/icons/map/cong_xom_vuon.webp\"\n+                             x={88.36639037455409}\n-                             x=\"88.36639037455411\"\n                              y={389.3154356143914}\n                              width={26.38144611186903}\n                              height={26.38144611186903}\n                            >\n                      ...\n                      <g>\n                      <g role=\"button\" aria-label=\"Cổng Xóm Vườn\" tabIndex={0} style={{cursor:\"po...\"}} ...>\n                        <title>\n                        <Leader from={{...}} to={{...}} w={1.9786084583901773}>\n                          <g pointerEvents=\"none\">\n                            <line\n                              x1={130.05412919040864}\n                              y1={394.21335064820045}\n+                             x2={158.55114495032865}\n-                             x2=\"158.55114495032868\"\n                              y2={385.92054262607496}\n                              stroke=\"#1f150a\"\n                              strokeWidth={1.9786084583901773}\n                              strokeDasharray=\"3.9572169167803546 2.967912687585266\"\n                              opacity={0.7}\n                            >\n                            ...\n                        <IconPin at={{...}} r={21.43492496589359} ring=\"#a882eb\" href=\"/icons/map...\" dim={false}>\n                          <g opacity={1}>\n                            <circle\n+                             cx={158.55114495032865}\n-                             cx=\"158.55114495032868\"\n                              cy={385.92054262607496}\n                              r={21.43492496589359}\n                              fill=\"#a882eb\"\n                              stroke=\"#1f150a\"\n                              strokeWidth={2.572190995907231}\n                            >\n                            <image\n                              href=\"/icons/map/cong_xom_vuon.webp\"\n+                             x={141.40320497761377}\n-                             x=\"141.4032049776138\"\n                              y={368.7726026533601}\n                              width={34.295879945429746}\n                              height={34.295879945429746}\n                            >\n                      ...\n                      ...\n                    ...\n              ...\n    ...\n": 1,
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress StreetTreePart StreetTreePart": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress HanoiPropsLayer HanoiPropsLayer": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress GlbVehicle GlbVehicle": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress LandmarkModel LandmarkModel": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Raincoat Raincoat": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress BarkMesh BarkMesh": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress NpcModel NpcModel": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress CardsMesh CardsMesh": 1,
+  "error Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render AssetProgress Fireflies Fireflies": 1
+ },
+ "markers": {
+  "packages_game-client_dist_hooks_1i42qqi4_qdoq._.js": [
+   "models.gl === gl",
+   "game-client/dist/hooks/use-ambient-vehicle-models.js"
+  ],
+  "packages_game-client_dist_vehicles_0anqs4e5nm0j_._.js": [
+   "new WeakRef(m)",
+   "retainPaint",
+   "game-client/dist/vehicles/paint.js",
+   "game-client/dist/hooks/use-ambient-vehicle-models.js"
+  ],
+  "packages_game-client_dist_hanoi_014c1wsuzgly_._.js": [
+   "asphaltColor",
+   "P.mul(0.05)",
+   "game-client/dist/hanoi/HanoiGeometry.js",
+   "game-client/dist/hooks/use-ambient-vehicle-models.js"
+  ],
+  "packages_game-client_dist_0azb79xle45l2._.js": [
+   "retainPaint",
+   "game-client/dist/hanoi/HanoiGeometry.js",
+   "game-client/dist/vehicles/paint.js"
+  ],
+  "packages_game-client_dist_0vz-rxi_w2ty7._.js": [
+   "game-client/dist/hanoi/HanoiGeometry.js"
+  ]
+ },
+ "timers": [
+  true,
+  "()=>setHour((0, __TURBOPACK__imported__module__$5b$project$5d2f$packages$2f$game$2d$client$2f$dist$2f$world$2e$js__$5b$app$2d$client$5d$__$28$ecmascri",
+  "()=>setHour((0, __TURBOPACK__imported__module__$5b$project$5d2f$packages$2f$game$2d$client$2f$dist$2f$world$2e$js__$5b$app$2d$client$5d$__$28$ecmascri",
+  "()=>setHour((0, __TURBOPACK__imported__module__$5b$project$5d2f$packages$2f$game$2d$client$2f$dist$2f$world$2e$js__$5b$app$2d$client$5d$__$28$ecmascri"
+ ],
+ "1828": {
+  "lights": [
+   [
+    0.36901629099317695,
+    "ffb77f",
+    [
+     684.2236154507603,
+     1.5,
+     826
+    ]
+   ],
+   [
+    0.31520141522333867,
+    "ffc383",
+    [
+     -44.66457682385949,
+     2.25,
+     18
+    ]
+   ]
+  ],
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    47.543889313052695,
+    [
+     498.52280680338544,
+     243.56912740071616
+    ]
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    2.846834969597548,
+    [
+     506.0833333333333,
+     290.9966735839844
+    ]
+   ]
+  ],
+  "distance": 5.5,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   352,
+   617,
+   618,
+   619,
+   620,
+   621,
+   622,
+   623,
+   624,
+   625,
+   626,
+   627,
+   628,
+   629,
+   630,
+   631,
+   632,
+   653,
+   654,
+   655,
+   656,
+   657,
+   658,
+   659,
+   663,
+   667,
+   671,
+   675,
+   677
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 625,
+  "tex": 105,
+  "heap": 127747484
+ },
+ "1829": {
+  "lights": [
+   [
+    0.85,
+    "9fb4e0",
+    [
+     743.7601484903914,
+     9,
+     806
+    ]
+   ],
+   [
+    0.65,
+    "8ea8d8",
+    [
+     39.6801979871886,
+     14,
+     -15
+    ]
+   ]
+  ],
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    47.543889313052695,
+    [
+     498.52280680338544,
+     243.56912740071616
+    ]
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    2.846834969597548,
+    [
+     506.0833333333333,
+     290.9966735839844
+    ]
+   ]
+  ],
+  "distance": 5.5,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   352,
+   617,
+   618,
+   619,
+   620,
+   621,
+   622,
+   623,
+   624,
+   625,
+   626,
+   627,
+   628,
+   629,
+   630,
+   631,
+   632,
+   653,
+   654,
+   655,
+   656,
+   657,
+   658,
+   659,
+   663,
+   667,
+   671,
+   675,
+   677
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 625,
+  "tex": 105,
+  "heap": 124757728
+ },
+ "noon": {
+  "lights": [
+   [
+    3,
+    "fff6e8",
+    [
+     714,
+     30,
+     826
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    47.543889313052695,
+    [
+     498.52280680338544,
+     243.56912740071616
+    ]
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    2.846834969597548,
+    [
+     506.0833333333333,
+     290.9966735839844
+    ]
+   ]
+  ],
+  "distance": 5.5,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   352,
+   617,
+   618,
+   619,
+   620,
+   621,
+   622,
+   623,
+   624,
+   625,
+   626,
+   627,
+   628,
+   629,
+   630,
+   631,
+   632,
+   653,
+   654,
+   655,
+   656,
+   657,
+   658,
+   659,
+   663,
+   667,
+   671,
+   675,
+   677
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 625,
+  "tex": 105,
+  "heap": 143814260
+ },
+ "other": {
+  "lights": [
+   [
+    3,
+    "fff6e8",
+    [
+     702,
+     30,
+     966
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    47.543889313052695,
+    [
+     498.52280680338544,
+     243.56912740071616
+    ]
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    2.846834969597548,
+    [
+     506.0833333333333,
+     290.9966735839844
+    ]
+   ]
+  ],
+  "distance": 5.5,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   352,
+   617,
+   618,
+   619,
+   620,
+   621,
+   622,
+   623,
+   624,
+   625,
+   626,
+   627,
+   628,
+   629,
+   630,
+   631,
+   632,
+   653,
+   654,
+   655,
+   656,
+   657,
+   658,
+   659,
+   663,
+   667,
+   671,
+   675,
+   677
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 634,
+  "tex": 108,
+  "heap": 126621556
+ },
+ "otherRain": {
+  "lights": [
+   [
+    1.56,
+    "ffecce",
+    [
+     702,
+     30,
+     966
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    47.543889313052695,
+    [
+     498.52280680338544,
+     243.56912740071616
+    ]
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    2.846834969597548,
+    [
+     506.0833333333333,
+     290.9966735839844
+    ]
+   ]
+  ],
+  "distance": 5.5,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   352,
+   617,
+   618,
+   619,
+   620,
+   621,
+   622,
+   623,
+   624,
+   625,
+   626,
+   627,
+   628,
+   629,
+   630,
+   631,
+   632,
+   653,
+   654,
+   655,
+   656,
+   657,
+   658,
+   659,
+   663,
+   667,
+   671,
+   675,
+   677
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 638,
+  "tex": 108,
+  "heap": 137519356
+ },
+ "car1": {
+  "lights": [
+   [
+    3,
+    "fff6e8",
+    [
+     714,
+     30,
+     826
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    47.543889313052695,
+    [
+     498.52280680338544,
+     243.56912740071616
+    ]
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    2.846834969597548,
+    [
+     506.0833333333333,
+     290.9966735839844
+    ]
+   ]
+  ],
+  "distance": 5.5,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   352,
+   617,
+   618,
+   619,
+   620,
+   621,
+   622,
+   623,
+   624,
+   625,
+   626,
+   627,
+   628,
+   629,
+   630,
+   631,
+   632,
+   653,
+   654,
+   655,
+   656,
+   657,
+   658,
+   659,
+   663,
+   667,
+   671,
+   675,
+   677,
+   6408
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 674,
+  "tex": 112,
+  "heap": 147819336
+ },
+ "cycle0": {
+  "lights": [
+   [
+    3,
+    "fff6e8",
+    [
+     714,
+     30,
+     826
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    47.543889313052695,
+    [
+     498.52280680338544,
+     243.56912740071616
+    ]
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    2.846834969597548,
+    [
+     506.0833333333333,
+     290.9966735839844
+    ]
+   ]
+  ],
+  "distance": 5.5,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   352,
+   617,
+   618,
+   619,
+   620,
+   621,
+   622,
+   623,
+   624,
+   625,
+   626,
+   627,
+   628,
+   629,
+   630,
+   631,
+   632,
+   653,
+   654,
+   655,
+   656,
+   657,
+   658,
+   659,
+   663,
+   667,
+   671,
+   675,
+   677,
+   6408
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 718,
+  "tex": 114,
+  "heap": 165362304
+ },
+ "cycle1": {
+  "lights": [
+   [
+    3,
+    "fff6e8",
+    [
+     714,
+     30,
+     826
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    47.543889313052695,
+    [
+     498.52280680338544,
+     243.56912740071616
+    ]
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    2.846834969597548,
+    [
+     506.0833333333333,
+     290.9966735839844
+    ]
+   ]
+  ],
+  "distance": 5.5,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   352,
+   617,
+   618,
+   619,
+   620,
+   621,
+   622,
+   623,
+   624,
+   625,
+   626,
+   627,
+   628,
+   629,
+   630,
+   631,
+   632,
+   653,
+   654,
+   655,
+   656,
+   657,
+   658,
+   659,
+   663,
+   667,
+   671,
+   675,
+   677,
+   6408
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 718,
+  "tex": 114,
+  "heap": 170902936
+ },
+ "close": {
+  "lights": [
+   [
+    3,
+    "fff6e8",
+    [
+     714,
+     30,
+     826
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [
+   [
+    "Hanoi surface / asphalt",
+    47.543889313052695,
+    [
+     498.52280680338544,
+     243.56912740071616
+    ]
+   ],
+   [
+    "Hanoi surface / patchedAsphalt",
+    2.846834969597548,
+    [
+     506.0833333333333,
+     290.9966735839844
+    ]
+   ]
+  ],
+  "distance": 3.0000448391891976,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   352,
+   617,
+   618,
+   619,
+   620,
+   621,
+   622,
+   623,
+   624,
+   625,
+   626,
+   627,
+   628,
+   629,
+   630,
+   631,
+   632,
+   653,
+   654,
+   655,
+   656,
+   657,
+   658,
+   659,
+   663,
+   667,
+   671,
+   675,
+   677
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 860,
+  "tex": 143,
+  "heap": 164423316
+ },
+ "farm": {
+  "lights": [
+   [
+    3,
+    "fff6e8",
+    [
+     1.83697019872103e-15,
+     30,
+     10
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [],
+  "distance": 3,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   7665,
+   7746,
+   7785,
+   8001,
+   7744
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 338,
+  "tex": 87,
+  "heap": 101014188
+ },
+ "Thấp": {
+  "lights": [
+   [
+    3,
+    "fff6e8",
+    [
+     1.83697019872103e-15,
+     30,
+     10
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [],
+  "distance": 3,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   7665,
+   7746,
+   7785,
+   8001,
+   7744
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 340,
+  "tex": 84,
+  "heap": 95357980
+ },
+ "Trung": {
+  "lights": [
+   [
+    3,
+    "fff6e8",
+    [
+     1.83697019872103e-15,
+     30,
+     10
+    ]
+   ],
+   [
+    1.85,
+    "fff1dc",
+    [
+     2.7554552980815448e-15,
+     45,
+     18
+    ]
+   ]
+  ],
+  "roads": [],
+  "distance": 3,
+  "scene": 307,
+  "groups": [
+   342,
+   347,
+   7665,
+   7746,
+   7785,
+   8001,
+   7744
+  ],
+  "backend": "WebGPUBackend",
+  "geo": 339,
+  "tex": 87,
+  "heap": 98734792
+ }
+}

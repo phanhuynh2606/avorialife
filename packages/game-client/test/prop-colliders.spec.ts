@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ALLEY_BENCHES, POLYFORK_FRENCH_VILLAS } from "../src/hanoi/city-prop-placements";
 import { hanoiBenchTreeObstacles } from "../src/hanoi/city-detail-plan";
 import { planHanoiProps, streetPropBoxes } from "../src/hanoi/HanoiPropsLayer";
-import { BENCH_HALF_WIDTH, benchFront, hitsBench } from "../src/hanoi/hanoi-benches";
+import { BENCH_HALF_WIDTH, benchFront, hitsBench, setBenchSeats } from "../src/hanoi/hanoi-benches";
 import {
   bodyHitsProp,
   propOutline,
@@ -33,14 +33,15 @@ import { STONE_BENCH } from "../src/hanoi/street-props";
 import { cityWalkable } from "../src/player-walk";
 
 const sidewalk = planSidewalkLife();
-const benches = planHanoiProps({ trees: hanoiBenchTreeObstacles(), sidewalk }).props[STONE_BENCH];
+const plan = planHanoiProps({ trees: hanoiBenchTreeObstacles(), sidewalk });
+const benches = plan.props[STONE_BENCH];
 // đồ phố dựng ở toạ độ bản đồ, người chơi đứng ở toạ độ thế giới (cộng HANOI_OFFSET)
 const world = ({ x, y }: Point) => ({ x: x + HANOI_OFFSET.x, z: y + HANOI_OFFSET.y });
 const at = (x: number, z: number, yaw = 0) => ({ x, y: z, yaw });
 
 afterEach(() => {
   setPropBoxes([]);
-  setVehicleBoxes([]);
+  setBenchSeats([]);
 });
 
 describe("prop collider registry", () => {
@@ -78,7 +79,9 @@ describe("prop collider registry", () => {
   });
 
   it("registers every planned stone bench as a vehicle-only box", () => {
-    planHanoiProps({ trees: hanoiBenchTreeObstacles(), sidewalk });
+    const first = plan.seats[0]!;
+    expect(hitsBench(first.x, first.z)).toBe(false);
+    setBenchSeats(plan.seats);
     expect(benches.length).toBeGreaterThan(20);
     const half = HANOI_VEHICLE_FOOTPRINTS.bicycle![0];
     for (const bench of benches) {
@@ -131,6 +134,7 @@ describe("planned street props", () => {
   });
 
   it("never closes a fixed destination: POI doors, portals, spawn and bench fronts", () => {
+    setBenchSeats(plan.seats);
     const spots: { name: string; at: Point }[] = [
       ...CITY_MAP_POIS.flatMap((poi) => [
         { name: poi.code, at: poi.at },

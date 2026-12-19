@@ -1,6 +1,20 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.20",
+    date: "20/12/2026",
+    items: [
+      "Mặt đường nhựa ở Hà Nội hiển thị lại các mảng sáng tối lớn để giảm cảm giác lặp vân.",
+      "Đổi mức đồ họa khi đang ở vườn không còn đưa nhân vật quay về điểm xuất phát.",
+      "Góc nhìn đi bộ gần được giữ đúng ngay khi vào cảnh.",
+      "Cải thiện độ ổn định khi đổi màu sơn xe, đổi buồng lái và khi mô hình xe gặp lỗi tải.",
+      "Biển số xe hai bánh hiển thị gọn hơn, không còn lỗi chữ thừa hoặc mất phần sau khi có nhiều khoảng trắng.",
+      "Khi thoát chế độ chụp ảnh, góc nhìn được trả lại bình thường và lượt chụp mới không làm treo lượt trước.",
+      "Sửa trạng thái chuyển nhạc khi tắt radio lúc không có nhạc nền.",
+      "Rời khu phố Hà Nội hoặc Phố cổ Hàng Hành sẽ dọn sạch vùng va chạm ghế đá và tài nguyên đồ họa cũ.",
+    ],
+  },
+  {
     version: "2026.12.18",
     date: "18/12/2026",
     items: [

@@ -17,9 +17,11 @@ it("dùng lại sơn giữa hai xe và chỉ hủy khi xe cuối cùng rời ph�
   const leave = retainPaint(first);
   const leaveLast = retainPaint(second);
   leave();
+  leave();
   expect(dispose).not.toHaveBeenCalled();
   leaveLast();
   expect(dispose).toHaveBeenCalledTimes(1);
+  expect(paintMaterial(source, style, false, new Set())).not.toBe(body);
 });
 
 it.each(["Tire", "Interior", "Trim", "Glass", "Light"])(

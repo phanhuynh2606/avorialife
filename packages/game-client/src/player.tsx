@@ -495,6 +495,10 @@ export function PlayerController({
   usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding);
 
   const restorePhoto = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => () => {
+    restorePhoto.current?.();
+    restorePhoto.current = null;
+  }, []);
   useFrame(({ camera, scene, clock }, dt) => {
     let photo = bridge?.photo;
     if (photo && (!outdoor || target.current || fishingView || npcRideRef.current || rideTransition || Math.abs(rideV.current) > 0.05)) {

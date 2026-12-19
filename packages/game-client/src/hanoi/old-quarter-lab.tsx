@@ -148,9 +148,8 @@ export function OldQuarterLab({ night }: { night: number }) {
       const all = [...Object.values(built), ...Object.values(built.buildings)];
       for (const v of all) if (v instanceof THREE.BufferGeometry || v instanceof THREE.Texture) v.dispose();
       for (const m of Object.values(mats)) m.dispose();
-      foliageMat.dispose();
     },
-    [built, mats, foliageMat],
+    [built, mats],
   );
   const b = built.buildings;
   return (

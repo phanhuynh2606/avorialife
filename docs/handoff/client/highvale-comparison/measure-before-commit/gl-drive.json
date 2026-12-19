@@ -1,0 +1,174 @@
+{
+ "chrome": "160.0.8195.45",
+ "name": "gl-drive",
+ "console": {
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.": 1,
+  "warning THREE.WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.": 1
+ },
+ "url": "http://127.0.0.1:3198/lab/vehicles?strada=1&drive=1&id=car",
+ "before": {
+  "backend": "WebGLBackend",
+  "camera": [
+   50.67,
+   1.29,
+   0.365
+  ],
+  "canvas": [
+   1280,
+   720
+  ],
+  "draws": 0,
+  "triangles": 0,
+  "geometries": 58,
+  "textures": 17,
+  "roads": [],
+  "lights": [
+   [
+    2.3,
+    "ffffff",
+    [
+     5,
+     8,
+     -4
+    ]
+   ]
+  ],
+  "rings": [],
+  "hud": "0 km/h\nÔ tô Hatchback\nXe Jeep\nXe Muscle\nSUV cỡ lớn\nSedan điện\nSUV vuông\nXe thể thao\nSiêu xe\nÔ tô điện cao cấp\nCoupe bạc\nXe cổ 1936\nBám sau · V/C\nĐặt lại · R\nThoát\nTr",
+  "heapMiB": 47.91
+ },
+ "rounds": [
+  {
+   "backend": "WebGLBackend",
+   "camera": [
+    51,
+    2.55,
+    6.9
+   ],
+   "canvas": [
+    1280,
+    720
+   ],
+   "draws": 0,
+   "triangles": 0,
+   "geometries": 121,
+   "textures": 21,
+   "roads": [],
+   "lights": [
+    [
+     2.3,
+     "ffffff",
+     [
+      5,
+      8,
+      -4
+     ]
+    ]
+   ],
+   "rings": [],
+   "hud": "0 km/h\nÔ tô Hatchback\nXe Jeep\nXe Muscle\nSUV cỡ lớn\nSedan điện\nSUV vuông\nXe thể thao\nSiêu xe\nÔ tô điện cao cấp\nCoupe bạc\nXe cổ 1936\nGhế lái · V/C\nĐặt lại · R\nThoát\nTr",
+   "heapMiB": 67.5
+  },
+  {
+   "backend": "WebGLBackend",
+   "camera": [
+    50.67,
+    1.29,
+    0.365
+   ],
+   "canvas": [
+    1280,
+    720
+   ],
+   "draws": 36,
+   "triangles": 99942,
+   "geometries": 121,
+   "textures": 21,
+   "roads": [],
+   "lights": [
+    [
+     2.3,
+     "ffffff",
+     [
+      5,
+      8,
+      -4
+     ]
+    ]
+   ],
+   "rings": [],
+   "hud": "0 km/h\nÔ tô Hatchback\nXe Jeep\nXe Muscle\nSUV cỡ lớn\nSedan điện\nSUV vuông\nXe thể thao\nSiêu xe\nÔ tô điện cao cấp\nCoupe bạc\nXe cổ 1936\nBám sau · V/C\nĐặt lại · R\nThoát\nTr",
+   "heapMiB": 58.24
+  },
+  {
+   "backend": "WebGLBackend",
+   "camera": [
+    51,
+    2.55,
+    6.9
+   ],
+   "canvas": [
+    1280,
+    720
+   ],
+   "draws": 44,
+   "triangles": 16795,
+   "geometries": 121,
+   "textures": 21,
+   "roads": [],
+   "lights": [
+    [
+     2.3,
+     "ffffff",
+     [
+      5,
+      8,
+      -4
+     ]
+    ]
+   ],
+   "rings": [],
+   "hud": "0 km/h\nÔ tô Hatchback\nXe Jeep\nXe Muscle\nSUV cỡ lớn\nSedan điện\nSUV vuông\nXe thể thao\nSiêu xe\nÔ tô điện cao cấp\nCoupe bạc\nXe cổ 1936\nGhế lái · V/C\nĐặt lại · R\nThoát\nTr",
+   "heapMiB": 69.53
+  }
+ ],
+ "states": [
+  [
+   "jeep",
+   "\nGhế lái · V/C\nĐặt l"
+  ],
+  [
+   "muscle",
+   "\nBám sau · V/C\nĐặt l"
+  ],
+  [
+   "car",
+   "\nGhế lái · V/C\nĐặt l"
+  ],
+  [
+   "jeep",
+   "\nBám sau · V/C\nĐặt l"
+  ],
+  [
+   "muscle",
+   "\nGhế lái · V/C\nĐặt l"
+  ],
+  [
+   "car",
+   "\nBám sau · V/C\nĐặt l"
+  ],
+  [
+   "jeep",
+   "\nGhế lái · V/C\nĐặt l"
+  ],
+  [
+   "muscle",
+   "\nBám sau · V/C\nĐặt l"
+  ],
+  [
+   "car",
+   "\nGhế lái · V/C\nĐặt l"
+  ]
+ ]
+}

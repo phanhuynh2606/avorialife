@@ -157,12 +157,17 @@ function syncMusic() {
     channel?.tracks[radioTrack] ??
     (musicMood ? `/mp3/bgm/bgm_${musicMood}.mp3` : null);
   if (!url) {
+    radioTransition = false;
     musicLoading = undefined;
     if (musicPlaying) fadeOut(musicPlaying.loop);
     musicPlaying = undefined;
     return;
   }
-  if (musicPlaying?.url === url || musicLoading?.url === url) return;
+  if (musicPlaying?.url === url) {
+    radioTransition = false;
+    return;
+  }
+  if (musicLoading?.url === url) return;
   const output = getAudioOutput("music");
   if (!output || output.context.state !== "running") return;
 

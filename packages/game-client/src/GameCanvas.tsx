@@ -405,8 +405,10 @@ export const GameCanvas = memo(function GameCanvas({
       cancelApply();
     };
   }, [prepareSceneBackground, rendered.scene, nextScene, switchingArea, reportProgress]);
+  const cancelClose = useRef<(() => void) | null>(null);
   const onWarmed = useCallback((key: number, painted: boolean) => {
     if (key !== latestWarmup.current) return;
+    cancelClose.current?.();
     setWarmedKey(key);
     if (painted) reportProgress(key, 100, "Đã sẵn sàng", true);
     let closed = false;
@@ -416,8 +418,12 @@ export const GameCanvas = memo(function GameCanvas({
       bridge.emit({ type: "sceneLoading", active: false });
     };
     if (painted) {
-      requestAnimationFrame(close);
-      setTimeout(close, 120);
+      const frame = requestAnimationFrame(close);
+      const timer = setTimeout(close, 120);
+      cancelClose.current = () => {
+        cancelAnimationFrame(frame);
+        clearTimeout(timer);
+      };
     }
     else close();
     if (downgradeNotice.current) {
@@ -486,9 +492,12 @@ export const GameCanvas = memo(function GameCanvas({
   }, [bridge, initialQuality]);
   // Mất GPU (driver reset, máy hết VRAM, WebGL context lost): dựng lại renderer, state game ở HUD giữ nguyên
   const [canvasKey, setCanvasKey] = useState(0);
+  const recoveryTimer = useRef<number | undefined>(undefined);
   const onDeviceLost = useCallback(() => {
+    if (recoveryTimer.current !== undefined) return;
     bridge.emit({ type: "notice", message: "Mất kết nối card đồ họa, đang khôi phục…" });
-    setTimeout(() => {
+    recoveryTimer.current = window.setTimeout(() => {
+      recoveryTimer.current = undefined;
       const key = ++latestWarmup.current;
       loadingLabel.current = "Đang khôi phục đồ họa…";
       reportProgress(key, 12, "Đang tải nhân vật…");
@@ -496,8 +505,16 @@ export const GameCanvas = memo(function GameCanvas({
       setCanvasKey((k) => k + 1);
     }, 1000);
   }, [bridge, reportProgress]);
-  const onDeviceLostRef = useRef(onDeviceLost);
-  onDeviceLostRef.current = onDeviceLost;
+  const onDeviceLostRef = useRef<(() => void) | null>(onDeviceLost);
+  useLayoutEffect(() => {
+    onDeviceLostRef.current = onDeviceLost;
+    return () => {
+      onDeviceLostRef.current = null;
+      clearTimeout(recoveryTimer.current);
+      recoveryTimer.current = undefined;
+      cancelClose.current?.();
+    };
+  }, [onDeviceLost]);
   // Ánh sáng đi theo giờ thật, cập nhật mỗi phút
   useEffect(() => {
     const id = setInterval(() => setHour(vnHour()), 60_000);
@@ -538,7 +555,7 @@ export const GameCanvas = memo(function GameCanvas({
           powerPreference: "high-performance",
         });
         await r.init();
-        r.onDeviceLost = () => onDeviceLostRef.current();
+        r.onDeviceLost = () => onDeviceLostRef.current?.();
         initKtx2Loader(r);
         return r as never;
       }}
@@ -637,7 +654,7 @@ export const GameCanvas = memo(function GameCanvas({
         </>
       ) : (
         <FarmHoverLabels>
-          <FarmMount key={rendered.key}>
+          <FarmMount>
             <group>
               <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} cropLabels={cropLabels} onGeometryReady={onYardReady} />
               <MSurroundings night={night} onReady={onLaneReady} />

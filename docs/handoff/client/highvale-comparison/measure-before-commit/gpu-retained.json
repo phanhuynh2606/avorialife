@@ -1,0 +1,65 @@
+{
+ "console": {
+  "warning THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.": 1,
+  "warning The powerPreference option is currently ignored when calling requestAdapter() on Windows. See https://crbug.com/369219127": 1,
+  "warning THREE.WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.": 1
+ },
+ "records": [
+  [
+   30.65,
+   [
+    "WebGPUBackend",
+    58,
+    17,
+    [
+     50.67,
+     1.29,
+     0.365
+    ],
+    "car"
+   ]
+  ],
+  [
+   34.06,
+   [
+    "WebGPUBackend",
+    121,
+    21,
+    [
+     50.67,
+     1.29,
+     0.365
+    ],
+    "car"
+   ]
+  ],
+  [
+   34.56,
+   [
+    "WebGPUBackend",
+    121,
+    21,
+    [
+     50.67,
+     1.29,
+     0.365
+    ],
+    "car"
+   ]
+  ],
+  [
+   34.75,
+   [
+    "WebGPUBackend",
+    121,
+    21,
+    [
+     50.67,
+     1.29,
+     0.365
+    ],
+    "car"
+   ]
+  ]
+ ]
+}

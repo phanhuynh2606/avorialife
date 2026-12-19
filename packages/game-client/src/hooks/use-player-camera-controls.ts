@@ -119,7 +119,10 @@ export function usePlayerCameraControls({
       false,
     );
     controls.rotateTo(yaw.current + Math.PI, CAM.polar, false);
-    controls.dollyTo(CAM.distance, false);
+    controls.dollyTo(
+      !riding && !freeCam && walkView === "close" ? CAM.closeDistance : CAM.distance,
+      false,
+    );
   }, [controls, pos]);
   useEffect(() => {
     if (!outdoor || freeCam) return;

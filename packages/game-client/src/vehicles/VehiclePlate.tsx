@@ -38,9 +38,9 @@ export function VehiclePlate({
       );
     else if (car) ctx.fillText(plate, 256, 68, 472);
     else {
-      const [prefix, number] = plate.split(" ");
-      ctx.fillText(prefix!, 128, 48, 224);
-      ctx.fillText(number!, 128, 118, 224);
+      const [prefix = "", ...number] = plate.trim().split(/\s+/);
+      ctx.fillText(prefix, 128, number.length ? 48 : 80, 224);
+      if (number.length) ctx.fillText(number.join(" "), 128, 118, 224);
     }
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;

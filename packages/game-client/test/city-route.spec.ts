@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "three/webgpu";
 import { buildCityDetailPlan } from "../src/hanoi/city-detail-plan";
 import { planHanoiProps, streetPropBoxes } from "../src/hanoi/HanoiPropsLayer";
-import { hitsBench } from "../src/hanoi/hanoi-benches";
+import { hitsBench, setBenchSeats } from "../src/hanoi/hanoi-benches";
 import { setPropBoxes } from "../src/hanoi/prop-colliders";
 import { planSidewalkLife } from "../src/hanoi/sidewalk-plan";
 import { avoidObstacles, cityRoute, cityWalkable, findPath, lineClear, rerouteWalk } from "../src/player-walk";
@@ -189,11 +189,12 @@ describe("cityRoute", () => {
   /** Dựng phố như trong game rồi chạy `run`; gỡ đồ vỉa hè ra khỏi va chạm khi xong. */
   const inStreet = (run: () => void) => {
     const { sidewalk, benchObstacles } = buildCityDetailPlan();
-    planHanoiProps({ trees: benchObstacles, sidewalk });
+    setBenchSeats(planHanoiProps({ trees: benchObstacles, sidewalk }).seats);
     setPropBoxes(streetPropBoxes(sidewalk, true));
     try {
       run();
     } finally {
+      setBenchSeats([]);
       setPropBoxes([]);
     }
   };

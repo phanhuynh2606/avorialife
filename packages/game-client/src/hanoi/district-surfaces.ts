@@ -21,12 +21,10 @@ import {
 // Ô 4 m khớp surfaceUV hiện có. Mipmap làm mờ mạch và hạt ở xa, không cần thêm mesh.
 export const DISTRICT_SURFACE_SCALE = {
   repeatMetres: 4,
-  manholeMetres: 0.72,
 } as const;
 // Màu nhân với texture gạch lát để mặt ngõ tối hơn nền đất và viền vẫn rõ.
 export const ALLEY_TINT = { paving: "#99918b", edge: "#b2aaa2" } as const;
 const TILE_SIZE = 256;
-const DECAL_SIZE = 128;
 const DISTRICT_REACH = SIDEWALK_WIDTH + 10;
 
 const FINISH = {
@@ -216,7 +214,6 @@ function canvasTexture(
     v: number,
     grain: number,
   ) => readonly [number, number, number, number],
-  repeat = true,
 ) {
   let data = districtPixels[name];
   if (!data) {
@@ -244,9 +241,7 @@ function canvasTexture(
   const map = new THREE.CanvasTexture(canvas);
   map.name = `Hanoi surface / ${name}`;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = repeat
-    ? THREE.RepeatWrapping
-    : THREE.ClampToEdgeWrapping;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = 4;
   return map;
 }
@@ -317,32 +312,5 @@ export function createDistrictSurfaceTextures() {
     [FINISH.CONCRETE_CURB]: pavingTexture(FINISH.CONCRETE_CURB),
     [FINISH.ASPHALT]: asphaltTexture(FINISH.ASPHALT),
     [FINISH.PATCHED_ASPHALT]: asphaltTexture(FINISH.PATCHED_ASPHALT),
-    wornPaint: canvasTexture("wornPaint", DECAL_SIZE, (u, v, grain) => {
-      const wear = noise(u, v, 12) * 0.72 + grain * 0.28;
-      const alpha = THREE.MathUtils.smoothstep(wear, 0.31, 0.59) * 228;
-      const shade = 218 + (grain - 0.5) * 28;
-      return [shade, shade, shade, alpha];
-    }),
-    manhole: canvasTexture(
-      "manhole",
-      DECAL_SIZE,
-      (u, v, grain) => {
-        const x = (u - 0.5) * 2;
-        const y = (v - 0.5) * 2;
-        const radius = Math.hypot(x, y);
-        const alpha =
-          (1 - THREE.MathUtils.smoothstep(radius, 0.94, 0.98)) * 255;
-        const rim = radius > 0.86 && radius < 0.92 ? 25 : 0;
-        const seam = radius > 0.8 && radius < 0.85 ? 27 : 0;
-        const diamond =
-          radius < 0.74 &&
-          Math.min(fract((x + y) * 6), fract((x - y) * 6)) < 0.16
-            ? 16
-            : 0;
-        const shade = 63 + rim - seam + diamond + (grain - 0.5) * 22;
-        return [shade + 5, shade, shade - 4, alpha];
-      },
-      false,
-    ),
   };
 }
