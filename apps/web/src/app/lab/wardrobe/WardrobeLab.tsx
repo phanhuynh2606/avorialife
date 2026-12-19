@@ -1,0 +1,107 @@
+"use client";
+
+import { Canvas, extend } from "@react-three/fiber";
+import { OrbitControls, useAnimations, useGLTF } from "@react-three/drei";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import * as THREE from "three/webgpu";
+
+extend(THREE as never);
+
+// Thử base nam đồ rời (game-v3): cùng xương male_01 nên chạy thẳng anims.glb, chưa nối vào PresetAvatar.
+const DIR = "/models/characters/wardrobe/";
+const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";
+const HAIRS = ["", "hair-fluffy", "hair-wolf", "hair-bun", "hair-curly"];
+const CLIPS = ["idle", "walk", "run", "waving", "digging", "planting", "watering", "pick_fruit", "jumping"];
+// vùng da bị đồ che kín -> ẩn để da không xuyên qua vải khi cử động
+const HIDES: Record<string, string[]> = { tee: ["Body_Torso"], shorts: ["Body_Hips"] };
+
+const isSkinned = (o: THREE.Object3D | undefined): o is THREE.SkinnedMesh => !!o && (o as THREE.SkinnedMesh).isSkinnedMesh === true;
+
+function Item({ body, file }: { body: THREE.Object3D; file: string }) {
+  const { scene } = useGLTF(DIR + file + ".glb", true);
+  const meshes = useMemo(() => {
+    const source = body.getObjectByProperty("isSkinnedMesh", true);
+    if (!isSkinned(source)) return [];
+    const joints = new Map(source.skeleton.bones.map((b) => [b.name, b]));
+    const out: THREE.SkinnedMesh[] = [];
+    scene.traverse((o) => {
+      if (!isSkinned(o)) return;
+      const bones = o.skeleton.bones.map((b) => joints.get(b.name));
+      if (!bones.every((b) => b !== undefined)) return;
+      const m = new THREE.SkinnedMesh(o.geometry, o.material);
+      m.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses), o.bindMatrix);
+      m.frustumCulled = false;
+      out.push(m);
+    });
+    return out;
+  }, [body, scene]);
+  return meshes.map((m, i) => <primitive key={i} object={m} dispose={null} />);
+}
+
+function Avatar({ items, clip }: { items: string[]; clip: string }) {
+  const { scene } = useGLTF(DIR + "base-male.glb", true);
+  const { animations } = useGLTF(ANIMS);
+  const model = useMemo(() => clone(scene), [scene]);
+  const { actions } = useAnimations(animations, model);
+  useEffect(() => {
+    const a = actions[clip];
+    a?.reset().fadeIn(0.2).play();
+    return () => void a?.fadeOut(0.2);
+  }, [actions, clip]);
+  useEffect(() => {
+    const hidden = new Set(items.flatMap((i) => HIDES[i] ?? []));
+    model.traverse((o) => {
+      if (o.name.startsWith("Body_")) o.visible = !hidden.has(o.name);
+    });
+  }, [model, items]);
+  return (
+    <primitive object={model}>
+      {items.map((f) => (
+        <Suspense key={f} fallback={null}>
+          <Item body={model} file={f} />
+        </Suspense>
+      ))}
+    </primitive>
+  );
+}
+
+export default function WardrobeLab() {
+  const q = new URLSearchParams(window.location.search);
+  const [clip, setClip] = useState(q.get("clip") ?? "idle");
+  const [hair, setHair] = useState(q.get("hair") ?? "hair-fluffy");
+  const [tee, setTee] = useState(q.get("tee") !== "0");
+  const [shorts, setShorts] = useState(q.get("shorts") !== "0");
+  const [sandals, setSandals] = useState(q.get("sandals") !== "0");
+  const items = [tee && "tee", shorts && "shorts", sandals && "sandals-flipflop", hair].filter(Boolean) as string[];
+  const btn = (on: boolean) => ({ padding: "4px 8px", margin: 2, background: on ? "#7cc142" : "#fff6e6", border: "1px solid #7a3f1d", borderRadius: 6 });
+  return (
+    <main style={{ position: "fixed", inset: 0 }}>
+      <Canvas
+        camera={{ position: [1.6, 1.4, 2.6], fov: 40 }}
+        gl={async (props) => {
+          const r = new THREE.WebGPURenderer({ ...(props as object), antialias: true, forceWebGL: q.has("webgl") });
+          await r.init();
+          return r;
+        }}
+      >
+        <color attach="background" args={["#e3efda"]} />
+        <hemisphereLight args={["#ffffff", "#b6c8a8", 2]} />
+        <directionalLight position={[3, 5, 4]} intensity={2} />
+        <Suspense fallback={null}>
+          <Avatar items={items} clip={clip} />
+        </Suspense>
+        <OrbitControls target={[0, 0.9, 0]} />
+      </Canvas>
+      <div style={{ position: "absolute", left: 8, top: 8, maxWidth: 420, fontSize: 13 }}>
+        <div>{CLIPS.map((c) => <button key={c} style={btn(c === clip)} onClick={() => setClip(c)}>{c}</button>)}</div>
+        <div>{HAIRS.map((h) => <button key={h} style={btn(h === hair)} onClick={() => setHair(h)}>{h || "trọc"}</button>)}</div>
+        <div>
+          <button style={btn(tee)} onClick={() => setTee(!tee)}>áo</button>
+          <button style={btn(shorts)} onClick={() => setShorts(!shorts)}>quần</button>
+          <button style={btn(sandals)} onClick={() => setSandals(!sandals)}>dép</button>
+        </div>
+      </div>
+    </main>
+  );
+}
