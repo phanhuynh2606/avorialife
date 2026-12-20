@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.20",
     date: "20/12/2026",
     items: [
+      "Ca Phát báo có dẫn đường: bản đồ và thanh ca ghi điểm giao kế tiếp, cột sáng vàng nhìn xuyên được nhà cao.",
       "Cung Giải Trí mở ở mọi cấp. Đuổi Chuột Đồng vẫn mở từ Cấp 10 và cho chơi lại khi bỏ lượt. Bàn chơi đổi chủ khi chủ rời, cập nhật Xu và Phiếu sau ván.",
       "Khi câu cá, phao vẫn hiện lúc chờ kết quả, góc nhìn rõ hơn và bạn có thể xác nhận trước khi bỏ lượt.",
       "Xong ca làm thêm thì nhiệm vụ và huy hiệu cập nhật ngay, đồng hồ đếm ngược ca đúng dù giờ trên máy bị lệch, và đang làm ca thì không gọi được xe Crab về nhà.",

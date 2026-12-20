@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   JOBS_CONFIG as J,
+  POIS,
   jobAt,
   STALL_INGREDIENTS,
   STALL_RECIPES,
@@ -15,6 +16,10 @@ import { AlertDialog } from "./ui";
 type Rt = ReturnType<typeof createRealtimeClient> | null;
 
 export { jobAt } from "@avoria/game-config";
+
+/** Tên POI đứng ở điểm giao của tuyến Phát báo (tuyến lấy đúng toạ độ POI.at); lệch toạ độ thì không ghi tên. */
+const paperStopName = (point: { x: number; y: number }) =>
+  POIS.find((p) => p.at.x === point.x && p.at.y === point.y)?.name;
 
 const HOW: Record<JobCode, string> = {
   cleanup: `Đi ngang qua túi rác để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
@@ -160,11 +165,14 @@ export function JobTracker({ rt }: { rt: Rt }) {
   }
 
   const n = s.done.filter(Boolean).length;
+  const next = s.job === "paper" ? s.points[s.done.indexOf(false)] : undefined;
+  const nextStop = next && paperStopName(next);
   return (
     <div className="job-tracker" role="region" aria-label="Ca làm thêm">
       <span>
         <span aria-live="polite">{J[s.job].name}: {n}/{s.points.length}</span> · {timerText}
         <small>{s.job === "cleanup" ? "Đi ngang qua túi rác để nhặt." : "Đi qua cột sáng vàng để giao báo."}</small>
+        {nextStop && <small>Điểm giao kế tiếp: <b>{nextStop}</b></small>}
         {s.job === "paper" && <small>{PAPER_BIKE_TIP}.{s.routeMeters !== undefined && ` Tuyến phát báo dài ${s.routeMeters} m.`}</small>}
       </span>
       <button type="button" className="gpn-btn sm alt" onClick={() => rt?.quitJob()}>

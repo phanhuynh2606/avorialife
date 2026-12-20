@@ -247,6 +247,8 @@ export function CityMap2D({
       .sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y))
       .slice(0, session.cleanupMapHints);
   }, [session, pos.x, pos.y]);
+  // Ca Phát báo: chỉ ghim điểm giao kế tiếp (done là đoạn đầu đã giao)
+  const paperHint = session?.job === "paper" ? session.points[session.done.indexOf(false)] : undefined;
   const jobsByPoi = useMemo(() => new Map(jobs.map((job) => [job.poi.code, job])), [jobs]);
   const vb = computeViewBox(center.x, center.y, zoom, aspect);
   const headingDeg = (-pos.heading * 180) / Math.PI;
@@ -621,6 +623,12 @@ export function CityMap2D({
           <title>Túi rác gần bạn</title>
         </circle>
       ))}
+      {paperHint && (
+        <circle cx={paperHint.x} cy={paperHint.y} r={4.8 * s}
+          fill="#ffe666" stroke="#442d19" strokeWidth={1.5 * s} pointerEvents="none">
+          <title>Điểm giao báo kế tiếp</title>
+        </circle>
+      )}
       <g transform={`translate(${pos.x} ${pos.y})`} pointerEvents="none">
         <image
           href={mapIcon("player")}

@@ -48,9 +48,10 @@ function Beacon({ x, z }: { x: number; z: number }) {
   });
   return (
     <group position={[x, citySurfaceHeight(x, z), z]}>
-      <mesh position={[0, 2.5, 0]}>
+      {/* depthTest tắt để cột cao 5 m không bị nhà 10–20 m che mất; kích thước giữ nguyên */}
+      <mesh position={[0, 2.5, 0]} renderOrder={2}>
         <cylinderGeometry args={[0.9, 0.9, 5, 20, 1, true]} />
-        <meshBasicMaterial color="#ffd34d" transparent opacity={0.28} depthWrite={false} />
+        <meshBasicMaterial color="#ffd34d" transparent opacity={0.28} depthWrite={false} depthTest={false} />
       </mesh>
       <group ref={ref}>
         <mesh position={[0, 5.6, 0]}>

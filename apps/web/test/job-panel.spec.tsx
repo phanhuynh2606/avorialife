@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { JobStateEvent } from "@avoria/contracts";
-import { STALL_RECIPES } from "@avoria/game-config";
+import { POIS, STALL_RECIPES } from "@avoria/game-config";
 import { JobTracker } from "../src/components/JobPanel";
 
 const job = vi.hoisted(() => ({ current: null as JobStateEvent | null }));
@@ -88,4 +88,36 @@ it("thời gian món Phụ quán cũng theo giờ server", async () => {
   };
   await render();
   expect(container.textContent).toContain("Thời gian món · 20 giây");
+});
+
+it("ca Phát báo ghi tên điểm giao kế tiếp", async () => {
+  const [first, second] = POIS;
+  job.current = {
+    today: { shifts: 0, xu: 0, tickets: 0 },
+    session: {
+      job: "paper",
+      points: [first!.at, second!.at],
+      done: [true, false],
+      startedAt: 0,
+      endsAt: 90 * SECOND,
+    },
+  };
+  await render();
+  expect(container.textContent).toContain(`Điểm giao kế tiếp: ${second!.name}`);
+});
+
+it("điểm giao không trùng POI thì không ghi tên", async () => {
+  job.current = {
+    today: { shifts: 0, xu: 0, tickets: 0 },
+    session: {
+      job: "paper",
+      points: [{ x: -1234.5, y: 9876.5 }],
+      done: [false],
+      startedAt: 0,
+      endsAt: 90 * SECOND,
+    },
+  };
+  await render();
+  expect(container.textContent).toContain("Phát báo: 0/1");
+  expect(container.textContent).not.toContain("Điểm giao kế tiếp");
 });
