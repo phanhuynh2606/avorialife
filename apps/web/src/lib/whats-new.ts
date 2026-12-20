@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Quán Trà Đá Bà Tư có menu 3 món: Trà đá 5 Xu, Trà chanh 10 Xu (cộng ngay 3 Thể lực) và Trà đá + hướng dương 15 Xu (cộng ngay 6 Thể lực). Gọi món khi bạn bè hoặc vợ/chồng đang nghỉ ở quán thì được cộng thêm 3 Thể lực.",
       "Đến sân Đền Ngọc Sơn trên đảo Ngọc để đọc bia thuyết minh, vái lễ, thỉnh chuông và mỗi ngày xin một lời chúc được cộng 10 Thể lực.",
       "Phiếu Giải Trí cũ từ Chuyên Cần trong túi và thư được đổi thành Phiếu dùng được.",
       "Ô chat khu vực có nút mic: bấm rồi nói tiếng Việt, lời nói được chèn vào ô tin nhắn, bấm lần nữa để dừng. Nút chỉ hiện khi trình duyệt có hỗ trợ.",

@@ -52,6 +52,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `city-guide.ts`: nhãn dịch vụ `POI_SERVICE_LABEL` và thẻ Local Guide `CITY_GUIDE` (mẹo, ghi chú văn hoá) của từng điểm trong `CITY_MAP_POIS`. `poiGuideCard(poi, hour)` ghép giờ mở từ lịch `NPCS` với dịch vụ từ `PoiDef.services`, không khai báo lại giờ hay dịch vụ.
 - `ngoc-son-temple.ts` giữ nội dung tĩnh của Đền Ngọc Sơn (UPG-09): bia `NGOC_SON_PLAQUE`, 20 câu `TEMPLE_BLESSINGS`, `NGOC_SON_TEMPLE` (bán kính 12 m, hồi chuông 15 s, +10 Thể lực). `NGOC_SON_TEMPLE_AT` là tâm đền đổi sang tọa độ thế giới (`NGOC_SON` nằm trong hệ bản đồ); `nearNgocSonTemple(p)` dùng chung cho HUD và API.
+- `index.ts` giữ `TEA_MENU` (3 món quán Trà Đá Bà Tư: giá Xu và Thể lực cộng ngay, UPG-08), `TEA_GREETINGS` (4 câu Bà Tư chào) và `REST_CONFIG` (khối nghỉ, trần phút/ngày, `companionEnergy` thưởng ngồi cùng bạn); mã món trong contracts (`TeaMenuCodeSchema`) phải khớp khoá của `TEA_MENU`, test `apps/api/test/city.spec.ts` đối chiếu.
 - `shipper.ts` khai báo tuyến giao theo POI Hà Nội, tốc độ tham chiếu theo loại xe, giới hạn và mức thưởng. Admin có thể validate/publish domain `shipper` qua API config ADR-026.
 - `apps/api/src/modules/shipper/shipper-profile.ts` đối chiếu hạng nghề và bằng lái với xe đang chọn khi bật ca, xem bảng đơn, nhận đơn và thực hiện các chặng.
 - Biên nhận Crab giữ tổng XP ở `xpGained`. Khi chạm trần cấp, API gửi thêm `xpConvertedToReputation` theo kết quả cấp thưởng. `ShipperEconomy.tsx` tách số đã quy đổi khi hiển thị. Biên nhận cũ thiếu trường này vẫn hiển thị tổng XP.
@@ -270,6 +271,7 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 - `lib/city-discovery.ts` chọn điểm nhận ca và vị trí NPC theo lịch, dùng chung điều kiện hiện dấu ca còn trống giữa cảnh 3D và bản đồ. `lib/city-pin.ts` giữ điểm đã ghim để bản đồ chọn địa điểm mà không bật lộ trình.
 - `components/CityPoiCard.tsx` vẽ thẻ địa điểm trên Bản đồ lớn từ `poiGuideCard`; `CityTripStrip.tsx` là dải Lộ trình. `hooks/use-city-trip.ts` giữ lộ trình nhiều chặng (tối đa 3 ghim, dẫn nối tiếp, lưu `localStorage`), luật thuần và đọc/ghi storage nằm trong `lib/city-stops.ts`.
 - `components/play/NgocSonTemple.tsx` vẽ 4 nút ở sân Đền Ngọc Sơn bên trong dải `CityPoiPrompt` (đọc bia, vái lễ, thỉnh chuông với đếm ngược `bellCooldownLeft`, xin lời chúc qua `v1/city/temple/blessing`) cùng hai bảng `Sheet` bia và lời chúc; khách không có nút xin lời chúc.
+- `components/play/TeaMenuSheet.tsx` là menu 3 món của quán Trà Đá Bà Tư (UPG-08), mở từ nút Gọi món trong `CityPoiSheet` sau khi bảng quán bị `suspended`; `CityPoiSheet.orderTea` gửi `item` lên `v1/city/rest/start`, báo lời Bà Tư rồi phần thưởng (`companion`) bằng hai thông báo liên tiếp.
 - `hooks/use-world-weather.ts` đưa phản hồi API vào HUD `components/play/WeatherWidget.tsx` và GameCanvas. Icon WebP của hạt và nông sản theo mùa nằm tại `public/icons/crops/`.
 - Điện thoại trong `/play` nhúng nội dung `components/GuildPanel.tsx` cho danh bạ, quỹ, thành viên, nông trại và BXH HTX. Icon WebP của giống thần thoại và huy hiệu nằm trong `public/icons/guild/`.
 ```
@@ -404,7 +406,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `lockPlayer`, `lockPlayerRow`, `grantXp`, `changeEnergy`, `getEffectiveEnergy`, `needsOf`, `gainMood` (`player-state.ts`) | Đọc/sửa thể lực, XP, nhu cầu, tâm trạng trong transaction |
 | `addInventoryItem`, `removeInventoryItem`, `countInventoryItem`, `inventoryRoom`, `convertLegacyFunTickets` (`inventory.ts`) | Thêm/bớt/đếm đồ trong túi; `convertLegacyFunTickets` đổi Phiếu Giải Trí cũ (vật phẩm `fun_ticket`) trong túi/rương sang ví trong transaction (`InventoryService.list` gọi mỗi lần tải túi) |
 | `removeShipperCargo` (`packages/database/src/shipper.ts`) | Thu hồi stack quán cấp theo ID đơn trong transaction của API hoặc realtime |
-| `assertNearPoi` (`poi-range.ts`) | Kiểm người chơi đứng trong vùng POI. Shipper dùng cho nghiệp vụ hồ sơ; xác nhận lấy/giao dùng `shipperStoppedAt` với dữ liệu hành trình realtime. |
+| `assertNearPoi`, `isPresentNearPoi` (`poi-range.ts`) | Kiểm người chơi đứng trong vùng POI. Shipper dùng cho nghiệp vụ hồ sơ; xác nhận lấy/giao dùng `shipperStoppedAt` với dữ liệu hành trình realtime. `isPresentNearPoi` là dạng không ném lỗi, dùng để kiểm người ngồi cùng ở quán Trà Đá (UPG-08). |
 | `eatFood` (`food.ts`), `gainServiceAffinity` (`affinity.ts`), `settleBuildJobs` (`build-jobs.ts`) | Ăn uống, thân thiết NPC, chốt việc xây |
 | `ZodValidationPipe` (`pipes/`), `DomainExceptionFilter`, `LedgerExceptionFilter` (`filters/`) | Kiểm input, đổi lỗi domain/ledger thành HTTP |
 | `GameConfigService.get(domain)` (`modules/game-config`) | Đọc config đã publish (fallback mặc định) |

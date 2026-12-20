@@ -726,8 +726,14 @@ export interface PlayerEmoteEvent {
   timestamp: number;
 }
 
+// Món ở quán Trà Đá Bà Tư; giá và hiệu quả nằm ở TEA_MENU trong game-config
+export const TeaMenuCodeSchema = z.enum(["tra_da", "tra_chanh", "huong_duong"]);
+export type TeaMenuCodeContract = z.infer<typeof TeaMenuCodeSchema>;
+
+// Bỏ trống `item` = gọi Trà đá như client cũ
 export const CityRestStartRequestSchema = z.object({
   poiCode: z.enum(["tra_da_ba_tu", "cong_vien"]),
+  item: TeaMenuCodeSchema.optional(),
 });
 export type CityRestStartRequest = z.infer<typeof CityRestStartRequestSchema>;
 

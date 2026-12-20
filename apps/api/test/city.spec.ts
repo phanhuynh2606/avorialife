@@ -1,6 +1,6 @@
 import { RequestMethod } from "@nestjs/common";
 import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants";
-import { ApiRoutes, VehiclePlateRequestSchema } from "@avoria/contracts";
+import { ApiRoutes, CityRestStartRequestSchema, TeaMenuCodeSchema, VehiclePlateRequestSchema } from "@avoria/contracts";
 import { describe, it, expect, vi } from "vitest";
 import {
   LAKE_RAINBOW_SPOT,
@@ -9,7 +9,11 @@ import {
   FISHING_CONFIG,
   NGOC_SON_TEMPLE,
   NGOC_SON_TEMPLE_AT,
+  REST_CONFIG,
+  TEA_GREETINGS,
+  TEA_MENU,
   TEMPLE_BLESSINGS,
+  getGameDayStart,
   VEHICLES,
   POIS,
   POI_SERVICE,
@@ -76,6 +80,7 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, ti
     player: {
       findUnique: vi.fn(async () => ({ ...p })),
       findUniqueOrThrow: vi.fn(async () => ({ ...p, vehicles: [...vehicles] })),
+      findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(async ({ data }: any) => Object.assign(p, data)),
     },
     wallet: {
@@ -87,6 +92,8 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, ti
         return { count: 1 };
       }),
     },
+    friendship: { findMany: vi.fn().mockResolvedValue([]) },
+    marriage: { findFirst: vi.fn().mockResolvedValue(null) },
     playerVehicle: {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
@@ -609,5 +616,144 @@ describe("UPG-09 · Xin lời chúc ở sân Đền Ngọc Sơn", () => {
     expect(Reflect.getMetadata(PATH_METADATA, CityController.prototype.claimTempleBlessing)).toBe(ApiRoutes.CITY.TEMPLE_BLESSING_CLAIM);
     expect(Reflect.getMetadata(METHOD_METADATA, CityController.prototype.claimTempleBlessing)).toBe(RequestMethod.POST);
     expect(`${ApiRoutes.CITY.BASE}/${ApiRoutes.CITY.TEMPLE_BLESSING_CLAIM}`).toBe("v1/city/temple/blessing/claim");
+  });
+});
+
+describe("UPG-08 · Gọi món ở quán Trà Đá Bà Tư", () => {
+  const shop = { zoneId: "z1_xom_cho", ...poi("tra_da_ba_tu").at };
+  const restUntil = new Date(now.getTime() + REST_CONFIG.blockMinutes * 60_000);
+
+  /** Dựng quán Bà Tư với người gọi đứng trong vùng quán; bạn/vợ chồng đang nghỉ thêm qua friends/spouses/resting. */
+  function setup(player: Record<string, unknown> = {}, gold = 2000n) {
+    const tx = fakeTx(player, gold);
+    const friends: { playerAId: string; playerBId: string; state: string }[] = [];
+    const spouses: { playerAId: string; playerBId: string }[] = [];
+    const resting = new Map<string, Date | null>();
+    const relates = (p: { playerAId: string; playerBId: string }) => p.playerAId === "p_1" || p.playerBId === "p_1";
+    tx.friendship.findMany.mockImplementation(async ({ where }: { where: { state?: string } }) =>
+      friends.filter((f) => (!where.state || f.state === where.state) && relates(f)),
+    );
+    tx.marriage.findFirst.mockImplementation(async () => spouses.find(relates) ?? null);
+    tx.player.findMany.mockImplementation(async ({ where }: { where: { id: { in: string[] }; restUntil: { gt: Date } } }) =>
+      [...resting]
+        .filter(([id, until]) => where.id.in.includes(id) && !!until && until > where.restUntil.gt)
+        .map(([id]) => ({ id, displayName: `Tên ${id}` })),
+    );
+    const redis = fakeRedis(shop);
+    const service = new CityService(
+      { ...tx, $transaction: vi.fn((run: (client: typeof tx) => unknown) => run(tx)) } as any,
+      cfg,
+      redis as any,
+      { track: vi.fn() } as any,
+    );
+    return { tx, redis, service, friends, spouses, resting };
+  }
+
+  it("ba món trừ đúng giá Xu (REST_BUY); món có thưởng cộng ngay Thể lực sau lượt chốt nghỉ và không vượt trần", async () => {
+    expect(Object.values(TEA_MENU).map((m) => [m.priceXu, m.energy])).toEqual([[5, 0], [10, 3], [15, 6]]);
+    expect(REST_CONFIG.companionEnergy).toBe(3);
+    expect(new Set(TEA_GREETINGS).size).toBe(4);
+    for (const [item, left, energy] of [["tra_da", 1995, 50], ["tra_chanh", 1990, 53], ["huong_duong", 1985, 56]] as const) {
+      const { tx, service } = setup();
+      await expect(service.startRest("p_1", "tra_da_ba_tu", `k-${item}`, now, item)).resolves.toMatchObject({
+        restUntil, restMinutesToday: 10, remainingGold: left, companion: null,
+      });
+      expect(tx.ledgerTransaction.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ reason: "REST_BUY", idempotencyKey: `city-rest-tra_da_ba_tu:k-${item}` }),
+      });
+      expect(tx.ledgerEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ currency: "GOLD", direction: "DEBIT", amount: BigInt(TEA_MENU[item].priceXu), balanceAfter: BigInt(left) }),
+      });
+      expect(await tx.player.findUnique()).toMatchObject({ energy, energyUpdatedAt: now, restUntil, restMinutesToday: 10 });
+      // Lượt nghỉ ghi trước; phần thưởng cộng sau bằng một lần ghi riêng chỉ đụng Thể lực
+      const writes = tx.player.update.mock.calls.map(([args]) => args.data);
+      expect(writes[0]).toMatchObject({ energy: 50, restUntil });
+      expect(writes.slice(1)).toEqual(TEA_MENU[item].energy ? [{ energy, energyUpdatedAt: now }] : []);
+    }
+    const cap = setup({ energy: 97 });
+    await cap.service.startRest("p_1", "tra_da_ba_tu", "k-cap", now, "huong_duong");
+    expect(await cap.tx.player.findUnique()).toMatchObject({ energy: 100, energyUpdatedAt: now, restUntil });
+  });
+
+  it("item lạ bị zod từ chối, mã món khớp TEA_MENU; ghế đá Công Viên không bán món", async () => {
+    expect(CityRestStartRequestSchema.safeParse({ poiCode: "tra_da_ba_tu", item: "tra_sua" }).success).toBe(false);
+    expect(CityRestStartRequestSchema.safeParse({ poiCode: "tra_da_ba_tu" }).success).toBe(true);
+    expect([...TeaMenuCodeSchema.options]).toEqual(Object.keys(TEA_MENU));
+    expect(Reflect.getMetadata(PATH_METADATA, CityController.prototype.startRest)).toBe(ApiRoutes.CITY.REST_START);
+    const park = setup({ level: 20 });
+    const pk = poi("cong_vien").at;
+    park.redis.store.set("presence:p_1", JSON.stringify({ zoneId: "z2_ben_sen", x: pk.x, y: pk.y }));
+    await expect(park.service.startRest("p_1", "cong_vien", "k1", now, "tra_chanh")).rejects.toThrow(/Trà Đá Bà Tư/);
+    expect(park.tx.wallet.updateMany).not.toHaveBeenCalled();
+    await expect(park.service.startRest("p_1", "cong_vien", "k2", now)).resolves.toMatchObject({ remainingGold: undefined, companion: null });
+  });
+
+  it("không gửi item thì vẫn là Trà đá như trước: 5 Xu, một lần ghi lượt nghỉ, không cộng thêm", async () => {
+    const { tx, service } = setup();
+    await expect(service.startRest("p_1", "tra_da_ba_tu", "k1", now)).resolves.toMatchObject({ remainingGold: 1995, companion: null });
+    expect(tx.player.update).toHaveBeenCalledExactlyOnceWith({
+      where: { id: "p_1" },
+      data: { energy: 50, energyUpdatedAt: now, restUntil, restMinutesToday: 10, restDay: getGameDayStart(now) },
+    });
+  });
+
+  it("bạn bè đã chấp nhận hoặc vợ/chồng đang nghỉ ở quán thì người gọi +3 Thể lực; người kia không bị ghi gì", async () => {
+    const friend = setup();
+    friend.friends.push({ playerAId: "p_2", playerBId: "p_1", state: "ACCEPTED" });
+    friend.resting.set("p_2", new Date(now.getTime() + 60_000));
+    friend.redis.store.set("presence:p_2", JSON.stringify(shop));
+    const first = await friend.service.startRest("p_1", "tra_da_ba_tu", "k1", now, "tra_chanh");
+    expect(first.companion).toEqual({ name: "Tên p_2" });
+    expect(await friend.tx.player.findUnique()).toMatchObject({ energy: 56 });
+    expect(friend.tx.player.update.mock.calls.every(([args]) => args.where.id === "p_1")).toBe(true);
+    expect(friend.tx.wallet.updateMany).toHaveBeenCalledTimes(1);
+    expect(friend.tx.ledgerEntry.create).toHaveBeenCalledTimes(1);
+    // Gửi lại cùng key trả đúng biên nhận, không cộng lần hai
+    await expect(friend.service.startRest("p_1", "tra_da_ba_tu", "k1", now, "tra_chanh")).resolves.toMatchObject({
+      companion: { name: "Tên p_2" }, remainingGold: 1990,
+    });
+    expect(friend.tx.player.update).toHaveBeenCalledTimes(2);
+    expect(await friend.tx.player.findUnique()).toMatchObject({ energy: 56 });
+
+    const spouse = setup();
+    spouse.spouses.push({ playerAId: "p_1", playerBId: "p_9" });
+    spouse.resting.set("p_9", new Date(now.getTime() + 60_000));
+    spouse.redis.store.set("presence:p_9", JSON.stringify(shop));
+    await expect(spouse.service.startRest("p_1", "tra_da_ba_tu", "k2", now)).resolves.toMatchObject({ companion: { name: "Tên p_9" } });
+    expect(await spouse.tx.player.findUnique()).toMatchObject({ energy: 53 });
+  });
+
+  it("không cộng khi người kia ở quán khác, đứng xa quán, đã hết lượt nghỉ, chưa chấp nhận kết bạn hoặc không có mặt ngoài phố", async () => {
+    const snack = poi("quan_an_vat").at;
+    const later = new Date(now.getTime() + 60_000);
+    const cases = [
+      { name: "ở quán khác", state: "ACCEPTED", until: later, presence: { zoneId: "z1_xom_cho", x: snack.x, y: snack.y } },
+      { name: "đứng xa quán", state: "ACCEPTED", until: later, presence: { zoneId: "z1_xom_cho", x: shop.x + 50, y: shop.y } },
+      { name: "đã hết lượt nghỉ", state: "ACCEPTED", until: now, presence: shop },
+      { name: "chưa chấp nhận kết bạn", state: "PENDING", until: later, presence: shop },
+      { name: "không có presence ngoài phố", state: "ACCEPTED", until: later },
+      { name: "presence lỗi", state: "ACCEPTED", until: later, raw: "{oops" },
+    ];
+    for (const c of cases) {
+      const { tx, redis, service, friends, resting } = setup();
+      friends.push({ playerAId: "p_1", playerBId: "p_2", state: c.state });
+      resting.set("p_2", c.until);
+      if (c.presence) redis.store.set("presence:p_2", JSON.stringify(c.presence));
+      if (c.raw) redis.store.set("presence:p_2", c.raw);
+      await expect(service.startRest("p_1", "tra_da_ba_tu", "k", now, "tra_chanh"), c.name).resolves.toMatchObject({ companion: null });
+      expect(await tx.player.findUnique(), c.name).toMatchObject({ energy: 53 });
+    }
+  });
+
+  it("thiếu Xu thì không trừ gì, không mở lượt nghỉ và không cộng Thể lực", async () => {
+    const { tx, service } = setup({}, 9n);
+    await expect(service.startRest("p_1", "tra_da_ba_tu", "k1", now, "tra_chanh")).rejects.toThrow(/không đủ/);
+    expect(tx.ledgerEntry.create).not.toHaveBeenCalled();
+    expect(tx.player.update).not.toHaveBeenCalled();
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(await tx.player.findUnique()).toMatchObject({ energy: 50, restUntil: null });
+    expect(await tx.wallet.findUniqueOrThrow()).toMatchObject({ gold: 9n });
+    // Đủ 5 Xu thì vẫn gọi được Trà đá
+    await expect(service.startRest("p_1", "tra_da_ba_tu", "k2", now)).resolves.toMatchObject({ remainingGold: 4 });
   });
 });

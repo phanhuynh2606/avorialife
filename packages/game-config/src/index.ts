@@ -291,13 +291,32 @@ export const SHOP_MEALS: Record<string, ShopMealConfig> = {
 
 export const SHOP_MEALS_DAILY_LIMIT = 3;
 
+// Menu quán Trà Đá Bà Tư (UPG-08): mỗi món mở một lượt nghỉ như REST_CONFIG; `energy` là phần cộng ngay lúc gọi.
+export const TEA_MENU = {
+  tra_da: { code: "tra_da", name: "Trà đá", priceXu: 5, energy: 0 },
+  tra_chanh: { code: "tra_chanh", name: "Trà chanh", priceXu: 10, energy: 3 },
+  huong_duong: { code: "huong_duong", name: "Trà đá + hướng dương", priceXu: 15, energy: 6 },
+} as const;
+export type TeaMenuCode = keyof typeof TEA_MENU;
+export type TeaMenuItem = (typeof TEA_MENU)[TeaMenuCode];
+
+// Lời Bà Tư chào khách sau khi gọi món (ngắn để vừa thông báo HUD điện thoại); client chọn ngẫu nhiên 1 câu
+export const TEA_GREETINGS = [
+  "Ngồi đi cháu, trà mát đây!",
+  "Trà vừa pha, uống cho đỡ nắng nè!",
+  "Bà thưởng hướng dương, nhai cho vui nha!",
+  "Ngồi đi con, uống xong thấy nhẹ người hà!",
+] as const;
+
 // Ngồi nghỉ Trà Đá / Công Viên hồi Thể lực ×2 theo khối 10 phút, tối đa 60 phút/ngày (task 55)
 export const REST_CONFIG = {
-  teaPriceXu: 5,
+  teaPriceXu: TEA_MENU.tra_da.priceXu,
   blockMinutes: 10,
   parkUnlockLevel: 13,
   multiplier: 2,
   maxMinutesPerDay: 60,
+  // Gọi món khi có bạn bè (đã chấp nhận) hoặc vợ/chồng đang nghỉ ở cùng quán
+  companionEnergy: 3,
 } as const;
 import {
   GAME_DAY_OFFSET_MS,

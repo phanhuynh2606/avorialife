@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { FISHING_CONFIG, NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
+import { FISHING_CONFIG, NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, TEA_GREETINGS, TEA_MENU, type PoiService, type TeaMenuItem } from "@avoria/game-config";
 import { idempotentApi, ApiError } from "../../lib/api";
 import { AlertDialog, Sheet } from "../ui";
 import { usePurchaseConfirmation } from "../../hooks/use-purchase-confirmation";
@@ -14,8 +14,12 @@ import { TailorPanel } from "../TailorPanel";
 import { TicketShopPanel } from "../TicketShopPanel";
 import { FuelStation, VehiclePurchaseSheet, VehicleShop, type VehicleOrder, type VehicleState } from "../VehiclePanel";
 import { mapIcon } from "../city-map-view";
+import { TeaMenuSheet } from "./TeaMenuSheet";
 import { WardPanel } from "./WardPanel";
 import type { DailyQuestResponse } from "../QuestPanel";
+
+// Thông báo HUD trên điện thoại chỉ rộng chừng nửa màn hình nên lời chào và phần thưởng hiện thành hai lần
+const TEA_RESULT_TOAST_MS = 2200;
 
 type Props = {
   bridge: GameBridge;
@@ -64,6 +68,24 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
 
   const purchase = usePurchaseConfirmation();
   const [order, setOrder] = useState<VehicleOrder>();
+  const [teaMenu, setTeaMenu] = useState(false);
+  // Gọi món quán Bà Tư: xong thì đóng menu, báo lời Bà Tư chào rồi mới tới phần thưởng (hai thông báo ngắn cho HUD điện thoại)
+  const orderTea = (item: TeaMenuItem) =>
+    run(async () => {
+      const res = await idempotentApi<{ restMinutesToday: number; companion: { name: string } | null }>("v1/city/rest/start", {
+        method: "POST", body: JSON.stringify({ poiCode: poi, item: item.code }),
+      });
+      setTeaMenu(false);
+      setTimeout(
+        () => onToast(`✓ ${[
+          `${item.name}${item.energy > 0 ? ` +${item.energy} Thể lực` : ""}`,
+          res.companion && `Ngồi cùng ${res.companion.name}: +${REST_CONFIG.companionEnergy} Thể lực`,
+          `đã nghỉ ${res.restMinutesToday}/${REST_CONFIG.maxMinutesPerDay} phút hôm nay`,
+        ].filter(Boolean).join(" · ")}`),
+        TEA_RESULT_TOAST_MS,
+      );
+      return `✓ Bà Tư: "${TEA_GREETINGS[Math.floor(Math.random() * TEA_GREETINGS.length)]}"`;
+    }, "Chưa thể gọi món lúc này");
   const updateVehicles = (next: VehicleState) => {
     onVehicleState(() => next);
     refresh();
@@ -79,7 +101,7 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
   return (
     <>
     <Sheet
-      suspended={!!purchase.dialog || !!order}
+      suspended={!!purchase.dialog || !!order || teaMenu}
       title={def?.name ?? "Ngoài phố"}
       onClose={onClose}
       icon={<img className="hud-img" src={mapIcon(poi)} alt="" />}
@@ -125,23 +147,27 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
             Ngồi nghỉ 10 phút hồi Thể lực ×2 (tối đa {REST_CONFIG.maxMinutesPerDay} phút/ngày).
             {has(POI_SERVICE.REST_BENCH) && ` Mở từ Cấp ${REST_CONFIG.parkUnlockLevel}.`}
           </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                const res = await idempotentApi<{ restMinutesToday: number }>("v1/city/rest/start", {
-                  method: "POST", body: JSON.stringify({ poiCode: poi }),
-                });
-                return `✓ Bắt đầu nghỉ 10 phút (đã nghỉ ${res.restMinutesToday}/${REST_CONFIG.maxMinutesPerDay} phút hôm nay)`;
-              }, "Chưa thể ngồi nghỉ lúc này")
-            }
-          >
-            {has(POI_SERVICE.REST_TEA)
-              ? `Uống trà đá (${REST_CONFIG.teaPriceXu} Xu · 10 phút ×2)`
-              : "Ngồi ghế đá (Miễn phí · 10 phút ×2)"}
-          </button>
+          {has(POI_SERVICE.REST_TEA) ? (
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setTeaMenu(true)}>
+              Gọi món ({REST_CONFIG.teaPriceXu}–{TEA_MENU.huong_duong.priceXu} Xu · 10 phút ×2)
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  const res = await idempotentApi<{ restMinutesToday: number }>("v1/city/rest/start", {
+                    method: "POST", body: JSON.stringify({ poiCode: poi }),
+                  });
+                  return `✓ Bắt đầu nghỉ 10 phút (đã nghỉ ${res.restMinutesToday}/${REST_CONFIG.maxMinutesPerDay} phút hôm nay)`;
+                }, "Chưa thể ngồi nghỉ lúc này")
+              }
+            >
+              Ngồi ghế đá (Miễn phí · 10 phút ×2)
+            </button>
+          )}
           {has(POI_SERVICE.QUEST_GIVER) && (
             <button type="button" className="gpn-btn" onClick={onTalkBaTu}>
               Nói chuyện với Bà Tư (Nhiệm vụ)
@@ -207,6 +233,15 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
     </Sheet>
     {order && <VehiclePurchaseSheet order={order} onChanged={updateVehicles} onClose={() => setOrder(undefined)} />}
     {purchase.dialog && <AlertDialog {...purchase.dialog} />}
+    {teaMenu && (
+      <TeaMenuSheet
+        poi={poi}
+        gold={gold}
+        busy={busy}
+        onClose={() => setTeaMenu(false)}
+        onOrder={(item) => void orderTea(TEA_MENU[item])}
+      />
+    )}
     </>
   );
 }

@@ -145,6 +145,8 @@ export class CityController {
       user.playerId,
       body.poiCode,
       requireIdempotencyKey(idempotencyKey),
+      undefined,
+      body.item,
     );
   }
 

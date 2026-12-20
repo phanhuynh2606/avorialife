@@ -11,6 +11,8 @@ import {
   NPCS,
   npcShiftAt,
   REST_CONFIG,
+  TEA_MENU,
+  type TeaMenuCode,
   affinityTier,
   getGameDayKey,
   getGameDayStart,
@@ -21,7 +23,7 @@ import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
 import { changeEnergy, getEffectiveEnergy, lockPlayer } from "../../common/player-state";
-import { assertNearPoi } from "../../common/poi-range";
+import { assertNearPoi, isPresentNearPoi } from "../../common/poi-range";
 import { gainServiceAffinity } from "../../common/affinity";
 
 type Tx = Prisma.TransactionClient;
@@ -135,13 +137,21 @@ export class CityService {
     );
   }
 
-  /** Bắt đầu 1 khối nghỉ 10 phút hồi Thể lực ×2 tại Trà Đá Bà Tư (5 Xu) hoặc Công Viên Bến Sen (Lv 13, miễn phí). */
+  /**
+   * Bắt đầu 1 khối nghỉ 10 phút hồi Thể lực ×2 tại Trà Đá Bà Tư (trả giá món trong TEA_MENU) hoặc Công Viên Bến Sen (Lv 13, miễn phí).
+   * Thể lực thưởng của món và bonus ngồi cùng bạn cộng ngay sau khi đã chốt lượt nghỉ, trong cùng transaction.
+   */
   public async startRest(
     playerId: string,
     poiCode: "tra_da_ba_tu" | "cong_vien",
     idempotencyKey: string,
     now = new Date(),
+    item: TeaMenuCode = "tra_da",
   ) {
+    if (poiCode !== "tra_da_ba_tu" && item !== "tra_da") {
+      throw new BadRequestException("Chỉ gọi món được ở quán Trà Đá Bà Tư");
+    }
+    const dish = TEA_MENU[item];
     await assertNearPoi(this.redis, playerId, poiCode);
     const { data: energyCfg } = await this.config.get("energy");
     return withIdempotency(
@@ -178,11 +188,12 @@ export class CityService {
           }
 
           let remainingGold: number | undefined;
+          let companion: { name: string } | null = null;
           if (poiCode === "tra_da_ba_tu") {
             const wallet = await applyLedger(
               tx,
               playerId,
-              [{ currency: "GOLD", delta: -BigInt(REST_CONFIG.teaPriceXu) }],
+              [{ currency: "GOLD", delta: -BigInt(dish.priceXu) }],
               "REST_BUY",
               { type: "rest", id: poiCode },
               ledgerKey,
@@ -190,6 +201,7 @@ export class CityService {
             remainingGold = Number(wallet.gold);
             // Uống trà quán Bà Tư là khách quen của bà
             await gainServiceAffinity(tx, playerId, "npc_ba_tu", now);
+            companion = await this.seatedCompanion(tx, playerId, poiCode, now);
           }
 
           const restUntil = new Date(
@@ -206,6 +218,9 @@ export class CityService {
               restDay: dayStart,
             },
           });
+          // Cộng sau lượt chốt ở trên để changeEnergy không ghi đè energy/energyUpdatedAt của lượt nghỉ
+          const bonus = dish.energy + (companion ? REST_CONFIG.companionEnergy : 0);
+          if (bonus > 0) await changeEnergy(tx, playerId, bonus, energyCfg, now);
           // Ngồi nghỉ là sự kiện seat_sit: tính nhiệm vụ (S13) và cộng Tâm trạng
           await this.quest.track(playerId, "seat_sit", 1, poiCode, tx, now);
           return {
@@ -214,8 +229,31 @@ export class CityService {
             restMinutesToday,
             maxMinutesPerDay: REST_CONFIG.maxMinutesPerDay,
             remainingGold,
+            companion,
           };
         }),
     );
+  }
+
+  /** Bạn bè (đã chấp nhận) hoặc vợ/chồng đang trong lượt nghỉ và đứng trong vùng quán; chỉ đọc, không ghi vào người kia. */
+  private async seatedCompanion(tx: Tx, playerId: string, poiCode: string, now: Date) {
+    const pair = { OR: [{ playerAId: playerId }, { playerBId: playerId }] };
+    const [friends, marriage] = await Promise.all([
+      tx.friendship.findMany({ where: { ...pair, state: "ACCEPTED" }, select: { playerAId: true, playerBId: true } }),
+      tx.marriage.findFirst({ where: { ...pair, divorcedAt: null }, select: { playerAId: true, playerBId: true } }),
+    ]);
+    const other = ({ playerAId, playerBId }: { playerAId: string; playerBId: string }) =>
+      playerAId === playerId ? playerBId : playerAId;
+    const ids = [...new Set([...friends.map(other), ...(marriage ? [other(marriage)] : [])])];
+    if (!ids.length) return null;
+    const resting = await tx.player.findMany({
+      where: { id: { in: ids }, restUntil: { gt: now } },
+      select: { id: true, displayName: true },
+      orderBy: { id: "asc" },
+    });
+    for (const p of resting) {
+      if (await isPresentNearPoi(this.redis, p.id, poiCode)) return { name: p.displayName };
+    }
+    return null;
   }
 }
