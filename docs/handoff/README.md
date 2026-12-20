@@ -26,6 +26,8 @@
 
 ## Giao diện và mobile
 
+- [Dựng sẵn phố trên Intel Gen-9 ngày 21/12](qa/igpu-preload-2026-12-21/README.md)
+
 - [Phác thảo HUD](mobile/mob-01/README.md) · [Cảm ứng](mobile/mob-02/README.md) · [Nút hành động](mobile/mob-03/README.md)
 - [HUD bốn góc](mobile/mob-04/README.md) · [Ứng dụng](mobile/mob-05/README.md) · [Hiệu năng](mobile/mob-06/README.md)
 - [Điện thoại](mobile/phone-qa-1209/README.md) · [Dropdown](client/select-ui/README.md) · [Chữ trong Crab](gameplay/crab-text/)
