@@ -82,6 +82,8 @@ model Player {
   // Quà hồi hương tối đa 1 lần/14 ngày (PD-27)
   lastComebackAt DateTime? @map("last_comeback_at")
   lastRainbowStart DateTime? @map("last_rainbow_start") @db.Timestamptz(3)
+  // Ngày game (giờ VN) gần nhất nhận lời chúc Đền Ngọc Sơn; 1 lần/ngày (UPG-09)
+  lastTempleBlessingDay DateTime? @map("last_temple_blessing_day") @db.Date
   activeTitle    String?   @map("active_title")
   guildLeftAt    DateTime? @map("guild_left_at")
   /// Biểu cảm đặc biệt đã mở khoá (ví dụ "triumph" từ Quầy Đổi Quà, task 62)

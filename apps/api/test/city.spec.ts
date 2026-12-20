@@ -1,17 +1,25 @@
-import { VehiclePlateRequestSchema } from "@avoria/contracts";
+import { RequestMethod } from "@nestjs/common";
+import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants";
+import { ApiRoutes, VehiclePlateRequestSchema } from "@avoria/contracts";
 import { describe, it, expect, vi } from "vitest";
 import {
   LAKE_RAINBOW_SPOT,
   DEFAULT_GAMEPLAY_CONFIG,
   FUEL_CONFIG,
   FISHING_CONFIG,
+  NGOC_SON_TEMPLE,
+  NGOC_SON_TEMPLE_AT,
+  TEMPLE_BLESSINGS,
   VEHICLES,
   POIS,
   POI_SERVICE,
   testConfigReader,
 } from "@avoria/game-config";
+import { templeBlessingFor } from "@avoria/domain";
 import { assertNearPoi } from "../src/common/poi-range";
 import { CityService } from "../src/modules/city/city.service";
+import { CityController } from "../src/modules/city/city.controller";
+import { JwtAuthGuard } from "../src/modules/auth/guards/jwt-auth.guard";
 import { VehicleService } from "../src/modules/city/vehicle.service";
 import { TicketService } from "../src/modules/city/ticket.service";
 import { MarketService } from "../src/modules/market/market.service";
@@ -515,5 +523,91 @@ describe("rainbow check-in", () => {
     });
     expect(tx.inventoryItem.update).toHaveBeenCalledTimes(1);
     expect(tx.playerTitle.createMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("UPG-09 · Xin lời chúc ở sân Đền Ngọc Sơn", () => {
+  const temple = NGOC_SON_TEMPLE_AT;
+  // 23:59 và 00:01 giờ Việt Nam nằm về hai ngày game khác nhau
+  const lateNight = new Date("2026-12-21T16:59:00Z");
+  const nextDay = new Date("2026-12-21T17:01:00Z");
+  const today = new Date("2026-12-21T00:00:00.000Z");
+
+  function setup(player: Record<string, unknown> = {}, distance = 0, indoors = false) {
+    const tx = fakeTx({ energyUpdatedAt: lateNight, ...player });
+    const saved = { day: (player.lastTempleBlessingDay as Date | null) ?? null };
+    const findUnique = tx.player.findUnique;
+    tx.player.findUnique = vi.fn(async () => ({ ...(await findUnique()), lastTempleBlessingDay: saved.day }));
+    tx.player.updateMany = vi.fn(async ({ where, data }: any) => {
+      if (!where.OR || !(saved.day === null || saved.day < data.lastTempleBlessingDay)) return { count: 0 };
+      saved.day = data.lastTempleBlessingDay;
+      return { count: 1 };
+    });
+    type CityDeps = ConstructorParameters<typeof CityService>;
+    const prisma = { ...tx, $transaction: vi.fn((run: (client: typeof tx) => unknown) => run(tx)) };
+    const service = new CityService(
+      prisma as unknown as CityDeps[0],
+      cfg,
+      fakeRedis({ zoneId: "z1_xom_cho", x: temple.x + distance, y: temple.y, indoors }) as unknown as CityDeps[2],
+      {} as unknown as CityDeps[3],
+    );
+    return { tx, service };
+  }
+
+  it("cho nhận lúc 23:59 VN, chặn nhận lại trong ngày, nhận được ngày mới từ 00:01 VN", async () => {
+    const { service, tx } = setup({ energy: 50 });
+    await expect(service.templeBlessing("p_1", lateNight)).resolves.toEqual({
+      claimedToday: false, dayKey: "2026-12-21", blessing: null,
+    });
+    const first = await service.claimTempleBlessing("p_1", "k1", lateNight);
+    expect(first).toEqual({ blessing: templeBlessingFor("p_1", "2026-12-21"), energy: 60, dayKey: "2026-12-21" });
+    expect(TEMPLE_BLESSINGS).toContain(first.blessing);
+    expect(tx.player.updateMany).toHaveBeenCalledWith({
+      where: { id: "p_1", OR: [{ lastTempleBlessingDay: null }, { lastTempleBlessingDay: { lt: today } }] },
+      data: { lastTempleBlessingDay: today },
+    });
+    // Cùng key gửi lại thì trả đúng biên nhận; key khác trong cùng ngày thì 409
+    expect(await service.claimTempleBlessing("p_1", "k1", lateNight)).toEqual(first);
+    await expect(service.claimTempleBlessing("p_1", "k2", lateNight)).rejects.toMatchObject({ status: 409 });
+    await expect(service.templeBlessing("p_1", lateNight)).resolves.toEqual({
+      claimedToday: true, dayKey: "2026-12-21", blessing: first.blessing,
+    });
+    const second = await service.claimTempleBlessing("p_1", "k3", nextDay);
+    expect(second).toMatchObject({ energy: 70, dayKey: "2026-12-22", blessing: templeBlessingFor("p_1", "2026-12-22") });
+    // k1 chạy 1 lần, k1 gửi lại trả biên nhận, k2 chặn (0 dòng), k3 của ngày mới chạy
+    expect(tx.player.updateMany).toHaveBeenCalledTimes(3);
+  });
+
+  it("đang có sẵn ngày hôm nay (tải lại trang) thì trạng thái trả lại đúng câu và nhận lại bị 409", async () => {
+    const { service } = setup({ lastTempleBlessingDay: today });
+    const status = await service.templeBlessing("p_1", lateNight);
+    expect(status).toEqual({ claimedToday: true, dayKey: "2026-12-21", blessing: templeBlessingFor("p_1", "2026-12-21") });
+    await expect(service.claimTempleBlessing("p_1", "k1", lateNight)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("đứng ngoài bán kính 12 m hoặc đang trong nhà thì bị chặn, không ghi gì", async () => {
+    const far = setup({}, 12.5);
+    await expect(far.service.claimTempleBlessing("p_1", "k1", lateNight)).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
+    expect(far.tx.player.updateMany).not.toHaveBeenCalled();
+    await expect(setup({}, 0, true).service.claimTempleBlessing("p_1", "k2", lateNight)).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
+    await expect(setup({}, 12).service.claimTempleBlessing("p_1", "k3", lateNight)).resolves.toMatchObject({ energy: 60 });
+    expect(NGOC_SON_TEMPLE.radius).toBe(12);
+  });
+
+  it("Thể lực cộng thêm 10 nhưng không vượt trần; không đụng ví hay Phiếu", async () => {
+    const { service, tx } = setup({ energy: 95 });
+    await expect(service.claimTempleBlessing("p_1", "k1", lateNight)).resolves.toMatchObject({ energy: 100 });
+    expect(tx.player.update).toHaveBeenLastCalledWith({ where: { id: "p_1" }, data: { energy: 100, energyUpdatedAt: lateNight } });
+    expect(tx.wallet.updateMany).not.toHaveBeenCalled();
+    expect(tx.ledgerTransaction.create).not.toHaveBeenCalled();
+  });
+
+  it("khách (không có phiên đăng nhập) không gọi được hai endpoint lời chúc", () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, CityController)).toContain(JwtAuthGuard);
+    expect(Reflect.getMetadata(PATH_METADATA, CityController.prototype.templeBlessing)).toBe(ApiRoutes.CITY.TEMPLE_BLESSING);
+    expect(Reflect.getMetadata(METHOD_METADATA, CityController.prototype.templeBlessing)).toBe(RequestMethod.GET);
+    expect(Reflect.getMetadata(PATH_METADATA, CityController.prototype.claimTempleBlessing)).toBe(ApiRoutes.CITY.TEMPLE_BLESSING_CLAIM);
+    expect(Reflect.getMetadata(METHOD_METADATA, CityController.prototype.claimTempleBlessing)).toBe(RequestMethod.POST);
+    expect(`${ApiRoutes.CITY.BASE}/${ApiRoutes.CITY.TEMPLE_BLESSING_CLAIM}`).toBe("v1/city/temple/blessing/claim");
   });
 });

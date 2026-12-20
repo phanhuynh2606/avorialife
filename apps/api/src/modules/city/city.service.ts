@@ -4,20 +4,24 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import type { TempleBlessingClaim, TempleBlessingStatus } from "@avoria/contracts";
 import {
   RAINBOW, RAINBOW_CARD, RAINBOW_TITLE, LAKE_RAINBOW_SPOT,
+  RAINBOW, RAINBOW_CARD, RAINBOW_TITLE, LAKE_BOARDWALK_APPROACH,
+  NGOC_SON_TEMPLE, NGOC_SON_TEMPLE_AT,
   NPCS,
   npcShiftAt,
   REST_CONFIG,
   affinityTier,
+  getGameDayKey,
   getGameDayStart,
 } from "@avoria/game-config";
-import { rainbowWindowAt } from "@avoria/domain";
+import { rainbowWindowAt, templeBlessingFor } from "@avoria/domain";
 import { addInventoryItem, countInventoryItem } from "../../common/inventory";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
-import { getEffectiveEnergy, lockPlayer } from "../../common/player-state";
+import { changeEnergy, getEffectiveEnergy, lockPlayer } from "../../common/player-state";
 import { assertNearPoi } from "../../common/poi-range";
 import { gainServiceAffinity } from "../../common/affinity";
 
@@ -51,6 +55,37 @@ export class CityService {
           data: [{ playerId, titleCode: RAINBOW_TITLE.code }], skipDuplicates: true,
         })).count > 0;
         return { cards, unlocked };
+      }),
+    );
+  }
+
+  /** Lời chúc Đền Ngọc Sơn hôm nay; đã nhận thì trả lại đúng câu (tái tạo từ playerId + ngày game). */
+  async templeBlessing(playerId: string, now = new Date()): Promise<TempleBlessingStatus> {
+    const dayKey = getGameDayKey(now);
+    const row = await this.prisma.player.findUnique({
+      where: { id: playerId },
+      select: { lastTempleBlessingDay: true },
+    });
+    // Cột DATE đọc về là 00:00 UTC nên lấy khóa ngày trực tiếp từ chuỗi ISO
+    const claimedToday = row?.lastTempleBlessingDay?.toISOString().slice(0, 10) === dayKey;
+    return { claimedToday, dayKey, blessing: claimedToday ? templeBlessingFor(playerId, dayKey) : null };
+  }
+
+  /** Xin lời chúc ở sân Đền Ngọc Sơn: 1 lần/ngày game (giờ VN), cộng Thể lực không vượt trần; không động đến Xu hay Phiếu. */
+  async claimTempleBlessing(playerId: string, key: string, now = new Date()): Promise<TempleBlessingClaim> {
+    await assertNearPoi(this.redis, playerId, { at: NGOC_SON_TEMPLE_AT, radius: NGOC_SON_TEMPLE.radius }, true);
+    const dayKey = getGameDayKey(now);
+    const today = new Date(`${dayKey}T00:00:00.000Z`);
+    const { data: energyCfg } = await this.config.get("energy");
+    return withIdempotency(this.redis, "city-temple-blessing", playerId, key, () =>
+      this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.player.updateMany({
+          where: { id: playerId, OR: [{ lastTempleBlessingDay: null }, { lastTempleBlessingDay: { lt: today } }] },
+          data: { lastTempleBlessingDay: today },
+        });
+        if (!claimed.count) throw new ConflictException("Bạn đã nhận lời chúc hôm nay.");
+        const energy = await changeEnergy(tx, playerId, NGOC_SON_TEMPLE.blessingEnergy, energyCfg, now);
+        return { blessing: templeBlessingFor(playerId, dayKey), energy, dayKey };
       }),
     );
   }

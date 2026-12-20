@@ -88,6 +88,9 @@ export const ApiRoutes = {
     // Gội đầu ở Tiệm Gội Đầu Chị Ngân: trả Xu, Sạch sẽ đầy + Tâm trạng
     RAINBOW_CLAIM: "rainbow/claim",
     SALON_WASH: "salon/wash",
+    // Lời chúc Đền Ngọc Sơn: 1 lần/ngày theo ngày game giờ VN, thưởng Thể lực (UPG-09)
+    TEMPLE_BLESSING: "temple/blessing",
+    TEMPLE_BLESSING_CLAIM: "temple/blessing/claim",
     // Câu cá ở Khu Câu Cá (PD-12)
     FISHING_BAIT: "fishing/bait",
     FISHING_CAST: "fishing/cast",
@@ -740,6 +743,21 @@ export type WashRequest = z.infer<typeof WashRequestSchema>;
 
 export const CityNpcTalkRequestSchema = z.object({ poiCode: z.string().min(1).max(64) });
 export type CityNpcTalkRequest = z.infer<typeof CityNpcTalkRequestSchema>;
+
+const GameDayKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Trạng thái lời chúc Đền Ngọc Sơn hôm nay; đã nhận thì kèm đúng câu đã nhận. */
+export const TempleBlessingStatusSchema = z.object({
+  claimedToday: z.boolean(),
+  dayKey: GameDayKeySchema,
+  blessing: z.string().nullable(),
+});
+export type TempleBlessingStatus = z.infer<typeof TempleBlessingStatusSchema>;
+export const TempleBlessingClaimSchema = z.object({
+  blessing: z.string().min(1),
+  energy: z.number().int().nonnegative(),
+  dayKey: GameDayKeySchema,
+});
+export type TempleBlessingClaim = z.infer<typeof TempleBlessingClaimSchema>;
 
 export const FishingHookRequestSchema = z.object({ castId: z.string().uuid() }).strict();
 export type FishingHookRequest = z.infer<typeof FishingHookRequestSchema>;

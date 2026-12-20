@@ -1072,6 +1072,9 @@ export default function PlayPage() {
           }
           shipperTarget={shipper.target}
           onOpenShipper={() => setShipperOpen(true)}
+          guest={guest}
+          onToast={setToast}
+          onChanged={refreshAll}
         />
       )}
       {/* Đưa bảng ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}

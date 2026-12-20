@@ -51,6 +51,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `cityPoiShortcut` trong `hanoi-world.ts` quyết định POI nhận phím E và nhãn phím trên HUD.
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `city-guide.ts`: nhãn dịch vụ `POI_SERVICE_LABEL` và thẻ Local Guide `CITY_GUIDE` (mẹo, ghi chú văn hoá) của từng điểm trong `CITY_MAP_POIS`. `poiGuideCard(poi, hour)` ghép giờ mở từ lịch `NPCS` với dịch vụ từ `PoiDef.services`, không khai báo lại giờ hay dịch vụ.
+- `ngoc-son-temple.ts` giữ nội dung tĩnh của Đền Ngọc Sơn (UPG-09): bia `NGOC_SON_PLAQUE`, 20 câu `TEMPLE_BLESSINGS`, `NGOC_SON_TEMPLE` (bán kính 12 m, hồi chuông 15 s, +10 Thể lực). `NGOC_SON_TEMPLE_AT` là tâm đền đổi sang tọa độ thế giới (`NGOC_SON` nằm trong hệ bản đồ); `nearNgocSonTemple(p)` dùng chung cho HUD và API.
 - `shipper.ts` khai báo tuyến giao theo POI Hà Nội, tốc độ tham chiếu theo loại xe, giới hạn và mức thưởng. Admin có thể validate/publish domain `shipper` qua API config ADR-026.
 - `apps/api/src/modules/shipper/shipper-profile.ts` đối chiếu hạng nghề và bằng lái với xe đang chọn khi bật ca, xem bảng đơn, nhận đơn và thực hiện các chặng.
 - Biên nhận Crab giữ tổng XP ở `xpGained`. Khi chạm trần cấp, API gửi thêm `xpConvertedToReputation` theo kết quả cấp thưởng. `ShipperEconomy.tsx` tách số đã quy đổi khi hiển thị. Biên nhận cũ thiếu trường này vẫn hiển thị tổng XP.
@@ -83,6 +84,7 @@ Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` 
 - `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
 - `shipper.ts` khai báo bảng đơn, snapshot đơn đang chạy, lệnh và biên nhận của `/v1/shipper`.
 - `weather.ts` định nghĩa phản hồi `GET /v1/world/weather` cho HUD và cảnh 3D.
+- `index.ts` khai báo `TempleBlessingStatusSchema` (trạng thái lời chúc Đền Ngọc Sơn hôm nay) và `TempleBlessingClaimSchema` (biên nhận `POST /v1/city/temple/blessing/claim`).
 - `marriage.ts` khai báo payload cầu hôn, Rương Tân Hôn, trạng thái trang Kết Hôn và sự kiện hôn nhân ngoài phố.
 - `guild.ts` khai báo các lệnh HTX, kỳ BXH và payload cho `GuildPanel`.
 - `pets.ts` khai báo payload cho `v1/pets`. Realtime gửi `petSpecies` và `petName` trong state của chủ.
@@ -95,6 +97,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `shipper.ts` tính chiều dài tuyến đường, hạn giao, cước, hết hạn và bậc VIP. `shipper-rating.ts` phát hiện lỗi từ mẫu lái, tính sao, chọn nhận xét và tính boa theo config.
 - `weather.ts` tính mùa, khung thời tiết và dự báo từ timestamp. `farming/plot-weather.ts` áp dụng cùng phép tính tưới tay ở lần mưa đầu tiên chạm đất khô. `farming/batch.ts` dùng lại các use case trong `farming.ts`.
 - `pets.ts` chứa luật no/đói, cooldown, giới hạn vuốt ve và hiệu chỉnh xác suất sâu/cỏ.
+- `temple.ts` chọn câu `TEMPLE_BLESSINGS` cho từng người chơi theo ngày game (`templeBlessingFor`), nên không cần cột lưu câu đã nhận.
 
 ### `packages/database` — lưu trữ
 - `job-today.ts` đọc số ca, Xu và Phiếu trong ngày game từ sổ thưởng cho cả REST và realtime.
@@ -210,6 +213,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `src/modules/world/world-weather.controller.ts` trả lịch dự báo công khai. Đọc ô đất tính mưa tại thời điểm truy vấn. Khi thu hoạch, chăm sóc hoặc bón phân, transaction đối chiếu timestamp gốc của phiên cây trước khi ghi kết quả.
 - `src/modules/guild/`: quản lý thành viên, quỹ và nông trại. Dùng `packages/domain/src/guild.ts` cho mốc kỳ UTC+7 và chia Xu; khóa ô và gửi `sendMail` trong cùng transaction. `guild-benefits.ts` phục vụ thu hoạch cá nhân và phí người bán Chợ Trời. `GET /v1/guild/leaderboard` đọc BXH tuần/tháng, lệnh nhận thưởng khóa kỳ đã kết thúc.
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
+- `CityService.claimTempleBlessing` kiểm `assertNearPoi` quanh tâm Đền Ngọc Sơn rồi ghi ngày nhận bằng `updateMany` có điều kiện (`last_temple_blessing_day` là `DATE` nullable, ngày game giờ VN) và cộng Thể lực qua `changeEnergy`; `templeBlessing` trả trạng thái hôm nay để HUD ghi nút "đã nhận". Migration `20261221031000_temple_blessing_day` chỉ thêm cột nullable, không cần backfill; lùi bản thì giữ cột.
 - `src/modules/shipper/` tạo bảng đơn, bật/tắt ca và đọc buffer hành trình Redis để xác nhận dừng đúng POI. `apps/realtime/src/shipper/` phát lời mời, xử lý hết hạn và theo dõi ca theo lượt vào phố. Hai tiến trình dùng cùng khóa dòng Player cùng các helper giao dịch trong `packages/database/src/shipper.ts` để ngăn hai đơn chạy song song.
 - Migration `20261207170000_shipper_economy` thêm cột thống kê ca, điều kiện cước lúc nhận và loại giao dịch sổ cái. Áp migration trước API và realtime. Đơn đang chạy trước migration có thể giao theo điều kiện cũ. Khi cần khôi phục bản ứng dụng, giữ cột và các mục sổ cái đã ghi, rồi triển khai tiếp sau khi sửa.
 - `shipper-profile.ts` xử lý đăng ký, nhận đồ nghề, nâng hạng và tiến độ chạy thử. `shipper-practice.ts` dùng chung hàm đọc mẫu ở `shipper-shift.ts` để chấm cọc và ô đỗ. Realtime ghi mẫu gần ô đỗ theo lượt ra phố, API lưu bước hoàn tất vào `ShipperProfile.tutorialStep`.
@@ -265,6 +269,7 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 - `lib/loading-background.ts` chuẩn bị ảnh màn chờ và nhớ khu cuối. `game-client/src/scene-progress.ts` giữ tiến độ tăng dần theo từng lần chuyển cảnh, gửi qua bridge đến `PlayLoading`.
 - `lib/city-discovery.ts` chọn điểm nhận ca và vị trí NPC theo lịch, dùng chung điều kiện hiện dấu ca còn trống giữa cảnh 3D và bản đồ. `lib/city-pin.ts` giữ điểm đã ghim để bản đồ chọn địa điểm mà không bật lộ trình.
 - `components/CityPoiCard.tsx` vẽ thẻ địa điểm trên Bản đồ lớn từ `poiGuideCard`; `CityTripStrip.tsx` là dải Lộ trình. `hooks/use-city-trip.ts` giữ lộ trình nhiều chặng (tối đa 3 ghim, dẫn nối tiếp, lưu `localStorage`), luật thuần và đọc/ghi storage nằm trong `lib/city-stops.ts`.
+- `components/play/NgocSonTemple.tsx` vẽ 4 nút ở sân Đền Ngọc Sơn bên trong dải `CityPoiPrompt` (đọc bia, vái lễ, thỉnh chuông với đếm ngược `bellCooldownLeft`, xin lời chúc qua `v1/city/temple/blessing`) cùng hai bảng `Sheet` bia và lời chúc; khách không có nút xin lời chúc.
 - `hooks/use-world-weather.ts` đưa phản hồi API vào HUD `components/play/WeatherWidget.tsx` và GameCanvas. Icon WebP của hạt và nông sản theo mùa nằm tại `public/icons/crops/`.
 - Điện thoại trong `/play` nhúng nội dung `components/GuildPanel.tsx` cho danh bạ, quỹ, thành viên, nông trại và BXH HTX. Icon WebP của giống thần thoại và huy hiệu nằm trong `public/icons/guild/`.
 ```

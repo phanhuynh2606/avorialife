@@ -1,0 +1,31 @@
+/* Bia và lời chúc Đền Ngọc Sơn: tấm giấy kem trên bảng gỗ, chữ mực nâu.
+   Dùng div để không ăn màu chữ sáng của `.lg-sheet > .body p`. */
+.plaque,
+.blessing {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.tablet {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 2px solid #9a6434;
+  background: linear-gradient(#fff6e0, #f5e3bd);
+  color: #4a2e14;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+.tablet > div + div {
+  margin-top: 8px;
+}
+.heading {
+  font-weight: 900;
+  color: #2f1c08;
+}
+.quote {
+  font-size: 18px;
+  font-weight: 800;
+  font-style: italic;
+  text-align: center;
+}

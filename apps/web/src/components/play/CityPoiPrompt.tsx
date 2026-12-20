@@ -11,6 +11,7 @@ import {
   cityPoiShortcut,
   inParkArea,
   isAtExactPoi,
+  nearNgocSonTemple,
   nearestCityPoi,
   type PoiDef,
   type Point,
@@ -18,6 +19,7 @@ import {
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { jobAt } from "../JobPanel";
 import { GiCardboardBox } from "../icons";
+import { NgocSonTemple } from "./NgocSonTemple";
 
 function poiActionLabel(poi: PoiDef): string {
   const fuel = FUEL_STATIONS[poi.code];
@@ -39,6 +41,9 @@ interface CityPoiPromptProps {
   hidden?: boolean;
   shipperTarget?: string | null;
   onOpenShipper: () => void;
+  guest?: boolean;
+  onToast?: (message: string) => void;
+  onChanged?: () => Promise<void>;
 }
 
 /** Dải gợi ý [E] / chạm mở nhanh khi đứng trong vùng tương tác POI hoặc điểm Shipper ngoài phố. */
@@ -49,6 +54,9 @@ export function CityPoiPrompt({
   hidden = false,
   shipperTarget,
   onOpenShipper,
+  guest = false,
+  onToast = () => {},
+  onChanged = async () => {},
 }: CityPoiPromptProps) {
   const [pos, setPos] = useState<Point>(initialPos);
   const [mounted, setMounted] = useState(false);
@@ -84,6 +92,7 @@ export function CityPoiPrompt({
   }, [inPark]);
 
   if (!mounted || hidden) return null;
+  const nearTemple = nearNgocSonTemple(pos);
   const nearest = nearestCityPoi(pos);
   const shortcut = cityPoiShortcut(nearest, inPark);
   const shipperPoi =
@@ -91,7 +100,7 @@ export function CityPoiPrompt({
       ? (POIS.find((p) => p.code === shipperTarget) ?? null)
       : null;
 
-  if (!nearest && !shipperPoi && !inPark) return null;
+  if (!nearest && !shipperPoi && !inPark && !nearTemple) return null;
 
   return (
     <div
@@ -99,6 +108,9 @@ export function CityPoiPrompt({
       role="region"
       aria-label="Gợi ý tương tác địa điểm"
     >
+      {nearTemple && (
+        <NgocSonTemple guest={guest} onToast={onToast} onChanged={onChanged} />
+      )}
       {inPark && (
         <div className="poi-prompt-park">
           {showParkNotice && (

@@ -78,6 +78,23 @@
   font-size: 13px;
   text-align: center;
 }
+/* 4 việc ở sân Đền Ngọc Sơn: một hàng trên máy tính, lưới 2 cột trên màn hẹp */
+.poi-prompt-temple {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+/* Dải rộng thêm khi có 4 nút sân đền để không nhảy xuống dòng khi chuông đang hồi chiêu */
+.poi-prompt-wrap:has(.poi-prompt-temple) {
+  max-width: min(680px, calc(100vw - 24px));
+}
+.poi-prompt:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
 @media (max-width: 780px) {
   .poi-prompt-wrap {
     bottom: calc(var(--safe-bottom, 0px) + var(--chat-h, 78px) + 12px);
@@ -86,4 +103,14 @@
     bottom: calc(var(--safe-bottom, 0px) + var(--chat-h, 78px) + 96px);
   }
   .poi-prompt kbd { display: none; }
+  .poi-prompt-temple {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(520px, calc(100vw - 24px));
+  }
+  .poi-prompt-temple .poi-prompt {
+    justify-content: center;
+    min-height: 40px;
+    text-align: center;
+  }
 }

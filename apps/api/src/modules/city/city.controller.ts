@@ -66,6 +66,16 @@ export class CityController {
     return this.city.claimRainbow(user.playerId, requireIdempotencyKey(key));
   }
 
+  @Get(ApiRoutes.CITY.TEMPLE_BLESSING)
+  templeBlessing(@CurrentUser() user: JwtPayload) {
+    return this.city.templeBlessing(user.playerId);
+  }
+
+  @Post(ApiRoutes.CITY.TEMPLE_BLESSING_CLAIM)
+  claimTempleBlessing(@CurrentUser() user: JwtPayload, @Headers("idempotency-key") key?: string) {
+    return this.city.claimTempleBlessing(user.playerId, requireIdempotencyKey(key));
+  }
+
   @Post(ApiRoutes.CITY.SALON_WASH)
   public async salonWash(
     @CurrentUser() user: JwtPayload,

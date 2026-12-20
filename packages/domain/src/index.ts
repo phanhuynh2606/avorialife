@@ -3,6 +3,7 @@ export * from "./farming";
 export * from "./farming/batch";
 export { resolveStoredPlotWeather } from "./farming/plot-weather";
 export * from "./weather";
+export * from "./temple";
 export * from "./marriage";
 export * from "./chat";
 export * from "./pets";
