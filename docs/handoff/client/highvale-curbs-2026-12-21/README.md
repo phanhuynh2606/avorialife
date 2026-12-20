@@ -1,17 +1,34 @@
 # Bó vỉa Hà Nội và sân sát hạch B
 
-So sánh với main e5547be3 trên Chrome WebGPU, máy chủ dev, khung 1440 × 900, đồng hồ 12 giờ Việt Nam. Chọn Thấp trong /lab/city, DPR 0,735. Ảnh sân B dùng góc nhìn thẳng đứng của lab sát hạch.
+## Đo lại sau rà soát d9e0e74c
 
-| Vị trí | Trước | Sau | Lượt vẽ toàn cảnh | FPS trên HUD | P95 (ms) |
+Chrome WebGPU, máy chủ dev, 1440 × 900, 12 giờ Việt Nam. Trong /lab/city chọn Thấp, DPR 0,735. Hai ảnh mỗi điểm dùng cùng camera, xe và người đi đường. Cột trước dùng MeshStandardMaterial xám ban đầu, cột sau dùng sọc TSL mới.
+
+| Vị trí | Trước | Sau | Trung vị ms/khung xám → sọc | FPS quy đổi | Trung vị chênh lệch từng cặp |
 | --- | --- | --- | --- | --- | --- |
-| Đường gần lối ra cầu Thê Húc · /lab/city?at=255,-299 | [Ảnh](bridge-before.jpg) | [Ảnh](bridge-after.jpg) | 190 → 190 | 52 → 45 | 32 → 39 |
-| Nút giao · /lab/city?at=16.97,48 | [Ảnh](junction-before.jpg) | [Ảnh](junction-after.jpg) | 256 → 258 | 55 → 43 | 32 → 44 |
-| Phố cổ · /lab/city?at=-31,-450 | [Ảnh](old-before.jpg) | [Ảnh](old-after.jpg) | 105 → 106 | 61 → 59 | 19 → 26 |
-| Sân B · /lab/driving-ground?license=B&view=course | [Ảnh](yard-before.jpg) | [Ảnh](yard-after.jpg) | — | — | — |
+| [Lối ra cầu Thê Húc](bridge.json) · ?at=255,-299 | [Ảnh](bridge-before.jpg) | [Ảnh](bridge-after.jpg) | 22,075 → 22,550 | 45,3 → 44,3 | +2,15% |
+| [Nút giao](junction.json) · ?at=16.97,48 | [Ảnh](junction-before.jpg) | [Ảnh](junction-after.jpg) | 20,450 → 20,725 | 48,9 → 48,3 | +0,56% |
+| [Phố cổ](old.json) · ?at=-31,-450 | [Ảnh](old-before.jpg) | [Ảnh](old-after.jpg) | 15,875 → 16,275 | 63,0 → 61,4 | +0,76% |
 
-## Kiểm tra lô vẽ và vị trí
+Tạm dừng cập nhật R3F trong bản đo, giữ nguyên cảnh và chỉ hoán đổi vật liệu trên 111 mesh bó vỉa. Chạy 15 khung làm nóng mỗi vật liệu rồi đo 16 cặp tại mỗi điểm, đảo thứ tự sau mỗi cặp. Mỗi lượt bỏ 4 khung đầu và đợi hàng đợi WebGPU hoàn thành. Dùng performance.now đo 20 lần render liên tục đến khi GPUQueue.onSubmittedWorkDone hoàn tất. Mỗi dòng JSON lưu mã cặp, trạng thái sọc, tổng ms và [DPR, số mesh bật hiển thị].
 
-- So sánh riêng lớp curbs bằng Vitest tạm trên mạng đường thật, bỏ nhà và cây. Chạy buildHanoiMeshes và splitByCell khi bỏ qua curbUV rồi khi dùng UV mới. Cả hai có 111 ô, 12.580 tam giác, trùng tọa độ ô và số đỉnh từng ô. Vẫn một vật liệu cho mỗi lô. TSL tô sọc đỏ trắng dài 0,5 m dọc mép thay vì tạo texture hay chia nhỏ hình học.
-- Dùng 13 nút giao đã qua bộ lọc vạch qua đường có đường rộng từ 10 m hoặc đường phân cách hai chiều. Đầu cầu Thê Húc nằm trong quảng trường đi bộ. Đỉnh bó vỉa gần nhất cách đầu cầu khoảng 49 m, tại (254,98, −302,80). Lấy đỉnh đó làm tâm vùng sơn phía cầu. Mỗi đoạn dùng tâm gần trung điểm nhất và bán kính 25 m. Đoạn dài qua nhiều vùng chỉ nhận một tâm. Phố cổ ngoài vùng vẫn giữ màu cũ.
-- Sân B QCVN dùng 652 khối trong lô props hiện có, thay ba dải viền ngắn cũ. Dùng chung màu và kích thước với đảo cỏ. Viền theo độ dốc của cầu và chừa lối nhận xe, trả xe cùng ngã tư. Khi thay tuyến QCVN cần cập nhật các điểm viền cùng vạch sơn trong driving-course-lines.ts.
-- HUD toàn cảnh gồm xe và người di chuyển. Các lượt sau ghi nhận 0 khung giật nhưng FPS thấp hơn ở cả ba điểm. Đây là số liệu tại thời điểm chụp, chưa cô lập được chi phí GPU của shader. Chưa đo trên thiết bị di động, WebGL2 hoặc chạy trọn bài thi. Chờ PO duyệt ảnh trước khi gộp.
+FPS quy đổi bằng 1.000 chia trung vị ms/khung. Chênh lệch là trung vị của 100 × (ms sọc / ms xám − 1) theo cặp. Đây là tốc độ dựng cùng một cảnh, không bao gồm cập nhật gameplay hay giới hạn tần số màn hình. Lượt cũ đo HUD ở các thời điểm giao thông khác nhau nên không dùng để quy chi phí cho sọc.
+
+## Đối chứng tại đầu cầu
+
+Lượt 16 cặp vượt 2% ở đầu cầu nên đo thêm 36 bộ ba cho từng phiên. Trong mỗi bộ, đổi giữa MeshStandardMaterial xám (0), MeshStandardNodeMaterial xám (2) và TSL sọc (1). Chạy đủ 6 hoán vị, mỗi hoán vị 6 lần. Các cột chênh lệch dùng trung vị của tỷ lệ trong từng bộ, không lấy tỷ lệ của hai trung vị độc lập.
+
+| Phiên | Khung mỗi lượt | Xám / Node xám / sọc (ms mỗi khung) | Node xám so với xám | Sọc so với Node xám | Sọc so với xám |
+| --- | --- | --- | --- | --- | --- |
+| [Tự chọn](bridge-control.json) | 20 | 5,075 / 5,125 / 5,300 | −0,54% | +4,49% | +1,08% |
+| [NVIDIA Turing](bridge-long.json) | 60 | 3,908 / 4,267 / 4,025 | +1,85% | −2,51% | −0,82% |
+| [Intel Gen 9](bridge-intel.json) | 40 | 18,663 / 18,200 / 18,375 | −0,50% | +0,14% | −0,60% |
+
+Chrome có thể chọn GPU khác nhau. Ba điểm ban đầu và phiên tự chọn chưa ghi mã GPU. Hai phiên dài kiểm tra navigator.gpu.requestAdapter() trong trang, riêng phiên Intel dùng cờ ép GPU tiết kiệm điện. Không so thời gian tuyệt đối giữa các phiên. Mức tăng trên 2% so với xám gốc không lặp lại ở ba phiên đối chứng. Mức chênh giữa hai vật liệu Node cũng đổi dấu. Chưa có bằng chứng về chi phí tăng ổn định do chuyển vật liệu hay tính sọc. Không suy ra FPS khi chơi tăng từ các giá trị âm.
+
+## Vị trí và cách tô
+
+- Dùng 13 nút giao lớn và đỉnh bó vỉa gần đầu cầu Thê Húc nhất, cách đầu cầu khoảng 49 m qua quảng trường đi bộ. Mỗi đỉnh được sơn khi cách ít nhất một tâm dưới 25 m. Shader lấy ngưỡng 0,5 sau nội suy mặt nạ, nên ranh giới trên cạnh dài là xấp xỉ.
+- Độ dài tích lũy theo thứ tự đỉnh quyết định sọc 0,5 m, kể cả khi rẽ vuông góc. Các bản sao cùng vị trí trên vòng dùng chung UV. Bù pha khi nội suy qua mặt trên rộng 18 cm và cạnh khép vòng. Giữ nguyên lô vẽ.
+- Sân B tại /lab/driving-ground?license=B&view=course giữ nguyên 652 khối viền của d9e0e74c. Xem [trước](yard-before.jpg) và [sau](yard-after.jpg).
+- Chưa đo WebGL2 hoặc thiết bị di động. Chờ PO duyệt ảnh trước khi gộp.

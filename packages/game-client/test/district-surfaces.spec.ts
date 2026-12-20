@@ -1,4 +1,10 @@
-import { BufferGeometry, Float32BufferAttribute } from "three/webgpu";
+import {
+  BufferGeometry,
+  ExtrudeGeometry,
+  Float32BufferAttribute,
+  Shape,
+  Vector2,
+} from "three/webgpu";
 import {
   HANOI_MAP,
   hanoiSurfaceAt,
@@ -107,14 +113,87 @@ it("measures half-metre stripes along a diagonal curb at the bridge approach", (
   const b = { x: 258, y: -299 };
   const centers = curbCenters([[a, b]], [{ x: 0, y: 0 }]);
   expect(centers.at(-1)).toEqual(a);
+  const uv = sampleCurb([a, { x: 255.3, y: -302.6 }, b], centers);
+  expect(uv.getX(2) - uv.getX(0)).toBeCloseTo(CURB_PAINT.stripe);
+  expect(uv.getY(2)).toBe(1);
+});
+
+function sampleCurb(ring: HanoiPoint[], centers: HanoiPoint[]) {
   const mesh = new BufferGeometry();
   mesh.setAttribute(
     "position",
-    new Float32BufferAttribute([255, 0, -303, 255.3, 0.1, -302.6], 3),
+    new Float32BufferAttribute(
+      ring.flatMap(({ x, y }) => [x, 0, y, x, 0.15, y]),
+      3,
+    ),
   );
-  mesh.setAttribute("uv", new Float32BufferAttribute([0, 0, 0, 0], 2));
-  const uv = curbUV(mesh, [a, b], centers).getAttribute("uv");
-  expect(uv.getX(1) - uv.getX(0)).toBeCloseTo(CURB_PAINT.stripe);
-  expect(uv.getY(1)).toBeCloseTo(0);
+  mesh.setAttribute(
+    "uv",
+    new Float32BufferAttribute(new Float32Array(4 * ring.length), 2),
+  );
+  const uv = curbUV(mesh, ring, centers).getAttribute("uv");
+  mesh.dispose();
+  return uv;
+}
+
+it("continues alternating stripes around an L bend at both heights", () => {
+  const ring = [
+    [0, 0],
+    [0.5, 0],
+    [1, 0],
+    [1, 0.5],
+    [1, 1],
+    [0.8, 1],
+    [0.8, 0.2],
+    [0, 0.2],
+  ].map(([x, y]) => ({ x: x!, y: y! }));
+  const uv = sampleCurb(ring, [ring[0]!]);
+  for (let i = 0; i < 5; i++) {
+    for (const index of [2 * i, 2 * i + 1]) {
+      expect(uv.getX(index)).toBe(i * CURB_PAINT.stripe);
+      expect(uv.getY(index)).toBe(1);
+    }
+  }
+});
+
+it("paints both ends near separate junctions but keeps the middle grey", () => {
+  const ring = [0, 24, 25, 40, 56, 80].map((x) => ({ x, y: 0 }));
+  const uv = sampleCurb(ring, [ring[0]!, ring.at(-1)!]);
+  expect(ring.map((_, i) => uv.getY(i * 2))).toEqual([1, 1, 0, 0, 1, 1]);
+});
+
+it("unwraps the closing wall without squeezing stripes across the curb cap", () => {
+  const ring = [
+    { x: 0, y: 0 },
+    { x: 0, y: 0.18 },
+    { x: 8, y: 0.18 },
+    { x: 8, y: 0 },
+  ];
+  const outline = new Shape(ring.map((p) => new Vector2(p.x, -p.y)));
+  const mesh = new ExtrudeGeometry(outline, {
+    depth: 0.15,
+    bevelEnabled: false,
+  }).rotateX(-Math.PI / 2);
+  curbUV(mesh, ring, [ring[0]!]);
+  const position = mesh.getAttribute("position");
+  const uv = mesh.getAttribute("uv");
+  const offset = mesh.getAttribute("curbOffset");
+  const normal = mesh.getAttribute("normal");
+  const phase = (i: number) => uv.getX(i) + offset.getX(i);
+  for (let i = 0; i < position.count; i += 3) {
+    const points = [i, i + 1, i + 2];
+    for (const j of points) {
+      const x = position.getX(j);
+      const z = position.getZ(j);
+      const expected = x === 0 ? z : z > 0.1 ? 8.18 : 8.36;
+      expect(uv.getX(j)).toBeCloseTo(expected);
+      if (Math.abs(normal.getY(j)) > 0.5) expect(phase(j)).toBeCloseTo(x + z);
+    }
+    if (Math.abs(normal.getY(i)) < 0.5) {
+      const span =
+        Math.max(...points.map(phase)) - Math.min(...points.map(phase));
+      expect(span).toBeCloseTo(Math.abs(normal.getZ(i)) > 0.5 ? 8 : 0.18);
+    }
+  }
   mesh.dispose();
 });

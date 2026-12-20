@@ -60,28 +60,44 @@ export function curbCenters(curbs: HanoiPoint[][], junctions: HanoiPoint[]) {
   return landing ? [...junctions, landing] : junctions;
 }
 
-// Rotate the UV plane along the longest edge. Distance to the origin stays in metres.
+// Extrusion reorders and duplicates vertices. Recover their distance along the original ring in XZ.
 export function curbUV(mesh: THREE.BufferGeometry, ring: HanoiPoint[], centers: HanoiPoint[]) {
   const uv = mesh.getAttribute("uv");
   const position = mesh.getAttribute("position");
-  let length = 0, dx = 0, dy = 0;
-  let mid = ring[0]!;
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length]!;
-    const d = Math.hypot(b.x - a.x, b.y - a.y);
-    if (d <= length) return;
-    length = d;
-    dx = (b.x - a.x) / d;
-    dy = (b.y - a.y) / d;
-    mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  });
-  const distance = (p: HanoiPoint) => Math.hypot(p.x - mid.x, p.y - mid.y);
-  const origin = centers.reduce((a, b) => distance(a) < distance(b) ? a : b);
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i) - origin.x;
-    const y = position.getZ(i) - origin.y;
-    uv.setXY(i, x * dx + y * dy, y * dx - x * dy);
+  const arc = [0];
+  for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1]!, b = ring[i]!;
+    arc.push(arc[i - 1]! + Math.hypot(b.x - a.x, b.y - a.y));
   }
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getZ(i);
+    let along = 0, nearest = Infinity;
+    ring.forEach((p, j) => {
+      const squared = (x - p.x) ** 2 + (y - p.y) ** 2;
+      if (squared >= nearest) return;
+      nearest = squared;
+      along = arc[j]!;
+    });
+    const painted = centers.some((p) => (x - p.x) ** 2 + (y - p.y) ** 2 < CURB_PAINT.radius ** 2);
+    uv.setXY(i, along, painted ? 1 : 0);
+  }
+
+  // Across the cap the two sides run in opposite directions. Fold the arc at the ends
+  // before interpolation so the full perimeter isn't squeezed into the 18 cm width.
+  const first = ring[0]!, last = ring.at(-1)!;
+  const perimeter = arc.at(-1)! + Math.hypot(last.x - first.x, last.y - first.y);
+  const offset = new Float32Array(position.count);
+  const normal = mesh.getAttribute("normal");
+  for (let i = 0; normal && i < position.count; i += 3) {
+    const cap = Math.abs(normal.getY(i)) > 0.5;
+    const end = Math.max(uv.getX(i), uv.getX(i + 1), uv.getX(i + 2));
+    for (let j = i; j < i + 3; j++) {
+      const u = uv.getX(j);
+      if (cap) offset[j] = Math.min(0, perimeter - 2 * u);
+      else if (end - u > perimeter / 2) offset[j] = perimeter;
+    }
+  }
+  mesh.setAttribute("curbOffset", new THREE.BufferAttribute(offset, 1));
   return mesh;
 }
 

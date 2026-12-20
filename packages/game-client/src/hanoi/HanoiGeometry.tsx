@@ -19,9 +19,10 @@ export { buildHanoiMeshes, cityStreets } from "./build-hanoi-meshes";
 
 function curbMaterial() {
   const material = new THREE.MeshStandardNodeMaterial({ name: CURB_PAINT.finish, roughness: 0.95 });
-  const phase = fract(uv().x.div(2 * CURB_PAINT.stripe));
+  const along = uv().x.add(attribute<"float">("curbOffset", "float"));
+  const phase = fract(along.div(2 * CURB_PAINT.stripe));
   const paint = mix(color("#b42e29"), color("#eee9da"), step(0.5, phase));
-  material.colorNode = mix(paint, color("#a7a69b"), step(CURB_PAINT.radius, uv().length()));
+  material.colorNode = mix(color("#a7a69b"), paint, step(0.5, uv().y));
   return material;
 }
 
