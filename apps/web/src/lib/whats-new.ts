@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "20/12/2026",
     items: [
       "Hộp thoại chuyện riêng của NPC tự đóng khi bạn mở Điện thoại hoặc bảng khác; trên màn hình cảm ứng, giữ đủ lực rồi thả vẫn quăng câu, không còn bị mất lượt.",
+      "Lái xe quanh Hồ Gươm không còn mảng nhà xám chắn sát đường ven hồ, và góc nhìn buồng lái không còn bị nhà xa vẽ đè lên phố.",
       "Bạn có thể bán cả cá thường và cá hiếm cho Anh Tín hoặc Ông Năm để lấy Xu.",
       "Câu cá ổn định hơn khi mạng chậm, nhận thao tác giữ lại ngay lúc giật cần và báo túi đầy trước khi tốn mồi hay Thể lực.",
       "Chị Ngân nhận việc ở tiệm gội đầu, Ông Năm ở khu câu cá đến nửa đêm. Dấu nhiệm vụ theo ca trực và chỉ báo trả việc khi đủ đồ trong túi.",

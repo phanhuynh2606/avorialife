@@ -23,7 +23,8 @@ unit = 2 * math.pi * 6378137 * math.cos(lat) / (n * extent)
 ox = ((105.8524 + 180) / 360 * n - 13009) * extent
 oy = ((1 - math.asinh(math.tan(lat)) / math.pi) / 2 * n - 7212) * extent
 matrix = [unit, 0, 0, unit, 145.47 - unit * ox, -55.66 - unit * oy]
-playable = box(-228, -540, 518, 438)
+# perimeterWalls (game-config/hanoi-perimeter.ts) + 1 m so no distant block pokes inside the wall.
+playable = box(-229.5, -550.5, 520.5, 439)
 outer = box(-570, -760, 805, 700)
 towers = []
 low = []
@@ -45,7 +46,7 @@ for feature in layer["features"]:
         a, b, c = list(rect.exterior.coords)[:3]
         f = math.sqrt(p.area / rect.area)
         w, d = math.dist(a, b) * f, math.dist(b, c) * f
-        if min(w, d) < 4:
+        if min(w, d) < 4 or rect.intersects(playable):
             continue
         yaw = -math.atan2(b[1] - a[1], b[0] - a[0])
         towers.append([round(p.centroid.x), round(p.centroid.y), round(w), round(d), h, round(yaw, 3)])
