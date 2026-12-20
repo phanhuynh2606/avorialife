@@ -585,13 +585,13 @@ describe("UPG-09 · Xin lời chúc ở sân Đền Ngọc Sơn", () => {
     await expect(service.claimTempleBlessing("p_1", "k1", lateNight)).rejects.toMatchObject({ status: 409 });
   });
 
-  it("đứng ngoài bán kính 12 m hoặc đang trong nhà thì bị chặn, không ghi gì", async () => {
-    const far = setup({}, 12.5);
+  it("đứng ngoài bán kính 18 m hoặc đang trong nhà thì bị chặn, không ghi gì", async () => {
+    const far = setup({}, 18.5);
     await expect(far.service.claimTempleBlessing("p_1", "k1", lateNight)).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
     expect(far.tx.player.updateMany).not.toHaveBeenCalled();
     await expect(setup({}, 0, true).service.claimTempleBlessing("p_1", "k2", lateNight)).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
-    await expect(setup({}, 12).service.claimTempleBlessing("p_1", "k3", lateNight)).resolves.toMatchObject({ energy: 60 });
-    expect(NGOC_SON_TEMPLE.radius).toBe(12);
+    await expect(setup({}, 18).service.claimTempleBlessing("p_1", "k3", lateNight)).resolves.toMatchObject({ energy: 60 });
+    expect(NGOC_SON_TEMPLE.radius).toBe(18);
   });
 
   it("Thể lực cộng thêm 10 nhưng không vượt trần; không đụng ví hay Phiếu", async () => {

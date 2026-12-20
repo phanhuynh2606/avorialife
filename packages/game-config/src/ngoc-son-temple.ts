@@ -42,7 +42,7 @@ export const NGOC_SON_TEMPLE = z
     bellCooldownSeconds: z.number().int().positive(),
     blessingEnergy: z.number().int().positive(),
   })
-  .parse({ radius: 12, bellCooldownSeconds: 15, blessingEnergy: 10 });
+  .parse({ radius: 18, bellCooldownSeconds: 15, blessingEnergy: 10 });
 
 /** Tâm đền theo tọa độ thế giới của người chơi (NGOC_SON nằm trong hệ bản đồ Hà Nội). */
 export const NGOC_SON_TEMPLE_AT = toHanoiWorld(NGOC_SON);

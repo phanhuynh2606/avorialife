@@ -43,24 +43,24 @@ describe("UPG-09 · Đền Ngọc Sơn", () => {
       expect(sentence).toMatch(/^\p{Lu}.+\.$/u);
     expect(TEMPLE_BLESSINGS).toContain("Có công mài sắt, có ngày nên kim.");
     expect(NGOC_SON_TEMPLE).toMatchObject({
-      radius: 12,
+      radius: 18,
       bellCooldownSeconds: 15,
       blessingEnergy: 10,
     });
   });
 
-  it("vùng tương tác tính bằng tọa độ thế giới, bán kính 12 m quanh tâm đền", () => {
+  it("vùng tương tác tính bằng tọa độ thế giới, bán kính 18 m quanh tâm đền", () => {
     expect(NGOC_SON_TEMPLE_AT).toEqual(toHanoiWorld(NGOC_SON));
     expect(nearNgocSonTemple(NGOC_SON_TEMPLE_AT)).toBe(true);
     expect(
       nearNgocSonTemple({
-        x: NGOC_SON_TEMPLE_AT.x + 12,
+        x: NGOC_SON_TEMPLE_AT.x + 18,
         y: NGOC_SON_TEMPLE_AT.y,
       }),
     ).toBe(true);
     expect(
       nearNgocSonTemple({
-        x: NGOC_SON_TEMPLE_AT.x + 12.5,
+        x: NGOC_SON_TEMPLE_AT.x + 18.5,
         y: NGOC_SON_TEMPLE_AT.y,
       }),
     ).toBe(false);

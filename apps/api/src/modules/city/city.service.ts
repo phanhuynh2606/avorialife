@@ -7,7 +7,6 @@ import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import type { TempleBlessingClaim, TempleBlessingStatus } from "@avoria/contracts";
 import {
   RAINBOW, RAINBOW_CARD, RAINBOW_TITLE, LAKE_RAINBOW_SPOT,
-  RAINBOW, RAINBOW_CARD, RAINBOW_TITLE, LAKE_BOARDWALK_APPROACH,
   NGOC_SON_TEMPLE, NGOC_SON_TEMPLE_AT,
   NPCS,
   npcShiftAt,
