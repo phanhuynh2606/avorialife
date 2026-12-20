@@ -200,7 +200,7 @@ export default function PlayPage() {
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
     setPhoneScreen(null); setMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
-    setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
+    setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null); setSideOpen(null);
   }, []);
   const closePhone = () => { setPhoneScreen(null); setInitialSale(undefined); };
   const openPhone = (app?: PhoneApp) => {
