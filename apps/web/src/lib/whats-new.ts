@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.20",
     date: "20/12/2026",
     items: [
+      "Rời Chợ Trời và các cửa hàng không còn tự quay vào khi đồng bộ vị trí. Tên địa điểm trong nhà cũng hiển thị đúng.",
       "Đang làm ca Phát báo, GPS tự dẫn tới điểm giao kế tiếp và chuyển sang điểm sau sau mỗi lần giao.",
       "Ca Phát báo có dẫn đường: bản đồ và thanh ca ghi điểm giao kế tiếp, cột sáng vàng nhìn xuyên được nhà cao.",
       "Cung Giải Trí mở ở mọi cấp. Đuổi Chuột Đồng vẫn mở từ Cấp 10 và cho chơi lại khi bỏ lượt. Bàn chơi đổi chủ khi chủ rời, cập nhật Xu và Phiếu sau ván.",

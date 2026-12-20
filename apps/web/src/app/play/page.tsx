@@ -930,7 +930,7 @@ export default function PlayPage() {
           notificationBadge={hudAppBadges[PHONE_APP.NOTIFICATIONS]}
           newsReady={dialogSceneReady && !guidancePaused && !tutorialOpen && !unlock && !(storyOpen && story)}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
-          locationName={inDrivingGround && interior ? INTERIORS[interior]?.name : interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
+          locationName={interior ? INTERIORS[interior]?.name : undefined}
           outdoorPosition={place === "city" && !interior ? citySpawn : undefined}
           visiting={visiting?.owner ?? null}
           onGoHome={goHome}

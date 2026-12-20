@@ -354,6 +354,7 @@ export function PlayerController({
   useLayoutEffect(() => {
     // Cổng đọc vị trí trước frame đầu, tránh tự mở lại cửa khi vừa quay về phố.
     playerPos.copy(pos);
+    playerPos.moved = false;
   }, [playerPos, pos]);
   const target = useRef<THREE.Vector3 | null>(null);
   const walkRoute = useRef<THREE.Vector3[]>([]); // các điểm rẽ còn lại khi bấm đất ngoài phố
@@ -516,6 +517,7 @@ export function PlayerController({
       walkPad.current = null;
       foot.requested.current = false;
     }
+    playerPos.moved = false;
     playerVehicle.code = null;
     scene.userData.streetCanopyTarget = undefined;
     if (fishingView && !npcRideRef.current) {
@@ -908,6 +910,7 @@ export function PlayerController({
     shadowGround.current = body.current?.position.y ?? surfaceHeight;
     if (body.current) body.current.position.y += vaultLift;
     playerPos.copy(pos);
+    playerPos.moved = go && (pos.x !== px || pos.z !== pz);
     playerVehicle.code = mountedCode.current;
     playerVehicle.yaw = yaw.current;
     playerVehicle.speed = contactSpeed ?? rideV.current;
