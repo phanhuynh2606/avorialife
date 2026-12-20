@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CITY_MAP_POIS, CITY_NAVIGATION_POIS, NPCS, SPAWN_POINT, WORLD_CONFIG, ZONES,
-  distance, formatDistance, hasReachedCityNavigationTarget, zoneAt,
+  distance, findCityNavigationRoute, formatDistance, hasReachedCityNavigationTarget, poiGuideCard, zoneAt,
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import { playSfx } from "@avoria/game-client/audio";
@@ -14,14 +14,17 @@ import { useSetting } from "../lib/settings";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, matchesMapFilter, matchesMapSearch, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
+import { CityPoiCard } from "./CityPoiCard";
+import { CityTripStrip } from "./CityTripStrip";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 import { CityMinimap } from "./CityMinimap";
 import { CityMapControls } from "./CityMapControls";
 import { showCityPinOnce, useCityDiscovery, useCityPin } from "../lib/city-pin";
 import { SHIPPER_PARCEL_STOP_NAMES } from "@avoria/contracts";
-import { jobPinStatus } from "../lib/city-discovery";
+import { cityHour, jobPinStatus } from "../lib/city-discovery";
 import { closestRouteSegment, remainingRouteMeters, useCityRoute } from "../hooks/use-city-route";
 import { useJobPins } from "../hooks/use-job-pins";
+import { useCityTrip } from "../hooks/use-city-trip";
 
 export { CityMap2D } from "./CityMap2D";
 export { fitWidthZoom, mapIcon, poiCategory, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
@@ -33,6 +36,7 @@ const LEGEND = [
   ["#a882eb", "Dịch vụ"],
   ["#58c44a", "Cổng về vườn"],
 ] as const;
+const NO_LEGS: readonly (readonly Point[])[] = [];
 
 const SCALE_BAR_MAX_PX = 90;
 
@@ -224,9 +228,11 @@ export function CityPoiNav({
     ? routedPoi
     : (CITY_NAVIGATION_POIS.find((p) => p.code === targetCode) ?? null);
   const selected = selectedPoi ?? target ?? CITY_MAP_POIS[0]!;
-  const selectedNpc = selected.npc ? npcByCode.get(selected.npc) : undefined;
   const selectedIsTarget = target?.code === selected.code &&
     target.at.x === selected.at.x && target.at.y === selected.at.y;
+
+  // Lộ trình nhiều chặng: chặng đầu đi cùng `targetCode`, đến nơi thì chuyển sang chặng kế.
+  const trip = useCityTrip({ inCity, target, targetCode, setTargetCode, setRoutedPoi, onNotice });
 
   useEffect(() => {
     if (routedPoi && routedPoi.code !== targetCode) setRoutedPoi(null);
@@ -245,17 +251,23 @@ export function CityPoiNav({
   const routeTarget = npcRideRoute ? null : parking && target ? { ...target, at: parking } : target;
   const previewTarget = mapOpen && !selectedIsTarget && !pinnedSelection ? selected : null;
   const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
+  // Các chặng sau vẽ nét đứt trên bản đồ; tính sau khi dựng vì tuyến đi bộ tốn khoảng 70 ms mỗi chặng.
+  const riding = pos.riding;
+  const [nextLegs, setNextLegs] = useState<readonly (readonly Point[])[]>(NO_LEGS);
+  useEffect(() => {
+    setNextLegs(trip.stops.slice(1).map((stop, index) => findCityNavigationRoute(trip.stops[index]!.at, stop.at, riding, stop.code)));
+  }, [trip.stops, riding]);
 
   useEffect(() => {
     if (!inCity || !target || parking || npcRideRoute || target === parcelPoi) return;
     if (hasReachedCityNavigationTarget(pos, target, pos.riding, activeRoute)) {
-      setTargetCode(null);
+      const next = trip.arrive();
       const cue = `delivery:${target.code}`;
       if (gpsSound && (target.code !== shipperTarget || lastGuidanceCue.current !== cue)) playSfx("bell");
       if (target.code === shipperTarget) lastGuidanceCue.current = cue;
-      onNotice?.(`Đã tới ${target.name}`);
+      onNotice?.(next ? `Đã tới ${target.name} · Chặng tiếp: ${next.name}` : `Đã tới ${target.name}`);
     }
-  }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, setTargetCode, parking, parcelPoi, npcRideRoute]);
+  }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, trip.arrive, parking, parcelPoi, npcRideRoute]);
 
   const nextSegment = closestRouteSegment(pos, activeRoute).next;
   const direction = routeTarget && upcomingTurn(pos, activeRoute, nextSegment);
@@ -360,8 +372,7 @@ export function CityPoiNav({
       onNotice?.("Bước qua cổng sắt ngoài ngõ để ra Phố và bật dẫn đường");
       return;
     }
-    setRoutedPoi(poi);
-    setTargetCode(poi.code);
+    trip.routeTo(poi);
     onMapOpenChange(false);
   };
 
@@ -401,6 +412,8 @@ export function CityPoiNav({
             routeDist={routeDist}
             level={level}
             marks={marks}
+            stops={trip.stops}
+            nextLegs={nextLegs}
             onOpenMap={() => onMapOpenChange(true)}
             onPickPoi={(poi) => {
               focusPoi(poi);
@@ -435,6 +448,9 @@ export function CityPoiNav({
                 style={{ transform: direction ? undefined : `rotate(${arrowDeg}deg)` }}
               />
               <div className="cm-route-txt">
+                {trip.stops.length > 1 && (
+                  <small className="cm-route-trip">Lộ trình {trip.stops.length} chặng</small>
+                )}
                 <b>{routeTarget.name}</b>
                 <small className="num">
                   Còn {formatDistance(routeDist)} · {formatWalkBikeEta(routeDist, level)}
@@ -443,7 +459,7 @@ export function CityPoiNav({
               <button
                 type="button"
                 className="cm-route-x"
-                onClick={() => setTargetCode(null)}
+                onClick={() => trip.cancel()}
                 aria-label="Hủy chỉ đường"
               >
                 ✕
@@ -635,6 +651,8 @@ export function CityPoiNav({
                       setPan(at);
                     }}
                     onPickPoi={pickPoi}
+                    stops={trip.stops}
+                    nextLegs={nextLegs}
                   />
                 </div>
                 <ul id="city-map-legend" className="cm-legend" aria-label="Chú thích màu địa điểm">
@@ -677,6 +695,7 @@ export function CityPoiNav({
                           const active = selected.code === p.code;
                           const locked = p.minLevel > level;
                           const routingHere = target?.code === p.code;
+                          const stopAt = trip.stops.findIndex((stop) => stop.code === p.code);
                           const img = POI_IMAGES[p.code];
                           return (
                             <button
@@ -706,6 +725,7 @@ export function CityPoiNav({
                                     ? ` · ${npcByCode.get(p.npc) ?? ""}`
                                     : ""}
                                   {locked ? ` · Mở Lv ${p.minLevel}` : ""}
+                                  {stopAt >= 0 ? ` · Chặng ${stopAt + 1} của lộ trình` : ""}
                                 </small>
                                 {jobs.filter((job) => job.poi.code === p.code).map((job) => (
                                   <small key={job.job}>{job.name} · {jobPinStatus(job)}</small>
@@ -726,49 +746,30 @@ export function CityPoiNav({
                 )}
 
                 {/* Thẻ công trình đang chọn: nổi giữa phía trên, chỉ khi đã bấm chọn địa điểm */}
-                {cardOpen && <div className="cm-poi-card">
-                  {POI_IMAGES[selected.code] && (
-                    <img
-                      src={POI_IMAGES[selected.code]}
-                      alt={selected.name}
-                      className="cm-poi-thumb"
-                      draggable={false}
-                    />
-                  )}
-                  <div className="cm-poi-meta">
-                    <div className="cm-poi-plaque">
-                      <strong>{selected.name}</strong>
-                      <span className="cm-zone-tag">
-                        {ZONES[selected.zoneId].name}
-                      </span>
-                    </div>
-                    <small className="cm-poi-route num">
-                      <span title="Khoảng cách theo đường phố">{formatDistance(selectedDist)}</span>
-                      {" · "}{formatWalkBikeEta(selectedDist, level)}
-                    </small>
-                    {selectedNpc && <small className="cm-poi-npc">{selectedNpc}</small>}
-                  </div>
-                  <div className="cm-poi-act">
-                    {selectedIsTarget ? (
-                      <button
-                        type="button"
-                        className="gpn-btn sm danger"
-                        onClick={() => setTargetCode(null)}
-                      >
-                        Hủy chỉ đường
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="gpn-btn sm"
-                        onClick={() => startRoute(selected)}
-                      >
-                        Chỉ đường
-                      </button>
-                    )}
-                    <button type="button" className="gpn-x sm" aria-label="Đóng thẻ" onClick={() => setCardOpen(false)}>✕</button>
-                  </div>
-                </div>}
+                {cardOpen && (
+                  <CityPoiCard
+                    poi={selected}
+                    zone={ZONES[selected.zoneId].name}
+                    distance={formatDistance(selectedDist)}
+                    eta={formatWalkBikeEta(selectedDist, level)}
+                    guide={poiGuideCard(selected, discovery?.hour ?? cityHour())}
+                    stopIndex={trip.stops.findIndex((stop) => stop.code === selected.code)}
+                    isTarget={selectedIsTarget}
+                    tripFull={trip.full}
+                    onRoute={() => startRoute(selected)}
+                    onAddStop={() => trip.addStop(selected)}
+                    onRemoveStop={() => trip.removeStop(selected.code)}
+                    onCancel={() => setTargetCode(null)}
+                    onClose={() => setCardOpen(false)}
+                  />
+                )}
+
+                <CityTripStrip
+                  stops={trip.stops}
+                  leadCode={routeTarget?.code ?? null}
+                  onRemove={trip.removeStop}
+                  onCancel={trip.cancel}
+                />
 
                 <CityMapControls
                   fullMode={fullMode}

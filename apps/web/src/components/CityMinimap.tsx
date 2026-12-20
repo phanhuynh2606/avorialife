@@ -24,6 +24,9 @@ interface CityMinimapProps {
   routeDist: number;
   level: number;
   marks: Record<string, string>;
+  /** Lộ trình nhiều chặng: vẽ số ghim và nét đứt các chặng sau. */
+  stops?: readonly PoiDef[];
+  nextLegs?: readonly (readonly Point[])[];
   onOpenMap: () => void;
   onPickPoi: (poi: PoiDef) => void;
 }
@@ -37,6 +40,8 @@ export function CityMinimap({
   routeDist,
   level,
   marks,
+  stops,
+  nextLegs,
   onOpenMap,
   onPickPoi,
 }: CityMinimapProps) {
@@ -127,6 +132,8 @@ export function CityMinimap({
               pos={pos}
               target={target}
               route={route}
+              stops={stops}
+              nextLegs={nextLegs}
               level={level}
               showLabels={false}
               pinScale={MINI_PIN_SCALE}

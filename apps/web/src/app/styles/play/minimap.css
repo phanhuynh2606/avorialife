@@ -186,6 +186,10 @@
   font-size: 11px;
   color: #7bf088;
 }
+.cm-route-txt .cm-route-trip {
+  color: #ffd45a;
+  font-size: 10.5px;
+}
 .cm-route-x {
   width: 22px;
   height: 22px;

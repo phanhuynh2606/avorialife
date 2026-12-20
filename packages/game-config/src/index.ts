@@ -793,6 +793,8 @@ export {
   hanoiWorldHeight,
 } from "./hanoi-world";
 
+export * from "./city-guide";
+
 export { POIS as LEGACY_CITY_POIS } from "./world";
 export { POI_SERVICE, WARD_CONTACT_NPC, npcShiftAt, type PoiService } from "./world";
 

@@ -158,6 +158,8 @@ const LANDMARK_LABELS: Record<string, string> = {
   mua_roi: "Nhà Hát Múa Rối",
   buu_dien: "Bưu Điện Hà Nội",
 };
+const NO_STOPS: readonly PoiDef[] = [];
+const NO_LEGS: readonly (readonly Point[])[] = [];
 
 // Mũi tên trong ảnh nghiêng 45° sang phải so với hướng lên của bản đồ.
 const PLAYER_ICON_ANGLE_OFFSET = 45;
@@ -208,6 +210,8 @@ export function CityMap2D({
   onZoomTo,
   rotation,
   edgeDistance,
+  stops = NO_STOPS,
+  nextLegs = NO_LEGS,
 }: {
   center: { x: number; y: number };
   zoom: number;
@@ -236,10 +240,15 @@ export function CityMap2D({
   /** Góc xoay liên tục của minimap, tính bằng độ. */
   rotation?: number;
   edgeDistance?: string;
+  /** Lộ trình nhiều chặng theo thứ tự; chặng đầu là `target`, vẽ số thứ tự trên từng ghim. */
+  stops?: readonly PoiDef[];
+  /** Tuyến nét đứt của các chặng sau chặng đầu. */
+  nextLegs?: readonly (readonly Point[])[];
 }) {
   const discovery = useCityDiscovery();
   const marks = suppliedMarks ?? discovery?.marks ?? {};
   const jobs = useJobPins(level, discovery?.daily);
+  const stopIndex = new Map(stops.map((stop, index) => [stop.code, index]));
   const session = useJobState()?.session;
   const cleanupHints = useMemo(() => {
     if (session?.job !== "cleanup" || !session.cleanupMapHints) return [];
@@ -329,9 +338,11 @@ export function CityMap2D({
     const mark = marks[poi.code];
     const sideStatus = mark === "!" ? " · NPC có việc nhờ" : mark === "?" ? " · Việc xong, báo NPC" : "";
     const jobStatus = job ? ` · ${job.name} · ${jobPinStatus(job)}` : "";
+    const inTrip = stopIndex.get(poi.code);
+    const tripStatus = inTrip === undefined ? "" : ` · Chặng ${inTrip + 1} của lộ trình`;
     return {
       role: "button",
-      "aria-label": `${poi.name}${jobStatus}${sideStatus}`,
+      "aria-label": `${poi.name}${jobStatus}${sideStatus}${tripStatus}`,
       tabIndex: interactive ? 0 : undefined,
       style: { cursor: "pointer" },
       onPointerDown: interactive ? undefined : (event) => {
@@ -466,6 +477,22 @@ export function CityMap2D({
             pointerEvents="none"
           />
         )}
+
+      {/* Các chặng sau của lộ trình nhiều chặng: nét đứt, mảnh hơn tuyến đang dẫn */}
+      {nextLegs.map((leg, index) => leg.length >= 2 && (
+        <polyline
+          key={index}
+          points={polyPoints(leg)}
+          fill="none"
+          stroke="#2f9a4a"
+          strokeWidth={2.8 * s}
+          strokeDasharray={`${4.5 * s} ${3 * s}`}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity={0.8}
+          pointerEvents="none"
+        />
+      ))}
 
       {/* Lộ trình dẫn đường chính thức bám đường phố */}
       {route.length >= 2 && (
@@ -615,6 +642,21 @@ export function CityMap2D({
           pointerEvents="none"
         />
       )}
+
+      {/* Số thứ tự ghim của lộ trình nhiều chặng; chặng đầu lệch góc để không che cờ đích */}
+      {stops.map((stop, index) => {
+        const at = index === 0
+          ? { x: stop.at.x + 7.5 * s, y: stop.at.y - 7.5 * s }
+          : { x: stop.at.x, y: stop.at.y };
+        return (
+          <g key={stop.code} pointerEvents="none">
+            <circle cx={at.x} cy={at.y} r={5.6 * s} fill="#2456c4" stroke="#fff7cc" strokeWidth={1.2 * s} />
+            <text x={at.x} y={at.y + 2.6 * s} textAnchor="middle" fontSize={7.2 * s} fontWeight="900" fill="#fff">
+              {index + 1}
+            </text>
+          </g>
+        );
+      })}
 
       {/* Vị trí & hướng nhìn người chơi */}
       {cleanupHints.map((point) => (
