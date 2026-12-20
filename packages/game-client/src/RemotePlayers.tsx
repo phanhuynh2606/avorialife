@@ -6,7 +6,7 @@ import { useDispose } from "./hooks/use-dispose";
 import { useContactShadow } from "./ContactShadows";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PresetAvatar } from "./avatar/PresetAvatar";
-import { BENCH_CLIP, BICYCLE_CLIP, CAR_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
+import { BENCH_CLIP, BICYCLE_CLIP, MOTORBIKE_CLIP, CAR_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
 import { benchFront, nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
 import { stepRemoteBench, type BenchSpot, type RemoteBench } from "./bench-transition";
 import { useFrame } from "@react-three/fiber";
@@ -18,7 +18,7 @@ const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset
 import type { GameBridge, RemotePlayerView } from "./bridge";
 import { namePlate } from "./npcs";
 import { usePlayerPos } from "./hooks/use-player-pos";
-import { CAR_CLIP_STAND, driverDoorAngle, driverSeatBlend, VehicleMesh, vehicleDriverDoor, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
+import { CAR_CLIP_DURATION, CAR_CLIP_STAND, driverDoorAngle, driverSeatBlend, VehicleMesh, vehicleDriverDoor, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
 import { bicycleClipShift } from "./hooks/use-bicycle-transition";
 import { RiderRig } from "./rider-rig";
 import { ShipperCargoBox } from "./ShipperGear";
@@ -36,7 +36,7 @@ import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
 const NEAR_R = 90;
 // xa quá ngần này (dịch chuyển, đổi zone, mất gói lâu) thì đặt thẳng tới chỗ mới thay vì trượt dài
 const TELEPORT = 6;
-const VEHICLE_TRANSITION_TIMEOUT_MS = 2_500;
+const VEHICLE_TRANSITION_TIMEOUT_MS = CAR_CLIP_DURATION * 1000 + 700;
 const CAR_CLIP_Y = 0.03;
 
 // xa hơn quãng này tính từ ghế là người đó chẳng còn ý định ngồi
@@ -258,9 +258,10 @@ const RemoteAvatar = memo(function RemoteAvatar({
   });
   const wetBike = rain && riding && vehicleKind !== "car";
   const coat = transition ? undefined : wetBike ? vehicleKind : rain && !riding && !seated ? "walk" : undefined;
+  const bikeClip = vehicleKind === "motorbike" ? MOTORBIKE_CLIP : BICYCLE_CLIP;
   const transitionClip = transition && (!transition.mount || vehicleReady) && (carDoor
     ? transition.mount ? CAR_CLIP.ENTER : CAR_CLIP.EXIT
-    : transition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT);
+    : transition.mount ? bikeClip.MOUNT : bikeClip.DISMOUNT);
   return (
     <>
       {pet.species && <PetCompanion owner={group} ownerRunning={running || riding || npcPassenger} species={pet.species} name={pet.name} scale={pet.scale} bestie={pet.bestie} ownerName={r.username} accessory={pet.accessory}

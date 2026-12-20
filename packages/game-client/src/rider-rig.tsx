@@ -26,6 +26,10 @@ const clampAcos = (x: number) => Math.acos(Math.min(1, Math.max(-1, x)));
 const ANKLE_PEDAL_OFFSET = 0.1;
 const ARM_REACH = 0.96;
 
+export function supportFootWeight(speed: number) {
+  return 1 - THREE.MathUtils.smoothstep(Math.abs(speed), 0.05, 1.2);
+}
+
 /** Move the wrist onto the cabin side while it passes the open door panel. */
 export function doorWristClearance(angle: number, x: number, y: number, z: number) {
   const { smoothstep } = THREE.MathUtils;
@@ -248,9 +252,11 @@ export function RiderRig({
         if (pedal) frame.worldToLocal(pedal.getWorldPosition(_grip));
         else if (rest) _grip.set(side * rest[0], rest[1], rest[2]);
         _grip.z -= 0.055;
-        frame.localToWorld(_grip);
+        const support = side === 1 && !isCar ? supportFootWeight(speed.current) : 0;
         // Node bàn đạp nằm giữa bản dày 2 cm, gác chân đã đo ở mặt trên.
         _grip.y += ANKLE_PEDAL_OFFSET + (pedal ? 0.01 : 0);
+        if (support) _grip.lerp(_t.set(0.29, ANKLE_PEDAL_OFFSET, -0.09), support);
+        frame.localToWorld(_grip);
         ft.getWorldQuaternion(_shoe);
         solveTwoBone(ul, lg, ft, _grip, 0.995);
         ft.quaternion.copy(lg.getWorldQuaternion(_qp).invert().multiply(_shoe));

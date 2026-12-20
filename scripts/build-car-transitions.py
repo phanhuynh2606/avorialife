@@ -5,6 +5,7 @@ import math
 import runpy
 from pathlib import Path
 import struct
+import sys
 import tempfile
 
 import bpy
@@ -19,7 +20,7 @@ REVIEW = ROOT / 'docs/handoff/vehicles/car-transitions-review'
 HATCHBACK = MODELS / 'vehicles/car_hatchback.glb'
 PRESETS = ('female_01', 'female_02', 'male_01', 'male_02')
 FPS = 30
-LAST_FRAME = 54
+LAST_FRAME = 72
 SCALE = 1.6 / 1.7
 SEAT_Y = 0.03
 SEATED_HIPS = Vector((0.33, 0.67, -0.31))
@@ -37,17 +38,35 @@ ROOF_LINER = 0.025  # Reserve for headliner below the exterior mesh.
 BODY = (
     (0, STAND_X, 0.882, STAND_Z, 0, 0),
     (8, 1.34, 0.856, -0.72, -9, 0),
-    (13, 1.36, 0.853, -0.85, 5, 0),
+    (13, 1.39, 0.842, -0.88, 5, -12),
     (17, 1.31, 0.852, -0.68, 25, 4),
-    (22, 1.20, 0.804, -0.23, 67, 12),
+    (22, 1.20, 0.787, -0.23, 67, 18),
     (27, 0.94, 0.674, -0.08, 86, 28),
-    (31, 0.72, 0.622, -0.06, 86, 28),
+    (31, 0.72, 0.603, -0.06, 86, 28),
+    (33, 0.68, 0.618, -0.065, 81, 19),
     (37, 0.63, 0.615, -0.07, 65, 22),
     (44, 0.48, 0.650, -0.16, 27, 13),
     (50, 0.34, 0.669, -0.31, 3, 2),
     (54, *SEATED_HIPS, 0, 0),
 )
-DOOR = ((0, 0), (7, 0), (17, -57), (41, -57), (46, -30), (51, 0), (54, 0))
+# Keep the contact phase in the original 0..54 coordinate system.
+ENTER_PHASE = ((0, 0), (10, 7), (24, 17), (39, 31), (44, 33), (54, 41), (66, 51), (72, 54))
+EXIT_PHASE = ((0, 54), (7, 51), (21, 41), (29, 37), (36, 31), (45, 22),
+              (53, 17), (65, 7), (72, 0))
+EXIT_BODY = (
+    (0, *SEATED_HIPS, 0, 0),
+    (7, .34, .66, -.30, 6, 5),
+    (17, .44, .65, -.20, 30, 13),
+    (26, .61, .62, -.08, 63, 20),
+    (32, .73, .60, -.06, 79, 29),
+    (36, .81, .60, -.06, 85, 34),
+    (41, 1.06, .73, -.13, 81, 24),
+    (47, 1.23, .85, -.32, 54, 9),
+    (53, 1.33, .87, -.69, 13, 2),
+    (59, 1.35, .85, -.84, -8, 5),
+    (65, 1.33, .87, -.72, -14, 2),
+    (72, STAND_X, .882, STAND_Z, 0, 0),
+)
 
 # Frame, planted and swing ankle targets in car XYZ, then shoe yaw and seated sole blend.
 FOOTWORK = (
@@ -113,8 +132,11 @@ def curve(frame, keys):
     return tuple(keys[-1][1:])
 
 
-def door_rotation(frame):
-    return Quaternion(UP, math.radians(curve(frame, DOOR)[0]))
+def door_angle(tick, exiting):
+    a, b, c, d = (7, 21, 53, 65) if exiting else (10, 24, 54, 66)
+    opened, = curve(tick, ((0, 0), (a, 0), (b, 1)))
+    closed, = curve(tick, ((0, 0), (c, 0), (d, 1)))
+    return -57 * opened ** 1.4 * (1 - closed ** 2)
 
 
 def authored_point(point):
@@ -173,7 +195,7 @@ class Skeleton:
             rotations[end] = before[end].slerp(parent.inverted() @ foot_rotation, weight)
 
 
-def build_tracks(template, library, original, hinge, seat=(0,) * 6):
+def build_tracks(template, library, original, hinge, seat=(0,) * 6, exiting=False, moto=False):
     drop, _, footwell, steering, advance, pitch = seat
     idle = first_pose(library, original, 'idle')
     driving = first_pose(library, original, 'driving')
@@ -219,51 +241,90 @@ def build_tracks(template, library, original, hinge, seat=(0,) * 6):
             (f, *(authored_point(point) if point is not None else seated_foot if weight else start_foot), yaw, weight)
             for f, point, yaw, weight in steps
         ])
-    for frame in range(LAST_FRAME + 1):
-        seat_blend = curve(frame, ((0, 0), (15, 0), (31, 0.58), (46, 0.93), (54, 1)))[0]
-        x, y, z, yaw, bow = curve(frame, BODY)
-        y -= drop * curve(frame, ((0, 0), (21, 0), (32, .70), (39, 1), (54, 1)))[0]
-        if drop > .3:
-            x -= curve(frame, ((0, 0), (33, 0), (44, .13), (49, .05), (54, 0)))[0]
-            z += curve(frame, ((0, 0), (40, 0), (51, forward), (54, forward)))[0]
-        hips = authored_point((x, y, z))
-        rotations = {name: start[name].slerp(finish[name], seat_blend) for name in names}
-        turn = Quaternion(UP, math.radians(yaw))
-        rotations['Hips'] = turn @ rotations['Hips']
-        bow_spine(skeleton, rotations, hips, bow, turn @ Vector((1, 0, 0)))
-        clear_pillar = curve(frame, ((0, 0), (30, 0), (34, -20), (38, -20), (43, 0), (54, 0)))[0]
-        if clear_pillar:
-            bow_spine(skeleton, rotations, hips, clear_pillar)
-        if drop > .3:
-            tuck = curve(frame, ((0, 0), (28, 0), (37, 23), (42, 32), (48, 15), (54, 0)))[0]
-            bow_spine(skeleton, rotations, hips, tuck, turn @ Vector((1, 0, 0)))
+    phases = EXIT_PHASE if exiting else ENTER_PHASE
+    for tick in range(LAST_FRAME + 1):
+        frame = np.interp(tick, *zip(*phases))
+        if moto:
+            # Cub Classic, in vehicle metres. Keep the support foot down through the swing.
+            u = (LAST_FRAME - tick if exiting else tick) / LAST_FRAME
+            if exiting:
+                u, = curve(u, ((0, 0), (.23, .27), (.56, .51), (.82, .74), (1, 1)))
+            x, y, z, lean, twist = curve(u, (
+                (0, .908, .882, 0, 0, 0), (.22, .51, .85, -.08, 12, -22),
+                (.38, .365, .89, -.12, 22, -16), (.55, .24, .95, -.14, 30, -9),
+                (.72, .11, .92, -.13, 19, 0), (1, 0, .84, -.09, 7, 0)))
+            hips = Vector((x, y, z)) / SCALE
+            reach, = curve(u, ((0, 0), (.28, 1), (1, 1)))
+            rotations = {n: start[n].slerp(finish[n], reach) for n in names}
+            rotations['Hips'] = Quaternion(UP, math.radians(twist)) @ rotations['Hips']
+            bow_spine(skeleton, rotations, hips, lean)
+            for i, side in enumerate(('Left', 'Right')):
+                sign = 1 if not i else -1
+                skeleton.plant((side+'Arm', side+'ForeArm', side+'Hand'),
+                               Vector((sign*.344, .956, .17))/SCALE, Vector((sign, -1, -.3)),
+                               reach, rotations, hips)
+                foot = curve(u, (
+                    (0, 1, .16, 0), (.12, .72, .23, -.08), (.26, .36, .16, -.12),
+                    (.82, .36, .16, -.12), (1, .29, .16, -.09)) if not i else (
+                    (0, .81, .16, 0), (.22, .46, .16, -.24), (.36, .44, .55, -.62),
+                    (.51, .16, 1.03, -.72), (.61, -.21, 1.01, -.65),
+                    (.78, -.33, .48, -.26), (1, -.23, .34, -.04)))
+                weight, = curve(u, ((0, 0), (.12, 1), (1, 1)))
+                skeleton.plant(leg_chains[i], Vector(foot)/SCALE, Vector((sign, .3, 1)),
+                               weight, rotations, hips, idle_feet[i][1])
+            if u == 0:
+                hips = hips_idle + Vector((.908, 0, 0))/SCALE
+        else:
+            door = Quaternion(UP, math.radians(door_angle(tick, exiting)))
+            seat_blend = curve(frame, ((0, 0), (15, 0), (31, 0.58), (46, 0.93), (54, 1)))[0]
+            x, y, z, yaw, bow = curve(tick, EXIT_BODY) if exiting else curve(frame, BODY)
+            y -= drop * curve(frame, ((0, 0), (21, 0), (32, .70), (39, 1), (54, 1)))[0]
+            if drop > .3:
+                x -= curve(frame, ((0, 0), (33, 0), (44, .13), (49, .05), (54, 0)))[0]
+                z += curve(frame, ((0, 0), (40, 0), (51, forward), (54, forward)))[0]
+            hips = authored_point((x, y, z))
+            rotations = {name: start[name].slerp(finish[name], seat_blend) for name in names}
+            turn = Quaternion(UP, math.radians(yaw))
+            rotations['Hips'] = turn @ rotations['Hips']
+            bow_spine(skeleton, rotations, hips, bow, turn @ Vector((1, 0, 0)))
+            glance, = curve(frame, ((0, 0), (8, -24), (18, 18), (32, 7), (45, 14), (54, 0)))
+            rotations['Head'] = Quaternion(UP, math.radians(glance)) @ rotations['Head']
+            if not exiting:
+                nod, = curve(tick, ((0, 0), (24, 0), (31, 19), (39, 15), (45, 0)))
+                rotations['Head'] = Quaternion((1, 0, 0), math.radians(nod)) @ rotations['Head']
+            clear_pillar = curve(frame, ((0, 0), (30, 0), (34, -20), (38, -20), (43, 0), (54, 0)))[0]
+            if clear_pillar:
+                bow_spine(skeleton, rotations, hips, clear_pillar)
+            if drop > .3:
+                tuck = curve(frame, ((0, 0), (28, 0), (37, 23), (42, 32), (48, 15), (54, 0)))[0]
+                bow_spine(skeleton, rotations, hips, tuck, turn @ Vector((1, 0, 0)))
 
-        for index, chain in enumerate(leg_chains):
-            _, flat = idle_feet[index]
-            _, seated_rotation = seated_feet[index]
-            fx, fy, fz, shoe_yaw, blend_sole = curve(frame, foot_keys[index])
-            weight = curve(frame, ((0, 0), (5, 1), (50, 1), (54, 0)))[0]
-            foot_rot = Quaternion(UP, math.radians(shoe_yaw)) @ flat.slerp(seated_rotation, blend_sole)
-            knee = Vector((-0.14 if index == 0 else -0.15, 0.55, 1))
-            skeleton.plant(chain, Vector((fx, fy, fz)), turn @ knee,
-                           weight, rotations, hips, foot_rot)
+            for index, chain in enumerate(leg_chains):
+                _, flat = idle_feet[index]
+                _, seated_rotation = seated_feet[index]
+                fx, fy, fz, shoe_yaw, blend_sole = curve(frame, foot_keys[index])
+                weight = curve(frame, ((0, 0), (5, 1), (50, 1), (54, 0)))[0]
+                foot_rot = Quaternion(UP, math.radians(shoe_yaw)) @ flat.slerp(seated_rotation, blend_sole)
+                knee = Vector((-0.14 if index == 0 else -0.15, 0.55, 1))
+                skeleton.plant(chain, Vector((fx, fy, fz)), turn @ knee,
+                               weight, rotations, hips, foot_rot)
 
-        grip = curve(frame, ((0, 0), (7, 1), (10, 1), (15, 0), (54, 0)))[0]
-        if grip:
-            handle = hinge + door_rotation(frame) @ (HANDLE + Vector((0.068, -0.014, 0)))
-            skeleton.plant(('RightArm', 'RightForeArm', 'RightHand'), authored_point(handle),
-                           Vector((0.05, -0.6, -1)), grip, rotations, hips)
-        brace = curve(frame, ((0, 0), (20, 0), (26, 0.62), (31, 0.62), (36, 0), (54, 0)))[0]
-        if brace:
-            skeleton.plant(('LeftArm', 'LeftForeArm', 'LeftHand'), authored_point((1.025, 0.84, -0.17)),
-                           Vector((0.2, -0.9, -0.5)), brace, rotations, hips)
-        pull = curve(frame, ((0, 0), (41, 0), (46, 1), (48, 1), (51, 0), (54, 0)))[0]
-        if pull:
-            handle = hinge + door_rotation(frame) @ (PULL + Vector((-0.070, 0, 0)))
-            skeleton.plant(('LeftArm', 'LeftForeArm', 'LeftHand'), authored_point(handle),
-                           Vector((0.55, -1, 0.20)), pull, rotations, hips)
+            grip = curve(frame, ((0, 0), (7, 1), (10, 1), (15, 0), (54, 0)))[0]
+            if grip:
+                handle = hinge + door @ (HANDLE + Vector((0.068, -0.014, 0)))
+                skeleton.plant(('RightArm', 'RightForeArm', 'RightHand'), authored_point(handle),
+                               Vector((0.05, -0.6, -1)), grip, rotations, hips)
+            brace = curve(frame, ((0, 0), (20, 0), (26, 0.62), (31, 0.62), (36, 0), (54, 0)))[0]
+            if brace:
+                skeleton.plant(('LeftArm', 'LeftForeArm', 'LeftHand'), authored_point((1.025, 0.84, -0.17)),
+                               Vector((0.2, -0.9, -0.5)), brace, rotations, hips)
+            pull = curve(frame, ((0, 0), (41, 0), (46, 1), (48, 1), (51, 0), (54, 0)))[0]
+            if pull:
+                handle = hinge + door @ (PULL + Vector((-0.070, 0, 0)))
+                skeleton.plant(('LeftArm', 'LeftForeArm', 'LeftHand'), authored_point(handle),
+                               Vector((0.55, -1, 0.20)), pull, rotations, hips)
 
-        hips_track.append(tuple(start_hips if frame == 0 else hips))
+        hips_track.append(tuple(start_hips if not moto and frame == 0 else hips))
         for name, rotation in rotations.items():
             rotation.normalize()
             value = (rotation.x, rotation.y, rotation.z, rotation.w)
@@ -284,12 +345,12 @@ def build_tracks(template, library, original, hinge, seat=(0,) * 6):
                 averaged = keys[i].slerp(keys[i-1].slerp(keys[i+1], 0.5), 0.5)
                 samples[i] = (averaged.x, averaged.y, averaged.z, averaged.w)
 
-    assert len(tracks) == 21 and (Vector(hips_track[-1]) - finish_hips).length < 1e-6
+    assert len(tracks) == 21 and (moto or (Vector(hips_track[0 if exiting else -1]) - finish_hips).length < 1e-6)
     assert all(math.isfinite(v) for track in [hips_track, *tracks.values()] for sample in track for v in sample)
     return [channel('Hips', 'translation', hips_track)] + [channel(n, 'rotation', v) for n, v in tracks.items()]
 
 
-def add_clips(gltf, binary, tracks, suffix=''):
+def add_clips(gltf, binary, tracks, suffix='', moto=False):
     nodes = {node['name']: i for i, node in enumerate(gltf['nodes'])}
     payload = bytearray(binary)
     payload.extend(b'\0' * (-len(payload) % 4))
@@ -303,13 +364,14 @@ def add_clips(gltf, binary, tracks, suffix=''):
         accessors.append({'bufferView': len(views) - 1, 'componentType': 5126, 'count': len(values), 'type': kind, **bounds})
         return len(accessors) - 1
 
-    times = [(frame / FPS,) for frame in range(LAST_FRAME + 1)]
-    timeline = add_accessor(times, 'SCALAR', 1, min=[0], max=[LAST_FRAME / FPS])
+    fps = 48 if moto else FPS
+    times = [(frame / fps,) for frame in range(LAST_FRAME + 1)]
+    timeline = add_accessor(times, 'SCALAR', 1, min=[0], max=[LAST_FRAME / fps])
     gltf.setdefault('animations', [])
-    for clip in ('car_enter', 'car_exit'):
+    clips = ('motorbike_mount', 'motorbike_dismount') if moto else ('car_enter', 'car_exit')
+    for clip, take in zip(clips, tracks):
         samplers, channels = [], []
-        for bone, path, samples in tracks:
-            values = samples if clip == 'car_enter' else samples[::-1]
+        for bone, path, values in take:
             size = len(values[0])
             target = {'node': nodes[bone], 'path': path}
             channels.append({'sampler': len(samplers), 'target': target})
@@ -390,7 +452,7 @@ def measure_fit(scene, directory, tracks, body):
             bpy.data.objects.remove(obj, do_unlink=True)
 
 
-def contact_sheets(scene, directory, first, door, panels):
+def contact_sheet(scene, directory, first, door, panels, name):
     width, height = 500, 320
     scene.render.resolution_x, scene.render.resolution_y = width, height
     frames = [round(i * LAST_FRAME / 7) for i in range(8)]
@@ -400,7 +462,7 @@ def contact_sheets(scene, directory, first, door, panels):
             panel.data.materials[i] = material
     for frame in frames:
         scene.frame_set(first + frame)
-        door.rotation_euler.z = math.radians(curve(frame, DOOR)[0])
+        door.rotation_euler.z = math.radians(door_angle(frame, name == 'car_exit'))
         path = directory / f'contact-{frame}.png'
         scene.render.filepath = str(path)
         assert bpy.ops.render.render(write_still=True) == {'FINISHED'}
@@ -409,23 +471,22 @@ def contact_sheets(scene, directory, first, door, panels):
         tile.pixels.foreach_get(pixels)
         tiles.append(pixels.reshape(height, width, 4))
         bpy.data.images.remove(tile)
-    for name, tiles_by_time in (('car_enter', tiles), ('car_exit', tiles[::-1])):
-        # Blender pixel buffers start on the bottom row. Read each sheet left to right, top to bottom.
-        margin = 8
-        grid = np.zeros((height * 2 + margin * 3, width * 4 + margin * 5, 4), dtype=np.float32)
-        grid[:, :, :3] = 0.10
-        grid[:, :, 3] = 1
-        for index, tile in enumerate(tiles_by_time):
-            row, column = divmod(index, 4)
-            y = (1 - row) * (height + margin) + margin
-            x = column * (width + margin) + margin
-            grid[y:y+height, x:x+width] = tile
-        image = bpy.data.images.new(name, width=grid.shape[1], height=grid.shape[0])
-        image.pixels.foreach_set(grid.ravel())
-        image.file_format = 'PNG'
-        image.filepath_raw = str(REVIEW / f'{name}-contact-sheet.png')
-        image.save()
-        bpy.data.images.remove(image)
+    # Blender pixel buffers start on the bottom row. Read each sheet left to right, top to bottom.
+    margin = 8
+    grid = np.zeros((height * 2 + margin * 3, width * 4 + margin * 5, 4), dtype=np.float32)
+    grid[:, :, :3] = 0.10
+    grid[:, :, 3] = 1
+    for index, tile in enumerate(tiles):
+        row, column = divmod(index, 4)
+        y = (1 - row) * (height + margin) + margin
+        x = column * (width + margin) + margin
+        grid[y:y+height, x:x+width] = tile
+    image = bpy.data.images.new(name, width=grid.shape[1], height=grid.shape[0])
+    image.pixels.foreach_set(grid.ravel())
+    image.file_format = 'PNG'
+    image.filepath_raw = str(REVIEW / f'{name}-contact-sheet.png')
+    image.save()
+    bpy.data.images.remove(image)
     scene.render.resolution_x, scene.render.resolution_y = 900, 580
 
 
@@ -474,7 +535,7 @@ def render_review(directory, tracks):
             for label, offset in (('start', 0), ('middle', LAST_FRAME // 2), ('end', LAST_FRAME)):
                 scene.frame_set(first + offset)
                 motion_frame = offset if name == 'car_enter' else LAST_FRAME - offset
-                door.rotation_euler.z = math.radians(curve(motion_frame, DOOR)[0])
+                door.rotation_euler.z = math.radians(door_angle(offset, name == 'car_exit'))
                 bpy.context.view_layer.update()
                 assert math.isclose(door.matrix_local.to_euler().z, door.rotation_euler.z, abs_tol=1e-6)
                 for panel, materials in panels:
@@ -482,8 +543,7 @@ def render_review(directory, tracks):
                         panel.data.materials[i] = ghost if motion_frame == LAST_FRAME else material
                 scene.render.filepath = str(REVIEW / f'{name}-{label}.png')
                 assert bpy.ops.render.render(write_still=True) == {'FINISHED'}
-            if name == 'car_enter':
-                contact_sheets(scene, directory, first, door, panels)
+            contact_sheet(scene, directory, first, door, panels, name)
             if name == 'car_exit':
                 scene.frame_set(first)
                 door.rotation_euler.z = math.radians(-57)
@@ -509,16 +569,20 @@ def main():
     library, original = load_glb(CHARACTERS / 'anims.glb')
     car, _ = load_glb(HATCHBACK)
     hinge = Vector(next(node['translation'] for node in car['nodes'] if node['name'] == 'door_driver'))
-    tracks = build_tracks(template, library, original, hinge)
+    def takes(**kwargs):
+        return [build_tracks(template, library, original, hinge, exiting=e, **kwargs) for e in (False, True)]
+    tracks = takes()
     output = {key: template[key] for key in ('asset', 'scenes', 'scene', 'nodes')}
     binary = add_clips(output, b'', tracks)
+    binary = add_clips(output, binary, takes(moto=True), moto=True)
     seats = runpy.run_path(str(Path(__file__).with_name("split-car-driver-doors.py")))["SEATS"]
     for model, seat in seats.items():
-        fitted = build_tracks(template, library, original, hinge, seat)
+        fitted = takes(seat=seat)
         binary = add_clips(output, binary, fitted, '_' + model)
     assert all(len(clip['channels']) == 22 for clip in output['animations']) and 'meshes' not in output
-    with tempfile.TemporaryDirectory(prefix='avoria-car-transitions-') as directory:
-        render_review(Path(directory), tracks)
+    if '--export-only' not in sys.argv:
+        with tempfile.TemporaryDirectory(prefix='avoria-car-transitions-') as directory:
+            render_review(Path(directory), tracks)
     write_glb(CHARACTERS / 'vehicle-transitions.glb', output, binary)
 
 

@@ -1,4 +1,10 @@
 // Tên clip trong anims.glb (scripts/build-anim-library.py); player chọn clip theo trạng thái di chuyển/làm việc.
+export const VEHICLE_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb?v=door-72";
+export const MOTORBIKE_CLIP = {
+  MOUNT: "motorbike_mount",
+  DISMOUNT: "motorbike_dismount",
+} as const;
+
 export const BICYCLE_CLIP = {
   MOUNT: "bicycle_mount",
   DISMOUNT: "bicycle_dismount",
@@ -29,12 +35,13 @@ export const FOOT_CLIP = {
   SLOW: "run_to_walk",
 } as const;
 
-export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe", "driving", SIT_CLIP, ...Object.values(BENCH_CLIP), ...Object.values(FOOT_CLIP), ...Object.values(BICYCLE_CLIP), ...Object.values(CAR_CLIP)] as const;
+export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe", "driving", SIT_CLIP, ...Object.values(BENCH_CLIP), ...Object.values(FOOT_CLIP), ...Object.values(MOTORBIKE_CLIP), ...Object.values(BICYCLE_CLIP), ...Object.values(CAR_CLIP)] as const;
 export type AvatarClip = (typeof AVATAR_CLIPS)[number];
 
 /** Clip lên/xuống xe: gốc nhân vật đổi ở ranh giới clip, bước chân theo chiều cao lúc dựng. */
 export function isMountClip(clip: string) {
-  return clip === BICYCLE_CLIP.MOUNT || clip === BICYCLE_CLIP.DISMOUNT ||
+  return clip === MOTORBIKE_CLIP.MOUNT || clip === MOTORBIKE_CLIP.DISMOUNT ||
+    clip === BICYCLE_CLIP.MOUNT || clip === BICYCLE_CLIP.DISMOUNT ||
     clip === CAR_CLIP.ENTER || clip === CAR_CLIP.EXIT ||
     clip.startsWith(CAR_CLIP.ENTER + "_") || clip.startsWith(CAR_CLIP.EXIT + "_");
 }

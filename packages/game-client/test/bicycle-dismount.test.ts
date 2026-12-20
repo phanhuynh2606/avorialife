@@ -122,10 +122,12 @@ describe("vehicle dismount", () => {
         expect(bodyHitsParkedVehicle(spot!.x, spot!.z, parked)).toBe(false);
       }
       if (!car) {
-        expect(0.36 + bicycleClipShift(code, false, 22 / 24)).toBeCloseTo(
+        const moto = VEHICLES[code]?.kind === "motorbike";
+        const duration = moto ? 1.5 : 22 / 24;
+        expect((moto ? 0.908 : 0.36) + bicycleClipShift(code, false, duration)).toBeCloseTo(
           offset[0],
         );
-        expect(bicycleClipShift(code, true, 22 / 24)).toBe(0);
+        expect(bicycleClipShift(code, true, duration)).toBe(0);
       }
     },
   );

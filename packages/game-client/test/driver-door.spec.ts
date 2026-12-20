@@ -2,25 +2,30 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
 import { CAR_CLIP_DURATION, driverDoorAngle, driverDoorSounds, driverSeatBlend, vehicleDriverDoor, vehicleDriverWheel, vehicleWindshield, vehicleModelUrl } from "../src/vehicles";
-import { doorWristClearance } from "../src/rider-rig";
-import { CAR_CLIP, isMountClip } from "../src/avatar/constants";
+import { supportFootWeight, doorWristClearance } from "../src/rider-rig";
+import { CAR_CLIP, MOTORBIKE_CLIP, isMountClip } from "../src/avatar/constants";
 
 it("keeps both low-seat clips continuous with the standing and driving poses", () => {
   const glb = readFileSync(new URL("../../../apps/web/public/models/characters/vehicle-transitions.glb", import.meta.url));
   const length = glb.readUInt32LE(12);
   const data = JSON.parse(glb.toString("utf8", 20, 20 + length)) as {
-    animations: { name: string; samplers: { output: number }[] }[];
-    accessors: { bufferView: number; count: number; type: string }[];
+    animations: { name: string; samplers: { input: number; output: number }[] }[];
+    accessors: { bufferView: number; count: number; type: string; max?: number[] }[];
     bufferViews: { byteOffset: number }[];
   };
   function hips(name: string) {
     expect(isMountClip(name)).toBe(true);
     const clip = data.animations.find(a => a.name === name)!;
-    const positions = data.accessors[clip.samplers[0]!.output]!;
+    const sampler = clip.samplers[0]!;
+    const duration = name === MOTORBIKE_CLIP.MOUNT || name === MOTORBIKE_CLIP.DISMOUNT ? 1.5 : CAR_CLIP_DURATION;
+    expect(data.accessors[sampler.input]!.max?.[0]).toBeCloseTo(duration);
+    const positions = data.accessors[sampler.output]!;
     expect(positions.type).toBe("VEC3");
     return new Float32Array(glb.buffer, glb.byteOffset + 28 + length + data.bufferViews[positions.bufferView]!.byteOffset, positions.count * 3);
   }
   const base = hips(CAR_CLIP.ENTER);
+  expect(hips(CAR_CLIP.EXIT)[36 * 3]).not.toEqual(base[36 * 3]);
+  expect(hips(MOTORBIKE_CLIP.MOUNT).slice(-3)).toEqual(hips(MOTORBIKE_CLIP.DISMOUNT).slice(0, 3));
   for (const code of ["sport", "supercar", "supercar_ev", "coupe", "muscle", "sedan_ev"]) {
     const enter = hips(`${CAR_CLIP.ENTER}_${code}`);
     const exit = hips(`${CAR_CLIP.EXIT}_${code}`);
@@ -31,13 +36,19 @@ it("keeps both low-seat clips continuous with the standing and driving poses", (
   }
 });
 
+it("plants at rest and lifts smoothly in either direction", () => {
+  expect(supportFootWeight(0)).toBe(1);
+  expect(supportFootWeight(0.625)).toBeCloseTo(0.5);
+  expect(supportFootWeight(-1.2)).toBe(0);
+});
+
 describe("cửa lái ô tô theo clip", () => {
   it("đóng lúc đầu/cuối clip, mở hết 57° ở giữa", () => {
     const open = (-57 * Math.PI) / 180;
     for (const enter of [true, false]) {
       expect(driverDoorAngle(enter, 0)).toBeCloseTo(0);
       expect(driverDoorAngle(enter, 0.8)).toBeCloseTo(open);
-      expect(driverDoorAngle(enter, 1.8)).toBeCloseTo(0);
+      expect(driverDoorAngle(enter, CAR_CLIP_DURATION)).toBeCloseTo(0);
     }
   });
   it("configures a driver door for every car and no two-wheeler", () => {
@@ -92,37 +103,37 @@ describe("cửa lái ô tô theo clip", () => {
 
   it("places the shared clip at the correct standing and seated endpoints", () => {
     expect(driverSeatBlend(true, 0)).toBe(0);
-    expect(driverSeatBlend(true, 1.8)).toBe(1);
+    expect(driverSeatBlend(true, CAR_CLIP_DURATION)).toBe(1);
     expect(driverSeatBlend(false, 0)).toBe(1);
-    expect(driverSeatBlend(false, 1.8)).toBe(0);
+    expect(driverSeatBlend(false, CAR_CLIP_DURATION)).toBe(0);
   });
 
   it("keeps the classic door clear of the trailing shoe and closes by the last frame", () => {
     const door = vehicleDriverDoor("classic")!;
     expect(driverDoorAngle(true, 1.6, door)).toBeCloseTo(-85 * Math.PI / 180);
-    expect(driverDoorAngle(false, 0.2, door)).toBeCloseTo(-85 * Math.PI / 180);
-    expect(driverDoorAngle(true, 1.8, door)).toBeCloseTo(0);
+    expect(driverDoorAngle(false, 0.35, door)).toBeCloseTo(-85 * Math.PI / 180);
+    expect(driverDoorAngle(true, CAR_CLIP_DURATION, door)).toBeCloseTo(0);
   });
 
   describe("tiếng cửa lái", () => {
     const car = vehicleDriverDoor("car")!;
     it("một tiếng lúc cửa bắt đầu mở, một tiếng lúc đóng hẳn, hai chiều lên/xuống", () => {
       expect(driverDoorSounds(true, 0, 0.2, car)).toEqual([]);
-      expect(driverDoorSounds(true, 0.2, 0.25, car)).toEqual(["door_open"]);
-      expect(driverDoorSounds(true, 0.25, 0.4, car)).toEqual([]);
-      expect(driverDoorSounds(true, 1.6, 1.72, car)).toEqual(["door_close"]);
-      expect(driverDoorSounds(true, 1.72, CAR_CLIP_DURATION, car)).toEqual([]);
-      expect(driverDoorSounds(false, 0, 0.12, car)).toEqual(["door_open"]);
-      expect(driverDoorSounds(false, 0.12, 0.3, car)).toEqual([]);
-      expect(driverDoorSounds(false, 1.5, 1.6, car)).toEqual(["door_close"]);
+      expect(driverDoorSounds(true, 0.2, 0.35, car)).toEqual(["door_open"]);
+      expect(driverDoorSounds(true, 0.35, 0.4, car)).toEqual([]);
+      expect(driverDoorSounds(true, 2.1, 2.22, car)).toEqual(["door_close"]);
+      expect(driverDoorSounds(true, 2.22, CAR_CLIP_DURATION, car)).toEqual([]);
+      expect(driverDoorSounds(false, 0, 0.24, car)).toEqual(["door_open"]);
+      expect(driverDoorSounds(false, 0.24, 0.3, car)).toEqual([]);
+      expect(driverDoorSounds(false, 2.1, 2.2, car)).toEqual(["door_close"]);
     });
     it("mốc nằm đúng biên: đã qua rồi thì frame sau không phát lại", () => {
-      expect(driverDoorSounds(true, 0.233, 0.4, car)).toEqual([]);
-      expect(driverDoorSounds(false, 1.567, CAR_CLIP_DURATION, car)).toEqual([]);
+      expect(driverDoorSounds(true, 10 / 30, 0.4, car)).toEqual([]);
+      expect(driverDoorSounds(false, 65 / 30, CAR_CLIP_DURATION, car)).toEqual([]);
       expect(driverDoorSounds(true, 0, CAR_CLIP_DURATION, car)).toEqual(["door_open", "door_close"]);
     });
     it("frame bị nhảy qua cả hai mốc vẫn nghe đủ hai tiếng, không mất tiếng", () => {
-      expect(driverDoorSounds(false, 0.05, 1.6, car)).toEqual(["door_open", "door_close"]);
+      expect(driverDoorSounds(false, 0.05, 2.2, car)).toEqual(["door_open", "door_close"]);
     });
     it("xe cổ: cửa nín đến cuối clip khi lên xe, mở ngay đầu clip khi xuống xe", () => {
       const classic = vehicleDriverDoor("classic")!;

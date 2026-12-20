@@ -8,7 +8,7 @@ import { FishingRig } from "./hanoi/FishingRig";
 import { garageFoot } from "./garage-shed";
 import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BENCH_CLIP, BICYCLE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
+import { BENCH_CLIP, BICYCLE_CLIP, MOTORBIKE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
 import { benchFront, hitsBench, nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
 import { approachBench, stepBench, type BenchMove } from "./bench-transition";
 import { GARDEN_BENCH_SEATS } from "./surroundings";
@@ -992,11 +992,12 @@ export function PlayerController({
       playSound(selectFootstepSound(mode, { x: pos.x, y: pos.z }), { volume: AUDIO_CONFIG.footstepGain });
     }
   };
+  const bikeClip = activeVehicle === "motorbike" ? MOTORBIKE_CLIP : BICYCLE_CLIP;
   const act: AvatarClip = fishingView ? "idle" : npcRideRef.current ? (npcPassenger ? SIT_CLIP : "idle")
     : rideTransition
     ? carDoor
       ? (rideTransition.mount ? CAR_CLIP.ENTER : CAR_CLIP.EXIT)
-      : (rideTransition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT)
+      : (rideTransition.mount ? bikeClip.MOUNT : bikeClip.DISMOUNT)
     : riding || seat
     ? "driving"
     : theorySeat

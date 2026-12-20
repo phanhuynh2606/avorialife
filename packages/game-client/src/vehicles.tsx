@@ -286,7 +286,7 @@ const MODELS: Record<
     driverDoor: {
       stand: [1.1, -0.66],
       seatShift: [-0.05, 0.034, -0.21],
-      entryClose: [1.62, 1.79],
+      entryClose: [2.08, 2.39],
       // The front hinge sits farther back on this short door. Swing clear of the rider's knees.
       openDegrees: -85,
       keepWristClear: true,
@@ -331,22 +331,22 @@ export function vehicleModelUrl(code: VehicleCode) {
   return plateMount ? `${url}?v=dynamic-plate` : url;
 }
 
-export const CAR_CLIP_DURATION = 1.8;
+export const CAR_CLIP_DURATION = 2.4;
 
 /** Blend the placement offsets while the shared clip carries the rider across the sill. */
 export function driverSeatBlend(enter: boolean, seconds: number) {
   return THREE.MathUtils.smoothstep(
     enter ? seconds : CAR_CLIP_DURATION - seconds,
-    0.63,
-    1.4,
+    enter ? 0.85 : 0.7,
+    enter ? 1.85 : 1.65,
   );
 }
 
-// Nhịp cửa (giây) khớp đường DOOR trong build-car-transitions.py: [bắt đầu mở, mở hết, bắt đầu đóng, đóng hẳn]
+// Nhịp cửa (giây) khớp hàm door_angle trong build-car-transitions.py: [bắt đầu mở, mở hết, bắt đầu đóng, đóng hẳn]
 const DOOR_OPEN_DEGREES = -57;
 const DOOR_TIMES = {
-  enter: [0.233, 0.567, 1.367, 1.7],
-  exit: [0.1, 0.433, 1.233, 1.567],
+  enter: [10 / 30, 24 / 30, 54 / 30, 66 / 30],
+  exit: [7 / 30, 21 / 30, 53 / 30, 65 / 30],
 } as const;
 /** Góc cửa lái (rad, quanh Y) ở giây thứ t của clip car_enter / car_exit. */
 export function driverDoorAngle(
@@ -368,7 +368,7 @@ export function driverDoorAngle(
       : smoothstep(t, a, b);
   const close =
     enter && entryClose ? smoothstep(t, ...entryClose) : smoothstep(t, c, d);
-  return THREE.MathUtils.degToRad(openDegrees) * open * (1 - close);
+  return THREE.MathUtils.degToRad(openDegrees) * open ** 1.4 * (1 - close ** 2);
 }
 
 /** Mốc cửa bắt đầu mở và đóng hẳn (giây trong clip), cùng nhịp với driverDoorAngle. */

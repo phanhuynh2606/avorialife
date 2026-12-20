@@ -11,7 +11,7 @@ import { useClipPlayback } from "../hooks/use-clip-playback";
 import { shoeCandidates, soleHeight } from "./sole-height";
 import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
-import { BENCH_CLIP, FOOT_CLIP, SIT_CLIP, isMountClip } from "./constants";
+import { BENCH_CLIP, FOOT_CLIP, SIT_CLIP, VEHICLE_ANIMATIONS_URL, isMountClip } from "./constants";
 import { createNpcPoseClips } from "../npc-animation";
 import { Raincoat, type RaincoatFit } from "../raincoat";
 import { ShipperUniform } from "../ShipperGear";
@@ -72,7 +72,6 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
 const ANIMATIONS_URL = "/models/characters/anims.glb?v=jog-20261210-2";
 const IDLE_FEET_URL = "/models/characters/idle-feet.glb?v=posture-20261211";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
-const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb?v=low-seats";
 const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb(?:\?.*)?$/, "_mask.png");
 interface Play {
   transitionVehicle?: VehicleCode;
@@ -91,7 +90,7 @@ interface Play {
 
 export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
   // Khởi động các request trước khi từng Suspense phải chờ asset trước đó.
-  const files = [presetModelUrl(preset), ANIMATIONS_URL, IDLE_FEET_URL, BICYCLE_ANIMATIONS_URL, CAR_ANIMATIONS_URL];
+  const files = [presetModelUrl(preset), ANIMATIONS_URL, IDLE_FEET_URL, BICYCLE_ANIMATIONS_URL, VEHICLE_ANIMATIONS_URL];
   trackAvatarFiles(files);
   for (const url of files) useGLTF.preload(url, true, true, trackAvatarLoader);
   if (CHARACTERS_CONFIG.presets[preset]?.recolor) useLoader.preload(THREE.TextureLoader, maskUrl(preset), trackAvatarLoader);
@@ -140,7 +139,7 @@ function Preset({
   const { animations } = useGLTF(ANIMATIONS_URL);
   const idleFeet = useGLTF(IDLE_FEET_URL).animations.find((a) => a.name === preset);
   const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);
-  const { animations: carAnimations } = useGLTF(CAR_ANIMATIONS_URL);
+  const { animations: carAnimations } = useGLTF(VEHICLE_ANIMATIONS_URL);
   const model = useMemo(() => clone(scene), [scene]);
   useMemo(() => {
     // phóng theo chiều cao bbox để khớp chuẩn HEIGHT bất kể đơn vị gốc từ Meshy

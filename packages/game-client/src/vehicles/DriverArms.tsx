@@ -5,6 +5,7 @@ import * as T from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { PLAYER_HEIGHT, presetModelUrl } from "@avoria/game-config";
 
+import { VEHICLE_ANIMATIONS_URL } from "../avatar/constants";
 import { useDispose } from "../hooks/use-dispose";
 
 interface DriverArmsProps {
@@ -15,9 +16,7 @@ interface DriverArmsProps {
 
 export function DriverArms({ wheel, preset, radius }: DriverArmsProps) {
   const { scene } = useGLTF(presetModelUrl(preset));
-  const { animations } = useGLTF(
-    "/models/characters/vehicle-transitions.glb?v=low-seats",
-  );
+  const { animations } = useGLTF(VEHICLE_ANIMATIONS_URL);
   const driver = useMemo(() => {
     const avatar = clone(scene);
     avatar.scale.setScalar(1);
