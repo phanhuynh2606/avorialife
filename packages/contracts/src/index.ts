@@ -177,6 +177,8 @@ export const ApiRoutes = {
     BLOCKS: "v1/blocks",
     GIFTS: "v1/gifts",
     FARM_LOG: "v1/farm-log",
+    FARM_LOG_RESPOND: "v1/farm-log/:id/respond",
+    FARM_HELP: "v1/farm-help",
     DOG: "v1/dog",
   },
   MARKET: {
@@ -358,6 +360,23 @@ export const FarmHelpSchema = z.object({
   plantedAt: z.string().datetime().optional(),
 });
 export type FarmHelp = z.infer<typeof FarmHelpSchema>;
+// Hàng đợi Giúp nhanh (UPG-06): mỗi việc giúp là 1 thao tác chăm của API giúp sẵn có; plantedAt chặn giúp nhầm vụ mới
+export const FarmHelpTaskSchema = z.object({
+  plotIndex: z.number().int().min(0),
+  action: FarmHelpSchema.shape.action.removeDefault(),
+  plantedAt: z.string().datetime(),
+});
+export const FarmHelpQueueSchema = z.object({
+  seconds: z.number().int().positive(),
+  friends: z
+    .array(
+      z.object({
+        player: z.object({ id: z.string(), username: z.string(), displayName: z.string() }),
+        tasks: z.array(FarmHelpTaskSchema).min(1),
+      }),
+    ),
+});
+export type FarmHelpQueue = z.infer<typeof FarmHelpQueueSchema>;
 export const FarmStealSchema = z
   .object({
     plotIndex: z.number().int().min(0).max(47).optional(),
@@ -367,6 +386,12 @@ export const FarmStealSchema = z
   .refine((b) => (b.plotIndex === undefined) !== (b.treeCode === undefined), {
     message: "Chọn đúng 1: plotIndex hoặc treeCode",
   });
+// Trộm có chiều sâu (UPG-06): chủ vườn chọn 1 lần với dòng nhật ký "X vặt trộm vườn bạn", trong 3 ngày
+export const STEAL_RESPONSE = { FORGIVE: "FORGIVE", RETALIATE: "RETALIATE" } as const;
+export const FarmStealResponseSchema = z.object({
+  response: z.enum([STEAL_RESPONSE.FORGIVE, STEAL_RESPONSE.RETALIATE]),
+});
+export type FarmStealResponse = z.infer<typeof FarmStealResponseSchema>;
 export const MarketListSchema = z.object({
   itemCode: z.string().min(1).max(64),
   quantity: z.number().int().positive(),

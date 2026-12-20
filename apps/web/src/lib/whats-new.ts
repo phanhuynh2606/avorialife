@@ -4,6 +4,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Nhật ký vườn: mỗi lần bị trộm, bạn chọn Tha thứ (+10 EXP, kẻ trộm nhận thư) hoặc Trả đũa (kẻ đó bị chó canh bắt trong 3 ngày thì nộp phạt gấp đôi). Chỉ chọn 1 lần, trong 3 ngày.",
+      "Thẻ bạn bè hiện bậc Tai tiếng (Hiền lành, Tinh nghịch, Khét tiếng): vặt trộm thành công thì tăng, giúp bạn thì giảm.",
+      "Tab Vườn trong Bạn bè có thẻ Giúp nhanh: bấm, chờ thanh chạy 8 giây là giúp bạn bè tưới nước, bắt sâu hoặc nhổ cỏ mà không cần thăm vườn.",
       "Quán Trà Đá Bà Tư có menu 3 món: Trà đá 5 Xu, Trà chanh 10 Xu (cộng ngay 3 Thể lực) và Trà đá + hướng dương 15 Xu (cộng ngay 6 Thể lực). Gọi món khi bạn bè hoặc vợ/chồng đang nghỉ ở quán thì được cộng thêm 3 Thể lực.",
       "Đến sân Đền Ngọc Sơn trên đảo Ngọc để đọc bia thuyết minh, vái lễ, thỉnh chuông và mỗi ngày xin một lời chúc được cộng 10 Thể lực.",
       "Phiếu Giải Trí cũ từ Chuyên Cần trong túi và thư được đổi thành Phiếu dùng được.",

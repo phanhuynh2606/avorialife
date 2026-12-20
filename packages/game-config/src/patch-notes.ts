@@ -226,6 +226,14 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   energyRegenBonus: "Thưởng hồi Thể lực tự nhiên",
   walkSpeedBonus: "Thưởng tốc độ đi bộ ngoài phố",
   pestReduction: "Giảm tỉ lệ sâu và cỏ",
+  forgiveXp: "XP thưởng khi tha thứ kẻ trộm",
+  responseDays: "Số ngày được chọn Tha thứ / Trả đũa",
+  retaliateFineMultiplier: "Hệ số tiền phạt khi bị Trả đũa",
+  quickHelpSeconds: "Thời lượng thanh tiến trình Giúp nhanh (giây)",
+  notorietyPerSteal: "Tai tiếng cộng mỗi lần trộm thành công",
+  notorietyPerHelp: "Tai tiếng trừ mỗi lần giúp bạn",
+  notorietyTiers: "Các bậc Tai tiếng",
+  fromScore: "Từ điểm Tai tiếng",
 };
 
 interface ConfigChange {

@@ -155,3 +155,15 @@ export function stealCap(
   if (baseYield <= steal.minYieldExclusive) return 0;
   return Math.max(1, Math.floor(baseYield * steal.ratio));
 }
+
+/** Bậc Tai tiếng của một số điểm (UPG-06): bậc có fromScore lớn nhất mà không vượt điểm. */
+export function notorietyTier(
+  score: number,
+  tiers: readonly { fromScore: number; name: string }[],
+): { index: number; name: string } {
+  let index = 0;
+  tiers.forEach((tier, i) => {
+    if (tier.fromScore <= score) index = i;
+  });
+  return { index, name: tiers[index]!.name };
+}

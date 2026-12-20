@@ -61,6 +61,8 @@ model Player {
   moodDropToday     Float     @default(0) @map("mood_drop_today")
   moodGains         Json      @default("{}") @map("mood_gains")
   reputation        Int       @default(0)
+  // Tai tiếng (UPG-06): +1 mỗi lần vặt trộm thành công, −1 mỗi lần giúp bạn, không âm; bậc đọc từ config steal.notorietyTiers
+  notoriety         Int       @default(0)
   // Bằng lái đã đậu (A1, B): bắt buộc để chạy đơn Shipper bằng xe máy/ô tô
   drivingLicenses   String[]  @default([]) @map("driving_licenses")
 
@@ -1106,6 +1108,9 @@ model FarmInteraction {
   kind      String
   detail    Json?
   createdAt DateTime @default(now()) @map("created_at")
+  // Chủ vườn chọn 1 lần với dòng STEAL trong 3 ngày (UPG-06): FORGIVE | RETALIATE
+  response    String?   @db.VarChar(16)
+  respondedAt DateTime? @map("responded_at")
 
   @@index([actorId, kind, createdAt])
   @@index([ownerId, createdAt(sort: Desc)])

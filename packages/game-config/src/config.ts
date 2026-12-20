@@ -567,6 +567,13 @@ const TreesSchema = z.object({
   trees: z.array(TreeSchema).min(1),
 });
 
+// Bậc Tai tiếng (UPG-06): điểm của người chơi thuộc bậc có fromScore lớn nhất mà không vượt điểm
+export const NOTORIETY_TIERS: { fromScore: number; name: string }[] = [
+  { fromScore: 0, name: "Hiền lành" },
+  { fromScore: 5, name: "Tinh nghịch" },
+  { fromScore: 15, name: "Khét tiếng" },
+];
+
 // Vặt trộm & chó canh (PD-05)
 const StealSchema = z.object({
   unlockLevel: pos,
@@ -584,6 +591,17 @@ const StealSchema = z.object({
   fineToOwnerRatio: z.number().min(0).max(1),
   ownerXpPerCatch: int,
   ownerXpCatchesPerDay: int,
+  // Trộm có chiều sâu (UPG-06); có default để bản đã publish trước đây vẫn đọc được
+  forgiveXp: int.default(10),
+  responseDays: pos.default(3),
+  retaliateFineMultiplier: pos.default(2),
+  quickHelpSeconds: pos.default(8),
+  notorietyPerSteal: int.default(1),
+  notorietyPerHelp: int.default(1),
+  notorietyTiers: z
+    .array(z.object({ fromScore: int, name: z.string().min(1) }))
+    .min(1)
+    .default(NOTORIETY_TIERS),
   dog: z.object({
     tiers: z
       .array(

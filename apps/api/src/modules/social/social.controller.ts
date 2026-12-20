@@ -17,6 +17,8 @@ import {
   FarmHelpSchema,
   FarmSteal,
   FarmStealSchema,
+  FarmStealResponse,
+  FarmStealResponseSchema,
   FriendRespond,
   FriendRespondSchema,
   GiftSend,
@@ -166,6 +168,24 @@ export class SocialController {
   @Get(ApiRoutes.SOCIAL.FARM_LOG)
   public async farmLog(@CurrentUser() u: JwtPayload) {
     return this.stealing.log(u.playerId);
+  }
+
+  // Tha thứ / Trả đũa 1 dòng trộm trong nhật ký vườn (UPG-06): chọn 1 lần nên cần Idempotency-Key
+  @Post(`${ApiRoutes.SOCIAL.FARM_LOG}/:id/respond`)
+  @HttpCode(200)
+  public async respondToTheft(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(FarmStealResponseSchema)) b: FarmStealResponse,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.stealing.respond(u.playerId, id, b.response, requireIdempotencyKey(key));
+  }
+
+  // Hàng đợi Giúp nhanh: bạn bè có ô cần tưới/bắt sâu/nhổ cỏ (chỉ đọc, không ghi lượt thăm)
+  @Get(ApiRoutes.SOCIAL.FARM_HELP)
+  public async farmHelp(@CurrentUser() u: JwtPayload) {
+    return this.social.helpQueue(u.playerId);
   }
 
 }

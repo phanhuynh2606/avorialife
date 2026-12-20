@@ -7,8 +7,7 @@ export * from "./vehicle-plates";
 export { PARK_POI_CODE } from "./world";
 import { PETS_CONFIG } from "./pets";
 import { CHARACTERS_CONFIG } from "./characters";
-import type { EnergyConfig, GameplayConfig } from "./config";
-import { parseConfigPayload } from "./config";
+import { NOTORIETY_TIERS, parseConfigPayload, type EnergyConfig, type GameplayConfig } from "./config";
 import {
   DAILY_QUEST_POOL,
   DAILY_QUESTS_PER_DAY,
@@ -659,6 +658,14 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     fineToOwnerRatio: 0.5,
     ownerXpPerCatch: 10,
     ownerXpCatchesPerDay: 5,
+    // Trộm có chiều sâu (UPG-06)
+    forgiveXp: 10,
+    responseDays: 3,
+    retaliateFineMultiplier: 2,
+    quickHelpSeconds: 8,
+    notorietyPerSteal: 1,
+    notorietyPerHelp: 1,
+    notorietyTiers: NOTORIETY_TIERS,
     dog: {
       tiers: [
         { unlockLevel: 9, upgradeXu: 0, catchChance: 0.4 },

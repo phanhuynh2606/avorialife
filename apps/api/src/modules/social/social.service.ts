@@ -1,4 +1,4 @@
-import { ANALYTICS_EVENT } from "@avoria/contracts";
+import { ANALYTICS_EVENT, type FarmHelpQueue } from "@avoria/contracts";
 import {
   BadRequestException,
   ConflictException,
@@ -16,7 +16,7 @@ import {
   marriagePair as pair,
   petLooks,
 } from "@avoria/domain";
-import { getGameDayStart, isPetSpecies, PET_ROLE } from "@avoria/game-config";
+import { getGameDayStart, isPetSpecies, notorietyTier, PET_ROLE } from "@avoria/game-config";
 import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
@@ -125,14 +125,15 @@ export class SocialService {
   // ---------------- Bạn bè ----------------
 
   public async friends(meId: string) {
+    const { data: steal } = await this.config.get("steal");
     const rows = await this.prisma.friendship.findMany({
       where: { OR: [{ playerAId: meId }, { playerBId: meId }] },
       include: {
         playerA: {
-          select: { id: true, username: true, displayName: true, level: true },
+          select: { id: true, username: true, displayName: true, level: true, notoriety: true },
         },
         playerB: {
-          select: { id: true, username: true, displayName: true, level: true },
+          select: { id: true, username: true, displayName: true, level: true, notoriety: true },
         },
       },
     });
@@ -154,7 +155,13 @@ export class SocialService {
     return {
       friends: view
         .filter((v) => v.state === "ACCEPTED")
-        .map((v) => ({ ...v.player, intimacy: v.intimacy, heartedToday: hearted.has(v.player.id) })),
+        .map((v) => ({
+          ...v.player,
+          intimacy: v.intimacy,
+          heartedToday: hearted.has(v.player.id),
+          // Bậc Tai tiếng tính từ config Published để client không tự chia ngưỡng
+          notorietyTier: notorietyTier(v.player.notoriety, steal.notorietyTiers),
+        })),
       incoming: view.filter((v) => v.incoming).map((v) => v.player),
       outgoing: view
         .filter((v) => v.state === "PENDING" && !v.incoming)
@@ -355,9 +362,10 @@ export class SocialService {
   ) {
     if (NPC_FARMS.includes(username)) return this.helpNpc(meId, username);
     const { other, cfg } = await this.resolve(meId, username);
-    const [{ data: marriage }, { data: energy }] = await Promise.all([
+    const [{ data: marriage }, { data: energy }, { data: steal }] = await Promise.all([
       this.config.get("marriage"),
       this.config.get("energy"),
+      this.config.get("steal"),
     ]);
     return withAnalyticsTransaction(this.prisma, async (tx) => {
       await lockMarriagePair(tx, meId, other.id);
@@ -418,6 +426,11 @@ export class SocialService {
       await trackIntimacy(tx, meId, other.id, "HELP", marriage, now);
       recordEvent(tx, meId, { name: ANALYTICS_EVENT.FARM_HELP, payload: {} });
       await this.quest.track(meId, "farm_help", 1, other.username, tx, now);
+      // Giúp bạn thì bớt Tai tiếng (UPG-06); có điều kiện nên không bao giờ xuống dưới 0
+      await tx.player.updateMany({
+        where: { id: meId, notoriety: { gt: 0 } },
+        data: { notoriety: { decrement: steal.notorietyPerHelp } },
+      });
       return {
         plotIndex,
         action,
@@ -425,6 +438,58 @@ export class SocialService {
         remainingEnergy: res.remainingEnergy,
       };
     });
+  }
+
+  /** Hàng đợi Giúp nhanh (UPG-06): bạn bè có ô cần tưới/bắt sâu/nhổ cỏ. Chỉ đọc, không ghi lượt thăm. */
+  public async helpQueue(meId: string, now = new Date()) {
+    const [{ data: social }, { data: steal }] = await Promise.all([
+      this.config.get("social"),
+      this.config.get("steal"),
+    ]);
+    const empty: FarmHelpQueue = { seconds: steal.quickHelpSeconds, friends: [] };
+    const me = await this.prisma.player.findUnique({ where: { id: meId }, select: { level: true } });
+    if (!me || me.level < social.unlockLevel) return empty;
+    const rows = await this.prisma.friendship.findMany({
+      where: { state: "ACCEPTED", OR: [{ playerAId: meId }, { playerBId: meId }] },
+      include: {
+        playerA: { select: { id: true, username: true, displayName: true } },
+        playerB: { select: { id: true, username: true, displayName: true } },
+      },
+    });
+    // Chặn một chiều nào đó thì không giúp được, khỏi hiện thẻ
+    const blocked = new Set(
+      (await this.prisma.playerBlock.findMany({
+        where: { OR: [{ blockerId: meId }, { blockedId: meId }] },
+        select: { blockerId: true, blockedId: true },
+      })).flatMap((b) => [b.blockerId, b.blockedId]),
+    );
+    const friends = rows
+      .map((r) => (r.playerAId === meId ? r.playerB : r.playerA))
+      .filter((f) => !blocked.has(f.id));
+    const gardens = await Promise.all(
+      friends.map(async (player) => ({
+        player,
+        // Bạn chưa có vườn thì bỏ qua
+        plots: await this.plots.execute(player.id, now).then((f) => f.plots, () => []),
+      })),
+    );
+    return {
+      seconds: steal.quickHelpSeconds,
+      friends: gardens.flatMap(({ player, plots }) => {
+        const tasks: FarmHelpQueue["friends"][number]["tasks"] = plots.flatMap((plot) =>
+          plot.status !== "GROWING" || !plot.plantedAt
+            ? []
+            : (
+                [
+                  ...(!plot.hasWater ? ["WATER" as const] : []),
+                  ...(plot.hasBug ? ["CURE_BUG" as const] : []),
+                  ...(plot.hasWeed ? ["WEED" as const] : []),
+                ] as const
+              ).map((action) => ({ plotIndex: plot.plotIndex, action, plantedAt: plot.plantedAt!.toISOString() })),
+        );
+        return tasks.length ? [{ player, tasks }] : [];
+      }),
+    };
   }
 
   // Vườn NPC: chỉ tính tiến độ nhiệm vụ, không tốn Thể lực, không XP (tránh thành chỗ cày XP)

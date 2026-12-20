@@ -533,6 +533,19 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
         "dog",
       ],
     },
+    {
+      label: "Tha thứ, Trả đũa & Tai tiếng",
+      desc: "XP khi tha thứ, số ngày chọn trả đũa và hệ số phạt, thời lượng Giúp nhanh, điểm Tai tiếng mỗi lần trộm/giúp và các bậc.",
+      keys: [
+        "forgiveXp",
+        "responseDays",
+        "retaliateFineMultiplier",
+        "quickHelpSeconds",
+        "notorietyPerSteal",
+        "notorietyPerHelp",
+        "notorietyTiers",
+      ],
+    },
   ],
   trees: [
     {
