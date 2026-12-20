@@ -960,6 +960,8 @@ export function PlayerController({
     const ready = !photo && !cutaway && !!driverWheel && ridingRef.current && viewBlend.current >= DRIVER_VIEW_READY;
     if (ready !== inCabin) setInCabin(ready);
     hideBody.current = firstPersonRef.current && closedCar && viewBlend.current < DRIVER_VIEW_READY;
+    // Gọi mỗi khung cho gọn: engine tự bỏ qua khi giá trị chưa đổi và tự bắt kịp khi mới tạo lại sau khi đổi xe.
+    engine.current?.setCabin(firstPersonRef.current);
   });
 
   function notifyBlockedExit() {
