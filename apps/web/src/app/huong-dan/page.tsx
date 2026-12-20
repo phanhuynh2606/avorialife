@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   COOKING_CONFIG,
   FISHING_CONFIG,
+  MOLE_MIN_LEVEL,
   POIS,
 } from "@avoria/game-config";
 import { GuideTables } from "../../components/public-site/GuideTables";
@@ -457,9 +458,9 @@ export default function GuidePage() {
                 món đang chuẩn bị.
               </li>
               <li>
-                <strong>Đuổi Chuột Đồng:</strong> Mở trò chơi trong sảnh Khu Trò
-                Chơi, bấm vào chuột đồng khi chúng trồi lên và tránh bấm nhầm gà
-                con.
+                <strong>Đuổi Chuột Đồng:</strong> Từ Cấp {MOLE_MIN_LEVEL}, vào sảnh
+                Cung Giải Trí, bấm vào chuột đồng khi chúng trồi lên và tránh bấm nhầm gà con.
+                Rời lượt sớm sẽ không nhận Phiếu.
               </li>
               {FISHING_AREA && (
                 <li>
@@ -490,7 +491,7 @@ export default function GuidePage() {
               )}
               <li>
                 <strong>Board game:</strong> Hẹn bạn ở bàn đá Công Viên hoặc Khu
-                Trò Chơi Anh Phúc. Chọn Bàn Chơi vui nếu muốn tùy chỉnh luật.{" "}
+                Trò Chơi Anh Phúc ở mọi cấp. Chọn Bàn Chơi vui nếu muốn tùy chỉnh luật.{" "}
                 <Link href="/luat-board-game" prefetch={false}>
                   Xem cách vào bàn và luật từng trò
                 </Link>

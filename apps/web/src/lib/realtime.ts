@@ -32,6 +32,7 @@ import {
   type RideQuote,
   type RideReply,
   type RideState,
+  type LobbyAck,
   type TableView,
   type VehicleFuelEvent,
   type VehicleTransitionEvent,
@@ -64,7 +65,8 @@ export interface RealtimeHandlers {
   onPetReaction?: (e: PetReactionEvent) => void;
   onVehicleFuel?: (e: VehicleFuelEvent) => void;
   onVehicleTransition?: (e: VehicleTransitionEvent) => void;
-  onMinigameState?: (t: TableView) => void;
+  onMinigameBalance?(): void;
+  onMinigameState?: (t: TableView | null) => void;
   onMinigameInvite?: (invite: MinigameInvite | null) => void;
   onShipperShiftEnd?: () => void;
   onShipperOffer?: (offer: ShipperOfferEvent) => void;
@@ -129,6 +131,12 @@ export function createRealtimeClient(
   }
 
   let tableVenue: string | null = null;
+  let tableRevision = 0;
+  function updateTable(t: TableView | null) {
+    tableRevision++;
+    tableVenue = t?.venue ?? null;
+    handlers.onMinigameState?.(t);
+  }
   const emitJoin = () => {
     awaitingSnapshot = true;
     socket.emit(RealtimeEvents.ZONE_JOIN, {
@@ -232,7 +240,12 @@ export function createRealtimeClient(
     handlers.onSnapshot(snapshot);
     handlers.onReconnecting(false);
     // Đọc lại bàn sau khi server đã khôi phục chỗ đứng trong sảnh.
-    if (joined && tableVenue) socket.emit(RealtimeEvents.MINIGAME_LOBBY, { venue: tableVenue }, () => undefined);
+    if (joined && tableVenue) {
+      const revision = tableRevision;
+      socket.emit(RealtimeEvents.MINIGAME_LOBBY, { venue: tableVenue }, (ack: LobbyAck) => {
+        if (revision === tableRevision && ack.ok && ack.myTableId === null) updateTable(null);
+      });
+    }
   });
   socket.on(RealtimeEvents.LANDMARK_DISCOVERED, (data: unknown) => {
     const event = LandmarkDiscoveredSchema.safeParse(data);
@@ -266,10 +279,8 @@ export function createRealtimeClient(
   socket.on(RealtimeEvents.VEHICLE_FUEL, (ev: VehicleFuelEvent) =>
     handlers.onVehicleFuel?.(ev),
   );
-  socket.on(RealtimeEvents.MINIGAME_STATE, (t: TableView) => {
-    tableVenue = t?.venue ?? null;
-    handlers.onMinigameState?.(t);
-  });
+  socket.on(RealtimeEvents.MINIGAME_STATE, updateTable);
+  socket.on(RealtimeEvents.MINIGAME_BALANCE, () => handlers.onMinigameBalance?.());
   socket.on(RealtimeEvents.MINIGAME_INVITE_STATE, (payload: unknown) => {
     const invite = MinigameInviteEventSchema.safeParse(payload);
     if (invite.success) handlers.onMinigameInvite?.(invite.data);

@@ -157,6 +157,8 @@ export class MinigameHub {
     const watch =
       ("spectate" in intent && intent.spectate) ||
       ("spot" in intent && (table.status !== "waiting" || !table.seats.includes(null)));
+    if (seatOf(table, player.playerId) >= 0)
+      throw new HubError("ALREADY_SEATED", "Hãy chờ ván cũ kết thúc");
     if (watch) table.spectators.set(player.playerId, humanSeat(player));
     else {
       this.requireWaiting(table);
@@ -187,17 +189,28 @@ export class MinigameHub {
     seat.cancelHold = undefined;
     seat.connected = false;
     seat.away = true;
-    this.members.delete(playerId);
-    this.actTimes.delete(playerId);
+    this.forget(table, playerId);
+    const next = table.seats.find((s) => isHuman(s) && this.members.get(s.playerId) === table);
+    if (isHuman(next) && table.hostId === playerId) table.hostId = next.playerId;
+    if (!next && table.match?.startedWithBot) {
+      this.deleteTable(table);
+      return;
+    }
     this.forfeit(table, index);
+  }
+
+  leaveSpectator(playerId: string, destination?: { code: string; room: number }): void {
+    const table = this.members.get(playerId);
+    if (!table?.spectators.has(playerId)) return;
+    if (table.venue === destination?.code && table.spot?.room === destination.room) return;
+    this.disconnect(playerId);
   }
 
   disconnect(playerId: string): void {
     const table = this.members.get(playerId);
     if (!table) return;
     if (table.spectators.delete(playerId)) {
-      this.members.delete(playerId);
-      this.actTimes.delete(playerId);
+      this.forget(table, playerId);
       return;
     }
     const seat = table.seats[seatOf(table, playerId)];
@@ -436,6 +449,7 @@ export class MinigameHub {
       id: matchId,
       state,
       startedAt: this.deps.now(),
+      startedWithBot: hasBot,
       forfeited: false,
       result: null,
     };
@@ -537,21 +551,20 @@ export class MinigameHub {
       const duration = (+finishedAt - match.startedAt) / SECOND_MS;
       table.status = "ended";
       for (const seat of table.seats) if (isHuman(seat)) seat.cancelHold?.();
-      this.deps.played?.(
-        table.seats.filter(isHuman).map((seat) => seat.playerId),
-      );
+      const players = table.seats.filter(isHuman).map((seat) => seat.playerId);
+      this.deps.played?.(players);
+      const refreshBalances = () => players.forEach((id) => this.deps.balanceChanged?.(id));
       if (match.id && this.deps.wallet) {
         const wallet = this.deps.wallet;
         const { id, result, forfeited } = match;
         this.retry(`tất toán ván ${id}`, () =>
-          wallet.settle(id, result, duration, forfeited, table.config.economy, finishedAt));
+          wallet.settle(id, result, duration, forfeited, table.config.economy, finishedAt).then(refreshBalances));
       }
       // Giữ mức thưởng lúc mở bàn, áp dụng trần chung đang có hiệu lực khi trả thưởng.
-      const hasBot = table.seats.some((s) => s?.kind === "bot");
       const humans = table.seats.flatMap((s, seat) => (isHuman(s) ? [{ playerId: s.playerId, seat }] : []));
       const wallet = this.deps.wallet;
       const result = match.result;
-      if (!hasBot && humans.length >= 2 && wallet?.awardTickets &&
+      if (!match.startedWithBot && humans.length >= 2 && wallet?.awardTickets &&
           !isShortWager(table.economy, duration, table.config.economy.xu_wager)) {
         const matchKey = match.id ?? `${table.id}:${match.startedAt}`;
         this.retry(`thưởng phiếu ${matchKey}`, () => this.deps.config.get()
@@ -562,7 +575,15 @@ export class MinigameHub {
             players: humans,
             cfg: { ...table.config.economy.ticket, dailyCap: current.economy.ticket.dailyCap },
             now: finishedAt,
-          })));
+          })).then(refreshBalances));
+      }
+      // Giữ chỉ số ghế đến khi đã chụp kết quả và danh sách nhận thưởng.
+      table.seats = table.seats.map((s) =>
+        isHuman(s) && this.members.get(s.playerId) !== table ? null : s,
+      );
+      if (!table.seats.some(isHuman)) {
+        this.deleteTable(table);
+        return;
       }
       table.cancelExpiry = this.deps.setTimer(
         () => this.deleteTable(table),
@@ -686,6 +707,7 @@ export class MinigameHub {
     if (this.members.get(playerId) !== table) return;
     this.members.delete(playerId);
     this.actTimes.delete(playerId);
+    this.deps.emit(playerId, null);
   }
 
   private broadcast(table: Table): void {

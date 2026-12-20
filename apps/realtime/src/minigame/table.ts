@@ -38,7 +38,8 @@ export type Cancel = () => void;
 
 export interface HubDeps {
   config: MinigameConfigSource;
-  emit(playerId: string, ev: TableView): void;
+  emit(playerId: string, ev: TableView | null): void;
+  balanceChanged?(playerId: string): void;
   now(): number;
   rng(): number;
   wallet?: MinigameWalletStore;
@@ -87,6 +88,7 @@ export interface Match {
   state: unknown;
   deadlineKey?: number;
   startedAt: number;
+  startedWithBot: boolean;
   forfeited: boolean;
   result: GameResult | null;
 }

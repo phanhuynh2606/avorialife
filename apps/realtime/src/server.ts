@@ -198,6 +198,7 @@ export function createRealtimeServer(
             return z?.code === venue ? [{ room: z.room, people: set.size }] : [];
           })
           .sort((a, b) => a.room - b.room),
+      balanceChanged: (playerId) => online.get(playerId)?.emit(RealtimeEvents.MINIGAME_BALANCE),
       emit: (playerId, view) =>
         online.get(playerId)?.emit(RealtimeEvents.MINIGAME_STATE, view),
       now: Date.now,
@@ -648,7 +649,10 @@ export function createRealtimeServer(
         if (!keepVisit) s.data.cityVisit = undefined;
         writePresence(s.data);
       },
-      enterZone,
+      enterZone: (s, zoneId, lifecycle) => {
+        minigame?.leaveSpectator(playerId, s.data.interior);
+        return enterZone(s, zoneId, lifecycle);
+      },
       fail,
       examEntry: async (s, destination) => {
         await waitForMovement();
@@ -672,6 +676,7 @@ export function createRealtimeServer(
     // Về nhà (vào cổng): lưu chỗ đứng để lần sau ra phố đứng đúng chỗ
 
     socket.on(RealtimeEvents.ZONE_LEAVE, () => {
+      minigame?.disconnect(playerId);
       npcRide?.leave();
       socket.data.npcRideYaw = undefined;
       socket.data.resumeKey = undefined;

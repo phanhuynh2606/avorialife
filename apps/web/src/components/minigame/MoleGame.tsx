@@ -14,6 +14,7 @@ const { BASE, MOLE_START, MOLE_FINISH } = ApiRoutes.CITY;
 
 interface MoleGameProps {
   onBack(): void;
+  onBalanceChanged(): Promise<unknown>;
 }
 
 interface Round {
@@ -27,7 +28,23 @@ interface Result {
   tickets: number;
 }
 
-export function MoleGame({ onBack }: MoleGameProps) {
+function cancelRound(roundId: string) {
+  void api(`${BASE}/${MOLE_FINISH}`, {
+    method: "POST",
+    body: JSON.stringify({ roundId, inputs: [], cancel: true } satisfies MoleFinishRequest),
+  }).catch(() => undefined);
+}
+
+export function MoleGame({ onBack, onBalanceChanged }: MoleGameProps) {
+  const mounted = useRef(false);
+  const active = useRef<string | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (active.current) cancelRound(active.current);
+    };
+  }, []);
   const [round, setRound] = useState<(Round & { startedAt: number }) | null>(
     null,
   );
@@ -49,6 +66,8 @@ export function MoleGame({ onBack }: MoleGameProps) {
       const next = await api<Round>(`${BASE}/${MOLE_START}`, {
         method: "POST",
       });
+      if (!mounted.current) return cancelRound(next.roundId);
+      active.current = next.roundId;
       inputs.current = [];
       setUsed(new Set());
       setElapsed(0);
@@ -67,6 +86,7 @@ export function MoleGame({ onBack }: MoleGameProps) {
     if (!round) return;
     setBusy(true);
     setError("");
+    active.current = null;
     const body: MoleFinishRequest = {
       roundId: round.roundId,
       inputs: inputs.current,
@@ -78,6 +98,7 @@ export function MoleGame({ onBack }: MoleGameProps) {
           body: JSON.stringify(body),
         }),
       );
+      void onBalanceChanged().catch(() => undefined);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Chưa nhận được kết quả.",
@@ -85,7 +106,7 @@ export function MoleGame({ onBack }: MoleGameProps) {
     } finally {
       setBusy(false);
     }
-  }, [round]);
+  }, [round, onBalanceChanged]);
 
   useEffect(() => {
     if (!round) return;

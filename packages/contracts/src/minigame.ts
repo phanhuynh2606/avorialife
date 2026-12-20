@@ -16,6 +16,7 @@ const MoleInputSchema = z.object({
 export const MoleFinishRequestSchema = z.object({
   roundId: z.string().uuid(),
   inputs: z.array(MoleInputSchema).max(256),
+  cancel: z.literal(true).optional(),
 }).strict();
 export type MoleFinishRequest = z.infer<typeof MoleFinishRequestSchema>;
 export type MoleInput = z.infer<typeof MoleInputSchema>;

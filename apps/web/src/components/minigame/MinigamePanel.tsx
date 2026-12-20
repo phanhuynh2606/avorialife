@@ -12,7 +12,7 @@ import { BOARDS } from "./boards";
 import { QuickRules } from "./QuickRules";
 import { LobbyBoard, economyName } from "./LobbyBoard";
 import { MoleGame } from "./MoleGame";
-import { INTERIORS, MINIGAME_CONFIG } from "@avoria/game-config";
+import { INTERIORS, MINIGAME_CONFIG, MOLE_MIN_LEVEL } from "@avoria/game-config";
 import { GameSelect } from "../GameSelect";
 
 type Rt = ReturnType<typeof createRealtimeClient>;
@@ -34,6 +34,7 @@ export function MinigamePanel({
   rt,
   table,
   onClose,
+  onBalanceChanged,
   onLeft,
   onToast,
   game,
@@ -52,7 +53,7 @@ export function MinigamePanel({
   room?: number;
   onRoom?: (room: number) => void;
   onClose: () => void;
-  /** Hub không đẩy trạng thái khi rời bàn nên trang tự xoá bàn đang hiện. */
+  onBalanceChanged: () => Promise<unknown>;
   onLeft: () => void;
   onToast: (m: string) => void;
 }) {
@@ -73,14 +74,14 @@ export function MinigamePanel({
   };
 
   useEffect(() => {
-    if (!spot) return;
+    if (!spot || table) return;
     void rt.minigame<MinigameReply>("MINIGAME_JOIN", { spot }).then((r) => {
       if (r.ok) return;
       if (r.code !== "TABLE_NOT_FOUND") return onToast(r.error);
       setSpotFree(true);
       setCreating(true);
     });
-  }, [rt, spot, onToast]);
+  }, [rt, spot, table, onToast]);
 
   useEffect(() => {
     if (table) return;
@@ -113,7 +114,7 @@ export function MinigamePanel({
       {table ? (
         <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
       ) : moleOpen ? (
-        <MoleGame onBack={() => setMoleOpen(false)} />
+        <MoleGame onBalanceChanged={onBalanceChanged} onBack={() => setMoleOpen(false)} />
       ) : creating && lobby && lobby.games.length > 0 ? (
         <CreateForm
           lobby={lobby}
@@ -141,7 +142,7 @@ export function MinigamePanel({
               </div>
             )}
             {!game && lobby?.moleEnabled && (
-              <button type="button" className="gpn-btn sm alt" onClick={() => setMoleOpen(true)}>Đuổi Chuột Đồng</button>
+              <button type="button" className="gpn-btn sm alt" onClick={() => setMoleOpen(true)}>Đuổi Chuột Đồng · Cấp {MOLE_MIN_LEVEL}</button>
             )}
           </>}
           lobby={lobby}

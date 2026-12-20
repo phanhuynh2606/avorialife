@@ -41,6 +41,7 @@ export type MinigameGameConfig = MinigameConfig["games"][MinigameCode];
 
 const int = z.number().int().nonnegative();
 const pos = z.number().int().positive();
+export const MOLE_MIN_LEVEL = 10;
 export const MOLE_GAME_POI = "khu_tro_choi";
 
 const MoleGameSchema = z.object({

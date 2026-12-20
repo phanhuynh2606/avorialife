@@ -173,6 +173,14 @@ export class RedisTokenService implements OnModuleDestroy {
     await this.redis.del(key);
   }
 
+  public async deleteIfEqual(key: string, expected: string): Promise<void> {
+    await this.ensureConnection();
+    await this.redis.eval(
+      "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0",
+      1, key, expected,
+    );
+  }
+
   public async replaceCacheValue(
     key: string,
     expected: string,

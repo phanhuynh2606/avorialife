@@ -202,6 +202,7 @@ export default function PlayPage() {
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
     setPhoneScreen(null); setMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null); setSideOpen(null);
+    setMgVenue(null); setMgGame(undefined); setMgSpot(undefined); setMgTable(null);
   }, []);
   const closePhone = () => { setPhoneScreen(null); setInitialSale(undefined); };
   const openPhone = (app?: PhoneApp) => {
@@ -220,7 +221,9 @@ export default function PlayPage() {
       ...prev,
       vehicles: prev.vehicles.map((v) => (v.kind === ev.kind ? { ...v, fuelM: ev.fuelM, chargeUntil: ev.chargeUntil } : v)),
     })),
+    onMinigameBalance: () => void load().catch(() => undefined),
     onMinigameState: (t) => {
+      setMgSpot(undefined);
       setMgTable(t);
       if (t) { setPlayerCard(null); setMgGame(undefined); setMgVenue(t.venue); }
     },
@@ -1102,10 +1105,15 @@ export default function PlayPage() {
           game={mgGame}
           spot={mgSpot}
           room={interior === mgVenue ? interiorRoom : undefined}
-          onRoom={(n) => { setMgVenue(null); enterInterior(mgVenue, n); }}
+          onRoom={(n) => { closeModals(); enterInterior(mgVenue, n); }}
           rt={realtimeRef.current}
           table={mgTable?.venue === mgVenue ? mgTable : null}
-          onClose={() => setMgVenue(null)}
+          onBalanceChanged={load}
+          onClose={() => {
+            if (mgTable?.mySeat === null) void realtimeRef.current?.minigame("MINIGAME_LEAVE");
+            setMgSpot(undefined);
+            setMgVenue(null);
+          }}
           onLeft={() => setMgTable(null)}
           onToast={setToast}
         />,
@@ -1123,7 +1131,7 @@ export default function PlayPage() {
           onVehicleState={setVehicleState}
           onClose={() => setCityPoi(null)}
           onOpenDrivingExam={() => { setCityPoi(null); setDrivingExamOpen(true); }}
-          onOpenMinigame={() => { if (isMinigameVenue(cityPoi)) { setMgGame(undefined); setMgVenue(cityPoi); } setCityPoi(null); }}
+          onOpenMinigame={() => { if (isMinigameVenue(cityPoi)) { setMgGame(undefined); setMgSpot(undefined); setMgVenue(cityPoi); } setCityPoi(null); }}
           onOpenSide={(code) => { setCityPoi(null); setSideOpen(code); }}
           onTalkBaTu={() => {
             setCityPoi(null);

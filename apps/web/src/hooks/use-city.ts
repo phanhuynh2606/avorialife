@@ -53,6 +53,7 @@ type Input = {
   closeModals(): void;
   onToast(msg: string): void;
   onVehicleFuel(ev: VehicleFuel): void;
+  onMinigameBalance?(): void;
   onMinigameState(t: TableView | null): void;
   onJobFinished?(): void;
   onRideBalance?(gold: number): void;
@@ -208,6 +209,7 @@ export function useCity(input: Input) {
     };
     const rt = createRealtimeClient({
       // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
+      onMinigameBalance: () => cb.current.onMinigameBalance?.(),
       onMinigameState: (t) => cb.current.onMinigameState(t),
       onMinigameInvite: setMinigameInvite,
       onShipperOffer: setShipperOffer,

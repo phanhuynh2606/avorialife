@@ -109,6 +109,11 @@ export function TicketShopPanel({
     );
   }
 
+  if (!data && loadError) return (
+    <p role="alert">Không mở được Quầy Đổi Quà.{" "}
+      <button type="button" className="gpn-btn sm alt" onClick={() => void load()}>Thử lại</button>
+    </p>
+  );
   if (!data) return <p>Đang mở Quầy Đổi Quà…</p>;
   const cs = data.cleanStreet;
   return (

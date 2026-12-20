@@ -13,7 +13,7 @@ import {
 import { replayMoleRound } from "@avoria/domain";
 import {
   MOLE_GAME_POI,
-  POIS,
+  MOLE_MIN_LEVEL,
   getGameDayStart,
   type MoleGameConfig,
 } from "@avoria/game-config";
@@ -24,6 +24,7 @@ import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 
 const SUBMIT_GRACE_SECONDS = 30;
+const activeKey = (playerId: string) => `minigame:mole:active:${playerId}`;
 const roundKey = (playerId: string, roundId: string) =>
   `minigame:mole:${playerId}:${roundId}`;
 
@@ -53,15 +54,14 @@ export class MoleService {
     const rules = config.mole;
     if (!rules.enabled)
       throw new BadRequestException("Đuổi Chuột Đồng đang đóng");
-    const level = POIS.find(({ code }) => code === MOLE_GAME_POI)!.minLevel;
-    if (player.level < level)
-      throw new BadRequestException(`Khu Trò Chơi mở ở Cấp ${level}`);
+    if (player.level < MOLE_MIN_LEVEL)
+      throw new BadRequestException(`Đuổi Chuột Đồng mở ở Cấp ${MOLE_MIN_LEVEL}`);
 
     const durationSeconds = Math.ceil(rules.durationMs / 1000);
     const roundId = randomUUID();
     if (
       !(await this.redis.set(
-        `minigame:mole:active:${playerId}`,
+        activeKey(playerId),
         roundId,
         durationSeconds,
         true,
@@ -84,21 +84,25 @@ export class MoleService {
 
   public async finish(
     playerId: string,
-    { roundId, inputs }: MoleFinishRequest,
+    { roundId, inputs, cancel }: MoleFinishRequest,
     now = Date.now(),
   ) {
-    return withIdempotency(
+    const result = await withIdempotency(
       this.redis,
       "minigame-mole",
       playerId,
       roundId,
       async (ledgerKey) => {
-        await assertNearPoi(this.redis, playerId, MOLE_GAME_POI);
         const raw = await this.redis.get(roundKey(playerId, roundId));
         if (!raw)
           throw new BadRequestException(
             "Lượt chơi không tồn tại hoặc đã hết hạn",
           );
+        if (cancel) {
+          await this.redis.del(roundKey(playerId, roundId));
+          return { score: 0, tickets: 0 };
+        }
+        await assertNearPoi(this.redis, playerId, MOLE_GAME_POI);
         const round = JSON.parse(raw) as MoleRound;
         if (now < round.endsAt)
           throw new BadRequestException("Lượt chơi chưa kết thúc");
@@ -156,5 +160,7 @@ export class MoleService {
         });
       },
     );
+    await this.redis.deleteIfEqual(activeKey(playerId), roundId);
+    return result;
   }
 }

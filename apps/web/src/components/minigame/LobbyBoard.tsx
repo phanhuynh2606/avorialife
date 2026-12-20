@@ -77,7 +77,9 @@ export function LobbyBoard({
   const waitingBy = (c: MinigameCode) => live.filter((t) => t.game === c && t.status === "waiting" && t.filled < t.seats).length;
   const busiest = lobby.games.map((g) => g.code).sort((a, b) => waitingBy(b) - waitingBy(a))[0];
   const quickGame = sel === "all" ? (busiest && waitingBy(busiest) ? busiest : undefined) : sel;
+  const modes = lobby.games.find((g) => g.code === quickGame)?.economy ?? [];
   const quickEco = eco === "all" ? "free_chips" : eco;
+  const canQuick = modes.includes(quickEco) && (quickEco !== "xu_wager" || lobby.stakes.length > 0);
   const name = (c: MinigameCode) => lobby.games.find((g) => g.code === c)?.name ?? c;
 
   const playing = live.filter((t) => t.status === "playing").reduce((n, t) => n + t.filled, 0);
@@ -86,7 +88,7 @@ export function LobbyBoard({
   const quickStake = quickEco === "xu_wager" ? stakeF || lobby.stakes[0] || 0 : 0;
   // gợi ý mở nhanh khi chưa có bàn: mỗi loại bàn trò này hỗ trợ, bàn cược lấy 2 mức thấp nhất
   const offers: [EconomyMode, number][] = quickGame
-    ? (lobby.games.find((g) => g.code === quickGame)?.economy ?? []).flatMap((e): [EconomyMode, number][] =>
+    ? modes.flatMap((e): [EconomyMode, number][] =>
         e === "xu_wager" ? lobby.stakes.slice(0, 2).map((st): [EconomyMode, number] => [e, st]) : [[e, 0]],
       )
     : [];
@@ -106,13 +108,13 @@ export function LobbyBoard({
           </p>
         </div>
         {extra && <div className={styles.extra}>{extra}</div>}
-        <button type="button" className={styles.quickbtn} disabled={!quickGame} onClick={() => quickGame && onQuick(quickGame, quickEco, quickStake)}>
+        <button type="button" className={styles.quickbtn} disabled={!canQuick} onClick={() => canQuick && quickGame && onQuick(quickGame, quickEco, quickStake)}>
           <span className={styles.quickMedal}>
             <Icon code={quickGame ?? "all"} size={30} />
           </span>
           <span className={styles.quickText}>
             <b>Vào nhanh</b>
-            <small>{quickGame ? `${name(quickGame)} · ${economyName(quickEco, quickStake)}` : "Chọn một trò trong danh sách"}</small>
+            <small>{quickGame && !canQuick ? "Chọn loại bàn khác" : quickGame ? `${name(quickGame)} · ${economyName(quickEco, quickStake)}` : "Chọn một trò trong danh sách"}</small>
           </span>
         </button>
         <form

@@ -505,7 +505,7 @@ export const POIS: PoiDef[] = [
     zoneId: "z2_ben_sen",
     at: { x: 420, y: 85 },
     radius: 10,
-    minLevel: 10,
+    minLevel: 1,
     npc: "npc_anh_phuc",
   },
   {

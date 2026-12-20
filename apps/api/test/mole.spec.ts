@@ -30,6 +30,9 @@ describe("Đuổi Chuột Đồng qua API", () => {
         keys.set(key, value);
         return true;
       },
+      deleteIfEqual: async (key: string, expected: string) => {
+        if (keys.get(key) === expected) keys.delete(key);
+      },
       del: async (key: string) => {
         keys.delete(key);
       },
@@ -51,7 +54,7 @@ describe("Đuổi Chuột Đồng qua API", () => {
     };
     const db = {
       player: {
-        findUniqueOrThrow: vi.fn().mockResolvedValue({ level: poi.minLevel }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ level: 10 }).mockResolvedValueOnce({ level: 9 }),
       },
       $transaction: vi.fn((fn) =>
         fn({
@@ -75,6 +78,10 @@ describe("Đuổi Chuột Đồng qua API", () => {
     );
     const endBeforeMidnight = Date.parse("2026-12-06T16:59:59.900Z");
     const now = endBeforeMidnight - config.mole.durationMs;
+    expect(poi.minLevel).toBe(1);
+    await expect(service.start("p", now)).rejects.toThrow("Cấp 10");
+    const canceled = await service.start("p", now);
+    await service.finish("p", { roundId: canceled.roundId, cancel: true, inputs: [] }, now);
     const round = await service.start("p", now);
     const { cell, atMs } = moleSchedule(round.seed, round.rules)[0]!;
     const input = { roundId: round.roundId, inputs: [{ cell, atMs }] };
@@ -94,6 +101,9 @@ describe("Đuổi Chuột Đồng qua API", () => {
       score: 10,
       tickets: 1,
     });
+    await service.start("p", endsAt + 300);
+    await service.finish("p", input, endsAt + 400);
+    await expect(service.start("p", endsAt + 500)).rejects.toThrow("đang có");
     expect(db.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.ledgerTransaction.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ createdAt: new Date(endBeforeMidnight) }),

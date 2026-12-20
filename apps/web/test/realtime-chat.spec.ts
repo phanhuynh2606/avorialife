@@ -32,6 +32,7 @@ function makeFakeSocket() {
     cb?: (ack: any) => void,
   ) => {
     if (
+      ev === RealtimeEvents.MINIGAME_LOBBY ||
       ev === RealtimeEvents.CHAT_SEND ||
       ev === RealtimeEvents.ZONE_JOIN ||
       ev === RealtimeEvents.ZONE_LEAVE ||
@@ -47,6 +48,25 @@ function makeFakeSocket() {
 }
 
 describe("Web realtime chat client (R7)", () => {
+  it("xóa bàn hết hạn khi nối lại và tải số dư sau tất toán", () => {
+    const sock = makeFakeSocket();
+    const onMinigameState = vi.fn();
+    const onMinigameBalance = vi.fn();
+    const rt = createRealtimeClient({
+      onSnapshot: vi.fn(), onSpawn: vi.fn(), onMoved: vi.fn(), onDespawn: vi.fn(),
+      onCorrection: vi.fn(), onReplaced: vi.fn(), onReconnecting: vi.fn(), onError: vi.fn(),
+      onMinigameState, onMinigameBalance,
+    }, () => sock as unknown as ReturnType<NonNullable<Parameters<typeof createRealtimeClient>[1]>>);
+    sock.emit(RealtimeEvents.MINIGAME_STATE, { venue: "cong_vien" });
+    rt.joinZone();
+    sock.emit(RealtimeEvents.ZONE_SNAPSHOT, { zoneId: "city", players: [] });
+    sock.emitted.find((e) => e.ev === RealtimeEvents.MINIGAME_LOBBY)?.cb?.({ ok: true, myTableId: null });
+    expect(onMinigameState).toHaveBeenLastCalledWith(null);
+    sock.emit(RealtimeEvents.MINIGAME_BALANCE);
+    expect(onMinigameBalance).toHaveBeenCalledOnce();
+    rt.dispose();
+  });
+
   it("reuses the exam resume key on reload and clears it on exit", () => {
     const storage = new Map<string, string>();
     vi.stubGlobal("sessionStorage", {

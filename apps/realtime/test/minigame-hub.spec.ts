@@ -54,6 +54,7 @@ let config: typeof MINIGAME_CONFIG;
 let hub: MinigameHub;
 let views: Map<string, TableView>;
 let played: string[][];
+const balanceChanged = vi.fn();
 const awardTickets = vi.fn<NonNullable<MinigameWalletStore["awardTickets"]>>();
 
 beforeEach(() => {
@@ -63,11 +64,13 @@ beforeEach(() => {
   config.games.caro.enabled = true;
   views = new Map();
   played = [];
+  balanceChanged.mockClear();
   awardTickets.mockReset().mockResolvedValue({});
   hub = new MinigameHub({
+    balanceChanged,
     played: (ids) => played.push(ids),
     config: { get: async () => config },
-    emit: (id, view) => views.set(id, view),
+    emit: (id, view) => view ? views.set(id, view) : views.delete(id),
     now: Date.now,
     rng: () => 0,
     wallet: {
@@ -160,6 +163,8 @@ describe("MinigameHub", () => {
     }
     vi.setSystemTime(new Date(+finishedAt + 2));
     await vi.advanceTimersByTimeAsync(0);
+    expect(balanceChanged).toHaveBeenCalledWith(host.playerId);
+    expect(balanceChanged).toHaveBeenCalledWith(guest.playerId);
     expect(awardTickets).toHaveBeenCalledWith(expect.objectContaining({
       cfg: expect.objectContaining({ dailyCap: 12, win }),
       now: finishedAt,
@@ -233,7 +238,11 @@ describe("MinigameHub", () => {
     expect(t2.tableId).not.toBe(t1.tableId);
     // bạn ở tầng 2 vào bàn tầng 1 bằng mã: được xem
     await hub.join(inHall("E", 2), { code: views.get("A")!.code, spectate: true });
+    hub.leaveSpectator("E", { code: "khu_tro_choi", room: 1 });
     expect(views.get("E")).toMatchObject({ id: t1.tableId });
+    hub.leaveSpectator("E", { code: "khu_tro_choi", room: 2 });
+    expect(views.has("E")).toBe(false);
+    expect(hub.tableOf("E")).toBeNull();
     // người ngoài phố không vào được bàn trong Cung Giải Trí
     await expect(hub.join(player("F"), { tableId: t2.tableId })).rejects.toMatchObject({ code: "NOT_IN_RANGE" });
   });
@@ -244,6 +253,7 @@ describe("MinigameHub", () => {
     await hub.create(a, { ...createIntent, venue: "khu_tro_choi", spot });
     hub.disconnect("A");
     vi.advanceTimersByTime(config.runtime.seatHoldMs + 1);
+    expect(views.has("A")).toBe(false);
     // hết giữ ghế, bàn bị xoá nên chỗ trống mở được bàn mới
     await expect(hub.create(a, { ...createIntent, venue: "khu_tro_choi", spot })).resolves.toMatchObject({ tableId: expect.any(String) });
   });
@@ -336,7 +346,7 @@ describe("MinigameHub", () => {
     const calls: ((a: unknown) => void)[] = [];
     hub = new MinigameHub({
       config: { get: async () => config },
-      emit: (id, view) => views.set(id, view),
+      emit: (id, view) => view ? views.set(id, view) : views.delete(id),
       now: Date.now,
       rng: () => 0,
       botMove: () => new Promise((resolve) => calls.push(resolve)),
@@ -376,6 +386,9 @@ describe("MinigameHub", () => {
     expect(views.get(watcher.playerId)?.view).toEqual({ seat: 1, count: 1 });
     hub.act(watcher.playerId, { turn: views.get(watcher.playerId)!.turn, action: "count" });
     expect(views.get(watcher.playerId)?.view).toEqual({ seat: 1, count: 2 });
+    hub.act(host.playerId, { turn: views.get(host.playerId)!.turn, action: "count" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(awardTickets).not.toHaveBeenCalled();
   });
 
   it("reconnect giữ ghế và gửi state ngay", async () => {
@@ -461,6 +474,27 @@ describe("MinigameHub", () => {
     expect(hub.tableOf(guest.playerId)).toBeNull();
   });
 
+  it("chuyển chủ ngay và không giữ ghế cũ khi chơi lại", async () => {
+    const tableId = await withGuest();
+    await hub.cmd(host.playerId, start);
+    hub.leave(host.playerId);
+    expect(views.get(guest.playerId)?.hostId).toBe(guest.playerId);
+    await hub.cmd(guest.playerId, { cmd: "rematch" });
+    await hub.join(host, { tableId });
+    await vi.advanceTimersByTimeAsync(config.runtime.seatHoldMs + 1);
+    expect(hub.tableOf(host.playerId)).toBe(tableId);
+  });
+
+  it("đóng Bầu Cua có Bot khi người cuối rời và xóa màn hình khán giả", async () => {
+    const { tableId } = await hub.create(host, { ...createIntent, game: "baucua" });
+    await hub.cmd(host.playerId, { cmd: "addBot" });
+    await hub.cmd(host.playerId, start);
+    await hub.join(watcher, { tableId, spectate: true });
+    hub.leave(host.playerId);
+    expect(views.has(watcher.playerId)).toBe(false);
+    expect((await hub.lobby(host.playerId, venue)).tables).toHaveLength(0);
+  });
+
   it("rời giữa ván 2 người là bỏ cuộc, bàn kết thúc", async () => {
     await withGuest();
     await hub.cmd(host.playerId, start);
@@ -488,6 +522,7 @@ describe("MinigameHub", () => {
     await vi.advanceTimersByTimeAsync(
       config.runtime.awayMs + config.runtime.endedTableTtlMs,
     );
+    expect(views.has(host.playerId)).toBe(false);
     expect(hub.tableOf(host.playerId)).toBeNull();
     expect(hub.tableOf(guest.playerId)).toBeNull();
   });

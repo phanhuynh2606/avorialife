@@ -39,6 +39,7 @@ export const RealtimeEvents = {
   MINIGAME_LEAVE: "minigame:leave",
   MINIGAME_CMD: "minigame:cmd",
   MINIGAME_ACT: "minigame:act",
+  MINIGAME_BALANCE: "minigame:balance",
   MINIGAME_STATE: "minigame:state",
   MINIGAME_INVITE_OPTIONS: "minigame:invite:options",
   MINIGAME_INVITE_SEND: "minigame:invite:send",
