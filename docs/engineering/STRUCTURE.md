@@ -397,7 +397,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 |---|---|
 | `withIdempotency`, `requireIdempotencyKey` (`idempotency.ts`) | Mọi POST làm thay đổi tiền/đồ: chống gửi lặp |
 | `lockPlayer`, `lockPlayerRow`, `grantXp`, `changeEnergy`, `getEffectiveEnergy`, `needsOf`, `gainMood` (`player-state.ts`) | Đọc/sửa thể lực, XP, nhu cầu, tâm trạng trong transaction |
-| `addInventoryItem`, `removeInventoryItem`, `countInventoryItem`, `inventoryRoom` (`inventory.ts`) | Thêm/bớt/đếm đồ trong túi |
+| `addInventoryItem`, `removeInventoryItem`, `countInventoryItem`, `inventoryRoom`, `convertLegacyFunTickets` (`inventory.ts`) | Thêm/bớt/đếm đồ trong túi; `convertLegacyFunTickets` đổi Phiếu Giải Trí cũ (vật phẩm `fun_ticket`) trong túi/rương sang ví trong transaction (`InventoryService.list` gọi mỗi lần tải túi) |
 | `removeShipperCargo` (`packages/database/src/shipper.ts`) | Thu hồi stack quán cấp theo ID đơn trong transaction của API hoặc realtime |
 | `assertNearPoi` (`poi-range.ts`) | Kiểm người chơi đứng trong vùng POI. Shipper dùng cho nghiệp vụ hồ sơ; xác nhận lấy/giao dùng `shipperStoppedAt` với dữ liệu hành trình realtime. |
 | `eatFood` (`food.ts`), `gainServiceAffinity` (`affinity.ts`), `settleBuildJobs` (`build-jobs.ts`) | Ăn uống, thân thiết NPC, chốt việc xây |

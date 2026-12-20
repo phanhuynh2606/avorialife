@@ -12,6 +12,7 @@ describe("giá vật phẩm trong inventory", () => {
           .mockResolvedValue({ inventoryCapacity: 10, home: null }),
       },
       inventoryItem: {
+        aggregate: vi.fn().mockResolvedValue({ _sum: { quantity: null } }),
         findMany: vi.fn().mockResolvedValue([
           {
             id: "item",

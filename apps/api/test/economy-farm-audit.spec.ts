@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@avoria/database";
 import {
+  ATTENDANCE_FUN_TICKET_CODE,
   DEFAULT_GAMEPLAY_CONFIG,
   QuestEvents,
   testConfigReader,
 } from "@avoria/game-config";
-import { addInventoryItem } from "../src/common/inventory";
+import { addInventoryItem, convertLegacyFunTickets } from "../src/common/inventory";
 import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 import type { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { GiftcodeService } from "../src/modules/giftcode/giftcode.service";
@@ -339,5 +340,101 @@ describe("Giao dịch kinh tế và nông trại", () => {
     );
     expect(upsert).not.toHaveBeenCalled();
     expect(track).not.toHaveBeenCalled();
+  });
+
+  // Ví và sổ cái giả cho applyLedger: lần đọc đầu là số dư cũ, lần sau là số dư sau khi cộng
+  const walletTx = (tickets: number) => ({
+    ledgerTransaction: { create: vi.fn().mockResolvedValue({ id: "lt" }) },
+    wallet: {
+      findUniqueOrThrow: vi
+        .fn()
+        .mockResolvedValueOnce({ gold: 0n, gems: 0, tickets: 0 })
+        .mockResolvedValueOnce({ gold: 0n, gems: 0, tickets }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    ledgerEntry: { create: vi.fn().mockResolvedValue({}) },
+  });
+  const legacyTicket = {
+    code: ATTENDANCE_FUN_TICKET_CODE,
+    name: "Phiếu Giải Trí",
+    type: "MATERIAL" as const,
+    quantity: 10,
+  };
+
+  it("Phiếu Giải Trí cũ trong túi: khoá rồi đếm lại, xoá đồ và cộng ví; hết phiếu thì không ghi gì", async () => {
+    const calls: string[] = [];
+    const tx = {
+      ...walletTx(10),
+      $queryRaw: vi.fn(() => calls.push("lock")),
+      inventoryItem: {
+        aggregate: vi
+          .fn()
+          .mockResolvedValueOnce({ _sum: { quantity: 10 } })
+          .mockResolvedValueOnce({ _sum: { quantity: 10 } })
+          .mockResolvedValueOnce({ _sum: { quantity: null } }),
+        deleteMany: vi.fn(() => calls.push("delete")),
+      },
+      ledgerTransaction: {
+        create: vi.fn(() => {
+          calls.push("ledger");
+          return Promise.resolve({ id: "lt" });
+        }),
+      },
+    };
+
+    await expect(convertLegacyFunTickets(tx as never, "player")).resolves.toBe(10);
+    expect(calls).toEqual(["lock", "delete", "ledger"]);
+    expect(tx.inventoryItem.deleteMany).toHaveBeenCalledWith({
+      where: { playerId: "player", itemDefinition: { code: ATTENDANCE_FUN_TICKET_CODE } },
+    });
+    expect(tx.wallet.updateMany).toHaveBeenCalledWith({
+      where: { playerId: "player" },
+      data: { tickets: { increment: 10 } },
+    });
+    expect(tx.ledgerEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ currency: "TICKET", direction: "CREDIT", amount: 10n }),
+    });
+
+    // Chạy lại khi đã hết phiếu: chỉ đếm, không khoá, không ghi sổ cái
+    calls.length = 0;
+    await expect(convertLegacyFunTickets(tx as never, "player")).resolves.toBe(0);
+    expect(calls).toEqual([]);
+    expect(tx.ledgerTransaction.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("Phiếu Giải Trí cũ trong thư cộng thẳng vào ví, không thêm vào túi", async () => {
+    const tx = {
+      $queryRaw: vi.fn(),
+      player: {
+        findUnique: vi.fn().mockResolvedValue({}),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ inventoryCapacity: 30 }),
+      },
+      inventoryItem: { aggregate: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      itemDefinition: { upsert: vi.fn() },
+      mail: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "mail",
+          kind: "SYSTEM",
+          claimedAt: null,
+          expiresAt: new Date("2027-01-01T00:00:00Z"),
+          attachments: { items: [legacyTicket] },
+        }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      ...walletTx(10),
+    };
+
+    const result = await new MailService(database(tx), config).claim("player", "mail", now);
+
+    expect(result).toMatchObject({ tickets: 10, items: [], complete: true });
+    expect(tx.wallet.updateMany).toHaveBeenCalledWith({
+      where: { playerId: "player" },
+      data: { tickets: { increment: 10 } },
+    });
+    expect(tx.ledgerTransaction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ idempotencyKey: "mail:mail:tickets", reason: "MAIL_CLAIM" }),
+    });
+    expect(tx.itemDefinition.upsert).not.toHaveBeenCalled();
+    expect(tx.mail.update.mock.calls[0]![0].data).toMatchObject({ attachments: {}, claimedAt: now });
   });
 });

@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException } from "@nestjs/common";
-import type { ItemType, Prisma } from "@avoria/database";
-import type { InventoryConfig } from "@avoria/game-config";
+import { applyLedger, type ItemType, type Prisma } from "@avoria/database";
+import { ATTENDANCE_FUN_TICKET_CODE, type InventoryConfig } from "@avoria/game-config";
 import { lockPlayerRow } from "./player-state";
 
 type Tx = Prisma.TransactionClient;
@@ -206,4 +207,31 @@ export async function removeInventoryItem(
   if (remaining > 0) {
     throw new BadRequestException(`Không đủ ${code} trong túi đồ`);
   }
+}
+
+/**
+ * Đổi Phiếu Giải Trí cũ (vật phẩm fun_ticket từ Chuyên Cần trước 05/12, không chi được)
+ * trong túi/rương sang Phiếu trong ví 1:1. Xoá vật phẩm và cộng ví cùng giao dịch nên chạy lại không cộng hai lần.
+ */
+export async function convertLegacyFunTickets(tx: Tx, playerId: string) {
+  const where = { playerId, itemDefinition: { code: ATTENDANCE_FUN_TICKET_CODE } };
+  const count = async () =>
+    (await tx.inventoryItem.aggregate({ where, _sum: { quantity: true } }))._sum.quantity ?? 0;
+  // Đếm trước khi khoá: lượt tải thường không có phiếu nên chỉ tốn 1 truy vấn
+  if ((await count()) <= 0) return 0;
+  // Khoá rồi đếm lại: 2 phiên cùng tải thì phiên sau thấy 0, không cộng hai lần
+  await lockPlayerRow(tx, playerId);
+  const quantity = await count();
+  if (quantity <= 0) return 0;
+  await tx.inventoryItem.deleteMany({ where });
+  await applyLedger(
+    tx,
+    playerId,
+    [{ currency: "TICKET", delta: BigInt(quantity) }],
+    // Cùng lý do với lúc nhận mốc Chuyên Cần; không tính vào trần 30 phiếu/ngày
+    "QUEST_REWARD",
+    { type: "quest", id: "legacy_fun_ticket" },
+    `fun-ticket:convert:${randomUUID()}`,
+  );
+  return quantity;
 }

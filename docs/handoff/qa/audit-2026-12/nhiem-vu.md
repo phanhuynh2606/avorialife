@@ -44,6 +44,7 @@ Mốc audit `80b3ab2`. Phát hiện **0 P0 · 5 P1 · 3 P2**. Các dẫn chứng
 - **Thực tế** Người chơi nhận vật phẩm hoặc thư nhưng `wallet.tickets` không tăng.
 - **Đã sửa và kiểm tra** Thưởng vào ví qua ledger `QUEST_REWARD` trong cùng transaction đánh dấu đã nhận. Test `quest.spec.ts` kiểm đường ledger. `quest-weekly.db.spec.ts` xác nhận ví tăng 10, túi không có vật phẩm dư và lượt nhận lại bị chặn. Đã đồng bộ mô tả nhận thưởng tại [Notion 27, mục C.12](https://app.notion.com/p/415c49753825815fba9cd72f8c7b6845).
 - **Còn mở** Cần PO chốt khôi phục cho các lượt cũ có `fun_ticket` trong túi hoặc thư. Việc đối soát phải dựa trên mốc đã nhận từng tuần để tránh cấp bù hai lần.
+- **Đã đối soát 21/12/2026** Điều phối viên chốt (thay PO): đổi 1:1 sang tiền tệ `TICKET` trong ví, tự động, không sửa tay DB. `convertLegacyFunTickets` (`apps/api/src/common/inventory.ts`) xoá vật phẩm và cộng ví trong cùng giao dịch, `InventoryService.list` gọi mỗi lần tải túi; thư còn `fun_ticket` thì cộng ví lúc bấm Nhận. Sau 05/12 mốc Chuyên Cần không còn phát vật phẩm nên mỗi người chỉ đổi một lần, không cần đối soát theo tuần. Chi tiết ở [báo cáo ngày 21/12/2026](../../../reports/2026-12-21.md).
 
 ## P2
 
