@@ -41,3 +41,54 @@ Dấu — ở bảng trên chỉ số liệu cũ chưa công bố cho ngưỡng 
 | Phố | 4× | 2 | 1954 | 33960 | 1008 | 6105 | 591, 883, 860, 314, 343, 535, 844, 310, 409 | 33 | -4934 |
 | Vườn | 4× | 3 | 549 | 22183 | 2423 | 5450 | 405, 2333, 491, 427 | 104 | — |
 | Phố | 4× | 3 | 2013 | 33595 | 966 | 6028 | 550, 796, 796, 310, 322, 799, 405 | 23 | -5138 |
+
+## Sau 66240c7b
+
+**NVIDIA Turing đạt cả ba tiêu chí trong 5/5 lượt ở mỗi mức CPU. Intel Gen-9 chưa đạt khi ra phố ở 1×.** Trên Intel, trung vị khoảng rAF lớn nhất ở vườn đạt 291 ms, nhưng hai lượt vẫn vượt 300 ms. Không có kết quả Intel 4× mới để kết luận cho nhóm đó.
+
+Đo ngày 20/12/2026 sau khi bản tin production hiện “Màn chờ vào vườn bớt khựng khi chuẩn bị động tác của nhân vật.” Đợt này gồm 32f92906 và 66240c7b theo thông tin triển khai. Áp dụng [cách đo trên](#cách-đo), Chrome WebGPU 1366 × 768, mức Trung, 5 lượt mỗi nhóm. Mỗi ô mới ghi **trung vị (nhỏ nhất–lớn nhất)**. Đơn vị thời gian là ms.
+
+### Đối chiếu với 70947feb trên Intel Gen-9
+
+| Chỉ số 1× | Trước, trung vị 3 lượt | Sau, 5 lượt | Kết quả sau |
+|---|---:|---:|---|
+| Vườn, hết màn chờ | 9437 | 14627 (8701–16965) | Không có ngưỡng riêng |
+| Vườn, rAF lớn nhất | 432 | 291 (164–674) | Đạt theo trung vị, 3/5 lượt ≤300 |
+| Phố, hết màn chờ | 10985 | 27758 (17099–29284) | Chưa đạt, 0/5 lượt <15000 |
+| Phố, rAF lớn nhất | 285 | 529 (332–629) | Chưa đạt, 0/5 lượt ≤300 |
+
+Lần trước có 2/3 lượt Intel 1× hoàn tất dựng sẵn phố trước khi qua cổng, lần này 0/5. Một mẫu tải CPU toàn máy trong nhóm này là 87%. Không thể tách ảnh hưởng của tải máy và dựng sẵn để quy chênh lệch cho hai thay đổi mã nguồn.
+
+### NVIDIA Turing
+
+| Chỉ số | 5 lượt | Kết quả |
+|---|---:|---|
+| Vườn 1×, hết màn chờ | 7358 (7264–8342) | Không có ngưỡng riêng |
+| Vườn 1×, rAF lớn nhất | 157 (135–169) | Đạt 5/5 |
+| Phố 1×, hết màn chờ | 9761 (9152–10552) | Đạt 5/5 |
+| Phố 1×, rAF lớn nhất | 216 (213–232) | Đạt 5/5 |
+| Phố 4×, số tác vụ >50 ms trong 8 giây đầu | 0 (0–4) | Đạt 5/5 |
+
+Khi chuyển sang nhóm 4×, một lượt hết thời gian chờ và một lượt mất kết nối với Chrome trước khi thu đủ dữ liệu. Không tính hai lượt dở dang. Sau khi mở lại, game báo NVIDIA Turing thay cho Intel Gen-9. Đo đủ 5 lượt 4× rồi thêm 5 lượt 1× trên NVIDIA. Dùng lại cache trong từng phiên. Không đối chiếu khác GPU với 70947feb. Cả 10 lượt NVIDIA đều có dấu mốc dựng sẵn trước cổng. Số 0 ở cột tác vụ sau tải chỉ áp dụng cho cửa sổ 8 giây, không bao gồm lúc dựng phố.
+
+### Dữ liệu từng lượt
+
+Đơn vị ms, trừ số lượt và số tác vụ. Cột cuối là thời điểm ghi nhận `hanoi-geometry-preloaded` so với lần nhấn S cuối. Dấu — nghĩa là không ghi nhận mốc.
+
+| GPU và CPU | Lượt | Vườn hết chờ | Vườn rAF max | Phố hết chờ | Phố rAF max | Phố >50 ms trong 8 giây | Dựng xong so với S |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Intel Gen-9 1× | 1 | 8701 | 164 | 17099 | 332 | 0 | — |
+| Intel Gen-9 1× | 2 | 14627 | 487 | 28976 | 629 | 0 | — |
+| Intel Gen-9 1× | 3 | 16965 | 674 | 29284 | 525 | 0 | — |
+| Intel Gen-9 1× | 4 | 15294 | 291 | 27758 | 568 | 0 | — |
+| Intel Gen-9 1× | 5 | 10501 | 206 | 22853 | 529 | 0 | — |
+| NVIDIA Turing 4× | 1 | 26673 | 893 | 33078 | 1007 | 4 | -11308 |
+| NVIDIA Turing 4× | 2 | 24035 | 726 | 31406 | 895 | 0 | -11881 |
+| NVIDIA Turing 4× | 3 | 28239 | 816 | 32152 | 1100 | 0 | -10426 |
+| NVIDIA Turing 4× | 4 | 21225 | 824 | 33505 | 972 | 0 | -10556 |
+| NVIDIA Turing 4× | 5 | 21059 | 600 | 30129 | 832 | 0 | -11293 |
+| NVIDIA Turing 1× | 1 | 8342 | 169 | 9862 | 219 | 0 | -25754 |
+| NVIDIA Turing 1× | 2 | 7292 | 136 | 9761 | 232 | 0 | -26099 |
+| NVIDIA Turing 1× | 3 | 7264 | 135 | 10552 | 213 | 0 | -25846 |
+| NVIDIA Turing 1× | 4 | 7358 | 165 | 9463 | 215 | 0 | -25695 |
+| NVIDIA Turing 1× | 5 | 7382 | 157 | 9152 | 216 | 0 | -25003 |
