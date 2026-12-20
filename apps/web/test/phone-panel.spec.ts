@@ -15,6 +15,7 @@ vi.mock("react", async (importOriginal) => {
   const react = await importOriginal<typeof import("react")>();
   return { ...react, useState: vi.fn(react.useState) };
 });
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const props: ComponentProps<typeof PhonePanel> = {
   bridge: createGameBridge(),
@@ -50,14 +51,16 @@ describe("Điện thoại", () => {
     expect(harvestHint(false, "2026-12-18T08:00:00Z", now)).toBe("Đến giờ thu hoạch");
     expect(harvestHint(true, null, now)).toBe("Đã chín");
   });
-  it("chỉ cho đổi thứ tự từ 15 ứng dụng, không tính liên kết Góp ý", () => {
-    const hudApps = { bag: "Túi", quests: "Nhiệm vụ", friends: "Bạn", mail: "Thư" };
+  it("chỉ cho đổi thứ tự từ 15 ứng dụng, tính cả app Góp ý", () => {
+    // Bạn bè và Hộp thư nằm ở dock: lưới có Túi + 9 app trang chủ = 10, cộng 4 app dock là 14.
+    const hudApps = { bag: "Túi", friends: "Bạn", mail: "Thư" };
     const settings = { ...props, initialApp: PHONE_APP.SETTINGS, hudApps };
     expect(renderToStaticMarkup(createElement(PhonePanel, settings))).not.toContain("Chỉnh trang chủ");
     const html = renderToStaticMarkup(createElement(PhonePanel, {
       ...settings, hudApps: { ...hudApps, chat: "Chat" },
     }));
-    expect(html).toContain("Ghim Chat lên đầu");
+    expect(html).toContain("Ghim Góp ý lên đầu");
+    expect(html).toMatch(/11(<!-- -->)?\. (<!-- -->)?Góp ý/);
   });
 
   it("giữ bốn ứng dụng cố định và hiện thông báo theo từng ứng dụng", () => {
@@ -74,6 +77,7 @@ describe("Điện thoại", () => {
       "Hợp tác xã",
       "Ví & Chợ",
       "Cài đặt",
+      "Góp ý",
       "Crab, có đơn mới",
       "Bản Đồ",
       "Bạn bè",
@@ -95,6 +99,7 @@ describe("Điện thoại", () => {
     [PHONE_APP.GUILD, "Danh bạ hợp tác xã"],
     [PHONE_APP.WALLET, "Lịch sử giao dịch"],
     [PHONE_APP.SETTINGS, "Hình nền điện thoại"],
+    [PHONE_APP.FEEDBACK, "Gửi góp ý"],
   ] as const)("render %s trong khung điện thoại", (app, content) => {
     const html = renderPhone(app);
     expect(html).toContain('class="ph-inline-body"');

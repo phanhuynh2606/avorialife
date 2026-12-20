@@ -30,7 +30,17 @@ import { jobPinStatus } from "../lib/city-discovery";
 import { matchesMapFilter } from "./city-map-view";
 import { PhoneEventsCard } from "./PhoneEventsCard";
 import { DiscoveryBook } from "./play/DiscoveryBook";
-import { PhoneSettings, usePhoneWallpaper, wallpaperUrl } from "./play/PhoneSettings";
+import { PhoneFeedback } from "./play/PhoneFeedback";
+import {
+  DEFAULT_WALLPAPER,
+  PHONE_WALLPAPERS,
+  PhoneSettings,
+  isWallpaperUnlocked,
+  needsOwnedTitles,
+  useOwnedTitles,
+  usePhoneWallpaper,
+  wallpaperUrl,
+} from "./play/PhoneSettings";
 import styles from "./PhonePanel.module.css";
 import type { DailyQuestResponse } from "./QuestPanel";
 
@@ -51,6 +61,7 @@ export const PHONE_APP = {
   CHAT: "chat",
   KITCHEN: "kitchen",
   MARKET: "market",
+  FEEDBACK: "feedback",
   ORDERS: "orders",
   GIFTS: "gifts",
   SHOP: "shop",
@@ -107,6 +118,7 @@ const HOME_APPS: AppSpec[] = [
   },
   { id: PHONE_APP.WALLET, icon: Icon.coin, tone: "ph-t-gold", label: "Ví & Chợ", brand: "Ví & Chợ", tagline: "Sao kê và Chợ trời" },
   { id: PHONE_APP.SETTINGS, icon: Icon.settings, tone: styles.gray ?? "", label: "Cài đặt", brand: "Cài đặt", tagline: "Hình nền điện thoại" },
+  { id: PHONE_APP.FEEDBACK, icon: Icon.tip, tone: "ph-t-gold", label: "Góp ý", brand: "Góp ý", tagline: "Báo lỗi, đề xuất và lộ trình" },
 ];
 const MAP_APP: AppSpec = {
   id: PHONE_APP.MAP,
@@ -181,7 +193,7 @@ interface PhonePanelProps {
   onEventsChanged?: () => void;
   daily: DailyQuestResponse | null;
   apps: Record<
-    Exclude<PhoneApp, HudPhoneApp | typeof PHONE_APP.CRAB | typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.DISCOVERY | typeof PHONE_APP.SETTINGS>,
+    Exclude<PhoneApp, HudPhoneApp | typeof PHONE_APP.CRAB | typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.DISCOVERY | typeof PHONE_APP.SETTINGS | typeof PHONE_APP.FEEDBACK>,
     React.ReactNode
   > & {
     [PHONE_APP.CRAB]: (onPickMap: () => void) => React.ReactNode;
@@ -222,6 +234,10 @@ export function PhonePanel({
   const scrollIndicatorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [mapAspect, setMapAspect] = useState(260 / 185);
   const [wallpaper, setWallpaper] = usePhoneWallpaper();
+  // Hình nền đã lưu mà không còn đủ điều kiện (đổi tài khoản trên cùng máy) thì về mặc định.
+  const savedWallpaper = PHONE_WALLPAPERS.find(({ id }) => id === wallpaper) ?? PHONE_WALLPAPERS[0];
+  const ownedTitles = useOwnedTitles(screen === PHONE_APP.SETTINGS || needsOwnedTitles(savedWallpaper));
+  const shownWallpaper = isWallpaperUnlocked(savedWallpaper, { level, titles: ownedTitles }) ? wallpaper : DEFAULT_WALLPAPER;
   const [order, setOrder] = useState<string[]>([]);
   useEffect(() => {
     try {
@@ -402,7 +418,7 @@ export function PhonePanel({
             className={screen ? "ph-screen" : `ph-screen ${styles.wall}`}
             data-app={screen ?? undefined}
             onScrollCapture={showScrollIndicator}
-            style={{ "--ph-wall": `url(${wallpaperUrl(wallpaper)})` } as React.CSSProperties}
+            style={{ "--ph-wall": `url(${wallpaperUrl(shownWallpaper)})` } as React.CSSProperties}
           >
             <div className="ph-top-bar">
               <time className="num">{clock.text}</time>
@@ -581,8 +597,10 @@ export function PhonePanel({
                         if (inCity) onClose();
                       }} />
                     ) : screen === PHONE_APP.SETTINGS ? (
-                      <PhoneSettings wallpaper={wallpaper} onWallpaper={setWallpaper}
+                      <PhoneSettings wallpaper={shownWallpaper} onWallpaper={setWallpaper} level={level} titles={ownedTitles}
                         apps={canReorder ? gridApps : []} onMove={moveApp} />
+                    ) : screen === PHONE_APP.FEEDBACK ? (
+                      <PhoneFeedback />
                     ) : screen === PHONE_APP.CRAB ? (
                       apps[screen](() => {
                         setMapMode("all");
@@ -630,15 +648,6 @@ export function PhonePanel({
                         guided={guidedApp === app.id}
                       />
                     ))}
-                  <a
-                    className="ph-app"
-                    href="/gop-y"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span className="ph-tile ph-t-gold"><Icon.tip /></span>
-                    <strong>Góp ý <span aria-hidden>↗</span></strong>
-                  </a>
                   </div>
                 </div>
                 <div className="ph-launcher-footer">

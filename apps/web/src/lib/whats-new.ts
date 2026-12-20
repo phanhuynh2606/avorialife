@@ -4,6 +4,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Ô chat khu vực có nút mic: bấm rồi nói tiếng Việt, lời nói được chèn vào ô tin nhắn, bấm lần nữa để dừng. Nút chỉ hiện khi trình duyệt có hỗ trợ.",
+      "Điện thoại có app Góp ý: gửi góp ý ngay trong game và xem Lộ trình các góp ý đã lên kế hoạch, đang làm hoặc đã xong.",
+      "Hình nền điện thoại thêm ba mẫu: Phố mưa mở ở Cấp 10, Trăng rằm ở Cấp 20 và Cầu vồng Hồ Gươm cho người có danh hiệu Thợ săn cầu vồng.",
       "Sọc đỏ trắng liền màu từ mặt trên xuống thành bó vỉa ở các nút giao lớn và lối ra cầu Thê Húc. Sân sát hạch B cũng có thêm viền đỏ trắng.",
       "Sau cơn mưa ban ngày, đến bờ Hồ Gươm ngắm cầu vồng và sưu tầm bưu thiếp để mở danh hiệu Thợ săn cầu vồng.",
       "Bản đồ lớn có thẻ địa điểm ghi giờ có mặt của NPC, dịch vụ, mẹo và chú thích văn hoá. Ghim tối đa 3 chặng để dẫn đường nối tiếp; ghim được giữ lại sau khi tải lại trang.",

@@ -264,6 +264,26 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+.hd2-chat-mic {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f5e6c8;
+  font-size: 16px;
+  cursor: pointer;
+}
+.hd2-chat-mic:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.hd2-chat-mic[aria-pressed="true"] {
+  background: #d0503a;
+  color: #fff;
+}
 .hd2-emote-bar {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

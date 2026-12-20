@@ -11,11 +11,40 @@ import {
   type EmoteCode,
 } from "@avoria/game-config";
 import type { Profile } from "../Hud";
-import { Icon } from "../icons";
+import { GiMicrophone, Icon } from "../icons";
 import { FlagIcon } from "../svgIcons";
 import mapHud from "../city-map-hud.module.css";
 
 const QUICK_PHRASES = ["Xin chào", "Cảm ơn", "Xin lỗi", "Haha"];
+const MIC_NOTICE_MS = 4000;
+
+// Web Speech API chưa có trong lib.dom: chỉ khai báo phần đang dùng.
+interface SpeechRecognitionEvent extends Event {
+  resultIndex: number;
+  results: { length: number; [index: number]: { isFinal: boolean; [index: number]: { transcript: string } } };
+}
+interface SpeechRecognitionLike extends EventTarget {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  onerror: ((event: Event & { error: string }) => void) | null;
+  onend: (() => void) | null;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+/** Lớp nhận dạng giọng nói của trình duyệt; null khi không hỗ trợ. */
+export function speechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const scope = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
+}
 
 export interface HudChatProps {
   active: boolean;
@@ -82,13 +111,82 @@ export function HudChat({
     chatListRef.current.scrollTop = chatListRef.current.scrollHeight;
   }, [chatOpen, chat?.messages.length]);
 
+  // Nút mic chỉ hiện sau khi mount để HTML client không lệch với bản render ở server.
+  const [micReady, setMicReady] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [micNotice, setMicNotice] = useState("");
+  const recognition = useRef<SpeechRecognitionLike | null>(null);
+  const typedBeforeMic = useRef("");
+  const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    setMicReady(!!speechRecognitionCtor());
+    return () => {
+      recognition.current?.abort();
+      clearTimeout(noticeTimer.current);
+    };
+  }, []);
+
+  function showMicNotice() {
+    setMicNotice("Chưa cho phép dùng micro");
+    noticeTimer.current = setTimeout(() => setMicNotice(""), MIC_NOTICE_MS);
+  }
+
   const submitChat = () => {
     if (!chat?.active || chat.pending) return;
     const text = chatInput.trim();
     if (!text) return;
+    recognition.current?.stop();
     setChatInput("");
     chat.onSend(text);
   };
+
+  /** Bấm để nghe tiếng Việt rồi chèn vào ô nhập; bấm lần nữa để dừng, không tự gửi. */
+  function toggleMic() {
+    const running = recognition.current;
+    if (running) {
+      running.stop();
+      return;
+    }
+    const Ctor = speechRecognitionCtor();
+    if (!Ctor) return;
+    clearTimeout(noticeTimer.current);
+    setMicNotice("");
+    const rec = new Ctor();
+    rec.lang = "vi-VN";
+    rec.interimResults = true;
+    rec.continuous = true;
+    typedBeforeMic.current = chatInput;
+    const heard: string[] = [];
+    rec.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const line = event.results[i];
+        const transcript = line?.[0]?.transcript ?? "";
+        if (line?.isFinal) heard.push(transcript.trim());
+        else interim += transcript;
+      }
+      const text = `${typedBeforeMic.current} ${[...heard, interim].join(" ")}`
+        .replace(/\s+/g, " ")
+        .trimStart()
+        .slice(0, CHAT_PROTOCOL_MAX_LENGTH);
+      setChatInput(text);
+    };
+    rec.onerror = (event) => {
+      if (event.error === "not-allowed") showMicNotice();
+    };
+    rec.onend = () => {
+      recognition.current = null;
+      setListening(false);
+    };
+    recognition.current = rec;
+    setListening(true);
+    try {
+      rec.start();
+    } catch {
+      rec.onend?.();
+      showMicNotice();
+    }
+  }
 
   return (
     <section
@@ -224,6 +322,11 @@ export function HudChat({
               {chat.error}
             </div>
           )}
+          {micNotice && (
+            <div className="hd2-chat-err" role="status">
+              {micNotice}
+            </div>
+          )}
           <form
             className="hd2-chat-form"
             onSubmit={(e) => {
@@ -244,6 +347,18 @@ export function HudChat({
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               }}
             />
+            {micReady && (
+              <button
+                type="button"
+                className="hd2-chat-mic"
+                aria-pressed={listening}
+                aria-label={listening ? "Dừng nhập bằng giọng nói" : "Nhập bằng giọng nói"}
+                title={listening ? "Dừng nghe" : "Nói để nhập tin nhắn"}
+                onClick={toggleMic}
+              >
+                <GiMicrophone />
+              </button>
+            )}
             <button
               type="submit"
               className="hd2-chat-send"

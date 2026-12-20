@@ -328,8 +328,8 @@
   --crab-success: #1b6540;
 }
 
-/* Làm nhòe một lớp duy nhất để cuộn thẻ không phải lọc lại hình nền. */
-.ph-screen[data-app]:not([data-app="crab"]) {
+/* Làm nhòe một lớp duy nhất để cuộn thẻ không phải lọc lại hình nền. Crab và Góp ý dùng bảng màu riêng. */
+.ph-screen[data-app]:not([data-app="crab"], [data-app="feedback"]) {
   position: relative;
   isolation: isolate;
   --phone-bg: #07172b52;

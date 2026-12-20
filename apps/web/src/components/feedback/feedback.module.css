@@ -68,6 +68,9 @@
   border: 2px solid #9a6434;
   border-radius: 12px;
   background: linear-gradient(#fff6e0, #f5e3bd);
+  /* Thẻ tự đặt màu chữ để đọc được cả trên nền tối của điện thoại. */
+  color: #412b17;
+  text-shadow: none;
 }
 
 .form,
@@ -157,4 +160,37 @@
 }
 .error {
   color: #8f291a;
+}
+
+.roadmap {
+  display: grid;
+  gap: 14px;
+}
+.roadmap h3 {
+  margin: 0 0 6px;
+  font-size: 1em;
+}
+.roadmap h3 small {
+  color: #7a5a34;
+  font-weight: 500;
+}
+.roadmapList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.roadmapList li {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid #d9c294;
+  border-radius: 10px;
+  background: #fff6e0;
+  color: #412b17;
+  text-shadow: none;
+}
+.roadmapList small {
+  color: #7a5a34;
 }

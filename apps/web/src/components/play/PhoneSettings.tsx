@@ -1,22 +1,65 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { ApiRoutes } from "@avoria/contracts";
+import { RAINBOW_TITLE } from "@avoria/game-config";
+import { useEffect, useRef, useState } from "react";
+import { VehIcon } from "../icons";
+import { api } from "../../lib/api";
 import styles from "./PhoneSettings.module.css";
+
+type WallpaperUnlock = { level: number } | { title: string };
+export interface WallpaperEntry {
+  id: string;
+  name: string;
+  /** Không ghi unlock là mở sẵn. */
+  unlock?: WallpaperUnlock;
+}
 
 export const PHONE_WALLPAPERS = [
   { id: "ho-guom", name: "Hồ Gươm bình minh" },
   { id: "dong-lua", name: "Đồng lúa" },
   { id: "pho-dem", name: "Phố cổ về đêm" },
   { id: "doi-chieu", name: "Đồi chiều" },
-] as const;
+  { id: "mua-pho", name: "Phố mưa", unlock: { level: 10 } },
+  { id: "trang-ram", name: "Trăng rằm", unlock: { level: 20 } },
+  { id: "cau-vong", name: "Cầu vồng Hồ Gươm", unlock: { title: RAINBOW_TITLE.code } },
+] as const satisfies readonly WallpaperEntry[];
 export type PhoneWallpaper = (typeof PHONE_WALLPAPERS)[number]["id"];
 
 const KEY = "avoria.phone.wallpaper";
+export const DEFAULT_WALLPAPER: PhoneWallpaper = PHONE_WALLPAPERS[0].id;
 export const wallpaperUrl = (id: PhoneWallpaper) => `/images/phone/wallpaper-${id}.webp`;
+
+const TITLE_NAMES: Record<string, string> = { [RAINBOW_TITLE.code]: RAINBOW_TITLE.name };
+
+export interface WallpaperUnlockState {
+  level: number;
+  /** Mã danh hiệu đã có; null khi chưa tải xong thì chưa chặn, để hình nền đã lưu không nháy về mặc định. */
+  titles: readonly string[] | null;
+}
+
+// shortcut: kiểm tra mở khoá chỉ ở client vì hình nền là trang trí lưu localStorage; sửa localStorage vẫn chọn được, không ảnh hưởng gameplay
+/** Hình nền đủ cấp hoặc đã có danh hiệu thì mở; mục không ghi unlock mở sẵn. */
+export function isWallpaperUnlocked(entry: WallpaperEntry, { level, titles }: WallpaperUnlockState): boolean {
+  if (!entry.unlock) return true;
+  if ("level" in entry.unlock) return level >= entry.unlock.level;
+  return titles === null || titles.includes(entry.unlock.title);
+}
+
+/** Điều kiện ghi dưới mục còn khoá, ví dụ "Cấp 10" hay "Danh hiệu Thợ săn cầu vồng". */
+export function wallpaperUnlockLabel({ unlock }: WallpaperEntry): string {
+  if (!unlock) return "";
+  return "level" in unlock ? `Cấp ${unlock.level}` : `Danh hiệu ${TITLE_NAMES[unlock.title] ?? unlock.title}`;
+}
+
+/** Hình nền khoá theo danh hiệu mới cần đọc danh hiệu người chơi; mục khoá theo cấp biết ngay từ cấp. */
+export function needsOwnedTitles({ unlock }: WallpaperEntry): boolean {
+  return !!unlock && !("level" in unlock);
+}
 
 /** Hình nền điện thoại lưu theo máy, như cài đặt của điện thoại thật. */
 export function usePhoneWallpaper() {
-  const [wallpaper, setWallpaper] = useState<PhoneWallpaper>(PHONE_WALLPAPERS[0].id);
+  const [wallpaper, setWallpaper] = useState<PhoneWallpaper>(DEFAULT_WALLPAPER);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(KEY);
@@ -32,16 +75,35 @@ export function usePhoneWallpaper() {
   return [wallpaper, choose] as const;
 }
 
+/** Mã danh hiệu người chơi đã có, đọc từ API Danh hiệu sẵn có của Cài đặt; gọi một lần khi được yêu cầu, [] khi là khách hoặc lỗi. */
+export function useOwnedTitles(enabled: boolean) {
+  const [titles, setTitles] = useState<string[] | null>(null);
+  const requested = useRef(false);
+  useEffect(() => {
+    if (!enabled || requested.current) return;
+    requested.current = true;
+    api<{ titles: { code: string; owned: boolean }[] }>(ApiRoutes.RETENTION.TITLES).then(
+      (view) => setTitles(view.titles.filter((title) => title.owned).map((title) => title.code)),
+      () => setTitles([]),
+    );
+  }, [enabled]);
+  return titles;
+}
+
 export function PhoneSettings({
   wallpaper,
   onWallpaper,
   apps,
   onMove,
+  level,
+  titles,
 }: {
   apps: { id: string; label: string }[];
   onMove: (from: number, to: number) => void;
   wallpaper: PhoneWallpaper;
   onWallpaper: (id: PhoneWallpaper) => void;
+  level: number;
+  titles: readonly string[] | null;
 }) {
   return (
     <div>
@@ -63,19 +125,28 @@ export function PhoneSettings({
       )}
       <h3 className={styles.label}>Hình nền</h3>
       <div className={styles.grid} role="radiogroup" aria-label="Hình nền điện thoại">
-        {PHONE_WALLPAPERS.map(({ id, name }) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={wallpaper === id}
-            className={styles.opt}
-            onClick={() => onWallpaper(id)}
-          >
-            <img src={wallpaperUrl(id)} alt="" draggable={false} loading="lazy" />
-            <span>{name}</span>
-          </button>
-        ))}
+        {PHONE_WALLPAPERS.map((entry) => {
+          const unlocked = isWallpaperUnlocked(entry, { level, titles: titles ?? [] });
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              role="radio"
+              aria-checked={wallpaper === entry.id}
+              disabled={!unlocked}
+              className={styles.opt}
+              onClick={() => onWallpaper(entry.id)}
+            >
+              <span className={styles.thumb}>
+                <img src={wallpaperUrl(entry.id)} alt="" draggable={false} loading="lazy"
+                  onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+                {!unlocked && <span className={styles.lock} aria-hidden><VehIcon.lock /></span>}
+              </span>
+              <span>{entry.name}</span>
+              {!unlocked && <small className={styles.condition}>{wallpaperUnlockLabel(entry)}</small>}
+            </button>
+          );
+        })}
       </div>
       <p className={styles.foot}>Hình nền lưu trên máy này.</p>
     </div>

@@ -86,6 +86,9 @@ export const GiLightBulb = Glyph(
 export const GiMagnifyingGlass = Glyph(
   "M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16 16l5 5",
 );
+export const GiMicrophone = Glyph(
+  "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7",
+);
 export const GiPresent = InlineImg("/icons/hud/btn_menu_gift.webp");
 export const GiTicket = InlineImg("/icons/hud/btn_menu_gift.webp");
 export const GiFarmer = InlineImg("/icons/hud/ui_find_friend.webp");

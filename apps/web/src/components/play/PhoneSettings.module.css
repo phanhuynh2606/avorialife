@@ -39,7 +39,8 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Dọc vừa 2 cột; khung ngang thấp thì 4 cột để ô xem trước không cao hơn màn. */
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
   gap: 12px;
   padding: 12px;
   border-radius: 14px;
@@ -59,19 +60,51 @@
   text-align: center;
   cursor: pointer;
 }
-.opt img {
-  width: 100%;
+.opt:disabled { cursor: default; }
+/* Khung giữ tỉ lệ 9:16 và có nền khi ảnh chưa tải được. */
+.thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
   aspect-ratio: 9 / 16;
-  object-fit: cover;
   border-radius: 12px;
+  background: var(--phone-line);
   outline: 3px solid transparent;
   outline-offset: 2px;
   transition: outline-color 0.15s;
 }
-.opt[aria-checked="true"] img { outline-color: var(--phone-action); }
-.opt[aria-checked="true"] span { color: var(--phone-action); font-weight: 800; }
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Khung ngang thấp: ô xem trước bớt cao để tên hình nền vẫn hiện mà không phải cuộn. */
+@media (orientation: landscape) {
+  .thumb { aspect-ratio: 3 / 4; }
+}
+.opt[aria-checked="true"] .thumb { outline-color: var(--phone-action); }
+.opt[aria-checked="true"] > span { color: var(--phone-action); font-weight: 800; }
 .opt:focus-visible { outline: none; }
-.opt:focus-visible img { outline-color: var(--phone-blue); }
+.opt:focus-visible .thumb { outline-color: var(--phone-blue); }
+.lock {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: #18202bd9;
+}
+.lock img { width: 14px; height: 14px; }
+.condition {
+  color: var(--phone-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+}
 .foot {
   margin: 8px 14px 0;
   color: var(--phone-muted);
