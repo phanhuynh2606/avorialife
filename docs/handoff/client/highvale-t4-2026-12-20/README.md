@@ -1,6 +1,23 @@
 # Highvale T4 · Mặt đường mưa Hà Nội
 
-## Ảnh đối chiếu
+## T4 sau review · Phản chiếu trời trên vũng nước
+
+Mốc trước là `e7683c6f`. Cả hai backend dùng Chrome có cửa sổ trên Intel UHD, 1280×720, Trung, cùng vị trí `/lab/city?at=508.75,249`, thêm `&gl=1` cho WebGL2. Bật Mưa và cố định đồng hồ trang ở 12h hoặc 21h VN. Xe và hạt mưa di chuyển độc lập.
+
+| Backend | Giờ | Trước | Sau |
+|---|---|---|---|
+| WebGPU | 12h | [Ảnh](original-0-12.jpg) | [Ảnh](schlick-0-12.jpg) |
+| WebGPU | 21h | [Ảnh](original-0-21.jpg) | [Ảnh](schlick-0-21.jpg) |
+| WebGL2 | 12h | [Ảnh](original-1-12.jpg) | [Ảnh](schlick-1-12.jpg) |
+| WebGL2 | 21h | [Ảnh](original-1-21.jpg) | [Ảnh](schlick-1-21.jpg) |
+
+Quan sát vùng từ vạch vàng giữa giao lộ sang làn phải, phía trước mũi tên trắng. Ban ngày có mảng phản sáng mềm trên nền ẩm. Lúc 21h, sắc xanh đậm nhẹ hơn, đèn đường vẫn tạo điểm sáng vàng.
+
+Kiểm tra trực tiếp ở bốn cảnh xác nhận `scene.environment` trống, vật liệu đường không có envMap. Màu sương từ `GameCanvas` là `#d8ecf7` lúc 12h và `#141c2c` lúc 21h. Shader dùng Fresnel Schlick 5–45% cho phần đọng nước, giảm màu nền lõi 30% và mở rộng vùng chuyển tiếp. Khi trời tối, phần phản chiếu chuyển dần từ colorNode sang emissiveNode với tông tối được nâng nhẹ để ánh sáng môi trường không làm tối màu trời thêm lần nữa. Phản chiếu chỉ mô phỏng sắc trời, không phản chiếu hình xe hay nhà.
+
+Vẫn dùng cùng mesh, vật liệu và pass, không thêm draw call hoặc render target. Số đo P95 bên dưới thuộc bản trước khi thêm Fresnel. Chưa đo lại P95 cho lần sửa này.
+
+## T4 ban đầu · Ảnh đối chiếu
 
 Chrome có cửa sổ, Intel UHD qua ANGLE D3D11, tắt rasterizer phần mềm. Next dev trên cổng 3100, `/lab/city?at=508.75,249`, thêm `&gl=1` cho WebGL2. Cùng góc giao lộ lúc 12h VN, 1280×720, Trung, preset mặc định. Ẩn HUD rồi bật ô Mưa sau lượt khô. Mốc trước là 4b4ef8e8. Bấm số ms để mở số liệu của lượt chụp.
 

@@ -141,23 +141,36 @@ function asphaltRoughness(rain: Scalar, wear: Scalar, puddle: Scalar) {
   return mix(dry, mix(damp, water, puddle), rain);
 }
 
-function asphaltColor(rain: Scalar, wear: Scalar, puddle: Scalar) {
+function asphaltColor(rain: Scalar, wear: Scalar, puddle: Scalar, night: Scalar) {
   // Mảng vá lớn giữ nguyên cả khi mặt đường ướt.
   const patch = smoothstep(0.42, 0.46, mx_noise_float(positionWorld.xz.mul(0.035).add(17.3)));
   const shade = mix(float(0.86), float(1.08), wear).mul(mix(float(1), float(0.78), patch));
   const tint = mix(vec3(1), color(0xd6e0e7), rain);
-  return materialColor.rgb.mul(shade).mul(tint).mul(oneMinus(puddle.mul(rain).mul(0.15)));
+  const water = puddle.mul(rain);
+  const base = materialColor.rgb.mul(shade).mul(tint).mul(oneMinus(water.mul(0.30)));
+  // Đường nằm ngang, không có envMap ngoài phố. Lấy sắc trời từ sương của lượt vẽ hiện tại.
+  const sky = uniform(new THREE.Color(0)).onRenderUpdate(({ scene }) => scene?.fog?.color);
+  const cosView = cameraPosition.sub(positionWorld).normalize().y.clamp();
+  const fresnel = oneMinus(cosView).pow(5).mul(0.40).add(0.05);
+  const reflection = water.mul(fresnel);
+  // Nâng tông tối của trời đêm và tránh nhân ánh sáng môi trường lần thứ hai.
+  return {
+    colorNode: mix(base, sky.mul(oneMinus(night)), reflection),
+    emissiveNode: sky.rgb.pow(0.65).mul(reflection).mul(night),
+  };
 }
 
 export function asphaltNodes() {
   const rain = uniform(0);
+  const night = uniform(0);
   // UV chiếu theo X/Z thế giới, không có trục dọc làn để đặt vệt lốp.
   const wear = mx_noise_float(positionWorld.xz.mul(0.05)).mul(0.5).add(0.5).clamp();
   const poolNoise = mx_noise_float(positionWorld.xz.mul(0.08));
-  const puddle = smoothstep(0.12, 0.22, poolNoise.add(wear.sub(0.5).mul(0.4)));
+  const puddle = smoothstep(0.06, 0.28, poolNoise.add(wear.sub(0.5).mul(0.4)));
   return {
     rain,
-    colorNode: asphaltColor(rain, wear, puddle),
+    night,
+    ...asphaltColor(rain, wear, puddle, night),
     roughnessNode: asphaltRoughness(rain, wear, puddle),
   };
 }
@@ -244,6 +257,7 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
   );
   const road = useMemo(asphaltNodes, []);
   road.rain.value = Number(rain);
+  road.night.value = night;
   const districtTex = useMemo(createDistrictSurfaceTextures, []);
   useDispose(districtTex, (t) => Object.values(t).forEach((x) => x.dispose()));
   const wallMaterial = useMemo(() => buildingMaterial(surfaces.plaster), [surfaces]);
@@ -345,6 +359,7 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
           <RoadMaterial
             map={districtTex[finish as keyof typeof districtTex]}
             colorNode={road.colorNode}
+            emissiveNode={road.emissiveNode}
             roughnessNode={road.roughnessNode}
             metalness={0}
           />

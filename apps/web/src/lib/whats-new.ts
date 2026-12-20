@@ -4,6 +4,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.20",
     date: "20/12/2026",
     items: [
+      "Khi trời mưa, vũng nước trên mặt đường Hà Nội phản chiếu màu trời và tối dần về đêm.",
+      "Tán cây có chiều sâu hơn, cửa sổ phố cổ có thêm rèm và vệt mưa dưới bậu.",
       "Bóng đổ ổn định hơn khi di chuyển, bầu trời và sương mù chuyển màu mượt hơn.",
       "Tiếng máy xe dày hơn và dịu lại khi nhìn từ ghế lái.",
       "Phố cổ có thêm nhiều biển hiệu quán mới.",
@@ -37,7 +39,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
-      "Tán cây có chiều sâu hơn, cửa sổ phố cổ có thêm rèm và vệt mưa dưới bậu.",
       "Cổng Trung tâm sát hạch trên phố Hai Bà Trưng có thêm cửa kính, đèn và vạch dẫn xe vào sân.",
       "Đề thi lý thuyết mở toàn màn hình, giúp bạn phóng to hình và xem lại các câu chưa trả lời.",
       "Giảm khựng khi lái xe qua các công trình ở Hà Nội, nhất là trên điện thoại ở mức Thấp.",
@@ -72,7 +73,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
-      "Khi trời mưa, mặt đường Hà Nội có những vũng nước bóng xen giữa các mảng nhựa ẩm.",
       "Xe của bạn không còn lao xuyên vào xe trên phố khi hai thân xe đã chạm nhau. Va chéo sẽ mất ít tốc độ hơn đâm thẳng.",
       "Trò chơi giảm tải khi vẽ bóng cây dọc đường phố Hà Nội.",
       "Điện thoại xoay ngang giữ nguyên khung ngang khi bạn mở ứng dụng. Thẻ thời tiết ghi rõ thời tiết còn bao nhiêu phút.",
