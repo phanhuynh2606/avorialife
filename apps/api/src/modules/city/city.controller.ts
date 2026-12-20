@@ -61,6 +61,11 @@ export class CityController {
     return this.city.affinity(user.playerId);
   }
 
+  @Post(ApiRoutes.CITY.RAINBOW_CLAIM)
+  claimRainbow(@CurrentUser() user: JwtPayload, @Headers("idempotency-key") key?: string) {
+    return this.city.claimRainbow(user.playerId, requireIdempotencyKey(key));
+  }
+
   @Post(ApiRoutes.CITY.SALON_WASH)
   public async salonWash(
     @CurrentUser() user: JwtPayload,

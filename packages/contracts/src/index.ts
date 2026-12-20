@@ -86,6 +86,7 @@ export const ApiRoutes = {
     // Độ thân với NPC (28.2 mục 6)
     AFFINITY: "affinity",
     // Gội đầu ở Tiệm Gội Đầu Chị Ngân: trả Xu, Sạch sẽ đầy + Tâm trạng
+    RAINBOW_CLAIM: "rainbow/claim",
     SALON_WASH: "salon/wash",
     // Câu cá ở Khu Câu Cá (PD-12)
     FISHING_BAIT: "fishing/bait",

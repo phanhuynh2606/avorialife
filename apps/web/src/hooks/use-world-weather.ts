@@ -25,7 +25,7 @@ export function useWorldWeather() {
         if (!active) return;
         setWeather(payload);
         const next = Math.min(
-          Date.parse(payload.weather.endsAt),
+          Date.parse(payload.rainbowEndsAt ?? payload.weather.endsAt),
           Date.parse(payload.seasonEndsAt),
         );
         delay = Math.max(

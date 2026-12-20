@@ -1,6 +1,7 @@
 import { VehiclePlateRequestSchema } from "@avoria/contracts";
 import { describe, it, expect, vi } from "vitest";
 import {
+  LAKE_BOARDWALK_APPROACH,
   DEFAULT_GAMEPLAY_CONFIG,
   FUEL_CONFIG,
   FISHING_CONFIG,
@@ -473,5 +474,46 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     expect(cRes.rewardTickets).toBe(20);
     expect(cRes.tickets).toBe(70);
     await expect(svc.claimCleanStreet("p_1", "c3", now)).rejects.toThrow(/đã nhận/);
+  });
+});
+
+describe("rainbow check-in", () => {
+  const noon = new Date("2026-12-04T05:00:00Z");
+  function setup(distance = 0) {
+    const redis = fakeRedis({ zoneId: "z1_xom_cho", ...LAKE_BOARDWALK_APPROACH, x: LAKE_BOARDWALK_APPROACH.x + distance });
+    const tx = {
+      $queryRaw: vi.fn(),
+      player: { updateMany: vi.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 }) },
+      itemDefinition: { upsert: vi.fn().mockResolvedValue({ id: "card", maxStack: 99 }) },
+      inventoryItem: {
+        findMany: vi.fn().mockResolvedValue([{ id: "stack", quantity: 4 }]),
+        update: vi.fn(),
+        aggregate: vi.fn().mockResolvedValue({ _sum: { quantity: 5 } }),
+      },
+      playerTitle: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    };
+    const db = { $transaction: (run: (client: typeof tx) => unknown) => run(tx) };
+    const city = new CityService(db as never, cfg, redis as never, {} as never);
+    return { tx, claim: (key: string, at = noon) => city.claimRainbow("p_1", key, at) };
+  }
+
+  it("rejects expired windows", async () => {
+    await expect(setup().claim("expired", new Date(+noon + 600_000))).rejects.toMatchObject({ status: 400 });
+  });
+  it("rejects players outside the lake radius", async () => {
+    await expect(setup(31).claim("far")).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
+  });
+  it("replays the receipt and rejects a second key for the same window", async () => {
+    const { claim, tx } = setup(29);
+    const receipt = await claim("first");
+    expect(receipt).toEqual({ cards: 5, unlocked: true });
+    expect(await claim("first")).toEqual(receipt);
+    await expect(claim("second")).rejects.toMatchObject({ status: 409 });
+    expect(tx.player.updateMany).toHaveBeenCalledWith({
+      where: { id: "p_1", OR: [{ lastRainbowStart: null }, { lastRainbowStart: { lt: noon } }] },
+      data: { lastRainbowStart: noon },
+    });
+    expect(tx.inventoryItem.update).toHaveBeenCalledTimes(1);
+    expect(tx.playerTitle.createMany).toHaveBeenCalledTimes(1);
   });
 });

@@ -81,6 +81,7 @@ model Player {
   lastActiveAt   DateTime  @default(now()) @map("last_active_at")
   // Quà hồi hương tối đa 1 lần/14 ngày (PD-27)
   lastComebackAt DateTime? @map("last_comeback_at")
+  lastRainbowStart DateTime? @map("last_rainbow_start") @db.Timestamptz(3)
   activeTitle    String?   @map("active_title")
   guildLeftAt    DateTime? @map("guild_left_at")
   /// Biểu cảm đặc biệt đã mở khoá (ví dụ "triumph" từ Quầy Đổi Quà, task 62)

@@ -108,6 +108,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Khôi phục theo hướng tiến nếu đã ghi trạng thái S2-05: giữ schema, ca và ledger, tránh quay API về bản chỉ đọc `ACTIVE` khi còn đơn đang chạy với trạng thái mới. Có thể quay app cũ ngay nếu chưa có dữ liệu trạng thái mới.
 - Migration `20261201100000_shipper_delivery` thêm bảng `shipper_profiles`, `shipper_orders`, unique index một đơn đang chạy và ledger reason `SHIPPER_REWARD`. Chạy migration trước khi bật API mới. Nếu cần lùi app, giữ bảng và ledger để bảo toàn biên nhận. Sửa schema bằng migration tiến nếu cần.
 - Migration `20261206000000_driving_exam` thêm `driving_exam_attempts`, index giới hạn một lượt thi đang mở mỗi Player và ledger reason `DRIVING_EXAM_FEE`. Áp dụng migration trước khi bật API/realtime mới. Thay đổi dạng bổ sung, không cần backfill. Nếu lùi app, giữ bảng, lệ phí và bằng đã cấp để bảo toàn lịch sử, rồi áp dụng migration tiến nếu cần sửa schema.
+- Migration `20261221013000_rainbow_claim` thêm `players.last_rainbow_start` nullable cho `POST /v1/city/rainbow/claim`. Áp dụng trước API và giữ cột khi quay lại API cũ để bảo toàn mốc nhận thưởng.
 - Migration `20261201120000_weather_seasons` thêm `farm_plots.weather_version` nullable và seed danh mục hạt/nông sản. Với DB đang chạy, migration sao chép cấu hình `crops` sang bản Published mới, giữ giá trị đã tùy chỉnh và giữ bản cũ cho cây đã gieo. Áp dụng migration trước API mới. Khi rollback API, giữ cột/dữ liệu và cấu hình lịch sử để triển khai lại bằng bản đã sửa. Khóa cache Redis `config:published:crops` của bản trước hết hạn sau tối đa 5 phút.
 - Migration `20261201140000_marriage_coop_farm` thêm cột điểm trên `friendships`, hai lý do ledger và bảng hôn nhân. Apply migration trước khi khởi động API/realtime mới. Nếu cần rollback binary, giữ nguyên schema và các bản ghi để bản sửa tiếp theo có thể tiếp tục hoàn phí, phát thưởng và trả vật phẩm.
 - Migration `20261201160000_guild_coop_farming` thêm bảng HTX và một cột cooldown nullable trên `players`. Không cần backfill. Triển khai migration trước API/realtime. Khi quay lại binary cũ, giữ nguyên các bảng và giá trị enum để bảo toàn sổ cái, thư thưởng và dữ liệu HTX, rồi sửa bằng migration tiến nếu cần.
@@ -200,6 +201,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `RemotePlayers.tsx`: nameplate đọc `guildTag`/`guildBadge` từ presence server. `apps/realtime/src/server.ts` đọc khi vào phố và đồng bộ theo nhịp presence.
 - `index.ts`: API công khai của package.
 - `CityWorkMarkers.tsx` gom biển điểm nhận ca theo loại dấu. Biển tên NPC dùng dữ liệu Chuyện riêng để thêm dấu lên sprite hiện có.
+- `Rainbow.tsx` vẽ một vòng cung TSL theo cửa sổ `rainbowWindowAt` từ server. Mở `/lab/city?rainbow=1&at=54,-33` để xem, thêm `&gl=1` để thử WebGL2.
 - `WeatherRain.tsx` dùng một instanced mesh cho mưa ngoài trời, tắt ở preset Thấp. `daylight.ts` phối tông mùa/thời tiết với ánh sáng theo giờ Việt Nam cho `world.tsx` và các Lab. `crops.tsx` dựng hình riêng cho bốn giống mùa bằng geometry gộp theo vật liệu.
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/v1/...`)

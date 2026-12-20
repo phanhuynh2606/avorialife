@@ -23,8 +23,8 @@ import { SkyMesh } from "three/addons/objects/SkyMesh.js";
 import { useFrame, useThree } from "@react-three/fiber";
 
 export { lightAt, type Light } from "./daylight";
-export const vnHour = () =>
-  (new Date().getUTCHours() + 7 + new Date().getUTCMinutes() / 60) % 24;
+export const vnHour = (at = new Date()) =>
+  (at.getUTCHours() + 7 + at.getUTCMinutes() / 60) % 24;
 
 // Mức đồ họa: phân tầng đồng bộ DPR, bóng, AO, mật độ lưới đất, búi cỏ và đèn đêm
 export type Quality = "Thấp" | "Trung" | "Cao";

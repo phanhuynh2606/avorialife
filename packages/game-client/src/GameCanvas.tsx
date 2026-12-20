@@ -38,6 +38,7 @@ import {
 
 } from "react";
 import { shadowSnap } from "./shadow-snap";
+import { Rainbow } from "./Rainbow";
 import * as THREE from "three/webgpu";
 import {
   Canvas,
@@ -254,7 +255,7 @@ export const GameCanvas = memo(function GameCanvas({
   /** Góc nhìn từ trên cao (dùng cho /lab/city để quan sát toàn thành phố). */
   topDown?: boolean;
   forceWebGL?: boolean;
-  weather?: Pick<WorldWeather, "season" | "weather">;
+  weather?: Pick<WorldWeather, "season" | "weather" | "rainbowEndsAt"> & Partial<Pick<WorldWeather, "serverNow">>;
   character?: CharacterLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
@@ -529,7 +530,9 @@ export const GameCanvas = memo(function GameCanvas({
   }, []);
 
   const outdoorWeather = place === "interior" ? undefined : weather;
-  const L = lightAt(hour, outdoorWeather?.season, outdoorWeather?.weather.code);
+  const skyHour = outdoorWeather?.rainbowEndsAt && outdoorWeather.serverNow
+    ? vnHour(new Date(outdoorWeather.serverNow)) : hour;
+  const L = lightAt(skyHour, outdoorWeather?.season, outdoorWeather?.weather.code);
   // độ tối làm tròn 0,02: ban ngày luôn 0 nên đèn/NPC/ao không vẽ lại; chạng vạng chỉ đổi theo bậc nhỏ
   const night = Math.round(L.night * 50) / 50;
   const Q = renderQuality(quality, mobile);
@@ -581,6 +584,9 @@ export const GameCanvas = memo(function GameCanvas({
       )}
       {/* Keep shadow-map identities across rooms; cached bindings must never reference destroyed depth textures. */}
       <group visible={place !== "interior"}>
+        {place === "city" && outdoorWeather?.rainbowEndsAt && outdoorWeather.serverNow && (
+          <Rainbow sun={L.sun} end={outdoorWeather.rainbowEndsAt} now={outdoorWeather.serverNow} />
+        )}
         <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
         {/* Giá trị theo giờ phải đi qua prop: args đổi thì R3F dựng lại đèn → mọi material dựng lại shader, giật mỗi phút */}
         <hemisphereLight args={["#ffffff", "#6f7f52", 1]} color={L.hemiSky} intensity={L.hemi} />

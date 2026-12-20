@@ -6,14 +6,15 @@ import type { RedisTokenService } from "../modules/auth/services/redis-token.ser
 export async function assertNearPoi(
   redis: Pick<RedisTokenService, "get"> | undefined,
   playerId: string,
-  poiCode: string | readonly string[],
+  poiCode: string | readonly string[] | { at: { x: number; y: number }; radius: number },
   options?: boolean | { exactPlacement?: boolean; outdoorsOnly?: boolean; indoorsOnly?: boolean },
 ): Promise<void> {
   const outdoorsOnly = typeof options === "boolean" ? options : Boolean(options?.outdoorsOnly);
   const exactPlacement = typeof options === "object" && Boolean(options?.exactPlacement);
   const indoorsOnly = typeof options === "object" && Boolean(options?.indoorsOnly);
   const nearbyMessage = indoorsOnly ? "Bạn cần vào bên trong địa điểm này" : "Bạn cần đứng gần địa điểm này ngoài phố";
-  const codes = typeof poiCode === "string" ? [poiCode] : poiCode;
+  const point = typeof poiCode === "object" && "radius" in poiCode ? poiCode : undefined;
+  const codes = typeof poiCode === "string" ? [poiCode] : "radius" in poiCode ? [] : poiCode;
   if (!redis) {
     throw new BadRequestException({
       code: "NOT_IN_RANGE",
@@ -43,6 +44,7 @@ export async function assertNearPoi(
       typeof p.y === "number"
     ) {
       const position = { x: p.x, y: p.y };
+      if (point && Math.hypot(p.x - point.at.x, p.y - point.at.y) <= point.radius) return;
       for (const code of codes) {
         if (!isNearPoi(position, code)) continue;
         if (!exactPlacement) return;

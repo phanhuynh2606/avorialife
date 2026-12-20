@@ -9,6 +9,7 @@ const WeatherWindowSchema = z.object({
 });
 
 export const WorldWeatherSchema = z.object({
+  rainbowEndsAt: z.string().datetime().optional(),
   serverNow: z.string().datetime(),
   season: SeasonCodeSchema,
   seasonEndsAt: z.string().datetime(),

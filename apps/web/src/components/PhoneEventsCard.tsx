@@ -22,7 +22,7 @@ const day = (iso: string) =>
   });
 
 /** Thẻ Sự kiện trong điện thoại: đọc lịch sự kiện đang chạy, nhận vé nhiệm vụ và đổi quà trong tiệm sự kiện. */
-export function PhoneEventsCard({ onChanged }: { onChanged?: () => void }) {
+export function PhoneEventsCard({ onChanged, rainbowEndsAt }: { rainbowEndsAt?: string; onChanged?: () => void }) {
   const [events, setEvents] = useState<Schedule[] | null>(null);
   const [bag, setBag] = useState<FarmItem[] | null>(null);
   const [error, setError] = useState("");
@@ -78,6 +78,7 @@ export function PhoneEventsCard({ onChanged }: { onChanged?: () => void }) {
         <Icon.appEvents />
       </span>
       <strong>Sự kiện Xóm Vườn</strong>
+      {rainbowEndsAt && <p role="status">Cầu vồng sau mưa! Đến lối lên cầu gỗ bên Hồ Gươm trước {new Date(rainbowEndsAt).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" })} để nhận bưu thiếp.</p>}
       {error && (
         <p role="alert">
           {error}{" "}

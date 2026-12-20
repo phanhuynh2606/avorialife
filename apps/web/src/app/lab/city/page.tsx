@@ -80,8 +80,16 @@ const LAB_RAIN = {
   },
 } as const;
 
+const LAB_RAINBOW = {
+  season: "SUMMER",
+  weather: { code: "SUNNY", startsAt: "2026-12-04T08:00:00Z", endsAt: "2026-12-04T11:00:00Z" },
+  serverNow: "2026-12-04T08:00:00Z",
+  rainbowEndsAt: "2026-12-04T08:10:00Z",
+} as const;
+
 export default function CityLab() {
   const bridge = useMemo(createGameBridge, []);
+  const [rainbow, setRainbow] = useState(false);
   const [rain, setRain] = useState(false);
   const [forceWebGL, setForceWebGL] = useState(false);
   const [stats, setStats] = useState({
@@ -111,6 +119,7 @@ export default function CityLab() {
   const [floor, setFloor] = useState(1);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    setRainbow(q.has("rainbow"));
     setRain(q.get("rain") === "1");
     setAt(q.get("at"));
     // ?room=<mã> (vd. khu_tro_choi) hoặc ?room=1 (phòng đầu): xem thẳng phòng trong nhà, không cần đăng nhập/realtime
@@ -256,7 +265,7 @@ export default function CityLab() {
       <GameCanvas
         key={`${gate}:${at ?? ""}:${forceWebGL}`}
         forceWebGL={forceWebGL}
-        weather={rain ? LAB_RAIN : undefined}
+        weather={rain ? LAB_RAIN : rainbow ? LAB_RAINBOW : undefined}
         initialQuality={quality}
         topDown={topDown}
         bridge={bridge}

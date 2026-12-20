@@ -573,7 +573,7 @@ export function PhonePanel({
                             ))}
                           </article>
                         )}
-                        <PhoneEventsCard onChanged={onEventsChanged} />
+                        <PhoneEventsCard rainbowEndsAt={weather?.rainbowEndsAt} onChanged={onEventsChanged} />
                       </>
                     ) : screen === PHONE_APP.DISCOVERY ? (
                       <DiscoveryBook onNavigate={(code) => {

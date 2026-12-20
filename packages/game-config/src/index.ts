@@ -1,5 +1,5 @@
 import { CROPS_CONFIG, type CropConfig } from "./crops";
-import { WEATHER_CONFIG } from "./weather";
+import { WEATHER_CONFIG, RAINBOW_TITLE } from "./weather";
 import { VEHICLES } from "./world";
 import { VEHICLE_UPGRADES_CONFIG } from "./vehicle-upgrades";
 import { MARRIAGE_CONFIG } from "./marriage";
@@ -682,6 +682,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
       { code: "phu_nong", name: "Phú Nông" },
       { code: "ky_thu_pho", name: "Kỳ Thủ Phố" },
       ...SIDE_TITLES,
+      RAINBOW_TITLE,
       HANOI_EXPLORER_TITLE,
       OPENING_TITLE,
     ],

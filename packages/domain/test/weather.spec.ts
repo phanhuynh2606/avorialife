@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SEASONS, WEATHER, WEATHER_CONFIG } from "@avoria/game-config";
 import {
+  rainbowWindowAt,
   firstWeatherBetween,
   hasRainBetween,
   resolveSeasonAt,
@@ -53,4 +54,17 @@ describe("world clock", () => {
     ).toEqual(next);
     expect(hasRainBetween(next, rain)).toBe(false);
   });
+});
+
+describe("rainbowWindowAt", () => {
+  it("opens for ten minutes after daytime rain", () => {
+    const start = hour(84);
+    const end = new Date(start.getTime() + 600_000);
+    expect(rainbowWindowAt(start)).toEqual({ start, end });
+    expect(rainbowWindowAt(new Date(+end - 1))).toEqual({ start, end });
+    expect(rainbowWindowAt(end)).toBeNull();
+  });
+  it.each([[51, "rain to sun at night"], [81, "continued rain"], [57, "continued sun"]] as const)(
+    "skips hour %i (%s)", (n) => expect(rainbowWindowAt(hour(n))).toBeNull(),
+  );
 });

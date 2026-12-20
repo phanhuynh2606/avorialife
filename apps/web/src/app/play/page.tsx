@@ -7,7 +7,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { RAINBOW, RAINBOW_TITLE, RAINBOW_CARD, LAKE_BOARDWALK_APPROACH, DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { isHudPhoneApp, PHONE_APP, type PhoneApp } from "../../components/PhonePanel";
@@ -280,6 +280,9 @@ export default function PlayPage() {
     cityIntroOpen, triggerCityIntro, closeCityIntro,
     storyOpen, setStoryOpen, unlock, closeUnlock, unlockGuide, setUnlockGuide,
   } = useGuidance({ bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, dialogSceneReady, refreshFarm });
+  const [nearLake, setNearLake] = useState(false);
+  const [claimedRainbow, setClaimedRainbow] = useState<string>();
+  const [claimingRainbow, setClaimingRainbow] = useState(false);
   const cityPosition = useRef<{ spawn: typeof citySpawn; event: Extract<GameEvent, { type: "cityMove" }> } | null>(null);
   const [riding, setRiding] = useState(false);
   const outdoors = place === "city" && !interior && !cityReconnecting;
@@ -404,6 +407,7 @@ export default function PlayPage() {
     if (event.type === "cityMove") {
       // Điện thoại mở sau lần di chuyển cuối vẫn cần vị trí thật ngay khi hiển thị.
       cityPosition.current = { spawn: citySpawn, event };
+      setNearLake(Math.hypot(event.x - LAKE_BOARDWALK_APPROACH.x, event.y - LAKE_BOARDWALK_APPROACH.y) <= RAINBOW.radius);
       setRiding(!!event.riding);
       sendMove(event.x, event.y, event.riding, event.vehicleYaw, event.vault);
       return;
@@ -817,6 +821,24 @@ export default function PlayPage() {
         touchAction: "none",
       }}
     >
+      {outdoors && !guest && nearLake && weather?.rainbowEndsAt && claimedRainbow !== weather.rainbowEndsAt && (
+        <button type="button" className="gpn-btn" disabled={claimingRainbow}
+          style={{ position: "absolute", left: "50%", bottom: "22%", transform: "translateX(-50%)", zIndex: 5 }}
+          onClick={async () => {
+            setClaimingRainbow(true);
+            try {
+              const result = await idempotentApi<{ cards: number; unlocked: boolean }>(
+                `${ApiRoutes.CITY.BASE}/${ApiRoutes.CITY.RAINBOW_CLAIM}`, { method: "POST" });
+              setClaimedRainbow(weather.rainbowEndsAt);
+              setToast(result.unlocked ? `Đã mở danh hiệu ${RAINBOW_TITLE.name}!` : `Đã nhận ${RAINBOW_CARD.name} · ${result.cards} tấm`);
+              void refreshAll().catch(() => undefined);
+            } catch (error) {
+              setToast(error instanceof Error ? error.message : "Chưa nhận được bưu thiếp.");
+            } finally {
+              setClaimingRainbow(false);
+            }
+          }}>Ngắm cầu vồng</button>
+      )}
       {singleTab.inactive && (
         <AlertDialog
           title="Tài khoản đang mở ở tab khác"

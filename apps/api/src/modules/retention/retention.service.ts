@@ -10,6 +10,7 @@ import {
   GameplayConfig,
   getGameDayKey,
   HANOI_DISCOVERIES,
+  RAINBOW_TITLE,
   HANOI_EXPLORER_TITLE,
   OPENING_TITLE,
   SHIPPER_TIER_STYLES,
@@ -301,7 +302,7 @@ export class RetentionService {
         select: { activeTitle: true },
       }),
     ]);
-    const definitions = [...cfg.titles, ...[HANOI_EXPLORER_TITLE, OPENING_TITLE, ...SHIPPER_TIER_STYLES.map(({ title }) => title)]
+    const definitions = [...cfg.titles, ...[RAINBOW_TITLE, HANOI_EXPLORER_TITLE, OPENING_TITLE, ...SHIPPER_TIER_STYLES.map(({ title }) => title)]
       .filter((title) => !cfg.titles.some((entry) => entry.code === title.code))];
     return {
       active: player?.activeTitle ?? null,

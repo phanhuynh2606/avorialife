@@ -1,15 +1,19 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  RAINBOW, RAINBOW_CARD, RAINBOW_TITLE, LAKE_BOARDWALK_APPROACH,
   NPCS,
   npcShiftAt,
   REST_CONFIG,
   affinityTier,
   getGameDayStart,
 } from "@avoria/game-config";
+import { rainbowWindowAt } from "@avoria/domain";
+import { addInventoryItem, countInventoryItem } from "../../common/inventory";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
@@ -28,6 +32,28 @@ export class CityService {
     private readonly redis: RedisTokenService,
     private readonly quest: QuestService,
   ) {}
+
+  async claimRainbow(playerId: string, key: string, now = new Date()) {
+    const window = rainbowWindowAt(now, (await this.config.get("weather")).data);
+    if (!window) throw new BadRequestException("Hiện không có cầu vồng.");
+    await assertNearPoi(this.redis, playerId, { at: LAKE_BOARDWALK_APPROACH, radius: RAINBOW.radius }, true);
+    const inventory = (await this.config.get("inventory")).data;
+    return withIdempotency(this.redis, "city-rainbow", playerId, key, () =>
+      this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.player.updateMany({
+          where: { id: playerId, OR: [{ lastRainbowStart: null }, { lastRainbowStart: { lt: window.start } }] },
+          data: { lastRainbowStart: window.start },
+        });
+        if (!claimed.count) throw new ConflictException("Bạn đã nhận bưu thiếp lần này.");
+        await addInventoryItem(tx, playerId, RAINBOW_CARD, 1, inventory);
+        const cards = await countInventoryItem(tx, playerId, RAINBOW_CARD.code, true);
+        const unlocked = cards >= RAINBOW.titleCount && (await tx.playerTitle.createMany({
+          data: [{ playerId, titleCode: RAINBOW_TITLE.code }], skipDuplicates: true,
+        })).count > 0;
+        return { cards, unlocked };
+      }),
+    );
+  }
 
   /** Nói chuyện với NPC đang đứng ở POI (theo lịch giờ VN): ghi npc_talk với mã NPC bỏ tiền tố "npc_". */
   public async talkNpc(playerId: string, poiCode: string, now = new Date()) {
