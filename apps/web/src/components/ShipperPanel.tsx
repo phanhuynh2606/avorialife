@@ -35,6 +35,7 @@ import {
   SHIPPER_TUTORIAL_STEPS,
   SHIPPER_TIRED_MESSAGE,
   SHIPPER_VEHICLE_TIER,
+  WEEKLY_BOARDS,
   formatDistance,
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
@@ -50,6 +51,7 @@ import { ShipperHandoffPanel } from "./play/ShipperHandoffPanel";
 import { ShipperIncidentBubble } from "./play/ShipperIncidentBubble";
 import { deliveryXpLabel, ShipperDeliveryCard, ShipperDemand, ShipperShiftSummary } from "./play/ShipperEconomy";
 import { ShipperCareer, ShipperLeaderboard } from "./play/ShipperCareer";
+import { WeeklyLeaderboard } from "./play/WeeklyLeaderboard";
 import crab from "./play/Crab.module.css";
 
 interface ShipperPanelProps {
@@ -86,7 +88,7 @@ const CLASS_NAME = {
   [SHIPPER_CLASS.CAR]: "Hạng Ô tô",
 };
 const CLASS_ORDER = Object.values(SHIPPER_CLASS);
-const CRAB_TABS = ["Đơn và ca", "Hồ sơ", "BXH"] as const;
+const CRAB_TABS = ["Đơn và ca", "Hồ sơ", "Vua Shipper", "Nông dân", "Cung Giải Trí"] as const;
 
 export function ShipperPanel({
   board,
@@ -250,7 +252,9 @@ export function ShipperPanel({
         </div>
       )}
       {tab === "Hồ sơ" && <ShipperCareer board={board} />}
-      {tab === "BXH" && <ShipperLeaderboard />}
+      {tab === "Vua Shipper" && <ShipperLeaderboard />}
+      {tab === "Nông dân" && <WeeklyLeaderboard board={WEEKLY_BOARDS.FARMER} />}
+      {tab === "Cung Giải Trí" && <WeeklyLeaderboard board={WEEKLY_BOARDS.ARCADE} />}
       {tab === "Đơn và ca" && <>
       {board?.registered && (
         <div className="gpn-section" aria-label="Đánh giá hồ sơ Shipper">

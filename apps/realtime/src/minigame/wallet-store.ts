@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import {
+  addWeeklyScore,
   applyLedger,
   earnedTicketsToday,
   InsufficientBalanceError,
   type PrismaClient,
 } from "@avoria/database";
 import { rewardFor, ticketRewardFor, wagerPayout, type GameResult } from "@avoria/domain";
-import { DAY_MS, getGameDayStart, type MinigameConfig } from "@avoria/game-config";
+import { DAY_MS, getGameDayStart, WEEKLY_BOARDS, type MinigameConfig } from "@avoria/game-config";
 
 type EconomyCfg = MinigameConfig["economy"];
 export type XuEconomy = "xu_reward" | "xu_wager";
@@ -274,6 +275,11 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
             deltas[p.playerId] = amount;
           }
         }
+        // Ván thắng cho BXH "Cao thủ Cung Giải Trí" (UPG-04): ván quá ngắn bị gắn cờ và ván hoà không tính.
+        if (!flagged && !result.draw)
+          for (const p of match.players)
+            if (result.winners.includes(p.seat))
+              await addWeeklyScore(tx, p.playerId, WEEKLY_BOARDS.ARCADE, now);
         return { deltas };
       });
     },

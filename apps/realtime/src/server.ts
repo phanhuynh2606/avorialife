@@ -38,6 +38,8 @@ import {
   SHIPPER_PRACTICE_PARK,
   isWalkable,
   zoneAt,
+  WEEKLY_BADGE_BOARDS,
+  type NameBadge,
   type VehicleCode,
   type VehicleDef,
   type ZoneId,
@@ -134,7 +136,8 @@ export function createRealtimeServer(
   const online = new Map<string, GameSocket>();
   const zoneResume = createZoneResume();
   let shipperDuty = new Map<string, ShipperDuty>();
-  let shipperBadges = new Map<string, number>();
+  // Huy hiệu BXH tuần trên bảng tên (Vua Shipper + BXH Nông dân, Cung Giải Trí), mỗi người tối đa một
+  let nameBadges = new Map<string, NameBadge>();
   if (opts.shipper) {
     const shipper = opts.shipper;
     server.once("close", startShipperRuntime(shipper, (playerId) => {
@@ -170,8 +173,8 @@ export function createRealtimeServer(
           yield [playerId, { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.vehicle }] as const;
       }
     }, (badges) => {
-      const previous = shipperBadges;
-      shipperBadges = badges;
+      const previous = nameBadges;
+      nameBadges = badges;
       for (const playerId of new Set([...previous.keys(), ...badges.keys()])) {
         if (previous.get(playerId) === badges.get(playerId)) continue;
         const socket = online.get(playerId);
@@ -309,36 +312,40 @@ export function createRealtimeServer(
     socket.disconnect(true);
   };
 
-  const stateOf = (d: SocketData): RealtimePlayerState => ({
-    playerId: d.playerId,
-    username: d.username,
-    x: d.pos?.x ?? null,
-    y: d.pos?.y ?? null,
-    riding: !!d.riding,
-    npcRideYaw: d.npcRideYaw,
-    shipperOnDuty: !!d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit,
-    ...(d.riding && d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.passengerVisit === d.cityVisit
-      ? { shipperPassenger: true } : {}),
-    shipperCareerTier: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
-      ? shipperDuty.get(d.playerId)?.tier ?? 0 : 0,
-    shipperWeeklyRank: shipperBadges.get(d.playerId) ?? null,
-    shipperCargoBoxSkin: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
-      ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
-    ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
-    vehicle: d.riding ? (d.interior?.exam?.vehicle ?? d.vehicle ?? null) : null,
-    vehiclePaint: d.riding && !d.interior?.exam ? d.vehiclePaint : undefined,
-    vehicleUpgrades: d.riding && !d.interior?.exam ? d.vehicleUpgrades : undefined,
-    vehiclePlate: d.riding && !d.interior?.exam ? d.vehiclePlate : undefined,
-    guildTag: d.guildTag, guildBadge: d.guildBadge,
-    ...(d.look ? { look: d.look } : {}),
-    ...(d.marriage ? d.marriage : {}),
-    petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
-    petName: d.interior ? null : d.walkingPet?.name ?? null,
-    petScale: d.interior ? null : d.walkingPet?.scale ?? null,
-    petBestie: d.interior ? null : d.walkingPet?.bestie ?? null,
-    petAccessory: d.interior ? null : d.walkingPet?.accessory ?? null,
-    petId: d.interior ? null : d.walkingPet?.id ?? null,
-  });
+  const stateOf = (d: SocketData): RealtimePlayerState => {
+    const badge = nameBadges.get(d.playerId) ?? null;
+    return {
+      playerId: d.playerId,
+      username: d.username,
+      x: d.pos?.x ?? null,
+      y: d.pos?.y ?? null,
+      riding: !!d.riding,
+      npcRideYaw: d.npcRideYaw,
+      shipperOnDuty: !!d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit,
+      ...(d.riding && d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.passengerVisit === d.cityVisit
+        ? { shipperPassenger: true } : {}),
+      shipperCareerTier: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
+        ? shipperDuty.get(d.playerId)?.tier ?? 0 : 0,
+      shipperWeeklyRank: badge?.board === WEEKLY_BADGE_BOARDS.SHIPPER ? badge.rank : null,
+      weeklyBadge: badge,
+      shipperCargoBoxSkin: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
+        ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
+      ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
+      vehicle: d.riding ? (d.interior?.exam?.vehicle ?? d.vehicle ?? null) : null,
+      vehiclePaint: d.riding && !d.interior?.exam ? d.vehiclePaint : undefined,
+      vehicleUpgrades: d.riding && !d.interior?.exam ? d.vehicleUpgrades : undefined,
+      vehiclePlate: d.riding && !d.interior?.exam ? d.vehiclePlate : undefined,
+      guildTag: d.guildTag, guildBadge: d.guildBadge,
+      ...(d.look ? { look: d.look } : {}),
+      ...(d.marriage ? d.marriage : {}),
+      petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
+      petName: d.interior ? null : d.walkingPet?.name ?? null,
+      petScale: d.interior ? null : d.walkingPet?.scale ?? null,
+      petBestie: d.interior ? null : d.walkingPet?.bestie ?? null,
+      petAccessory: d.interior ? null : d.walkingPet?.accessory ?? null,
+      petId: d.interior ? null : d.walkingPet?.id ?? null,
+    };
+  };
 
   const loadWalkingPet = async (socket: GameSocket) => {
     const data = socket.data;

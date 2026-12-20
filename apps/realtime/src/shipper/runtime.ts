@@ -12,6 +12,7 @@ import {
   removeShipperCargo,
   refuseLateShipperOrder,
   readShipperWeeklyBadges,
+  readWeeklyBadges,
   resetShipperMissionStreak,
   lockShipperPlayer,
   ShipperEndReason,
@@ -43,12 +44,15 @@ import {
   SHIPPER_ORANGE_BOX,
   SHIPPER_REGULAR_GREETING,
   SHIPPER_VEHICLE_TIER,
+  betterNameBadge,
   shipperClassForVehicle,
   shipperCareerTier,
   shipperWeekWindow,
   shipperVehicleAllowed,
+  type NameBadge,
   type ShipperConfig,
   type VehicleDef,
+  WEEKLY_BADGE_BOARDS,
 } from "@avoria/game-config";
 import type Redis from "ioredis";
 import type { ConfigSource } from "../minigame/config-source";
@@ -143,7 +147,7 @@ export function createShipperRuntime(
       examDriver?: (playerId: string) => ExamDriver | null,
       syncDuty?: (visits: Map<string, ShipperDuty>) => void,
       practicing?: () => Iterable<readonly [string, CityDriver]>,
-      syncBadges?: (badges: Map<string, number>) => void,
+      syncBadges?: (badges: Map<string, NameBadge>) => void,
       canResumeVisit?: (playerId: string, cityVisit: string) => boolean,
     ) {
       const now = new Date();
@@ -154,9 +158,15 @@ export function createShipperRuntime(
           badgeWeek = +start;
           syncBadges(new Map());
         }
-        void readShipperWeeklyBadges(db, start).then((badges) => {
-          if (+shipperWeekWindow(new Date()).start === +start) syncBadges(badges);
-        }).catch((error) => console.error("[Realtime] Không đọc được BXH Shipper:", error));
+        void Promise.all([readShipperWeeklyBadges(db, start), readWeeklyBadges(db, start)])
+          .then(([shippers, badges]) => {
+            if (+shipperWeekWindow(new Date()).start !== +start) return;
+            // Mỗi người một huy hiệu: so Vua Shipper với các bảng khác theo hạng, cùng hạng thì Vua Shipper giữ ưu tiên.
+            for (const [playerId, rank] of shippers)
+              badges.set(playerId, betterNameBadge({ board: WEEKLY_BADGE_BOARDS.SHIPPER, rank }, badges.get(playerId) ?? null));
+            syncBadges(badges);
+          })
+          .catch((error) => console.error("[Realtime] Không đọc được huy hiệu BXH tuần:", error));
       }
       const [cfg, fleet] = await Promise.all([config.get(), vehicles.get()]);
       if (examDriver) await license?.sample(examDriver, fleet).catch((error) => {

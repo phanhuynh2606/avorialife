@@ -1,7 +1,7 @@
 import type { BarnType, DrivingCourse, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
-import type { SupportDiagnostics, CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary, VehicleTransitionEvent, VehicleTransitionIntent } from "@avoria/contracts";
+import type { SupportDiagnostics, CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary, VehicleTransitionEvent, VehicleTransitionIntent, WeeklyNameBadge } from "@avoria/contracts";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
@@ -203,6 +203,7 @@ export interface RemotePlayerView {
   shipperPassenger?: true;
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;
+  weeklyBadge?: WeeklyNameBadge | null;
   shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;
   petName?: string | null;

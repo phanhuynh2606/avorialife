@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BadRequestException } from "@nestjs/common";
 import {
   recordEventQuest,
+  addWeeklyScore,
   type FarmPlot,
   type Prisma,
   type PrismaClient,
@@ -21,6 +22,7 @@ import {
   type ConfigDomain,
   type ConfigReader,
   type VersionedConfig,
+  WEEKLY_BOARDS,
 } from "@avoria/game-config";
 import { NotFoundError, ValidationError } from "@avoria/shared";
 import {
@@ -337,6 +339,7 @@ export async function executeFarmBatch(
         now,
         steps,
       );
+      await addWeeklyScore(tx, playerId, WEEKLY_BOARDS.FARMER, now, steps);
     }
     return result;
   });

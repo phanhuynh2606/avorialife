@@ -39,6 +39,7 @@
 - [Đầu game](gameplay/early-game/rollout.md) · [Vật nuôi](gameplay/livestock-lifecycle-sim.md) · [Thú cưng](gameplay/pet-qa-1209/README.md) · [Đo 48 ô](../engineering/farm-07-benchmark.md)
 - [Shipper](gameplay/shipper-po-1209/README.md) · [Checklist](gameplay/shipper-qa-checklist.md) · [Mô phỏng kinh tế](gameplay/shipper-economy-sim.md) · [Điểm trả khách](gameplay/crab-drop/README.md) · [Mũ](gameplay/shipper-helmet-v2/README.md)
 - [Trộm có chiều sâu](gameplay/theft-depth-2026-12-21/README.md) · Nhật ký vườn có nút Tha thứ/Trả đũa, bậc Tai tiếng trên thẻ bạn và thẻ Giúp nhanh ở 1366×768 và 375×667.
+- [BXH tuần cá nhân](gameplay/weekly-boards-2026-12-21/README.md) · Tab Nông dân chăm chỉ và Cao thủ Cung Giải Trí trong app Crab, huy hiệu "Top N" trên bảng tên 3D ở 1366×768 và 375×667.
 - [Kiểm tra giao diện, nông trại và phố ngày 16/12](qa/review-2026-12-16/README.md) · [Nghiệm thu tám task](qa/review-2026-12-16/README.md#nghiệm-thu-tám-task-trên-main) · [Giao thông theo giờ](qa/review-2026-12-16/README.md#giao-thông-theo-giờ-việt-nam) · [Áo mưa Meshy](qa/review-2026-12-16/README.md#áo-mưa-meshy) · [Nền quán Bà Tư](qa/review-2026-12-16/README.md#nền-quán-bà-tư-và-cung-giải-trí)
 - [Chân nhà trên 21 phố và các công trình quanh hồ](qa/review-2026-12-16/README.md#chân-nhà-trên-21-phố-và-các-công-trình-quanh-hồ)
 - [Kiểm tra 9 mục hình ảnh và giao diện ngày 15/12](qa/ui-2026-12-15/README.md) và [cửa sổ trên điện thoại](qa/ui-2026-12-15/README.md#kiểm-tra-giao-diện-cảm-ứng)

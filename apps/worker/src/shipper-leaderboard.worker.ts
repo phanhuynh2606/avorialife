@@ -1,5 +1,5 @@
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
-import { awardShipperWeeklyBadges, type PrismaClient } from "@avoria/database";
+import { awardShipperWeeklyBadges, awardWeeklyBadges, type PrismaClient } from "@avoria/database";
 import { DEFAULT_GAMEPLAY_CONFIG, parseConfigPayload } from "@avoria/game-config";
 
 const QUEUE = "shipper-weekly-badges";
@@ -14,6 +14,8 @@ export async function startShipperLeaderboardWorker(connection: ConnectionOption
     });
     const { minTrips } = published ? parseConfigPayload("shipper", published.payload) : DEFAULT_GAMEPLAY_CONFIG.shipper;
     await awardShipperWeeklyBadges(db, now, minTrips);
+    // BXH Nông dân chăm chỉ và Cao thủ Cung Giải Trí chốt cùng lúc, cùng luật tuần (UPG-04).
+    await awardWeeklyBadges(db, now);
   }, { connection });
   worker.on("failed", (job, error) => console.error(`[Worker][Shipper] ${job?.id}:`, error));
   worker.on("error", (error) => console.error("[Worker][Shipper] Lỗi queue:", error));

@@ -11,7 +11,7 @@ import { benchFront, nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benc
 import { stepRemoteBench, type BenchSpot, type RemoteBench } from "./bench-transition";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { CHARACTERS_CONFIG, GUILD_BADGE, HANOI_VEHICLE_FOOTPRINTS, SHIPPER_TIER_STYLES, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, GUILD_BADGE, HANOI_VEHICLE_FOOTPRINTS, SHIPPER_TIER_STYLES, VEHICLES, WEEKLY_BADGE_BOARDS, WORLD_CONFIG, nameBadgeStyle, type EmoteCode } from "@avoria/game-config";
 import { setDynamicGroup, type DynamicCollider } from "./dynamic-colliders";
 
 const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors;
@@ -38,6 +38,8 @@ const NEAR_R = 90;
 const TELEPORT = 6;
 const VEHICLE_TRANSITION_TIMEOUT_MS = CAR_CLIP_DURATION * 1000 + 700;
 const CAR_CLIP_Y = 0.03;
+// Huy hiệu đến là object mới mỗi gói, nên so theo giá trị để không vẽ lại bảng tên mỗi lần di chuyển
+const sameBadge = (a: RemotePlayerView["weeklyBadge"], b: RemotePlayerView["weeklyBadge"]) => a?.board === b?.board && a?.rank === b?.rank;
 
 // xa hơn quãng này tính từ ghế là người đó chẳng còn ý định ngồi
 const BENCH_REACH = 1.8;
@@ -158,13 +160,15 @@ const RemoteAvatar = memo(function RemoteAvatar({
     const badgeLabel = badge === GUILD_BADGE.GOLD ? "Vàng" : badge === GUILD_BADGE.SILVER ? "Bạc" : badge === GUILD_BADGE.BRONZE ? "Đồng" : "";
     const guild = r.guildTag ? [`[${r.guildTag}]`, badgeLabel].filter(Boolean).join(" · ") : "";
     const marriageSub = marriage ? `${marriage.ringTitle} · Phu thê cùng ${marriage.spouseDisplayName}` : "";
-    const shipperBadge = r.shipperWeeklyRank ? `Vua Shipper #${r.shipperWeeklyRank}` : "";
+    // Máy chủ cũ chưa gửi weeklyBadge thì vẫn vẽ Vua Shipper theo shipperWeeklyRank.
+    const honor = r.weeklyBadge !== undefined ? r.weeklyBadge : r.shipperWeeklyRank ? { board: WEEKLY_BADGE_BOARDS.SHIPPER, rank: r.shipperWeeklyRank } : null;
+    const honorStyle = honor ? nameBadgeStyle(honor) : null;
     return namePlate(
       marriage ? `💍 ${r.username}` : r.username,
-      [shipperBadge, guild, marriageSub].filter(Boolean).join(" · "),
-      { border: shipperBadge ? "#ffd45a" : shipperStyle?.color },
+      [honorStyle?.text, guild, marriageSub].filter(Boolean).join(" · "),
+      { border: honorStyle?.color ?? shipperStyle?.color },
     );
-  }, [r.username, r.guildTag, r.guildBadge, r.shipperWeeklyRank, shipperStyle, marriage]);
+  }, [r.username, r.guildTag, r.guildBadge, r.shipperWeeklyRank, r.weeklyBadge, shipperStyle, marriage]);
   useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
@@ -425,7 +429,7 @@ export function RemotePlayers({
             const guildChanged =
               (c.player.guildTag !== undefined && c.player.guildTag !== cur.guildTag) ||
               (c.player.guildBadge !== undefined && c.player.guildBadge !== cur.guildBadge);
-            const shipperChanged = c.player.shipperWeeklyRank !== cur.shipperWeeklyRank || c.player.shipperCareerTier !== cur.shipperCareerTier;
+            const shipperChanged = c.player.shipperWeeklyRank !== cur.shipperWeeklyRank || !sameBadge(c.player.weeklyBadge, cur.weeklyBadge) || c.player.shipperCareerTier !== cur.shipperCareerTier;
             const paint = c.player.vehiclePaint;
             const oldPaint = cur.vehiclePaint;
             const paintChanged = paint?.paint !== oldPaint?.paint || paint?.stripe !== oldPaint?.stripe ||

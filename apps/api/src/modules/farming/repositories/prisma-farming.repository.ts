@@ -1,6 +1,6 @@
 import { Injectable, Optional } from "@nestjs/common";
-import { PrismaClient, Prisma, applyLedger, recordEventQuest } from "@avoria/database";
-import { EVENT_QUEST_METRIC, isPetSpecies, QuestEvents } from "@avoria/game-config";
+import { PrismaClient, Prisma, addWeeklyScore, applyLedger, recordEventQuest } from "@avoria/database";
+import { EVENT_QUEST_METRIC, isPetSpecies, QuestEvents, WEEKLY_BOARDS } from "@avoria/game-config";
 import { guildFarmXp, petBond } from "@avoria/domain";
 import { guildBenefits } from "../../guild/guild-benefits";
 import {
@@ -313,6 +313,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         await recordEventQuest(
           tx, params.playerId, { metric: EVENT_QUEST_METRIC.HARVEST }, params.now,
         );
+        await addWeeklyScore(tx, params.playerId, WEEKLY_BOARDS.FARMER, params.now);
 
         return {
           plot: mapPlot(updatedPlot),

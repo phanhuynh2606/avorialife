@@ -2,6 +2,7 @@ import { z } from "zod";
 export * from "./wallet";
 import { InventoryItemIdSchema, PlayerIdSchema } from "./ids";
 import type { RealtimeMarriage } from "./marriage";
+import type { WeeklyNameBadge } from "./weekly-leaderboard";
 export * from "./ids";
 export * from "./admin";
 export * from "./account";
@@ -16,6 +17,7 @@ export * from "./analytics";
 export * from "./notifications";
 export * from "./shipper";
 export * from "./npc-ride";
+export * from "./weekly-leaderboard";
 import { DrivingYawSchema } from "./driving-exam";
 export * from "./driving-exam";
 export * from "./marriage";
@@ -217,6 +219,7 @@ export const ApiRoutes = {
     PARCEL_QUOTE: "parcels/quote",
     PARCEL_CANCEL: "parcels/:id/cancel",
   },
+  LEADERBOARD: { BASE: "v1/leaderboards" },
   CHAT: {
     BASE: "v1/chat",
     REPORTS: "reports",
@@ -634,6 +637,8 @@ export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   shipperPassenger?: true;
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;
+  /** Huy hiệu BXH tuần duy nhất trên bảng tên (đã xếp ưu tiên giữa các bảng); server cũ không gửi. */
+  weeklyBadge?: WeeklyNameBadge | null;
   shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;
   petName?: string | null;

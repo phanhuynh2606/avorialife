@@ -137,6 +137,7 @@ model Player {
   shipperOrders      ShipperOrder[]
   shipperRegulars    ShipperRegular[]
   shipperShifts      ShipperShift[]
+  weeklyScores       WeeklyScore[]
   npcRides           NpcRide[]
   drivingExamAttempts DrivingExamAttempt[]
   minigameMatches    MinigameMatchPlayer[]
@@ -1368,6 +1369,31 @@ model ShipperWeeklyRanking {
   winners   Json
 
   @@map("shipper_weekly_rankings")
+}
+
+// Điểm BXH tuần cá nhân (UPG-04): cộng ngay trong transaction thu hoạch hoặc tất toán ván, mỗi người một dòng mỗi bảng mỗi tuần
+model WeeklyScore {
+  playerId  String   @map("player_id")
+  board     String   @db.VarChar(16)
+  weekStart DateTime @map("week_start")
+  score     Int      @default(0)
+  // Lúc đạt số điểm hiện tại: hoà điểm thì ai đạt trước xếp trên
+  reachedAt DateTime @map("reached_at")
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, board, weekStart])
+  @@index([board, weekStart, score(sort: Desc)])
+  @@map("weekly_scores")
+}
+
+// Top 10 đã chốt của mỗi BXH tuần (UPG-04), chốt một lần khi sang tuần game mới
+model WeeklyRanking {
+  board     String   @db.VarChar(16)
+  weekStart DateTime @map("week_start")
+  winners   Json
+
+  @@id([board, weekStart])
+  @@map("weekly_rankings")
 }
 
 model ShipperProfile {

@@ -54,4 +54,5 @@ export { readPetsConfig } from "./pets";
 export * from "./shipper";
 export * from "./npc-ride";
 export * from "./shipper-leaderboard";
+export * from "./weekly-leaderboard";
 export * from "./shipper-parcel";

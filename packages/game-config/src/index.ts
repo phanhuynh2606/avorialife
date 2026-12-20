@@ -322,9 +322,11 @@ import {
   getGameDayStart,
   getGameWeekKey,
   getGameWeekStart,
+  getGameWeekWindow,
 } from "./game-day";
-export { GAME_DAY_OFFSET_MS, getGameDayStart, getGameWeekKey, getGameWeekStart };
+export { GAME_DAY_OFFSET_MS, getGameDayStart, getGameWeekKey, getGameWeekStart, getGameWeekWindow };
 export { HOUR_MS, DAY_MS, DAYS_PER_WEEK } from "./game-day";
+export * from "./weekly-boards";
 
 /** Số bữa đã mua trong ngày game hiện tại; sang ngày mới thì coi như 0. */
 export function getShopMealsToday(

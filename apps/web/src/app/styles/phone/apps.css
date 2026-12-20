@@ -71,6 +71,17 @@
   color: var(--phone-action);
   font-weight: 800;
 }
+/* Crab: 5 tab của app (Đơn và ca, Hồ sơ, Vua Shipper, Nông dân, Cung Giải Trí) xếp 3 + 2 để nhãn không bị cắt giữa từ. */
+.ph-inline-body[data-phone-app="crab"] .gpn .lg-seg {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.ph-inline-body[data-phone-app="crab"] .gpn .lg-seg button {
+  grid-column: span 2;
+}
+.ph-inline-body[data-phone-app="crab"] .gpn .lg-seg button:nth-child(n + 4) {
+  grid-column: span 3;
+}
 
 /* Sự Kiện: băng rôn lễ hội. */
 .ph-screen[data-app="events"] .ph-event-card {

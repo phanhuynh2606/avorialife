@@ -78,6 +78,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `marriage.ts`: cấu hình mở khóa, nhẫn, tiến độ thân thiết, phúc lợi và thưởng đôi. Domain `marriage` dùng quy trình validate, publish và rollback trong Admin Config.
 - `guild.ts`: domain `guild` theo ADR-026 cho phí lập/góp HTX, cấp và phúc lợi, giống thần thoại, chia thưởng và phần thưởng BXH. Vụ HTX dùng version lúc gieo, thưởng BXH dùng version đầu kỳ.
 - `referral.ts`: domain `referral` theo ADR-026 cho các mốc cấp, tiền thưởng từng mốc và trần lượt nhận chung mỗi ngày. Admin quản lý bản Published.
+- `weekly-boards.ts` (UPG-04): hai BXH tuần cá nhân `WEEKLY_BOARDS` (`farmer`, `arcade`) với `WEEKLY_BOARD_STYLES` (tên bảng, nhãn huy hiệu, đơn vị điểm, màu viền), `WEEKLY_BOARD_PLACES` = 10, `WEEKLY_BOARD_MIN_SCORE` = 1, `WEEKLY_BADGE_BOARDS` (thêm `shipper`), `betterNameBadge` (một người một huy hiệu: hạng cao hơn trước, cùng hạng thì theo thứ tự Vua Shipper → Nông dân → Cung Giải Trí) và `nameBadgeStyle` (chữ "Vua Shipper #N" / "Top N …"). `getGameWeekWindow` ở `game-day.ts` là cửa sổ tuần dùng chung; `shipperWeekWindow` gọi lại hàm này. Không thêm ConfigDomain. Test `test/weekly-boards.spec.ts`.
 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
@@ -91,6 +92,7 @@ Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` 
 - `guild.ts` khai báo các lệnh HTX, kỳ BXH và payload cho `GuildPanel`.
 - `pets.ts` khai báo payload cho `v1/pets`. Realtime gửi `petSpecies` và `petName` trong state của chủ.
 - `realtime-session.ts` khai báo sự kiện realtime, phiên bản giao thức và payload vào lại vùng.
+- `weekly-leaderboard.ts` (UPG-04): `WeeklyBoardSchema` (`farmer` | `arcade`) cho `GET v1/leaderboards/:board`, `WeeklyLeaderboardSchema` (Top 10 + `me` là hạng/điểm của người hỏi hoặc `null`) và `WeeklyNameBadgeSchema` cho trường `weeklyBadge` realtime gửi kèm bảng tên. Mã bảng phải khớp `WEEKLY_BOARDS` của game-config.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
@@ -119,6 +121,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Migration `20261201140000_marriage_coop_farm` thêm cột điểm trên `friendships`, hai lý do ledger và bảng hôn nhân. Apply migration trước khi khởi động API/realtime mới. Nếu cần rollback binary, giữ nguyên schema và các bản ghi để bản sửa tiếp theo có thể tiếp tục hoàn phí, phát thưởng và trả vật phẩm.
 - Migration `20261201160000_guild_coop_farming` thêm bảng HTX và một cột cooldown nullable trên `players`. Không cần backfill. Triển khai migration trước API/realtime. Khi quay lại binary cũ, giữ nguyên các bảng và giá trị enum để bảo toàn sổ cái, thư thưởng và dữ liệu HTX, rồi sửa bằng migration tiến nếu cần.
 - Migration `20261205140000_livestock_lifecycle` thêm số lứa đã hoàn thành và biên nhận làm thịt. Migration giữ version livestock của cá đang nuôi để nhận sản phẩm cũ và publish config mới cho lứa sau. Trình tự triển khai và phục hồi ghi trong [handoff vòng đời vật nuôi](../handoff/gameplay/livestock-lifecycle-sim.md).
+- Migration `20261221050000_weekly_boards` (UPG-04) chỉ thêm hai bảng `weekly_scores` (điểm tuần của từng người cho mỗi bảng, khóa `player_id + board + week_start`, `reached_at` là lúc đạt số điểm hiện tại) và `weekly_rankings` (Top 10 đã chốt của tuần trước, khóa `board + week_start`), không backfill; lùi bản thì giữ hai bảng. `src/weekly-leaderboard.ts`: `addWeeklyScore` (upsert nguyên tử, gọi trong transaction thu hoạch hoặc tất toán ván), `listWeeklyLeaders` và `weeklyStandingOf` (cùng thứ tự điểm giảm dần → đạt trước → id tăng dần), `awardWeeklyBadges` (chốt một lần mỗi tuần như Vua Shipper), `readWeeklyBadges`. Test PostgreSQL `apps/api/test/weekly-leaderboard.db.spec.ts`, `apps/realtime/test/minigame-wallet.db.spec.ts` (`RUN_DB_TESTS`).
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -232,6 +235,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
 - `src/modules/ops/`: trạng thái công khai `GET /v1/ops/status`, cache Redis 60 giây và kiểm tra bảo trì tại player Auth. `src/modules/admin/admin-ops.*` và `admin-event-schedules.service.ts` quản lý thay đổi có audit trong cùng transaction.
 - `src/modules/marriage/`: `/v1/marriage`, cầu hôn và đám cưới, tiến độ `couple_daily`, đổ máng cho bạn đời, Rương Tân Hôn và ly hôn. Các thao tác chung khóa hai Player theo thứ tự ID. Hoàn phí và trả vật phẩm ghi thư có dedupe key trong cùng transaction, giữ đính kèm đến khi nhận. API quét lời cầu hôn hết hạn và gửi sự kiện hôn nhân đang chờ theo lô.
+- `src/modules/leaderboard/` (UPG-04): `GET v1/leaderboards/:board` (`JwtAuthGuard`, `:board` kiểm bằng `WeeklyBoardSchema`) trả Top 10 tuần game và hạng của người hỏi qua `LeaderboardService`; chỉ đọc, không thưởng. Điểm được cộng ở nơi xảy ra hành động: `prisma-farming.repository.ts` `harvestCrop` (+1) và `farm-batch.ts` HARVEST (+số ô) cho bảng `farmer`. Hái quả cây ăn quả và vặt trộm không tính.
 
 ### `apps/realtime` — Socket.IO và tương tác trực tiếp
 
@@ -250,6 +254,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage:celebration` phát tới zone Công viên. `RemotePlayers.tsx` hiển thị nhẫn và tên bạn đời, còn `MarriageHearts.tsx` vẽ tim trong phạm vi cấu hình.
 
+BXH tuần (UPG-04): `shipper/runtime.ts` đọc `readShipperWeeklyBadges` và `readWeeklyBadges` mỗi 15 giây (và xoá ngay khi sang tuần game mới), gộp bằng `betterNameBadge` thành một huy hiệu mỗi người rồi gọi `syncBadges`; `server.ts` giữ bản đồ `nameBadges`, phát lại `player:state` khi huy hiệu đổi và gửi `weeklyBadge` (kèm `shipperWeeklyRank` cho client cũ) trong `stateOf`. `minigame/wallet-store.ts` cộng `addWeeklyScore(…, ARCADE)` cho ghế thắng trong cùng transaction tất toán ván Xu; ván quá ngắn bị gắn cờ, ván hoà và bàn Chơi vui/có Bot (không lưu `minigame_matches`) không tính. Test `test/weekly-badge.spec.ts`.
+
 `vehicles/runtime.ts` tuần tự hóa việc ghi nhiên liệu và đọc xe đã chọn. Gateway ghi Redis presence ngay khi trạng thái lên/xuống xe đổi để API dùng khi kiểm tra quyền đổi xe.
 
 ### `apps/worker` — job nền BullMQ
@@ -260,6 +266,7 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 - Danh hiệu Cư Dân Đầu Tiên dành cho đợt khai trương. Khi dùng lại kịch bản cho đợt khác, đặt phần thưởng mốc 3 mới trong `configOverride.communityGoal` ngay từ lúc lập lịch.
 - `analytics-retention.worker.ts` duy trì phân vùng analytics mỗi ngày.
 - `notification.worker.ts` quét mỗi phút, đọc các lô từ `notification-candidates.ts`, ghi log in-app và gửi Web Push. Xem [runbook thông báo](../runbooks/notifications.md).
+- `shipper-leaderboard.worker.ts` quét mỗi phút để chốt Top 10 tuần trước: `awardShipperWeeklyBadges` cho Vua Shipper rồi `awardWeeklyBadges` cho hai BXH Nông dân chăm chỉ và Cao thủ Cung Giải Trí (UPG-04). Cả hai đều idempotent theo (bảng, đầu tuần).
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
 
@@ -296,6 +303,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `lib/whats-new.ts` chứa nhật ký cập nhật dùng chung cho trang chủ và mục Có gì mới trong Cài đặt.
 - Ảnh bìa và minh họa trang chủ nằm tại `public/images/landing/avoria-*.webp`. Thư viện ảnh gameplay dùng các ảnh chụp trong cùng thư mục. `HeroWind.tsx` phát lặp `gio-qua-vuon.lottie.json`, có nút phát/dừng và dựa vào cài đặt giảm chuyển động để quyết định có tự phát hay không.
 - `ShipperPanel.tsx` mở từ `PhonePanel`. `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với bảng Shipper và hiển thị chặng ngoài phố.
+- App Crab có năm tab: Đơn và ca, Hồ sơ, Vua Shipper (`play/ShipperCareer.tsx`), Nông dân và Cung Giải Trí (`play/WeeklyLeaderboard.tsx`, UPG-04: đọc `v1/leaderboards/:board`, hiện Top 10 và hạng của mình). Trong điện thoại, hàng tab xếp 3 + 2 bằng quy tắc trong `styles/phone/apps.css` (`.ph-inline-body[data-phone-app="crab"] .gpn .lg-seg`) để nhãn không bị cắt giữa từ. `hooks/use-city.ts` chuyển `weeklyBadge` từ realtime sang `RemotePlayerView`; `game-client/src/RemotePlayers.tsx` vẽ chữ và màu viền theo `nameBadgeStyle`. Test `apps/web/test/weekly-leaderboard.spec.tsx`.
 - `play/NpcRidePanel.tsx` báo giá và đặt xe trong Crab, cùng trạng thái chuyến trên HUD. `use-city.ts` chuyển vị trí hành khách và tài xế từ realtime đến cảnh phố. `packages/game-client/src/hanoi/NpcRideDrivers.tsx` vẽ tài xế bằng mẫu xe máy của giao thông AI.
 - `play/ShipperEconomy.tsx` hiện biên nhận giao đơn, lịch cước, báo cáo ca, lịch sử gần đây và tải ảnh báo cáo trong app Crab.
 - `components/minigame/MinigameInvite.tsx` hiển thị danh sách trò trên thẻ người chơi và lời mời đến trên HUD. `apps/realtime/src/minigame/invites.ts` kiểm tra vị trí, chặn và giới hạn lời mời; `create-table.ts` dùng chung luật tạo bàn cho sảnh và lời mời.
