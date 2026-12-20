@@ -1,7 +1,7 @@
 import { VehiclePlateRequestSchema } from "@avoria/contracts";
 import { describe, it, expect, vi } from "vitest";
 import {
-  LAKE_BOARDWALK_APPROACH,
+  LAKE_RAINBOW_SPOT,
   DEFAULT_GAMEPLAY_CONFIG,
   FUEL_CONFIG,
   FISHING_CONFIG,
@@ -480,7 +480,7 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
 describe("rainbow check-in", () => {
   const noon = new Date("2026-12-04T05:00:00Z");
   function setup(distance = 0) {
-    const redis = fakeRedis({ zoneId: "z1_xom_cho", ...LAKE_BOARDWALK_APPROACH, x: LAKE_BOARDWALK_APPROACH.x + distance });
+    const redis = fakeRedis({ zoneId: "z1_xom_cho", ...LAKE_RAINBOW_SPOT, x: LAKE_RAINBOW_SPOT.x + distance });
     const tx = {
       $queryRaw: vi.fn(),
       player: { updateMany: vi.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 }) },

@@ -46,6 +46,8 @@ export const toHanoiWorld = (p: Point): Point => ({
   x: p.x + HANOI_OFFSET.x,
   y: p.y + HANOI_OFFSET.y,
 });
+/** Điểm ngắm cầu vồng ở bờ Hồ Gươm, theo toạ độ thế giới như vị trí người chơi gửi lên. */
+export const LAKE_RAINBOW_SPOT = toHanoiWorld(LAKE_BOARDWALK_APPROACH);
 export const fromHanoiWorld = (p: Point): Point => ({
   x: p.x - HANOI_OFFSET.x,
   y: p.y - HANOI_OFFSET.y,

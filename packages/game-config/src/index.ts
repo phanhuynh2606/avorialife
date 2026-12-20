@@ -789,6 +789,7 @@ export {
   HANOI_WALK,
   HANOI_WALK_BOUNDS,
   toHanoiWorld,
+  LAKE_RAINBOW_SPOT,
   fromHanoiWorld,
   hanoiWorldHeight,
 } from "./hanoi-world";

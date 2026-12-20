@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
-  RAINBOW, RAINBOW_CARD, RAINBOW_TITLE, LAKE_BOARDWALK_APPROACH,
+  RAINBOW, RAINBOW_CARD, RAINBOW_TITLE, LAKE_RAINBOW_SPOT,
   NPCS,
   npcShiftAt,
   REST_CONFIG,
@@ -36,7 +36,7 @@ export class CityService {
   async claimRainbow(playerId: string, key: string, now = new Date()) {
     const window = rainbowWindowAt(now, (await this.config.get("weather")).data);
     if (!window) throw new BadRequestException("Hiện không có cầu vồng.");
-    await assertNearPoi(this.redis, playerId, { at: LAKE_BOARDWALK_APPROACH, radius: RAINBOW.radius }, true);
+    await assertNearPoi(this.redis, playerId, { at: LAKE_RAINBOW_SPOT, radius: RAINBOW.radius }, true);
     const inventory = (await this.config.get("inventory")).data;
     return withIdempotency(this.redis, "city-rainbow", playerId, key, () =>
       this.prisma.$transaction(async (tx) => {
