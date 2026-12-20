@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three/webgpu";
 import { HANOI_MAP, HANOI_WALK, hanoiSurfaceAt, toHanoiWorld } from "@avoria/game-config";
@@ -161,4 +163,25 @@ describe("hanoi landmarks", () => {
     }
     expect(streetAndAlley.filter((s) => s.text === "Ngõ Nguyễn Hữu Huân")).toHaveLength(1);
   });
+});
+
+it("keeps distant city models within the landmark budget", () => {
+  for (const url of Object.values(HANOI_MODELS)) {
+    if (!url.startsWith("/models/city/")) continue;
+    const file = readFileSync(new URL(`../../../apps/web/public${url}`, import.meta.url));
+    const doc = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12))) as {
+      scenes: { name?: string; nodes: number[] }[];
+      nodes: { mesh: number }[];
+      meshes: { primitives: { indices: number; material: number }[] }[];
+      accessors: { count: number }[];
+      textures?: unknown[];
+    };
+    const far = doc.scenes[1]?.name === "Far" ? doc.scenes[1] : undefined;
+    const meshes = far ? far.nodes.map((i) => doc.meshes[doc.nodes[i]!.mesh]!) : doc.meshes;
+    const primitives = meshes.flatMap((mesh) => mesh.primitives);
+    const indices = primitives.reduce((sum, p) => sum + doc.accessors[p.indices]!.count, 0);
+    expect(indices / 3, url).toBeLessThanOrEqual(20_000);
+    expect(new Set(primitives.map((p) => p.material)).size, url).toBeLessThanOrEqual(3);
+    expect(doc.textures?.length ?? 0, url).toBeLessThanOrEqual(4);
+  }
 });

@@ -278,6 +278,7 @@ interface HanoiLandmarksProps {
 }
 
 type VisibleLandmark = {
+  far: boolean;
   entry: MeterLandmarkEntry;
   shadow: boolean;
   atStreetEntrance: boolean;
@@ -312,6 +313,7 @@ function HideInsideStore({ store, meshes, streamedVisible, children }: {
 }
 
 function LandmarkModel({
+  far,
   entry,
   shadow,
   visible,
@@ -319,17 +321,18 @@ function LandmarkModel({
   onReady,
 }: {
   entry: MeterLandmarkEntry;
+  far: boolean;
   shadow: boolean;
   visible: boolean;
   night: number;
   onReady: (entry: MeterLandmarkEntry, compiled?: boolean) => void;
 }) {
-  const { scene } = useGLTF(LANDMARK_MODELS[entry.name] ?? `/models/city/${entry.name}.glb`, false, true, attachKtx2);
+  const { scene, scenes } = useGLTF(LANDMARK_MODELS[entry.name] ?? `/models/city/${entry.name}.glb`, false, true, attachKtx2);
   const ready = useCallback((compiled?: boolean) => onReady(entry, compiled), [entry, onReady]);
   return (
     <MeterLandmarkGlb
       {...entry}
-      scene={scene}
+      scene={far && scenes[1]?.name === "Far" ? scenes[1] : scene}
       night={night}
       visible={visible}
       castShadow={shadow}
@@ -511,6 +514,8 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       overview !== wasOverview
     ) {
       lastCamera.copy(cameraLocal);
+      // Leave a distant band even on low quality where the mount radius is 120 m.
+      const detailRange = Math.min(LANDMARK_SHADOW_R, mountRange - LANDMARK_HYSTERESIS);
       nearby.current = glbEntries.flatMap((entry) => {
         const dx = entry.position[0] - cameraLocal.x;
         const dz = entry.position[2] - cameraLocal.z;
@@ -525,7 +530,8 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
           distanceSq <= shadowRange * shadowRange;
         const atStreetEntrance =
           !!entry.streetEntrance && distanceSq <= STREET_ENTRANCE_LOAD_R ** 2;
-        return [{ entry, shadow, atStreetEntrance }];
+        const far = overview || distanceSq > detailRange ** 2;
+        return [{ entry, shadow, far, atStreetEntrance }];
       });
       nearbyEntries.current = new Set(
         nearby.current.map(({ entry }) => entry),
@@ -534,7 +540,8 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       setVisibleGlbs((previous) =>
         previous.length === current.length &&
         previous.every(
-          ({ entry, shadow, atStreetEntrance }, i) =>
+          ({ entry, shadow, far, atStreetEntrance }, i) =>
+            far === current[i]!.far &&
             entry === current[i]!.entry && shadow === current[i]!.shadow &&
             atStreetEntrance === current[i]!.atStreetEntrance,
         )
@@ -638,6 +645,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
           <Suspense key={`${entry.name}:${entry.position.join(",")}`} fallback={null}>
             <LandmarkModel
               entry={entry}
+              far={range?.far ?? true}
               shadow={range?.shadow ?? false}
               visible={visible}
               night={night}
