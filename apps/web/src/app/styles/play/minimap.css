@@ -190,6 +190,56 @@
   color: #ffd45a;
   font-size: 10.5px;
 }
+.cm-route-more {
+  display: none;
+}
+/* Màn thấp (điện thoại ngang): cột bản đồ phải vừa chiều cao, thẻ lộ trình còn tên, số chặng và quãng đường */
+@media (max-height: 500px) {
+  .cm-route-trip,
+  .cm-route-eta {
+    display: none;
+  }
+  .cm-route-txt .cm-route-more {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    margin-left: 5px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #2456c4;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1;
+    vertical-align: 2px;
+  }
+  /* Cột bản đồ nhỏ không bao giờ tràn xuống dưới màn hình */
+  .cm-hud {
+    max-height: calc(100dvh - var(--cm-top) - var(--safe-bottom) - 4px);
+    padding-bottom: 4px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .cm-hud::-webkit-scrollbar {
+    display: none;
+  }
+  /* Chân minimap gọn còn một hàng để nhường chỗ cho thẻ lộ trình */
+  .cm-mini-foot {
+    padding: 2px 6px;
+    gap: 4px;
+  }
+  .cm-mini-foot .gpn-btn {
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+  .cm-mini-mode {
+    padding: 2px 6px;
+  }
+  .cm-compass {
+    font-size: 11px;
+  }
+}
 .cm-route-x {
   width: 22px;
   height: 22px;

@@ -899,4 +899,40 @@
   .cm-mini {
     height: clamp(48px, calc(100dvh - var(--cm-top) - var(--safe-bottom) - 150px), 102px);
   }
+  /* Đang dẫn đường thì bản đồ nhỏ nhường chỗ cho thẻ lộ trình */
+  .cm-hud:has(.cm-route-card) .cm-mini {
+    height: clamp(48px, calc(100dvh - var(--cm-top) - var(--safe-bottom) - 225px), 102px);
+  }
+}
+
+/* Màn thấp: dải Lộ trình trên bản đồ lớn gọn còn một hàng */
+@media (max-height: 500px) {
+  .cm-trip {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+  }
+  .cm-trip-head {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+  }
+  .cm-trip-list {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cm-trip-list li {
+    flex: 0 0 auto;
+    max-width: 46vw;
+  }
+  .cm-trip .gpn-btn.sm {
+    min-height: 28px;
+    padding: 2px 8px;
+  }
 }

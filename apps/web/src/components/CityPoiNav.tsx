@@ -251,12 +251,12 @@ export function CityPoiNav({
   const routeTarget = npcRideRoute ? null : parking && target ? { ...target, at: parking } : target;
   const previewTarget = mapOpen && !selectedIsTarget && !pinnedSelection ? selected : null;
   const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
-  // Các chặng sau vẽ nét đứt trên bản đồ; tính sau khi dựng vì tuyến đi bộ tốn khoảng 70 ms mỗi chặng.
-  const riding = pos.riding;
+  // Các chặng sau chỉ là xem trước: dùng tuyến đi bộ cố định và chỉ tính lại khi đổi ghim,
+  // vì một tuyến đi bộ tốn khoảng 70 ms trên luồng chính, không nên tính lại mỗi lần lên/xuống xe.
   const [nextLegs, setNextLegs] = useState<readonly (readonly Point[])[]>(NO_LEGS);
   useEffect(() => {
-    setNextLegs(trip.stops.slice(1).map((stop, index) => findCityNavigationRoute(trip.stops[index]!.at, stop.at, riding, stop.code)));
-  }, [trip.stops, riding]);
+    setNextLegs(trip.stops.slice(1).map((stop, index) => findCityNavigationRoute(trip.stops[index]!.at, stop.at, false, stop.code)));
+  }, [trip.stops]);
 
   useEffect(() => {
     if (!inCity || !target || parking || npcRideRoute || target === parcelPoi) return;
@@ -451,9 +451,21 @@ export function CityPoiNav({
                 {trip.stops.length > 1 && (
                   <small className="cm-route-trip">Lộ trình {trip.stops.length} chặng</small>
                 )}
-                <b>{routeTarget.name}</b>
+                <b>
+                  {routeTarget.name}
+                  {/* Màn thấp thay dòng "Lộ trình" bằng số chặng còn lại cạnh tên */}
+                  {trip.stops.length > 1 && (
+                    <span
+                      className="cm-route-more num"
+                      title={`Còn ${trip.stops.length - 1} chặng nữa`}
+                    >
+                      +{trip.stops.length - 1}
+                    </span>
+                  )}
+                </b>
                 <small className="num">
-                  Còn {formatDistance(routeDist)} · {formatWalkBikeEta(routeDist, level)}
+                  Còn {formatDistance(routeDist)}
+                  <span className="cm-route-eta"> · {formatWalkBikeEta(routeDist, level)}</span>
                 </small>
               </div>
               <button
@@ -759,7 +771,7 @@ export function CityPoiNav({
                     onRoute={() => startRoute(selected)}
                     onAddStop={() => trip.addStop(selected)}
                     onRemoveStop={() => trip.removeStop(selected.code)}
-                    onCancel={() => setTargetCode(null)}
+                    onCancel={() => trip.cancel()}
                     onClose={() => setCardOpen(false)}
                   />
                 )}

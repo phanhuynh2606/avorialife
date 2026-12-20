@@ -24,8 +24,14 @@
 | [Điện thoại dọc, vừa tải lại trang](mobile-1-trip-map.jpg) | Ba ghim khôi phục từ `localStorage`, tự dẫn tiếp chặng đầu. |
 | [Điện thoại dọc, chặng đang dẫn](mobile-2-card-lead.jpg) | Thẻ có nhãn Chặng 1 và nút Bỏ chặng. |
 | [HUD điện thoại dọc](mobile-4-hud.jpg) | Lộ trình 3 chặng, tên điểm xuống dòng. |
-| [Điện thoại ngang](landscape-2-trip-map.jpg) | Dải Lộ trình một hàng, ghim cuộn ngang. |
-| [HUD điện thoại ngang](landscape-3-hud.jpg) | Thẻ lộ trình tràn xuống dưới mép. Trang lab không có HUD gọn như `/play`; cần kiểm lại trong `/play`. |
+| [Điện thoại ngang](landscape-2-trip-map.jpg) | Dải Lộ trình một hàng (50 px), ghim cuộn ngang. |
+| [HUD điện thoại ngang, có lộ trình](landscape-3-hud.jpg) | Thẻ lộ trình còn tên, số chặng nữa (+1) và quãng đường; cột bản đồ nhỏ dừng ở 351 px trên màn cao 375 px. Chụp trên trang lab, chưa kiểm trong `/play`. |
+| [HUD điện thoại ngang, đích đơn lẻ](landscape-4-hud-single.jpg) | Thẻ lộ trình không có lộ trình nhiều chặng, vẫn vừa màn. |
+
+## Sửa sau review (commit thứ hai)
+
+- Nét đứt các chặng sau dùng tuyến đi bộ cố định, chỉ tính lại khi đổi ghim. Trên trang lab, bấm lên rồi xuống xe: 4 nét đứt (bản đồ lớn và minimap) không đổi; với mã cũ thì đổi theo kiểu xe.
+- Ở màn cao tối đa 500 px: thẻ lộ trình trên HUD ẩn dòng "Lộ trình" và ETA, thay bằng số chặng nữa cạnh tên; chân minimap gọn một hàng; cột bản đồ nhỏ có `max-height` theo màn hình.
 
 ## Chưa kiểm tra
 
