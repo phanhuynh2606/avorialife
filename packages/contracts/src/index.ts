@@ -526,6 +526,8 @@ export interface JobStateEvent {
   today: { shifts: number; xu: number; tickets: number };
   cleanupBagsNext?: number;
   paperPreviewMeters?: number;
+  /** Giờ server lúc gửi gói (epoch ms, cùng gốc với startedAt/endsAt) để máy khách hiệu chỉnh khi đồng hồ máy lệch. */
+  serverNow?: number;
   /** Ca đang làm; null = chưa nhận hoặc vừa xong. */
   session: null | {
     job: "cleanup" | "paper" | "stall";

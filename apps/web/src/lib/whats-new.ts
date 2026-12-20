@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.20",
     date: "20/12/2026",
     items: [
+      "Xong ca làm thêm thì nhiệm vụ và huy hiệu cập nhật ngay, đồng hồ đếm ngược ca đúng dù giờ trên máy bị lệch, và đang làm ca thì không gọi được xe Crab về nhà.",
       "Hộp thoại chuyện riêng của NPC tự đóng khi bạn mở Điện thoại hoặc bảng khác; trên màn hình cảm ứng, giữ đủ lực rồi thả vẫn quăng câu, không còn bị mất lượt.",
       "Lái xe quanh Hồ Gươm không còn mảng nhà xám chắn sát đường ven hồ, và góc nhìn buồng lái không còn bị nhà xa vẽ đè lên phố.",
       "Bạn có thể bán cả cá thường và cá hiếm cho Anh Tín hoặc Ông Năm để lấy Xu.",

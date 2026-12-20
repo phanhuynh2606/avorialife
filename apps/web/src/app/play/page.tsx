@@ -58,6 +58,7 @@ import { MinigameInviteHud } from "../../components/minigame/MinigameInvite";
 import { api, idempotentApi, logout } from "../../lib/api";
 import { NPC_TALK_COMPLETED } from "../../components/NpcAffinity";
 import { loadPlayBag } from "../../lib/play-inventory";
+import { getJobState } from "../../lib/job-state";
 import { loadSettings, playbackSettings } from "../../lib/settings";
 import { useSingleTab } from "../../hooks/use-single-tab";
 import { AlertDialog } from "../../components/ui";
@@ -223,7 +224,7 @@ export default function PlayPage() {
       setMgTable(t);
       if (t) { setPlayerCard(null); setMgGame(undefined); setMgVenue(t.venue); }
     },
-    onJobFinished: () => void load(),
+    onJobFinished: () => { void load(); void refreshBadges(); },
     onRideBalance: () => void load(),
   });
   const returnToFarm = () => leaveCity();
@@ -773,6 +774,7 @@ export default function PlayPage() {
         blocked: !outdoors ? "Chỉ gọi xe khi đang ngoài phố."
           : riding ? "Hãy xuống xe trước khi gọi Crab."
           : shipper.board?.active || drivingExam.active ? "Hãy kết thúc đơn Crab hoặc bài thi trước khi gọi xe."
+          : getJobState()?.session ? "Đang làm ca, hãy kết thúc ca trước khi gọi xe về nhà."
           : undefined,
         onBooked: closePhone,
       }}

@@ -184,6 +184,8 @@ describe("Làm thêm ngoài phố", () => {
       raw.emit(RealtimeEvents.JOB_START, { job: "cleanup", area: area.code });
       await vi.advanceTimersByTimeAsync(0);
       expect(states.at(-1)?.session?.job).toBe("cleanup");
+      // Máy khách hiệu chỉnh đồng hồ theo giờ server này khi đếm ngược ca.
+      expect(states.at(-1)?.serverNow).toBe(Date.now());
       expect(states.at(-1)?.session?.points).toHaveLength(7);
       expect(states.at(-1)?.session?.cleanupMapHints).toBe(2);
       raw.emit(RealtimeEvents.ZONE_LEAVE);

@@ -55,7 +55,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     today ??= await deps.store.today(playerId, new Date());
     lastToday = today;
     socket.emit(RealtimeEvents.JOB_STATE, {
-      today, session: view(session),
+      today, session: view(session), serverNow: Date.now(),
       cleanupBagsNext: cleanupBagsForShift(today.shifts, rules),
       ...(preparedRoute && { paperPreviewMeters: Math.round(preparedRoute.meters) }),
       ...(finished ? { finished } : {}),

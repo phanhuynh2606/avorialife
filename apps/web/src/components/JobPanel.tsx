@@ -88,21 +88,27 @@ export function JobPanel({
 export function JobTracker({ rt }: { rt: Rt }) {
   const st = useJobState();
   const s = st?.session;
+  // Thời điểm trong ca là giờ server; đồng hồ máy có thể lệch nên hiệu chỉnh theo serverNow của gói job:state vừa nhận.
+  const [clockOffset, setClockOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const endsAt = s?.endsAt;
+  useEffect(() => {
+    if (st?.serverNow !== undefined) setClockOffset(st.serverNow - Date.now());
+  }, [st]);
   useEffect(() => {
     if (endsAt === undefined) return;
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, [endsAt]);
   if (!s) return null;
-  const left = Math.max(0, Math.ceil((s.endsAt - Math.max(now, s.startedAt)) / 1000));
+  const serverNow = now + clockOffset;
+  const left = Math.max(0, Math.ceil((s.endsAt - Math.max(serverNow, s.startedAt)) / 1000));
   const timerText = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
 
   if (s.job === "stall" && s.stall) {
     const stall = s.stall;
     const recipe = STALL_RECIPES.find((r) => r.code === stall.orderCode) ?? STALL_RECIPES[0]!;
-    const orderRemaining = Math.max(0, stall.orderEndsAt - Math.max(now, stall.orderStartedAt));
+    const orderRemaining = Math.max(0, stall.orderEndsAt - Math.max(serverNow, stall.orderStartedAt));
     return (
       <div className="stall-panel" role="region" aria-label="Phụ quán Dì Út">
         <div className="stall-head">
