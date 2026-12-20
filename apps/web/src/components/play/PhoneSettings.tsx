@@ -28,7 +28,7 @@ export type PhoneWallpaper = (typeof PHONE_WALLPAPERS)[number]["id"];
 
 const KEY = "avoria.phone.wallpaper";
 export const DEFAULT_WALLPAPER: PhoneWallpaper = PHONE_WALLPAPERS[0].id;
-export const wallpaperUrl = (id: PhoneWallpaper) => `/images/phone/wallpaper-${id}.webp`;
+export const wallpaperUrl = (id: PhoneWallpaper) => `/images/phone/wallpaper-${id}.webp?v=20261221`;
 
 const TITLE_NAMES: Record<string, string> = { [RAINBOW_TITLE.code]: RAINBOW_TITLE.name };
 
