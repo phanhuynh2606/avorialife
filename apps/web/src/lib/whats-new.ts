@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "21/12/2026",
     items: [
       "Sân A1 có vòng số 8 nằm ngang và 9 gờ nổi. Sân B có tuyến mới, cần lùi vào chuồng và dừng sát vạch.",
+      "Hiệu ứng mưa giảm tải cho bộ xử lý, vẫn giữ mật độ hạt theo mức đồ họa.",
       "Lên xuống ô tô tự nhiên hơn, nhân vật vắt chân qua yên xe máy và chống chân khi dừng xe hai bánh.",
       "Thân ô tô ngửa nhẹ khi tăng tốc, chúi khi phanh và nghiêng khi vào cua. Bật Giảm rung để tắt chuyển động này.",
       "Xe nâng cấp động cơ phun lửa xanh-cam và hắt ánh sáng xuống đường khi nhả ga ở tốc độ cao; kẹp phanh đỏ rực lên khi phanh gấp.",
