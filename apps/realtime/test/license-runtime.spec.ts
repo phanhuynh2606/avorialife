@@ -109,12 +109,13 @@ it("bắt việc rời vạch trước mẫu thi đầu tiên dù không có đ�
   expect(samples).toHaveLength(0);
   runtime.moved(
     "player",
-    { ...driver(), x: first.x + 4, at: start + 250 },
+    { ...driver(), x: first.x + 4, yaw: 1.2, at: start + 250 },
     "motorbike",
   );
   vi.setSystemTime(start + sampleMs);
   await runtime.sample(driver, vehicles);
   expect(samples[0]?.trail).toHaveLength(1);
+  expect(samples[0]?.trail[0]?.yaw).toBe(1.2);
   expect(
     gradeDrivingPractice(
       samples,

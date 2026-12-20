@@ -62,9 +62,7 @@ function lawfulRoute(course: DrivingCourse, deadline: number, skip?: Skip) {
     });
   }
   for (const bay of skip === "park" ? [] : drivingParkingBays(course)) {
-    if (bay.kind === DRIVING_STAGE.PARKING)
-      inserted.set(bay.at, { x: bay.x, y: bay.y });
-    else flagged.set(bay.at, brief);
+    flagged.set(bay.at, brief);
   }
   const points: Point[] = [];
   const holds = new Map<number, Hold>();
@@ -110,6 +108,10 @@ function driveCourse(
     );
     samples.push({
       ...point,
+      yaw: Math.atan2(
+        (point.x - pos.x) * (backing ? -1 : 1),
+        (point.y - pos.y) * (backing ? -1 : 1),
+      ),
       at,
       cityVisit: VISIT,
       correctVehicle: true,
@@ -198,7 +200,6 @@ function driveCourse(
     stretch(entry, speed, !!hold, departing);
     if (hold) wait(hold(at));
     departing = false;
-    backing = false;
     const angle = Math.atan2(entry.y - center.y, entry.x - center.x);
     const count = Math.ceil((radius * Math.abs(turn)) / 0.15);
     for (let j = 1; j <= count; j++) {
@@ -287,7 +288,51 @@ it.each([
 ] as const)("sân B trượt khi %s", (_name, options, result) => {
   const course = EXAM.courses.B;
   const deadline = EXAM.practicalSecondsB * 1000;
-  const { samples, at } = driveCourse(course, "car", 3.7, deadline, true, options);
+  const { samples, at } = driveCourse(
+    course,
+    "car",
+    3.7,
+    deadline,
+    true,
+    options,
+  );
+  expect(
+    gradeDrivingPractice(
+      samples,
+      { course, start: 0, deadline, cityVisit: VISIT },
+      at,
+    ).result,
+  ).toBe(result);
+});
+
+it.each([
+  ["tiến vào chuồng", "no_reverse"],
+  ["thiếu hướng xe", "update_required"],
+  ["tụt dốc", "rollback"],
+  ["lệch vệt bánh phải", "wheel_track"],
+] as const)("sân B phát hiện %s", (_, result) => {
+  const course = EXAM.courses.B;
+  const deadline = EXAM.practicalSecondsB * 1000;
+  const { samples, at } = driveCourse(course, "car", 3.7, deadline);
+  for (const sample of samples) {
+    if (result === "update_required") delete sample.yaw;
+    if (result === "no_reverse")
+      sample.yaw = Math.atan2(-Math.sin(sample.yaw!), -Math.cos(sample.yaw!));
+    if (
+      result === "rollback" &&
+      sample.x > 212 &&
+      sample.x < 213 &&
+      sample.y === 98
+    )
+      sample.x -= 1;
+    if (
+      result === "wheel_track" &&
+      sample.x > 245 &&
+      sample.x < 247 &&
+      sample.y === 78
+    )
+      sample.y += 0.6;
+  }
   expect(
     gradeDrivingPractice(
       samples,

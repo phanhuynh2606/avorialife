@@ -16,6 +16,7 @@ export * from "./analytics";
 export * from "./notifications";
 export * from "./shipper";
 export * from "./npc-ride";
+import { DrivingYawSchema } from "./driving-exam";
 export * from "./driving-exam";
 export * from "./marriage";
 export * from "./guild";
@@ -591,7 +592,7 @@ export const PlayerMoveIntentSchema = z.object({
   sequence: z.number().int().nonnegative(),
   riding: z.boolean().optional(),
   vault: z.literal(true).optional(),
-  vehicleYaw: z.number().finite().min(-Math.PI).max(Math.PI).optional(),
+  vehicleYaw: DrivingYawSchema.optional(),
 });
 export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 

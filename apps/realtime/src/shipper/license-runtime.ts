@@ -29,10 +29,11 @@ const MAX_TRAIL_POINTS = 64;
 const BUFFER_RECOVERY_MS = 5 * 60 * 1000;
 
 export type ExamDriver = Omit<ShipperPathSample, "at"> & {
+  yaw?: number;
   vehicle: string | null;
   attemptId: string;
 };
-type Motion = ShipperPathSample & { vehicle: string | null };
+type Motion = ShipperPathSample & { yaw?: number; vehicle: string | null };
 interface Track {
   id: string;
   trail: Motion[];
@@ -42,7 +43,7 @@ interface Track {
 export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
   const active = new Map<string, Track>();
   const point = (
-    { at, x, y, cityVisit, vehicle }: Motion,
+    { at, x, y, cityVisit, vehicle, yaw }: Motion,
     license: string,
     fleet: Record<string, VehicleDef>,
   ): DrivingTracePoint => {
@@ -53,6 +54,7 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
       x,
       y,
       cityVisit,
+      yaw,
       correctVehicle:
         !!vehicle &&
         Object.hasOwn(fleet, vehicle) &&
@@ -100,7 +102,10 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
         attempt.license === DRIVING_LICENSE.A1
           ? SHIPPER_CLASS.MOTO
           : SHIPPER_CLASS.CAR;
-      const vehicle = attempt.license === DRIVING_LICENSE.A1 ? EXAM_VEHICLES.A1 : EXAM_VEHICLES.B;
+      const vehicle =
+        attempt.license === DRIVING_LICENSE.A1
+          ? EXAM_VEHICLES.A1
+          : EXAM_VEHICLES.B;
       if (
         !vehicle ||
         !Object.hasOwn(vehicles, vehicle) ||
@@ -137,10 +142,7 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
           playerId,
           id: attemptId,
           phase: {
-            in: [
-              DrivingExamPhase.PASSED,
-              DrivingExamPhase.FAILED,
-            ],
+            in: [DrivingExamPhase.PASSED, DrivingExamPhase.FAILED],
           },
         },
         select: { id: true },
@@ -162,7 +164,7 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
     },
     moved(
       playerId: string,
-      sample: ShipperPathSample & { attemptId: string },
+      sample: ShipperPathSample & { attemptId: string; yaw?: number },
       vehicle: string | null,
     ) {
       let track = active.get(playerId);

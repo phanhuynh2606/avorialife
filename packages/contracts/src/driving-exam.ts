@@ -1,5 +1,20 @@
 import { z } from "zod";
 
+export const DrivingYawSchema = z.number().finite().min(-Math.PI).max(Math.PI);
+export const DrivingTracePointSchema = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  at: z.number().finite(),
+  cityVisit: z.string(),
+  correctVehicle: z.boolean(),
+  yaw: DrivingYawSchema.optional(),
+});
+export type DrivingTracePoint = z.infer<typeof DrivingTracePointSchema>;
+export const DrivingTraceSampleSchema = DrivingTracePointSchema.extend({
+  trail: z.array(DrivingTracePointSchema),
+  overflow: z.boolean().optional(),
+});
+
 export const DRIVING_EXAM_ACTION = {
   START: "start",
   THEORY: "theory",

@@ -10,7 +10,7 @@ import {
   LOBBY_BENCHES,
   YARD_BENCHES,
   theoryDesks,
-  drivingRampHeight,
+  drivingRampHeight, drivingBumpHeight,
   DRIVING_GROUND,
   DRIVING_LOBBY_BUILDING,
   DRIVING_LOBBY_WALLS,
@@ -89,7 +89,7 @@ export function DrivingGround({
 }: DrivingGroundProps) {
   const def = INTERIORS[code];
   const bYard = def?.kind === DRIVING_GROUND.kind && def.yard === "B";
-  useRoomDoor(bridge, code, bYard ? drivingRampHeight : true);
+  useRoomDoor(bridge, code, bYard ? drivingRampHeight : def?.kind === DRIVING_GROUND.kind && def.yard==="A1" ? drivingBumpHeight : true);
   const [guide, setGuide] = useState<{ theoryX?: number; target?: { x: number; y: number } }>({});
   const { theoryX, target } = guide;
   useEffect(() => bridge.onCommand((command) => {
@@ -227,6 +227,7 @@ function BridgeRamp() {
   return (
     <Clone
       object={ramp}
+      scale={[DRIVING_B_RAMP.length/15, DRIVING_B_RAMP.climb/6, DRIVING_B_RAMP.halfWidth/3.35]}
       position={[DRIVING_B_RAMP.x, 0.004, DRIVING_B_RAMP.y]}
     />
   );

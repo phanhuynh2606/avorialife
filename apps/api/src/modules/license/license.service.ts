@@ -1,3 +1,4 @@
+import { DrivingTraceSampleSchema } from "@avoria/contracts";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
 import {
@@ -20,7 +21,6 @@ import {
   drivingPathKey,
   gradeDrivingPractice,
   gradeDrivingTheory,
-  type DrivingTraceSample,
 } from "@avoria/domain";
 import {
   DRIVING_LICENSE,
@@ -340,7 +340,7 @@ export class LicenseService {
       ) {
         const samples = (await this.redis.readList(drivingPathKey(attempt.id)))
           .reverse()
-          .map((raw): DrivingTraceSample => JSON.parse(raw));
+          .map((raw) => DrivingTraceSampleSchema.parse(JSON.parse(raw)));
         const start = attempt.startedAt.getTime();
         const deadline = attempt.deadlineAt.getTime();
         const { result, next } = gradeDrivingPractice(

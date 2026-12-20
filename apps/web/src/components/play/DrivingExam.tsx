@@ -10,6 +10,8 @@ import {
   DRIVING_LICENSE,
   DRIVING_EXAM_SHOP_POI,
   DRIVING_STAGE,
+  DRIVING_COURSE_LAYOUT,
+  DRIVING_B_RULES,
   DRIVING_STAGE_NAMES,
   POIS,
   type DrivingLicense,
@@ -33,6 +35,10 @@ const FAILURE_TEXT: Record<string, string> = {
   no_stop: "Không dừng hẳn trước vạch dừng (người đi bộ, dốc hoặc đường sắt).",
   red_light: "Vượt đèn đỏ ở ngã tư.",
   too_slow: "Chưa đạt 20 km/h ở bài tăng tốc.",
+  update_required: "Cần cập nhật trò chơi để ghi nhận hướng xe khi lùi.",
+  no_reverse: "Cần chạy quá ô rồi lùi vào chuồng.",
+  rollback: "Xe tụt dốc quá 0,5 m.",
+  wheel_track: "Bánh phải đã ra ngoài vệt.",
   no_park: "Chưa dừng hẳn trong ô đỗ.",
   timeout: "Hết giờ thực hành.",
   interrupted: "Mất dấu xe, đổi phiên phố hoặc rời xe trong khi thi.",
@@ -361,7 +367,11 @@ export function DrivingExamHud({
               ? "Xuất phát trong vòng vàng."
               : ((modern &&
                   stage &&
-                  stageTip(stage.kind, attempt.next - stage.at)) ??
+                  stageTip(
+                    stage.kind,
+                    attempt.next - stage.at,
+                    attempt.course.layout,
+                  )) ??
                 `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`);
   return (
     <aside
@@ -553,8 +563,26 @@ export function DrivingExamHud({
 }
 
 // Gợi ý luật của bài đang chạy; step là số cọc đã qua kể từ cọc đầu bài.
-function stageTip(kind: string, step: number) {
+function stageTip(kind: string, step: number, layout?: number) {
   const S = DRIVING_STAGE;
+  if (layout === DRIVING_COURSE_LAYOUT.QCVN) {
+    if (
+      step === 0 &&
+      (kind === S.CROSSWALK || kind === S.RAILWAY || kind === S.SLOPE)
+    )
+      return `Dừng 1 giây, đầu xe cách vạch trắng tối đa ${DRIVING_B_RULES.stopWindowM} m.`;
+    if (kind === S.WHEEL_TRACK && step <= 1)
+      return "Giữ bánh phải giữa hai vạch trắng.";
+    if (kind === S.S_BEND && step === 11)
+      return "Chạy qua ô đỗ tới cọc rồi dừng để lùi.";
+    if (
+      (kind === S.S_BEND && step === 12) ||
+      (kind === S.PARKING && step === 0)
+    )
+      return "Lùi vào chuồng rồi dừng hẳn trong ô.";
+    if (kind === S.PARKING && step === 1)
+      return "Dừng đủ 1 giây rồi tiến ra khỏi ô.";
+  }
   if (step === 0 && (kind === S.CROSSWALK || kind === S.RAILWAY))
     return "Dừng hẳn trước vạch trắng, đầu xe không chạm vạch, rồi đi tiếp.";
   if (step === 0 && kind === S.SLOPE)

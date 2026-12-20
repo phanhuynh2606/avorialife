@@ -13,9 +13,28 @@ export * from "./driving-ground-layout";
 import { HANOI_VEHICLE_FOOTPRINTS } from "./hanoi-vehicle-collision";
 import { POI_SERVICE, VEHICLE_SHOP_POI, type Point } from "./world";
 
-export const DRIVING_LICENSE = { A1: "A1", B: "B" } as const;
-export type DrivingLicense =
-  (typeof DRIVING_LICENSE)[keyof typeof DRIVING_LICENSE];
+import {
+  DRIVING_STAGE,
+  DRIVING_LICENSE,
+  DRIVING_FORMER_B_COURSE,
+  courseOrigin,
+  previousCourseA1,
+  previousCourseB,
+  sharedCourseA1,
+  sharedCourseB,
+  formerCourseA1,
+  splitCourseB,
+  facilityA1,
+  facilityB,
+  courseA1,
+  courseB,
+} from "./driving-courses";
+export {
+  DRIVING_STAGE,
+  DRIVING_LICENSE,
+  DRIVING_FORMER_B_COURSE,
+  type DrivingLicense,
+} from "./driving-courses";
 export const EXAM_VEHICLES = { A1: "motorbike", B: "car" } as const;
 export const DrivingLicenseSchema = z.nativeEnum(DRIVING_LICENSE);
 export const DRIVING_EXAM_SHOP_POI = {
@@ -28,26 +47,6 @@ export const LICENSE_CENTER_POI = POIS.find((p) =>
 // Mốc phố trong bản publish cũ, độc lập với vị trí POI hiện hành.
 const legacyPlaza = toHanoiWorld({ x: 60, y: -410 });
 const LEGACY_PLAZA_RADIUS = 20;
-const courseOrigin = { x: 8, y: 32 };
-
-export const DRIVING_STAGE = {
-  FIGURE_EIGHT: "figure_eight",
-  NARROW: "narrow",
-  SLALOM: "slalom",
-  BUMPS: "bumps",
-  START: "start",
-  CROSSWALK: "crosswalk",
-  SLOPE: "slope",
-  WHEEL_TRACK: "wheel_track",
-  SIGNAL: "signal",
-  S_BEND: "s_bend",
-  PARKING: "parking",
-  PARALLEL_PARKING: "parallel_parking",
-  RAILWAY: "railway",
-  ACCELERATION: "acceleration",
-  FINISH: "finish",
-} as const;
-type DrivingStage = (typeof DRIVING_STAGE)[keyof typeof DRIVING_STAGE];
 export const DRIVING_STAGE_NAMES: Readonly<Record<string, string | undefined>> =
   {
     figure_eight: "Vòng số 8",
@@ -76,7 +75,8 @@ const courseShape = z
     layout: z
       .number()
       .min(DRIVING_COURSE_LAYOUT.FACILITY)
-      .max(DRIVING_COURSE_LAYOUT.FACILITY)
+      .int()
+      .max(DRIVING_COURSE_LAYOUT.QCVN)
       .optional(),
     checkpointRadiusM: z.number().positive().max(5),
     laneRadiusM: z.number().positive().max(6),
@@ -266,307 +266,6 @@ const question = z
     "Đáp án phải có trong các lựa chọn",
   );
 
-const checkpoints = (offsets: readonly (readonly [number, number])[]) =>
-  offsets.map(([x, y]) => ({ x: courseOrigin.x + x, y: courseOrigin.y + y }));
-
-const previousCourseA1 = {
-  checkpoints: checkpoints([
-    [14, -16],
-    [12, -21],
-    [7, -23],
-    [2, -21],
-    [0, -16],
-    [2, -11],
-    [7, -9],
-    [12, -11],
-    [14, -16],
-    [16, -21],
-    [21, -23],
-    [26, -21],
-    [28, -16],
-    [26, -11],
-    [21, -9],
-    [16, -11],
-    [14, -16],
-  ]),
-  checkpointRadiusM: 1.65,
-  laneRadiusM: 2.15,
-};
-const previousCourseB = {
-  checkpoints: checkpoints([
-    [6, 18],
-    [11, 18],
-    [15, 17],
-    [19, 20],
-    [22, 24],
-    [26, 27],
-    [30, 26],
-    [33, 22],
-  ]),
-  checkpointRadiusM: 1.8,
-  laneRadiusM: 2.8,
-};
-
-function markedCourse(
-  layout: readonly (readonly [number, number, DrivingStage?])[],
-  checkpointRadiusM: number,
-  laneRadiusM: number,
-) {
-  return {
-    checkpoints: layout.map(([x, y]) => ({ x, y })),
-    checkpointRadiusM,
-    laneRadiusM,
-    stages: layout.flatMap(([, , kind], at) => (kind ? [{ kind, at }] : [])),
-  };
-}
-
-const S = DRIVING_STAGE;
-const sharedCourseA1 = markedCourse(
-  [
-    [8, 44, S.FIGURE_EIGHT],
-    [11, 39],
-    [16, 40],
-    [21, 38],
-    [23, 34],
-    [22, 30],
-    [18, 26],
-    [14, 28],
-    [10, 31],
-    [9, 35],
-    [11, 39],
-    [16, 40],
-    [21, 38],
-    [23, 34],
-    [22, 30],
-    [18, 26],
-    [14, 23],
-    [11, 19],
-    [11, 15],
-    [15, 11],
-    [20, 11],
-    [24, 14],
-    [25, 19],
-    [29, 22, S.NARROW],
-    [40, 22],
-    [45, 22],
-    [48, 24],
-    [49, 27],
-    [47.5, 30],
-    [44, 31, S.SLALOM],
-    [40, 29.5],
-    [36, 32.5],
-    [32, 29.5],
-    [28, 31],
-    [25, 33],
-    [24, 36.5],
-    [26, 40],
-    [30, 42, S.BUMPS],
-    [39, 42],
-    [47, 42],
-  ],
-  1.25,
-  2.05,
-);
-
-const sharedCourseB = markedCourse(
-  [
-    [54, 99, S.START],
-    [54, 87, S.CROSSWALK],
-    [54, 73, S.SLOPE],
-    [54, 57, S.SIGNAL],
-    [54, 32],
-    [54, 24, S.S_BEND],
-    [58, 17],
-    [65, 14],
-    [72, 17],
-    [75, 24],
-    [73, 30],
-    [68, 35],
-    [67, 42],
-    [71, 49],
-    [76, 54],
-    [78, 59],
-    [80, 64],
-    [80, 74, S.PARKING],
-    [80, 65],
-    [80, 74],
-    [78, 81, S.RAILWAY],
-    [78, 86],
-    [76, 90],
-    [71, 94, S.ACCELERATION],
-    [63, 94],
-    [58, 94, S.FINISH],
-  ],
-  1.6,
-  2.8,
-);
-
-function shiftCourse(
-  course: DrivingCourse,
-  license: DrivingLicense,
-): DrivingCourse {
-  const offset = DRIVING_PRECINCTS[license].offset;
-  return {
-    ...course,
-    checkpoints: course.checkpoints.map(({ x, y }) => ({
-      x: x + offset.x,
-      y: y + offset.y,
-    })),
-  };
-}
-
-const formerCourseA1 = shiftCourse(
-  {
-    ...sharedCourseA1,
-    checkpoints: sharedCourseA1.checkpoints.map((point, i) =>
-      i >= 30 && i <= 32 ? { ...point, y: 31 } : point,
-    ),
-  },
-  DRIVING_LICENSE.A1,
-);
-const splitCourseB = shiftCourse(sharedCourseB, DRIVING_LICENSE.B);
-export const DRIVING_FORMER_B_COURSE = markedCourse(
-  [
-    [186, 98, S.START],
-    [199, 98, S.CROSSWALK],
-    [224, 98, S.SLOPE],
-    [250, 98],
-    [258, 93],
-    [258, 77],
-    [247, 77, S.WHEEL_TRACK],
-    [237, 77],
-    [237, 64],
-    [221, 64],
-    [211, 64, S.SIGNAL],
-    [211, 51],
-    [218, 44, S.S_BEND],
-    [226, 36],
-    [231, 36],
-    [236, 45],
-    [243, 47],
-    [249, 41],
-    [252, 30],
-    [249, 22],
-    [239, 17],
-    [205, 17],
-    [196, 25],
-    [196, 36, S.PARKING],
-    [196, 27],
-    [196, 36],
-    [196, 46],
-    [188, 52],
-    [181, 52],
-    [181, 62, S.RAILWAY],
-    [181, 69, S.ACCELERATION],
-    [181, 87],
-    [188, 87, S.PARALLEL_PARKING],
-    [195, 87],
-    [195, 80],
-    [203, 80],
-    [204, 91, S.FINISH],
-  ],
-  1.9,
-  2.8,
-);
-
-const courseA1 = {
-  ...markedCourse(
-    [
-      [115, 75, S.FIGURE_EIGHT],
-      [109.34, 72.66],
-      [107, 67],
-      [109.34, 61.34],
-      [115, 59],
-      [120.66, 56.66],
-      [123, 51],
-      [120.66, 45.34],
-      [115, 43],
-      [109.34, 45.34],
-      [107, 51],
-      [109.34, 56.66],
-      [115, 59],
-      [120.66, 61.34],
-      [123, 67],
-      [120.66, 72.66],
-      [115, 75],
-      [109.34, 72.66],
-      [107, 67],
-      [109.34, 61.34],
-      [115, 59],
-      [120.66, 56.66],
-      [125, 52],
-      [132.5, 51, S.NARROW],
-      [146, 51],
-      [149.54, 52.46],
-      [151, 56],
-      [149.54, 59.54],
-      [146, 61, S.SLALOM],
-      [143.3, 61.8],
-      [140.55, 60.2],
-      [137.8, 61.8],
-      [135.15, 60.2],
-      [132.5, 61],
-      [128.96, 62.46],
-      [127.5, 66],
-      [128.96, 69.54],
-      [132.5, 71, S.BUMPS],
-      [146, 71],
-    ],
-    1.15,
-    2.05,
-  ),
-  layout: DRIVING_COURSE_LAYOUT.FACILITY,
-};
-
-const courseB = {
-  ...markedCourse(
-    [
-      [187, 98, S.START],
-      [199, 98, S.CROSSWALK],
-      [224, 98, S.SLOPE],
-      [251, 98],
-      [259, 90],
-      [259, 78],
-      [248, 78, S.WHEEL_TRACK],
-      [239, 78],
-      [239, 67],
-      [228, 67],
-      [228, 56],
-      [218, 56, S.SIGNAL],
-      [218, 45],
-      [225, 38, S.S_BEND],
-      [232, 38],
-      [240, 46],
-      [248, 46],
-      [254, 40],
-      [254, 33],
-      [247, 26],
-      [224, 26],
-      [216, 32],
-      [204, 32],
-      [204, 41, S.PARKING],
-      [204, 32],
-      [216, 32],
-      [224, 26],
-      [247, 26],
-      [251, 22],
-      [248, 17],
-      [235, 17, S.RAILWAY],
-      [210, 17, S.ACCELERATION],
-      [189, 17],
-      [181, 25],
-      [181, 56],
-      [190, 56],
-      [190, 66],
-      [201, 66, S.PARALLEL_PARKING],
-      [201, 83, S.FINISH],
-    ],
-    1.9,
-    2.8,
-  ),
-  layout: DRIVING_COURSE_LAYOUT.FACILITY,
-};
-
 function previousDefault(value: DrivingCourse, previous: DrivingCourse) {
   return (
     value.layout === previous.layout &&
@@ -663,12 +362,14 @@ export const DrivingExamConfigSchema = z
     // Chỉ nâng mặc định cũ khi đọc config Published, lượt đã trả phí đọc schema snapshot riêng.
     courses: {
       A1:
+        previousDefault(cfg.courses.A1, facilityA1) ||
         previousDefault(cfg.courses.A1, previousCourseA1) ||
         previousDefault(cfg.courses.A1, sharedCourseA1) ||
         previousDefault(cfg.courses.A1, formerCourseA1)
           ? courseA1
           : cfg.courses.A1,
       B:
+        previousDefault(cfg.courses.B, facilityB) ||
         previousDefault(cfg.courses.B, previousCourseB) ||
         previousDefault(cfg.courses.B, sharedCourseB) ||
         previousDefault(cfg.courses.B, splitCourseB) ||
@@ -703,7 +404,11 @@ export const DRIVING_B_RULES = {
   stopMs: 1000,
   stillM: 0.1,
   // Đầu xe phải dừng trong khoảng này phía trước vạch, không chạm vạch.
-  stopWindowM: 5,
+  stopWindowM: 2,
+  rollbackM: 0.5,
+  trackLengthM: 4,
+  trackToleranceM: 0.45,
+  reverseFraction: 0.8,
   noseM: HANOI_VEHICLE_FOOTPRINTS.car![2],
   // Bài 9: phải đạt 20 km/h như sa hình thật, đo tốc độ qua từng quãng 0,4 giây.
   minAccelerationMps: 20 / 3.6,
@@ -729,10 +434,15 @@ export function drivingSignalLamp(ms: number): DrivingSignalLamp {
 }
 
 // Vị trí vạch dừng so với cọc của bài, đo dọc hướng xe chạy (âm là trước cọc).
-export function drivingStopLineOffset(kind: string, laneRadiusM: number) {
+export function drivingStopLineOffset(
+  kind: string,
+  laneRadiusM: number,
+  layout?: number,
+) {
   if (kind === DRIVING_STAGE.CROSSWALK) return -2.4;
   if (kind === DRIVING_STAGE.SLOPE) return 0;
-  if (kind === DRIVING_STAGE.RAILWAY) return -2.6;
+  if (kind === DRIVING_STAGE.RAILWAY)
+    return layout === DRIVING_COURSE_LAYOUT.QCVN ? -5.7 : -2.6;
   if (kind === DRIVING_STAGE.SIGNAL) return -(laneRadiusM + 1.8);
   return undefined;
 }
@@ -756,8 +466,7 @@ export function drivingStageAxis(
     !after ||
     kind === DRIVING_STAGE.PARKING ||
     kind === DRIVING_STAGE.PARALLEL_PARKING ||
-    (kind === DRIVING_STAGE.SIGNAL &&
-      course.layout === DRIVING_COURSE_LAYOUT.FACILITY);
+    (kind === DRIVING_STAGE.SIGNAL && !!course.layout);
   const from = arrive && before ? before : p;
   const to = arrive && before ? p : (after ?? p);
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
@@ -765,9 +474,13 @@ export function drivingStageAxis(
 }
 
 export function drivingStopLines(course: DrivingCourse) {
-  if (course.layout !== DRIVING_COURSE_LAYOUT.FACILITY) return [];
+  if (!course.layout) return [];
   return (course.stages ?? []).flatMap(({ kind, at }) => {
-    const offset = drivingStopLineOffset(kind, course.laneRadiusM);
+    const offset = drivingStopLineOffset(
+      kind,
+      course.laneRadiusM,
+      course.layout,
+    );
     if (offset === undefined) return [];
     const p = course.checkpoints[at]!;
     const dir = drivingStageAxis(course, at, kind);
@@ -778,7 +491,7 @@ export function drivingStopLines(course: DrivingCourse) {
 }
 
 export function drivingParkingBays(course: DrivingCourse) {
-  if (course.layout !== DRIVING_COURSE_LAYOUT.FACILITY) return [];
+  if (!course.layout) return [];
   return (course.stages ?? []).flatMap(({ kind, at }) => {
     const offset = DRIVING_BAY_OFFSET[kind];
     if (offset === undefined) return [];

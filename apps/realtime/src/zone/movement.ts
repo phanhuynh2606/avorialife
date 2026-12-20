@@ -262,6 +262,7 @@ export function registerMovement(
           meters: 0,
           cityVisit: d.cityVisit,
           attemptId: examId,
+          yaw: parse.data.vehicleYaw,
         },
         riding ? (driveVehicle ?? null) : null,
       );

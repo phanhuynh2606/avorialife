@@ -372,7 +372,7 @@ export function createRealtimeServer(
           d.interior
             ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true, interiorCode: d.interior.code,
                 riding: !!d.riding, ...(d.interior.code === DRIVING_GROUND.code && d.pos ? { lobby: d.pos } : {}), ...(d.interior.exam && d.pos && d.zoneId === drivingGroundZone(d.playerId, d.interior.code)
-                  ? { exam: { ...d.pos, attemptId: d.interior.exam.id, cityVisit: d.cityVisit, vehicle: d.riding ? d.interior.exam.vehicle : null } }
+                  ? { exam: { ...d.pos, yaw: d.vehicleYaw, attemptId: d.interior.exam.id, cityVisit: d.cityVisit, vehicle: d.riding ? d.interior.exam.vehicle : null } }
                   : {}) }
             : { zoneId: d.zoneId ?? null, x: d.pos?.x ?? null, y: d.pos?.y ?? null,
                 cityVisit: d.cityVisit, riding: !!d.riding, vehicle: d.riding ? d.vehicle : null },

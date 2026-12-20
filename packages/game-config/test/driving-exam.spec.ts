@@ -38,6 +38,19 @@ import {
   toHanoiWorld,
   type VehicleCode,
 } from "../src";
+import { facilityA1, facilityB } from "../src/driving-courses";
+
+it("nâng tuyến mặc định khi đọc Shipper nhưng giữ nguyên lượt thi đã mở", () => {
+  const courses = { A1: facilityA1, B: facilityB };
+  for (const course of Object.values(courses))
+    expect(DrivingExamSnapshotSchema.shape.course.parse(course)).toEqual(course);
+  const { shipper } = DEFAULT_GAMEPLAY_CONFIG;
+  const published = ShipperSchema.parse({
+    ...shipper,
+    drivingExam: { ...shipper.drivingExam, courses },
+  });
+  expect(published.drivingExam.courses).toEqual(shipper.drivingExam.courses);
+});
 
 it("caches the same exam as a full default shipper parse", () => {
   const shipper = DEFAULT_GAMEPLAY_CONFIG.shipper;
@@ -382,8 +395,8 @@ it("dốc B lên 10% qua 6 m, đỉnh bằng và xuống lại mặt đường t
   const foot = x - length / 2;
   expect(drivingRampHeight(foot, y)).toBe(0);
   expect(drivingRampHeight(foot + 1, y)).toBeCloseTo(grade);
-  expect(drivingRampHeight(foot + climb, y)).toBeCloseTo(0.6);
-  expect(drivingRampHeight(x, y)).toBeCloseTo(0.6);
+  expect(drivingRampHeight(foot + climb, y)).toBeCloseTo(1.5);
+  expect(drivingRampHeight(x, y)).toBeCloseTo(1.5);
   expect(drivingRampHeight(x + length / 2, y)).toBe(0);
   expect(drivingRampHeight(x, y + halfWidth + 0.01)).toBe(0);
 });

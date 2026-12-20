@@ -45,6 +45,7 @@
 - [Ngân sách công trình Hà Nội](client/landmark-budget-2026-12-20/README.md)
 - [Tải vườn và phố ngày 20/12](client/loading-stall-2026-12-20/README.md)
 - [Ô phố](city/2026-11-26-hanoi-block-layout/README.md) · [Camera](city/cam-tree/README.md) · [Chỉ đường](city/lane-arrows/README.md) · [Xe NPC](city/npc-cars/README.md) · [Chuyển cảnh](client/scene-stall/README.md) · [Câu cá 3D](client/fishing-3d-2026-12-20/README.md)
+- [Sân sát hạch A1 và B trước và sau khi đổi tuyến](vehicles/exam-yard/README.md)
 - [Vehicle Lab · PLAN, SPEC và số đo 24 GLB](vehicles/strada-lab.md) · [Vật liệu 11 ô tô](../reports/2026-12-18.md#str-13m) · [Vệt bánh, khói và bụi](../reports/2026-12-18.md#str-17)
 - [Strada · ghế lái, vô-lăng và 5 giai đoạn](vehicles/strada-reference.md)
 - [Lên xuống ô tô và xe máy](client/car-anim-2026-12-20/README.md) · [Xe điện](vehicles/ev-vehicles-review/REPORT.md) · [Nâng cấp xe](vehicles/vehicles-upgrade-review/REPORT.md) · [Ghế và chuyển động](vehicles/car-transitions-review/vehicle-seats.md) · [Sát hạch](vehicles/driving-ground-glare/README.md) · [Kiểm tra cửa lái](vehicles/car-transitions-review/door-matrix.md)
