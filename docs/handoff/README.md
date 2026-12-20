@@ -53,5 +53,6 @@
 - [Highvale T3 và T5](client/highvale-t3-t5-2026-12-20/README.md) · Bóng đổ, màu, tán lá và cửa sổ.
 - [Highvale T4 · Mặt đường mưa](client/highvale-t4-2026-12-20/README.md) · Ảnh và số đo P95, draw call.
 - [Highvale T7 · Thân xe khi tăng tốc, phanh và vào cua](client/highvale-t7-2026-12-21/README.md) · So sánh WebGPU và WebGL2.
+- [Highvale T7 phần 2](client/highvale-t7-2026-12-21/README.md) · Lửa pô xanh-cam, đốm sáng dưới pô và kẹp phanh nóng.
 
 [Báo cáo tháng 11](archive/) giữ lại lịch sử review, kế hoạch liên quan và các lần bàn giao trước.

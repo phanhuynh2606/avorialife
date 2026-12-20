@@ -123,7 +123,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 ### `packages/game-client` — Three.js + React Three Fiber, WebGPU/TSL và WebGL2 dự phòng
 
 - `PhotoMode.tsx` chụp canvas sau render và ẩn nhãn trong cảnh. `player-camera.ts` giới hạn góc chụp, bán kính và trả camera. Nút HUD và thao tác tải PNG nằm ở `apps/web/src/components/play/PhotoMode.tsx`.
-- `vehicles/CarDetails.tsx` gắn mâm, má phanh và ống xả vào ô tô. `scripts/build-rims.py` xuất `apps/web/public/models/vehicles/rims.glb` dùng chung.
+- `vehicles/CarDetails.tsx` gắn mâm, má phanh và ống xả vào ô tô. Nhóm `overrun` trong đó vẽ lửa pô xanh-cam và một quad sáng cộng màu dưới đường khi nhả ga (+1 draw call lúc đang bật); `vehicles/brake-heat.ts` là hàm thuần tính nhiệt kẹp phanh 0..1 để kẹp phanh sáng đỏ khi phanh gấp, cả hai chỉ từ mức đồ họa Trung. `scripts/build-rims.py` xuất `apps/web/public/models/vehicles/rims.glb` dùng chung.
 - `vehicles/RearMirrors.tsx` dùng chung một render target cho ba gương ở ghế lái. Khi thay GLB, kiểm tra lại mặt kính trên cabin và `hood_view`.
 - `vehicles/WindshieldRain.tsx` vẽ giọt và cần gạt trên CanvasTexture theo hệ trục cabin. Dùng `?rain=1` trong lab thành phố hoặc khi lái ở lab xe.
 - `vehicles/TireTrails.tsx` dùng chung một InstancedMesh cho vệt bánh, khói, nước bắn và bụi của ô tô local và remote trong thành phố. Ngưỡng và dung lượng pool nằm trong `TIRE_EFFECTS` ở `game-config/src/world.ts`.
@@ -333,6 +333,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - [Highvale T3 và T5](../handoff/client/highvale-t3-t5-2026-12-20/README.md) · Bóng đổ, màu, tán lá và cửa sổ.
 - [Highvale T4 · Mặt đường mưa](../handoff/client/highvale-t4-2026-12-20/README.md) · Ảnh và số đo P95, draw call.
 - [Highvale T7 · Thân xe khi tăng tốc, phanh và vào cua](../handoff/client/highvale-t7-2026-12-21/README.md) · So sánh WebGPU và WebGL2.
+- [Highvale T7 phần 2](../handoff/client/highvale-t7-2026-12-21/README.md) · Ảnh lửa pô xanh-cam, đốm sáng dưới pô và kẹp phanh nóng trên WebGPU và WebGL2.
 - `infra/`: `compose/` (`docker-compose.yml` cho local dev, `docker-compose.prod.yml` cho Dokploy/VPS), `docker/` (`backend.Dockerfile` dùng chung `api`, `realtime`, `worker`).
 - Theo dõi lỗi (Sentry, chỉ bật khi có DSN): `apps/{api,realtime,worker}/src/sentry.ts` import đầu tiên ở entry, đọc `SENTRY_DSN` (project `avoria-server`, nhãn `service`); `console.error` tự gửi lên. API thêm `common/filters/sentry-exception.filter.ts` cho lỗi 500. Web: `components/ErrorReporting.tsx` đọc `NEXT_PUBLIC_SENTRY_DSN` (project `avoria-web`). Không gửi body, cookie, header.
 - `.github/workflows/`: `ci.yml` kiểm chất lượng; `deploy-backend.yml` build & push Docker image backend lên GHCR.

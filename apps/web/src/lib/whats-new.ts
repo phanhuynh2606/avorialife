@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Lên xuống ô tô tự nhiên hơn, nhân vật vắt chân qua yên xe máy và chống chân khi dừng xe hai bánh.",
       "Thân ô tô ngửa nhẹ khi tăng tốc, chúi khi phanh và nghiêng khi vào cua. Bật Giảm rung để tắt chuyển động này.",
+      "Xe nâng cấp động cơ phun lửa xanh-cam và hắt ánh sáng xuống đường khi nhả ga ở tốc độ cao; kẹp phanh đỏ rực lên khi phanh gấp.",
     ],
   },
   {

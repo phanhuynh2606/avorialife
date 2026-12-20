@@ -7,12 +7,23 @@
 } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
+import { color, float, mix, uv } from "three/tsl";
 import * as T from "three/webgpu";
 import { RIM_COLORS, type VehiclePaint } from "@avoria/game-config";
 import { playBackfire } from "../audio/sfx";
+import { useDispose } from "../hooks/use-dispose";
+import { brakeHeat } from "./brake-heat";
 
 export const VehicleEffects = createContext(true);
 export const RIMS_URL = "/models/vehicles/rims.glb";
+
+// Dùng chung cho mọi xe vì màu lửa không phụ thuộc xe. Nón lửa có uv.y = 0 ở miệng pô và 1 ở đầu lửa.
+const flameCore = new T.MeshBasicNodeMaterial({ toneMapped: false });
+flameCore.colorNode = mix(
+  color("#6fb6ff"),
+  color("#ff9329"),
+  uv().y.smoothstep(0.2, 0.8),
+);
 
 export interface CarDetailProps {
   upgrades?: { engine?: number; brakes?: number };
@@ -66,17 +77,42 @@ export function CarDetails({
   const rims = useRef<T.InstancedMesh>(null);
   const brakes = useRef<T.InstancedMesh>(null);
   const flame = useRef<T.Group>(null);
+  const jet = useRef<T.Group>(null);
   const style = customization?.rimStyle ?? 0;
   const rim = nodes["rim" + style];
   const caliper = nodes.caliper;
   const exhaust = nodes.exhaust;
+  const tuned = (upgrades?.engine ?? 0) >= 3;
+  // Vật liệu đốm sáng riêng mỗi xe vì độ mờ đổi theo từng lần nhả ga của xe đó.
+  const glow = useMemo(() => {
+    if (!effects || !tuned) return null;
+    const material = new T.MeshBasicNodeMaterial({
+      transparent: true,
+      opacity: 0,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const across = uv().mul(2).sub(1);
+    // Chấm tròn mờ: sáng nhất ở tâm quad, tắt hẳn tại mép trong.
+    material.colorNode = float(1)
+      .sub(across.dot(across))
+      .max(0)
+      .pow(1.5)
+      .mul(color("#ffc894"))
+      .mul(0.4);
+    return material;
+  }, [effects, tuned]);
+  useDispose(glow, (material) => material?.dispose());
   const hubs = useMemo(() => {
     root.updateWorldMatrix(true, true);
     return wheels.map((wheel) => hub(wheel, root, radius));
   }, [root, wheels, radius]);
   const matrix = useMemo(() => new T.Matrix4(), []);
   const spin = useMemo(() => new T.Matrix4(), []);
-  const flash = useRef({ gas: false, speed: 0, left: 0 });
+  const flash = useRef({ gas: false, speed: 0, left: 0, heat: 0 });
   useFrame((_, dt) => {
     if (rims.current || brakes.current) {
       hubs.forEach(({ wheel, center, offset, front }, i) => {
@@ -98,20 +134,35 @@ export function CarDetails({
       if (rims.current) rims.current.instanceMatrix.needsUpdate = true;
       if (brakes.current) brakes.current.instanceMatrix.needsUpdate = true;
     }
-    if (!flame.current) return;
     const state = flash.current;
     const speed = speedRef.current;
-    // Remote snapshots carry velocity only. Approximate lift-off from the first deceleration.
-    const gas = throttleRef ? throttleRef.current > 0 : speed >= state.speed;
-    if (state.gas && !gas && speed > maxSpeed * 0.7) {
-      state.left = 0.13;
-      // Chỉ xe mình có throttleRef mới phát tiếng: âm thanh không theo vị trí, xe người khác sẽ ồn khắp phố.
-      if (throttleRef) playBackfire();
-    } else state.left = Math.max(0, state.left - dt);
-    state.gas = gas;
+    const caliper = brakes.current?.material as T.MeshStandardMaterial | undefined;
+    if (!effects) {
+      // Mức Thấp không mô phỏng nhiệt: kẹp phanh đang nóng trả về độ sáng mặc định rồi dừng.
+      if (state.heat) {
+        state.heat = 0;
+        if (caliper) caliper.emissiveIntensity = 1;
+      }
+      return;
+    }
+    if (flame.current) {
+      // Remote snapshots carry velocity only. Approximate lift-off from the first deceleration.
+      const gas = throttleRef ? throttleRef.current > 0 : speed >= state.speed;
+      if (state.gas && !gas && speed > maxSpeed * 0.7) {
+        state.left = 0.13;
+        // Chỉ xe mình có throttleRef mới phát tiếng: âm thanh không theo vị trí, xe người khác sẽ ồn khắp phố.
+        if (throttleRef) playBackfire();
+      } else state.left = Math.max(0, state.left - dt);
+      state.gas = gas;
+      flame.current.visible = state.left > 0;
+      if (jet.current) jet.current.scale.z = state.left / 0.13;
+      if (glow) glow.opacity = state.left / 0.13;
+    }
+    if (caliper) {
+      state.heat = brakeHeat(state.heat, speed, state.speed, maxSpeed, dt);
+      caliper.emissiveIntensity = 1 + 3 * state.heat;
+    }
     state.speed = speed;
-    flame.current.visible = state.left > 0;
-    flame.current.scale.z = state.left / 0.13;
   });
   return (
     <>
@@ -138,7 +189,7 @@ export function CarDetails({
           <meshStandardMaterial color="#ff2418" emissive="#700500" />
         </instancedMesh>
       )}
-      {(upgrades?.engine ?? 0) >= 3 && exhaust instanceof T.Mesh && (
+      {tuned && exhaust instanceof T.Mesh && (
         <group position={[0, mount[1] - root.position.y, mount[2]]}>
           {[-mount[0], mount[0]].map((x) => (
             <mesh
@@ -158,16 +209,28 @@ export function CarDetails({
           ))}
           {effects && (
             <group ref={flame} name="overrun" visible={false}>
-              {[-mount[0], mount[0]].map((x) => (
+              <group ref={jet}>
+                {[-mount[0], mount[0]].map((x) => (
+                  <mesh
+                    key={x}
+                    position={[x, 0, -0.15]}
+                    rotation-x={-Math.PI / 2}
+                  >
+                    <coneGeometry args={[0.056, 0.3, 9, 1, true]} />
+                    <primitive attach="material" object={flameCore} />
+                  </mesh>
+                ))}
+              </group>
+              {glow && (
+                // Nằm sát mặt đường (y = 0 của xe), nâng 0,02 m kèm polygonOffset để không nhấp nháy z-fight.
                 <mesh
-                  key={x}
-                  position={[x, 0, -0.15]}
+                  position={[0, root.position.y - mount[1] + 0.02, -0.3]}
                   rotation-x={-Math.PI / 2}
+                  material={glow}
                 >
-                  <coneGeometry args={[0.056, 0.3, 9, 1, true]} />
-                  <meshBasicMaterial color="#ff9329" toneMapped={false} />
+                  <planeGeometry args={[mount[0] * 2 + 0.4, 0.9]} />
                 </mesh>
-              ))}
+              )}
             </group>
           )}
         </group>
