@@ -33,3 +33,39 @@ Dùng tài khoản QA cấp 1 và 15. Điều phối viên chuẩn bị Xu, cá 
 ## Console
 
 Không thấy ngoại lệ JS chưa bắt hoặc lỗi xác thực WebGPU làm dừng game trong thời gian theo dõi. Có cảnh báo THREE.Clock, PCFSoftShadowMap chuyển sang PCFShadowMap, powerPreference trên Windows, Draw với 0 chỉ số và thiếu thuộc tính uv hoặc position khi chuyển cảnh chợ. Có 404 chưa truy được nguồn, ERR_CONNECTION_CLOSED, 401 lúc refresh và 400 từ npc/talk. Không có bản đối chiếu trước deploy để xác định cảnh báo mới. Theo dõi bị gián đoạn khi đổi phiên trình duyệt.
+
+## Kiểm lại sau 1912bfe3
+
+Ngày 20/12 trên [production](https://xomvuon.online), [bản tin](re-00.jpg) đã có hai dòng sửa thoát cửa và bảng bán cá. Chrome WebGPU 1366 × 768, Playwright điều khiển bàn phím và chuột. Dùng tài khoản QA cũ cấp 50 vì phiên cấp 15 đã đóng. Không chỉnh cấp hoặc ví.
+
+### Thoát cửa — ĐẠT
+
+Vào Chợ Trời Hoa Sữa, mở Chợ trời → Quầy của tôi, Esc, giữ S khoảng 1,15 giây rồi thả. Chờ tối thiểu 5 giây và quan sát chuyển cảnh. Tại hai địa điểm còn lại, thoát bảng nếu có rồi đi S tương tự. HUD trong nhà đều ghi đúng địa điểm. Các ảnh chuyển cảnh được chụp khi màn chờ còn hiện.
+
+| Lượt | Trong nhà | Chuyển cảnh | HUD sau khi rời | CDP sau khi rời và trước khi chủ động di chuyển tiếp |
+|---|---|---|---|---|
+| Chợ 1 | [Quầy](re-market1-in.jpg) | [Ra phố](re-market1-out.jpg) | Phố Hàng Đào | 0 enter |
+| Chợ 2 | [Quầy](re-market2-in.jpg) | [Ra phố](re-market2-out.jpg) | Phố Hàng Đào | 0 enter |
+| Chợ 3 | [Quầy](re-market3-in.jpg) | [Ra phố](re-market3-out.jpg) | Phố Hàng Đào | 0 enter |
+| Tiệm Gội Đầu Chị Ngân | [Trong tiệm](re-salon-in.jpg) | [Ra phố](re-salon-out.jpg) | Ngoài phố | 0 enter |
+| Cung Giải Trí | [Sảnh](re-cung-in.jpg) | [Ra phố](re-cung-out.jpg) | Phố Lý Thái Tổ | 0 enter |
+| Chợ 4 | [Quầy](re-market4-in.jpg) | [Ra phố](re-market4-out.jpg) | [Phố Hàng Đào sau tải](re-street.jpg) | 0 enter |
+
+CDP Network.webSocketFrameSent ghi 6 cặp `interior:enter` → `interior:leave`. Lần vào chợ thứ hai là chủ động đi lại qua cửa, lần thứ ba nhấn E. Không có enter tự phát khi thả phím và đứng chờ. Ở lượt chợ thứ tư, vẫn ở ngoài phố sau 12,35 giây kể từ leave, gồm 5,5 giây đứng yên sau khi hết màn chờ.
+
+### Ông Năm — ĐẠT với cấp 50
+
+[Bảng lúc còn túi trống](re-fish0.jpg) khớp HUD cấp 50 và 30.386 Xu. Mua 10 mồi hết 20 Xu, [câu Cá Rô Đồng 0,1 kg](re-fish1.jpg). [Chọn bán một con](re-fish2.jpg) khi có 30.366 Xu. Sau một lần bấm Bán, [thẻ và HUD đều hiện 30.391 Xu](re-fish3.jpg), tăng 25 Xu trong khoảng một giây, vẫn mở bảng. Chưa đo lại với đúng cấp 15.
+
+### GPS Phát báo — ĐẠT trong ba lần giao liên tiếp
+
+Nhận ca tại Nhà Văn Hóa Phường. Không chọn đích thủ công. Đi bộ qua cột sáng. Từng lần, tên đích GPS dưới minimap tự đổi, khớp với HUD và điểm chưa giao đầu tiên của `job:state`.
+
+| Tiến độ | Đích GPS tự chọn |
+|---|---|
+| [Nhận ca 0/8](re-gps0.jpg) | Tiệm Hạt Giống Chú Sáu |
+| [1/8](re-gps1.jpg) | Trạm Thu Mua |
+| [2/8](re-gps2.jpg) | Tiệm Tiện Lợi Cô Mai |
+| [3/8](re-gps3.jpg) | Quán Trà Đá Bà Tư |
+
+Đã chọn Bỏ ca sau 3/8. Chưa kiểm tra năm điểm còn lại hoặc hành vi GPS khi hoàn thành ca.
