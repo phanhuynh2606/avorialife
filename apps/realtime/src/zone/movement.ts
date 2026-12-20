@@ -179,6 +179,8 @@ export function registerMovement(
       parse.data.vehicleYaw === undefined ||
       Math.abs(vehicleYawDelta(fromYaw, vehicleYaw)) <=
         Math.max(0.1, elapsed * turnRate);
+    // Khi lên xe, d.pos là chỗ người đứng cạnh cửa, chưa phải tâm xe.
+    const boarding = !d.riding && riding && distance <= VEHICLE_TRANSITION_RANGE_M;
     const pathOk =
       speedOk &&
       turnOk &&
@@ -191,8 +193,9 @@ export function registerMovement(
             : interiorWalkable(inside, d.pos, 0.3, d.interior!.room) &&
               interiorWalkable(inside, target, 0.3, d.interior!.room)
           : vehicleYaw !== undefined && fromYaw !== undefined
-            ? !sweepHanoiVehicle(
-                { ...d.pos, yaw: fromYaw },
+            ? (!boarding || isPathWalkable(d.pos, target)) &&
+              !sweepHanoiVehicle(
+                { ...(boarding ? target : d.pos), yaw: fromYaw },
                 { ...target, yaw: vehicleYaw },
                 d.vehicle!,
               ).hit

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Đã sửa lỗi lên ô tô cạnh tường rồi bị đưa về đi bộ dù xe có đủ chỗ.",
       "Nhật ký vườn: mỗi lần bị trộm, bạn chọn Tha thứ (+10 EXP, kẻ trộm nhận thư) hoặc Trả đũa (kẻ đó bị chó canh bắt trong 3 ngày thì nộp phạt gấp đôi). Chỉ chọn 1 lần, trong 3 ngày.",
       "Thẻ bạn bè hiện bậc Tai tiếng (Hiền lành, Tinh nghịch, Khét tiếng): vặt trộm thành công thì tăng, giúp bạn thì giảm.",
       "Tab Vườn trong Bạn bè có thẻ Giúp nhanh: bấm, chờ thanh chạy 8 giây là giúp bạn bè tưới nước, bắt sâu hoặc nhổ cỏ mà không cần thăm vườn.",

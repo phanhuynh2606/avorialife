@@ -125,6 +125,7 @@ beforeAll(async () => {
           delayedBikeLookup.entered();
           await delayedBikeLookup.gate;
         }
+        if (id === "wall-car") return { kind: "car", fuelM: 1 };
         if (id === "jeep-by-lake") return { kind: "jeep", fuelM: 8 };
         if (id === "switch-before-redis") return { kind: selectedRide, fuelM: 100 };
         if (id === "ride-actor" || id === "resume-rider") return { kind: "bicycle", fuelM: 0 };
@@ -361,6 +362,24 @@ describe("Zone Gateway (task 21)", () => {
     expect(Math.abs(pose.y - landing.y)).toBeLessThanOrEqual(0.025001);
     player.close();
     observer.close();
+  });
+
+  it("boards a Hatchback beside the Hai Bà Trưng wall from the driver door", async () => {
+    const from = { x: 122.3, y: 901 };
+    saved.set("wall-car", { ...from, zoneId: zoneAt(from)! });
+    const driver = client({ token: token("wall-car") });
+    try {
+      await join(driver);
+      await sleep(300);
+      const result = Promise.race([
+        once(driver, RealtimeEvents.VEHICLE_FUEL),
+        once(driver, RealtimeEvents.MOVEMENT_CORRECTION),
+      ]);
+      move(driver, 123.62, 900.36, true, Math.PI);
+      expect(await result).toMatchObject({ kind: "car", fuelM: 0 });
+    } finally {
+      driver.close();
+    }
   });
 
   it("rejects a mounted car whose front reaches a post before its center", async () => {
