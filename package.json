@@ -5,6 +5,9 @@
   "description": "Avoria Life — Social Life Simulation Game Monorepo",
   "packageManager": "pnpm@11.17.0",
   "scripts": {
+    "qa:loop": "pnpm --filter @avoria/realtime exec node test/qa-local.cjs loop",
+    "qa:load": "pnpm --filter @avoria/realtime exec node test/qa-local.cjs load",
+    "qa:soak": "pnpm --filter @avoria/realtime exec node test/qa-local.cjs soak",
     "build": "pnpm -r run build",
     "lint": "pnpm -r run lint",
     "typecheck": "pnpm -r run typecheck",

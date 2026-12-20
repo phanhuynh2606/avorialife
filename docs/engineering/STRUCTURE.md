@@ -235,6 +235,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 ### `apps/realtime` — Socket.IO và tương tác trực tiếp
 
+- [QA-001](../handoff/qa/load-2026-12-21/README.md) dùng `test/qa-local.cjs` dựng stack tạm, `qa-loop.cjs` kiểm vòng chơi và `qa-load.cjs` đo API, Socket.IO, AOI và nối lại.
+
 - [server.ts](../../apps/realtime/src/server.ts) kết nối các tính năng. [Tên sự kiện](../../packages/contracts/src/realtime-session.ts) nằm trong contracts. [Shipper](../../apps/realtime/src/shipper/) xử lý ca giao hàng, chuyến xe và lượt sát hạch. [zone/visits.ts](../../apps/realtime/src/zone/visits.ts) kiểm vị trí để ghi dấu khám phá.
 
 - `zone/resume.ts` giữ vùng và vị trí ngắn hạn cho tab nối lại cùng phiên. Checkpoint PostgreSQL dùng cho lần vào phố mới.

@@ -26,6 +26,7 @@
 
 ## Giao diện và mobile
 
+- [QA-001 · Vòng chơi và tải local 100–1.000 CCU](qa/load-2026-12-21/README.md)
 - [Highvale T9 · Đo production và kiểm tra xe trên local](qa/highvale-t9-2026-12-21/README.md)
 - [Dựng sẵn phố trên Intel Gen-9 ngày 21/12](qa/igpu-preload-2026-12-21/README.md)
 
