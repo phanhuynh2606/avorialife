@@ -178,7 +178,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `farm/layout.ts` giữ mặt bằng vườn dùng chung. `farm/yard-geometry.ts` và `farm/surroundings-geometry.ts` dựng hình tĩnh để `scene-geometry.worker.ts` chuyển buffer sang cảnh.
 - `geometry-transfer.ts` đóng gói và phục hồi thuộc tính lưới, chỉ mục, nhóm vật liệu và cầu bao cho worker vườn/phố.
 - `scene-geometry.worker.ts` tạo pixel mặt đường để dùng lại trong phiên và dựng hình phố. `hooks/use-hanoi-geometry.ts` gắn các phần lưới qua nhiều khung hình.
-- `hooks/use-city-preload.ts` chuẩn bị phố khi vườn ổn định. `hanoi/geometry-resource.ts` giữ yêu cầu đang chạy cho lúc vào phố. [Đo trên Intel Gen-9](../handoff/qa/igpu-preload-2026-12-21/README.md).
+- `hooks/use-city-preload.ts` chuẩn bị phố khi vườn ổn định. `hanoi/geometry-resource.ts` giữ yêu cầu đang chạy cho lúc vào phố. [Đo trên Intel Gen-9](../handoff/qa/igpu-preload-2026-12-21/README.md). [Đối chiếu production và QA xe](../handoff/qa/highvale-t9-2026-12-21/README.md).
 - `hanoi/hang-hanh/scene-data.ts` đóng gói hình và pixel Hàng Hành cho worker chung; `hooks/use-hang-hanh-data.ts` giữ một gói dữ liệu trong phiên nếu không vượt 24 MiB trên mọi thiết bị, bỏ promise đã hoàn tất để không giữ gián tiếp gói quá trần. Cảnh tự giải phóng tài nguyên GPU khi rời khu.
 - `hooks/use-dispose-meshes.ts` giải phóng bản ghi renderer và buffer riêng của mesh/instance khi cây/đạo cụ dùng geometry chung rời cảnh.
 - `dispose-model-objects.ts` giải phóng bản ghi renderer của model GLTF nhân bản, giữ geometry/material/texture dùng chung trong cache.

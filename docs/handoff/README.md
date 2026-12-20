@@ -26,6 +26,7 @@
 
 ## Giao diện và mobile
 
+- [Highvale T9 · Đo production và kiểm tra xe trên local](qa/highvale-t9-2026-12-21/README.md)
 - [Dựng sẵn phố trên Intel Gen-9 ngày 21/12](qa/igpu-preload-2026-12-21/README.md)
 
 - [Phác thảo HUD](mobile/mob-01/README.md) · [Cảm ứng](mobile/mob-02/README.md) · [Nút hành động](mobile/mob-03/README.md)
