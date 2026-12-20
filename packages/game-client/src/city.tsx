@@ -36,7 +36,7 @@ import {
   type PoiDef,
 } from "@avoria/game-config";
 import { CONTEXT_ACTION, type GameBridge, type GameCommand } from "./bridge";
-import { offsetNavTrail } from "./hanoi/nav-trail-lanes";
+import { NAV_TRAIL_NAME, brakeWarning, distanceToNextTurn, offsetNavTrail, routeTurns } from "./hanoi/nav-trail-lanes";
 import { useContextInteraction } from "./hooks/use-context-interaction";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
@@ -511,6 +511,8 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
 /** Sông Bến Sen: mặt nước ánh trời, sóng nhẹ bằng pháp tuyến nhiễu (không dời đỉnh). */
 
 const NAV_ARROW_END_GAP = 6;
+const NAV_GREEN = new THREE.Color("#49e06c");
+const NAV_ORANGE = new THREE.Color("#ff9329");
 
 /** Dải mũi tên 3D trên mặt phố bám theo lộ trình dẫn đường từ CityPoiNav. */
 function NavTrail({ bridge }: { bridge: GameBridge }) {
@@ -519,6 +521,10 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
   const [practice, setPractice] = useState<Extract<GameCommand, { type: "shipperPractice" }> | null>(null);
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const matRef = useRef<THREE.MeshBasicMaterial>(null);
+  const speed = useRef(0);
+  const place = useRef<{ x: number; y: number } | null>(null);
+  const warning = useRef({ target: 0, shown: 0 });
+  const turns = useMemo(() => routeTurns(normalRoute), [normalRoute]);
 
   useEffect(
     () =>
@@ -528,9 +534,24 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
       }),
     [bridge],
   );
-  useEffect(() => bridge.onEvent((event) => {
-    if (event.type === "rideControls") setDriving(event.riding);
-  }), [bridge]);
+  useEffect(() => {
+    // Mũi tên đổi sang cam khi quãng phanh v²/(2·a) của xe tiến sát khúc cua kế tiếp.
+    // Tính theo lần báo vị trí (~7 lần/giây) chứ không mỗi khung hình; đi bộ luôn xanh.
+    const update = () => {
+      warning.current.target = driving && normalRoute.length > 1
+        ? brakeWarning(speed.current, distanceToNextTurn(normalRoute, place.current ?? normalRoute[0]!, turns))
+        : 0;
+    };
+    update();
+    return bridge.onEvent((event) => {
+      if (event.type === "rideControls") setDriving(event.riding);
+      if (event.type === "cityMove") {
+        place.current = event;
+        speed.current = event.speed ?? 0;
+        update();
+      }
+    });
+  }, [bridge, normalRoute, turns, driving]);
   const practiceRoute = useMemo(() => {
     const shop = POIS.find((p) => p.code === SHIPPER_GEAR_POI);
     return practice && shop ? findCityRoute(shop.at, SHIPPER_PRACTICE_PARK, true) : null;
@@ -587,16 +608,20 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
     mesh.instanceMatrix.needsUpdate = true;
   }, [markers]);
 
-  useFrame(({ clock }) => {
-    if (matRef.current && markers.length > 0) {
-      matRef.current.opacity = 0.68 + Math.sin(clock.elapsedTime * 4) * 0.22;
-    }
+  useFrame(({ clock }, delta) => {
+    const material = matRef.current;
+    if (!material || markers.length === 0) return;
+    material.opacity = 0.68 + Math.sin(clock.elapsedTime * 4) * 0.22;
+    // Bật nhanh, tắt chậm để cảnh báo không nhấp nháy theo nhịp làm tròn của cityMove.
+    const { target, shown } = warning.current;
+    warning.current.shown = shown + (target - shown) * (1 - Math.exp(-delta / (target > shown ? 0.12 : 0.4)));
+    material.color.lerpColors(NAV_GREEN, NAV_ORANGE, warning.current.shown);
   });
 
   const end = route.at(-1);
   if (!practice && (!end || route.length < 2)) return null;
   return (
-    <group>
+    <group name={NAV_TRAIL_NAME}>
       {markers.length > 0 && (
         <instancedMesh
           ref={meshRef}

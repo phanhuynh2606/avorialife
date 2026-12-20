@@ -4,7 +4,12 @@ import {
   roadWidth,
   toHanoiWorld,
 } from "@avoria/game-config";
-import { offsetNavTrail } from "../src/hanoi/nav-trail-lanes";
+import {
+  brakeWarning,
+  distanceToNextTurn,
+  offsetNavTrail,
+  routeTurns,
+} from "../src/hanoi/nav-trail-lanes";
 
 const width = roadWidth("primary");
 const lane = width / 4;
@@ -105,5 +110,38 @@ describe("làn mũi tên chỉ đường 3D", () => {
       (dx * (shift.y - from.y) - dy * (shift.x - from.x)) / Math.hypot(dx, dy),
     ).toBeCloseTo(roadWidth("secondary") / 4);
     expect(points).toHaveLength(2);
+  });
+});
+
+describe("cảnh báo phanh trước khúc cua", () => {
+  it("đi chậm hoặc còn xa thì xanh, nhanh sát khúc cua thì cam, ở giữa tăng đơn điệu", () => {
+    expect(brakeWarning(3, 40)).toBe(0);
+    expect(brakeWarning(14, 10)).toBe(1);
+    expect(brakeWarning(0, 1)).toBe(0);
+    expect(brakeWarning(1.4, 0.5)).toBe(0);
+    const levels = [60, 50, 40, 30, 24, 20, 15].map((d) => brakeWarning(14, d));
+    expect(levels.every((v, i) => i === 0 || v >= levels[i - 1]!)).toBe(true);
+    expect(levels.some((v) => v > 0 && v < 1)).toBe(true);
+    expect(levels.at(-1)).toBe(1);
+  });
+
+  it("tìm khúc cua gắt của lộ trình theo lưới 2 m, bỏ qua bậc thang chéo", () => {
+    const straight = Array.from({ length: 51 }, (_, i) => ({ x: i * 2, y: 0 }));
+    const corner = [
+      ...straight,
+      ...Array.from({ length: 26 }, (_, i) => ({ x: 100, y: (i + 1) * 2 })),
+    ];
+    const stairs = Array.from({ length: 61 }, (_, i) =>
+      i % 2 ? { x: i + 1, y: i - 1 } : { x: i, y: i },
+    );
+    expect(routeTurns(stairs)).toEqual([]);
+    expect(routeTurns(straight)).toEqual([]);
+    expect(routeTurns(corner)).toHaveLength(1);
+    // Đoạn bị đánh dấu trải hai bên góc cua nên lấy giữa: lệch tối đa nửa cửa sổ so với đỉnh rẽ thật
+    expect(Math.abs(routeTurns(corner)[0]! - 100)).toBeLessThanOrEqual(6);
+    expect(Math.abs(distanceToNextTurn(corner, { x: 20, y: 0 }) - 80)).toBeLessThanOrEqual(6);
+    expect(distanceToNextTurn(corner, { x: 100, y: 40 })).toBe(12);
+    expect(distanceToNextTurn(straight, { x: 20, y: 0 })).toBe(80);
+    expect(distanceToNextTurn([corner[0]!], corner[0]!)).toBe(0);
   });
 });

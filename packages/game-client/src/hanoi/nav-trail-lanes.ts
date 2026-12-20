@@ -10,6 +10,94 @@ import { CubicBezierCurve, Vector2 } from "three/webgpu";
 const EDGE_EPSILON = 0.001;
 const TURN_STEPS = 8;
 
+/** Tên group gốc của dải mũi tên chỉ đường; gương chiếu hậu ẩn theo tên này khi vẽ. */
+export const NAV_TRAIL_NAME = "nav-trail";
+
+const BRAKE_DECEL = 4;
+const TURN_WINDOW_M = 6;
+const SHARP_TURN_COS = Math.cos(Math.PI / 4);
+
+/**
+ * 0 = xanh (chưa cần phanh), 1 = cam (phải giảm tốc ngay).
+ * So quãng phanh ước lượng v²/(2·a) với quãng đường còn tới khúc cua: còn gấp đôi quãng phanh thì chưa báo,
+ * bằng hoặc ngắn hơn thì báo tối đa, ở giữa nội suy smoothstep. Đi chậm thì quãng phanh rất ngắn nên luôn xanh.
+ */
+export function brakeWarning(speedMps: number, distanceM: number): number {
+  const d = distanceM > 1e-6 ? distanceM : 1e-6;
+  const t = Math.min(1, Math.max(0, (speedMps * speedMps) / (BRAKE_DECEL * d) - 1));
+  return t * t * (3 - 2 * t);
+}
+
+function cumulative(route: readonly HanoiPoint[]) {
+  const cum = [0];
+  for (let i = 1; i < route.length; i++)
+    cum.push(cum[i - 1]! + Math.hypot(route[i]!.x - route[i - 1]!.x, route[i]!.y - route[i - 1]!.y));
+  return cum;
+}
+
+/**
+ * Quãng đường dọc lộ trình tới các khúc cua gắt (từ 45°). Lộ trình theo lưới 2 m nên gấp khúc:
+ * so hướng hai dây cung dài TURN_WINDOW_M trước và sau mỗi đỉnh rồi lấy giữa mỗi đoạn bị đánh dấu.
+ */
+export function routeTurns(route: readonly HanoiPoint[]): number[] {
+  if (route.length < 2) return [];
+  const cum = cumulative(route);
+  // Đỉnh đầu tiên trước (step âm) hoặc sau `from` cách ít nhất TURN_WINDOW_M
+  const reach = (from: number, step: number) => {
+    let i = from;
+    while (i + step >= 0 && i + step < route.length && Math.abs(cum[i + step]! - cum[from]!) < TURN_WINDOW_M)
+      i += step;
+    return i;
+  };
+  const heading = (a: number, b: number) => {
+    const dx = route[b]!.x - route[a]!.x,
+      dy = route[b]!.y - route[a]!.y;
+    const length = Math.hypot(dx, dy) || 1;
+    return { x: dx / length, y: dy / length };
+  };
+  const turns: number[] = [];
+  let mark = -1;
+  for (let k = 0; k < route.length; k++) {
+    const back = reach(k, -1),
+      ahead = reach(k, 1);
+    const before = heading(back, k),
+      after = heading(k, ahead);
+    // Hai dây cung đủ dài mới tin; đầu và cuối lộ trình không có gì để so.
+    const sharp =
+      cum[k]! - cum[back]! >= TURN_WINDOW_M / 2 &&
+      cum[ahead]! - cum[k]! >= TURN_WINDOW_M / 2 &&
+      before.x * after.x + before.y * after.y < SHARP_TURN_COS;
+    if (sharp) {
+      if (mark < 0) mark = k;
+    } else if (mark >= 0) {
+      turns.push(cum[(mark + k - 1) >> 1]!);
+      mark = -1;
+    }
+  }
+  if (mark >= 0) turns.push(cum[(mark + route.length - 1) >> 1]!);
+  return turns;
+}
+
+/** Quãng đường dọc lộ trình từ điểm gần `at` nhất tới khúc cua gắt kế tiếp; không có khúc cua thì tới đích. */
+export function distanceToNextTurn(
+  route: readonly HanoiPoint[],
+  at: HanoiPoint,
+  turns: readonly number[] = routeTurns(route),
+): number {
+  if (route.length < 2) return 0;
+  const cum = cumulative(route);
+  let k = 0,
+    best = Infinity;
+  for (const [i, p] of route.entries()) {
+    const d = (p.x - at.x) ** 2 + (p.y - at.y) ** 2;
+    if (d < best) {
+      best = d;
+      k = i;
+    }
+  }
+  return (turns.find((t) => t > cum[k]!) ?? cum.at(-1)!) - cum[k]!;
+}
+
 function direction(a: HanoiPoint, b: HanoiPoint) {
   const length = Math.hypot(b.x - a.x, b.y - a.y);
   return { ux: (b.x - a.x) / length, uy: (b.y - a.y) / length, length };

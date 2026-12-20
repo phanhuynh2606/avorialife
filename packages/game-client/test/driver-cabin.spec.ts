@@ -8,6 +8,7 @@ import { vehicleDriverWheel, vehicleWindshield } from "../src/vehicles";
 import { bodyPaint } from "../src/vehicles/DriverCabin";
 import { advanceWiper } from "../src/vehicles/WindshieldRain";
 import { createMirrorFilter, mirrorGeometry } from "../src/vehicles/RearMirrors";
+import { NAV_TRAIL_NAME } from "../src/hanoi/nav-trail-lanes";
 
 it("gương giữ lô cây có cây gần và trả đúng trạng thái cho camera chính", () => {
   const scene = new Scene();
@@ -39,6 +40,26 @@ it("gương giữ lô cây có cây gần và trả đúng trạng thái cho cam
   hidden.dispose();
   near.geometry.dispose();
   near.material.dispose();
+});
+
+it("gương không vẽ dải mũi tên chỉ đường và trả lại sau khi vẽ xong", () => {
+  const scene = new Scene();
+  const trail = new Group();
+  trail.name = NAV_TRAIL_NAME;
+  const arrows = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 2);
+  const ring = new Group();
+  ring.add(new InstancedMesh(arrows.geometry, arrows.material, 1));
+  trail.add(arrows, ring);
+  scene.add(trail);
+  scene.updateMatrixWorld();
+  const filter = createMirrorFilter(new PerspectiveCamera(40, 2, 0.25, 34));
+  filter.apply(scene);
+  expect([trail.visible, arrows.visible, ring.visible]).toEqual([false, true, true]);
+  filter.restore();
+  expect(trail.visible).toBe(true);
+  arrows.dispose();
+  arrows.geometry.dispose();
+  arrows.material.dispose();
 });
 
 it("cần gạt hoàn thành lượt quét rồi đỗ khi tạnh", () => {
