@@ -1,5 +1,11 @@
 # Bó vỉa Hà Nội và sân sát hạch B
 
+## Kiểm tra mặt trên và thành bên sau e64f91ec
+
+[Ảnh cận cảnh hai bên nút giao Hàng Trống và Lê Thái Tổ](junction-close.jpg) · WebGPU, Cao, 1920 × 1080, 12 giờ Việt Nam. Trong lab city, đặt camera tại (12, 24) theo tọa độ bản đồ, cao 1,35 m, hướng về (16,97, 39,55), góc nhìn dọc 65°. Màu sọc nối liền qua cạnh trên và thành bên ở cả hai mép đường.
+
+Mọi đỉnh dùng khoảng cách ngắn hơn theo hai chiều từ đầu vòng. Kiểm thử dải dài 10 m, rộng 0,18 m đối chiếu UV ở hai đầu mặt trên và thành quay về. Các ảnh và số đo bên dưới thuộc phiên bản e64f91ec trước khi bỏ thuộc tính bù pha. Không đo lại FPS trong lần sửa này.
+
 ## Đo lại sau rà soát d9e0e74c
 
 Chrome WebGPU, máy chủ dev, 1440 × 900, 12 giờ Việt Nam. Trong /lab/city chọn Thấp, DPR 0,735. Hai ảnh mỗi điểm dùng cùng camera, xe và người đi đường. Cột trước dùng MeshStandardMaterial xám ban đầu, cột sau dùng sọc TSL mới.

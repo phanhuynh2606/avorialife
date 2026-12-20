@@ -69,6 +69,9 @@ export function curbUV(mesh: THREE.BufferGeometry, ring: HanoiPoint[], centers: 
     const a = ring[i - 1]!, b = ring[i]!;
     arc.push(arc[i - 1]! + Math.hypot(b.x - a.x, b.y - a.y));
   }
+  // Fold both sides of the strip before interpolation so the cap and walls share a phase.
+  const first = ring[0]!, last = ring.at(-1)!;
+  const perimeter = arc.at(-1)! + Math.hypot(last.x - first.x, last.y - first.y);
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getZ(i);
     let along = 0, nearest = Infinity;
@@ -79,25 +82,9 @@ export function curbUV(mesh: THREE.BufferGeometry, ring: HanoiPoint[], centers: 
       along = arc[j]!;
     });
     const painted = centers.some((p) => (x - p.x) ** 2 + (y - p.y) ** 2 < CURB_PAINT.radius ** 2);
-    uv.setXY(i, along, painted ? 1 : 0);
+    uv.setXY(i, Math.min(along, perimeter - along), painted ? 1 : 0);
   }
 
-  // Across the cap the two sides run in opposite directions. Fold the arc at the ends
-  // before interpolation so the full perimeter isn't squeezed into the 18 cm width.
-  const first = ring[0]!, last = ring.at(-1)!;
-  const perimeter = arc.at(-1)! + Math.hypot(last.x - first.x, last.y - first.y);
-  const offset = new Float32Array(position.count);
-  const normal = mesh.getAttribute("normal");
-  for (let i = 0; normal && i < position.count; i += 3) {
-    const cap = Math.abs(normal.getY(i)) > 0.5;
-    const end = Math.max(uv.getX(i), uv.getX(i + 1), uv.getX(i + 2));
-    for (let j = i; j < i + 3; j++) {
-      const u = uv.getX(j);
-      if (cap) offset[j] = Math.min(0, perimeter - 2 * u);
-      else if (end - u > perimeter / 2) offset[j] = perimeter;
-    }
-  }
-  mesh.setAttribute("curbOffset", new THREE.BufferAttribute(offset, 1));
   return mesh;
 }
 

@@ -4,7 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
-      "Viền đỏ trắng chạy theo góc rẽ ở các nút giao lớn, lối ra cầu Thê Húc và sân sát hạch B.",
+      "Sọc đỏ trắng liền màu từ mặt trên xuống thành bó vỉa ở các nút giao lớn và lối ra cầu Thê Húc. Sân sát hạch B cũng có thêm viền đỏ trắng.",
       "Sân A1 có vòng số 8 nằm ngang và 9 gờ nổi. Sân B có tuyến mới, cần lùi vào chuồng và dừng sát vạch.",
       "Hiệu ứng mưa giảm tải cho bộ xử lý, vẫn giữ mật độ hạt theo mức đồ họa.",
       "Lên xuống ô tô tự nhiên hơn, nhân vật vắt chân qua yên xe máy và chống chân khi dừng xe hai bánh.",

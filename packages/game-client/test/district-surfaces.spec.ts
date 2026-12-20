@@ -162,12 +162,12 @@ it("paints both ends near separate junctions but keeps the middle grey", () => {
   expect(ring.map((_, i) => uv.getY(i * 2))).toEqual([1, 1, 0, 0, 1, 1]);
 });
 
-it("unwraps the closing wall without squeezing stripes across the curb cap", () => {
+it("keeps the cap and return wall in phase on a 10 m curb", () => {
   const ring = [
     { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 0.18 },
     { x: 0, y: 0.18 },
-    { x: 8, y: 0.18 },
-    { x: 8, y: 0 },
   ];
   const outline = new Shape(ring.map((p) => new Vector2(p.x, -p.y)));
   const mesh = new ExtrudeGeometry(outline, {
@@ -177,23 +177,20 @@ it("unwraps the closing wall without squeezing stripes across the curb cap", () 
   curbUV(mesh, ring, [ring[0]!]);
   const position = mesh.getAttribute("position");
   const uv = mesh.getAttribute("uv");
-  const offset = mesh.getAttribute("curbOffset");
   const normal = mesh.getAttribute("normal");
-  const phase = (i: number) => uv.getX(i) + offset.getX(i);
-  for (let i = 0; i < position.count; i += 3) {
-    const points = [i, i + 1, i + 2];
-    for (const j of points) {
-      const x = position.getX(j);
-      const z = position.getZ(j);
-      const expected = x === 0 ? z : z > 0.1 ? 8.18 : 8.36;
-      expect(uv.getX(j)).toBeCloseTo(expected);
-      if (Math.abs(normal.getY(j)) > 0.5) expect(phase(j)).toBeCloseTo(x + z);
+  for (const x of [0, 10]) {
+    const cap: number[] = [];
+    const wall: number[] = [];
+    for (let i = 0; i < position.count; i++) {
+      if (position.getX(i) !== x || position.getZ(i) < 0.17) continue;
+      const u = uv.getX(i);
+      if (normal.getY(i) > 0.9) cap.push(u);
+      if (normal.getZ(i) > 0.9) wall.push(u);
     }
-    if (Math.abs(normal.getY(i)) < 0.5) {
-      const span =
-        Math.max(...points.map(phase)) - Math.min(...points.map(phase));
-      expect(span).toBeCloseTo(Math.abs(normal.getZ(i)) > 0.5 ? 8 : 0.18);
-    }
+    expect(cap.length).toBeGreaterThan(0);
+    expect(wall.length).toBeGreaterThan(0);
+    expect(cap[0]).toBeCloseTo(x + 0.18);
+    for (const u of wall) expect(u).toBeCloseTo(cap[0]!);
   }
   mesh.dispose();
 });
