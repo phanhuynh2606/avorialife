@@ -72,6 +72,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
+      "Khi trời mưa, mặt đường Hà Nội có những vũng nước bóng xen giữa các mảng nhựa ẩm.",
       "Xe của bạn không còn lao xuyên vào xe trên phố khi hai thân xe đã chạm nhau. Va chéo sẽ mất ít tốc độ hơn đâm thẳng.",
       "Trò chơi giảm tải khi vẽ bóng cây dọc đường phố Hà Nội.",
       "Điện thoại xoay ngang giữ nguyên khung ngang khi bạn mở ứng dụng. Thẻ thời tiết ghi rõ thời tiết còn bao nhiêu phút.",

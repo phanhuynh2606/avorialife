@@ -331,6 +331,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - [handoff/](../handoff/README.md) lưu hồ sơ theo nhóm và tính năng. Danh sách nhóm có thể mở rộng theo [hướng dẫn chọn nơi lưu](../handoff/README.md#chọn-nơi-lưu).
 - [Kiểm tra S4, M7 và L4](../handoff/client/highvale-comparison/fix-s4-m7-l4/summary.json) lưu số đo và hướng dẫn đọc ảnh chạng vạng, áo shipper và xe đỗ trong lab thành phố.
 - [Highvale T3 và T5](../handoff/client/highvale-t3-t5-2026-12-20/README.md) · Bóng đổ, màu, tán lá và cửa sổ.
+- [Highvale T4 · Mặt đường mưa](../handoff/client/highvale-t4-2026-12-20/README.md) · Ảnh và số đo P95, draw call.
 - `infra/`: `compose/` (`docker-compose.yml` cho local dev, `docker-compose.prod.yml` cho Dokploy/VPS), `docker/` (`backend.Dockerfile` dùng chung `api`, `realtime`, `worker`).
 - Theo dõi lỗi (Sentry, chỉ bật khi có DSN): `apps/{api,realtime,worker}/src/sentry.ts` import đầu tiên ở entry, đọc `SENTRY_DSN` (project `avoria-server`, nhãn `service`); `console.error` tự gửi lên. API thêm `common/filters/sentry-exception.filter.ts` cho lỗi 500. Web: `components/ErrorReporting.tsx` đọc `NEXT_PUBLIC_SENTRY_DSN` (project `avoria-web`). Không gửi body, cookie, header.
 - `.github/workflows/`: `ci.yml` kiểm chất lượng; `deploy-backend.yml` build & push Docker image backend lên GHCR.

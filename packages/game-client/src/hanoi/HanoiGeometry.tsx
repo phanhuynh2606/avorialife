@@ -2,7 +2,7 @@ import { extend } from "@react-three/fiber";
 import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { attribute, cameraPosition, float, floor, fract, materialColor, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vertexColor } from "three/tsl";
+import { attribute, cameraPosition, color, float, floor, fract, materialColor, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vertexColor } from "three/tsl";
 import type { HanoiMap } from "@avoria/game-config";
 import { createDistrictSurfaceTextures } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS } from "./hanoi-houses";
@@ -132,15 +132,34 @@ const WINDOW = { bay: 3.2, floor: 3.3, fadeFrom: 70, fadeTo: 110 } as const;
 
 const RoadMaterial = extend(THREE.MeshStandardNodeMaterial);
 
-/** Nhựa đường + mảng vá lớn ~20 m (đậm/nhạt theo nhiễu thế giới) để mặt đường không lộ ô texture 4 m lặp lại. */
-function asphaltColor() {
-  const P = positionWorld.xz;
-  const wear = mx_noise_float(P.mul(0.05)).mul(0.5).add(0.5);
-  // mảng vá: vùng nhiễu tần thấp vượt ngưỡng thì sẫm hơn, mép sắc như nhựa mới trám
-  const patch = smoothstep(0.42, 0.46, mx_noise_float(P.mul(0.035).add(17.3)));
+type Scalar = THREE.Node<"float">;
+
+function asphaltRoughness(rain: Scalar, wear: Scalar, puddle: Scalar) {
+  const dry = mix(float(0.88), float(0.95), wear);
+  const damp = mix(float(0.30), float(0.38), wear);
+  const water = mix(float(0.04), float(0.10), wear);
+  return mix(dry, mix(damp, water, puddle), rain);
+}
+
+function asphaltColor(rain: Scalar, wear: Scalar, puddle: Scalar) {
+  // Mảng vá lớn giữ nguyên cả khi mặt đường ướt.
+  const patch = smoothstep(0.42, 0.46, mx_noise_float(positionWorld.xz.mul(0.035).add(17.3)));
   const shade = mix(float(0.86), float(1.08), wear).mul(mix(float(1), float(0.78), patch));
-  // materialColor đã nhân texture từng khu với màu theo thời tiết.
-  return materialColor.rgb.mul(shade);
+  const tint = mix(vec3(1), color(0xd6e0e7), rain);
+  return materialColor.rgb.mul(shade).mul(tint).mul(oneMinus(puddle.mul(rain).mul(0.15)));
+}
+
+export function asphaltNodes() {
+  const rain = uniform(0);
+  // UV chiếu theo X/Z thế giới, không có trục dọc làn để đặt vệt lốp.
+  const wear = mx_noise_float(positionWorld.xz.mul(0.05)).mul(0.5).add(0.5).clamp();
+  const poolNoise = mx_noise_float(positionWorld.xz.mul(0.08));
+  const puddle = smoothstep(0.12, 0.22, poolNoise.add(wear.sub(0.5).mul(0.4)));
+  return {
+    rain,
+    colorNode: asphaltColor(rain, wear, puddle),
+    roughnessNode: asphaltRoughness(rain, wear, puddle),
+  };
 }
 
 /** Biển hiệu cửa hàng phố cổ treo trên tuyến phố mẫu: mọi mẫu `HANOI_SHOP_SIGNS` gộp vào 1 atlas, dùng chung 1 material. */
@@ -204,8 +223,6 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   return <HanoiGround rain={rain} meshes={meshes} glow={glow} night={night} lighting={lighting} map={map} ambientTier={ambientTier} />;
 });
 
-const WET_ROAD_ROUGHNESS = 0.38;
-
 function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: {
   rain: boolean;
   meshes: ReturnType<typeof useHanoiGeometry>;
@@ -225,7 +242,8 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
     }),
     [],
   );
-  const roadColor = useMemo(asphaltColor, []);
+  const road = useMemo(asphaltNodes, []);
+  road.rain.value = Number(rain);
   const districtTex = useMemo(createDistrictSurfaceTextures, []);
   useDispose(districtTex, (t) => Object.values(t).forEach((x) => x.dispose()));
   const wallMaterial = useMemo(() => buildingMaterial(surfaces.plaster), [surfaces]);
@@ -326,9 +344,9 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
         <mesh key={finish} geometry={geometry} receiveShadow>
           <RoadMaterial
             map={districtTex[finish as keyof typeof districtTex]}
-            colorNode={roadColor}
-            roughness={rain ? WET_ROAD_ROUGHNESS : 0.92}
-            color={rain ? "#d6e0e7" : "#ffffff"}
+            colorNode={road.colorNode}
+            roughnessNode={road.roughnessNode}
+            metalness={0}
           />
         </mesh>
       ))}
