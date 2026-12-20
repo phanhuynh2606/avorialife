@@ -586,13 +586,13 @@ export const NPCS: NpcDef[] = [
     ],
   },
   { code: "npc_chi_lan", name: "Chị Lan", schedule: [{ poi: "tiem_may" }] },
-  { code: "npc_chi_ngan", name: "Chị Ngân", schedule: [] },
+  { code: "npc_chi_ngan", name: "Chị Ngân", schedule: [{ poi: "tiem_goi_dau" }] },
   { code: "npc_chu_bay", name: "Chú Bảy", schedule: [{ poi: "tiem_xe_dap" }] },
   { code: "npc_anh_khoa", name: "Anh Khoa", schedule: [{ poi: "showroom_oto" }] },
   {
     code: "npc_ong_nam",
     name: "Ông Năm",
-    schedule: [{ poi: "khu_cau_ca", from: 5, to: 21 }],
+    schedule: [{ poi: "khu_cau_ca", from: 5, to: 24 }],
   },
   {
     code: "npc_anh_phuc",

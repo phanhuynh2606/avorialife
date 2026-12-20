@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  questItemName,
   CROPS_CONFIG,
   COOKING_CONFIG,
   DAILY_QUEST_POOL,
@@ -147,4 +148,8 @@ describe("Cốt truyện & kiểm tra publish", () => {
     expect(old.story).toHaveLength(20);
     expect(old.dailyPool[0]).toMatchObject({ minLevel: 1, enabled: true });
   });
+});
+
+it("hiện tên quả khi giao nhiệm vụ", () => {
+  expect(["crop_starfruit", "crop_apple", "crop_orange"].map(questItemName)).toEqual(["Khế", "Táo", "Cam"]);
 });

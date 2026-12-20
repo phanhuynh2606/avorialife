@@ -442,6 +442,13 @@ export * from "./config";
 export * from "./wallet";
 export * from "./guide-tables";
 export * from "./patch-notes";
+export function questItemName(code: string): string {
+  return Object.values(CROPS_CONFIG).find((crop) => crop.productCode === code)?.name ??
+    DEFAULT_GAMEPLAY_CONFIG.trees.trees.find((tree) => tree.productCode === code)?.productName ??
+    Object.values(COOKING_CONFIG.recipes).find((recipe) => recipe.code === code)?.name ??
+    code;
+}
+
 export * from "./quest";
 
 // Bản mặc định để seed v1 vào config_versions; khai báo ở đây (không ở config.ts) để không import vòng

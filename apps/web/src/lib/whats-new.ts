@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.20",
     date: "20/12/2026",
     items: [
+      "Chị Ngân nhận việc ở tiệm gội đầu, Ông Năm ở khu câu cá đến nửa đêm. Dấu nhiệm vụ theo ca trực và chỉ báo trả việc khi đủ đồ trong túi.",
       "Ánh sáng chuyển mượt lúc bình minh và hoàng hôn, tư thế ngồi trên 5 xe hai bánh thẳng và tự nhiên hơn, bỏ tấm hộp tạm trước ngực shipper và xe đỗ vẫn hiện kẹp phanh, ống xả đã nâng cấp.",
       "Mặt đường nhựa ở Hà Nội hiển thị lại các mảng sáng tối lớn để giảm cảm giác lặp vân.",
       "Đổi mức đồ họa khi đang ở vườn không còn đưa nhân vật quay về điểm xuất phát.",

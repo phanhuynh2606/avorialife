@@ -1,4 +1,4 @@
-import { DEFAULT_GAMEPLAY_CONFIG, idleTip } from "@avoria/game-config";
+import { SIDE_QUESTS, DEFAULT_GAMEPLAY_CONFIG, idleTip } from "@avoria/game-config";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
@@ -67,4 +67,16 @@ it("cốt truyện: mỗi mục tiêu một dòng, mục giao đồ ghi tên mó
     { text: "Mang 1 Bánh Mì Nướng", done: false },
   ]);
   expect(storySteps(story, true)).toBe("Giao đơn 0/1 · Mang 1 Bánh Mì Nướng");
+});
+
+it("ghi rõ hành động và đối tượng cho mọi bước truyện và chuyện riêng", () => {
+  const quests = [...DEFAULT_GAMEPLAY_CONFIG.quest.story, ...SIDE_QUESTS];
+  const steps = quests.flatMap((q) => storyStepList({
+    ...q,
+    objectives: q.objectives.map((o) => ({ ...o, progress: 0 })),
+    deliver: q.deliver ?? [],
+  } as Parameters<typeof storyStepList>[0])).map((step) => step.text);
+  expect(steps.join(" ")).not.toMatch(/Mục tiêu|crop_|dish_/);
+  expect(steps).toContain("Nói chuyện với Bác sĩ Tâm 0/3");
+  expect(steps).toContain("Câu Cá Tra Khổng Lồ 0/1");
 });

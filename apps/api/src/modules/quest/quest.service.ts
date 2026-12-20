@@ -25,15 +25,8 @@ import {
   getGameWeekKey,
   getPlotMilestones,
   pickDailyQuests,
-  CROPS_CONFIG,
-  COOKING_CONFIG,
+  questItemName,
 } from "@avoria/game-config";
-
-// Báo lỗi bằng tên tiếng Việt thay vì mã thô (crop_wheat → Lúa Mì)
-const itemName = (code: string): string =>
-  Object.values(CROPS_CONFIG).find((c) => c.productCode === code)?.name ??
-  (COOKING_CONFIG.recipes as Record<string, { name: string }>)[code]?.name ??
-  code;
 import { GameConfigService } from "../game-config/game-config.service";
 import { gainMood, grantXp, lockPlayer, lockPlayerRow } from "../../common/player-state";
 import {
@@ -268,6 +261,23 @@ export class QuestService {
     const quest = await this.questConfig(now);
     return this.prisma.$transaction(async (tx) => {
       const view = await this.dailyView(tx, playerId, now, quest);
+      // Claim rechecks and removes goods atomically. The list only needs one bag snapshot.
+      const deliveries = [view.story, ...view.side].filter(
+        (q) => q?.status === "CLAIMABLE" && q.deliver.length > 0,
+      );
+      if (deliveries.length) {
+        const items = await tx.inventoryItem.findMany({
+          where: { playerId, storageType: "INVENTORY", shipperOrderId: null },
+          select: { quantity: true, itemDefinition: { select: { code: true } } },
+        });
+        const bag = new Map<string, number>();
+        for (const { quantity, itemDefinition: { code } } of items)
+          bag.set(code, (bag.get(code) ?? 0) + quantity);
+        for (const q of deliveries) {
+          if (q && q.deliver.some((d) => (bag.get(d.itemCode) ?? 0) < d.quantity))
+            q.status = "ACTIVE";
+        }
+      }
       const { shifts } = await countToday(tx, playerId, now);
       return { ...view, shiftsToday: shifts };
     });
@@ -566,7 +576,7 @@ export class QuestService {
         for (const d of story.deliver) {
           if ((await countInventoryItem(tx, playerId, d.itemCode)) < d.quantity)
             throw new BadRequestException({
-              message: `Chưa đủ ${d.quantity} ${itemName(d.itemCode)}`,
+              message: `Chưa đủ ${d.quantity} ${questItemName(d.itemCode)}`,
               code: "MISSING_GOODS",
             });
           await removeInventoryItem(tx, playerId, d.itemCode, d.quantity);
