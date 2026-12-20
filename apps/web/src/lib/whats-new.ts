@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.20",
     date: "20/12/2026",
     items: [
+      "Màn chờ vào vườn bớt khựng khi chuẩn bị động tác của nhân vật.",
       "Bảng bán cá của Ông Năm trong chòi câu hiện đúng cấp và số Xu, cộng tiền ngay sau khi bán.",
       "Rời Chợ Trời và các cửa hàng không còn tự quay vào khi đồng bộ vị trí. Tên địa điểm trong nhà cũng hiển thị đúng.",
       "Đang làm ca Phát báo, GPS tự dẫn tới điểm giao kế tiếp và chuyển sang điểm sau sau mỗi lần giao.",

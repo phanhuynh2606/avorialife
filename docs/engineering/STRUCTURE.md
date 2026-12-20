@@ -184,6 +184,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `prepare-environment.ts` chuẩn bị shader của bộ lọc phản chiếu HDR bằng các lượt compile không vẽ, sau đó chạy đúng bộ lọc PMREM và giữ một môi trường đã lọc cho mỗi renderer.
 - `hooks/use-showroom-ready.ts` chờ từng xe báo nhóm hiển thị đã commit; showroom chỉ cho phép warm-up sau khi toàn bộ xe có mặt. Nhánh WebGL trong nhà chuẩn bị cả mesh ngoài frustum để camera chuyển góc không bỏ sót shader.
 - `apps/web/public/textures/environments/` chứa HDR môi trường showroom (đúng byte của preset lobby), ghi nguồn/CC0 ở `CREDITS.md`; đường dẫn công khai nằm trong assets-manifest, không tải HDR từ GitHub khi người chơi vào phòng.
+- [Tải vườn và phố ngày 20/12](../handoff/client/loading-stall-2026-12-20/README.md) lưu số đo rAF và CPU profile theo từng cửa sổ tải.
 - `docs/handoff/client/scene-stall/play-2026-12-14.csv` lưu từng lượt chuyển khu trên trang chơi local đã đăng nhập. `measure.mjs`, `benchmark-cdp.mjs` và `probe-runtime.mjs` cùng thư mục chỉ dùng cho chẩn đoán riêng trong lab.
 - `packages/assets-manifest/src/index.ts` liệt kê `NPC_MODEL_CODES`; phòng chỉ tải mô hình NPC đã có trong bản phát hành.
 - `interior/TailorDecor.tsx` dựng nội thất tiệm may: áo trưng bày từ tiết diện cong, khung vòm, đèn thả và đồ nghề; hình được gộp theo vật liệu và giải phóng khi rời phòng.
