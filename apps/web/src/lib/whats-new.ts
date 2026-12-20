@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Bóng đổ ổn định hơn khi di chuyển, bầu trời và sương mù chuyển màu mượt hơn.",
       "Tiếng máy xe dày hơn và dịu lại khi nhìn từ ghế lái.",
+      "Phố cổ có thêm nhiều biển hiệu quán mới.",
       "Khi lái xe theo chỉ đường, mũi tên chuyển dần sang cam nếu đang quá nhanh so với khúc cua phía trước, và gương chiếu hậu không còn hiện dải mũi tên.",
       "Màn chờ vào vườn bớt khựng khi chuẩn bị động tác của nhân vật.",
       "Bảng bán cá của Ông Năm trong chòi câu hiện đúng cấp và số Xu, cộng tiền ngay sau khi bán.",

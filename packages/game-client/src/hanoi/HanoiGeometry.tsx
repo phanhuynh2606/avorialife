@@ -143,7 +143,7 @@ function asphaltColor() {
   return materialColor.rgb.mul(shade);
 }
 
-/** Biển hiệu cửa hàng phố cổ treo trên tuyến phố mẫu, dùng chung 10 texture cache. */
+/** Biển hiệu cửa hàng phố cổ treo trên tuyến phố mẫu: mọi mẫu `HANOI_SHOP_SIGNS` gộp vào 1 atlas, dùng chung 1 material. */
 function StreetSignboards({ chunks }: { chunks: readonly Chunk[] }) {
   const atlas = useMemo(() => {
     const n = HANOI_SHOP_SIGNS.length;
