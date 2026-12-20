@@ -48,7 +48,7 @@ export const REALTIME_URL =
 export const CHAT_ACK_TIMEOUT_MS = 5_000;
 const RESUME_ACK_TIMEOUT_MS = 1_200;
 
-export type MinigameEvent = "MINIGAME_LOBBY" | "MINIGAME_CREATE" | "MINIGAME_JOIN" | "MINIGAME_LEAVE" | "MINIGAME_CMD" | "MINIGAME_ACT"
+export type MinigameEvent = "MINIGAME_QUICK" | "MINIGAME_LOBBY" | "MINIGAME_CREATE" | "MINIGAME_JOIN" | "MINIGAME_LEAVE" | "MINIGAME_CMD" | "MINIGAME_ACT"
   | "MINIGAME_INVITE_OPTIONS" | "MINIGAME_INVITE_SEND" | "MINIGAME_INVITE_REPLY";
 export type MinigameReply = { ok: true; tableId?: string } | { ok: false; code: string; error: string };
 

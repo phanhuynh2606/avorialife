@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Thử Đố vui văn hoá Việt Nam và Nhịp điệu tại Cung Giải Trí để nhận Phiếu Giải Trí và tích điểm xếp hạng tuần.",
       "Khi phố đông, nhân vật ít bị kéo lùi hơn, chat phản hồi nhanh hơn và bạn dễ kết nối lại sau khi mất mạng.",
       "Đã sửa lỗi lên ô tô cạnh tường rồi bị đưa về đi bộ dù xe có đủ chỗ.",
       "Hai bảng xếp hạng tuần mới trong app Crab: Nông dân chăm chỉ (đếm số lượt thu hoạch) và Cao thủ Cung Giải Trí (đếm số ván thắng mini-game). Mỗi bảng hiện Top 10 và hạng của bạn; Top 10 tuần trước được huy hiệu trên bảng tên ngoài phố cả tuần sau, chỉ danh dự, không có thưởng.",

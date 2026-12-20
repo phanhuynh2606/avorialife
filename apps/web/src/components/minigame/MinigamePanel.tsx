@@ -12,8 +12,9 @@ import { hintsAllowed } from "../../lib/minigame";
 import { BOARDS } from "./boards";
 import { QuickRules } from "./QuickRules";
 import { LobbyBoard, economyName } from "./LobbyBoard";
+import { QuickGame } from "./QuickGame";
 import { MoleGame } from "./MoleGame";
-import { INTERIORS, MINIGAME_CONFIG, MOLE_MIN_LEVEL } from "@avoria/game-config";
+import { MOLE_GAME_POI, INTERIORS, MINIGAME_CONFIG, MOLE_MIN_LEVEL } from "@avoria/game-config";
 import { GameSelect } from "../GameSelect";
 
 type Rt = ReturnType<typeof createRealtimeClient>;
@@ -60,6 +61,7 @@ export function MinigamePanel({
 }) {
   const [lobby, setLobby] = useState<LobbyAck | null>(null);
   const [creating, setCreating] = useState(false);
+  const [quick, setQuick] = useState<"quiz" | "rhythm" | null>(null);
   const [moleOpen, setMoleOpen] = useState(false);
   const [createGame, setCreateGame] = useState<MinigameCode | undefined>(game);
   // bàn 3D chưa có ai mở: form Mở bàn sẽ gắn vào đúng chỗ này
@@ -117,6 +119,8 @@ export function MinigamePanel({
           {table.mySeat !== null && table.status === "waiting" && <InviteButton />}
           <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
         </>
+      ) : quick ? (
+        <QuickGame game={quick} rt={rt} onBack={() => setQuick(null)} onBalanceChanged={onBalanceChanged} />
       ) : moleOpen ? (
         <MoleGame onBalanceChanged={onBalanceChanged} onBack={() => setMoleOpen(false)} />
       ) : creating && lobby && lobby.games.length > 0 ? (
@@ -145,6 +149,10 @@ export function MinigamePanel({
                 })}
               </div>
             )}
+            {!game && venue === MOLE_GAME_POI && <>
+              <button type="button" className="gpn-btn sm" onClick={() => setQuick("quiz")}>Đố vui Việt Nam</button>
+              <button type="button" className="gpn-btn sm" onClick={() => setQuick("rhythm")}>Nhịp điệu</button>
+            </>}
             {!game && lobby?.moleEnabled && (
               <button type="button" className="gpn-btn sm alt" onClick={() => setMoleOpen(true)}>Đuổi Chuột Đồng · Cấp {MOLE_MIN_LEVEL}</button>
             )}

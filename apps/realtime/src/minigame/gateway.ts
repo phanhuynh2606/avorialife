@@ -1,4 +1,5 @@
 import {
+  QuickIntentSchema, type QuickView,
   ActIntentSchema,
   CmdIntentSchema,
   CreateIntentSchema,
@@ -16,6 +17,7 @@ import { HubError, type HubPlayer, type MinigameHub } from "./hub";
 import type { MinigameInvites } from "./invites";
 
 type Reply =
+  | QuickView
   | LobbyAck
   | MinigameInviteOptions
   | { ok: true; tableId?: string }
@@ -111,6 +113,7 @@ export function registerMinigameHandlers(
     });
   }
 
+  on(RealtimeEvents.MINIGAME_QUICK, QuickIntentSchema, intent => hub.quick.command(player,intent));
   on(RealtimeEvents.MINIGAME_LOBBY, LobbyIntentSchema, ({ venue }) =>
     hub.lobby(playerId, venue),
   );

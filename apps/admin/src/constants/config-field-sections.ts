@@ -594,7 +594,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Trò chơi & địa điểm",
       desc: "Danh mục trò, địa điểm, bậc bàn và luật cho từng trò.",
-      keys: ["games", "venues", "tiers", "mole"],
+      keys: ["games", "venues", "tiers", "mole", "quick"],
     },
     {
       label: "Phiếu, Xu & giới hạn thưởng",

@@ -9,6 +9,23 @@ import {
 import { rewardFor, ticketRewardFor, wagerPayout, type GameResult } from "@avoria/domain";
 import { DAY_MS, getGameDayStart, WEEKLY_BOARDS, type MinigameConfig } from "@avoria/game-config";
 
+export function quickTickets(
+  config: MinigameConfig,
+  score: number,
+  max: number,
+  count: number,
+  earned: number,
+) {
+  if (count >= config.quick.paidRounds) return 0;
+  return Math.max(
+    0,
+    Math.min(
+      config.economy.ticket.dailyCap - earned,
+      Math.floor((score * config.quick.maxTickets) / max),
+    ),
+  );
+}
+
 type EconomyCfg = MinigameConfig["economy"];
 export type XuEconomy = "xu_reward" | "xu_wager";
 export type WagerBlock = "LEVEL" | "BALANCE" | "DAILY_CAP" | "PAIR_LIMIT" | "SAME_IP" | "ACTIVE_WAGER";
@@ -64,6 +81,14 @@ export interface MinigameWalletStore {
   /** Gọi lúc realtime khởi động: ván còn PLAYING là ván mất theo process cũ, hoàn cược hết. */
   recoverOpenMatches(): Promise<number>;
   /** Thưởng Phiếu Giải Trí sau ván đối kháng PvP (không có bot), idempotent và khóa trần 30 phiếu/ngày. */
+  awardQuick?(
+    playerId: string,
+    roundId: string,
+    score: number,
+    max: number,
+    config: MinigameConfig,
+    now: Date,
+  ): Promise<number>;
   awardTickets?(input: {
     matchKey: string;
     game: string;
@@ -312,6 +337,41 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
       return refunded;
     },
 
+    async awardQuick(playerId, roundId, score, max, config, now) {
+      return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
+        const idempotencyKey = `quick:${roundId}`;
+        if (
+          await tx.ledgerTransaction.findUnique({
+            where: { playerId_idempotencyKey: { playerId, idempotencyKey } },
+          })
+        )
+          return 0;
+        const start = getGameDayStart(now);
+        const count = await tx.ledgerTransaction.count({
+          where: {
+            playerId,
+            referenceType: "arcade_quick",
+            createdAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) },
+          },
+        });
+        const earned = await earnedTicketsToday(tx, playerId, start);
+        const amount = quickTickets(config, score, max, count, earned);
+        if (!amount) return 0;
+        await applyLedger(
+          tx,
+          playerId,
+          [{ currency: "TICKET", delta: BigInt(amount) }],
+          "TICKET_REWARD",
+          { type: "arcade_quick", id: roundId },
+          idempotencyKey,
+          now,
+        );
+        if (score * 100 >= max * config.quick.weeklyPercent)
+          await addWeeklyScore(tx, playerId, WEEKLY_BOARDS.ARCADE, now);
+        return amount;
+      });
+    },
     async awardTickets({ matchKey, game, result, players, cfg, now = new Date() }) {
       const out: Record<string, number> = {};
       const dayStart = getGameDayStart(now);

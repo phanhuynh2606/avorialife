@@ -44,6 +44,37 @@ const pos = z.number().int().positive();
 export const MOLE_MIN_LEVEL = 10;
 export const MOLE_GAME_POI = "khu_tro_choi";
 
+const QuickGameSchema = z
+  .object({
+    quizCount: z.number().int().min(5).max(10),
+    questionMs: z.number().int().min(3000).max(12000),
+    rhythmMs: z.number().int().min(30000).max(60000),
+    beatMs: z.number().int().min(500).max(1500),
+    perfectMs: z.number().int().min(20).max(100),
+    goodMs: z.number().int().min(101).max(180),
+    latencyMs: z.number().int().min(0).max(130),
+    paidRounds: z.number().int().min(0).max(5),
+    maxTickets: z.number().int().min(1).max(10),
+    weeklyPercent: z.number().int().min(1).max(100),
+  })
+  .refine(
+    ({ quizCount, questionMs }) =>
+      quizCount * questionMs >= 30000 && quizCount * questionMs <= 60000,
+    "Ván đố vui phải dài 30–60 giây",
+  );
+const DEFAULT_QUICK = {
+  quizCount: 8,
+  questionMs: 6000,
+  rhythmMs: 45000,
+  beatMs: 600,
+  perfectMs: 65,
+  goodMs: 150,
+  latencyMs: 120,
+  paidRounds: 5,
+  maxTickets: 5,
+  weeklyPercent: 70,
+};
+
 const MoleGameSchema = z.object({
   enabled: z.boolean(),
   durationMs: pos.max(120_000),
@@ -143,6 +174,7 @@ const SAM_GAME = {
 
 export const MinigameSchema = z.object({
   // Cấu hình PUBLISHED trước khi có trò solo vẫn dùng được.
+  quick: QuickGameSchema.default(DEFAULT_QUICK),
   mole: MoleGameSchema.default(DEFAULT_MOLE_GAME),
   tiers: z.object({
     clean_skill: z.boolean(),
@@ -231,6 +263,7 @@ const boardGame = {
 } satisfies Omit<MinigameGameConfig, "name">;
 
 export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
+  quick: DEFAULT_QUICK,
   mole: DEFAULT_MOLE_GAME,
   tiers: { clean_skill: true, card_party: true, card_wager: true },
   runtime: {

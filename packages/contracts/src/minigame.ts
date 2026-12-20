@@ -1,5 +1,50 @@
 import { z } from "zod";
 
+const roundId = z.string().uuid();
+export const QuickIntentSchema = z.discriminatedUnion("action", [
+  z
+    .object({ action: z.literal("start"), game: z.enum(["quiz", "rhythm"]) })
+    .strict(),
+  z.object({ action: z.literal("read"), roundId }).strict(),
+  z.object({ action: z.literal("cancel"), roundId }).strict(),
+  z
+    .object({
+      action: z.literal("answer"),
+      roundId,
+      token: z.string().uuid(),
+      choice: z.number().int().min(0).max(3),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("tap"),
+      roundId,
+      lane: z.number().int().min(0).max(3),
+    })
+    .strict(),
+]);
+export type QuickIntent = z.infer<typeof QuickIntentSchema>;
+export type QuickView = {
+  ok: true;
+  roundId: string;
+  elapsed: number;
+  duration: number;
+  score: number;
+  max: number;
+  question?: {
+    text: string;
+    choices: string[];
+    token: string;
+    index: number;
+    until: number;
+    correct?: number;
+  };
+  notes?: { at: number; lane: number }[];
+  hit?: "Perfect" | "Good" | "Miss";
+  breakdown?: { perfect: number; good: number; miss: number };
+  tickets?: number;
+};
+
 /** Hàng đợi cũ còn chứa playerId khi triển khai API và realtime lệch phiên bản. */
 export const MINIGAME_PLAYED_QUEUE = "minigame:played";
 export const MINIGAME_PLAYED_TIMED_QUEUE = "minigame:played:timed";

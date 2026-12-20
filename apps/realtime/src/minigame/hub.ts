@@ -16,6 +16,7 @@ import {
   minigameAvailable,
   type MinigameConfig,
 } from "@avoria/game-config";
+import { QuickGames } from "./quick";
 import { createTable } from "./create-table";
 import { openXuMatch } from "./open-xu-match";
 import { isShortWager, type MinigameWalletStore } from "./wallet-store";
@@ -49,7 +50,10 @@ export class MinigameHub {
   private readonly members = new Map<string, Table>();
   private readonly actTimes = new Map<string, number[]>();
 
-  constructor(private readonly deps: HubDeps) {}
+  readonly quick: QuickGames;
+  constructor(private readonly deps: HubDeps) {
+    this.quick = new QuickGames(deps, id => this.members.has(id));
+  }
 
   async lobby(playerId: string, venue: MinigameVenue): Promise<LobbyAck> {
     const table = this.members.get(playerId);
@@ -101,10 +105,10 @@ export class MinigameHub {
   ): { tableId: string } {
     requireRange(inviter, venue);
     requireRange(guest, venue);
-    if (this.members.has(inviter.playerId)) {
+    if (this.quick.has(inviter.playerId) || this.members.has(inviter.playerId)) {
       throw new HubError("INVITER_AT_TABLE", "Người mời đang ở một bàn khác");
     }
-    if (this.members.has(guest.playerId)) {
+    if (this.quick.has(guest.playerId) || this.members.has(guest.playerId)) {
       throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
     }
     return this.openTable(inviter, { game, venue, economy: "free_chips" }, config, guest);
@@ -116,7 +120,7 @@ export class MinigameHub {
     config: MinigameConfig,
     partner?: HubPlayer,
   ): { tableId: string } {
-    if (this.members.has(player.playerId)) {
+    if (this.quick.has(player.playerId) || this.members.has(player.playerId)) {
       throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
     }
     const spot = intent.spot ?? this.freeSpot(player, intent.venue, intent.game);
@@ -150,7 +154,7 @@ export class MinigameHub {
     if (this.tables.get(table.id) !== table)
       throw new HubError("TABLE_NOT_FOUND", "Không tìm thấy bàn");
     requireRange(player, table.venue);
-    if (this.members.has(player.playerId))
+    if (this.quick.has(player.playerId) || this.members.has(player.playerId))
       throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
     requireAvailable(config, table.game, table.venue);
     // Bàn 3D đang chơi hoặc đã đủ ghế thì ngồi xem, có ghế trống mới bấm Ngồi
@@ -212,6 +216,7 @@ export class MinigameHub {
   }
 
   disconnect(playerId: string): void {
+    this.quick.clear(playerId);
     const table = this.members.get(playerId);
     if (!table) return;
     if (table.spectators.delete(playerId)) {
