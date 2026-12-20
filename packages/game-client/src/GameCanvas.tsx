@@ -239,6 +239,7 @@ export const GameCanvas = memo(function GameCanvas({
   paused = false,
   topDown = false,
   weather,
+  labHour,
   prepareSceneBackground,
 }: {
   bridge: GameBridge;
@@ -256,6 +257,7 @@ export const GameCanvas = memo(function GameCanvas({
   topDown?: boolean;
   forceWebGL?: boolean;
   weather?: Pick<WorldWeather, "season" | "weather" | "rainbowEndsAt"> & Partial<Pick<WorldWeather, "serverNow">>;
+  labHour?: number;
   character?: CharacterLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
@@ -446,7 +448,8 @@ export const GameCanvas = memo(function GameCanvas({
     if (place === "city") setWasCity(true);
   }, [place]);
   const [cam, setCam] = useState({ speed: 1, invertY: false, fovDeg: initialFovDeg, walkView: initialWalkView });
-  const [hour, setHour] = useState(vnHour);
+  const [liveHour, setHour] = useState(vnHour);
+  const hour = labHour ?? liveHour;
   const [petReaction, setPetReaction] = useState<PetReaction>();
   const onDowngrade = useCallback(() => {
     const lighter = LIGHTER_QUALITY[quality];
@@ -530,9 +533,7 @@ export const GameCanvas = memo(function GameCanvas({
   }, []);
 
   const outdoorWeather = place === "interior" ? undefined : weather;
-  const skyHour = outdoorWeather?.rainbowEndsAt && outdoorWeather.serverNow
-    ? vnHour(new Date(outdoorWeather.serverNow)) : hour;
-  const L = lightAt(skyHour, outdoorWeather?.season, outdoorWeather?.weather.code);
+  const L = lightAt(hour, outdoorWeather?.season, outdoorWeather?.weather.code);
   // độ tối làm tròn 0,02: ban ngày luôn 0 nên đèn/NPC/ao không vẽ lại; chạng vạng chỉ đổi theo bậc nhỏ
   const night = Math.round(L.night * 50) / 50;
   const Q = renderQuality(quality, mobile);

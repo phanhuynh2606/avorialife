@@ -266,6 +266,7 @@ export default function CityLab() {
         key={`${gate}:${at ?? ""}:${forceWebGL}`}
         forceWebGL={forceWebGL}
         weather={rain ? LAB_RAIN : rainbow ? LAB_RAINBOW : undefined}
+        labHour={rainbow && !rain ? 15 : undefined}
         initialQuality={quality}
         topDown={topDown}
         bridge={bridge}
