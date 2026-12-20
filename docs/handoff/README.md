@@ -52,5 +52,6 @@
 - [Hoạt ảnh nhân vật](client/character-animation-review.md) · [Dáng đi](client/gait-softness/README.md) · [Áo mưa, đèn và biển](client/raincoat-headlight-signs/) · [Âm thanh](client/audio/pixabay-manifest.md) · [So sánh Highvale & TSL vs GLSL](client/highvale-comparison/README.md) · [Ánh sáng, áo shipper và xe đỗ](client/highvale-comparison/fix-s4-m7-l4/summary.json)
 - [Highvale T3 và T5](client/highvale-t3-t5-2026-12-20/README.md) · Bóng đổ, màu, tán lá và cửa sổ.
 - [Highvale T4 · Mặt đường mưa](client/highvale-t4-2026-12-20/README.md) · Ảnh và số đo P95, draw call.
+- [Highvale T7 · Thân xe khi tăng tốc, phanh và vào cua](client/highvale-t7-2026-12-21/README.md) · So sánh WebGPU và WebGL2.
 
 [Báo cáo tháng 11](archive/) giữ lại lịch sử review, kế hoạch liên quan và các lần bàn giao trước.

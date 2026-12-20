@@ -19,6 +19,7 @@ import {
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled, waitForSceneCompiles } from "./hooks/use-precompiled";
 import { paintMaterial, retainPaint } from "./vehicles/paint";
+import { separateCarBody } from "./vehicles/body-lean";
 import { RearMirrors } from "./vehicles/RearMirrors";
 import { VehicleEffects, CarDetails, RIMS_URL, type CarDetailProps } from "./vehicles/CarDetails";
 import { DriverCabin, type CabinStyle } from "./vehicles/DriverCabin";
@@ -528,6 +529,7 @@ function GlbVehicle({
   doorRef,
   driverViewRef,
   hideBodyRef,
+  suspensionRef,
   showroom,
   night,
   rain,
@@ -542,6 +544,7 @@ function GlbVehicle({
   doorRef?: React.MutableRefObject<number>;
   /** true = ẩn thân xe (góc nhìn thứ nhất trong ô tô), vẫn giữ đèn pha. */
   hideBodyRef?: React.RefObject<boolean>;
+  suspensionRef?: React.RefObject<THREE.Group | null>;
   driverViewRef?: React.RefObject<boolean>;
   showroom: boolean;
   night: number;
@@ -556,6 +559,7 @@ function GlbVehicle({
   logo.colorSpace = THREE.SRGBColorSpace;
   const {
     root,
+    shell,
     hood,
     wheels,
     frontSteeringPivots,
@@ -636,8 +640,10 @@ function GlbVehicle({
     // vài mẫu (Jeep) gốc toạ độ cao hơn đáy bánh: kéo đáy xe về y = 0 để bánh không lún xuống mặt đường/bục
     const bounds = new THREE.Box3().setFromObject(root);
     root.position.y -= bounds.min.y;
+    const shell = suspensionRef ? separateCarBody(root, wheels, def.wheelRadius, hood) : null;
     return {
       root,
+      shell,
       hood,
       wheels,
       frontSteeringPivots,
@@ -650,7 +656,7 @@ function GlbVehicle({
       shadow: showroom ? displayShadow(wheels) : null,
       roofY: bounds.max.y - bounds.min.y,
     };
-  }, [scene, scenes, showroom, kind, customization]);
+  }, [scene, scenes, showroom, kind, customization, suspensionRef]);
   useLayoutEffect(() => {
     const release = retainPaint(painted);
     return () => {
@@ -693,10 +699,40 @@ function GlbVehicle({
     if (bodyGroup.current)
       bodyGroup.current.visible = ready && !hideBodyRef?.current;
   }, -0.1); // CarDetails reads these wheel rotations at priority 0.
+  const trim = (
+    <>
+      {def.plateMount && (
+        <VehiclePlate plate={plate} mount={def.plateMount} />
+      )}
+      {bulky && (
+        <mesh position={[0, roofY + BULKY_BOX[1] / 2, -0.2]} castShadow>
+          <boxGeometry args={BULKY_BOX} />
+          <meshStandardMaterial color="#b4834d" roughness={0.9} />
+        </mesh>
+      )}
+      {def.logo && (
+        <mesh position={def.logo.pos} rotation-x={def.logo.tilt}>
+          <circleGeometry args={[def.logo.size, 24]} />
+          <meshStandardMaterial
+            map={logo}
+            roughness={0.4}
+            polygonOffset
+            polygonOffsetFactor={-2}
+          />
+        </mesh>
+      )}
+    </>
+  );
   return (
     <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
+        {!shell && trim}
         <primitive object={root}>
+          {shell && (
+            <primitive object={shell} ref={suspensionRef}>
+              <group position-y={-root.position.y}>{trim}</group>
+            </primitive>
+          )}
           {vehicleKindOf(kind) === "car" &&
             (!!customization?.rimStyle || (upgrades?.brakes ?? 0) >= 3 || (upgrades?.engine ?? 0) >= 3) && (
               <Suspense fallback={null}>
@@ -753,26 +789,6 @@ function GlbVehicle({
             <meshStandardMaterial color="#333333" />
           </mesh>
         )}
-        {def.plateMount && (
-          <VehiclePlate plate={plate} mount={def.plateMount} />
-        )}
-        {bulky && (
-          <mesh position={[0, roofY + BULKY_BOX[1] / 2, -0.2]} castShadow>
-            <boxGeometry args={BULKY_BOX} />
-            <meshStandardMaterial color="#b4834d" roughness={0.9} />
-          </mesh>
-        )}
-        {def.logo && (
-          <mesh position={def.logo.pos} rotation-x={def.logo.tilt}>
-            <circleGeometry args={[def.logo.size, 24]} />
-            <meshStandardMaterial
-              map={logo}
-              roughness={0.4}
-              polygonOffset
-              polygonOffsetFactor={-2}
-            />
-          </mesh>
-        )}
       </group>
       {!showroom && (
         <VehicleLights
@@ -805,6 +821,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   doorRef,
   driverViewRef,
   hideBodyRef,
+  suspensionRef,
   showroom = false,
   night = 0,
   rain = false,
@@ -816,6 +833,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   doorRef?: React.MutableRefObject<number>;
   /** true = ẩn thân xe (góc nhìn thứ nhất trong ô tô), vẫn giữ đèn pha. */
   hideBodyRef?: React.RefObject<boolean>;
+  suspensionRef?: React.RefObject<THREE.Group | null>;
   driverViewRef?: React.RefObject<boolean>;
   /** Mã mẫu xe (VEHICLES). */
   kind: VehicleCode;
@@ -850,6 +868,7 @@ export const VehicleMesh = memo(function VehicleMesh({
         doorRef={doorRef}
         driverViewRef={driverViewRef}
         hideBodyRef={hideBodyRef}
+        suspensionRef={suspensionRef}
         showroom={showroom}
         night={night}
         rain={rain}

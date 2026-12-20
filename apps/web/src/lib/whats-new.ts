@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "21/12/2026",
     items: [
       "Lên xuống ô tô tự nhiên hơn, nhân vật vắt chân qua yên xe máy và chống chân khi dừng xe hai bánh.",
+      "Thân ô tô ngửa nhẹ khi tăng tốc, chúi khi phanh và nghiêng khi vào cua. Bật Giảm rung để tắt chuyển động này.",
     ],
   },
   {

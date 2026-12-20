@@ -94,7 +94,8 @@ import { farmPropFeet } from "./farm-props";
 import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
 import { MOVEMENT_KEYS, useHeldMovementKeys, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
-import { createDrivePadReader } from "./hanoi/drive-controls";
+import { bodyLean, LEVEL_BODY } from "./vehicles/body-lean";
+import { createDrivePadReader, drivingPreferences } from "./hanoi/drive-controls";
 import { driveInput, moveCityVehicle, moveDrivingGroundVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
 import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
 import { cameraShake, signalImpact } from "./hanoi/ambient-effects";
@@ -393,6 +394,8 @@ export function PlayerController({
   const closedCar = activeVehicle === "car" && !vehicleRiderSeat(activeCode).visible;
   // tay lái: tiến dần tới hướng bấm A/D thay vì bẻ ngoặt ngay
   const steer = useRef(0);
+  const suspension = useRef<THREE.Group>(null);
+  const leanState = useRef(LEVEL_BODY);
   const lean = useRef(0);
   const wantLean = useRef(0);
   const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
@@ -604,6 +607,7 @@ export function PlayerController({
     // đang quay lưng vào ghế / ngồi xuống / đứng dậy: khoá đi bộ tại chỗ
     const benchLock = !!benchMove.current && benchMove.current.stage !== "walk";
     const oldYaw = yaw.current;
+    const oldSpeed = rideV.current;
     const mount = foot.action ? null : ride.takeReadyRequest();
     if (mount?.instant) setRiding(true);
     else if (mount) bicycle.toggle(ridingRef.current, true);
@@ -914,6 +918,15 @@ export function PlayerController({
     playerVehicle.code = mountedCode.current;
     playerVehicle.yaw = yaw.current;
     playerVehicle.speed = contactSpeed ?? rideV.current;
+    if (suspension.current) {
+      const step = Math.min(dt, 0.05);
+      const accel = driving && step > 0 ? (rideV.current - oldSpeed) / step : 0;
+      const lateral = driving && step > 0 ? rideV.current * vehicleYawDelta(oldYaw, yaw.current) / step : 0;
+      leanState.current = bodyLean(accel, lateral, dt, leanState.current, drivingPreferences().reduceMotion || !!transition);
+      suspension.current.rotation.set(leanState.current.pitch, 0, leanState.current.roll);
+    } else {
+      leanState.current = LEVEL_BODY;
+    }
     // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
@@ -1038,7 +1051,7 @@ export function PlayerController({
                 <LocalDriver wheel={driverWheel} preset={character?.preset ?? CHARACTERS_CONFIG.defaultPreset} steer={steer} />
               </Suspense>
             )}
-            <LocalRide customization={vehiclePaint} upgrades={vehicleUpgrades} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
+            <LocalRide suspensionRef={carCode ? suspension : undefined} customization={vehiclePaint} upgrades={vehicleUpgrades} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
           </group>
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}

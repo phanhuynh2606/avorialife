@@ -61,7 +61,7 @@ export function driveInput(
       // Lốp bám tốt thì tốc độ cao ít "trượt" khỏi cua: giảm phần hụt lái.
       (1 + (tune.slipMul ?? 1) * (magnitude / RIDE_HANDLING.steerFalloffSpeed) ** 2);
   const lean = car
-    ? steering * 0.03 * (magnitude / max)
+    ? 0
     : -steering * 0.35 * Math.min(1, magnitude / max);
   return {
     velocity,
