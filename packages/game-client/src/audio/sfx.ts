@@ -1,6 +1,6 @@
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
 import { trackVoice, getAudioOutput, getAudioVolumes, type AudioBus, type AudioOutput } from "./output";
-import { ENGINE_WORKLET, engineWorkletReady, loadEngineWorklet } from "./engine-worklet";
+import { ENGINE_WAVES, ENGINE_WORKLET, engineWorkletReady, loadEngineWorklet } from "./engine-worklet";
 
 export {
   getAudioOutput,
@@ -125,7 +125,7 @@ export function playSfx(name: SfxName, mix?: ReturnType<typeof hornMix>) {
 // Màu tiếng máy từng dòng xe (tổng hợp WebAudio, chờ file thu thật): Hz không tải/vòng tua tối đa,
 // bộ lọc thông thấp mở theo ga cho khỏi rè, detune (cent) tạo tiếng gằn, sub = sóng trầm nửa tần số.
 type EngineSound = {
-  wave: OscillatorType;
+  wave: keyof typeof ENGINE_WAVES;
   hz: readonly [idle: number, max: number];
   cutoff: readonly [idle: number, max: number];
   detune: number;
@@ -194,7 +194,7 @@ export function createEngine(code: VehicleCode) {
         let params: Map<string, AudioParam> | undefined;
         if (engineWorkletReady(audio)) {
           worklet = new AudioWorkletNode(audio, ENGINE_WORKLET, {
-            parameterData: { detune: sound.detune, sub: sound.sub },
+            parameterData: { detune: sound.detune, sub: sound.sub, wave: ENGINE_WAVES[sound.wave] },
           });
           worklet.connect(filter);
           // lib.dom của TS 5.9 chỉ khai báo forEach cho AudioParamMap, còn trình duyệt thì có get().

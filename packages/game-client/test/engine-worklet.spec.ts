@@ -45,7 +45,7 @@ function mockContext() {
   vi.stubGlobal("localStorage", { getItem: () => "{}", setItem: vi.fn() });
   const nodes: Worklet[] = [];
   class Worklet {
-    parameters = new Map(["hz", "wind", "detune", "sub"].map((name) => [name, param()]));
+    parameters = new Map(["hz", "wind", "detune", "sub", "wave"].map((name) => [name, param()]));
     connect = vi.fn((node: unknown) => node);
     disconnect = vi.fn();
     constructor(
@@ -93,8 +93,8 @@ it("loadEngineWorklet trả false khi thiếu audioWorklet, khi addModule lỗi,
   expect(addHeadless).not.toHaveBeenCalled();
 });
 
-it("processor trong mã nguồn chạy được: sóng theo hz, gió chỉ thêm nhiễu, hai kênh giống nhau, không NaN", async () => {
-  const { ENGINE_WORKLET, ENGINE_WORKLET_SOURCE } = await import("../src/audio/engine-worklet");
+it("processor trong mã nguồn chạy được: sóng theo hz và dạng wave, gió chỉ thêm nhiễu, hai kênh giống nhau, không NaN", async () => {
+  const { ENGINE_WORKLET, ENGINE_WORKLET_SOURCE, ENGINE_WAVES } = await import("../src/audio/engine-worklet");
   expect(ENGINE_WORKLET_SOURCE).not.toMatch(/\bnew\s+[A-Z]/);
   let Processor!: new () => {
     process(inputs: unknown[], outputs: Float32Array[][], parameters: Record<string, number[]>): boolean;
@@ -109,14 +109,14 @@ it("processor trong mã nguồn chạy được: sóng theo hz, gió chỉ thêm
     },
   );
   // Mỗi lần chạy một processor mới để phần sóng của hai lần trùng nhau từng mẫu.
-  const run = (hz: number, wind: number, blocks = 100) => {
+  const run = (params: Record<string, number[]>, blocks = 100) => {
     const processor = new Processor();
     const samples: number[] = [];
     let crossings = 0;
     for (let b = 0; b < blocks; b++) {
       const left = new Float32Array(128);
       const right = new Float32Array(128);
-      expect(processor.process([], [[left, right]], { hz: [hz], detune: [9], sub: [0.6], wind: [wind] })).toBe(true);
+      expect(processor.process([], [[left, right]], params)).toBe(true);
       expect(right).toEqual(left);
       for (const value of left) {
         expect(Number.isFinite(value)).toBe(true);
@@ -124,11 +124,20 @@ it("processor trong mã nguồn chạy được: sóng theo hz, gió chỉ thêm
         samples.push(value);
       }
     }
-    return { samples, crossings, rms: Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) };
+    const mean = (f: (v: number) => number) => samples.reduce((sum, v) => sum + f(v), 0) / samples.length;
+    return {
+      samples,
+      crossings,
+      rms: Math.sqrt(mean((v) => v * v)),
+      loud: mean(Math.abs),
+      // tỉ lệ mẫu đi lên: răng cưa đi lên gần cả vòng, tam giác và vuông nửa vòng
+      rising: samples.filter((v, i) => i > 0 && v > samples[i - 1]!).length / (samples.length - 1),
+    };
   };
-  const idle = run(30, 0);
-  const quick = run(200, 0);
-  const windy = run(30, 0.8);
+  const tone = { hz: [30], detune: [9], sub: [0.6], wind: [0], wave: [ENGINE_WAVES.sawtooth] };
+  const idle = run(tone);
+  const quick = run({ ...tone, hz: [200] });
+  const windy = run({ ...tone, wind: [0.8] });
   // tua cao thì số lần cắt mạch tăng theo hz; 100 khối = 12800 mẫu
   expect(idle.crossings).toBeGreaterThan(2 * 30 * (12800 / 48000) * 0.8);
   expect(quick.crossings / idle.crossings).toBeGreaterThan(4);
@@ -138,6 +147,16 @@ it("processor trong mã nguồn chạy được: sóng theo hz, gió chỉ thêm
   const gustRms = Math.sqrt(gust.reduce((sum, v) => sum + v * v, 0) / gust.length);
   expect(gustRms).toBeGreaterThan(0.1);
   expect(windy.rms).toBeGreaterThan(idle.rms);
+  // Dạng sóng theo mã wave (detune 0, bỏ sub): hai giọng biên độ ±1 cộng lại nên đỉnh gần 2 như hai oscillator cũ.
+  const saw = run({ ...tone, detune: [0], sub: [0] });
+  const triangle = run({ ...tone, detune: [0], sub: [0], wave: [ENGINE_WAVES.triangle] });
+  const square = run({ ...tone, detune: [0], sub: [0], wave: [ENGINE_WAVES.square] });
+  expect(saw.rising).toBeGreaterThan(0.95);
+  expect(triangle.rising).toBeCloseTo(0.5, 1);
+  expect(square.rising).toBeCloseTo(0.5, 1);
+  expect(triangle.loud).toBeCloseTo(saw.loud, 1);
+  expect(square.loud).toBeGreaterThan(saw.loud * 1.8);
+  expect(Math.max(...saw.samples)).toBeGreaterThan(1.9);
 });
 
 it("createEngine dùng oscillator khi worklet chưa nạp, rồi dùng AudioWorkletNode cho lần tạo sau", async () => {
@@ -158,7 +177,7 @@ it("createEngine dùng oscillator khi worklet chưa nạp, rồi dùng AudioWork
   const second = audio.createEngine("sport");
   second.setSpeed(5, 10);
   expect(context.createOscillator).toHaveBeenCalledTimes(3);
-  expect(nodes[0]).toMatchObject({ context, name: "avoria-engine", options: { parameterData: { detune: 16, sub: 0.4 } } });
+  expect(nodes[0]).toMatchObject({ context, name: "avoria-engine", options: { parameterData: { detune: 16, sub: 0.4, wave: 1 } } });
   const filter = context.createBiquadFilter.mock.results.at(-1)!.value;
   expect(nodes[0]!.connect).toHaveBeenCalledWith(filter);
   // sport: hz [44, 190] ở nửa tốc độ; gió theo tỉ lệ tốc độ
@@ -174,6 +193,22 @@ it("createEngine dùng oscillator khi worklet chưa nạp, rồi dùng AudioWork
   }
   expect(context.createOscillator).toHaveBeenCalledTimes(3);
   expect(nodes).toHaveLength(1);
+});
+
+it("đường worklet giữ dạng sóng riêng của xe: motorbike tam giác (wave 0), classic vuông (wave 2)", async () => {
+  const { context, nodes } = mockContext();
+  const audio = await import("../src/audio/sfx");
+  const { loadEngineWorklet } = await import("../src/audio/engine-worklet");
+  audio.getAudioOutput("engine");
+  expect(await loadEngineWorklet(context)).toBe(true);
+  for (const code of ["motorbike", "classic"] as const) {
+    const engine = audio.createEngine(code);
+    engine.setSpeed(5, 10);
+    engine.stop();
+  }
+  expect(context.createOscillator).not.toHaveBeenCalled();
+  expect(nodes[0]).toMatchObject({ options: { parameterData: { wave: 0, detune: 14 } } });
+  expect(nodes[1]).toMatchObject({ options: { parameterData: { wave: 2, detune: 5 } } });
 });
 
 it("setCabin(true) hạ cutoff 40% và gain 25% bằng setTargetAtTime 0,15 s, false trả lại", async () => {
