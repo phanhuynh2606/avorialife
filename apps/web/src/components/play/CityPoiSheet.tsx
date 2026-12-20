@@ -33,11 +33,15 @@ type Props = {
   onTalkBaTu(): void;
   onChanged(): Promise<void>;
   onToast(msg: string): void;
+  /** Số dư và hàm cập nhật lạc quan cho bảng bán cá Ông Năm trong chòi câu. */
+  gold: string | null;
+  gems: number;
+  onBalancePatch(deltaGold: number, deltaGems?: number): void;
   rt: Parameters<typeof JobPanel>[0]["rt"];
 };
 
 /** Bảng dịch vụ khi tới 1 điểm ngoài phố (ăn, nghỉ, xe, xăng, câu cá, gội đầu, cờ bàn đá). */
-export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, vehicleSelectionBlock, onVehicleState, onClose, onOpenDrivingExam, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, rt }: Props) {
+export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, vehicleSelectionBlock, onVehicleState, onClose, onOpenDrivingExam, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, gold, gems, onBalancePatch, rt }: Props) {
   const [services, setServices] = useState(false);
   const [busy, setBusy] = useState(false);
   const def = POIS.find((p) => p.code === poi);
@@ -69,7 +73,7 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
   }
   const fishingLocked = (level ?? 1) < FISHING_CONFIG.unlockLevel;
   if (def && has(POI_SERVICE.FISHING) && onFoot && !services && !fishingLocked) {
-    return <FishingPanel bridge={bridge} poi={poi} onClose={onClose} onServices={def.npc || def.services?.some((s) => s !== POI_SERVICE.FISHING) ? () => setServices(true) : undefined} onToast={onToast} onChanged={onChanged} />;
+    return <FishingPanel bridge={bridge} poi={poi} level={level} gold={gold} gems={gems} onBalancePatch={onBalancePatch} onClose={onClose} onServices={def.npc || def.services?.some((s) => s !== POI_SERVICE.FISHING) ? () => setServices(true) : undefined} onToast={onToast} onChanged={onChanged} />;
   }
 
   return (

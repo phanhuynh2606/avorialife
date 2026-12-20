@@ -43,6 +43,11 @@ interface FishingPanelProps {
   onServices?: () => void;
   onToast: (s: string) => void;
   onChanged: () => Promise<void>;
+  /** Cấp và số dư cho thẻ ví của bảng bán cá Ông Năm; đổi ngay sau khi bán. */
+  level: number | undefined;
+  gold: string | null;
+  gems: number;
+  onBalancePatch?: (deltaGold: number, deltaGems?: number) => void;
 }
 
 export function FishingPanel({
@@ -52,6 +57,10 @@ export function FishingPanel({
   onServices,
   onToast,
   onChanged,
+  level,
+  gold,
+  gems,
+  onBalancePatch,
 }: FishingPanelProps) {
   const [phase, setPhase] = useState<Phase>(PHASE.IDLE);
   const [bait, setBait] = useState<number | null>(null);
@@ -384,7 +393,10 @@ export function FishingPanel({
     return (
       <NpcShopPanel
         npc="nam"
-        gold={null}
+        level={level}
+        gold={gold}
+        gems={gems}
+        onBalancePatch={onBalancePatch}
         onClose={() => setSelling(false)}
         onToast={onToast}
         onChanged={onChanged}

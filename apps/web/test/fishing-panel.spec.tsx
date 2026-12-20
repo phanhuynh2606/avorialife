@@ -53,6 +53,7 @@ it.each(["release", "hold", "keyboard", "pointer"])(
         <FishingPanel
           bridge={createGameBridge()}
           poi={FISHING_CONFIG.poi}
+          level={1} gold="0" gems={0}
           onServices={vi.fn()}
           onClose={vi.fn()}
           onChanged={refresh}
@@ -128,6 +129,7 @@ it("charges only the local cast, cancels on blur and clears the 3D mode on exit"
           bridge={bridge}
           poi={FISHING_CONFIG.eastPoi}
           level={level}
+          gold="0" gems={0} onBalancePatch={vi.fn()}
           onFoot
           side={[]}
           rt={null}
@@ -251,6 +253,7 @@ it("only shows the confirmed catch, keeps it while reading the log and clears it
       <FishingPanel
         bridge={bridge}
         poi={FISHING_CONFIG.poi}
+        level={1} gold="0" gems={0}
         onServices={vi.fn()}
         onClose={vi.fn()}
         onChanged={async () => {}}
@@ -327,4 +330,62 @@ it("only shows the confirmed catch, keeps it while reading the log and clears it
     button.textContent?.includes(fish.name),
   );
   expect(rare?.disabled).toBe(false);
+});
+
+it("bảng bán cá Ông Năm hiện đúng cấp và số Xu truyền vào rồi cập nhật số dư ngay khi bán", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const fish = { ...FISHING_CONFIG.rareDefault, weightKg: 2, rare: true, trophy: "Cỡ lớn" };
+  // Cả túi đồ của chòi câu và bảng bán cá đều đọc v1/inventory
+  vi.mocked(api).mockResolvedValue({
+    bag: {
+      items: [
+        {
+          ...fish,
+          id: "rare",
+          type: "MATERIAL",
+          quantity: 1,
+          isTradeable: false,
+          sellPriceGold: String(fish.sellXu),
+        },
+      ],
+    },
+  });
+  vi.mocked(idempotentApi).mockResolvedValueOnce({});
+  const onBalancePatch = vi.fn();
+  root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <FishingPanel
+        bridge={createGameBridge()}
+        poi={FISHING_CONFIG.poi}
+        level={12}
+        gold="345000"
+        gems={0}
+        onBalancePatch={onBalancePatch}
+        onServices={vi.fn()}
+        onClose={vi.fn()}
+        onChanged={async () => {}}
+        onToast={vi.fn()}
+      />,
+    ),
+  );
+  const click = async (text: string) =>
+    act(async () =>
+      Array.from(document.querySelectorAll("button"))
+        .find((b) => b.textContent?.trim() === text)!
+        .click(),
+    );
+  await click("Bán cá");
+  const wallet = container.querySelector(".gpn-wallet")!;
+  expect(wallet.textContent).toContain("Cấp 12");
+  expect(wallet.textContent).toContain(BigInt(345000).toLocaleString("vi-VN"));
+  expect(wallet.textContent).not.toContain("—");
+  await act(async () => {
+    Array.from(document.querySelectorAll("button"))
+      .find((button) => button.textContent?.includes(fish.name))!
+      .click();
+  });
+  await click("Bán");
+  expect(onBalancePatch).toHaveBeenCalledExactlyOnceWith(fish.sellXu, 0);
 });

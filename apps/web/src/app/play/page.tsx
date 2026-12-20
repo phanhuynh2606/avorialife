@@ -1126,6 +1126,7 @@ export default function PlayPage() {
           vehicleSelectionBlock={vehicleSelectionBlock}
           poi={cityPoi}
           level={profile?.level}
+          gold={profile?.gold ?? null} gems={profile?.gems ?? 0} onBalancePatch={patchBalance}
           side={sideQuests}
           vehicleState={vehicleState}
           onVehicleState={setVehicleState}
