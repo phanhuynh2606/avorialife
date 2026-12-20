@@ -83,7 +83,9 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   const bay = mix(floor(cu), floor(n.mul(0.5)), entrance);
   const seed = bay.mul(12.9898).add(row.mul(78.233)).add(floor(L.add(0.5)).mul(3.17)).add(floor(top.add(0.5)).mul(1.7));
   const hash = fract(sin(seed.mod(628.3)).mul(43758.5453));
-  const lit = step(hash, 0.42).mul(glass);
+  const windowOnly = oneMinus(entrance);
+  const blind = step(0.22, hash).mul(step(hash.mul(0.31).add(0.29), fv)).mul(windowOnly);
+  const lit = step(hash, 0.42).mul(glass).mul(oneMinus(blind.mul(0.45)));
   const atlas = tubePlasterAtlas();
   const floors = flatFloors.negate().max(1);
   const front = step(flatFloors, -1).mul(near);
@@ -101,9 +103,16 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   // Ẩm/rêu nhẹ chân tường (0..0.95 m) + mảng cũ theo vị trí thế giới để dãy phố hết bị trắng phẳng
   const damp = oneMinus(smoothstep(0.15, 0.95, positionWorld.y)).mul(0.18);
   let color = mix(wall, wall.mul(vec3(0.72, 0.76, 0.62)), damp);
+  // Runoff starts below the sill corners and fades before the next storey.
+  const corner = fu.sub(0.5).abs().sub(opening).abs();
+  const streak = oneMinus(smoothstep(0, 0.035, corner)).mul(smoothstep(hash.mul(0.1), 0.17, fv))
+    .mul(step(fv, 0.17)).mul(ok).mul(near).mul(windowOnly);
+  color = color.mul(oneMinus(streak.mul(0.16)));
   color = mix(color, color.mul(1.16), sill);
   color = mix(color, vec3(0.9, 0.88, 0.82), frame.sub(glass).max(0));
   color = mix(color, mix(vec3(0.2, 0.26, 0.3), vec3(0.95, 0.82, 0.58), lit.mul(glow)), glass);
+  const fabric = vec3(0.55, 0.48, 0.36).mul(sin(fu.mul(80)).mul(0.07).add(1));
+  color = mix(color, fabric, glass.mul(blind).mul(0.56));
   const reveal = rect(float(0.48).sub(opening), float(0.52).add(opening), sillHeight.sub(0.025), 0.705)
     .mul(simple).mul(near).mul(ok).sub(glass).max(0);
   color = mix(color, wall.mul(1.35), reveal);

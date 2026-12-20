@@ -96,6 +96,16 @@ export function foliage<P extends string>(
     const nor = g.getAttribute("normal");
     for (let k = 0; k < nor.count; k++) nor.setXYZ(k, nv.x, nv.y, nv.z);
     add(parts.cards, g, c.clone().add(off), id, 0.14);
+    // makeKit.add writes world positions and tint directly onto these non-indexed cards.
+    const pos = g.getAttribute("position");
+    const color = g.getAttribute("color");
+    for (let k = 0; k < pos.count; k++) {
+      const x = (pos.getX(k) - c.x) / R;
+      const y = (pos.getY(k) - c.y) / (R * flat);
+      const z = (pos.getZ(k) - c.z) / R;
+      const ao = 1 - 0.22 * Math.max(0, 1 - x * x - y * y - z * z);
+      color.setXYZ(k, color.getX(k) * ao, color.getY(k) * ao, color.getZ(k) * ao);
+    }
   }
 }
 

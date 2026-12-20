@@ -34,6 +34,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
+      "Tán cây có chiều sâu hơn, cửa sổ phố cổ có thêm rèm và vệt mưa dưới bậu.",
       "Cổng Trung tâm sát hạch trên phố Hai Bà Trưng có thêm cửa kính, đèn và vạch dẫn xe vào sân.",
       "Đề thi lý thuyết mở toàn màn hình, giúp bạn phóng to hình và xem lại các câu chưa trả lời.",
       "Giảm khựng khi lái xe qua các công trình ở Hà Nội, nhất là trên điện thoại ở mức Thấp.",
