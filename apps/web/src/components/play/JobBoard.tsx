@@ -1,3 +1,4 @@
+import { InviteButton } from "./VoiceDock";
 import type { PoiDef } from "@avoria/game-config";
 import { useJobPins } from "../../hooks/use-job-pins";
 import { jobPinStatus } from "../../lib/city-discovery";
@@ -15,6 +16,7 @@ export function JobBoard({ title, level, daily, onPin }: JobBoardProps) {
   return (
     <section className="gpn-section">
       <h3>{title}</h3>
+      <InviteButton />
       <div className="gpn-qlist">
         {jobs.map((job) => (
           <button

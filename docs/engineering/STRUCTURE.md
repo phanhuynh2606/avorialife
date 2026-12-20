@@ -244,7 +244,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Triển khai migration `20261208200000_npc_rides` trước API và realtime. Migration chỉ thêm bảng, chỉ mục và mã ledger. Nếu cần quay lại bản ứng dụng trước, giữ nguyên bảng và ledger. Realtime hoàn toàn bộ cước chuyến treo khi hết hạn nếu tiến độ trong bộ nhớ bị mất.
 
 `socket-auth.ts` xác thực JWT và mã phiên từ Redis khi handshake. `server.ts` đối chiếu mã phiên định kỳ để thu hồi cả socket đang mở.
-`server.ts` nối các phần; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `interior/gateway.ts` (vào/ra/đổi tầng trong nhà: vùng riêng `in:<mã>` hoặc `in:<mã>#n` cho tầng n, `pickRoom` chọn tầng; presence vẫn ghi ở cửa ngoài phố); `minigame/` (`hub.ts` vòng đời bàn/lượt/bot, bàn gắn bàn 3D theo `spot`; `open-xu-match.ts` mở ván Xu; `table.ts` kiểu bàn/ghế, `HubError`, hàm thuần; `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
+`server.ts` nối các phần; `voice.ts` kiểm tra vùng, ghế, chặn, chuyển tín hiệu WebRTC và lời mời bạn vào bàn; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `interior/gateway.ts` (vào/ra/đổi tầng trong nhà: vùng riêng `in:<mã>` hoặc `in:<mã>#n` cho tầng n, `pickRoom` chọn tầng; presence vẫn ghi ở cửa ngoài phố); `minigame/` (`hub.ts` vòng đời bàn/lượt/bot, bàn gắn bàn 3D theo `spot`; `open-xu-match.ts` mở ván Xu; `table.ts` kiểu bàn/ghế, `HubError`, hàm thuần; `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
 
 Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage:celebration` phát tới zone Công viên. `RemotePlayers.tsx` hiển thị nhẫn và tên bạn đời, còn `MarriageHearts.tsx` vẽ tim trong phạm vi cấu hình.
 
@@ -288,7 +288,7 @@ src/components/              # chỉ component
   TicketForm.tsx             # trường nhập và thu nhỏ ảnh dùng chung cho Góp ý và Hỗ trợ
   minigame/                  # MinigamePanel, MoleGame (solo), boards/<code>.tsx (đăng ký renderer trong boards/index.ts)
 src/hooks/use-*.ts           # mọi hook có file riêng
-src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), settings.ts
+src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), voice.ts (WebRTC cho play/VoiceDock.tsx), settings.ts
 ```
 - `lib/minigame-rules.ts` chứa nội dung luật nhanh dùng chung giữa bàn chơi và trang công khai `/luat-board-game`.
 - `lib/whats-new.ts` chứa nhật ký cập nhật dùng chung cho trang chủ và mục Có gì mới trong Cài đặt.

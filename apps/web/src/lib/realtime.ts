@@ -327,6 +327,7 @@ export function createRealtimeClient(
   }
 
   return {
+    voiceSocket: (): Socket => socket,
     rideQuote: (destination: RideDestination) => rideRequest<RideQuote>(RealtimeEvents.RIDE_QUOTE, destination),
     rideBook: (quoteId: string, mode: RideMode) => rideRequest<void>(RealtimeEvents.RIDE_BOOK, { quoteId, mode }),
     rideCancel: (id: string) => rideRequest<void>(RealtimeEvents.RIDE_CANCEL, id),

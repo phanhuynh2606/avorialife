@@ -12,6 +12,7 @@ import {
 } from "@avoria/game-config";
 import type { createRealtimeClient } from "../lib/realtime";
 import { useJobState } from "../lib/job-state";
+import { InviteButton } from "./play/VoiceDock";
 import { AlertDialog } from "./ui";
 
 type Rt = ReturnType<typeof createRealtimeClient> | null;
@@ -71,6 +72,7 @@ export function JobPanel({
   const paperMeters = st?.session?.routeMeters ?? st?.paperPreviewMeters;
   return (
     <div className="gpn-qlist">
+      <InviteButton />
       <p>
         <b>Làm thêm · {J[job].name}</b>
       </p>

@@ -434,3 +434,5 @@ export function resolveTableRules(
   const rounds = typeof opts["maxRounds"] === "number" && opts["maxRounds"] > 0 ? ` · ${opts["maxRounds"]} vòng` : "";
   return { opts, preset: key, label: preset ? preset.name + rounds : null };
 }
+
+export const SOCIAL_AUDIO = { range: 40, peers: 6, holdSeconds: 15, tableInviteSeconds: 60 } as const;

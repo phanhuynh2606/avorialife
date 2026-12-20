@@ -78,6 +78,45 @@ export function HudChat({
   onToggle,
   onRead,
 }: HudChatViewProps) {
+  const [dictationError, setDictationError] = useState("");
+  const dictation = useRef<{ abort(): void } | null>(null);
+  useEffect(() => () => dictation.current?.abort(), []);
+  function dictate() {
+    type Recognition = new () => {
+      lang: string;
+      start(): void;
+      abort(): void;
+      onresult: (event: {
+        results: ArrayLike<ArrayLike<{ transcript: string }>>;
+      }) => void;
+      onerror: () => void;
+    };
+    const browser = window as Window & {
+      SpeechRecognition?: Recognition;
+      webkitSpeechRecognition?: Recognition;
+    };
+    const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+    if (!Speech)
+      return setDictationError("Trình duyệt chưa hỗ trợ nhập giọng nói");
+    dictation.current?.abort();
+    setDictationError("");
+    const recognition = new Speech();
+    dictation.current = recognition;
+    recognition.lang = "vi-VN";
+    recognition.onresult = (e) =>
+      setChatInput(
+        (e.results[0]?.[0]?.transcript ?? "").slice(0, CHAT_PROTOCOL_MAX_LENGTH),
+      );
+    recognition.onerror = () => {
+      if (dictation.current === recognition)
+        setDictationError("Không nhận được giọng nói. Kiểm tra quyền mic.");
+    };
+    try {
+      recognition.start();
+    } catch {
+      recognition.onerror();
+    }
+  }
   const [chatInput, setChatInput] = useState("");
   const [emoteOpen, setEmoteOpen] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -334,6 +373,8 @@ export function HudChat({
               submitChat();
             }}
           >
+            {dictationError && <small role="alert">{dictationError}</small>}
+            <button type="button" className="hd2-chat-send" title="Nói thành chữ" aria-label="Nói thành chữ tiếng Việt" onClick={dictate}>🎙</button>
             <input
               value={chatInput}
               maxLength={CHAT_PROTOCOL_MAX_LENGTH}

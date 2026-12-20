@@ -122,6 +122,10 @@ const rt = createRealtimeServer(server, {
   },
   chat: chatStore,
   minigameConfig,
+  areFriends: async (a, b) => !!(await db.friendship.findFirst({
+    where: { state: "ACCEPTED", OR: [{ playerAId: a, playerBId: b }, { playerAId: b, playerBId: a }] },
+    select: { playerAId: true },
+  })),
   minigameInviteBlocked: async (a, b) => !!(await db.playerBlock.findFirst({
     where: { OR: [{ blockerId: a, blockedId: b }, { blockerId: b, blockedId: a }] },
     select: { blockerId: true },

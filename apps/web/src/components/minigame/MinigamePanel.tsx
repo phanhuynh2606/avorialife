@@ -6,6 +6,7 @@ import { MinigameFxLayer, useTurnTitle } from "./fx";
 import type { EconomyMode, LobbyAck, MinigameCode, MinigameVenue, TableSpot, TableView } from "@avoria/contracts";
 import type { createRealtimeClient, MinigameEvent, MinigameReply } from "../../lib/realtime";
 import { GiGame } from "../icons";
+import { InviteButton } from "../play/VoiceDock";
 import { GamePanel } from "../ui";
 import { hintsAllowed } from "../../lib/minigame";
 import { BOARDS } from "./boards";
@@ -112,7 +113,10 @@ export function MinigamePanel({
   return (
     <GamePanel title={room ? `${VENUE_NAME[venue]} · Tầng ${room}` : VENUE_NAME[venue]} icon={<GiGame />} size={!table || (table.game === "typhu" && table.status === "playing") ? "wide" : "lg"} onClose={onClose}>
       {table ? (
-        <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
+        <>
+          {table.mySeat !== null && table.status === "waiting" && <InviteButton />}
+          <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
+        </>
       ) : moleOpen ? (
         <MoleGame onBalanceChanged={onBalanceChanged} onBack={() => setMoleOpen(false)} />
       ) : creating && lobby && lobby.games.length > 0 ? (

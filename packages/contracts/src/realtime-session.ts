@@ -1,9 +1,40 @@
+import type { MinigameVenue } from "./minigame";
 import { z } from "zod";
 
 // Tăng khi đổi payload không tương thích; server từ chối client lệch phiên bản
 export const REALTIME_PROTOCOL_VERSION = 2;
 
+export const VoiceChannel = z.string().min(1).max(100).nullable();
+export const VoiceSignal = z
+  .object({
+    peer: z.string().max(100),
+    link: z.string().uuid(),
+    type: z.enum(["offer", "answer"]),
+    sdp: z.string().max(16384).regex(/^v=0/),
+  })
+  .strict();
+export type VoiceSignal = z.infer<typeof VoiceSignal>;
+export type VoicePeer = {
+  peer: string;
+  link: string;
+  username: string;
+  volume: number;
+  offer: boolean;
+};
+export type TableInvitation = {
+  id: string;
+  name: string;
+  game: string;
+  venue: MinigameVenue;
+  expires: number;
+};
+
 export const RealtimeEvents = {
+  VOICE_CHANNEL:"voice:channel",
+  VOICE_PEERS:"voice:peers",
+  VOICE_SIGNAL:"voice:signal",
+  TABLE_INVITE:"table:invite",
+  TABLE_REPLY:"table:reply",
   LANDMARK_DISCOVERED: "city:discovered",
   SHIPPER_OFFER: "shipper:offer",
   SHIPPER_SHIFT_END: "shipper:shift:end",

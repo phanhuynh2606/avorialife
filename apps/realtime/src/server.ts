@@ -1,6 +1,7 @@
 import { registerRideHandlers, type RideRuntime } from "./shipper/ride-gateway";
 import { startShipperRuntime, type ShipperDuty, type ShipperRuntime } from "./shipper/runtime";
 import { randomInt, randomUUID } from "node:crypto";
+import { socialAudio } from "./voice";
 import type { BotRunner } from "./minigame/bot-worker";
 import type http from "node:http";
 import { Server } from "socket.io";
@@ -102,6 +103,7 @@ export function createRealtimeServer(
     chat: ChatStore;
     rateLimiter: ChatRateLimiter;
     minigameConfig?: MinigameConfigSource;
+    areFriends?(a: string, b: string): Promise<boolean>;
     minigameInviteBlocked?(a: string, b: string): Promise<boolean>;
     minigameWallet?: MinigameWalletStore;
     minigamePlayed?(playerIds: string[]): void;
@@ -217,6 +219,9 @@ export function createRealtimeServer(
       now: Date.now,
       setTimer: setMinigameTimer,
     }, minigame);
+  const audio = minigame && opts.minigameConfig && opts.minigameInviteBlocked && opts.areFriends &&
+    socialAudio(online, minigame, opts.minigameConfig, opts.minigameInviteBlocked, opts.areFriends, opts.chat);
+  if (audio) server.once("close", audio.close);
   if (minigame) server.once("close", () => minigame.close());
   if (invites) server.once("close", () => invites.close());
   const checkpointWrites = new Map<string, Promise<void>>();
@@ -501,6 +506,7 @@ export function createRealtimeServer(
     }
     online.set(playerId, socket);
     writePresence(socket.data);
+    audio?.register(socket);
     if (minigame) registerMinigameHandlers(socket, minigame, invites);
     const jobs = opts.jobs && registerJobHandlers(socket, { store: opts.jobs, fail });
     socket.on(RealtimeEvents.SESSION_PING, (ack: unknown) => {

@@ -54,6 +54,7 @@ import { TreePanel } from "../../components/PlotPanel";
 import { ShipperHud } from "../../components/play/ShipperHud";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
+import { VoiceDock, InviteContext } from "../../components/play/VoiceDock";
 import { MinigameInviteHud } from "../../components/minigame/MinigameInvite";
 import { api, idempotentApi, logout } from "../../lib/api";
 import { NPC_TALK_COMPLETED } from "../../components/NpcAffinity";
@@ -122,6 +123,7 @@ export default function PlayPage() {
   const [mgGame, setMgGame] = useState<MinigameCode | undefined>();
   // Bấm E ở một bàn 3D: ngồi vào đúng bàn đó (phòng + chỉ số bàn)
   const [mgSpot, setMgSpot] = useState<TableSpot | undefined>();
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [mgTable, setMgTable] = useState<TableView | null>(null);
   const [garageOpen, setGarageOpen] = useState(false);
   const [autoRideCity, setAutoRideCity] = useState(false);
@@ -813,6 +815,7 @@ export default function PlayPage() {
       onAbandon={abandonDrivingExam} onTheory={() => setDrivingExamOpen(true)} />
   );
   return (
+    <InviteContext.Provider value={!guest && place === "city" ? () => setInviteOpen(true) : null}>
     <main
       style={{
         position: "fixed",
@@ -1266,7 +1269,17 @@ export default function PlayPage() {
         onJoinCity={joinCity}
         onLeaveCity={returnToFarm}
       />
+      {!guest && place === "city" && !cityReconnecting && realtimeRef.current && createPortal(
+        <VoiceDock
+          socket={realtimeRef.current.voiceSocket()}
+          channel={mgTable ? (mgTable.mySeat === null ? null : mgTable.id) : outdoors ? "street" : null}
+          open={inviteOpen}
+          setOpen={setInviteOpen}
+          toast={setToast}
+          navigate={(code) => { closeModals(); setNavTarget(code); }}
+        />, document.body)}
     </main>
+    </InviteContext.Provider>
   );
 }
 

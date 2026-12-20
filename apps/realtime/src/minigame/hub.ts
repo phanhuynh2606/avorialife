@@ -168,6 +168,11 @@ export class MinigameHub {
     this.broadcast(table);
   }
 
+  seatedTable(playerId: string) {
+    const table = this.members.get(playerId);
+    return table && seatOf(table, playerId) >= 0 ? table : undefined;
+  }
+
   tableOf(playerId: string): string | null {
     return this.members.get(playerId)?.id ?? null;
   }
