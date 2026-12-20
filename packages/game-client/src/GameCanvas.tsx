@@ -37,6 +37,7 @@ import {
   useState,
 
 } from "react";
+import { shadowSnap } from "./shadow-snap";
 import * as THREE from "three/webgpu";
 import {
   Canvas,
@@ -153,6 +154,11 @@ function Sun({
   const light = useRef<THREE.DirectionalLight>(null);
   const playerPos = usePlayerPos();
   const scene = useThree((s) => s.scene);
+  const [sx, sy, sz] = sun;
+  const snap = useMemo(
+    () => shadowSnap(new THREE.Vector3(sx, sy, sz), 40 / (shadow || 512)),
+    [sx, sy, sz, shadow],
+  );
   const refreshNext = useRef(true);
   useEffect(() => {
     const l = light.current;
@@ -170,11 +176,12 @@ function Sun({
     } else {
       refreshNext.current = true;
     }
-    // bước khung bóng theo ô 2 m: dời từng chút mỗi frame làm viền bóng lăn tăn
-    const cx = follow ? Math.round(playerPos.x / 2) * 2 : 0,
-      cz = follow ? Math.round(playerPos.z / 2) * 2 : 0;
-    l.position.set(cx + sun[0], sun[1], cz + sun[2]);
-    l.target.position.set(cx, 0, cz);
+    const center = l.target.position.set(0, 0, 0);
+    if (follow) {
+      center.set(playerPos.x, 0, playerPos.z);
+      if (shadow) snap(center);
+    }
+    l.position.set(sx, sy, sz).add(center);
     l.target.updateMatrixWorld();
   });
   return (
