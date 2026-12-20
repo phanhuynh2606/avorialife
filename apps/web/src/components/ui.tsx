@@ -33,35 +33,7 @@ export function Switch({
   );
 }
 
-/** Chọn một trong vài lựa chọn ngắn (Segmented Control). */
-export function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-  label,
-  labels,
-}: {
-  value: T;
-  options: readonly T[];
-  onChange: (v: T) => void;
-  label: string;
-  labels?: Record<T, string>;
-}) {
-  return (
-    <div className="lg-seg" role="group" aria-label={label}>
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          aria-pressed={o === value}
-          onClick={() => onChange(o)}
-        >
-          {labels?.[o] ?? o}
-        </button>
-      ))}
-    </div>
-  );
-}
+export { Segmented } from "./Segmented";
 
 /** Thanh trượt ngang (Slider); `--p` tô phần đã đầy bằng Tint. */
 export function Slider({

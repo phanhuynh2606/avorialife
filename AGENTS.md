@@ -98,9 +98,10 @@ Seed or adjust synthetic data for those accounts as needed, including level, XP,
 ## 11. Agent workflow
 
 1. Read this file, scoped AGENTS.md and the latest daily report linked from [REPORT.md](REPORT.md). Compare the branch and base with `git status -sb` and `git log -1 --oneline` before editing.
-2. Check dependencies, load relevant skills and make the smallest complete change. Do not invent requirements, values, schema fields or API behavior. For unresolved product or persistence decisions, stop, describe options and ask one focused question.
-3. For uncommitted work leave a [daily draft](docs/README.md#bàn-giao-giữa-hai-máy) marked `Chưa commit`, link its date in the index and finalize it before committing. Keep unfinished work visible. Read-only sessions need no entry.
-4. Summarize files, behavior, commands and results, migration/config/manual steps, risks, unmet criteria and the next dependency-ready task. Confirm page 27 sync where applicable. Never silently change task status.
+2. Verify before fixing: before implementing any bug-fix task (including bugs listed in Notion tasks or audit docs), re-verify on the latest code/branch (and reproduce when practical) that the issue is a real, still-present bug—not already fixed or intended behavior—and skip with an explicit note if it is not.
+3. Check dependencies, load relevant skills and make the smallest complete change. Do not invent requirements, values, schema fields or API behavior. For unresolved product or persistence decisions, stop, describe options and ask one focused question.
+4. For uncommitted work leave a [daily draft](docs/README.md#bàn-giao-giữa-hai-máy) marked `Chưa commit`, link its date in the index and finalize it before committing. Keep unfinished work visible. Read-only sessions need no entry.
+5. Summarize files, behavior, commands and results, migration/config/manual steps, risks, unmet criteria and the next dependency-ready task. Confirm page 27 sync where applicable. Never silently change task status.
 
 ## 12. Documentation
 

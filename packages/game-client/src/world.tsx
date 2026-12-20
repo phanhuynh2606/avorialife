@@ -1,6 +1,7 @@
 // Khung cảnh dùng chung cho game và bản thử (ADR-046): ánh sáng theo giờ, mức đồ họa, trời, sân vườn, nhà tạm, hậu kỳ TSL.
 // shortcut: nhà/cây khế là khối tạm, thay bằng .glb khi có asset (task 18).
-import { WEATHER, type SeasonCode, type WeatherCode } from "@avoria/game-config";
+import { WEATHER, type WeatherCode } from "@avoria/game-config";
+import { UP, WEATHER_LOOK } from "./daylight";
 import type { ColorPreset } from "./bridge";
 import { useColorGrade } from "./hooks/use-color-grade";
 import { useDispose } from "./hooks/use-dispose";
@@ -21,72 +22,7 @@ import { fxaa } from "three/addons/tsl/display/FXAANode.js";
 import { SkyMesh } from "three/addons/objects/SkyMesh.js";
 import { useFrame, useThree } from "@react-three/fiber";
 
-export type Light = {
-  sun: [number, number, number];
-  color: string;
-  intensity: number;
-  hemi: number;
-  hemiSky: string;
-  night: number;
-  fog: string;
-};
-
-const SEASON_TINT: Record<SeasonCode, string> = {
-  SPRING: "#fff0dc", SUMMER: "#ffda91", AUTUMN: "#efb97b", WINTER: "#c0d8f6",
-};
-const WEATHER_LOOK: Record<WeatherCode, { cloud: number; density: number; light: number; haze: string }> = {
-  SUNNY: { cloud: 0.24, density: 0.3, light: 1, haze: "#d8ecf7" },
-  CLOUDY: { cloud: 0.67, density: 0.59, light: 0.72, haze: "#bdcbd6" },
-  RAINY: { cloud: 0.85, density: 0.82, light: 0.52, haze: "#8fa9c1" },
-  HEATWAVE: { cloud: 0.08, density: 0.23, light: 1.08, haze: "#f5d8b2" },
-};
-
-const NIGHT_FOG = new THREE.Color("#141c2c");
-const UP = new THREE.Vector3(0, 1, 0);
-
-/**
- * Ánh sáng theo giờ thật VN, đủ 24h: mặt trời mọc 6h hướng đông (+x), lặn 18h; sát chân trời nắng cam, sương ấm.
- * Mặt trời xuống dưới chân trời thì chuyển dần sang đêm: đèn chính thành ánh trăng xanh lạnh từ phía đối diện, trời và
- * sương xanh than (trước đây kẹp độ cao mặt trời nên 20h vẫn sáng như hoàng hôn, dải phố xa trắng toát).
- */
-export function lightAt(hour: number, season?: SeasonCode, weather?: WeatherCode): Light {
-  const a = ((hour - 6) / 12) * Math.PI;
-  const el = Math.sin(a); // độ cao mặt trời: < 0 là dưới chân trời
-  const up = Math.max(el, 0.05);
-  // 0 = ngày, 1 = đêm hẳn; chạng vạng khi mặt trời ở 0 đến -0,25
-  const night = Math.min(1, Math.max(0, -el / 0.25));
-  const warm = new THREE.Color("#ffb070").lerp(new THREE.Color("#fff6e8"), Math.min(up * 1.6, 1));
-  const fogNight = THREE.MathUtils.smoothstep(night, 0, 1);
-  const fog = new THREE.Color("#f0c9a8").lerp(new THREE.Color("#d8ecf7"), Math.min(up * 1.8, 1)).lerp(NIGHT_FOG, fogNight);
-  // Màu nguồn sáng trời phải sáng hơn màu nền trời đêm; dùng màu nền tối làm light color sẽ nhân tối lần nữa.
-  const sky = new THREE.Color("#bcd4f0").lerp(new THREE.Color("#a6b9dc"), night);
-  if (season) {
-    const tone = new THREE.Color(SEASON_TINT[season]);
-    warm.lerp(tone, 0.36 * (1 - night));
-    sky.lerp(tone, 0.24 * (1 - night));
-    fog.lerp(tone, 0.16 * (1 - fogNight));
-  }
-  const profile = weather ? WEATHER_LOOK[weather] : undefined;
-  if (profile) {
-    const haze = new THREE.Color(profile.haze);
-    fog.lerp(haze, 0.44 * (1 - fogNight));
-    sky.lerp(haze, 0.32 * (1 - night));
-  }
-  // Quay nửa vòng quanh trục đứng để hướng bóng không lật khi đi qua chạng vạng.
-  const sun = new THREE.Vector3(Math.cos(a) * 30, up * 30, 10);
-  sun.y = THREE.MathUtils.lerp(sun.y, Math.max(-el, 0.3) * 30, night);
-  sun.applyAxisAngle(UP, Math.PI * night);
-  warm.lerp(new THREE.Color("#9fb4e0"), night);
-  return {
-    sun: sun.toArray(),
-    color: `#${warm.getHexString()}`,
-    intensity: THREE.MathUtils.lerp(0.6 + up * 2.4, 0.85, night) * (profile?.light ?? 1),
-    hemi: (0.35 + up * 0.75) * (1 - night) + 0.8 * night,
-    hemiSky: `#${sky.getHexString()}`,
-    night,
-    fog: `#${fog.getHexString()}`,
-  };
-}
+export { lightAt, type Light } from "./daylight";
 export const vnHour = () =>
   (new Date().getUTCHours() + 7 + new Date().getUTCMinutes() / 60) % 24;
 

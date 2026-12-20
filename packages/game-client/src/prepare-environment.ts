@@ -1,5 +1,6 @@
 import * as THREE from "three/webgpu";
 export { SHOWROOM_ENVIRONMENT } from "@avoria/assets-manifest";
+export { lightAt } from "./daylight";
 
 const prepared = new WeakMap<
   THREE.WebGPURenderer,
