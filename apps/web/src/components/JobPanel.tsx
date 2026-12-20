@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import type { JobStateEvent } from "@avoria/contracts";
 import {
   JOBS_CONFIG as J,
   POIS,
@@ -17,9 +18,16 @@ type Rt = ReturnType<typeof createRealtimeClient> | null;
 
 export { jobAt } from "@avoria/game-config";
 
-/** Tên POI đứng ở điểm giao của tuyến Phát báo (tuyến lấy đúng toạ độ POI.at); lệch toạ độ thì không ghi tên. */
-const paperStopName = (point: { x: number; y: number }) =>
-  POIS.find((p) => p.at.x === point.x && p.at.y === point.y)?.name;
+/** POI đứng ở điểm giao của tuyến Phát báo (tuyến lấy đúng toạ độ POI.at); lệch toạ độ thì không có. */
+const paperStop = (point: { x: number; y: number }) => POIS.find((p) => p.at.x === point.x && p.at.y === point.y);
+const paperStopName = (point: { x: number; y: number }) => paperStop(point)?.name;
+
+/** Mã POI làm đích chỉ đường: điểm giao kế tiếp của ca Phát báo; ca khác hoặc giao hết thì không có. */
+export function paperNavTarget(session: JobStateEvent["session"] | undefined): string | null {
+  if (session?.job !== "paper") return null;
+  const next = session.points[session.done.indexOf(false)];
+  return (next && paperStop(next)?.code) ?? null;
+}
 
 const HOW: Record<JobCode, string> = {
   cleanup: `Đi ngang qua túi rác để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
@@ -203,4 +211,21 @@ export function JobLeaveDialog({ onCancel, onAction }: JobLeaveDialogProps) {
       onAction={onAction}
     />
   );
+}
+
+/**
+ * Đang làm ca Phát báo thì dẫn đường tới điểm giao kế tiếp, giao xong thì chuyển sang điểm sau.
+ * Hết ca hoặc bỏ ca chỉ bỏ đích khi đích đó là của ca (như đơn Crab), giữ đích người chơi tự chọn.
+ * Component rỗng: chỉ nó render lại theo job:state, không kéo cả trang chơi render lại.
+ */
+export function JobNavigation({ setNavTarget }: { setNavTarget: Dispatch<SetStateAction<string | null>> }) {
+  const target = paperNavTarget(useJobState()?.session);
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    const old = previous.current;
+    previous.current = target;
+    if (target) setNavTarget(target);
+    else if (old) setNavTarget((current) => (current === old ? null : current));
+  }, [setNavTarget, target]);
+  return null;
 }

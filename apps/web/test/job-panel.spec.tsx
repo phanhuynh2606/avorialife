@@ -4,7 +4,11 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { JobStateEvent } from "@avoria/contracts";
 import { POIS, STALL_RECIPES } from "@avoria/game-config";
-import { JobTracker } from "../src/components/JobPanel";
+import {
+  JobNavigation,
+  JobTracker,
+  paperNavTarget,
+} from "../src/components/JobPanel";
 
 const job = vi.hoisted(() => ({ current: null as JobStateEvent | null }));
 vi.mock("../src/lib/job-state", () => ({ useJobState: () => job.current }));
@@ -120,4 +124,94 @@ it("điểm giao không trùng POI thì không ghi tên", async () => {
   await render();
   expect(container.textContent).toContain("Phát báo: 0/1");
   expect(container.textContent).not.toContain("Điểm giao kế tiếp");
+});
+
+const paperRoute = (
+  points: { x: number; y: number }[],
+  done: boolean[],
+): JobStateEvent => ({
+  today: { shifts: 0, xu: 0, tickets: 0 },
+  session: { job: "paper", points, done, startedAt: 0, endsAt: 90 * SECOND },
+});
+
+it("paperNavTarget trả mã POI của điểm giao kế tiếp", () => {
+  const [first, second] = POIS;
+  expect(
+    paperNavTarget(paperRoute([first!.at, second!.at], [false, false]).session),
+  ).toBe(first!.code);
+  expect(
+    paperNavTarget(paperRoute([first!.at, second!.at], [true, false]).session),
+  ).toBe(second!.code);
+});
+
+it("giao hết, điểm không trùng POI hoặc ca khác Phát báo thì không có đích", () => {
+  const [first] = POIS;
+  expect(paperNavTarget(paperRoute([first!.at], [true]).session)).toBeNull();
+  expect(
+    paperNavTarget(paperRoute([{ x: -1234.5, y: 9876.5 }], [false]).session),
+  ).toBeNull();
+  const cleanup: JobStateEvent = {
+    ...paperRoute([], []),
+    session: {
+      job: "cleanup",
+      points: [first!.at],
+      done: [false],
+      startedAt: 0,
+      endsAt: 1,
+    },
+  };
+  expect(paperNavTarget(cleanup.session)).toBeNull();
+  expect(paperNavTarget(null)).toBeNull();
+});
+
+it("ca Phát báo tự chỉ đường, chuyển điểm sau khi giao và chỉ bỏ đích của ca khi hết ca", async () => {
+  const [first, second] = POIS;
+  const setNavTarget = vi.fn();
+  root = createRoot(container);
+  const show = () =>
+    act(async () => root.render(<JobNavigation setNavTarget={setNavTarget} />));
+  job.current = paperRoute([first!.at, second!.at], [false, false]);
+  await show();
+  expect(setNavTarget).toHaveBeenCalledExactlyOnceWith(first!.code);
+  job.current = paperRoute([first!.at, second!.at], [true, false]);
+  await show();
+  expect(setNavTarget).toHaveBeenLastCalledWith(second!.code);
+  job.current = { today: { shifts: 1, xu: 0, tickets: 0 }, session: null };
+  await show();
+  const clear = setNavTarget.mock.lastCall![0] as (
+    current: string | null,
+  ) => string | null;
+  expect(clear(second!.code)).toBeNull();
+  expect(clear("nha_van_hoa")).toBe("nha_van_hoa");
+});
+
+it("ca Dọn rác và Phụ quán không đụng đích chỉ đường", async () => {
+  const [first] = POIS;
+  const setNavTarget = vi.fn();
+  root = createRoot(container);
+  job.current = {
+    ...paperRoute([], []),
+    session: { job: "stall", points: [], done: [], startedAt: 0, endsAt: 1 },
+  };
+  await act(async () =>
+    root.render(<JobNavigation setNavTarget={setNavTarget} />),
+  );
+  job.current = {
+    ...paperRoute([], []),
+    session: {
+      job: "cleanup",
+      points: [first!.at],
+      done: [false],
+      startedAt: 0,
+      endsAt: 1,
+    },
+  };
+  await act(async () =>
+    root.render(<JobNavigation setNavTarget={setNavTarget} />),
+  );
+  job.current = { today: { shifts: 0, xu: 0, tickets: 0 }, session: null };
+  await act(async () =>
+    root.render(<JobNavigation setNavTarget={setNavTarget} />),
+  );
+  expect(setNavTarget).not.toHaveBeenCalled();
 });

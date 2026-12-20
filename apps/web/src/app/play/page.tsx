@@ -16,7 +16,7 @@ import { NpcRideStatus } from "../../components/play/NpcRidePanel";
 import type { RideDestination } from "@avoria/contracts";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { DecorBar } from "../../components/DecorBar";
-import { JobLeaveDialog, JobTracker } from "../../components/JobPanel";
+import { JobLeaveDialog, JobNavigation, JobTracker } from "../../components/JobPanel";
 import { useWorldWeather } from "../../hooks/use-world-weather";
 import { useBackgroundAudio } from "../../hooks/use-background-audio";
 import { useFarm } from "../../hooks/use-farm";
@@ -1148,6 +1148,7 @@ export default function PlayPage() {
         <DrivingExamPanel exam={drivingExam} inGround={inDrivingGround} onEnter={() => enterInterior(DRIVING_GROUND.code)} onClose={() => setDrivingExamOpen(false)} />,
         document.body,
       )}
+      <JobNavigation setNavTarget={setNavTarget} />
       {place === "city" && <JobTracker rt={realtimeRef.current} />}
       {pendingCityExit && <JobLeaveDialog onCancel={cancelCityExit} onAction={pendingCityExit} />}
       {notificationsOpen && createPortal(hudPanels[PHONE_APP.NOTIFICATIONS](), document.body)}
