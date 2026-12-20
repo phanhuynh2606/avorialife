@@ -60,3 +60,44 @@ Chạy lại sau khi thêm phân loại lỗi. p95 di chuyển ở ba mức lầ
 1. Đo hàng đợi TCP và thời gian bắt tay ở hai đầu. Thử lại trên máy phát riêng, so nối đồng loạt với lùi thời gian theo cấp số nhân có độ ngẫu nhiên.
 2. Đo độ trễ vòng lặp Node và số người nhận mỗi ô AOI, so nhịp bot đồng bộ với nhịp lệch pha. Kiểm tra gói đến dồn trước khi cân nhắc gộp cập nhật vị trí. Giữ kiểm tra tốc độ trên máy chủ.
 3. Theo dõi thời gian đọc kiểm duyệt, Redis và ghi chat riêng. Chưa kết luận chat mất chỉ từ việc hết hạn ACK. Cần kiểm lại trên main có voice và tải kéo dài ở mật độ cao trước khi xác nhận sức chứa.
+
+## Kiểm tra lại trên nhánh ccu-1000 từ 18399088
+
+Gateway, API và bộ phát là các tiến trình Node riêng trên cùng máy. Giữ nguyên lưới, nhịp đồng bộ 150 ms, tải HTTP và hạn ACK 5 giây. Gateway có bộ hẹn giờ voice 350 ms, bot không bật mic. `join95` đo từ lúc mở kết nối tới snapshot đầu, gồm bắt tay, xác thực và vào vùng. `lag95` và `lagMax` đo vòng lặp gateway bằng `monitorEventLoopDelay`, `botMax` đo ở bộ phát, đơn vị ms. `frames` đếm sự kiện Socket.IO, `messages` đếm vị trí trong các sự kiện.
+
+### Nguyên nhân và thay đổi
+
+- Từ 100 lên 300 rồi 1.000 CCU, ô đông nhất có 4, 4 và 8 người. Từ vị trí ban đầu, mỗi lệnh có trung bình 1,88, 4,23 và 13,34 người nhận trong 9 ô AOI, trừ chính người gửi. Tỷ số thực nhận/gửi còn chịu ảnh hưởng của lệnh bị từ chối, hàng đợi và việc gộp vị trí.
+- Khi lấy mẫu tạm mỗi 3.000 lần chỉnh tốc độ, có gói đã chờ 8.222 ms nhưng chỉ cách lần xử lý trước 0–1 ms. Quỹ thời gian còn khoảng 4 ms, trong khi đi 0,25 m cần 71 ms ở tốc độ 3,2 m/s với dung sai 10%. Máy chủ đã tích lũy tối đa 0,5 giây dư và giới hạn tổng 1,5 giây. Giữ các trần, kiểm tra đường đi và đồng hồ máy chủ. Chỉ dùng giờ gửi của bot để chẩn đoán.
+- Mỗi vị trí trước đây tạo một lượt gửi riêng tới từng người gần đó. Client mới gửi `batchMoves: true` khi vào vùng. Gateway gửi tối đa một mảng `player:moved` mỗi cửa sổ 40 ms cho từng người quan sát, giữ vị trí mới nhất của từng người di chuyển và kiểm tra lại phạm vi trước khi gửi. Client cũ vẫn nhận từng vị trí. Lệnh đến vẫn được kiểm tra riêng. Chat giữ nguyên kiểm duyệt, ghi log và ACK.
+- Bài cũ đóng socket rồi mở mới đồng loạt một lần, tắt retry. Bài mới đóng kết nối Engine.IO của cả nhóm, để Socket.IO tự nối lại như web, gửi lại `zone:join` với cùng khóa phiên. Thời gian chờ bắt đầu ở 500 ms, nhân đôi với jitter 50%, trần tăng từ 1 lên 8 giây. Mỗi lần bắt tay giới hạn 2,5 giây. Chỉ tính thành công nếu nhận snapshot trong 15 giây. `forced close` là ngắt chủ động. Chưa xác định tầng mạng gây lỗi WebSocket khi mở 1.000 kết nối cùng lúc.
+
+### Đối chứng cùng cơ chế nối lại
+
+Hai lượt liên tiếp dùng cổng riêng trong khi soak đang chạy. Giữ retry và khóa phiên ở cả hai lượt. Lượt đầu dùng `server.ts` và `area-of-interest.ts` từ 18399088, tắt nhận mảng. Lượt sau bật gộp trên mã mới. Đơn vị thời gian là ms.
+
+| Mức         | Lag gateway p95 / max | Max bộ phát | Vào vùng p95 |    Sự kiện → vị trí |     Speed / gửi |   ACK | Nối lại | Snapshot p95 |
+| ----------- | --------------------: | ----------: | -----------: | ------------------: | --------------: | ----: | ------: | -----------: |
+| 1.000 trước |             722 / 947 |          87 |          372 |   775.611 → 775.611 | 27.746 / 99.000 |  0/10 |   1.000 |        5.886 |
+| 1.000 sau   |               59 / 98 |          69 |          367 | 168.837 → 1.269.230 |      0 / 97.000 | 10/10 |   1.000 |        3.760 |
+
+Retry khôi phục đủ phiên ngay cả khi gateway cũ có 1.424 lần thử lỗi, nhưng vẫn hết hạn ACK và chỉnh tốc độ. Khi gộp, số sự kiện gửi giảm 78% dù nhận được nhiều vị trí hơn. Không suy ra thời gian từng bước kiểm duyệt, lưu chat hay mức tải tối đa từ phép đo này.
+
+### Kết quả chạy lại
+
+`pnpm qa:soak` giữ 100/100 trong 600,017 giây, không ngắt ngoài ý muốn, không chỉnh trong 378.600 lệnh, ACK 379/379. P95 di chuyển 48 ms, API 19,6 ms (5.485 thành công, 0 lỗi), CPU 12%, nối lại 100/100 trong 769 ms. Chạy cùng Vitest, build và hai lượt đối chứng ở cổng khác, trước khi bổ sung kiểm tra ô và trạng thái cưỡi xe của người gửi lúc phát mảng.
+
+`pnpm qa:load` chạy riêng trước và sau. Mỗi mức đều có 10 lần gửi chat. P95 di chuyển chỉ tính từ lúc gateway xử lý đến khi nhận, có tính thời gian chờ gộp. Đơn vị thời gian là ms.
+
+| CCU         | Lệnh gửi |  Speed | ACK |  CPU | Vào vùng p95 | Di chuyển p95 | API p95 |     Nối lại |
+| ----------- | -------: | -----: | --: | ---: | -----------: | ------------: | ------: | ----------: |
+| 100 trước   |    9.400 |      0 |  10 |  15% |          601 |             2 |    48,1 |           — |
+| 300 trước   |   28.200 |      0 |  10 |  44% |          100 |             6 |    34,4 |           — |
+| 1.000 trước |   99.000 | 26.467 |   0 | 114% |          337 |            24 |    25,7 |   232/1.000 |
+| 100 sau     |    9.500 |      0 |  10 |  15% |          603 |            51 |    29,4 |           — |
+| 300 sau     |   28.200 |      0 |  10 |  30% |           99 |            49 |    28,4 |           — |
+| 1.000 sau   |   97.000 |      0 |  10 | 117% |          357 |            78 |    46,0 | 1.000/1.000 |
+
+Ở 1.000 CCU, trước có 768 lỗi WebSocket trong 3.375 ms. Sau vẫn có 236 lần thử lỗi nhưng đủ snapshot trong 3.643 ms (p95 3.584 ms). Gateway ghi nhận 166.563 sự kiện mang 1.280.392 vị trí ở phía nhận, lag p95/max 60/94 ms, bộ phát max 58 ms, RSS 525 MiB. Không có ngắt ngoài ý muốn hay lỗi HTTP.
+
+CPU vẫn hơn một lõi và p95 phân phối vị trí tăng ở cả ba mức. Cần đo tiếp trên máy phát riêng, có mic và tải kéo dài ở 1.000 CCU trước khi công bố sức chứa production.

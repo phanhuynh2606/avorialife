@@ -107,7 +107,7 @@ describe("Web realtime chat client (R7)", () => {
     sock.emit(RealtimeEvents.PLAYER_MOVED, move);
     expect(onMoved).toHaveBeenCalledWith(expect.objectContaining({ username: "An", x: 1.2, npcRideYaw: -Math.PI / 2 }));
     sock.emit(RealtimeEvents.PLAYER_STATE, { ...player, vehicle: "bicycle", riding: true });
-    sock.emit(RealtimeEvents.PLAYER_MOVED, { ...move, riding: true });
+    sock.emit(RealtimeEvents.PLAYER_MOVED, [{ ...move, riding: true }]);
     expect(onMoved).toHaveBeenLastCalledWith(expect.objectContaining({ vehicle: "bicycle", vehicleYaw: -Math.PI / 2, npcRideYaw: undefined }));
     sock.emit(RealtimeEvents.PLAYER_DESPAWN, { playerId: "p" });
     sock.emit(RealtimeEvents.PLAYER_MOVED, move);

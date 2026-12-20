@@ -104,7 +104,8 @@ export function createRealtimeClient(
     autoConnect: false,
     timeout: 2_500,
     reconnectionDelay: 500,
-    reconnectionDelayMax: 1_000,
+    reconnectionDelayMax: 8_000,
+    randomizationFactor: 0.5,
     auth: (cb: (auth: { token: string | null }) => void) => {
       handshakeToken = getAccessToken();
       cb({ token: handshakeToken });
@@ -142,6 +143,7 @@ export function createRealtimeClient(
     socket.emit(RealtimeEvents.ZONE_JOIN, {
       protocolVersion: REALTIME_PROTOCOL_VERSION,
       resumeKey,
+      batchMoves: true,
     } satisfies ZoneJoinIntent);
   };
 
@@ -257,7 +259,7 @@ export function createRealtimeClient(
   };
   socket.on(RealtimeEvents.PLAYER_SPAWN, updatePlayer);
   socket.on(RealtimeEvents.PLAYER_STATE, updatePlayer);
-  socket.on(RealtimeEvents.PLAYER_MOVED, ({ id, x, y, yaw, riding }: PlayerMovedEvent) => {
+  const moved = ({ id, x, y, yaw, riding }: PlayerMovedEvent) => {
     const player = nearby.get(id);
     if (!player) return;
     handlers.onMoved({
@@ -265,6 +267,10 @@ export function createRealtimeClient(
       vehicleYaw: riding ? decodeMoveYaw(yaw) : undefined,
       npcRideYaw: riding ? undefined : decodeMoveYaw(yaw),
     });
+  };
+  socket.on(RealtimeEvents.PLAYER_MOVED, (data: PlayerMovedEvent | PlayerMovedEvent[]) => {
+    if (Array.isArray(data)) data.forEach(moved);
+    else moved(data);
   });
   socket.on(RealtimeEvents.VEHICLE_TRANSITION, (event: VehicleTransitionEvent) => {
     if (!awaitingSnapshot) handlers.onVehicleTransition?.(event);

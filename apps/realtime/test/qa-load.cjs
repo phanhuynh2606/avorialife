@@ -67,11 +67,20 @@ module.exports = async ({
     });
     return { ...m, ops };
   }
+  const {
+    cellOf,
+    cellRoom,
+    nearbyRooms,
+  } = require("../dist/zone/area-of-interest");
+  const lag = require("node:perf_hooks").monitorEventLoopDelay();
+  lag.enable();
   const active = [];
   const reasons = new Map();
   function record(code) {
     reasons.set(code, (reasons.get(code) ?? 0) + 1);
   }
+  let passed = true;
+  let frames = 0;
   let errors = 0,
     disconnects = 0,
     corrections = 0,
@@ -79,6 +88,7 @@ module.exports = async ({
     chats = 0;
   try {
     for (const target of soak ? [100] : [100, 300, 1000]) {
+      const joins = [];
       const batch = target === 1000 ? 100 : 20;
       for (let i = active.length; i < target; i += batch) {
         const joined = await Promise.allSettled(
@@ -92,7 +102,9 @@ module.exports = async ({
               },
               secret,
             );
-            const { socket, snapshot } = await connect(token);
+            const at = Date.now();
+            const { socket, snapshot } = await connect(token, true);
+            joins.push(Date.now() - at);
             Object.assign(b, {
               token,
               socket,
@@ -101,8 +113,11 @@ module.exports = async ({
               sequence: 0,
             });
             active.push(b);
-            socket.on(E.PLAYER_MOVED, ({ t }) => {
-              if (samples) samples.push(Date.now() - t);
+            socket.on(E.PLAYER_MOVED, (moves) => {
+              if (!samples) return;
+              frames++;
+              const now = Date.now();
+              for (const { t } of moves) samples.push(now - t);
             });
             socket.on(E.COMMAND_ERROR, ({ code }) => {
               errors++;
@@ -122,7 +137,18 @@ module.exports = async ({
         if (failure) throw failure.reason;
       }
       await sleep(500);
+      joins.sort((a, b) => a - b);
+      const cells = new Map();
+      for (const b of active) {
+        const room = cellRoom("city", ...cellOf(b));
+        cells.set(room, (cells.get(room) ?? 0) + 1);
+      }
+      const recipients = active.map((b) =>
+        nearbyRooms("city", b).reduce((n, r) => n + (cells.get(r) ?? 0), -1),
+      );
+      lag.reset();
       const start = await metrics();
+      frames = 0;
       samples = [];
       let ticks = 0,
         sent = 0;
@@ -209,10 +235,17 @@ module.exports = async ({
         JSON.stringify({
           target,
           connected,
+          join95: joins[Math.ceil(joins.length * 0.95) - 1],
+          cellMax: Math.max(...cells.values()),
+          fanout: recipients.reduce((a, b) => a + b) / target,
+          lag95: end.lag95,
+          lagMax: end.lagMax,
+          botMax: Math.round(lag.max / 1e6),
           ms,
           ticks,
           sent,
           chats,
+          frames,
           messages: lat.length,
           p50: lat[Math.floor(lat.length * 0.5)],
           p95: lat[Math.floor(lat.length * 0.95)],
@@ -240,26 +273,49 @@ module.exports = async ({
         p95: api[Math.ceil(api.length * 0.95) - 1],
       });
       assert(lat.length && Number.isFinite(lat.at(-1)) && api.length);
+      if (
+        connected !== target ||
+        disconnects ||
+        chats !== chatAcks.length ||
+        (reasons.get("speed") ?? 0) >= sent * 0.01
+      )
+        passed = false;
       errors = disconnects = corrections = chats = 0;
       reasons.clear();
     }
-    for (const b of active) b.socket.close();
     reasons.clear();
     const at = Date.now();
+    const joins = [];
     const results = await Promise.allSettled(
       active.map(async (b) => {
-        b.socket = (await connect(b.token)).socket;
+        const { socket } = b;
+        socket.on("connect_error", (e) => record(e.message));
+        const snapshot = once(socket, E.ZONE_SNAPSHOT, {
+          signal: AbortSignal.timeout(15000),
+        });
+        socket.io.engine.close();
+        await snapshot;
+        joins.push(Date.now() - at);
       }),
     );
     for (const r of results)
       if (r.status === "rejected") record(r.reason.message);
     console.log({
       reconnect: results.length,
+      snapshot95: joins.sort((a, b) => a - b)[
+        Math.ceil(joins.length * 0.95) - 1
+      ],
       reasons: Object.fromEntries(reasons),
       failed: results.filter((r) => r.status === "rejected").length,
       ms: Date.now() - at,
     });
+    assert(
+      joins.length >= active.length * 0.99,
+      "fewer than 99% received a new snapshot",
+    );
+    assert(passed, "connection, chat or speed threshold missed");
   } finally {
+    lag.disable();
     for (const b of active) b.socket.close();
   }
 };

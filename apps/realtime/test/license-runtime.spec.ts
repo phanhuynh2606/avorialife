@@ -40,6 +40,7 @@ it.each([
   const socket = { data, to: () => ({ emit: vi.fn() }) } as unknown as GameSocket;
   const writePresence = vi.fn().mockResolvedValue(undefined);
   const publish = createPositionPublisher(socket, {
+    sendMoves: vi.fn(),
     writePresence,
     stateOf: vi.fn(),
     setCell: () => false,

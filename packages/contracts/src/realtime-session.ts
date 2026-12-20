@@ -87,6 +87,8 @@ export const RealtimeEvents = {
 // Ra phố: server tự chọn zone + vị trí (checkpoint cũ hoặc Cổng Xóm Vườn), client không chọn zone (ADR-033)
 export const ZoneJoinIntentSchema = z.object({
   protocolVersion: z.literal(REALTIME_PROTOCOL_VERSION),
+  /** Receive player:moved as PlayerMovedEvent[] instead of a single PlayerMovedEvent. */
+  batchMoves: z.boolean().optional(),
   resumeKey: z
     .string()
     .regex(/^[0-9a-f]{32}$/)

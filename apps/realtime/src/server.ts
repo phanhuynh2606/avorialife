@@ -58,7 +58,7 @@ import { authenticateSocket, isCurrentSession, type GameSocket, type SocketData,
 import { createVehicleRuntime, type VehicleStore } from "./vehicles/runtime";
 import { createVisitChecks, type VisitStore } from "./zone/visits";
 import { registerMovement } from "./zone/movement";
-import { cellOf, cellRoom, createPositionPublisher, nearbyRooms } from "./zone/area-of-interest";
+import { createMoveSender, cellOf, cellRoom, createPositionPublisher, nearbyRooms } from "./zone/area-of-interest";
 import { canResumeZone, createZoneResume } from "./zone/resume";
 
 export const PRESENCE_TTL_SECONDS = 60;
@@ -420,6 +420,7 @@ export function createRealtimeServer(
     return write;
   };
 
+  const sendMoves = createMoveSender();
   const setCell = (socket: GameSocket) => {
     const { zoneId, pos } = socket.data;
     const [cx, cy] = cellOf(pos!);
@@ -538,6 +539,7 @@ export function createRealtimeServer(
           "Đang vào phố hoặc đã ở ngoài phố rồi",
         );
       const lifecycle = ++socket.data.lifecycle;
+      socket.data.batchMoves = join.data.batchMoves;
       socket.data.joining = true;
       try {
         try {
@@ -622,6 +624,7 @@ export function createRealtimeServer(
 
     const publishPosition = createPositionPublisher(socket, {
       stateOf, setCell, leaveZone, enterZone, isCurrent, writePresence, saveCheckpoint,
+      sendMoves,
       trackedPoiCodes: () => trackedPoiCodes,
       petRefreshMs: PET_PRESENCE_REFRESH_MS, refreshMs: PRESENCE_REFRESH_MS,
     });

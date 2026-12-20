@@ -32,13 +32,18 @@ if (process.argv[2] === "web" && process.send) {
   Server.prototype.listen = function (port, ...args) {
     return listen.call(this, port, "127.0.0.1", ...args);
   };
-  process.on("message", () =>
+  const lag = require("node:perf_hooks").monitorEventLoopDelay();
+  lag.enable();
+  process.on("message", () => {
     process.send({
+      lagMax: Math.round(lag.max / 1e6),
+      lag95: Math.round(lag.percentile(95) / 1e6),
       cpu: process.cpuUsage(),
       rss: process.memoryUsage().rss,
       at: Date.now(),
-    }),
-  );
+    });
+    lag.reset();
+  });
   require(
     process.argv[2] === "gateway"
       ? "../dist/index.js"
@@ -237,16 +242,28 @@ function wait(socket, event) {
       .once("connect_error", fail);
   });
 }
-async function connect(token) {
+async function connect(token, retry = false) {
   const socket = io("http://127.0.0.1:14101", {
     auth: { token },
     transports: ["websocket"],
-    reconnection: false,
+    // Match apps/web/src/lib/realtime.ts for load clients.
+    reconnection: retry,
+    timeout: 2500,
+    reconnectionDelay: 500,
+    reconnectionDelayMax: 8000,
+    randomizationFactor: 0.5,
     forceNew: true,
   });
   try {
     const snapshot = wait(socket, E.ZONE_SNAPSHOT);
-    socket.emit(E.ZONE_JOIN, { protocolVersion: REALTIME_PROTOCOL_VERSION });
+    const resumeKey = randomUUID().replaceAll("-", "");
+    socket.on("connect", () =>
+      socket.emit(E.ZONE_JOIN, {
+        protocolVersion: REALTIME_PROTOCOL_VERSION,
+        batchMoves: retry,
+        resumeKey,
+      }),
+    );
     return { socket, snapshot: await snapshot };
   } catch (error) {
     socket.close();
