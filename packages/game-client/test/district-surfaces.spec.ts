@@ -1,3 +1,4 @@
+import { BufferGeometry, Float32BufferAttribute } from "three/webgpu";
 import {
   HANOI_MAP,
   hanoiSurfaceAt,
@@ -6,6 +7,9 @@ import {
 } from "@avoria/game-config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  curbCenters,
+  curbUV,
+  CURB_PAINT,
   createDistrictSurfaceTextures,
   surfaceKindAt,
 } from "../src/hanoi/district-surfaces";
@@ -96,4 +100,21 @@ describe("Hanoi district surfaces", () => {
       texture.dispose();
     }
   });
+});
+
+it("measures half-metre stripes along a diagonal curb at the bridge approach", () => {
+  const a = { x: 255, y: -303 };
+  const b = { x: 258, y: -299 };
+  const centers = curbCenters([[a, b]], [{ x: 0, y: 0 }]);
+  expect(centers.at(-1)).toEqual(a);
+  const mesh = new BufferGeometry();
+  mesh.setAttribute(
+    "position",
+    new Float32BufferAttribute([255, 0, -303, 255.3, 0.1, -302.6], 3),
+  );
+  mesh.setAttribute("uv", new Float32BufferAttribute([0, 0, 0, 0], 2));
+  const uv = curbUV(mesh, [a, b], centers).getAttribute("uv");
+  expect(uv.getX(1) - uv.getX(0)).toBeCloseTo(CURB_PAINT.stripe);
+  expect(uv.getY(1)).toBeCloseTo(0);
+  mesh.dispose();
 });

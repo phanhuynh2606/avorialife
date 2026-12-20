@@ -1,4 +1,4 @@
-import { paintBike, paintCar } from "./driving-course-lines";
+import { paintBike, paintCar, paintCarCurbs } from "./driving-course-lines";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -228,21 +228,7 @@ function buildCoursePaint(course: DrivingCourse) {
   }
   if (qcvn && carCourse) {
     paintCar(edge);
-    for (const [x, y, w, d] of [
-      [243, 80.4, 10, 0.25],
-      [240.4, 72.5, 0.25, 11],
-      [228, 64.6, 14, 0.25],
-    ] as const)
-      for (let i = 0; i < Math.max(w, d); i++)
-        props.push({
-          at: [
-            x + (w > 1 ? i - w / 2 + 0.5 : 0),
-            0.07,
-            y + (d > 1 ? i - d / 2 + 0.5 : 0),
-          ],
-          size: [Math.min(w, 1), 0.14, Math.min(d, 1)],
-          color: i % 2 ? WHITE : "#bf4d37",
-        });
+    paintCarCurbs(props);
   } else if (revised && carCourse) {
     const [mergeX, mergeY] = FACILITY_EXIT_ROAD.at(-2)!;
     for (const road of [...DRIVING_B_ROADS, FACILITY_EXIT_ROAD]) {

@@ -760,6 +760,7 @@ export function planRoadMarkings(roads: HanoiMap["roads"], onCrossing?: (a: Poin
     }
   }
 
+  const majorJunctions: Point[] = [];
   const done: Point[] = [];
   for (const j of junctions) {
     // Hai cụm nút OSM sát nhau chỉ vẽ một bộ vạch qua đường.
@@ -775,6 +776,7 @@ export function planRoadMarkings(roads: HanoiMap["roads"], onCrossing?: (a: Poin
     }
     if (arms.length < 3) continue;
     done.push(j.p);
+    if (j.edges.some(({ width, way }) => width >= roadWidth("secondary") || way !== 0)) majorJunctions.push(j.p);
     const reach = Math.max(...arms.map(({ width }) => width)) / 2 + SIDEWALK_WIDTH + 1.6;
     for (const { width, ux, uy } of arms) {
       const c = { x: j.p.x + ux * reach, y: j.p.y + uy * reach };
@@ -792,5 +794,5 @@ export function planRoadMarkings(roads: HanoiMap["roads"], onCrossing?: (a: Poin
   }
   for (const { trafficIsland } of roads)
     if (trafficIsland) dashes.push(...fountainLoop(trafficIsland).paint);
-  return { dashes, yellow, zebras };
+  return { dashes, yellow, zebras, majorJunctions };
 }

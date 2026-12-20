@@ -335,6 +335,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - [Highvale T4 · Mặt đường mưa](../handoff/client/highvale-t4-2026-12-20/README.md) · Ảnh và số đo P95, draw call.
 - [Highvale T7 · Thân xe khi tăng tốc, phanh và vào cua](../handoff/client/highvale-t7-2026-12-21/README.md) · So sánh WebGPU và WebGL2.
 - [Highvale T7 phần 2](../handoff/client/highvale-t7-2026-12-21/README.md) · Ảnh lửa pô xanh-cam, đốm sáng dưới pô và kẹp phanh nóng trên WebGPU và WebGL2.
+- [Bó vỉa Hà Nội và sân B](../handoff/client/highvale-curbs-2026-12-21/README.md) · Ảnh trước và sau ở mức Thấp cùng sơ đồ sân.
 - [Highvale T8 · Hạt mưa trên GPU](../handoff/client/highvale-t8-2026-12-21/README.md) · Ảnh ngày đêm, thời gian CPU và FPS.
 - `infra/`: `compose/` (`docker-compose.yml` cho local dev, `docker-compose.prod.yml` cho Dokploy/VPS), `docker/` (`backend.Dockerfile` dùng chung `api`, `realtime`, `worker`).
 - Theo dõi lỗi (Sentry, chỉ bật khi có DSN): `apps/{api,realtime,worker}/src/sentry.ts` import đầu tiên ở entry, đọc `SENTRY_DSN` (project `avoria-server`, nhãn `service`); `console.error` tự gửi lên. API thêm `common/filters/sentry-exception.filter.ts` cho lỗi 500. Web: `components/ErrorReporting.tsx` đọc `NEXT_PUBLIC_SENTRY_DSN` (project `avoria-web`). Không gửi body, cookie, header.

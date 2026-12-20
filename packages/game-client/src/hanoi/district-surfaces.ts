@@ -7,6 +7,7 @@
 import {
   HANOI_MAP,
   SIDEWALK_WIDTH,
+  THE_HUC,
   isPedestrianPath,
   roadWidth,
   type HanoiPoint,
@@ -32,11 +33,57 @@ const FINISH = {
   GRANITE: "granite",
   STONE_PAVERS: "stonePavers",
   TERRAZZO: "terrazzo",
+  PAINTED_CURB: "paintedCurb",
   STONE_CURB: "stoneCurb",
   CONCRETE_CURB: "concreteCurb",
   ASPHALT: "asphalt",
   PATCHED_ASPHALT: "patchedAsphalt",
 } as const;
+
+export const CURB_PAINT = {
+  finish: FINISH.PAINTED_CURB,
+  radius: 25,
+  stripe: 0.5,
+} as const;
+
+// The pedestrian bridge ends on the plaza. Start paint at its nearest street curb.
+export function curbCenters(curbs: HanoiPoint[][], junctions: HanoiPoint[]) {
+  let landing: HanoiPoint | undefined;
+  let nearest = Infinity;
+  for (const ring of curbs) for (const p of ring) {
+    const distance = Math.hypot(p.x - THE_HUC.shore.x, p.y - THE_HUC.shore.y);
+    if (distance < nearest) {
+      nearest = distance;
+      landing = p;
+    }
+  }
+  return landing ? [...junctions, landing] : junctions;
+}
+
+// Rotate the UV plane along the longest edge. Distance to the origin stays in metres.
+export function curbUV(mesh: THREE.BufferGeometry, ring: HanoiPoint[], centers: HanoiPoint[]) {
+  const uv = mesh.getAttribute("uv");
+  const position = mesh.getAttribute("position");
+  let length = 0, dx = 0, dy = 0;
+  let mid = ring[0]!;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    if (d <= length) return;
+    length = d;
+    dx = (b.x - a.x) / d;
+    dy = (b.y - a.y) / d;
+    mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  });
+  const distance = (p: HanoiPoint) => Math.hypot(p.x - mid.x, p.y - mid.y);
+  const origin = centers.reduce((a, b) => distance(a) < distance(b) ? a : b);
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i) - origin.x;
+    const y = position.getZ(i) - origin.y;
+    uv.setXY(i, x * dx + y * dy, y * dx - x * dy);
+  }
+  return mesh;
+}
 
 const DISTRICT_FINISHES = {
   [HANOI_DISTRICT.OLD_QUARTER]: [

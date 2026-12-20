@@ -2,9 +2,9 @@ import { extend } from "@react-three/fiber";
 import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { attribute, cameraPosition, color, float, floor, fract, materialColor, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vertexColor } from "three/tsl";
+import { attribute, cameraPosition, color, float, floor, fract, materialColor, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vertexColor } from "three/tsl";
 import type { HanoiMap } from "@avoria/game-config";
-import { createDistrictSurfaceTextures } from "./district-surfaces";
+import { CURB_PAINT, createDistrictSurfaceTextures } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS } from "./hanoi-houses";
 import { surfaceTextures } from "./hanoi-surfaces";
 import { useCitySurfacePixels } from "../hooks/use-city-surface-pixels";
@@ -16,6 +16,14 @@ import type { Chunk } from "./geometry-cells";
 import { HanoiAmbient } from "./HanoiAmbient";
 
 export { buildHanoiMeshes, cityStreets } from "./build-hanoi-meshes";
+
+function curbMaterial() {
+  const material = new THREE.MeshStandardNodeMaterial({ name: CURB_PAINT.finish, roughness: 0.95 });
+  const phase = fract(uv().x.div(2 * CURB_PAINT.stripe));
+  const paint = mix(color("#b42e29"), color("#eee9da"), step(0.5, phase));
+  material.colorNode = mix(paint, color("#a7a69b"), step(CURB_PAINT.radius, uv().length()));
+  return material;
+}
 
 // Four 64px-wide tiles. Grout, plaster grain and edge occlusion share one channel.
 function tubePlasterAtlas() {
@@ -274,7 +282,7 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
     windows: new THREE.MeshStandardMaterial({ name: "city-windows", vertexColors: true, roughness: 0.38, metalness: 0.08 }),
     litWindows: new THREE.MeshStandardMaterial({ name: "city-lit-windows", vertexColors: true, roughness: 0.4, emissive: "#ffd59a" }),
     frontages: new THREE.MeshStandardMaterial({ name: "city-frontages", vertexColors: true, roughness: 0.85 }),
-    curbs: new THREE.MeshStandardMaterial({ name: "city-curbs", color: "#a7a69b", roughness: 0.95 }),
+    curbs: curbMaterial(),
     medianCurbs: new THREE.MeshStandardMaterial({ name: "city-median-curbs", vertexColors: true, roughness: 0.95 }),
     hedges: new THREE.MeshStandardMaterial({ name: "city-hedges", vertexColors: true, roughness: 0.94 }),
   }), []);
@@ -331,9 +339,7 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
       {meshes.cells.curbs ? (
         <ChunkedMesh name="curbs" chunks={meshes.cells.curbs} receiveShadow material={details.curbs} />
       ) : meshes.geometry.curbs && (
-        <mesh name="curbs" geometry={meshes.geometry.curbs} receiveShadow>
-          <meshStandardMaterial color="#a7a69b" roughness={0.95} />
-        </mesh>
+        <mesh name="curbs" geometry={meshes.geometry.curbs} receiveShadow material={details.curbs} />
       )}
       {meshes.cells.medianCurbs ? (
         <ChunkedMesh name="median curbs" chunks={meshes.cells.medianCurbs} receiveShadow material={details.medianCurbs} />

@@ -6,6 +6,7 @@ export interface DrivingGroundPart {
   size: [number, number, number];
   color: string;
   yaw?: number;
+  pitch?: number;
 }
 
 interface DrivingGroundBatchProps {
@@ -27,7 +28,7 @@ export function DrivingGroundBatch({
     const color = new Color();
     parts.forEach((part, index) => {
       transform.position.set(...part.at);
-      transform.rotation.y = part.yaw ?? 0;
+      transform.rotation.set(part.pitch ?? 0, part.yaw ?? 0, 0, "YXZ");
       transform.scale.set(...part.size);
       transform.updateMatrix();
       mesh.setMatrixAt(index, transform.matrix);
