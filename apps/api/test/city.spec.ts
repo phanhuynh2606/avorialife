@@ -166,6 +166,30 @@ describe("Task 55: Kiểm khoảng cách NOT_IN_RANGE", () => {
     }
   });
 
+  it("NPC mua cá hiếm đúng giá nhưng Chợ Trời từ chối", async () => {
+    const { code, sellXu } = FISHING_CONFIG.rareDefault;
+    const fish = { code, type: "MATERIAL", sellPriceGold: BigInt(sellXu), isTradeable: false };
+    const tx = {
+      ...fakeTx({ level: FISHING_CONFIG.rareUnlockLevel }),
+      marketListing: { findMany: async () => [], count: async () => 0 },
+      itemDefinition: { findUnique: async () => fish },
+      inventoryItem: {
+        findFirst: async () => ({ id: "fish", quantity: 2, itemDefinition: fish }),
+        update: vi.fn(),
+      },
+    };
+    const db = { $transaction: vi.fn((cb) => cb(tx)) } as unknown as ConstructorParameters<typeof ShopService>[0];
+    const { zoneId, at } = POIS.find((poi) => poi.code === "cho_troi")!;
+    const redis = fakeRedis({ zoneId, ...at }) as unknown as ConstructorParameters<typeof ShopService>[2];
+    const quest = { track: vi.fn() } as unknown as ConstructorParameters<typeof MarketService>[2];
+    const shop = new ShopService(db, cfg, redis, quest);
+    await expect(shop.sellItem("p_1", { inventoryItemId: "fish", quantity: 1 }, "sale", true))
+      .resolves.toMatchObject({ goldEarned: sellXu });
+    const market = new MarketService(db, cfg, quest, redis);
+    await expect(market.list("p_1", { itemCode: code, quantity: 1, unitPrice: sellXu }, "list"))
+      .rejects.toThrow("Món này không bán ở chợ được");
+  });
+
   it("mua hạt/phân & bán nông sản vẫn dùng được từ xa (không cần presence)", async () => {
     const tx: any = {
       ...fakeTx({}, 100n),

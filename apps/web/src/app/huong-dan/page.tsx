@@ -473,17 +473,17 @@ export default function GuidePage() {
                     {FISHING_CONFIG.bait.packPriceXu} Xu. Bấm{" "}
                     <strong>Quăng câu</strong>, chờ phao giật rồi bấm ngay{" "}
                     <strong>Giật cần</strong>. Giữ nút kéo để đưa cá vào bờ, nhả khi dây đỏ rồi kéo tiếp khi dây chùng.
-                    Mỗi lần quăng tốn mồi và{" "}
+                    Để trống một ô túi đồ trước khi câu. Mỗi lần quăng tốn mồi và{" "}
                     {FISHING_CONFIG.energyCost} Thể lực.
                   </p>
                   <p>
-                    Cá thường (
+                    Cả cá thường và cá hiếm đều bán được cho Anh Tín hoặc Ông Năm để lấy Xu. Cá thường (
                     {FISHING_CONFIG.common.map(({ name }) => name).join(", ")})
                     có thể đăng bán lấy Xu ở Chợ Trời hoặc đem về bếp nấu{" "}
                     <strong>
                       {COOKING_CONFIG.recipes.dish_sour_fish_soup.name}
                     </strong>{" "}
-                    để ăn hồi Thể lực. Cá hiếm xuất hiện từ cấp {FISHING_CONFIG.rareUnlockLevel} và dùng để sưu tầm.
+                    để ăn hồi Thể lực. Cá hiếm xuất hiện từ cấp {FISHING_CONFIG.rareUnlockLevel} và không thể đăng bán ở Chợ Trời.
                     Khi bắt được cá, thẻ kết quả hiện cân nặng và hạng cỡ theo loài. Sổ Cá ghi các loài đã câu và cân nặng lớn nhất của từng loài.
                   </p>
                 </li>

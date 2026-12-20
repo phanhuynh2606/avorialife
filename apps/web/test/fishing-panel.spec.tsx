@@ -7,9 +7,9 @@ import { FISHING_CONFIG } from "@avoria/game-config";
 import { createGameBridge, FISHING_PHASE } from "@avoria/game-client/bridge";
 import { FishingPanel } from "../src/components/FishingPanel";
 import { playSfx } from "@avoria/game-client/audio";
-import { api } from "../src/lib/api";
+import { api, idempotentApi } from "../src/lib/api";
 
-vi.mock("../src/lib/api", () => ({ api: vi.fn() }));
+vi.mock("../src/lib/api", () => ({ api: vi.fn(), idempotentApi: vi.fn() }));
 vi.mock("@avoria/game-client/audio", () => ({
   playSound: vi.fn(),
   playSfx: vi.fn(),
@@ -26,22 +26,23 @@ afterEach(async () => {
   vi.resetAllMocks();
 });
 
-it.each([true, false])(
+it.each(["release", "hold", "keyboard", "pointer"])(
   "respects release before hook confirmation: %s",
-  async (release) => {
+  async (action) => {
+    const release = action === "release";
     vi.useFakeTimers();
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const hook = Promise.withResolvers<unknown>();
+    vi.mocked(api).mockResolvedValueOnce({
+      bag: { items: [{ code: FISHING_CONFIG.bait.code, quantity: 1 }] },
+    });
+    vi.mocked(idempotentApi).mockResolvedValueOnce({
+      castId: "cast",
+      biteInMs: 500,
+      reelWindowMs: 1500,
+      bait: 0,
+    });
     vi.mocked(api)
-      .mockResolvedValueOnce({
-        bag: { items: [{ code: FISHING_CONFIG.bait.code, quantity: 1 }] },
-      })
-      .mockResolvedValueOnce({
-        castId: "cast",
-        biteInMs: 500,
-        reelWindowMs: 1500,
-        bait: 0,
-      })
       .mockReturnValueOnce(hook.promise)
       .mockResolvedValueOnce({ result: FISHING_RESULT.SNAPPED });
     const refresh = vi.fn().mockResolvedValue(undefined);
@@ -74,18 +75,26 @@ it.each([true, false])(
       );
     };
     await act(async () => press("keydown"));
-    if (release) await act(async () => press("keyup"));
+    if (action !== "hold") await act(async () => press("keyup"));
+    if (action === "keyboard") await act(async () => press("keydown"));
+    if (action === "pointer") {
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointerdown", { pointerId: 1, bubbles: true }),
+        );
+      });
+    }
     await act(async () => hook.resolve({ result: FISHING_RESULT.HOOKED }));
     expect(button.textContent).toBe(release ? "Giữ để kéo" : "Đang kéo…");
     await act(async () => {
       vi.advanceTimersByTime(1800);
     });
     if (release) {
-      expect(api).toHaveBeenCalledTimes(3);
+      expect(api).toHaveBeenCalledTimes(2);
     } else {
       expect(container.textContent).toContain("Dây đứt");
       expect(
-        JSON.parse(String(vi.mocked(api).mock.calls[3]?.[1]?.body)),
+        JSON.parse(String(vi.mocked(api).mock.calls[2]?.[1]?.body)),
       ).toMatchObject({
         castId: "cast",
         switchesMs: [0],
@@ -100,16 +109,15 @@ it("charges only the local cast, cancels on blur and clears the 3D mode on exit"
   const bridge = createGameBridge();
   const commands = vi.fn();
   bridge.onCommand(commands);
-  vi.mocked(api)
-    .mockResolvedValueOnce({
-      bag: { items: [{ code: FISHING_CONFIG.bait.code, quantity: 2 }] },
-    })
-    .mockResolvedValueOnce({
-      castId: "test",
-      biteInMs: 4000,
-      reelWindowMs: 1500,
-      bait: 1,
-    });
+  vi.mocked(api).mockResolvedValueOnce({
+    bag: { items: [{ code: FISHING_CONFIG.bait.code, quantity: 2 }] },
+  });
+  vi.mocked(idempotentApi).mockResolvedValueOnce({
+    castId: "test",
+    biteInMs: 4000,
+    reelWindowMs: 1500,
+    bait: 1,
+  });
   root = createRoot(container);
   await act(async () =>
     root.render(
@@ -152,7 +160,7 @@ it("charges only the local cast, cancels on blur and clears the 3D mode on exit"
     type: "fishing",
     view: expect.objectContaining({ power: 1, phase: FISHING_PHASE.WAITING }),
   });
-  expect(api).toHaveBeenLastCalledWith(
+  expect(idempotentApi).toHaveBeenLastCalledWith(
     expect.stringMatching(/fishing\/cast$/),
     { method: "POST" },
   );
@@ -186,16 +194,16 @@ it("only shows the confirmed catch, keeps it while reading the log and clears it
     trophy: "Cỡ lớn",
   };
   const reel = Promise.withResolvers<unknown>();
+  vi.mocked(api).mockResolvedValueOnce({
+    bag: { items: [{ code: FISHING_CONFIG.bait.code, quantity: 2 }] },
+  });
+  vi.mocked(idempotentApi).mockResolvedValueOnce({
+    castId: "test",
+    biteInMs: 500,
+    reelWindowMs: 1500,
+    bait: 1,
+  });
   vi.mocked(api)
-    .mockResolvedValueOnce({
-      bag: { items: [{ code: FISHING_CONFIG.bait.code, quantity: 2 }] },
-    })
-    .mockResolvedValueOnce({
-      castId: "test",
-      biteInMs: 500,
-      reelWindowMs: 1500,
-      bait: 1,
-    })
     .mockResolvedValueOnce({ result: FISHING_RESULT.HOOKED })
     .mockReturnValueOnce(reel.promise)
     .mockResolvedValueOnce([{ ...fish, bestWeightKg: 2 }]);
@@ -260,4 +268,23 @@ it("only shows the confirmed catch, keeps it while reading the log and clears it
   await click("Câu tiếp");
   expect(commands.mock.lastCall?.[0].view.caught).toBeNull();
   expect(container.textContent).toContain("Quăng câu");
+  vi.mocked(api).mockResolvedValueOnce({
+    bag: {
+      items: [
+        {
+          ...fish,
+          id: "rare",
+          type: "MATERIAL",
+          quantity: 1,
+          isTradeable: false,
+          sellPriceGold: String(fish.sellXu),
+        },
+      ],
+    },
+  });
+  await click("Bán cá");
+  const rare = Array.from(document.querySelectorAll("button")).find((button) =>
+    button.textContent?.includes(fish.name),
+  );
+  expect(rare?.disabled).toBe(false);
 });

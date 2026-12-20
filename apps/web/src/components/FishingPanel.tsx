@@ -25,6 +25,7 @@ import {
   type GameBridge,
 } from "@avoria/game-client/bridge";
 import { useEscape } from "../hooks/use-escape";
+import { NpcShopPanel } from "./NpcShopPanel";
 import { FishingCastButton } from "./FishingCastButton";
 import { Sheet } from "./ui";
 import styles from "./FishingPanel.module.css";
@@ -55,6 +56,7 @@ export function FishingPanel({
   const [phase, setPhase] = useState<Phase>(PHASE.IDLE);
   const [bait, setBait] = useState<number | null>(null);
   const [lastCatch, setLastCatch] = useState<Catch | null>(null);
+  const [selling, setSelling] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [log, setLog] = useState<FishingLogResponse | null>(null);
   const [logError, setLogError] = useState(false);
@@ -81,7 +83,7 @@ export function FishingPanel({
     }),
     [poi, lastCatch],
   );
-  useEscape(onClose, !logOpen);
+  useEscape(onClose, !logOpen && !selling);
   useEffect(() => {
     bridge.send({ type: "fishing", view });
     // Khi nút quăng được thay bằng trạng thái chờ, focus có thể rơi về body.
@@ -254,7 +256,7 @@ export function FishingPanel({
       void hook();
       return;
     }
-    if (phase === PHASE.HOOKING && next === null) input.current = null;
+    if (phase === PHASE.HOOKING) input.current = next;
     if (phase !== PHASE.FIGHT) return;
     const elapsed = Math.round(performance.now() - startedAt.current);
     const points = switches.current;
@@ -293,7 +295,7 @@ export function FishingPanel({
     setLastCatch(null);
     setPhase(PHASE.BUSY);
     try {
-      const response = await api<FishingCastResponse>(
+      const response = await idempotentApi<FishingCastResponse>(
         `${CITY.BASE}/${CITY.FISHING_CAST}`,
         { method: "POST" },
       );
@@ -370,6 +372,18 @@ export function FishingPanel({
             ? "Hết mồi • Mua thêm để câu"
             : "Giữ để căn lực • Thả để quăng";
 
+  if (selling) {
+    return (
+      <NpcShopPanel
+        npc="nam"
+        gold={null}
+        onClose={() => setSelling(false)}
+        onToast={onToast}
+        onChanged={onChanged}
+      />
+    );
+  }
+
   return (
     <div
       className={styles.mode}
@@ -384,6 +398,15 @@ export function FishingPanel({
         <button className="gpn-btn sm alt" type="button" onClick={onClose}>
           Rời chòi
         </button>
+        {idle && poi === F.poi && (
+          <button
+            className="gpn-btn sm alt"
+            type="button"
+            onClick={() => setSelling(true)}
+          >
+            Bán cá
+          </button>
+        )}
         {idle && (
           <button className="gpn-btn sm alt" type="button" onClick={onServices}>
             Dịch vụ
@@ -502,14 +525,14 @@ export function FishingPanel({
                 type="button"
                 ref={pullButton}
                 className={`gpn-btn ${styles.pull} ${fight && danger ? "danger" : waiting ? "alt" : ""}`}
-                aria-disabled={waiting || hooking}
+                aria-disabled={waiting}
                 aria-keyshortcuts="Space Enter"
                 onClick={(event) => {
                   if (bite && event.detail === 0) void hook();
                 }}
                 onPointerDown={(event) => {
                   if (
-                    (phase !== PHASE.BITE && phase !== PHASE.FIGHT) ||
+                    (!bite && !hooking && !fight) ||
                     event.button !== 0 ||
                     input.current !== null
                   )

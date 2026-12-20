@@ -78,8 +78,11 @@ export class CityController {
   }
 
   @Post(ApiRoutes.CITY.FISHING_CAST)
-  public async cast(@CurrentUser() user: JwtPayload) {
-    return this.fishing.cast(user.playerId);
+  public async cast(
+    @CurrentUser() user: JwtPayload,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.fishing.cast(user.playerId, requireIdempotencyKey(idempotencyKey));
   }
 
   @Post(ApiRoutes.CITY.FISHING_REEL)
