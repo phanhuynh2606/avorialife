@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
+import { FISHING_CONFIG, NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
 import { idempotentApi, ApiError } from "../../lib/api";
 import { AlertDialog, Sheet } from "../ui";
 import { usePurchaseConfirmation } from "../../hooks/use-purchase-confirmation";
@@ -67,8 +67,9 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
   if (def && has(POI_SERVICE.WARD_OFFICE)) {
     return <WardPanel poi={def} level={level ?? 1} onClose={onClose} onChanged={onChanged} onToast={onToast} />;
   }
-  if (def && has(POI_SERVICE.FISHING) && onFoot && !services) {
-    return <FishingPanel bridge={bridge} poi={poi} onClose={onClose} onServices={() => setServices(true)} onToast={onToast} onChanged={onChanged} />;
+  const fishingLocked = (level ?? 1) < FISHING_CONFIG.unlockLevel;
+  if (def && has(POI_SERVICE.FISHING) && onFoot && !services && !fishingLocked) {
+    return <FishingPanel bridge={bridge} poi={poi} onClose={onClose} onServices={def.npc || def.services?.some((s) => s !== POI_SERVICE.FISHING) ? () => setServices(true) : undefined} onToast={onToast} onChanged={onChanged} />;
   }
 
   return (
@@ -174,7 +175,9 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
           }}
         />
       )}
-      {has(POI_SERVICE.FISHING) && (onFoot
+      {has(POI_SERVICE.FISHING) && (fishingLocked
+        ? <p>Câu cá mở ở Cấp {FISHING_CONFIG.unlockLevel}.</p>
+        : onFoot
         ? <button type="button" className="gpn-btn" onClick={() => setServices(false)}>Câu cá</button>
         : <p>Hãy xuống xe và kết thúc chuyến đi trước khi câu cá.</p>)}
       {has(POI_SERVICE.SALON) && (

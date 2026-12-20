@@ -1,8 +1,9 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import type CameraControls from "camera-controls";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import {
+  FISHING_CONFIG,
   HANOI_SURFACE,
   SERVICE_BUILDINGS,
   serviceBuildingFrame,
@@ -16,6 +17,7 @@ import { CaughtFish } from "./CaughtFish";
 
 interface FishingRigProps {
   view: FishingView;
+  yaw: { current: number };
   controls: CameraControls | null;
 }
 
@@ -62,7 +64,7 @@ function bindGrip(body: THREE.Object3D, side: "Left" | "Right") {
   return { arm, elbow, wrist, sign, basis, fingers };
 }
 
-export function FishingRig({ view, controls }: FishingRigProps) {
+export function FishingRig({ view, controls, yaw }: FishingRigProps) {
   const camera = useThree((state) => state.camera);
   const root = useRef<THREE.Group>(null);
   const bamboo = useRef<THREE.InstancedMesh>(null);
@@ -72,7 +74,7 @@ export function FishingRig({ view, controls }: FishingRigProps) {
   const fish = useRef<THREE.Group>(null);
   const prize = useRef<THREE.Group>(null);
   const spray = useRef<THREE.InstancedMesh>(null);
-  const { caught } = view;
+  const [caught, setCaught] = useState(view.caught);
   const length = caught
     ? Math.min(1.04, 0.49 + 0.14 * Math.log2(1 + caught.weightKg))
     : 0;
@@ -172,6 +174,13 @@ export function FishingRig({ view, controls }: FishingRigProps) {
     )
       return;
     const { grip, tip, hand, start, end, next, eye, aim } = motion;
+    if (caught !== view.caught) {
+      setCaught(view.caught);
+      motion.cameraKey = 0;
+      motion.time = 0;
+      return;
+    }
+    yaw.current = motion.yaw;
     body.rotation.set(0, motion.yaw, 0);
     body.updateWorldMatrix(true, false);
     const portrait = size.width < size.height;
@@ -191,13 +200,19 @@ export function FishingRig({ view, controls }: FishingRigProps) {
         );
       };
       motion.near = onDeck(4) ? 5.2 : 4;
-      const rear = onDeck(-1.65) ? -1.9 : -1.25;
-      eye.set(portrait ? -0.48 : -0.95, portrait ? 1.93 : 2.04, rear);
-      aim.set(portrait ? -0.1 : -0.95, portrait ? -0.18 : 0.37, 4.4);
+      // Stay below the low crossbeam at the east hut.
+      const east = view.poi === FISHING_CONFIG.eastPoi;
+      const rear = east ? -1.18 : onDeck(-1.65) ? -1.55 : -1.25;
+      eye.set(
+        portrait ? -0.45 : -0.68,
+        east ? 1.9 : portrait ? 2.14 : 2.28,
+        rear,
+      );
+      aim.set(portrait ? -0.1 : -0.78, portrait ? -0.18 : 0.32, 4.4);
       if (caught) {
         eye.set(
           0,
-          1.48,
+          1.88,
           portrait ? Math.max(2.16, 0.52 + (length * 1.12) / cameraKey) : 2,
         );
         aim.set(portrait ? 0 : 0.46, portrait ? 0.94 : 1.2, 0);
@@ -208,7 +223,7 @@ export function FishingRig({ view, controls }: FishingRigProps) {
       controls.update(0);
     }
     const { phase, power, progress, tension } = view;
-    const fighting = phase === PHASE.FIGHT;
+    const fighting = phase === PHASE.FIGHT || phase === PHASE.REELING;
     const bite = phase === PHASE.BITE || phase === PHASE.HOOKING;
     const wet = phase === PHASE.WAITING || bite || fighting;
     if (phase === PHASE.WAITING && motion.last !== phase) motion.flight = 0;
@@ -222,9 +237,9 @@ export function FishingRig({ view, controls }: FishingRigProps) {
     const angle = fighting
       ? 0.42 + strain * 0.44
       : bite
-        ? 0.24
+        ? 0.36
         : wet
-          ? 0.32
+          ? 0.4
           : 0.57 + power * 0.29;
     motion.angle = THREE.MathUtils.damp(motion.angle, angle, 10, dt);
     grip.set(-0.04, 1.01 + 0.14 * Math.sin(motion.angle), 0.31);
@@ -429,17 +444,9 @@ export function FishingRig({ view, controls }: FishingRigProps) {
         </mesh>
       </group>
       {caught && (
-        <>
-          <pointLight
-            color="#fff2df"
-            position={[0.35, 1.65, 1.5]}
-            intensity={3.6}
-            distance={2.7}
-          />
-          <group ref={prize} scale={length}>
-            <CaughtFish key={caught.code} fish={caught} />
-          </group>
-        </>
+        <group ref={prize} scale={length}>
+          <CaughtFish key={caught.code} fish={caught} />
+        </group>
       )}
     </group>
   );

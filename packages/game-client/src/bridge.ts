@@ -60,7 +60,7 @@ export { FISHING_MODELS } from "@avoria/assets-manifest";
 
 export const FISHING_PHASE = {
   IDLE: "idle", WAITING: "waiting", BITE: "bite", HOOKING: "hooking",
-  FIGHT: "fight", BUSY: "busy",
+  FIGHT: "fight", REELING: "reeling", BUSY: "busy",
 } as const;
 
 /** Local presentation only. Both sides read the same object between animation frames. */

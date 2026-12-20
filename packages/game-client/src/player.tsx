@@ -1068,7 +1068,7 @@ export function PlayerController({
             />
           </Suspense>
         </group>
-        {fishingView && <FishingRig view={fishingView} controls={controls} />}
+        {fishingView && <FishingRig yaw={yaw} view={fishingView} controls={controls} />}
         {city && <OverheadBubble chat={chatBubble} emote={emote} baseY={2.2} />}
       </group>
     </>

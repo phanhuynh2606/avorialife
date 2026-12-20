@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { FISHING_RESULT } from "@avoria/contracts";
 import { FISHING_CONFIG } from "@avoria/game-config";
 import { createGameBridge, FISHING_PHASE } from "@avoria/game-client/bridge";
+import { CityPoiSheet } from "../src/components/play/CityPoiSheet";
 import { FishingPanel } from "../src/components/FishingPanel";
 import { playSfx } from "@avoria/game-client/audio";
 import { api, idempotentApi } from "../src/lib/api";
@@ -107,6 +108,7 @@ it("charges only the local cast, cancels on blur and clears the 3D mode on exit"
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const bridge = createGameBridge();
+  const close = vi.fn();
   const commands = vi.fn();
   bridge.onCommand(commands);
   vi.mocked(api).mockResolvedValueOnce({
@@ -119,18 +121,35 @@ it("charges only the local cast, cancels on blur and clears the 3D mode on exit"
     bait: 1,
   });
   root = createRoot(container);
-  await act(async () =>
-    root.render(
-      <FishingPanel
-        bridge={bridge}
-        poi={FISHING_CONFIG.eastPoi}
-        onServices={vi.fn()}
-        onClose={vi.fn()}
-        onChanged={async () => {}}
-        onToast={vi.fn()}
-      />,
-    ),
+  const showEast = (level: number) =>
+    act(async () =>
+      root.render(
+        <CityPoiSheet
+          bridge={bridge}
+          poi={FISHING_CONFIG.eastPoi}
+          level={level}
+          onFoot
+          side={[]}
+          rt={null}
+          vehicleState={{ active: null, vehicles: [] }}
+          vehicleSelectionBlock={null}
+          onVehicleState={vi.fn()}
+          onOpenDrivingExam={vi.fn()}
+          onOpenMinigame={vi.fn()}
+          onOpenSide={vi.fn()}
+          onTalkBaTu={vi.fn()}
+          onClose={close}
+          onChanged={async () => {}}
+          onToast={vi.fn()}
+        />,
+      ),
+    );
+  await showEast(FISHING_CONFIG.unlockLevel - 1);
+  expect(document.body.textContent).toContain(
+    `Câu cá mở ở Cấp ${FISHING_CONFIG.unlockLevel}`,
   );
+  expect(commands).not.toHaveBeenCalled();
+  await showEast(FISHING_CONFIG.unlockLevel);
   const button = container.querySelector("button.gpn-btn:not(.alt)")!;
   const key = (type: string) =>
     act(async () => {
@@ -164,6 +183,25 @@ it("charges only the local cast, cancels on blur and clears the 3D mode on exit"
     expect.stringMatching(/fishing\/cast$/),
     { method: "POST" },
   );
+  expect(container.textContent).not.toContain("Dịch vụ");
+  const escape = () =>
+    act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+  await escape();
+  expect(container.querySelector('[role="alertdialog"]')).toBeTruthy();
+  await escape();
+  expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(close).not.toHaveBeenCalled();
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>("header button")!.click(),
+  );
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('[data-role="destructive"]')!
+      .click(),
+  );
+  expect(close).toHaveBeenCalledOnce();
   const cityKey = vi.fn();
   window.addEventListener("keydown", cityKey);
   const pressE = () =>
@@ -244,6 +282,7 @@ it("only shows the confirmed catch, keeps it while reading the log and clears it
     });
     await advance(duration);
   }
+  expect(commands.mock.lastCall?.[0].view.phase).toBe(FISHING_PHASE.REELING);
   expect(commands.mock.lastCall?.[0].view.caught).toBeNull();
   await act(async () =>
     reel.resolve({
@@ -266,6 +305,7 @@ it("only shows the confirmed catch, keeps it while reading the log and clears it
     );
   });
   await click("Câu tiếp");
+  expect(commands).toHaveBeenCalledOnce();
   expect(commands.mock.lastCall?.[0].view.caught).toBeNull();
   expect(container.textContent).toContain("Quăng câu");
   vi.mocked(api).mockResolvedValueOnce({
