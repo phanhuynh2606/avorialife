@@ -96,6 +96,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   sellXu: "Giá bán (Xu)",
   quantity: "Số lượng",
   energy: "Thể lực",
+  seats: "Số chỗ",
   speed: "Tốc độ",
   rangeM: "Quãng đường (m)",
   chargeSeconds: "Thời gian sạc (giây)",

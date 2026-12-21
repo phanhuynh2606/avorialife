@@ -558,10 +558,11 @@ export function PlayerController({
         body.current.rotation.set(0, yaw.current, 0);
       }
       avatarGroup.current?.position.set(0, npcPassenger ? NPC_RIDE_SEAT.y : 0, npcPassenger ? NPC_RIDE_SEAT.z : 0);
-      if (avatarGroup.current) avatarGroup.current.visible = true;
+      const passengerKind = VEHICLES[npcRide.passengerVehicle ?? ""]?.kind ?? "motorbike";
+      if (avatarGroup.current) avatarGroup.current.visible = passengerKind !== "car";
       if (controls && !freeCamRef.current) updatePlayerCamera({
         controls, camera, pos, surfaceHeight, cameraSurfaceHeight, city, outdoor,
-        riding: npcPassenger, activeVehicle: "motorbike", windshield: null, yaw: yaw.current, speed: 0, cameraRideSpeed,
+        riding: npcPassenger, activeVehicle: passengerKind, windshield: null, yaw: yaw.current, speed: 0, cameraRideSpeed,
         moved: !!npcRide.pose, held: held.current, rideView, viewBlend, firstPersonRef,
         syncCam, sinceDrag, forwardFor, fovDeg, walkView, dt,
       });

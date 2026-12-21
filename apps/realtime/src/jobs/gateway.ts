@@ -7,7 +7,7 @@ import type { JobPayResult, JobStore, JobToday } from "./store";
 
 const PAY_RETRY_DELAYS_MS = [250, 750] as const;
 
-type JobSocket = Socket<any, any, any, { playerId: string; pos?: { x: number; y: number }; zoneId?: string; interior?: unknown }>;
+type JobSocket = Socket<any, any, any, { playerId: string; pos?: { x: number; y: number }; zoneId?: string; passengerVehicle?: string; interior?: unknown }>;
 
 export interface JobDeps<S extends JobSocket> {
   store: JobStore;
@@ -157,7 +157,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       const job = J[parse.data.job];
       if (level < job.unlockLevel) return deps.fail(socket, "LEVEL_LOCKED", `${job.name} mở ở Cấp ${job.unlockLevel}`);
       if (today.shifts >= J.shiftsPerDay) return deps.fail(socket, "DAILY_LIMIT_REACHED", `Hôm nay đã làm đủ ${J.shiftsPerDay} ca`);
-      if (visit !== cityVisit || session || settling || !d.pos || !d.zoneId || d.interior) return;
+      if (d.passengerVehicle || visit !== cityVisit || session || settling || !d.pos || !d.zoneId || d.interior) return;
       rules = config;
       const s = startSession(parse.data.job, parse.data.area, d.pos, Date.now(), Math.random, today.shifts, config, preparedRoute);
       if (typeof s === "string") return deps.fail(socket, "NOT_IN_RANGE", s);
@@ -204,6 +204,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
 
   return {
     /** Gọi sau mỗi bước đi đã được server duyệt. */
+    busy: () => !!session || settling,
     onMove() {
       const pos = socket.data.pos;
       if (!session || settling || !pos || socket.data.interior) return;

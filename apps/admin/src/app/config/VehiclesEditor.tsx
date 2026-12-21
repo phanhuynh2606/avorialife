@@ -30,6 +30,7 @@ type Vehicle = {
   paintFloor?: number;
   priceXu: number;
   priceGems: number | null;
+  seats: number;
   speed: number;
   energy: "none" | "electric" | "petrol";
   rangeM: number;
@@ -203,6 +204,13 @@ export function VehiclesEditor() {
                         }
                         className="font-mono tabular-nums"
                       />
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                      <span className="block text-muted-foreground">
+                        Số chỗ (cả lái xe)
+                      </span>
+                      <Input type="number" min={1} max={v.kind === "car" ? 7 : v.kind === "motorbike" ? 2 : 1} value={v.seats}
+                        onChange={(e) => set(code, { seats: Number(e.target.value) })} />
                     </label>
                     <label className="min-w-0 space-y-1">
                       <span className="block text-muted-foreground">

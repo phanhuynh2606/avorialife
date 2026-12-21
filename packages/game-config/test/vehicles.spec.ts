@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { CAR_SHOP_GROUPS, INTERIORS, vehicleCategoryLabel, DEFAULT_GAMEPLAY_CONFIG, VEHICLES, applyVehiclesConfig, parseConfigPayload, parseStoredConfigPayload, vehicleSpeed } from "../src";
 
 describe("Config xe (16 mẫu, Admin chỉnh số)", () => {
+  it("bổ sung số chỗ cho bản cũ và kiểm tra giới hạn khi đăng", () => {
+    const legacy = Object.fromEntries(Object.entries(VEHICLES).map(([code, { seats: _, ...v }]) => [code, v]));
+    expect(parseStoredConfigPayload("vehicles", legacy)).toEqual(VEHICLES);
+    expect(Object.fromEntries(Object.entries(VEHICLES).map(([code, v]) => [code, v.seats]))).toEqual({
+      bicycle: 1, ebike: 1, motorbike: 2, adventure: 2, scooter_ev: 2,
+      car: 4, sedan_ev: 4, coupe: 4, suv: 7, fullsize_suv: 7, jeep: 7,
+      sport: 2, muscle: 2, supercar: 2, supercar_ev: 2, classic: 2,
+    });
+    expect(() => parseConfigPayload("vehicles", { ...VEHICLES, bicycle: { ...VEHICLES.bicycle, seats: 2 } })).toThrow();
+  });
+
   it("mỗi ô tô có đúng một nhóm và một bục nằm trong khu mang tên nhóm", () => {
     const room = INTERIORS.showroom_oto!;
     if (room.kind !== "showroom") throw new Error("Thiếu showroom");

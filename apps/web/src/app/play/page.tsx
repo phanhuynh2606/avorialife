@@ -213,7 +213,7 @@ export default function PlayPage() {
     setPhoneScreen(app ?? true);
   };
   const {
-    minigameInvite,
+    minigameInvite, driver, rideInvite, setRideInvite,
     place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, npcRide, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, pendingCityExit, cancelCityExit, sendMove, sendChat,
   } = useCity({
@@ -288,6 +288,17 @@ export default function PlayPage() {
   const [claimedRainbow, setClaimedRainbow] = useState<string>();
   const [claimingRainbow, setClaimingRainbow] = useState(false);
   const cityPosition = useRef<{ spawn: typeof citySpawn; event: Extract<GameEvent, { type: "cityMove" }> } | null>(null);
+  useEffect(() => {
+    if (!driver) return;
+    const leave = (event: KeyboardEvent) => {
+      if (event.code !== "KeyB" || event.repeat || (event.target instanceof HTMLElement &&
+        event.target.closest("input,textarea,[contenteditable=true]"))) return;
+      event.stopImmediatePropagation();
+      realtimeRef.current?.leavePassenger();
+    };
+    window.addEventListener("keydown", leave, true);
+    return () => window.removeEventListener("keydown", leave, true);
+  }, [driver, realtimeRef]);
   const [riding, setRiding] = useState(false);
   const outdoors = place === "city" && !interior && !cityReconnecting;
   const audioPlace = place === "city" ? (interior ? "interior" : "city") : "farm";
@@ -881,7 +892,7 @@ export default function PlayPage() {
           vehiclePaint={examVehicle ? undefined : activeVehicle?.customization}
           vehicleUpgrades={examVehicle ? undefined : activeVehicle?.upgrades}
           vehiclePlate={examVehicle ? undefined : activeVehicle?.plate}
-          vehicle={examVehicle ?? (activeCharging > 0 ? null : vehicleState.active)}
+          vehicle={examVehicle ?? (driver || activeCharging > 0 ? null : vehicleState.active)}
           hasCar={vehicleState.vehicles.some((v) => VEHICLES[v.kind]?.kind === "car")}
           fuelM={examVehicle ? undefined : activeVehicle?.fuelM}
           autoRide={autoRideCity}
@@ -1033,17 +1044,20 @@ export default function PlayPage() {
         <>
           {/* Trong khu sát hạch, khung thi là thông tin chính nên nổi giữa trên màn hình. */}
           {roadExam && inDrivingGround && examHud}
-          {(roadExam || npcRide || inDrivingLobby) && (
+          {(roadExam || npcRide || driver || inDrivingLobby) && (
             <CityStatusSlot>
               {inDrivingLobby && !visibleExam && !drivingExamOpen && (
                 <button type="button" className="gpn-btn sm" disabled={!drivingExam.stations.checkIn}
                   onClick={() => setDrivingExamOpen(true)}>Check-in tại quầy</button>
               )}
               {roadExam && !inDrivingGround && examHud}
+              {driver && <button type="button" className="gpn-btn sm" onClick={() => realtimeRef.current?.leavePassenger()}>
+                Đang đi cùng {driver} · [B] Xuống xe
+              </button>}
               {npcRide && <NpcRideStatus key={npcRide.id} ride={npcRide} client={realtimeRef.current} />}
             </CityStatusSlot>
           )}
-          {!interior && !npcRide && (
+          {!interior && !npcRide && !driver && (
             <div className={drivingExamStyles.cityStatus}>
               <ShipperHud
                 bridge={bridge}
@@ -1066,7 +1080,7 @@ export default function PlayPage() {
         <CityPoiPrompt
           bridge={bridge}
           initialPos={citySpawn}
-          hasVehicle={vehicleState.vehicles.length > 0}
+          hasVehicle={!driver && vehicleState.vehicles.length > 0}
           hidden={
             showLoading ||
             mapOpen ||
@@ -1157,7 +1171,7 @@ export default function PlayPage() {
       {cityPoi && createPortal(
         <CityPoiSheet
           bridge={bridge}
-          onFoot={!riding && !npcRide}
+          onFoot={!riding && !npcRide && !driver}
           vehicleSelectionBlock={vehicleSelectionBlock}
           poi={cityPoi}
           level={profile?.level}
@@ -1227,9 +1241,16 @@ export default function PlayPage() {
       )}
       {place === "city" && minigameInvite && realtimeRef.current && createPortal(
         <MinigameInviteHud key={minigameInvite.id} invite={minigameInvite} rt={realtimeRef.current} onToast={setToast} />, document.body)}
+      {rideInvite && createPortal(
+        <AlertDialog title={`Đi cùng ${rideInvite.name}?`} message="Chuyến đi miễn phí. Bạn có thể xuống xe bất cứ lúc nào."
+          action="Lên xe" cancel="Từ chối"
+          onAction={() => { realtimeRef.current?.answerPassenger(rideInvite.id, true); setRideInvite(null); }}
+          onCancel={() => { realtimeRef.current?.answerPassenger(rideInvite.id, false); setRideInvite(null); }} />,
+        document.body)}
       {playerCard && createPortal(
         <PlayerCardSheet
           key={playerCard.playerId}
+          canInvitePassenger={riding && !interior && (VEHICLES[vehicleState.active ?? ""]?.seats ?? 1) > 1}
           target={playerCard}
           rt={realtimeRef.current}
           onClose={() => setPlayerCard(null)}

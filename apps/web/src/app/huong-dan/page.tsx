@@ -134,8 +134,8 @@ export default function GuidePage() {
               </div>
               <div className={styles.keyCard}>
                 <div className={styles.keyRow}><kbd>B</kbd></div>
-                <h3>Lên hoặc xuống xe đạp</h3>
-                <p>Bấm phím B ngoài phố để lên hoặc xuống xe đạp.</p>
+                <h3>Lên xe và đi cùng nhau</h3>
+                <p>Bấm B ngoài phố để lên hoặc xuống xe. Khi xe còn chỗ, chọn bạn bè hoặc vợ chồng ở gần rồi bấm Mời đi cùng xe. Khách có 30 giây để nhận lời và có thể chạm Xuống xe bất cứ lúc nào. Chuyến đi miễn phí.</p>
               </div>
               <div className={styles.keyCard}>
                 <div className={styles.keyRow}><kbd>O</kbd></div>

@@ -99,7 +99,7 @@ export function registerRideHandlers(
   function checkAvailable() {
     if (!socket.connected || !d.zoneId || !d.pos || d.interior || d.joining)
       throw new NpcRideBlocked("Chỉ gọi xe khi đang ở ngoài phố.");
-    if (d.riding || active || settlement)
+    if (d.passengerVehicle || d.riding || active || settlement)
       throw new NpcRideBlocked(
         "Hãy xuống xe hoặc kết thúc chuyến Crab hiện tại.",
       );

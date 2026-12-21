@@ -199,6 +199,7 @@ export type GameCommand =
 
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
 export interface RemotePlayerView {
+  passengerVehicle?: string;
   npcRideYaw?: number;
   shipperOnDuty?: boolean;
   shipperPassenger?: true;

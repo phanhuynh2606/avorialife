@@ -679,6 +679,7 @@ const OrdersSchema = OrderRewardSchema.extend({
 const VehicleSchema = z
   .object({
     kind: z.enum(VEHICLE_KINDS),
+    seats: pos.max(7),
     paintPercent: pos.max(100).optional(),
     paintFloor: pos.optional(),
     name: z.string().min(1).max(40),
@@ -697,8 +698,12 @@ const VehicleSchema = z
 const VehiclesSchema = z.record(VehicleSchema).superRefine((all, ctx) => {
   for (const code of Object.keys(VEHICLES))
     if (!all[code]) ctx.addIssue({ code: "custom", path: [code], message: "không được xoá mẫu xe" });
-  for (const code of Object.keys(all))
-    if (!VEHICLES[code]) ctx.addIssue({ code: "custom", path: [code], message: "mẫu xe chưa có mô hình" });
+  for (const [code, vehicle] of Object.entries(all)) {
+    const kind = VEHICLES[code]?.kind;
+    if (!kind) ctx.addIssue({ code: "custom", path: [code], message: "mẫu xe chưa có mô hình" });
+    else if (vehicle.seats > (kind === "car" ? 7 : kind === "motorbike" ? 2 : 1))
+      ctx.addIssue({ code: "custom", path: [code, "seats"], message: "quá số chỗ của loại xe" });
+  }
 });
 
 export const CONFIG_SCHEMAS = {
@@ -783,7 +788,9 @@ export function parseStoredConfigPayload<D extends ConfigDomain>(domain: D, payl
   }
   if (domain === "vehicles" && payload && typeof payload === "object" && "suv" in payload) {
     const catalog = { scooter_ev: VEHICLES.scooter_ev, supercar_ev: VEHICLES.supercar_ev, fullsize_suv: VEHICLES.fullsize_suv, ...payload };
-    return parseConfigPayload(domain, catalog);
+    return parseConfigPayload(domain, Object.fromEntries(Object.entries(catalog).map(([code, vehicle]) =>
+      [code, vehicle && typeof vehicle === "object" ? { seats: VEHICLES[code]?.seats, ...vehicle } : vehicle],
+    )));
   }
   return parseConfigPayload(domain, payload);
 }

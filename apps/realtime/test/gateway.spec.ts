@@ -116,6 +116,8 @@ beforeAll(async () => {
     checkpoints,
     chat: fakeChat,
     onZoneJoin,
+    areFriends: async (_, id) => id !== "stranger-guest",
+    minigameInviteBlocked: async (_, id) => id === "blocked-guest",
     loadMarriage: async (id) => marriages.get(id) ?? null,
     rateLimiter: createMemoryChatRateLimiter(),
     pets: { load: walkingPetLoad },
@@ -125,6 +127,7 @@ beforeAll(async () => {
           delayedBikeLookup.entered();
           await delayedBikeLookup.gate;
         }
+        if (id.startsWith("pillion-")) return { kind: "motorbike", fuelM: 100 };
         if (id === "wall-car") return { kind: "car", fuelM: 1 };
         if (id === "jeep-by-lake") return { kind: "jeep", fuelM: 8 };
         if (id === "switch-before-redis") return { kind: selectedRide, fuelM: 100 };
@@ -182,6 +185,102 @@ const move = (s: Socket, x: number, y: number, riding?: boolean, vehicleYaw?: nu
     ...(riding !== undefined ? { riding } : {}),
     ...(vehicleYaw !== undefined ? { vehicleYaw } : {}),
   });
+
+describe("pillion", () => {
+  const E = RealtimeEvents;
+  async function pair(label: string) {
+    const id = "pillion-" + label;
+    const targetId = label + "-guest";
+    for (const key of [id, targetId]) saved.set(key, SPAWN_POINT);
+    const driver = client({ token: token(id) });
+    const guest = client({ token: token(targetId) });
+    await join(driver);
+    await join(guest);
+    const mounted = once(guest, E.PLAYER_STATE);
+    move(driver, SPAWN_POINT.x, SPAWN_POINT.y, true, 0);
+    expect(await mounted).toMatchObject({ riding: true });
+    driver.emit(E.PILLION_ASK, { targetId });
+    return { driver, guest, targetId };
+  }
+
+  it.each(["blocked", "stranger"])("rejects %s", async label => {
+    const { driver } = await pair(label);
+    expect(await once(driver, E.COMMAND_ERROR)).toMatchObject({ code: "PILLION_UNAVAILABLE" });
+  });
+
+  it.each(["decline", "expire"])("cannot reuse an invitation after %s", async label => {
+    const { guest } = await pair(label);
+    const { id, expiresAt } = await once(guest, E.PILLION_INVITE);
+    const clock = vi.spyOn(Date, "now");
+    try {
+      if (label === "expire") clock.mockReturnValue(expiresAt);
+      else guest.emit(E.PILLION_ANSWER, { id, accept: false });
+      guest.emit(E.PILLION_ANSWER, { id, accept: true });
+      await once(guest, E.COMMAND_ERROR);
+    } finally { clock.mockRestore(); }
+  });
+
+  it("rechecks the last seat when two invitations are accepted", async () => {
+    const { guest, driver } = await pair("capacity");
+    const first = await once(guest, E.PILLION_INVITE);
+    const targetId = "capacity-second";
+    saved.set(targetId, SPAWN_POINT);
+    const second = client({ token: token(targetId) });
+    await join(second);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 2100);
+    try {
+      driver.emit(E.PILLION_ASK, { targetId });
+      const invite = await once(second, E.PILLION_INVITE);
+      guest.emit(E.PILLION_ANSWER, { id: first.id, accept: true });
+      await once(guest, E.PILLION_STATE);
+      second.emit(E.PILLION_ANSWER, { id: invite.id, accept: true });
+      expect(await once(second, E.COMMAND_ERROR)).toMatchObject({ code: "PILLION_UNAVAILABLE" });
+    } finally { clock.mockRestore(); }
+  });
+
+  it("batches driver and passenger coordinates together and detaches on zone exit", async () => {
+    const { guest, driver, targetId } = await pair("batch");
+    const { id } = await once(guest, E.PILLION_INVITE);
+    const observer = client({ token: token("pillion-witness") });
+    saved.set("pillion-witness", SPAWN_POINT);
+    const snapshot = once(observer, E.ZONE_SNAPSHOT);
+    observer.emit(E.ZONE_JOIN, { protocolVersion: REALTIME_PROTOCOL_VERSION, batchMoves: true });
+    await snapshot;
+    guest.emit(E.PILLION_ANSWER, { id, accept: true });
+    await once(guest, E.PILLION_STATE);
+    await sleep(80);
+    const batch = once<PlayerMovedEvent[]>(observer, E.PLAYER_MOVED);
+    move(driver, SPAWN_POINT.x, SPAWN_POINT.y + 0.1, true, 0);
+    const moves = await batch;
+    const driverMove = moves.find(m => m.id === "pillion-batch")!;
+    expect(moves.find(m => m.id === targetId)).toMatchObject({ x: driverMove.x, y: driverMove.y, riding: false });
+    driver.emit(E.ZONE_LEAVE);
+    expect(await once(guest, E.PILLION_STATE)).toMatchObject({ driver: null });
+  });
+
+  it.each(["dismount", "disconnect", "leave"])("follows the driver until %s", async label => {
+    const { driver, guest } = await pair(label);
+    const { id } = await once(guest, E.PILLION_INVITE);
+    guest.emit(E.PILLION_ANSWER, { id, accept: true });
+    expect(await once(guest, E.PILLION_STATE)).toMatchObject({ driver: "pillion-" + label });
+    const correction = vi.fn();
+    guest.on(E.MOVEMENT_CORRECTION, correction);
+    move(guest, 9999, 9999);
+    const following = once(guest, E.PLAYER_MOVED);
+    const mirrored = once(driver, E.PLAYER_MOVED);
+    move(driver, SPAWN_POINT.x, SPAWN_POINT.y, true, 0);
+    const position = await following;
+    expect(await mirrored).toMatchObject({ id: label + "-guest", x: position.x, y: position.y, riding: false });
+    expect(correction).not.toHaveBeenCalled();
+    const left = once(guest, E.PILLION_STATE);
+    if (label === "disconnect") driver.disconnect();
+    else if (label === "leave") guest.emit(E.PILLION_LEAVE);
+    else move(driver, SPAWN_POINT.x, SPAWN_POINT.y, false);
+    const result = await left;
+    expect(result.driver).toBeNull();
+    expect(isWalkable(result.pose) && isPathWalkable(SPAWN_POINT, result.pose)).toBe(true);
+  });
+});
 
 describe("Zone Gateway (task 21)", () => {
   it("relays a newly selected car before the Redis notification reaches the gateway", async () => {

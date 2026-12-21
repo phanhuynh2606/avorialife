@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Khi đang lái xe còn chỗ, chọn bạn bè hoặc vợ chồng ở gần để mời đi cùng miễn phí. Nhấn B hoặc chạm Xuống xe để rời chuyến.",
       "Mở Quà → Thành tựu để theo dõi 15 mốc dài hạn, nhận Xu và mở 7 danh hiệu mới.",
       "Từ cấp 5, mở Quà để quay miễn phí mỗi ngày và săn danh hiệu Bàn Tay Vàng. Danh hiệu đã chọn hiện trên bảng tên ngoài phố khi bạn không có huy hiệu tuần.",
       "Ghé Phố đi bộ Hồ Gươm để chơi Ném vòng và check-in bốn điểm ven hồ nhận Phiếu Giải Trí mỗi ngày.",

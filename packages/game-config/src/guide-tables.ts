@@ -300,6 +300,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         "Cấp mở",
         "Giá (Xu)",
         "Giá (Kim cương)",
+        "Số chỗ (cả lái xe)",
         "Tốc độ (km/h)",
         "Tầm khi đầy xăng/pin",
         "Thời gian sạc",
@@ -309,6 +310,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         vehicle.unlockLevel,
         vehicle.priceXu,
         vehicle.priceGems ?? "—",
+        vehicle.seats,
         Math.round(vehicle.speed * 3.6),
         vehicle.energy === "none" ? "—" : formatDistance(vehicle.rangeM),
         vehicle.chargeSeconds === undefined

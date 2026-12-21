@@ -284,7 +284,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
     >
       <group
         ref={avatarGroup}
-        visible={remoteSeat ? remoteSeat.visible : true}
+        visible={VEHICLES[r.passengerVehicle ?? ""]?.kind !== "car" && (remoteSeat?.visible ?? true)}
       >
         <Suspense fallback={null}>
           {/* server chưa gửi ngoại hình thì hiện nhân vật mặc định */}

@@ -53,6 +53,7 @@ export interface RideQuote {
   pickupSeconds: number | null;
 }
 export type RideState = {
+  passengerVehicle?: string;
   id: string;
   phase: (typeof RIDE_PHASE)[keyof typeof RIDE_PHASE];
   pose?: RidePose;

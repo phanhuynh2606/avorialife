@@ -675,6 +675,11 @@ export interface VehicleTransitionEvent extends VehicleTransitionIntent {
   playerId: string;
 }
 
+export const PillionAskSchema = z.object({ targetId: z.string().min(1).max(128) }).strict();
+export const PillionAnswerSchema = z.object({ id: z.string().uuid(), accept: z.boolean() }).strict();
+export type PillionInvite = { id: string; name: string; expiresAt: number };
+export type PillionState = { driverId: string; driver: string | null; vehicle: string; pose: import("./npc-ride").RidePose };
+
 export const PlayerMoveIntentSchema = z.object({
   targetX: z.number().finite(),
   targetY: z.number().finite(),
@@ -691,6 +696,7 @@ export * from "./pets";
 
 /** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:state. */
 export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
+  passengerVehicle?: string;
   npcRideYaw?: number;
   shipperOnDuty?: boolean;
   shipperPassenger?: true;

@@ -26,6 +26,7 @@ import {
   decodeMoveYaw,
   type PlayerMovedEvent,
   type RealtimePlayerState,
+  type PillionInvite, type PillionState,
   type RideDestination,
   type RideDriver,
   type RideMode,
@@ -70,6 +71,8 @@ export interface RealtimeHandlers {
   onMinigameInvite?: (invite: MinigameInvite | null) => void;
   onShipperShiftEnd?: () => void;
   onShipperOffer?: (offer: ShipperOfferEvent) => void;
+  onPillionInvite?: (invite: PillionInvite) => void;
+  onPillion?: (state: PillionState) => void;
   onRide?: (ride: RideState) => void;
   onRideDriver?: (driver: RideDriver) => void;
   onDiscovery?: (event: LandmarkDiscovered) => void;
@@ -186,7 +189,9 @@ export function createRealtimeClient(
     socket.emit(RealtimeEvents.JOB_INFO);
   });
 
+  let passenger: PillionState | null = null;
   socket.on("disconnect", () => {
+    passenger = null;
     handlers.onMinigameInvite?.(null);
     if (wantJoin) handlers.onReconnecting(true);
   });
@@ -240,6 +245,7 @@ export function createRealtimeClient(
     for (const p of snapshot.players) nearby.set(p.playerId, p);
     rememberExam(isDrivingInterior(interiorOfZone(snapshot.zoneId)?.code));
     handlers.onSnapshot(snapshot);
+    snapshot.players.forEach(followDriver);
     handlers.onReconnecting(false);
     // Đọc lại bàn sau khi server đã khôi phục chỗ đứng trong sảnh.
     if (joined && tableVenue) {
@@ -253,7 +259,12 @@ export function createRealtimeClient(
     const event = LandmarkDiscoveredSchema.safeParse(data);
     if (event.success) handlers.onDiscovery?.(event.data);
   });
+  function followDriver(p: RealtimePlayerState) {
+    if (passenger?.driverId === p.playerId && p.riding && p.x !== null && p.y !== null)
+      handlers.onPillion?.({ ...passenger, pose: { x: p.x, y: p.y, yaw: p.vehicleYaw ?? 0 } });
+  }
   const updatePlayer = (p: RealtimePlayerState) => {
+    followDriver(p);
     nearby.set(p.playerId, p);
     handlers.onSpawn(p);
   };
@@ -262,11 +273,13 @@ export function createRealtimeClient(
   const moved = ({ id, x, y, yaw, riding }: PlayerMovedEvent) => {
     const player = nearby.get(id);
     if (!player) return;
-    handlers.onMoved({
+    const next = {
       ...player, x, y, riding,
       vehicleYaw: riding ? decodeMoveYaw(yaw) : undefined,
       npcRideYaw: riding ? undefined : decodeMoveYaw(yaw),
-    });
+    };
+    handlers.onMoved(next);
+    followDriver(next);
   };
   socket.on(RealtimeEvents.PLAYER_MOVED, (data: PlayerMovedEvent | PlayerMovedEvent[]) => {
     if (Array.isArray(data)) data.forEach(moved);
@@ -292,6 +305,11 @@ export function createRealtimeClient(
     if (invite.success) handlers.onMinigameInvite?.(invite.data);
   });
   socket.on(RealtimeEvents.SHIPPER_SHIFT_END, () => handlers.onShipperShiftEnd?.());
+  socket.on(RealtimeEvents.PILLION_INVITE, (invite: PillionInvite) => handlers.onPillionInvite?.(invite));
+  socket.on(RealtimeEvents.PILLION_STATE, (state: PillionState) => {
+    passenger = state.driver ? state : null;
+    handlers.onPillion?.(state);
+  });
   socket.on(RealtimeEvents.RIDE_STATE, (ride: RideState) => handlers.onRide?.(ride));
   socket.on(RealtimeEvents.RIDE_DRIVER, (driver: RideDriver) => handlers.onRideDriver?.(driver));
   socket.on(RealtimeEvents.SHIPPER_OFFER, (raw: unknown) => {
@@ -334,6 +352,9 @@ export function createRealtimeClient(
 
   return {
     voiceSocket: (): Socket => socket,
+    invitePassenger: (targetId: string) => void socket.emit(RealtimeEvents.PILLION_ASK, { targetId }),
+    answerPassenger: (id: string, accept: boolean) => void socket.emit(RealtimeEvents.PILLION_ANSWER, { id, accept }),
+    leavePassenger: () => void socket.emit(RealtimeEvents.PILLION_LEAVE),
     rideQuote: (destination: RideDestination) => rideRequest<RideQuote>(RealtimeEvents.RIDE_QUOTE, destination),
     rideBook: (quoteId: string, mode: RideMode) => rideRequest<void>(RealtimeEvents.RIDE_BOOK, { quoteId, mode }),
     rideCancel: (id: string) => rideRequest<void>(RealtimeEvents.RIDE_CANCEL, id),

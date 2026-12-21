@@ -6,7 +6,7 @@ import { HANOI_DISCOVERIES, HANOI_EXPLORER_TITLE, INTERIORS, JOBS_CONFIG, getGam
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, MinigameInvite, RealtimePlayerState, ShipperOfferEvent, TableView, ZoneSnapshotEvent } from "@avoria/contracts";
-import { RealtimeEvents, RIDE_PHASE, type RideState } from "@avoria/contracts";
+import { RealtimeEvents, RIDE_PHASE, type RideState, type PillionInvite } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
 import { leaveReplacedSession } from "../lib/api";
 import { getJobState, setJobState } from "../lib/job-state";
@@ -74,6 +74,13 @@ export function useCity(input: Input) {
   const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
   const [shipperShiftVersion, setShipperShiftVersion] = useState(0);
   const [shipperOffer, setShipperOffer] = useState<ShipperOfferEvent | null>(null);
+  const [driver, setDriver] = useState<string | null>(null);
+  const [rideInvite, setRideInvite] = useState<PillionInvite | null>(null);
+  useEffect(() => {
+    if (!rideInvite) return;
+    const timer = setTimeout(() => setRideInvite(null), Math.max(0, rideInvite.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [rideInvite]);
   const [npcRide, setNpcRide] = useState<NpcRideView | null>(null);
   const rideId = useRef<string | null>(null);
   const [minigameInvite, setMinigameInvite] = useState<MinigameInvite | null>(null);
@@ -144,6 +151,8 @@ export function useCity(input: Input) {
     clearSceneFadeTimers();
     setSceneFade(null);
     setShipperOffer(null);
+    setDriver(null);
+    setRideInvite(null);
     setNpcRide(null);
     rideId.current = null;
     bridge.send({ type: "npcRide", ride: null });
@@ -276,17 +285,17 @@ export function useCity(input: Input) {
           players: snap.players
             .filter((p) => p.x !== null && p.y !== null)
             .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!,
-              riding: !!p.riding, vehicleYaw: p.vehicleYaw, npcRideYaw: p.npcRideYaw, look: p.look, vehicle: p.vehicle, vehiclePaint: p.vehiclePaint, vehicleUpgrades: p.vehicleUpgrades, vehiclePlate: p.vehiclePlate, shipperOnDuty: p.shipperOnDuty, shipperPassenger: p.shipperPassenger, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, weeklyBadge: p.weeklyBadge, activeTitleName: p.activeTitleName, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId })),
+              riding: !!p.riding, vehicleYaw: p.vehicleYaw, npcRideYaw: p.npcRideYaw, passengerVehicle: p.passengerVehicle, look: p.look, vehicle: p.vehicle, vehiclePaint: p.vehiclePaint, vehicleUpgrades: p.vehicleUpgrades, vehiclePlate: p.vehiclePlate, shipperOnDuty: p.shipperOnDuty, shipperPassenger: p.shipperPassenger, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, weeklyBadge: p.weeklyBadge, activeTitleName: p.activeTitleName, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId })),
         });
       },
       onSpawn: (p) => {
         if (p.x !== null && p.y !== null)
           bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y,
-            riding: !!p.riding, vehicleYaw: p.vehicleYaw, npcRideYaw: p.npcRideYaw, look: p.look, vehicle: p.vehicle, vehiclePaint: p.vehiclePaint, vehicleUpgrades: p.vehicleUpgrades, vehiclePlate: p.vehiclePlate, shipperOnDuty: p.shipperOnDuty, shipperPassenger: p.shipperPassenger, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, weeklyBadge: p.weeklyBadge, activeTitleName: p.activeTitleName, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
+            riding: !!p.riding, vehicleYaw: p.vehicleYaw, npcRideYaw: p.npcRideYaw, passengerVehicle: p.passengerVehicle, look: p.look, vehicle: p.vehicle, vehiclePaint: p.vehiclePaint, vehicleUpgrades: p.vehicleUpgrades, vehiclePlate: p.vehiclePlate, shipperOnDuty: p.shipperOnDuty, shipperPassenger: p.shipperPassenger, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, weeklyBadge: p.weeklyBadge, activeTitleName: p.activeTitleName, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
       },
       onMoved: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, vehicleYaw: p.vehicleYaw, npcRideYaw: p.npcRideYaw, vehicle: p.vehicle, vehiclePaint: p.vehiclePaint, vehicleUpgrades: p.vehicleUpgrades, vehiclePlate: p.vehiclePlate, shipperOnDuty: p.shipperOnDuty, shipperPassenger: p.shipperPassenger, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, weeklyBadge: p.weeklyBadge, activeTitleName: p.activeTitleName, shipperCargoBoxSkin: p.shipperCargoBoxSkin, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, vehicleYaw: p.vehicleYaw, npcRideYaw: p.npcRideYaw, passengerVehicle: p.passengerVehicle, vehicle: p.vehicle, vehiclePaint: p.vehiclePaint, vehicleUpgrades: p.vehicleUpgrades, vehiclePlate: p.vehiclePlate, shipperOnDuty: p.shipperOnDuty, shipperPassenger: p.shipperPassenger, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, weeklyBadge: p.weeklyBadge, activeTitleName: p.activeTitleName, shipperCargoBoxSkin: p.shipperCargoBoxSkin, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
       },
       onMarriage: (event) => bridge.send({ type: "remoteMarriage",
         playerId: isSelf(event.playerId) ? "self" : event.playerId, marriage: event.marriage }),
@@ -303,6 +312,14 @@ export function useCity(input: Input) {
       },
       onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
       onVehicleTransition: (transition) => bridge.send({ type: "remoteVehicleTransition", transition }),
+      onPillionInvite: setRideInvite,
+      onPillion: ({ driver, vehicle, pose }) => {
+        setDriver(driver);
+        setRideInvite(null);
+        lastCityPosRef.current = { x: pose.x, y: pose.y };
+        bridge.send({ type: "npcRide", ride: { id: "pillion", passengerVehicle: vehicle,
+          phase: driver ? RIDE_PHASE.RIDING : RIDE_PHASE.DONE, pose } });
+      },
       onRideDriver: (driver) => bridge.send({ type: "npcRideDriver", driver }),
       onRide: (ride) => {
         const inTrip = ride.phase === RIDE_PHASE.PICKUP || ride.phase === RIDE_PHASE.RIDING;
@@ -349,6 +366,9 @@ export function useCity(input: Input) {
       onReplaced: () => leaveReplacedSession(),
       onReconnecting: (reconnecting) => {
         if (reconnecting) {
+          setDriver(null);
+          setRideInvite(null);
+          bridge.send({ type: "npcRide", ride: null });
           jobConnectionLost = true;
           if (rideId.current) {
             rideId.current = null;
@@ -415,7 +435,7 @@ export function useCity(input: Input) {
 
   return {
     shipperOffer,
-    npcRide,
+    npcRide, driver, rideInvite, setRideInvite,
     minigameInvite,
     shipperShiftVersion,
     onShipperOfferAnswered: (orderId: string) =>
