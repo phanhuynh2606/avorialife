@@ -37,7 +37,31 @@ const monthlyReward = z.object({
   titleName: z.string().min(1).max(80),
 });
 
+export const KIOSK_SLOTS = [1, 2, 3, 4, 5, 6] as const;
+export const KIOSK_CONFIG = {
+  rentXu: 800,
+  capXu: 13000,
+  guestsPerHour: 2,
+  kioskPricePercent: 130,
+  taxPercent: 10,
+  neighborPercent: 10,
+  bonusCapPercent: 30,
+  competitionPercent: 25,
+};
+const percent = z.number().int().min(0).max(100);
 export const GuildConfigSchema = z.object({
+  kiosk: z
+    .object({
+      rentXu: positive,
+      capXu: positive,
+      guestsPerHour: positive.max(60),
+      kioskPricePercent: positive.max(500),
+      taxPercent: percent,
+      neighborPercent: percent,
+      bonusCapPercent: percent,
+      competitionPercent: percent,
+    })
+    .default(KIOSK_CONFIG),
   unlockLevel: z.number().int().min(1).max(50),
   createCostXu: positive,
   leaveCooldownHours: positive,
@@ -78,6 +102,7 @@ export const GuildConfigSchema = z.object({
 });
 export type GuildConfig = z.infer<typeof GuildConfigSchema>;
 export const GUILD_CONFIG: GuildConfig = {
+  kiosk: KIOSK_CONFIG,
   unlockLevel: 35,
   createCostXu: 50_000,
   leaveCooldownHours: 24,

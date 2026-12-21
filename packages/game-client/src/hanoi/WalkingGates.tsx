@@ -1,9 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import type { GameBridge } from "../bridge";
 import * as THREE from "three/webgpu";
 import {
   fromHanoiWorld,
   hanoiFootHeight,
   WALKING_STOPS,
+  KIOSK_SLOTS,
   RING_STALL,
 } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
@@ -46,7 +48,31 @@ function buildGates() {
     new THREE.MeshBasicMaterial({ map: labelMap }),
   );
   group.add(label);
-  const box = new THREE.InstancedMesh(new THREE.BoxGeometry(), wood, 160);
+  const signs = new Map<
+    number,
+    THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
+  >();
+  function rename(names: { slot: number; name: string }[]) {
+    for (const [slot, mesh] of signs) {
+      const texture = mesh.material.map!;
+      const context = (texture.image as HTMLCanvasElement).getContext("2d")!;
+      context.fillStyle = "#173c39";
+      context.fillRect(0, 0, 768, 128);
+      context.fillStyle = "#ffedb3";
+      context.font = "bold 64px Arial";
+      context.textAlign = "center";
+      context.fillText(
+        slot +
+          " · " +
+          (names.find((n) => n.slot === slot)?.name ?? "Ki-ốt HTX"),
+        384,
+        86,
+        730,
+      );
+      texture.needsUpdate = true;
+    }
+  }
+  const box = new THREE.InstancedMesh(new THREE.BoxGeometry(), wood, 320);
   const bulbs = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.5, 10, 6),
     glow,
@@ -139,6 +165,51 @@ function buildGates() {
     }
     if (stall) {
       label.position.set(point.x - 2.65, base + 0.5, point.y + 1.48);
+      for (const slot of KIOSK_SLOTS) {
+        const z = 2 + slot * 3.1,
+          x = -2.65;
+        const dy = hanoiFootHeight({ x: point.x + x, y: point.y + z }) - base;
+        const shade = slot % 2 ? "#b93630" : "#0f8376";
+        add(box, shade, x, dy + 0.45, z, 1, 0.9, 2.35);
+        add(box, gold, x, dy + 0.93, z, 1.18, 0.1, 2.5);
+        for (const side of [-1, 1])
+          add(
+            box,
+            "#783720",
+            x + 0.34,
+            dy + 1.6,
+            z + side * 1.06,
+            0.12,
+            1.4,
+            0.12,
+          );
+        for (let i = -4; i <= 4; i++)
+          add(
+            box,
+            i % 2 ? "#ffe4aa" : shade,
+            x,
+            dy + 2.38,
+            z + i * 0.29,
+            1.72,
+            0.22,
+            0.29,
+            0.1,
+          );
+        const board = document.createElement("canvas");
+        board.width = 768;
+        board.height = 128;
+        const map = new THREE.CanvasTexture(board);
+        map.colorSpace = THREE.SRGBColorSpace;
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.4, 0.4),
+          new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }),
+        );
+        mesh.position.set(point.x + x - 0.78, base + dy + 1.99, point.y + z);
+        mesh.rotation.y = -Math.PI / 2;
+        signs.set(slot, mesh);
+        group.add(mesh);
+      }
+      rename([]);
       add(box, red, -2.65, 0.42, 1.1, 1.5, 0.84, 0.74);
       add(box, gold, -2.65, 0.88, 1.1, 1.6, 0.09, 0.8);
       for (let i = -1; i <= 1; i++) {
@@ -149,12 +220,18 @@ function buildGates() {
   }
   return {
     group,
+    rename,
     glow,
     wood,
     sign,
     dispose() {
       for (const mesh of [box, bulbs, boards]) {
         mesh.dispose();
+        mesh.geometry.dispose();
+      }
+      for (const mesh of signs.values()) {
+        mesh.material.map?.dispose();
+        mesh.material.dispose();
         mesh.geometry.dispose();
       }
       label.geometry.dispose();
@@ -164,8 +241,21 @@ function buildGates() {
   };
 }
 
-export function WalkingGates({ night }: { night: number }) {
+export function WalkingGates({
+  night,
+  bridge,
+}: {
+  night: number;
+  bridge?: GameBridge;
+}) {
   const gates = useMemo(buildGates, []);
+  useEffect(
+    () =>
+      bridge?.onCommand((cmd) => {
+        if (cmd.type === "kioskNames") gates.rename(cmd.names);
+      }),
+    [bridge, gates],
+  );
   useDispose(gates, (g) => g.dispose());
   gates.wood.color.setScalar(0.86 - night * 0.42);
   gates.glow.color.setScalar(1 + night * 1.4);

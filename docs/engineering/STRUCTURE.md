@@ -93,6 +93,7 @@ Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` 
 - `index.ts` khai báo `TempleBlessingStatusSchema` (trạng thái lời chúc Đền Ngọc Sơn hôm nay) và `TempleBlessingClaimSchema` (biên nhận `POST /v1/city/temple/blessing/claim`).
 - `marriage.ts` khai báo payload cầu hôn, Rương Tân Hôn, trạng thái trang Kết Hôn và sự kiện hôn nhân ngoài phố.
 - `guild.ts` khai báo các lệnh HTX, kỳ BXH và payload cho `GuildPanel`.
+- `KioskPanel.tsx` trong HTX gọi GET/POST `/v1/guild/kiosks` qua `apps/api/src/modules/guild/kiosks.ts`. `packages/domain/src/kiosk.ts` tính khách theo `guild.kiosk` đầu tuần. `WalkingGates.tsx` nhận tên từ `/names` qua bridge. Migration `20261221213000_kiosks` thêm `KioskLease`, `KioskLot`, `KioskEntry` (sổ quỹ ki-ốt). Triển khai trước API, không backfill. Khi lùi phiên bản giữ bảng và chốt hàng tồn bằng bản sửa tiến.
 - `pets.ts` khai báo payload cho `v1/pets`. Realtime gửi `petSpecies` và `petName` trong state của chủ.
 - `realtime-session.ts` khai báo sự kiện realtime, phiên bản giao thức và payload vào lại vùng.
 - `weekly-leaderboard.ts` (UPG-04): `WeeklyBoardSchema` (`farmer` | `arcade`) cho `GET v1/leaderboards/:board`, `WeeklyLeaderboardSchema` (Top 10 + `me` là hạng/điểm của người hỏi hoặc `null`) và `WeeklyNameBadgeSchema` cho trường `weeklyBadge` realtime gửi kèm bảng tên. Mã bảng phải khớp `WEEKLY_BOARDS` của game-config.

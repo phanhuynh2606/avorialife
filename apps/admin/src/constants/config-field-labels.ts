@@ -331,6 +331,15 @@ export const FIELD_LABELS: Record<string, string> = {
   baseXp: "XP cơ bản",
 
   // Hợp tác xã
+  kiosk: "Ki-ốt phố đi bộ",
+  rentXu: "Phí thuê mỗi tuần (Xu)",
+  capXu: "Trần doanh thu tuần (Xu)",
+  guestsPerHour: "Khách mỗi giờ",
+  kioskPricePercent: "Giá ki-ốt (% giá cửa hàng)",
+  taxPercent: "Thuế doanh thu (%)",
+  neighborPercent: "Thêm khách mỗi quầy khác nhóm (%)",
+  bonusCapPercent: "Trần cộng hưởng (%)",
+  competitionPercent: "Cạnh tranh cùng nhóm (%)",
   createCostXu: "Phí lập Hợp Tác Xã (Xu)",
   leaveCooldownHours: "Thời gian chờ khi rời HTX (giờ)",
   donationLimitXu: "Trần góp quỹ / ngày (Xu)",

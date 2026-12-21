@@ -14,7 +14,7 @@ import { useChargeLeft } from "../../hooks/use-charge-left";
 import { isHudPhoneApp, PHONE_APP, type PhoneApp } from "../../components/PhonePanel";
 import { useCompactHud } from "../../hooks/use-compact-hud";
 import { NpcRideStatus } from "../../components/play/NpcRidePanel";
-import type { RideDestination } from "@avoria/contracts";
+import { GuildRoutes,type RideDestination } from "@avoria/contracts";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { DecorBar } from "../../components/DecorBar";
 import { JobLeaveDialog, JobNavigation, JobTracker } from "../../components/JobPanel";
@@ -301,6 +301,16 @@ export default function PlayPage() {
   }, [driver, realtimeRef]);
   const [riding, setRiding] = useState(false);
   const outdoors = place === "city" && !interior && !cityReconnecting;
+  useEffect(() => {
+    if (!outdoors || guest || phoneOpen) return;
+    let active = true;
+    const refresh = () => void api<{slot:number;name:string}[]>(GuildRoutes.BASE + "/" + GuildRoutes.KIOSKS + "/names")
+      .then(names => { if (active) bridge.send({ type: "kioskNames", names }); })
+      .catch(() => undefined);
+    refresh();
+    const timer = window.setInterval(refresh, 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [outdoors, guest, phoneOpen, bridge]);
   const audioPlace = place === "city" ? (interior ? "interior" : "city") : "farm";
   useBackgroundAudio(
     bridge,

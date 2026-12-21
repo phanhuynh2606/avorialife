@@ -10,6 +10,7 @@ import {
   GUILD_ACTION,
   GUILD_ROLE,
   type GuildAction,
+  type KioskAction,
   type GuildDirectoryEntry,
   type GuildLeaderboardQuery,
   type GuildStatus,
@@ -29,6 +30,7 @@ import {
 } from "@avoria/domain";
 import {
   HOUR_MS,
+  getGameWeekStart,
   type GuildConfig,
   type VersionedConfig,
 } from "@avoria/game-config";
@@ -43,6 +45,7 @@ import {
   guildSummaryFields,
 } from "./guild-leaderboard";
 
+import { runKiosks } from "./kiosks";
 type Tx = Prisma.TransactionClient;
 
 function levelOf(config: GuildConfig, level: number) {
@@ -82,6 +85,18 @@ export class GuildService {
     private readonly config: GameConfigService,
     @Optional() private readonly redis?: RedisTokenService,
   ) {}
+
+  kiosks(playerId: string, command?: { action: KioskAction; key: string }) {
+    return runKiosks(this.prisma, this.config, playerId, command);
+  }
+
+  async kioskNames() {
+    const rows = await this.prisma.kioskLease.findMany({
+      where: { week: getGameWeekStart() },
+      select: { slot: true, guild: { select: { name: true } } },
+    });
+    return rows.map(({ slot, guild }) => ({ slot, name: guild.name }));
+  }
 
   public async status(
     playerId: string,

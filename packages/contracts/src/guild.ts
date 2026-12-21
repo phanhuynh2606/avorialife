@@ -1,6 +1,41 @@
 import { z } from "zod";
 
+export const KIOSK_ACTION = {
+  RENT: "rent",
+  STOCK: "stock",
+  COLLECT: "collect",
+} as const;
+const slot = z.number().int().positive();
+export const KioskActionSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal(KIOSK_ACTION.RENT), slot }).strict(),
+  z.object({ kind: z.literal(KIOSK_ACTION.COLLECT), slot }).strict(),
+  z
+    .object({
+      kind: z.literal(KIOSK_ACTION.STOCK),
+      slot,
+      code: z.string().min(1).max(100),
+      quantity: z.number().int().positive().max(10000),
+    })
+    .strict(),
+]);
+export type KioskAction = z.infer<typeof KioskActionSchema>;
+export interface KioskStatus {
+  rentXu: number;
+  capXu: number;
+  taxPercent: number;
+  guestsPerHour: number;
+  stalls: {
+    slot: number;
+    name: string;
+    mine: boolean;
+    gross: number;
+    due: number;
+    remaining: number;
+  }[];
+  goods: { code: string; name: string; quantity: number; price: number }[];
+}
 export const GuildRoutes = {
+  KIOSKS: "kiosks",
   BASE: "v1/guild",
   LEADERBOARD: "leaderboard",
   ACTIONS: "actions",

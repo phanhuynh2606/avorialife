@@ -9,6 +9,8 @@ import {
 } from "@nestjs/common";
 import {
   GuildActionSchema,
+  KioskActionSchema,
+  type KioskAction,
   GuildLeaderboardQuerySchema,
   GuildRoutes,
   type GuildAction,
@@ -29,6 +31,27 @@ export class GuildController {
   @Get()
   public status(@CurrentUser() user: JwtPayload) {
     return this.guild.status(user.playerId);
+  }
+
+  @Get(GuildRoutes.KIOSKS + "/names")
+  kioskNames() {
+    return this.guild.kioskNames();
+  }
+
+  @Get(GuildRoutes.KIOSKS)
+  kiosks(@CurrentUser() user: JwtPayload) {
+    return this.guild.kiosks(user.playerId);
+  }
+  @Post(GuildRoutes.KIOSKS)
+  kiosk(
+    @CurrentUser() user: JwtPayload,
+    @Headers("idempotency-key") key: string | undefined,
+    @Body(new ZodValidationPipe(KioskActionSchema)) action: KioskAction,
+  ) {
+    return this.guild.kiosks(user.playerId, {
+      action,
+      key: requireIdempotencyKey(key),
+    });
   }
 
   @Get("directory")

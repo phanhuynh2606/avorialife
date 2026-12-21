@@ -580,6 +580,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           guild.createCostXu,
           `Góp tối đa ${number.format(guild.donationLimitXu)} Xu/ngày · Chăm vườn tối đa ${guild.careLimit} lượt/ngày · Cooldown rời ${guild.leaveCooldownHours} giờ`,
         ],
+        ["Ki-ốt phố đi bộ / tuần", guild.kiosk.rentXu, `${guild.kiosk.guestsPerHour} khách/giờ · Giá ${guild.kiosk.kioskPricePercent}% · Thuế ${guild.kiosk.taxPercent}% · Trần ${number.format(guild.kiosk.capXu)} Xu · Khác nhóm +${guild.kiosk.neighborPercent}% (tối đa ${guild.kiosk.bonusCapPercent}%) · Cùng nhóm chia cho 1 + ${guild.kiosk.competitionPercent}% × số quầy cạnh tranh`],
         ...guild.levels.map((lv, idx) => [
           `Cấp ${idx + 1}`,
           lv.upgradeCostXu,

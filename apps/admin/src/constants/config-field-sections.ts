@@ -298,6 +298,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
   ],
   guild: [
+    { label: "Ki-ốt phố đi bộ", desc: "Áp dụng từ đầu tuần game tiếp theo.", keys: ["kiosk"] },
     {
       label: "Lập nhóm & quỹ chung",
       desc: "Cấp mở, phí và trần đóng góp bằng Xu, thời gian chờ khi rời nhóm tính bằng giờ.",

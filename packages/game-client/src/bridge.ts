@@ -80,6 +80,7 @@ export type CapturedFrame = {
 };
 
 export type GameCommand =
+  | { type: "kioskNames"; names: {slot:number;name:string}[] }
   | { type: "captureFrame"; done: (frame: CapturedFrame | null) => void }
   | { type: "setPhoto"; session: PhotoSession | null }
   | { type: "fishing"; view: FishingView | null }
@@ -405,6 +406,7 @@ export function createGameBridge() {
     send: (cmd: GameCommand) => {
       if (cmd.type === "setPhoto") photo = cmd.session;
       if (
+        cmd.type === "kioskNames" ||
         cmd.type === "setColorPreset" ||
         cmd.type === "setFarm" ||
         cmd.type === "fishing" ||
