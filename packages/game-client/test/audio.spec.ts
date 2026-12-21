@@ -109,7 +109,7 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   expect(listener).toHaveBeenCalledTimes(1);
   expect(storage.setItem).toHaveBeenCalledWith(
     "avoria.audio.volumes",
-    '{"music":1,"sfx":1,"voice":1,"engine":0.4,"chat":0.4}',
+    '{"music":0.6,"sfx":1,"voice":1,"engine":0.4,"chat":0.4}',
   );
   unsubscribe();
   audio.setAudioVolume("sfx", 0);
@@ -128,7 +128,7 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   const second = new EventTarget() as AudioScheduledSourceNode;
   trackVoice(first, voice);
   trackVoice(second, voice);
-  expect(music).toHaveBeenLastCalledWith(0.5, 0, 0.02);
+  expect(music).toHaveBeenLastCalledWith(0.18, 0, 0.02);
   audio.setAudioVolume("music", 0.5);
   first.dispatchEvent(new Event("ended"));
   expect(music).toHaveBeenLastCalledWith(0.125, 0, 0.02);

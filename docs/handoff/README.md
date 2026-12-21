@@ -64,7 +64,7 @@
 - [Bản đồ Local Guide](city/city-guide-map-2026-12-21/README.md) · Thẻ địa điểm (giờ mở, dịch vụ, mẹo, văn hoá) và ghim tối đa 3 chặng nối tiếp.
 - [Đền Ngọc Sơn](city/ngoc-son-temple-2026-12-21/README.md) · Dải 4 nút ở sân đền (đọc bia, vái lễ, thỉnh chuông, xin lời chúc), bảng bia và bảng lời chúc ở 1366×768 và 375×667.
 - [Menu Trà Đá Bà Tư](city/tea-menu-2026-12-21/README.md) · Bảng quán, menu 3 món (món thiếu Xu bị mờ), thông báo lời Bà Tư và phần thưởng sau khi gọi ở 1366×768 và 375×667.
-- [Hoạt ảnh nhân vật](client/character-animation-review.md) · [Dáng đi](client/gait-softness/README.md) · [Áo mưa, đèn và biển](client/raincoat-headlight-signs/) · [Âm thanh](client/audio/pixabay-manifest.md) · [So sánh Highvale & TSL vs GLSL](client/highvale-comparison/README.md) · [Ánh sáng, áo shipper và xe đỗ](client/highvale-comparison/fix-s4-m7-l4/summary.json)
+- [Hoạt ảnh nhân vật](client/character-animation-review.md) · [Dáng đi](client/gait-softness/README.md) · [Áo mưa, đèn và biển](client/raincoat-headlight-signs/) · [Âm thanh](client/audio/README.md) · [So sánh Highvale & TSL vs GLSL](client/highvale-comparison/README.md) · [Ánh sáng, áo shipper và xe đỗ](client/highvale-comparison/fix-s4-m7-l4/summary.json)
 - [Highvale T3 và T5](client/highvale-t3-t5-2026-12-20/README.md) · Bóng đổ, màu, tán lá và cửa sổ.
 - [Highvale T4 · Mặt đường mưa](client/highvale-t4-2026-12-20/README.md) · Ảnh và số đo P95, draw call.
 - [Highvale T7 · Thân xe khi tăng tốc, phanh và vào cua](client/highvale-t7-2026-12-21/README.md) · So sánh WebGPU và WebGL2.

@@ -56,7 +56,10 @@ export function KitchenPanel({ embedded = false, onClose, onChanged }: KitchenPa
     {error && <div className="gpn-err">{error}</div>}
     {!data && !loadError && <div className="gpn-empty">Đang tải…</div>}
     {data && <KitchenBody data={data} now={now} busy={busy} act={(path, body) => void act(path, body).then((ok) => {
-      if (ok && path.endsWith(ApiRoutes.KITCHEN.COOK)) playSound("cook_fry");
+      if (ok && path.endsWith(ApiRoutes.KITCHEN.COOK) && "recipeCode" in body) {
+        const recipe = data.recipes.find((r) => r.code === body.recipeCode);
+        playSound(/^(canh|súp|cháo|phở|lẩu) | luộc(?: |$)/iu.test(recipe?.name ?? "") ? "cook_boil" : "cook_fry");
+      }
       else if (ok && path.endsWith(ApiRoutes.KITCHEN.COLLECT)) playSound("cook_done");
     })} />}
   </GamePanel>;

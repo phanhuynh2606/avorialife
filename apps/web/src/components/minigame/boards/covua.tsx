@@ -72,7 +72,10 @@ export default function CoVuaBoard({ view: v, mySeat, seats, canAct, act, hints 
   const prev = usePrev(v);
   useEffect(() => {
     if (!prev) return;
-    if (v.last && (prev.last?.from !== v.last.from || prev.last?.to !== v.last.to)) sfx.knock(!!prev.board[v.last.to]);
+    if (v.last && (prev.last?.from !== v.last.from || prev.last?.to !== v.last.to)) {
+      if (prev.board[v.last.to]) sfx.knock(true);
+      else sfx.sample("piece_place");
+    }
     if (v.check && !prev.check && !v.over) {
       sfx.check();
       fx.banner("Chiếu!", "red");

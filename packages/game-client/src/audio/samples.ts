@@ -114,10 +114,10 @@ function soundUrl(sample: string) {
 
 export function playSound(
   name: SoundName,
-  opts?: { volume?: number; rate?: number; bus?: "voice" },
+  opts?: { volume?: number; rate?: number; bus?: "voice" | "chat" },
 ): void {
   const volume = opts?.volume ?? 1;
-  const bus = opts?.bus ?? (name === "ui_notify" ? "chat" : "sfx");
+  const bus = opts?.bus ?? "sfx";
   const rate = opts?.rate ?? 1 + (Math.random() * 2 - 1) * PITCH_VARIATION;
   if (
     !getAudioVolumes()[bus] ||

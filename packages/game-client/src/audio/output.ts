@@ -1,4 +1,4 @@
-const DEFAULT_VOLUMES = { music: 1, sfx: 1, voice: 1, engine: 1, chat: 1 };
+const DEFAULT_VOLUMES = { music: 0.6, sfx: 0.8, voice: 1, engine: 1, chat: 1 };
 const STORAGE_KEY = "avoria.audio.volumes";
 const MASTER_THRESHOLD_DB = -12;
 const MASTER_RATIO = 4;

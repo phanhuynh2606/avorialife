@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sfx } from "../../../lib/minigame-sfx";
 
 import type { BoardProps } from "./types";
@@ -36,6 +36,20 @@ export default function BauCuaBoard({ view, mySeat, seats, canAct, act }: BoardP
   const name = (s: number) => seats[s]?.name ?? `Ghế ${s + 1}`;
   const me = mySeat ?? -1;
   const myBets = view.bets[me];
+  const previous = useRef(view);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = view;
+    if (me < 0) return;
+    if (myBets && before.round === view.round &&
+        FACES.some(({ f }) => myBets[f] > (before.bets[me]?.[f] ?? 0))) {
+      sfx.sample("chip_bet");
+    }
+    if (view.result && !before.result && view.result.winners.length) {
+      if (view.result.winners.includes(me)) sfx.win();
+      else sfx.sample("game_lose");
+    }
+  }, [view, me, myBets]);
   const open = canAct && me >= 0 && !view.ready[me] && !view.result;
   const done = Math.min(view.round, view.rules.rounds);
   const rollKey = view.roll ? `${done}:${view.roll.join()}` : "";

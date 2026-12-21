@@ -1,6 +1,6 @@
-// Âm thanh minigame tổng hợp bằng WebAudio (0 file âm thanh): xúc xắc, bước ngựa, đá, xuất chuồng, lên đích, thắng.
+// Âm thanh minigame qua Web Audio: xúc xắc, bước ngựa, đá, xuất chuồng, lên đích, thắng.
 // Tắt/bật lưu localStorage; AudioContext chỉ tạo sau thao tác đầu của người chơi (trình duyệt chặn tự phát).
-import { getAudioOutput } from "@avoria/game-client/audio";
+import { getAudioOutput, playSound } from "@avoria/game-client/audio";
 
 const KEY = "avoria.mg.sfx";
 let muted = (() => {
@@ -105,6 +105,9 @@ function strike(m: (typeof MATERIAL)[PieceMaterial], delay: number, pitch: numbe
 const DICE_SEC = 0.9;
 
 export const sfx = {
+  sample(name: "card_shuffle" | "chip_bet" | "game_lose" | "piece_place") {
+    if (!muted) playSound(name);
+  },
   dice() {
     playClip("/mp3/lac_xuc_xac.mp3", () => {
       for (let i = 0; i < 9; i++) noise(1400 + Math.random() * 2600, 0.04, 0.22, i * 0.08);

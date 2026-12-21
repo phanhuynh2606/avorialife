@@ -364,7 +364,7 @@ export function useCity(input: Input) {
         setChatMessages((prev) => [...prev.slice(-49), ev]);
         if (!ownMessage) {
           setIncomingChatId(ev.id);
-          if (loadSettings().chatSound) playSound("ui_notify");
+          if (loadSettings().chatSound) playSound("ui_notify", { bus: "chat" });
         }
         bridge.send({ type: "chatBubble", playerId: ownMessage ? "self" : ev.senderId, text: ev.message, durationMs: 5000 });
       },

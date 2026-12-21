@@ -2,6 +2,7 @@
 
 import { LIVESTOCK_CONFIG } from "@avoria/game-config";
 import { useCallback, useRef, useState } from "react";
+import { playSound } from "@avoria/game-client/audio";
 import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
 import type { BarnView } from "../components/BarnPanel";
 import { api } from "../lib/api";
@@ -30,9 +31,15 @@ export function useFarm(bridge: Bridge) {
   }, [bridge]);
 
   const commitFarm = useCallback((next: FarmState) => {
+    const previous = farmRef.current;
+    if (!visitingRef.current && previous && next.plots.some((plot) =>
+      plot.status === "READY" && previous.plots.some((old) =>
+        old.plotIndex === plot.plotIndex && old.plantedAt === plot.plantedAt && old.status === "GROWING"
+      )
+    )) playSound("farm_ripe");
     farmRef.current = next;
     setFarm(next);
-    sendFarm(next);
+    if (!visitingRef.current) sendFarm(next);
   }, [sendFarm]);
 
   const commitVisit = useCallback((next: VisitFarmData | null) => {
@@ -63,11 +70,8 @@ export function useFarm(bridge: Bridge) {
     ]);
     const parsed = serverDate ? Date.parse(serverDate) : NaN;
     const value = { mastery: plots.mastery, plots: plots.plots, trees: trees.trees, items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
-    farmRef.current = value;
-    setFarm(value);
-    // đang thăm vườn bạn thì cảnh vẫn hiện vườn bạn, chỉ cập nhật dữ liệu nhà
-    if (!visitingRef.current) sendFarm(value);
-  }, [sendFarm]);
+    commitFarm(value);
+  }, [commitFarm]);
 
   // Tải lại vườn bạn đang thăm; bỏ kết quả nếu người chơi đã sang vườn khác trong lúc chờ
   const refreshVisit = useCallback(async () => {

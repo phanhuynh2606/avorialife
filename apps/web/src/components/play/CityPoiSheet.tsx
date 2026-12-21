@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { playSound } from "@avoria/game-client/audio";
+import { useEffect, useState } from "react";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { FISHING_CONFIG, NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, TEA_GREETINGS, TEA_MENU, type PoiService, type TeaMenuItem } from "@avoria/game-config";
 import { idempotentApi, ApiError } from "../../lib/api";
@@ -53,6 +54,10 @@ export function CityPoiSheet({ onNavigate, bridge, onFoot, poi, level, side, veh
   const [busy, setBusy] = useState(false);
   const def = POIS.find((p) => p.code === poi);
   const has = (s: PoiService) => !!def?.services?.includes(s);
+  const shop = has(POI_SERVICE.PLAYER_SHOP) || has(POI_SERVICE.VEHICLE_SHOP) || has(POI_SERVICE.TICKET_SHOP);
+  useEffect(() => {
+    if (shop) playSound("door_shop");
+  }, [poi, shop]);
   const refresh = () => void onChanged().catch(() => undefined);
 
   // Gọi 1 dịch vụ trả Xu: khoá nút khi đang gửi, xong thì tải lại hồ sơ và đóng bảng

@@ -37,7 +37,7 @@ export function useBackgroundAudio(
       const now = performance.now();
       if (now - lastClick < 60) return;
       lastClick = now;
-      playSound("ui_click");
+      playSound(event.target.closest('[role="switch"]') ? "ui_toggle" : "ui_click");
     };
     document.addEventListener("click", click, true);
     return () => document.removeEventListener("click", click, true);
