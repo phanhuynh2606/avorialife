@@ -60,7 +60,7 @@ export interface LedgerEntry {
   playerName: string;
   type: string;
   amount: number;
-  currency: "Xu" | "Lượng" | "Ruby";
+  currency: ReturnType<typeof import("../constants/ledger-labels").currencyLabel> | "Ruby";
   balanceAfter: number;
   reason: string;
   time: string;
