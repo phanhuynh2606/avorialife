@@ -7,7 +7,8 @@ import {
   type PrismaClient,
 } from "@avoria/database";
 import { rewardFor, ticketRewardFor, wagerPayout, type GameResult } from "@avoria/domain";
-import { DAY_MS, getGameDayStart, WEEKLY_BOARDS, type MinigameConfig } from "@avoria/game-config";
+import type { LakeView } from "@avoria/contracts";
+import { WALKING_STOPS, DAY_MS, getGameDayStart, WEEKLY_BOARDS, type MinigameConfig } from "@avoria/game-config";
 
 export function quickTickets(
   config: MinigameConfig,
@@ -80,7 +81,7 @@ export interface MinigameWalletStore {
   ): Promise<{ deltas: Record<string, number> }>;
   /** Gọi lúc realtime khởi động: ván còn PLAYING là ván mất theo process cũ, hoàn cược hết. */
   recoverOpenMatches(): Promise<number>;
-  /** Thưởng Phiếu Giải Trí sau ván đối kháng PvP (không có bot), idempotent và khóa trần 30 phiếu/ngày. */
+  checkin?(playerId: string, stop: string, config: MinigameConfig, now: Date): Promise<LakeView>;
   awardQuick?(
     playerId: string,
     roundId: string,
@@ -89,6 +90,7 @@ export interface MinigameWalletStore {
     config: MinigameConfig,
     now: Date,
   ): Promise<number>;
+  /** Thưởng Phiếu Giải Trí sau ván đối kháng PvP (không có bot), idempotent và khóa trần 30 phiếu/ngày. */
   awardTickets?(input: {
     matchKey: string;
     game: string;
@@ -337,6 +339,47 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
       return refunded;
     },
 
+    async checkin(playerId, stop, config, now) {
+      return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
+        const day = getGameDayStart(now);
+        const { lakeDay, lakeStops } = await tx.player.findUniqueOrThrow({
+          where: { id: playerId },
+          select: { lakeDay: true, lakeStops: true },
+        });
+        if (lakeDay && lakeDay > day)
+          throw new Error("Ngày check-in đã kết thúc");
+        const stops = lakeDay?.getTime() === day.getTime() ? lakeStops : [];
+        const result: LakeView = { ok: true, stops, tickets: 0 };
+        if (stops.includes(stop)) return result;
+        stops.push(stop);
+        await tx.player.update({
+          where: { id: playerId },
+          data: { lakeDay: day, lakeStops: stops },
+        });
+        if (!WALKING_STOPS.every((p) => stops.includes(p.code))) return result;
+        const earned = await earnedTicketsToday(tx, playerId, day);
+        result.tickets = Math.max(
+          0,
+          Math.min(
+            config.quick.lakeTickets,
+            config.economy.ticket.dailyCap - earned,
+          ),
+        );
+        const key = `lake:${playerId}:${day.getTime()}`;
+        if (result.tickets)
+          await applyLedger(
+            tx,
+            playerId,
+            [{ currency: "TICKET", delta: BigInt(result.tickets) }],
+            "TICKET_REWARD",
+            { type: "lake_checkin", id: day.toISOString() },
+            key,
+            now,
+          );
+        return result;
+      });
+    },
     async awardQuick(playerId, roundId, score, max, config, now) {
       return db.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;

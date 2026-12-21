@@ -44,10 +44,53 @@ const pos = z.number().int().positive();
 export const MOLE_MIN_LEVEL = 10;
 export const MOLE_GAME_POI = "khu_tro_choi";
 
+const DEFAULT_QUICK = {
+  quizCount: 8,
+  questionMs: 6000,
+  lakeTickets: 10,
+  ringMs: 30000,
+  ringThrows: 8,
+  ringSweepMs: 1250,
+  ringWidth: 18,
+  rhythmMs: 45000,
+  beatMs: 600,
+  perfectMs: 65,
+  goodMs: 150,
+  latencyMs: 120,
+  paidRounds: 5,
+  maxTickets: 5,
+  weeklyPercent: 70,
+};
+
 const QuickGameSchema = z
   .object({
     quizCount: z.number().int().min(5).max(10),
     questionMs: z.number().int().min(3000).max(12000),
+    lakeTickets: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .default(DEFAULT_QUICK.lakeTickets),
+    ringMs: z
+      .number()
+      .int()
+      .min(15000)
+      .max(60000)
+      .default(DEFAULT_QUICK.ringMs),
+    ringThrows: z
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .default(DEFAULT_QUICK.ringThrows),
+    ringSweepMs: z
+      .number()
+      .int()
+      .min(600)
+      .max(3000)
+      .default(DEFAULT_QUICK.ringSweepMs),
+    ringWidth: z.number().int().min(5).max(40).default(DEFAULT_QUICK.ringWidth),
     rhythmMs: z.number().int().min(30000).max(60000),
     beatMs: z.number().int().min(500).max(1500),
     perfectMs: z.number().int().min(20).max(100),
@@ -62,19 +105,6 @@ const QuickGameSchema = z
       quizCount * questionMs >= 30000 && quizCount * questionMs <= 60000,
     "Ván đố vui phải dài 30–60 giây",
   );
-const DEFAULT_QUICK = {
-  quizCount: 8,
-  questionMs: 6000,
-  rhythmMs: 45000,
-  beatMs: 600,
-  perfectMs: 65,
-  goodMs: 150,
-  latencyMs: 120,
-  paidRounds: 5,
-  maxTickets: 5,
-  weeklyPercent: 70,
-};
-
 const MoleGameSchema = z.object({
   enabled: z.boolean(),
   durationMs: pos.max(120_000),

@@ -7,7 +7,8 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { RAINBOW, RAINBOW_TITLE, RAINBOW_CARD, LAKE_RAINBOW_SPOT, DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { WalkingStreet } from "../../components/minigame/WalkingStreet";
+import { walkingStopAt, RAINBOW, RAINBOW_TITLE, RAINBOW_CARD, LAKE_RAINBOW_SPOT, DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { isHudPhoneApp, PHONE_APP, type PhoneApp } from "../../components/PhonePanel";
@@ -282,6 +283,7 @@ export default function PlayPage() {
     cityIntroOpen, triggerCityIntro, closeCityIntro,
     storyOpen, setStoryOpen, unlock, closeUnlock, unlockGuide, setUnlockGuide,
   } = useGuidance({ bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, dialogSceneReady, refreshFarm });
+  const [lakeStop, setLakeStop] = useState<ReturnType<typeof walkingStopAt>>();
   const [nearLake, setNearLake] = useState(false);
   const [claimedRainbow, setClaimedRainbow] = useState<string>();
   const [claimingRainbow, setClaimingRainbow] = useState(false);
@@ -409,6 +411,7 @@ export default function PlayPage() {
     if (event.type === "cityMove") {
       // Điện thoại mở sau lần di chuyển cuối vẫn cần vị trí thật ngay khi hiển thị.
       cityPosition.current = { spawn: citySpawn, event };
+      setLakeStop(walkingStopAt(event));
       setNearLake(Math.hypot(event.x - LAKE_RAINBOW_SPOT.x, event.y - LAKE_RAINBOW_SPOT.y) <= RAINBOW.radius);
       setRiding(!!event.riding);
       sendMove(event.x, event.y, event.riding, event.vehicleYaw, event.vault);
@@ -824,6 +827,10 @@ export default function PlayPage() {
         touchAction: "none",
       }}
     >
+      {outdoors && !guest && lakeStop && realtimeRef.current && (
+        <WalkingStreet key={lakeStop.code} stop={lakeStop} rt={realtimeRef.current} onBalanceChanged={load}
+          navigate={setNavTarget} />
+      )}
       {outdoors && !guest && nearLake && weather?.rainbowEndsAt && claimedRainbow !== weather.rainbowEndsAt && (
         <button type="button" className="gpn-btn" disabled={claimingRainbow}
           style={{ position: "absolute", left: "50%", bottom: "22%", transform: "translateX(-50%)", zIndex: 5 }}

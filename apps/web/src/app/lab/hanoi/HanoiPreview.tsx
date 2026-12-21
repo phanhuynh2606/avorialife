@@ -514,7 +514,7 @@ export default function HanoiPreview() {
           <HanoiGeometry lighting map={scenery} labDetail={labDetail} ambientTier={ambientTier} />
         )}
         <HanoiFlagMapContext.Provider value={scenery}>
-          <HanoiDetails night={night ? 1 : 0} />
+          <HanoiDetails lampLights={traffic === "low" ? 0 : undefined} night={night ? 1 : 0} />
         </HanoiFlagMapContext.Provider>
         <HanoiPerimeter bounds={map.bounds} />
         <SatelliteOverlay

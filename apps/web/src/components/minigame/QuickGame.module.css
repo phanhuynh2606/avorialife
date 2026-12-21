@@ -64,3 +64,25 @@
   background: var(--note);
   box-shadow: 0 0 14px var(--note);
 }
+
+.meter {
+  position: relative;
+  background: #342135;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #966851;
+}
+.meter span,
+.meter i {
+  position: absolute;
+  inset-block: 0;
+  background: #ffc044;
+  border-radius: 6px;
+}
+.meter i {
+  inset-block: -4px;
+  background: white;
+  width: 5px;
+  transform: translateX(-50%);
+  box-shadow: 0 0 4px black;
+}

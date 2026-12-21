@@ -32,7 +32,7 @@ import { GUILD_CONFIG } from "./guild";
 import { REFERRAL_CONFIG } from "./referral";
 import { MINIGAME_CONFIG } from "./minigame";
 import { HANOI_EXPLORER_TITLE } from "./hanoi-discovery";
-export { CITY_NAVIGATION_POIS, HANOI_DISCOVERIES, HANOI_DISCOVERY_GROUPS, HANOI_EXPLORER_STOPS, HANOI_EXPLORER_TITLE } from "./hanoi-discovery";
+export { WALKING_STOPS, RING_STALL, walkingStopAt, ringPower, CITY_NAVIGATION_POIS, HANOI_DISCOVERIES, HANOI_DISCOVERY_GROUPS, HANOI_EXPLORER_STOPS, HANOI_EXPLORER_TITLE } from "./hanoi-discovery";
 import { SIDE_TITLES } from "./side-quests";
 import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
 

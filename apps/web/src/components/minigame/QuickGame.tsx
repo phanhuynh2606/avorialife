@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ringPower } from "@avoria/game-config";
 import type { QuickIntent, QuickView } from "@avoria/contracts";
 import type { createRealtimeClient } from "../../lib/realtime";
 import { sfx } from "../../lib/minigame-sfx";
@@ -12,7 +13,7 @@ export function QuickGame({
   onBack,
   onBalanceChanged,
 }: {
-  game: "quiz" | "rhythm";
+  game: "quiz" | "rhythm" | "ring";
   rt: ReturnType<typeof createRealtimeClient>;
   onBack(): void;
   onBalanceChanged(): Promise<unknown>;
@@ -84,6 +85,10 @@ export function QuickGame({
       if (active.current !== reply.roundId) return;
       if (intent.action === "start" || intent.action === "read")
         origin.current = (sent + performance.now()) / 2 - reply.elapsed;
+      if (intent.action === "throw" && reply.ring?.attempt === reply.max) {
+        void send({ action: "read", roundId: reply.roundId });
+        return;
+      }
       if (reply.tickets !== undefined) {
         active.current = undefined;
         void refresh.current();
@@ -138,14 +143,25 @@ export function QuickGame({
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [game, id, done, tap]);
+  const ring = view?.ring;
   const q = view?.question;
   return (
     <section className={styles.box}>
-      <h3>{game === "quiz" ? "Đố vui văn hoá Việt Nam" : "Nhịp điệu"}</h3>
+      <h3>
+        {game === "quiz"
+          ? "Đố vui văn hoá Việt Nam"
+          : game === "ring"
+            ? "Ném vòng"
+            : "Nhịp điệu"}
+      </h3>
       {error && <p role="alert">{error}</p>}
       {view && (
         <strong aria-live="polite">
-          {view.score} / {view.max} điểm {view.hit && !done && " · " + view.hit}
+          {view.score} / {view.max} điểm{" "}
+          {view.hit &&
+            !done &&
+            " · " +
+              (ring ? (view.hit === "Good" ? "Trúng" : "Trượt") : view.hit)}
         </strong>
       )}
       {view?.breakdown && (
@@ -161,7 +177,9 @@ export function QuickGame({
               ? `+${view.tickets} Phiếu Giải Trí`
               : game === "quiz"
                 ? "Chọn một đáp án trước khi hết giờ. Câu mới tự hiện khi đồng hồ về 0."
-                : "Chạm làn hoặc nhấn D F J K khi nốt chạm vạch vàng."}
+                : game === "ring"
+                  ? "Bấm Ném khi kim trắng vào vùng vàng. Mỗi lần trúng được một điểm."
+                  : "Chạm làn hoặc nhấn D F J K khi nốt chạm vạch vàng."}
           </p>
           <button
             className="gpn-btn"
@@ -177,7 +195,29 @@ export function QuickGame({
             {q && `Câu ${q.index + 1} · `}
             {Math.max(0, Math.ceil((until! - elapsed) / 1000))} giây
           </div>
-          {q ? (
+          {ring ? (
+            <>
+              <div className={styles.meter}>
+                <span
+                  style={{ left: ring.target + "%", width: ring.width + "%" }}
+                />
+                <i style={{ left: ringPower(elapsed, ring.sweepMs) + "%" }} />
+              </div>
+              <button
+                className="gpn-btn"
+                disabled={busy || elapsed >= view.duration}
+                onClick={() =>
+                  void send({
+                    action: "throw",
+                    roundId: view.roundId,
+                    attempt: ring.attempt,
+                  })
+                }
+              >
+                Ném · Còn {view.max - ring.attempt} vòng
+              </button>
+            </>
+          ) : q ? (
             <>
               <h4>{q.text}</h4>
               {q.choices.map((choice, i) => (

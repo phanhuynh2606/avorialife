@@ -26,6 +26,7 @@ import {
   LANDMARK_MOUNT_R,
   LANDMARK_SHADOW_R,
 } from "./HanoiLandmarks";
+import { WalkingGates } from "./WalkingGates";
 import { HanoiSigns } from "./HanoiSigns";
 import type { GameBridge } from "../bridge";
 import { ChunkedMesh } from "./ChunkedMesh";
@@ -443,6 +444,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       />)}
       <ServiceBuildings />
       <GameHall />
+      <WalkingGates night={night} />
       <HanoiSigns districtSigns={details.districtSigns} night={night} hideNamHuongPlaque onReady={onSignsReady} />
       {layer(3, <HanoiFlags prepared={details.flags} night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />)}
       {layer(4, <SidewalkLife placements={details.sidewalk} showVignettes={lampLights !== 0} />)}

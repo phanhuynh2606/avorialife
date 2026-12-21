@@ -41,6 +41,8 @@ enum ProfileVisibility {
 }
 
 model Player {
+  lakeDay DateTime? @map("lake_day")
+  lakeStops String[] @default([]) @map("lake_stops")
   cropMastery CropMastery[]
   id          String  @id @default(uuid())
   accountId   String  @unique @map("account_id")

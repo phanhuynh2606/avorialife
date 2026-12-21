@@ -1,0 +1,1 @@
+ALTER TABLE "players" ADD COLUMN "lake_day" TIMESTAMP(3), ADD COLUMN "lake_stops" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

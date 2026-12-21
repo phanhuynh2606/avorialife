@@ -3,7 +3,18 @@ import { z } from "zod";
 const roundId = z.string().uuid();
 export const QuickIntentSchema = z.discriminatedUnion("action", [
   z
-    .object({ action: z.literal("start"), game: z.enum(["quiz", "rhythm"]) })
+    .object({
+      action: z.literal("start"),
+      game: z.enum(["quiz", "rhythm", "ring"]),
+    })
+    .strict(),
+  z.object({ action: z.literal("checkin") }).strict(),
+  z
+    .object({
+      action: z.literal("throw"),
+      roundId,
+      attempt: z.number().int().nonnegative(),
+    })
     .strict(),
   z.object({ action: z.literal("read"), roundId }).strict(),
   z.object({ action: z.literal("cancel"), roundId }).strict(),
@@ -24,6 +35,7 @@ export const QuickIntentSchema = z.discriminatedUnion("action", [
     .strict(),
 ]);
 export type QuickIntent = z.infer<typeof QuickIntentSchema>;
+export type LakeView = { ok: true; stops: string[]; tickets: number };
 export type QuickView = {
   ok: true;
   roundId: string;
@@ -39,6 +51,7 @@ export type QuickView = {
     until: number;
     correct?: number;
   };
+  ring?: { target: number; width: number; sweepMs: number; attempt: number };
   notes?: { at: number; lane: number }[];
   hit?: "Perfect" | "Good" | "Miss";
   breakdown?: { perfect: number; good: number; miss: number };

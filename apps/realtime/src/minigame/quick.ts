@@ -1,6 +1,12 @@
 import { randomInt, randomUUID } from "node:crypto";
-import type { QuickIntent, QuickView } from "@avoria/contracts";
-import { MOLE_GAME_POI, type MinigameConfig } from "@avoria/game-config";
+import type { LakeView, QuickIntent, QuickView } from "@avoria/contracts";
+import {
+  walkingStopAt,
+  RING_STALL,
+  ringPower,
+  MOLE_GAME_POI,
+  type MinigameConfig,
+} from "@avoria/game-config";
 import { ARCADE_QUIZ } from "@avoria/game-config/arcade-quiz";
 import { HubError, requireRange, type HubDeps, type HubPlayer } from "./table";
 
@@ -12,13 +18,30 @@ function shuffle<T>(items: T[]) {
   return items;
 }
 
+function requireStop(player: HubPlayer) {
+  const stop = !player.interior && player.pos && walkingStopAt(player.pos);
+  if (!stop)
+    throw new HubError("NOT_IN_RANGE", "Hãy đến gần điểm check-in Hồ Gươm");
+  return stop;
+}
+function requireVenue(player: HubPlayer, ring: boolean) {
+  if (!ring) return requireRange(player, MOLE_GAME_POI);
+  const stop = requireStop(player);
+  if (stop.code !== RING_STALL.code)
+    throw new HubError("NOT_IN_RANGE", "Hãy đến quầy Ném vòng ở bờ Tây");
+}
+
 function makeRound(
-  game: "quiz" | "rhythm",
+  game: "quiz" | "rhythm" | "ring",
   rules: MinigameConfig["quick"],
   start: number,
 ) {
   const quiz = game === "quiz";
-  const duration = quiz ? rules.questionMs * rules.quizCount : rules.rhythmMs;
+  const duration = quiz
+    ? rules.questionMs * rules.quizCount
+    : game === "ring"
+      ? rules.ringMs
+      : rules.rhythmMs;
   const questions = quiz
     ? shuffle([...ARCADE_QUIZ])
         .slice(0, rules.quizCount)
@@ -35,7 +58,7 @@ function makeRound(
     : [];
   const notes: NonNullable<QuickView["notes"]> = [];
   let seed = randomInt(1, 2147483647);
-  if (!quiz)
+  if (game === "rhythm")
     for (
       let at = 2 * rules.beatMs;
       at + rules.goodMs + rules.latencyMs < duration;
@@ -51,7 +74,21 @@ function makeRound(
     duration,
     questions,
     notes,
-    max: quiz ? questions.length : notes.length * 2,
+    ring:
+      game === "ring"
+        ? {
+            attempt: 0,
+            width: rules.ringWidth,
+            sweepMs: rules.ringSweepMs,
+            target: randomInt(0, 101 - rules.ringWidth),
+          }
+        : undefined,
+    max:
+      game === "ring"
+        ? rules.ringThrows
+        : quiz
+          ? questions.length
+          : notes.length * 2,
     score: 0,
     last: -1,
     perfect: 0,
@@ -76,7 +113,7 @@ export class QuickGames {
   async command(
     player: HubPlayer,
     intent: QuickIntent,
-  ): Promise<QuickView | { ok: true }> {
+  ): Promise<LakeView | QuickView | { ok: true }> {
     const id = player.playerId;
     const now = this.deps.now();
     const times = (this.times.get(id) ?? []).filter((t) => now - t < 1000);
@@ -87,10 +124,24 @@ export class QuickGames {
     this.deps.setTimer(() => {
       if (this.times.get(id) === times) this.times.delete(id);
     }, 1000);
+    if (intent.action === "checkin") {
+      const config = await this.deps.config.get();
+      const stop = requireStop(player);
+      if (!this.deps.wallet?.checkin)
+        throw new HubError("UNAVAILABLE", "Chưa thể check-in");
+      const result = await this.deps.wallet.checkin(
+        id,
+        stop.code,
+        config,
+        new Date(this.deps.now()),
+      );
+      if (result.tickets) this.deps.balanceChanged?.(id);
+      return result;
+    }
     if (intent.action === "start") {
-      requireRange(player, MOLE_GAME_POI);
+      requireVenue(player, intent.game === "ring");
       const { quick } = await this.deps.config.get();
-      requireRange(player, MOLE_GAME_POI);
+      requireVenue(player, intent.game === "ring");
       if (this.has(id) || this.seated(id))
         throw new HubError("BUSY", "Bạn đang chơi một ván khác");
       const round = makeRound(intent.game, quick, this.deps.now());
@@ -107,9 +158,9 @@ export class QuickGames {
       this.clear(id);
       return { ok: true };
     }
-    requireRange(player, MOLE_GAME_POI);
+    requireVenue(player, !!r.ring);
     const elapsed = now - r.start;
-    if (elapsed >= r.duration) {
+    if (elapsed >= r.duration || r.ring?.attempt === r.max) {
       if (intent.action !== "read") throw new HubError("TIME", "Đã hết giờ");
       this.clear(id);
       const config = await this.deps.config.get();
@@ -139,6 +190,19 @@ export class QuickGames {
     }
     const { questionMs, perfectMs, goodMs, latencyMs } = r.rules;
     let hit: QuickView["hit"];
+    if (intent.action === "throw") {
+      const ring = r.ring;
+      if (!ring || ring.attempt !== intent.attempt)
+        throw new HubError("STALE", "Lượt ném đã đóng");
+      const hits = (ms: number) => {
+        const power = ringPower(ms, ring.sweepMs);
+        return power >= ring.target && power <= ring.target + ring.width;
+      };
+      hit = hits(elapsed) || hits(elapsed - latencyMs) ? "Good" : "Miss";
+      if (hit === "Good") r.score++;
+      ring.attempt++;
+      ring.target = randomInt(0, 101 - ring.width);
+    }
     if (intent.action === "answer") {
       const q = r.questions[Math.floor(elapsed / questionMs)];
       if (!q || q.token !== intent.token || q.answered)
@@ -180,6 +244,7 @@ export class QuickGames {
       score,
       max,
       elapsed,
+      ...(r.ring ? { ring: { ...r.ring } } : {}),
       ...(elapsed === 0 && r.notes.length ? { notes: r.notes } : {}),
       ...(q
         ? {
