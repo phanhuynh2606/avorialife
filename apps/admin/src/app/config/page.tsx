@@ -4,13 +4,7 @@ import Link from "next/link";
 import type { AdminPublishResponse } from "@avoria/contracts";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  Check,
-  RotateCcw,
-  Search,
-  Shield,
-  Upload,
-} from "lucide-react";
+import { Check, RotateCcw, Search, Shield, Upload } from "lucide-react";
 import { CodeComparison } from "../../components/config/CodeComparison";
 import { ConfigEditorial } from "../../components/config/ConfigEditorial";
 import { CropsConfigEditor } from "../../components/config/CropsConfigEditor";
@@ -80,6 +74,7 @@ function ConfigManagementContent() {
   } = useAdminStore();
 
   const canPublish = useCan("config.publish");
+  const [choosing, setChoosing] = useState(false);
   const [groupFilter, setGroupFilter] = useState<"all" | DomainGroupId>("all");
   const [domainSearch, setDomainSearch] = useState("");
   const [versions, setVersions] = useState<
@@ -205,13 +200,20 @@ function ConfigManagementContent() {
                 <p role="alert" className="text-sm text-rose-500">
                   Không tải được cấu hình: {configError}
                 </p>
-                <Button type="button" variant="outline" size="sm" onClick={() => loadAll()}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => loadAll()}
+                >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Thử lại
                 </Button>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Đang tải cấu hình đang chạy…</p>
+              <p className="text-sm text-muted-foreground">
+                Đang tải cấu hình đang chạy…
+              </p>
             )}
           </CardContent>
         </Card>
@@ -235,114 +237,129 @@ function ConfigManagementContent() {
 
   return (
     <AdminShell>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <PageHeader
           title="Sửa cấu hình game"
           description={`${CONFIG_DOMAINS_META.length} phân hệ cấu hình độc lập theo ADR-026. Chỉnh trực quan trên biểu mẫu → Kiểm tra Zod Schema → Publish.`}
         />
 
-        <ConfigEditorial
-          publication={publication}
-          canPublish={canPublish}
-        />
-
-        {/* Bộ lọc nhóm & Lưới chọn 27 Domain */}
-        <Card>
-          <CardContent className="p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setGroupFilter("all")}
-                  className={cn(
-                    "rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
-                    groupFilter === "all"
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  Tất cả ({CONFIG_DOMAINS_META.length})
-                </button>
-                {DOMAIN_GROUPS.map((g) => (
+        <Button
+          variant="outline"
+          aria-expanded={choosing}
+          onClick={() => setChoosing(!choosing)}
+        >
+          <Search className="h-4 w-4" />
+          {choosing
+            ? "Đóng bộ chọn"
+            : `${activeDomainMeta?.label} · Đổi phân hệ`}
+        </Button>
+        {choosing && (
+          <Card>
+            <CardContent className="p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
-                    key={g.id}
                     type="button"
-                    onClick={() => setGroupFilter(g.id)}
+                    onClick={() => setGroupFilter("all")}
                     className={cn(
                       "rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
-                      groupFilter === g.id
+                      groupFilter === "all"
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    {g.label}
+                    Tất cả ({CONFIG_DOMAINS_META.length})
                   </button>
-                ))}
+                  {DOMAIN_GROUPS.map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setGroupFilter(g.id)}
+                      className={cn(
+                        "rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                        groupFilter === g.id
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full sm:w-56">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    autoFocus
+                    aria-label="Tìm phân hệ"
+                    value={domainSearch}
+                    onChange={(e) => setDomainSearch(e.target.value)}
+                    placeholder="Tìm phân hệ…"
+                    className="h-8 pl-8 text-xs"
+                  />
+                </div>
               </div>
 
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={domainSearch}
-                  onChange={(e) => setDomainSearch(e.target.value)}
-                  placeholder="Tìm phân hệ…"
-                  className="h-8 pl-8 text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2">
-              {filteredDomains.map((domain) => {
-                const Icon = domain.icon;
-                const isSelected = activeDomain === domain.id;
-                const v = domainVersions[domain.id];
-                return (
-                  <button
-                    key={domain.id}
-                    type="button"
-                    onClick={() => setActiveDomain(domain.id)}
-                    className={cn(
-                      "flex flex-col items-start gap-1 rounded-lg border px-3 py-2 text-left transition-all cursor-pointer",
-                      isSelected
-                        ? "border-primary bg-primary/10 text-foreground shadow-sm"
-                        : "border-border/60 bg-muted/25 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                    )}
-                  >
-                    <div className="flex w-full flex-col items-start gap-1">
-                      <span className="flex max-w-full items-center gap-1.5 min-w-0 text-xs font-semibold">
-                        <Icon
+              {filteredDomains.length === 0 && (
+                <p role="status">Không tìm thấy phân hệ.</p>
+              )}
+              <div className="grid max-h-72 overflow-y-auto grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {filteredDomains.map((domain) => {
+                  const Icon = domain.icon;
+                  const isSelected = activeDomain === domain.id;
+                  const v = domainVersions[domain.id];
+                  return (
+                    <button
+                      key={domain.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveDomain(domain.id);
+                        setChoosing(false);
+                        setDomainSearch("");
+                        setGroupFilter("all");
+                      }}
+                      className={cn(
+                        "flex flex-col items-start gap-1 rounded-lg border px-3 py-2 text-left transition-all cursor-pointer",
+                        isSelected
+                          ? "border-primary bg-primary/10 text-foreground shadow-sm"
+                          : "border-border/60 bg-muted/25 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      )}
+                    >
+                      <div className="flex w-full flex-col items-start gap-1">
+                        <span className="flex max-w-full items-center gap-1.5 min-w-0 text-xs font-semibold">
+                          <Icon
+                            className={cn(
+                              "h-3.5 w-3.5 shrink-0",
+                              isSelected
+                                ? "text-primary"
+                                : "text-muted-foreground",
+                            )}
+                          />
+                          <span className="truncate">{domain.label}</span>
+                        </span>
+                        <span
                           className={cn(
-                            "h-3.5 w-3.5 shrink-0",
+                            "max-w-full rounded px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums",
                             isSelected
-                              ? "text-primary"
-                              : "text-muted-foreground",
+                              ? "bg-primary/15 text-primary"
+                              : "bg-muted text-muted-foreground",
                           )}
-                        />
-                        <span className="truncate">{domain.label}</span>
+                        >
+                          {v
+                            ? `Đang dùng bản lưu v${v}`
+                            : "Đang dùng mặc định code"}
+                        </span>
+                      </div>
+                      <span className="w-full text-[11px] text-muted-foreground">
+                        {domain.desc}
                       </span>
-                      <span
-                        className={cn(
-                          "max-w-full rounded px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums",
-                          isSelected
-                            ? "bg-primary/15 text-primary"
-                            : "bg-muted text-muted-foreground",
-                        )}
-                      >
-                        {v
-                          ? `Đang dùng bản lưu v${v}`
-                          : "Đang dùng mặc định code"}
-                      </span>
-                    </div>
-                    <span className="w-full truncate text-[11px] text-muted-foreground">
-                      {domain.desc}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-
+                    </button>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
         {/* Version Bar */}
         <Card>
           <CardContent className="flex flex-wrap items-center gap-6 px-5 py-4">
@@ -549,70 +566,72 @@ function ConfigManagementContent() {
                 Vai trò của bạn chỉ xem và Validate; Publish cần quyền Owner.
               </p>
             ) : (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm">
-                  Publish {activeDomain}@v{currentVersion + 1}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handlePublish} className="space-y-3.5">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">
-                      Lý do publish <span className="text-destructive">*</span>
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      required
-                      value={publishReason}
-                      onChange={(e) => setPublishReason(e.target.value)}
-                      placeholder={`Ví dụ: Cập nhật thông số ${activeDomainMeta?.label ?? activeDomain} v${currentVersion + 1}`}
-                      className="text-xs min-h-[64px]"
-                    />
-                  </div>
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm">
+                    Publish {activeDomain}@v{currentVersion + 1}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handlePublish} className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">
+                        Lý do publish{" "}
+                        <span className="text-destructive">*</span>
+                      </Label>
+                      <Textarea
+                        rows={2}
+                        required
+                        value={publishReason}
+                        onChange={(e) => setPublishReason(e.target.value)}
+                        placeholder={`Ví dụ: Cập nhật thông số ${activeDomainMeta?.label ?? activeDomain} v${currentVersion + 1}`}
+                        className="text-xs min-h-[64px]"
+                      />
+                    </div>
 
-                  {totpRequired && (
-                  <div className="space-y-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3">
-                    <Label className="flex items-center gap-1.5 text-xs font-semibold text-rose-500">
-                      <Shield className="h-3.5 w-3.5" />
-                      TOTP MFA (6 chữ số)
-                    </Label>
-                    <Input
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="123456"
-                      value={totpCode}
-                      onChange={(e) =>
-                        setTotpCode(
-                          e.target.value.replace(/\D/g, "").slice(0, 6),
-                        )
+                    {totpRequired && (
+                      <div className="space-y-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3">
+                        <Label className="flex items-center gap-1.5 text-xs font-semibold text-rose-500">
+                          <Shield className="h-3.5 w-3.5" />
+                          TOTP MFA (6 chữ số)
+                        </Label>
+                        <Input
+                          inputMode="numeric"
+                          maxLength={6}
+                          placeholder="123456"
+                          value={totpCode}
+                          onChange={(e) =>
+                            setTotpCode(
+                              e.target.value.replace(/\D/g, "").slice(0, 6),
+                            )
+                          }
+                          className="h-9 border-rose-500/40 text-center font-mono tracking-[0.25em] tabular-nums"
+                        />
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      disabled={!validationSuccess || publishing}
+                      title={
+                        validationSuccess
+                          ? undefined
+                          : changes?.length === 0
+                            ? "Không có thay đổi để publish"
+                            : "Validate bản nháp trước khi publish"
                       }
-                      className="h-9 border-rose-500/40 text-center font-mono tracking-[0.25em] tabular-nums"
-                    />
-                  </div>
-                  )}
-
-                  <Button
-                    type="submit"
-                    disabled={!validationSuccess || publishing}
-                    title={
-                      validationSuccess
-                        ? undefined
-                        : changes?.length === 0
-                          ? "Không có thay đổi để publish"
-                          : "Validate bản nháp trước khi publish"
-                    }
-                    className="w-full font-semibold"
-                  >
-                    <Upload className="h-4 w-4" />
-                    Xuất bản {activeDomain}@v{currentVersion + 1}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
+                      className="w-full font-semibold"
+                    >
+                      <Upload className="h-4 w-4" />
+                      Xuất bản {activeDomain}@v{currentVersion + 1}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
             )}
           </aside>
         </div>
+        <ConfigEditorial publication={publication} canPublish={canPublish} />
       </div>
 
       {/* Modal chọn phiên bản Rollback (thay window.prompt) */}

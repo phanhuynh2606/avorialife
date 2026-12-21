@@ -300,3 +300,34 @@ export function baseAt(base: unknown, key: string | number): unknown {
     return Number(key) < base.length ? base[Number(key)] : NO_BASE;
   return (base as Record<string, unknown>)[key];
 }
+
+export function ConfigGroup({
+  section: s,
+  collapse,
+  initiallyOpen,
+  children,
+}: {
+  section: { label: string; desc: string };
+  collapse: boolean;
+  initiallyOpen: boolean;
+  children: ReactNode;
+}) {
+  const Group = collapse ? "details" : "section";
+  const Heading = collapse ? "summary" : "div";
+  return (
+    <Group className="space-y-3" open={collapse ? initiallyOpen : undefined}>
+      <Heading
+        className={cn(
+          "border-b border-border pb-2",
+          collapse && "cursor-pointer text-primary",
+        )}
+      >
+        <h3 className="inline text-sm font-semibold text-foreground">
+          {s.label}
+        </h3>
+        {s.desc && <p className="text-xs text-muted-foreground">{s.desc}</p>}
+      </Heading>
+      {children}
+    </Group>
+  );
+}
