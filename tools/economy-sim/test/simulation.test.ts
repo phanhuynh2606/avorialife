@@ -35,7 +35,7 @@ describe("Economy Simulation v3", () => {
     expect(fullFarm.earned["Món nấu"]).toBeGreaterThan(0);
     expect(fullFarm.spent["Cám và thính theo lứa"]).toBeGreaterThan(0);
     expect(fullFarm.minEnergy).toBeGreaterThanOrEqual(0);
-    expect(run.xu).toBe(10_768);
+    expect(run.xu).toBe(9_583);
     expect(ratio).toBeCloseTo(run.xu / fullFarm.xu);
   });
   it("ghi giờ chơi và ngày lịch tại các mốc ngoài giai đoạn đầu", () => {

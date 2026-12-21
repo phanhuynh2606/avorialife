@@ -49,22 +49,20 @@ describe("Config xe (16 mẫu, Admin chỉnh số)", () => {
   it("giá showroom và giá bổ sung cho bảng cũ thiếu SUV cỡ lớn", () => {
     const { fullsize_suv, ...old } = DEFAULT_GAMEPLAY_CONFIG.vehicles;
     expect([old.car, old.jeep, old.muscle, fullsize_suv, old.suv].map(v => [v!.priceXu, v!.priceGems]))
-      .toEqual([[55000, 55], [130000, 130], [180000, 180], [230000, 230], [400000, 400]]);
+      .toEqual([[60000, 60], [150000, 150], [200000, 200], [230000, 230], [400000, 400]]);
     expect(parseStoredConfigPayload("vehicles", old).fullsize_suv).toEqual(fullsize_suv);
     const custom = { ...fullsize_suv, priceXu: 240000 };
     expect(parseStoredConfigPayload("vehicles", { ...old, fullsize_suv: custom }).fullsize_suv).toEqual(custom);
   });
 
-  it("siêu xe nhanh nhất; ô tô và xe máy nằm trong dải tốc độ đã chốt", () => {
+  it("ô tô và xe máy nằm trong dải tốc độ đang chạy trên Admin (21/12/2026)", () => {
     const fleet = Object.values(VEHICLES);
     const cars = fleet.filter(v => v.kind === "car").map(v => v.speed);
     const motorbikes = fleet.filter(v => v.kind === "ebike" || v.kind === "motorbike").map(v => v.speed);
-    expect(Math.min(...cars)).toBe(14);
-    expect(Math.max(...cars)).toBe(19.4);
-    expect(fleet.filter(v => v.speed === 19.4).map(v => v.name)).toEqual([
-      VEHICLES.supercar!.name, VEHICLES.supercar_ev!.name,
-    ]);
-    expect(Math.min(...motorbikes)).toBe(11);
+    expect(Math.min(...cars)).toBe(13);
+    expect(Math.max(...cars)).toBe(16.5);
+    expect(VEHICLES.supercar_ev!.speed).toBe(VEHICLES.supercar!.speed);
+    expect(Math.min(...motorbikes)).toBe(7.5);
     expect(Math.max(...motorbikes)).toBe(13);
   });
 

@@ -5,8 +5,8 @@ describe("nâng cấp chỉ số xe", () => {
   const muscle = VEHICLES.muscle!;
 
   it("giá mỗi cấp theo % giá xe, làm tròn lên, có sàn cho xe giá 0", () => {
-    expect(upgradePrice(muscle, "engine", 1)).toEqual({ GOLD: 9000, requiredLevel: 16 });
-    expect(upgradePrice(muscle, "engine", 3)).toEqual({ GOLD: 14400, requiredLevel: 45 });
+    expect(upgradePrice(muscle, "engine", 1)).toEqual({ GOLD: 10000, requiredLevel: 16 });
+    expect(upgradePrice(muscle, "engine", 3)).toEqual({ GOLD: 16000, requiredLevel: 45 });
     expect(upgradePrice({ ...muscle, priceXu: 10001 }, "engine", 1)?.GOLD).toBe(550);
     expect(upgradePrice(VEHICLES.ebike!, "engine", 3)?.GOLD).toBe(500);
     expect(upgradePrice(muscle, "engine", 4)).toBeNull();
@@ -22,7 +22,7 @@ describe("nâng cấp chỉ số xe", () => {
 
   it("chỉ số cộng dồn theo cấp, cấp lạ coi như 0", () => {
     const full = upgradedVehicle(muscle, { engine: 3, fuel: 3, tires: 3, brakes: 3, charge: 3 });
-    expect(full.speed).toBeCloseTo(15 * 1.24);
+    expect(full.speed).toBeCloseTo(14 * 1.24);
     expect(full.rangeM).toBe(Math.round(6500 * 1.75));
     expect(full.accelMul).toBeCloseTo(1.6);
     expect(full.slipMul).toBeCloseTo(0.7);
@@ -31,7 +31,7 @@ describe("nâng cấp chỉ số xe", () => {
     expect(full.chargeSeconds).toBeUndefined();
     expect(upgradedVehicle(VEHICLES.car!, { charge: 3 }).chargeSeconds).toBe(45);
     const junk = upgradedVehicle(muscle, { engine: 9, fuel: -2 });
-    expect(junk.speed).toBeCloseTo(15 * 1.24);
+    expect(junk.speed).toBeCloseTo(14 * 1.24);
     expect(junk.rangeM).toBe(6500);
   });
 

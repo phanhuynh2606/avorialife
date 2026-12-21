@@ -314,10 +314,10 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     const sr = poi("showroom_oto").at;
     const tx = fakeTx({ level: 45 }, 0n, 1000);
     const svc = new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, fakeRedis({ zoneId: "z1_xom_cho", x: sr.x, y: sr.y }) as any, cfg);
-    // Hatchback 55 Kim cương, không đụng Xu (ví 0 Xu vẫn mua được)
+    // Hatchback 60 Kim cương, không đụng Xu (ví 0 Xu vẫn mua được)
     const res = await svc.buy("p_1", "car", "g1", "GEMS");
     expect(res.vehicles[0]?.plate).toMatch(/^30A \d{3}\.\d{2}$/);
-    expect(res.remainingGems).toBe(945);
+    expect(res.remainingGems).toBe(940);
     expect(res.remainingGold).toBe(0);
     await expect(svc.buy("p_1", "classic", "g2", "GEMS")).rejects.toThrow(/không bán bằng Kim cương/);
     await expect(svc.buy("p_1", "khong_co", "g3")).rejects.toThrow(/Không có mẫu xe/);
