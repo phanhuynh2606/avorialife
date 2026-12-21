@@ -20,7 +20,8 @@ import {
 describe("Khám phá việc ngoài phố", () => {
   it("liệt kê mọi nơi nhận ca, dùng chung số ca và giữ khoá theo từng việc", () => {
     const jobs = jobPins(JOBS_CONFIG.cleanup.unlockLevel, 1);
-    expect(jobs).toHaveLength(6);
+    // 4 khu dọn rác + 1 nơi cho mỗi việc còn lại; thêm việc mới thì đổi số này có chủ ý.
+    expect(jobs).toHaveLength(10);
     expect(
       jobs.filter((p) => p.job === "cleanup").map((p) => p.poi.code),
     ).toEqual(JOBS_CONFIG.cleanup.areas);

@@ -93,6 +93,7 @@ describe("world weather API", () => {
       home: {
         findUnique: vi.fn(async () => ({ id: "home", houseLevel: 1, plots })),
       },
+      cropMastery: { findMany: vi.fn(async () => []) },
     };
     const repo = new PrismaFarmingRepository(
       mock as unknown as PrismaClient,
