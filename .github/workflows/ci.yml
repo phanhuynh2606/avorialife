@@ -97,5 +97,7 @@ jobs:
         run: pnpm --filter @avoria/database exec prisma migrate deploy
       - name: Build packages
         run: pnpm run build
+      - name: API boots (Nest DI)
+        run: node scripts/boot-api-di.cjs
       - name: DB tests
         run: pnpm exec vitest run $(git ls-files '*.db.spec.ts')
