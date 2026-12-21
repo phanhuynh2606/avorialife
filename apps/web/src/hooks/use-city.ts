@@ -90,7 +90,6 @@ export function useCity(input: Input) {
   }, [rideInvite]);
   const [npcRide, setNpcRide] = useState<NpcRideView | null>(null);
   const rideId = useRef<string | null>(null);
-  const rideRefund = useRef<{ freeTrip: boolean; chargedXu: number } | null>(null);
   const [minigameInvite, setMinigameInvite] = useState<MinigameInvite | null>(null);
   const [chatPending, setChatPending] = useState(false);
   const [chatErr, setChatErr] = useState<string | null>(null);
@@ -336,8 +335,6 @@ export function useCity(input: Input) {
       onRideDriver: (driver) => bridge.send({ type: "npcRideDriver", driver }),
       onRide: (ride) => {
         const inTrip = ride.phase === RIDE_PHASE.PICKUP || ride.phase === RIDE_PHASE.RIDING;
-        if (ride.phase === RIDE_PHASE.PICKUP && ride.freeTrip !== undefined && ride.chargedXu !== undefined)
-          rideRefund.current = { freeTrip: ride.freeTrip, chargedXu: ride.chargedXu };
         if (inTrip) rideId.current = ride.id;
         if (ride.pose) {
           const { x, y, yaw } = ride.pose;
@@ -346,7 +343,6 @@ export function useCity(input: Input) {
         }
         bridge.send({ type: "npcRide", ride });
         rideId.current = inTrip ? ride.id : null;
-        if (!inTrip) rideRefund.current = null;
         setNpcRide((current) => {
           if (!inTrip) return null;
           // Đổi thời gian còn lại thành mốc giờ máy để panel mở muộn vẫn đếm đúng.
@@ -394,13 +390,7 @@ export function useCity(input: Input) {
             rideId.current = null;
             setNpcRide(null);
             bridge.send({ type: "npcRide", ride: null });
-            const refund = rideRefund.current;
-            rideRefund.current = null;
-            cb.current.onToast(refund?.freeTrip
-              ? "Chuyến Crab kết thúc do mất kết nối; lượt miễn phí đã được hoàn."
-              : refund?.chargedXu
-                ? `${refund.chargedXu} Xu đã được hoàn do chuyến Crab kết thúc khi mất kết nối.`
-                : "Chuyến Crab đã kết thúc khi mất kết nối.");
+            cb.current.onToast("Chuyến Crab đã kết thúc khi mất kết nối.");
           }
         }
         cityConnectionLost = reconnecting;

@@ -101,7 +101,7 @@ describe.skipIf(!run)("Crab NPC với PostgreSQL", () => {
     expect(await npcRideEligibility(db, playerId, midnight, config)).toBe(3);
   });
 
-  it("hoàn lượt miễn phí hoặc toàn bộ cước khi chuyến bị gián đoạn, chỉ một lần", async () => {
+  it("chỉ hoàn lượt miễn phí hoặc toàn bộ cước khi hệ thống gián đoạn, client disconnect giữ luật cũ", async () => {
     const freePlayer = await makePlayer(10);
     const freeRide = { ...ride(freePlayer), quotedFree: true, fareXu: 0 };
     await bookNpcRide(db, freeRide);
@@ -115,6 +115,17 @@ describe.skipIf(!run)("Crab NPC với PostgreSQL", () => {
       free: true,
       freeRefunded: true,
       refundedXu: 0,
+    });
+
+    const clientPlayer = await makePlayer(10);
+    const clientRide = { ...ride(clientPlayer), quotedFree: true, fareXu: 0 };
+    await bookNpcRide(db, clientRide);
+    const cooldownAt = new Date(+midnight + config.rideCancelCooldownSeconds * 1000);
+    await settleNpcRide(db, clientPlayer, clientRide.id, midnight, 0, cooldownAt);
+    expect(await db.npcRide.count({ where: { playerId: clientPlayer, free: true, freeRefunded: false } })).toBe(1);
+    expect(await db.npcRide.findUniqueOrThrow({ where: { id: clientRide.id } })).toMatchObject({
+      freeRefunded: false,
+      cooldownAt,
     });
 
     const paidPlayer = await makePlayer();
@@ -341,9 +352,9 @@ describe.skipIf(!run)("Crab NPC với PostgreSQL", () => {
         expect(
           await db.npcRide.findUnique({ where: { id: travel.id } }),
         ).toMatchObject({
-          refundedXu: quote.value.driverXu,
+          refundedXu: quote.value.driverXu - config.minimumXu,
           freeRefunded: false,
-          cooldownAt: null,
+          cooldownAt: expect.any(Date),
         }),
       );
       expect(checkpoints.get(playerId)).toMatchObject({

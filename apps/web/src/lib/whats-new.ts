@@ -4,8 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
-      "Nếu chuyến Crab bị ngắt do mất kết nối hoặc lỗi hệ thống, lượt miễn phí hoặc Xu đã dùng sẽ được hoàn lại.",
-      "Nếu chuyến Crab bị ngắt do mất kết nối hoặc lỗi hệ thống, lượt miễn phí hoặc Xu đã dùng sẽ được hoàn lại.",
+      "Nếu máy chủ Crab khởi động lại giữa chuyến, hệ thống hoàn lại lượt miễn phí hoặc cước Xu. Khi bạn mất kết nối, cước vẫn tính theo quãng đường đã đi.",
       "Nút Bật nghe ngoài phố tạm ẩn khi mở bảng thao tác để bạn nhìn rõ quầy và phần cài đặt.",
       "Trong Cài đặt, bạn có thể tắt riêng nhạc nền và hiệu ứng. Bếp, vườn và bàn chơi cũng có thêm âm thanh theo thao tác.",
       "Xe trên phố Hà Nội giờ xếp hàng chờ đèn đỏ, đèn vàng và đi tiếp khi đèn xanh.",

@@ -85,6 +85,7 @@ export function registerRideHandlers(
   let timer: ReturnType<typeof setInterval> | undefined;
   let pending = false;
   let updating = false;
+  let shuttingDown = false;
   let lastQuoteAt = 0;
   let driverPose: RidePose | undefined;
   let settlement: Promise<void> | undefined;
@@ -276,7 +277,9 @@ export function registerRideHandlers(
               departAt: Date.now() + pickupMs + boardMs,
               meters: 0,
             };
-            if (!stillHere) await finish(true, true);
+            if (!stillHere || shuttingDown) {
+              if (!shuttingDown) await finish(true);
+            }
             else {
               state({
                 id: chosen.view.id,
@@ -284,8 +287,6 @@ export function registerRideHandlers(
                 pose: npcRidePose(chosen.route, 0),
                 route: chosen.route,
                 pickupInMs: pickupMs,
-                freeTrip: chosen.view.driverXu === 0 && chosen.view.freeRemaining > 0,
-                chargedXu: chosen.view.driverXu,
                 ...booked,
               });
               timer = setInterval(() => void tick(), RIDE_TICK_MS);
@@ -399,7 +400,7 @@ export function registerRideHandlers(
       if (ride.meters >= chosen.view.meters) await finish(false);
     } catch (error) {
       console.error("[Realtime] Lỗi cập nhật chuyến Crab:", error);
-      await finish(true, true);
+      if (!shuttingDown) await finish(true, true);
     } finally {
       updating = false;
     }
@@ -408,6 +409,10 @@ export function registerRideHandlers(
   return {
     busy: () => pending || !!active || !!settlement,
     leave: () => void finish(true),
-    disconnect: () => void finish(true, true),
+    shutdown: () => {
+      shuttingDown = true;
+      clearInterval(timer);
+      active = undefined;
+    },
   };
 }

@@ -739,8 +739,9 @@ export function createRealtimeServer(
       nearbyRooms,
     });
 
-    socket.on("disconnect", () => {
-      npcRide?.disconnect();
+    socket.on("disconnect", (reason) => {
+      if (reason === "server shutting down") npcRide?.shutdown();
+      else npcRide?.leave();
       socket.data.npcRideYaw = undefined;
       jobs?.dispose();
       socket.data.lifecycle++;
