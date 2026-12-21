@@ -13,11 +13,16 @@ interface JobBoardProps {
 
 export function JobBoard({ title, level, daily, onPin }: JobBoardProps) {
   const jobs = useJobPins(level, daily);
+  const barista = jobs.find(job => job.job === "pour");
   return (
     <section className="gpn-section">
       <h3>{title}</h3>
       <InviteButton />
       <div className="gpn-qlist">
+        {barista && <button className="gpn-btn alt discovery-row" onClick={()=>onPin(barista.poi)}>
+          <strong>Nghề Pha chế · {barista.poi.name}</strong>
+          <small>Học thử miễn phí · không cần xe</small>
+        </button>}
         {jobs.map((job) => (
           <button
             key={job.poi.code}

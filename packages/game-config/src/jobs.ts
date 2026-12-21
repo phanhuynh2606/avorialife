@@ -37,7 +37,35 @@ const OTHER_JOBS_LEVEL = 10;
 const PAPER_DEADLINE = { walkSpeed: WORLD_CONFIG.walkSpeed, perStopSeconds: 3, slack: 1.2 };
 const STALL_DIFFICULTY = { orderSecondsStart: 16, orderSecondsMin: 6, stepDown: 2, wrongPenaltySeconds: 2 };
 
+export const BARISTA = "barista";
+const positive = z.number().int().positive().max(100000);
+export const CareerRules = z.object({
+  careerRanks: z.array(z.object({
+    level: positive.max(50), points: z.number().int().nonnegative(), pay: positive,
+    title: z.string().trim().min(1).max(32), drink: z.string().trim().min(1).max(40),
+  }).strict()).length(5).refine(a => a.every((r,i) => i === 0 ? r.level === 1 && r.points === 0 :
+    r.level > a[i-1]!.level && r.points > a[i-1]!.points && r.pay > a[i-1]!.pay)).default([
+    {level:1,points:0,pay:53,title:"Học việc",drink:"Trà sữa"},
+    {level:16,points:50,pay:54,title:"Thợ pha",drink:"Trà đào"},
+    {level:18,points:100,pay:430,title:"Chuyên viên",drink:"Matcha"},
+    {level:30,points:200,pay:435,title:"Nghệ nhân",drink:"Cà phê sữa"},
+    {level:45,points:400,pay:550,title:"Bậc thầy",drink:"Trà trái cây phối vị"},
+  ]),
+  shiftSeconds: positive.min(60).max(900).default(240),
+  breakSeconds: positive.max(600).default(60),
+  cups: positive.max(10).default(5),
+  pourMs: positive.min(2000).max(10000).default(4000),
+  tolerancePct: positive.max(25).default(10),
+  cupXp: positive.default(14),
+  careerBonuses: z.array(z.object({ count: positive, xp: positive }).strict()).max(10)
+    .default([{count:10,xp:50},{count:20,xp:100},{count:40,xp:200}]),
+  careerRates: z.array(z.object({ from: positive, percent: positive.max(100) }).strict()).min(1).max(10)
+    .refine(a => a.every((r,i) => i === 0 ? r.from === 1 : r.from > a[i-1]!.from && r.percent <= a[i-1]!.percent))
+    .default([{from:1,percent:100},{from:11,percent:50},{from:31,percent:10}]),
+}).strict();
+export type CareerRules = z.infer<typeof CareerRules>;
 export const JobsConfigSchema = z.object({
+  career: CareerRules.default({}),
   cleanupBagsByShift: z.array(z.number().int().min(1).max(15)).min(1).max(3)
     .refine((counts) => counts.every((count, i) => i === 0 || count >= counts[i - 1]!), "Số túi của ca sau phải bằng hoặc nhiều hơn ca trước")
     .default([6, 10, 15]),

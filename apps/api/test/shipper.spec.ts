@@ -95,6 +95,7 @@ const tx = {
   npcAffinity: { upsert: vi.fn() },
   playerTitle: { count: vi.fn(), createMany: vi.fn() },
   questProgress: { findMany: vi.fn(async () => []) },
+  careerShift: { findFirst: vi.fn() },
   shipperShift: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   npcRide: { findFirst: vi.fn().mockResolvedValue(null) },
   shipperOrder: {
@@ -605,6 +606,9 @@ describe("ShipperService", () => {
     const key = "presence:p1";
     const presence = JSON.parse(cache.get(key)!);
     cache.set(key, JSON.stringify({ ...presence, vehicle: "bicycle" }));
+    tx.careerShift.findFirst.mockResolvedValueOnce({ id: "career" });
+    await expect(service.setShift("p1", true, "overlap")).rejects.toThrow("kết thúc ca nghề");
+    expect(tx.shipperShift.create).not.toHaveBeenCalled();
     tx.shipperShift.create.mockResolvedValue(shift);
     await expect(service.setShift("p1", true, "start")).resolves.toMatchObject({ id: shift.id, endedAt: null });
     tx.shipperShift.findFirst.mockResolvedValue(shift);

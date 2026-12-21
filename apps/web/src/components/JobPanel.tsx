@@ -12,6 +12,7 @@ import {
 } from "@avoria/game-config";
 import type { createRealtimeClient } from "../lib/realtime";
 import { useJobState } from "../lib/job-state";
+import { Barista } from "./Barista";
 import { InviteButton } from "./play/VoiceDock";
 import { AlertDialog } from "./ui";
 
@@ -59,6 +60,16 @@ export function JobPanel({
   const job = jobAt(poi);
   const st = useJobState();
   const requested = useRef(false);
+  const [rest,setRest]=useState(0);
+  const nextAt=st?.career?.nextAt;
+  useEffect(()=>{
+    if(!nextAt||!st?.serverNow){setRest(0);return;}
+    const until=Date.now()+nextAt-st.serverNow;
+    const tick=()=>setRest(Math.max(0,Math.ceil((until-Date.now())/1000)));
+    tick();
+    const timer=setInterval(tick,1000);
+    return ()=>clearInterval(timer);
+  },[nextAt,st?.serverNow]);
   const [connectionError, setConnectionError] = useState(false);
   useEffect(() => {
     if (job) rt?.jobInfo(job === "paper");
@@ -69,7 +80,11 @@ export function JobPanel({
     requested.current = false;
     onStarted?.();
   }, [job, onStarted, poi, st?.session]);
+  useEffect(()=>{
+    if(st?.career?.shift) onStarted?.();
+  },[st?.career?.shift,onStarted]);
   if (!job) return null;
+  const v=st?.career;
   const today = st?.today;
   const rule = J[job];
   const locked = (level ?? 0) < rule.unlockLevel;
@@ -77,6 +92,12 @@ export function JobPanel({
   const paperMeters = st?.session?.routeMeters ?? st?.paperPreviewMeters;
   return (
     <div className="gpn-qlist">
+      {job==="pour"&&v&&<>
+        <b>Nghề Pha chế · {v.trained?v.title:"Chưa học"} · {v.points} điểm</b>
+        <p>{v.cups} ly trong {v.seconds}s · {v.pay} Xu gốc và {v.cupXp} XP/ly. Công giảm dần trong ngày. {v.next}</p>
+        <button className="gpn-btn alt" onClick={()=>rt?.careerAct({action:"learn",request:crypto.randomUUID()})}>Học thử một ly · không thưởng</button>
+        {v.trained&&<button disabled={rest>0||!!st?.session} className="gpn-btn" onClick={()=>rt?.careerAct({action:"start",request:crypto.randomUUID()})}>{rest>0?`Nghỉ giữa ca · ${rest}s`:"Nhận ca Pha chế"}</button>}
+      </>}
       <InviteButton />
       <p>
         <b>Làm thêm · {rule.name}</b>
@@ -124,7 +145,7 @@ export function JobTracker({ rt }: { rt: Rt }) {
     const t = setInterval(() => setNow(Date.now()), moving ? 16 : 250);
     return () => clearInterval(t);
   }, [endsAt, moving]);
-  if (!s) return null;
+  if (!s) return st?.career && rt ? <Barista view={st.career} send={rt.careerAct} serverNow={st.serverNow??Date.now()}/> : null;
   const serverNow = now + clockOffset;
   const left = Math.max(0, Math.ceil((s.endsAt - Math.max(serverNow, s.startedAt)) / 1000));
   const timerText = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;

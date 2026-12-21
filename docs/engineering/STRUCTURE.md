@@ -61,6 +61,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `apps/api/src/modules/shipper/shipper-profile.ts` đối chiếu hạng nghề và bằng lái với xe đang chọn khi bật ca, xem bảng đơn, nhận đơn và thực hiện các chặng.
 - Biên nhận Crab giữ tổng XP ở `xpGained`. Khi chạm trần cấp, API gửi thêm `xpConvertedToReputation` theo kết quả cấp thưởng. `ShipperEconomy.tsx` tách số đã quy đổi khi hiển thị. Biên nhận cũ thiếu trường này vẫn hiển thị tổng XP.
 - `makeShipperCarOffer` trong domain dùng bảng đơn và tuyến ô tô để báo giá đơn riêng trong ca. `shipper-handoff.ts` lưu số lượt và thời điểm hoàn tất vào JSON có sẵn, API dùng mẫu realtime để kiểm tra xe dừng suốt lượt.
+- `apps/realtime/src/jobs/barista.ts` xử lý phiếu, khôi phục ca và trả công nghề Pha chế. `apps/web/src/components/Barista.tsx` hiển thị quầy trong JobTracker.
 - `jobs.ts` khai báo luật Published của việc làm thêm ngoài phố. `cleanupBagsForShift` dùng chung giữa realtime và Cẩm Nang để lấy số túi theo thứ tự ca.
 - `fishing.ts` khai báo hạng cỡ cá Published, danh sách `FISHING_SPECIES`, hàm `isFishingCatch` để nhận diện cá bán cho NPC và hàm `simulateFishingFight` dùng chung để web vẽ thanh giằng co và API kiểm tra lượt kéo.
 - `shipper-economy.ts` dùng lịch UTC+7, thời tiết và config Published để tính hệ số cước, phí giao và boa. API lưu hệ số trên đơn lúc nhận. Economy sim dùng lại các công thức này.

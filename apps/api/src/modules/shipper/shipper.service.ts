@@ -138,6 +138,8 @@ export class ShipperService {
     const [{ data: cfg }, { data: vehicles }] = await this.settings();
     return this.prisma.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
+      if (receiving && await tx.careerShift.findFirst({ where: { playerId, closedAt: null } }))
+        throw new ConflictException("Hãy kết thúc ca nghề trước.");
       const open = await tx.shipperShift.findFirst({ where: { playerId, endedAt: null } });
       const now = new Date();
       if (!receiving) return shiftView(open && await closeShipperShift(tx, open, now));
@@ -406,6 +408,8 @@ export class ShipperService {
             return { orderId };
           }
           if (action === ACCEPT) {
+            if (await tx.careerShift.findFirst({ where: { playerId, closedAt: null } }))
+              throw new ConflictException("Hãy kết thúc ca nghề trước.");
             if (await findLiveNpcRide(tx, playerId, now))
               throw new ConflictException("Hãy kết thúc chuyến Crab trước khi nhận đơn.");
             const active = await tx.shipperOrder.findFirst({

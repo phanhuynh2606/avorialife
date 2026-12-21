@@ -40,7 +40,32 @@ enum ProfileVisibility {
   PRIVATE
 }
 
+model CareerProgress {
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  career String
+  points Int @default(0)
+  @@id([playerId, career])
+  @@map("career_progress")
+}
+
+model CareerShift {
+  id String @id @default(uuid())
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  career String
+  startedAt DateTime @default(now()) @map("started_at")
+  endsAt DateTime? @map("ends_at")
+  closedAt DateTime? @map("closed_at")
+  snapshot Json
+  paid Int @default(0)
+  @@index([playerId, closedAt])
+  @@map("career_shifts")
+}
+
 model Player {
+  careerProgress CareerProgress[]
+  careerShifts CareerShift[]
   kioskLots KioskLot[]
   lakeDay DateTime? @map("lake_day")
   lakeStops String[] @default([]) @map("lake_stops")

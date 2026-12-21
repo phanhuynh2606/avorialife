@@ -602,7 +602,30 @@ export const JobActIntentSchema = z.union([
 ]);
 export type JobActIntent = z.infer<typeof JobActIntentSchema>;
 
+export const CareerIntentSchema = z.union([
+  z.object({ action: z.enum(["learn","start"]), request: z.string().uuid() }).strict(),
+  z.object({ id: z.string().uuid(), version: z.number().int().nonnegative(),
+    action: z.enum(["base","milk","stop","drain","ice","sugar","pearls","pudding","shake","reset","serve","quit"]),
+  }).strict(),
+]);
+export type CareerIntent = z.infer<typeof CareerIntentSchema>;
+export const CupSchema = z.object({
+  version:z.number(), completed:z.number(), fixes:z.number(),
+  base:z.number(), milk:z.number(), ice:z.boolean(), sugar:z.boolean(),
+  topping:z.enum(["pearls","pudding"]).nullable(), mixed:z.boolean(),
+  pouring:z.enum(["base","milk"]).nullable(), since:z.number(),
+  target:z.object({ drink:z.string(), base:z.number(), milk:z.number(), ice:z.boolean(), sugar:z.boolean(), topping:z.enum(["pearls","pudding"]) }),
+  message:z.string(), quit:z.boolean(), xp:z.number(), remainder:z.number(),
+});
+export type Cup = z.infer<typeof CupSchema>;
+export interface CareerView {
+  points:number; trained:boolean; title:string; pay:number; cups:number; seconds:number;
+  pourMs:number; tolerance:number; nextAt:number; cupXp:number; next:string;
+  shift?: Cup & {id:string; endsAt:number|null};
+  result?: {id:string; paid:number; xp:number; completed:number; fixes:number; quit:boolean; practice:boolean};
+}
 export interface JobStateEvent {
+  career?: CareerView;
   /** Hôm nay đã làm bao nhiêu ca / nhận bao nhiêu Xu & Phiếu (trần trong JOBS_CONFIG / MINIGAME_CONFIG). */
   today: { shifts: number; xu: number; tickets: number };
   cleanupBagsNext?: number;

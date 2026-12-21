@@ -19,6 +19,7 @@ export async function countToday(
       where: {
         playerId,
         reason: "JOB_REWARD",
+        NOT: { idempotencyKey: { startsWith: "career:" } },
         createdAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) },
       },
       select: {

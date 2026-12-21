@@ -1,0 +1,238 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { CareerIntent, CareerView } from "@avoria/contracts";
+import styles from "./Barista.module.css";
+
+type Props = {
+  view: CareerView;
+  serverNow: number;
+  send: (i: CareerIntent) => void;
+};
+export function Barista({ view: v, serverNow, send }: Props) {
+  const c = v.shift,
+    result = v.result;
+  const [confirmQuit, confirm] = useState(false);
+  const [minimized, minimize] = useState(false);
+  const [hidden, hide] = useState("");
+  const [now, setNow] = useState(serverNow);
+  const released = useRef(false);
+  useEffect(() => {
+    const start = Date.now();
+    const tick = () => setNow(serverNow + Date.now() - start);
+    tick();
+    const timer = setInterval(tick, c?.pouring ? 32 : 500);
+    return () => clearInterval(timer);
+  }, [serverNow, c?.pouring]);
+  useEffect(() => {
+    confirm(false);
+    minimize(false);
+  }, [c?.id]);
+  function stop() {
+    released.current = true;
+    if (c?.pouring) send({ id: c.id, version: c.version, action: "stop" });
+  }
+  useEffect(() => {
+    if (c?.pouring && released.current) stop();
+    window.addEventListener("blur", stop);
+    return () => window.removeEventListener("blur", stop);
+  }, [c]);
+  if (!c && (!result || hidden === result.id)) return null;
+  if (c && minimized)
+    return (
+      <button
+        className={styles.resume + " gpn-btn"}
+        onClick={() => minimize(false)}
+      >
+        Trở lại quầy pha chế
+      </button>
+    );
+  const t = c?.target;
+  function pour(key: "base" | "milk") {
+    return (
+      (c?.[key] ?? 0) +
+      (c?.pouring === key ? (Math.max(0, now - c.since) * 100) / v.pourMs : 0)
+    );
+  }
+  function button(
+    action: Extract<CareerIntent, { id: string }>["action"],
+    label: string,
+    selected = false,
+  ) {
+    if (!c) return null;
+    const hold = action === "base" || action === "milk";
+    const act = () => {
+      released.current = false;
+      send({ id: c.id, version: c.version, action });
+    };
+    return (
+      <button
+        className={selected ? "gpn-btn" : "gpn-btn alt"}
+        disabled={
+          !!c.pouring &&
+          c.pouring !== action &&
+          action !== "stop" &&
+          action !== "quit"
+        }
+        onPointerDown={
+          hold
+            ? (e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                act();
+              }
+            : undefined
+        }
+        onPointerUp={hold ? stop : undefined}
+        onPointerCancel={hold ? stop : undefined}
+        onKeyDown={
+          hold
+            ? (e) => {
+                if (!e.repeat && (e.key === " " || e.key === "Enter")) act();
+              }
+            : undefined
+        }
+        onKeyUp={hold ? stop : undefined}
+        onClick={hold ? undefined : act}
+      >
+        {label}
+      </button>
+    );
+  }
+  const total = c?.endsAt ? v.cups : 1;
+  const topping = (a: string) => (a === "pearls" ? "Trân châu" : "Pudding");
+  return (
+    <div className={styles.backdrop} onKeyDown={(e) => e.stopPropagation()}>
+      <section className={styles.panel} role="dialog" aria-label="Quầy pha chế">
+        <header>
+          <img
+            src="/icons/poi/tra_da_ba_tu.webp"
+            width="40"
+            height="40"
+            alt=""
+          />
+          <b>Pha chế · {v.title}</b>
+          <strong>
+            {c?.endsAt
+              ? Math.max(0, Math.ceil((c.endsAt - now) / 1000)) + "s"
+              : c
+                ? "Học thử"
+                : "Kết ca"}
+          </strong>
+        </header>
+        {c && t ? (
+          <>
+            {c.completed < total ? (
+              <>
+                <div className={styles.ticket}>
+                  <b>
+                    Phiếu {c.completed + 1}/{total} · {t.drink}
+                  </b>
+                  <div>
+                    Cốt {t.base} · Sữa {t.milk} · {t.sugar ? "Có" : "Không"}{" "}
+                    đường
+                  </div>
+                  {t.ice ? "Nhiều đá" : "Ít đá"} · {topping(t.topping)}
+                </div>
+                <div className={styles.station}>
+                  <div className={styles.glass}>
+                    <div style={{ height: pour("base") + "%" }} />
+                    <div
+                      style={{
+                        height: pour("milk") + "%",
+                        background: "#ffedc4",
+                      }}
+                    />
+                    <i style={{ bottom: t.base + "%" }} />
+                    <i style={{ bottom: t.base + t.milk + "%" }} />
+                    {c.topping && (
+                      <div
+                        className={
+                          c.topping === "pearls"
+                            ? styles.pearls
+                            : styles.pudding
+                        }
+                      />
+                    )}
+                    {c.ice && <div className={styles.ice} />}
+                    {c.topping && <span>{topping(c.topping)}</span>}
+                  </div>
+                  <div>
+                    Giữ để rót · ±{v.tolerance}%
+                    {button("base", "Cốt " + Math.round(pour("base")))}
+                    {button("milk", "Sữa " + Math.round(pour("milk")))}
+                    {c.pouring
+                      ? button("stop", "Dừng")
+                      : button("drain", "Chắt hết")}
+                  </div>
+                </div>
+                <div className={styles.actions}>
+                  {button(
+                    "sugar",
+                    c.sugar ? "Có đường" : "Không đường",
+                    c.sugar,
+                  )}
+                  {button("ice", c.ice ? "Nhiều đá" : "Ít đá", c.ice)}
+                  {button("pearls", "Trân châu", c.topping === "pearls")}
+                  {button("pudding", "Pudding", c.topping === "pudding")}
+                </div>
+                <p aria-live="polite">{c.message}</p>
+                <div className={styles.actions}>
+                  {button("reset", "Làm lại")}
+                  {c.mixed
+                    ? button("serve", "Giao ly", true)
+                    : button("shake", "Lắc ly", true)}
+                </div>
+              </>
+            ) : (
+              <p>Đã giao đủ {total} ly. Máy chủ trả công khi hết giờ.</p>
+            )}
+            <div className={styles.actions}>
+              {confirmQuit ? (
+                <>
+                  <button
+                    className="gpn-btn alt"
+                    onClick={() => confirm(false)}
+                  >
+                    Tiếp tục
+                  </button>
+                  {button("quit", "Xác nhận bỏ ca")}
+                </>
+              ) : (
+                <>
+                  <button
+                    className="gpn-btn alt"
+                    onClick={() => minimize(true)}
+                  >
+                    Thu nhỏ
+                  </button>
+                  <button className="gpn-btn alt" onClick={() => confirm(true)}>
+                    Bỏ ca
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        ) : (
+          result && (
+            <>
+              <p>
+                {result.quit
+                  ? "Đã bỏ ca"
+                  : result.practice
+                    ? "Học xong, bạn đã có thể nhận ca"
+                    : "Đã kết ca"}{" "}
+                · {result.completed} ly · {result.fixes} lần sửa
+              </p>
+              <p>
+                +{result.paid} Xu · +{result.xp} XP · {v.points} điểm nghề
+              </p>
+              <button className="gpn-btn" onClick={() => hide(result.id)}>
+                Đóng
+              </button>
+            </>
+          )
+        )}
+      </section>
+    </div>
+  );
+}

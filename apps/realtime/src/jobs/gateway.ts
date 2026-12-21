@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Socket } from "socket.io";
-import { JobActIntentSchema, JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
+import { CareerIntentSchema, type CareerIntent, type CareerView, JobActIntentSchema, JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
 import { JOBS_CONFIG as J, STALL_RECIPES, cleanupBagsForShift, getGameDayKey, isNearPoi, type JobsConfig } from "@avoria/game-config";
 import { actChallenge, actStallSession, createPaperRoute, expireStallOrder, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
 import type { JobPayResult, JobStore, JobToday } from "./store";
@@ -24,6 +24,11 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
   let rules: JobsConfig = J;
   let preparedRoute: ReturnType<typeof createPaperRoute> = null;
   let cityVisit = 0;
+  let career: CareerView | undefined;
+  const hasShift = () => !!career?.shift;
+  let careerTimer: NodeJS.Timeout | undefined;
+  let pending = false;
+  let disposed = false;
 
   const view = (s: JobSession | null): JobStateEvent["session"] =>
     s && {
@@ -56,7 +61,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     today ??= await deps.store.today(playerId, new Date());
     lastToday = today;
     socket.emit(RealtimeEvents.JOB_STATE, {
-      today, session: view(session), serverNow: Date.now(),
+      career, today, session: view(session), serverNow: Date.now(),
       cleanupBagsNext: cleanupBagsForShift(today.shifts, rules),
       ...(preparedRoute && { paperPreviewMeters: Math.round(preparedRoute.meters) }),
       ...(finished ? { finished } : {}),
@@ -125,8 +130,42 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     }, Math.max(1, deadline - Date.now())).unref();
   };
 
+  async function refreshCareer(intent?:CareerIntent) {
+    if (disposed || !deps.store.career || pending || session || settling) return;
+    pending = true;
+    clearTimeout(careerTimer);
+    try {
+      rules = await deps.store.config?.get() ?? J;
+      if(disposed) return;
+      career = await deps.store.career(playerId,rules.career,intent);
+      if(disposed) return;
+      await emit(undefined,intent ? lastToday : undefined);
+      const end = career.shift?.endsAt;
+      if(end) careerTimer=setTimeout(()=>void safe(refreshCareer()),Math.max(1,end-Date.now())).unref();
+    } catch {
+      deps.fail(socket,"CAREER_FAILED","Kiểm tra ca Shipper, thời gian nghỉ và kết nối rồi thử lại.");
+      if(career?.shift?.endsAt && !disposed)
+        careerTimer=setTimeout(()=>void safe(refreshCareer()),1500).unref();
+    } finally { pending=false; }
+  }
+  const attempts:number[]=[];
+  socket.on(RealtimeEvents.CAREER_ACT,(raw:unknown)=>{
+    const now=Date.now();
+    while(attempts.length && attempts[0]!<=now-1000) attempts.shift();
+    if(attempts.length>=8) return;
+    attempts.push(now);
+    const parsed=CareerIntentSchema.safeParse(raw);
+    if(!parsed.success) return deps.fail(socket,"BAD_JOB_ACT","Thao tác không hợp lệ");
+    const d=socket.data;
+    if(parsed.data.action!=="quit" && (!d.pos||!d.zoneId||d.passengerVehicle||d.interior||!isNearPoi(d.pos,J.pour.poi)))
+      return deps.fail(socket,"NOT_IN_RANGE","Hãy trở lại quán Trà Đá Bà Tư");
+    if(session||settling) return deps.fail(socket,"JOB_ACTIVE","Đang làm dở một ca");
+    void safe(refreshCareer(parsed.data));
+  });
+
   socket.on(RealtimeEvents.JOB_INFO, (paperPreview?: unknown) => {
     if (settling) return;
+    if(deps.store.career && !session && (paperPreview !== true || !career)) return void safe(refreshCareer());
     const previous = lastToday;
     const visit = cityVisit;
     void safe((async () => {
@@ -148,8 +187,12 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     const d = socket.data;
     if (!d.pos || !d.zoneId || d.interior) return deps.fail(socket, "NOT_IN_ZONE", "Ra phố rồi nhận việc");
     if (settling) return deps.fail(socket, "JOB_SETTLING", "Đang xác nhận thưởng ca trước");
-    if (session) return deps.fail(socket, "JOB_ACTIVE", "Đang làm dở một ca");
+    if (pending || hasShift() || session) return deps.fail(socket, "JOB_ACTIVE", "Đang làm dở một ca");
     const visit = cityVisit;
+    if(deps.store.career && !career) {
+      await refreshCareer();
+      if(!career || hasShift() || disposed || pending) return;
+    }
     try {
       const [level, today, config] = await Promise.all([
         deps.store.level(playerId), deps.store.today(playerId, new Date()), deps.store.config?.get() ?? J,
@@ -157,7 +200,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       const job = J[parse.data.job];
       if (level < job.unlockLevel) return deps.fail(socket, "LEVEL_LOCKED", `${job.name} mở ở Cấp ${job.unlockLevel}`);
       if (today.shifts >= J.shiftsPerDay) return deps.fail(socket, "DAILY_LIMIT_REACHED", `Hôm nay đã làm đủ ${J.shiftsPerDay} ca`);
-      if (d.passengerVehicle || visit !== cityVisit || session || settling || !d.pos || !d.zoneId || d.interior) return;
+      if (pending || career?.shift || d.passengerVehicle || visit !== cityVisit || session || settling || !d.pos || !d.zoneId || d.interior) return;
       rules = config;
       const s = startSession(parse.data.job, parse.data.area, d.pos, Date.now(), Math.random, today.shifts, config, preparedRoute);
       if (typeof s === "string") return deps.fail(socket, "NOT_IN_RANGE", s);
@@ -204,7 +247,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
 
   return {
     /** Gọi sau mỗi bước đi đã được server duyệt. */
-    busy: () => !!session || settling,
+    busy: () => !!career?.shift || !!session || settling,
     onMove() {
       const pos = socket.data.pos;
       if (!session || settling || !pos || socket.data.interior) return;
@@ -213,6 +256,8 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       void safe(sessionComplete(session) ? end("done") : emit(undefined, lastToday));
     },
     dispose() {
+      disposed=true;
+      clearTimeout(careerTimer);
       cityVisit++;
       clearTimeout(timer);
       session = null;

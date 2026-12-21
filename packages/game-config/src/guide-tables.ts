@@ -178,6 +178,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       rows: [
         ["Dọn rác", `Số túi theo ca: ${Array.from({ length: JOBS_CONFIG.shiftsPerDay }, (_, i) => cleanupBagsForShift(i, config.jobs)).join(" / ")}. Bản đồ hiện tối đa ${config.jobs.cleanupMapHints} túi gần nhất.`],
         ["Phát báo", `Hạn giờ tính theo tuyến đi bộ (${config.jobs.paperDeadline.walkSpeed} m/s), thêm ${config.jobs.paperDeadline.perStopSeconds} giây mỗi điểm, rồi nhân ${config.jobs.paperDeadline.slack}.`],
+        ["Pha chế", `${config.jobs.career.cups} phiếu trong ${config.jobs.career.shiftSeconds} giây · ${config.jobs.career.careerRanks.map(r => r.pay).join("/")} Xu gốc theo bậc · ${config.jobs.career.cupXp} XP/phiếu.`],
         ["Phụ quán", `Món đầu ${config.jobs.stallDifficulty.orderSecondsStart} giây, giảm ${config.jobs.stallDifficulty.stepDown} giây mỗi món, tối thiểu ${config.jobs.stallDifficulty.orderSecondsMin} giây. Bấm sai trừ ${config.jobs.stallDifficulty.wrongPenaltySeconds} giây.`],
         ...[JOBS_CONFIG.pour, JOBS_CONFIG.snip, JOBS_CONFIG.repair, JOBS_CONFIG.papers].map((job) => [
           job.name,

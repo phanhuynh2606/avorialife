@@ -1,3 +1,5 @@
+import type { CareerIntent, CareerView } from "@avoria/contracts";
+import { barista } from "./barista";
 import { applyLedger, countToday, trackStoryQuest, type JobToday, type PrismaClient } from "@avoria/database";
 import { DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameWeekKey, type JobCode, type JobsConfig, type QuestConfig } from "@avoria/game-config";
 import type { ConfigSource, MinigameConfigSource } from "../minigame/config-source";
@@ -15,6 +17,7 @@ export interface JobPayResult {
 }
 
 export interface JobStore {
+  career?(playerId: string, rules: JobsConfig["career"], intent?: CareerIntent): Promise<CareerView>;
   config?: ConfigSource<JobsConfig>;
   level(playerId: string): Promise<number>;
   today(playerId: string, now: Date): Promise<JobToday>;
@@ -33,6 +36,7 @@ export function createPrismaJobStore(
 ): JobStore {
   return {
     config: jobConfig,
+    career: (...args) => barista(db,...args),
     async level(playerId) {
       return (await db.player.findUnique({ where: { id: playerId }, select: { level: true } }))?.level ?? 0;
     },
