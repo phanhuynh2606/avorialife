@@ -18,6 +18,23 @@ describe("giờ yên lặng theo Việt Nam", () => {
   });
 });
 
+it("bỏ qua người chơi vừa xóa tài khoản thay vì làm hỏng cả lượt quét", async () => {
+  const gone = Object.assign(new Error("fk"), { code: "P2003" });
+  const db = { $transaction: vi.fn().mockRejectedValue(gone) };
+  await expect(
+    claimNotification(
+      db as never,
+      { playerId: "p", kind: "BUILD_DONE", dedupeKey: "build:x" } as never,
+      new Date(),
+      true,
+    ),
+  ).resolves.toEqual([]);
+  db.$transaction.mockRejectedValue(new Error("db down"));
+  await expect(
+    claimNotification(db as never, { playerId: "p", kind: "BUILD_DONE", dedupeKey: "k" } as never, new Date(), true),
+  ).rejects.toThrow("db down");
+});
+
 describe.skipIf(!process.env.RUN_DB_TESTS)(
   "notification scan trên PostgreSQL",
   () => {

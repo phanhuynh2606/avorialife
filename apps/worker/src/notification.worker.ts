@@ -112,6 +112,10 @@ export async function claimNotification(
       skipDuplicates: true,
     });
     return push.count ? subscriptions : [];
+  }).catch((error: unknown) => {
+    // The player was deleted after the scan read it; skip instead of failing the whole batch.
+    if ((error as { code?: string }).code === "P2003") return [];
+    throw error;
   });
 }
 
