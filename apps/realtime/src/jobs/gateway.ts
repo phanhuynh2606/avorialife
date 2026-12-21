@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Socket } from "socket.io";
 import { JobActIntentSchema, JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
 import { JOBS_CONFIG as J, STALL_RECIPES, cleanupBagsForShift, getGameDayKey, isNearPoi, type JobsConfig } from "@avoria/game-config";
-import { actStallSession, createPaperRoute, expireStallOrder, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
+import { actChallenge, actStallSession, createPaperRoute, expireStallOrder, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
 import type { JobPayResult, JobStore, JobToday } from "./store";
 
 const PAY_RETRY_DELAYS_MS = [250, 750] as const;
@@ -28,6 +28,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
   const view = (s: JobSession | null): JobStateEvent["session"] =>
     s && {
       job: s.job,
+      challenge: s.challenge && { ...s.challenge },
       area: s.area,
       points: s.points,
       done: [...s.done],
@@ -67,9 +68,9 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     if (!s || settling) return;
     const finishedAt = Date.now();
     clearTimeout(timer);
-    // Phụ quán chạy đủ 90 giây: hết giờ mà hoàn thành ≥1 đơn thì tính xong ca và trả thưởng theo điểm
+    // Ca tại quầy chỉ trả thưởng khi hết giờ và có ít nhất một lượt đạt.
     const outcome = reason === "quit" && finishedAt >= s.endsAt ? "timeout" : reason;
-    const effectiveReason = outcome === "timeout" && s.job === "stall" && (s.stall?.completed ?? 0) >= 1 ? "done" : outcome;
+    const effectiveReason = outcome === "timeout" && (s.challenge?.completed ?? s.stall?.completed ?? 0) >= 1 ? "done" : outcome;
     if (effectiveReason !== "done") {
       session = null;
       return emit({ job: s.job, xu: 0, tickets: 0, reason: effectiveReason }, lastToday);
@@ -170,15 +171,24 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     }
   });
 
+  const actions: number[] = [];
   socket.on(RealtimeEvents.JOB_ACT, (raw: unknown) => {
+    const now = Date.now();
+    while (actions.length && actions[0]! <= now - 1000) actions.shift();
+    if (actions.length >= 10) return;
+    actions.push(now);
     const parse = JobActIntentSchema.safeParse(raw);
     if (!parse.success) return deps.fail(socket, "BAD_JOB_ACT", "Thao tác không hợp lệ");
-    if (!session || settling || session.job !== "stall") return;
-    const now = Date.now();
+    if (!session || settling || (!session.stall && !session.challenge)) return;
     if (now >= session.endsAt) return void safe(end("timeout"));
     const { pos, zoneId, interior } = socket.data;
-    if (!pos || !zoneId || interior || !isNearPoi(pos, J.stall.poi))
-      return deps.fail(socket, "NOT_IN_RANGE", "Hãy trở lại Quán Ăn Vặt Dì Út để tiếp tục ca");
+    if (!pos || !zoneId || interior || !session.area || !isNearPoi(pos, session.area))
+      return deps.fail(socket, "NOT_IN_RANGE", "Hãy trở lại nơi nhận việc để tiếp tục ca");
+    if (session.challenge) {
+      if (actChallenge(session, parse.data, now, Math.random)) void safe(emit(undefined, lastToday));
+      return;
+    }
+    if (!("ingredient" in parse.data)) return;
     if (expireStallOrder(session, now, Math.random) || actStallSession(session, parse.data.ingredient, Math.random, now)) {
       scheduleDeadline(session);
       void safe(emit(undefined, lastToday));

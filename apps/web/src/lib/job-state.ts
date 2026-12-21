@@ -12,7 +12,7 @@ export function setJobState(next: JobStateEvent | null) {
   state = next;
   stateDay = next ? getGameDayKey() : null;
   const s = next?.session;
-  setJobMarkers(s && s.job !== "stall" ? { job: s.job, points: s.points, done: s.done } : null);
+  setJobMarkers(s && (s.job === "paper" || s.job === "cleanup") ? { job: s.job, points: s.points, done: s.done } : null);
   subs.forEach((f) => f());
 }
 

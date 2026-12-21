@@ -15,7 +15,7 @@ import {
   type ChatSendAck,
   type CommandErrorEvent,
   type EmoteCodeContract,
-  type JobStartIntent,
+  type JobStartIntent, type JobActIntent,
   type JobStateEvent,
   type MinigameInvite,
   type MovementCorrectionEvent,
@@ -368,8 +368,8 @@ export function createRealtimeClient(
       socket.emit(RealtimeEvents.JOB_START, area ? { job, area } : { job });
       return true;
     },
-    actJob: (ingredient: string) => {
-      if (socket.connected) socket.emit(RealtimeEvents.JOB_ACT, { ingredient });
+    actJob: (ingredient: string | JobActIntent) => {
+      if (socket.connected) socket.emit(RealtimeEvents.JOB_ACT, typeof ingredient === "string" ? { ingredient } : ingredient);
     },
     quitJob: () => {
       if (socket.connected) socket.emit(RealtimeEvents.JOB_QUIT);

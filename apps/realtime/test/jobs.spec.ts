@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
 import { JOBS_CONFIG as J, JobsConfigSchema, MINIGAME_CONFIG, POIS, STALL_RECIPES, findCityNavigationRoute, isWalkable, routeLength } from "@avoria/game-config";
 import { registerJobHandlers } from "../src/jobs/gateway";
-import { actStallSession, expireStallOrder, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "../src/jobs/session";
+import { actChallenge, actStallSession, expireStallOrder, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "../src/jobs/session";
 import { createPrismaJobStore, type JobStore } from "../src/jobs/store";
 
 // rng cố định để tuyến/túi rác tái lập được
@@ -292,7 +292,84 @@ describe("Làm thêm ngoài phố", () => {
     const dayBounds = { gte: new Date("2026-12-05T17:00:00Z"), lt: new Date("2026-12-06T17:00:00Z") };
     expect(aggregate.mock.calls[0]?.[0].where.transaction.createdAt).toEqual(dayBounds);
     expect(tx.ledgerTransaction.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ createdAt: dayBounds }) }));
+    tx.ledgerTransaction.findMany.mockResolvedValueOnce([{ entries: [{ amount: BigInt(J.dailyXuCap - 5) }] }]);
+    await expect(store.pay("player", "pour", J.pour.xuMax, "cup", completedAt)).resolves.toMatchObject({ paid: 5 });
+    tx.ledgerTransaction.findMany.mockResolvedValueOnce(Array.from({length:J.shiftsPerDay},()=>({entries:[{amount:40n}]})));
+    await expect(store.pay("player", "papers", J.papers.xuMax, "doc", completedAt)).resolves.toMatchObject({ paid: 0, tickets: 0 });
     expect(tx.ledgerTransaction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ createdAt: completedAt }) }));
     expect(updateMany).toHaveBeenCalledWith({ where: { playerId: "player" }, data: { tickets: { increment: 2 } } });
   });
+});
+
+it.each(["pour", "snip", "repair", "papers"] as const)(
+  "Chấm %s theo đề server và từ chối phát lại",
+  (job) => {
+    const rng = () => 0;
+    const rule = J[job];
+    const s = startSession(job, undefined, at(rule.poi), 0, rng) as JobSession;
+    const action = ({ pour: "release", snip: "hit", repair: "pump", papers: "approve" } as const)[job];
+    const round = s.challenge!.round;
+    expect(sessionComplete(s)).toBe(false);
+    if (job === "pour") {
+      expect(actChallenge(s, { round, action }, 0, rng)).toBe(false);
+      actChallenge(s, { round, action: "hold" }, 0, rng);
+    }
+    actChallenge(
+      s,
+      { round, action: job === "repair" ? "oil" : job === "papers" ? "return" : action },
+      0,
+      rng,
+    );
+    expect(s.challenge?.correct).toBe(false);
+    expect(sessionXu(s, 0)).toBe(0);
+    expect(actChallenge(s, { round, action }, 1, rng)).toBe(false);
+    let now = 1;
+    for (let i = 1; i <= rule.targetOrders * rule.hits; i++) {
+      const id = s.challenge!.round;
+      if (job === "pour") actChallenge(s, { round: id, action: "hold" }, now, rng);
+      now += rule.sweepMs * 0.25 + 100;
+      expect(actChallenge(s, { round: id, action }, now, rng)).toBe(true);
+      if (i === rule.hits) expect(sessionXu(s, now)).toBe(40);
+      if (i === rule.hits * 5) expect(sessionXu(s, now)).toBe(58);
+    }
+    expect(sessionXu(s, now)).toBe(80);
+    expect(actChallenge(s, { round: s.challenge!.round, action }, s.endsAt, rng)).toBe(false);
+  },
+);
+
+it("Chặn ngoài ca, sai vị trí, đoán đề và quá 10 thao tác mỗi giây", async () => {
+  vi.useFakeTimers();
+  const raw = Object.assign(new EventEmitter(), {
+    data: { playerId: "player", pos: at(J.repair.poi), zoneId: "city" },
+  });
+  const states: JobStateEvent[] = [];
+  raw.on(RealtimeEvents.JOB_STATE, (state) => states.push(state));
+  const fail = vi.fn();
+  const pay = vi.fn();
+  const handlers = registerJobHandlers(raw as unknown as Parameters<typeof registerJobHandlers>[0], {
+    store: { level: async () => 10, today: async () => ({ shifts: 0, xu: 0, tickets: 0 }), pay },
+    fail,
+  });
+  const act = (round: string) => raw.emit(RealtimeEvents.JOB_ACT, { round, action: "pump" });
+  try {
+    act(crypto.randomUUID());
+    expect(states).toHaveLength(0);
+    raw.emit(RealtimeEvents.JOB_START, { job: "repair" });
+    await vi.advanceTimersByTimeAsync(0);
+    const id = () => states.at(-1)!.session!.challenge!.round;
+    expect(states[0]?.session).not.toHaveProperty("answer");
+    act(crypto.randomUUID());
+    raw.data.pos = at(J.paper.poi);
+    act(id());
+    expect(fail).toHaveBeenCalledWith(raw, "NOT_IN_RANGE", expect.any(String));
+    expect(states).toHaveLength(1);
+    raw.data.pos = at(J.repair.poi);
+    await vi.advanceTimersByTimeAsync(1000);
+    for (let i = 0; i < 15; i++) act(id());
+    expect(states).toHaveLength(11);
+    expect(pay).not.toHaveBeenCalled();
+  } finally {
+    handlers.dispose();
+    vi.useRealTimers();
+  }
 });

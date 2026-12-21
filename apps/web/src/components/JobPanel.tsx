@@ -5,7 +5,7 @@ import type { JobStateEvent } from "@avoria/contracts";
 import {
   JOBS_CONFIG as J,
   POIS,
-  jobAt,
+  jobAt, jobGauge,
   STALL_INGREDIENTS,
   STALL_RECIPES,
   type JobCode,
@@ -31,6 +31,10 @@ export function paperNavTarget(session: JobStateEvent["session"] | undefined): s
 }
 
 const HOW: Record<JobCode, string> = {
+  pour: "Giữ để rót, thả khi mực trà vào vùng xanh.",
+  snip: "Bấm khi kim vào vùng xanh. Đủ "+J.snip.hits+" nhịp đúng để phục vụ một khách.",
+  repair: "Chọn dụng cụ phù hợp với chỗ hỏng trên xe.",
+  papers: "Chỉ duyệt khi có cả đơn và căn cước.",
   cleanup: `Đi ngang qua túi rác để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
   paper: `Đi qua cột sáng vàng để giao báo. Cột tiếp theo hiện sau mỗi lần giao, tổng cộng ${J.paper.stops} điểm. Giao càng nhanh, thưởng càng cao (${J.paper.xuMin}–${J.paper.xuMax} Xu và ${J.ticketPerShift} Phiếu).`,
   stall: `Bấm nguyên liệu theo thứ tự món khách gọi. Món sau có ít thời gian hơn. Bấm sai vừa mất thời gian vừa quay về bước đầu. Hết ${J.stall.timeLimitSec} giây với ít nhất một món đúng, bạn nhận ${J.stall.xuMin}–${J.stall.xuMax} Xu và ${J.ticketPerShift} Phiếu.`,
@@ -67,16 +71,18 @@ export function JobPanel({
   }, [job, onStarted, poi, st?.session]);
   if (!job) return null;
   const today = st?.today;
-  const locked = (level ?? 0) < J[job].unlockLevel;
+  const rule = J[job];
+  const locked = (level ?? 0) < rule.unlockLevel;
   const full = today && today.shifts >= J.shiftsPerDay;
   const paperMeters = st?.session?.routeMeters ?? st?.paperPreviewMeters;
   return (
     <div className="gpn-qlist">
       <InviteButton />
       <p>
-        <b>Làm thêm · {J[job].name}</b>
+        <b>Làm thêm · {rule.name}</b>
       </p>
       <p>{HOW[job]}</p>
+      {"sweepMs" in rule && <p>Ca {rule.timeLimitSec} giây · Đạt từ 1 đến {rule.targetOrders} lượt nhận {rule.xuMin}–{rule.xuMax} Xu và {J.ticketPerShift} Phiếu.</p>}
       {job === "cleanup" && !full && !st?.session && st?.cleanupBagsNext !== undefined && <p>Ca tiếp theo có {st.cleanupBagsNext} túi rác.</p>}
       {job === "paper" && <p>{PAPER_BIKE_TIP}.{paperMeters !== undefined && ` Tuyến phát báo dài ${paperMeters} m.`}</p>}
       <p>Không tốn Thể lực. {today
@@ -92,7 +98,7 @@ export function JobPanel({
           setConnectionError(!sent);
         }}
       >
-        {locked ? `Mở ở Cấp ${J[job].unlockLevel}` : full ? "Hôm nay đã đủ ca" : st?.session ? "Đang làm dở một ca" : `Nhận việc ${J[job].name}`}
+        {locked ? `Mở ở Cấp ${rule.unlockLevel}` : full ? "Hôm nay đã đủ ca" : st?.session ? "Đang làm dở một ca" : `Nhận việc ${rule.name}`}
       </button>
       {connectionError && <p className="gpn-err" role="alert">Mất kết nối với phố. Hãy thử lại khi đã kết nối.</p>}
     </div>
@@ -107,18 +113,134 @@ export function JobTracker({ rt }: { rt: Rt }) {
   const [clockOffset, setClockOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const endsAt = s?.endsAt;
+  const moving = !!s?.challenge?.sweepMs;
+  const [held, setHeld] = useState<number>();
   useEffect(() => {
     if (st?.serverNow !== undefined) setClockOffset(st.serverNow - Date.now());
   }, [st]);
   useEffect(() => {
+    setHeld(undefined);
     if (endsAt === undefined) return;
-    const t = setInterval(() => setNow(Date.now()), 250);
+    const t = setInterval(() => setNow(Date.now()), moving ? 16 : 250);
     return () => clearInterval(t);
-  }, [endsAt]);
+  }, [endsAt, moving]);
   if (!s) return null;
   const serverNow = now + clockOffset;
   const left = Math.max(0, Math.ceil((s.endsAt - Math.max(serverNow, s.startedAt)) / 1000));
   const timerText = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+
+  const c = s.challenge;
+  const rule = J[s.job];
+  if (c && "sweepMs" in rule) {
+    const pour = s.job === "pour";
+    const elapsed = pour ? (held === undefined ? 0 : now - held) : serverNow - c.startedAt;
+    const position = moving ? Math.min(1, jobGauge(elapsed, c.sweepMs, !pour)) : 0;
+    const choices =
+      s.job === "repair"
+        ? ([
+            ["pump", "Bơm"],
+            ["oil", "Dầu xích"],
+            ["key", "Cờ lê"],
+          ] as const)
+        : ([
+            ["approve", "Duyệt"],
+            ["return", "Trả lại"],
+          ] as const);
+    function hold() {
+      if (held !== undefined || !c) return;
+      setHeld(Date.now());
+      rt?.actJob({ round: c.round, action: "hold" });
+    }
+    function release() {
+      if (!c) return;
+      setHeld(undefined);
+      rt?.actJob({ round: c.round, action: "release" });
+    }
+    return (
+      <div className="stall-panel" role="region" aria-label={rule.name}>
+        <div className="stall-head">
+          <img src={"/icons/actions/job_" + s.job + ".webp"} alt="" width={44} height={44} />
+          <span>
+            {rule.name} · {timerText}
+          </span>
+          <button
+            type="button"
+            className="gpn-btn sm alt"
+            onClick={() => {
+              setHeld(undefined);
+              rt?.quitJob();
+            }}
+          >
+            Bỏ ca
+          </button>
+        </div>
+        <div className="stall-order">
+          <span>{HOW[s.job]}</span>
+          <b aria-live="polite">
+            {c.completed} lượt đạt {s.job === "snip" && " · " + c.hits + "/" + rule.hits + " nhịp"}{" "}
+            {c.correct === undefined ? "" : c.correct ? " · Đúng!" : " · Chưa đúng"}
+          </b>
+          {moving ? (
+            <>
+              <div className="job-gauge">
+                {pour && <i style={{ width: position * 100 + "%" }} />}
+                <i style={{ left: (c.target - rule.margin) * 100 + "%", width: rule.margin * 200 + "%" }} />
+                <b style={{ left: position * 100 + "%" }} />
+              </div>
+              {pour ? (
+                <button
+                  type="button"
+                  className="gpn-btn job-hold"
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    hold();
+                  }}
+                  onPointerUp={release}
+                  onPointerCancel={release}
+                  onBlur={() => {
+                    if (held !== undefined) release();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") hold();
+                  }}
+                  onKeyUp={(e) => {
+                    if (e.key === " " || e.key === "Enter") release();
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                >
+                  {held === undefined ? "Giữ để rót" : "Thả để dừng"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="gpn-btn"
+                  onClick={() => rt?.actJob({ round: c.round, action: "hit" })}
+                >
+                  Bắt nhịp
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <strong aria-live="polite">{c.prompt}</strong>
+              <div className="gpn-row-wrap">
+                {choices.map(([action, label]) => (
+                  <button
+                    type="button"
+                    className="gpn-btn"
+                    key={action}
+                    onClick={() => rt?.actJob({ round: c.round, action })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (s.job === "stall" && s.stall) {
     const stall = s.stall;
@@ -199,7 +321,7 @@ interface JobLeaveDialogProps {
 
 export function JobLeaveDialog({ onCancel, onAction }: JobLeaveDialogProps) {
   const session = useJobState()?.session;
-  const progress = session?.stall
+  const progress = session?.challenge ? session.challenge.completed+" lượt đạt" : session?.stall
     ? `${session.stall.completed}/${session.stall.targetOrders}`
     : session && `${session.done.filter(Boolean).length}/${session.points.length}`;
   return (

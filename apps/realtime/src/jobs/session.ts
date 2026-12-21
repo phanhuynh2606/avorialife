@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
+import type { JobActIntent, JobStateEvent } from "@avoria/contracts";
 import {
   JOBS_CONFIG as J,
-  POIS,
+  POIS, jobGauge,
   STALL_RECIPES,
   cleanupBagsForShift,
   findCityNavigationRoute,
@@ -30,6 +32,8 @@ export interface JobSession {
   points: Point[];
   done: boolean[];
   stall?: StallState;
+  challenge?: NonNullable<JobStateEvent["session"]>["challenge"];
+  answer?: string;
   startedAt: number;
   endsAt: number;
   /** Phát báo: giờ chuẩn (ms) theo độ dài tuyến. */
@@ -97,6 +101,81 @@ function nextRecipeIndex(prev: number, rng: () => number): number {
   return options[Math.floor(rng() * options.length)] ?? prev;
 }
 
+type CounterJob = Exclude<JobCode, "paper" | "cleanup" | "stall">;
+
+function deal(job: CounterJob, now: number, rng: () => number) {
+  const choices =
+    job === "repair"
+      ? ([
+          ["Lốp non hơi", "pump"],
+          ["Xích khô", "oil"],
+          ["Ốc phanh lỏng", "key"],
+        ] as const)
+      : ([
+          ["Có đơn và căn cước", "approve"],
+          ["Có căn cước và đơn", "approve"],
+          ["Chỉ có đơn", "return"],
+          ["Chỉ có căn cước", "return"],
+        ] as const);
+  const timed = J[job].sweepMs > 0;
+  const [prompt, answer] = timed
+    ? (["", job === "pour" ? "release" : "hit"] as const)
+    : choices[Math.floor(rng() * choices.length)]!;
+  return {
+    answer,
+    challenge: {
+      round: randomUUID(),
+      prompt,
+      startedAt: now,
+      target: timed ? 0.25 + rng() * 0.5 : 0,
+      sweepMs: J[job].sweepMs,
+      holding: false,
+      completed: 0,
+      hits: 0,
+    },
+  };
+}
+
+export function actChallenge(s: JobSession, intent: JobActIntent, now: number, rng: () => number) {
+  const { job, challenge: c } = s;
+  if (
+    !c ||
+    !("round" in intent) ||
+    c.round !== intent.round ||
+    now < c.startedAt ||
+    now >= s.endsAt ||
+    job === "paper" ||
+    job === "cleanup" ||
+    job === "stall"
+  )
+    return false;
+  const { action } = intent;
+  if (job === "pour" && !c.holding) {
+    if (action !== "hold") return false;
+    c.startedAt = now;
+    c.holding = true;
+    return true;
+  }
+  const rule = J[job];
+  let correct = action === s.answer;
+  if (c.sweepMs) {
+    if (!correct) return false;
+    const position = jobGauge(now - c.startedAt, c.sweepMs, job === "snip");
+    correct = Math.abs(position - c.target) <= rule.margin + rule.toleranceMs / c.sweepMs;
+  } else if (!(job === "repair" ? ["pump", "oil", "key"] : ["approve", "return"]).includes(action))
+    return false;
+  const hits = c.hits + Number(correct);
+  const next = deal(job, now, rng);
+  s.answer = next.answer;
+  s.challenge = {
+    ...next.challenge,
+    correct,
+    completed: c.completed + Number(hits === rule.hits),
+    hits: hits % rule.hits,
+  };
+  return true;
+}
+
 /** Nhận ca tại chỗ đang đứng; trả chuỗi lỗi khi không nhận được. */
 export function startSession(
   job: JobCode,
@@ -139,6 +218,11 @@ export function startSession(
       endsAt,
       parMs: 0,
     };
+  }
+  if (job !== "paper") {
+    const { poi, timeLimitSec } = J[job];
+    if (!isNearPoi(pos, poi)) return "Hãy đến đúng nơi nhận việc";
+    return { job, area: poi, points: [], done: [], startedAt: now, endsAt: now + timeLimitSec * 1000, parMs: 0, ...deal(job, now, rng) };
   }
   if (!isNearPoi(pos, J.paper.poi)) return "Nhận báo ở Nhà Văn Hóa Phường";
   const route = preparedRoute ?? createPaperRoute(rng);
@@ -202,15 +286,15 @@ export function actStallSession(s: JobSession, ingredient: string, rng: () => nu
   return true;
 }
 
-export const sessionComplete = (s: JobSession) => s.job !== "stall" && s.done.every(Boolean);
+export const sessionComplete = (s: JobSession) => s.points.length > 0 && s.done.every(Boolean);
 
 /** Xu của ca đã xong: Dọn rác cố định; Phát báo theo giờ; Phụ quán nội suy 40–80 Xu theo số đơn đúng. */
 export function sessionXu(s: JobSession, now: number): number {
   if (s.job === "cleanup") return J.cleanup.xu;
-  if (s.job === "stall") {
-    const done = s.stall?.completed ?? 0;
+  if (s.job !== "paper") {
+    const done = s.challenge?.completed ?? s.stall?.completed ?? 0;
     if (done < 1) return 0;
-    const { xuMin, xuMax, targetOrders } = J.stall;
+    const { xuMin, xuMax, targetOrders } = J[s.job];
     const ratio = Math.min(1, (done - 1) / Math.max(1, targetOrders - 1));
     return Math.round(xuMin + (xuMax - xuMin) * ratio);
   }

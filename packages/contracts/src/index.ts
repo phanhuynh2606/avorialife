@@ -543,16 +543,26 @@ export type ExpandPlotRequest = z.infer<typeof ExpandPlotRequestSchema>;
 // 5. Realtime WebSocket Events & Intents
 // =============================================================
 export const JobStartIntentSchema = z.object({
-  job: z.enum(["cleanup", "paper", "stall"]),
+  job: z.enum(["cleanup", "paper", "stall", "pour", "snip", "repair", "papers"]),
   /** Khu dọn (mã POI) với Dọn rác; Phát báo / Phụ quán bỏ trống. */
   area: z.string().max(32).optional(),
 });
 export type JobStartIntent = z.infer<typeof JobStartIntentSchema>;
 
-export const JobActIntentSchema = z.object({
-  /** Mã nguyên liệu người chơi bấm trong ca Phụ quán (server kiểm thứ tự món). */
-  ingredient: z.string().min(1).max(32),
-});
+export const JobActIntentSchema = z.union([
+  z
+    .object({
+      /** Mã nguyên liệu người chơi bấm trong ca Phụ quán (server kiểm thứ tự món). */
+      ingredient: z.string().min(1).max(32),
+    })
+    .strict(),
+  z
+    .object({
+      round: z.string().uuid(),
+      action: z.enum(["hold", "release", "hit", "pump", "oil", "key", "approve", "return"]),
+    })
+    .strict(),
+]);
 export type JobActIntent = z.infer<typeof JobActIntentSchema>;
 
 export interface JobStateEvent {
@@ -564,7 +574,7 @@ export interface JobStateEvent {
   serverNow?: number;
   /** Ca đang làm; null = chưa nhận hoặc vừa xong. */
   session: null | {
-    job: "cleanup" | "paper" | "stall";
+    job: JobStartIntent["job"];
     area?: string;
     points: { x: number; y: number }[];
     /** Điểm đã xong (Dọn rác: túi đã nhặt; Phát báo: các điểm trước `next`; Phụ quán: rỗng). */
@@ -572,6 +582,17 @@ export interface JobStateEvent {
     routeMeters?: number;
     cleanupMapHints?: number;
     /** Trạng thái ca Phụ quán (chỉ có khi job === "stall"). */
+    challenge?: {
+      round: string;
+      prompt: string;
+      startedAt: number;
+      target: number;
+      sweepMs: number;
+      holding: boolean;
+      completed: number;
+      hits: number;
+      correct?: boolean;
+    };
     stall?: {
       orderCode: string;
       step: number;
@@ -587,7 +608,7 @@ export interface JobStateEvent {
   };
   /** Ca vừa kết thúc: Xu & Phiếu nhận được (0 = hết giờ/bỏ ca, hoặc đã chạm trần). */
   finished?: {
-    job: "cleanup" | "paper" | "stall";
+    job: JobStartIntent["job"];
     xu: number;
     tickets: number;
     cleanStreetAdded?: number;

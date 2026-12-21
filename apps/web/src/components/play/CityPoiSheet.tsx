@@ -91,7 +91,7 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
     refresh();
   };
   if (def && has(POI_SERVICE.WARD_OFFICE)) {
-    return <WardPanel poi={def} level={level ?? 1} onClose={onClose} onChanged={onChanged} onToast={onToast} />;
+    return <WardPanel rt={rt} poi={def} level={level ?? 1} onClose={onClose} onChanged={onChanged} onToast={onToast} />;
   }
   const fishingLocked = (level ?? 1) < FISHING_CONFIG.unlockLevel;
   if (def && has(POI_SERVICE.FISHING) && onFoot && !services && !fishingLocked) {

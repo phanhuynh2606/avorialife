@@ -17,12 +17,6 @@ export type NpcRideView = RideState & { pickupAt?: number };
 
 const JOB_DAY_CHECK_MS = 30_000;
 
-const JOB_NAMES = {
-  cleanup: JOBS_CONFIG.cleanup.name,
-  paper: JOBS_CONFIG.paper.name,
-  stall: JOBS_CONFIG.stall.name,
-} as const;
-
 function marriageOf(p: RealtimePlayerState) {
   if (!p.spouseId || !p.spouseDisplayName || !p.ringCode || !p.ringTitle || !p.heartRangeM) return null;
   return { spouseId: p.spouseId, spouseDisplayName: p.spouseDisplayName,
@@ -229,7 +223,7 @@ export function useCity(input: Input) {
         const lost = getJobState()?.session;
         setJobState(e);
         if (jobConnectionLost && lost && !e.session && !e.finished)
-          cb.current.onToast(`Mất kết nối nên ca ${JOB_NAMES[lost.job]} đã dừng, nhận ca mới nhé`);
+          cb.current.onToast(`Mất kết nối nên ca ${JOBS_CONFIG[lost.job].name} đã dừng, nhận ca mới nhé`);
         jobConnectionLost = false;
         if (e.finished) {
           const f = e.finished;
@@ -239,12 +233,12 @@ export function useCity(input: Input) {
               f.tickets > 0 ? `+${f.tickets} Phiếu` : "",
               f.cleanStreetAdded ? `+${f.cleanStreetAdded} Phố Sạch` : "",
             ].filter(Boolean);
-            cb.current.onToast(`Xong ca ${JOB_NAMES[f.job]}: ${parts.join(" · ")}`);
+            cb.current.onToast(`Xong ca ${JOBS_CONFIG[f.job].name}: ${parts.join(" · ")}`);
             cb.current.onJobFinished?.();
           } else {
             cb.current.onToast(
               f.reason === "timeout"
-                ? `Hết giờ ca ${JOB_NAMES[f.job]}`
+                ? `Hết giờ ca ${JOBS_CONFIG[f.job].name}`
                 : f.reason === "done"
                   ? "Xong ca nhưng hôm nay đã nhận đủ trần làm thêm"
                   : "Đã bỏ ca",

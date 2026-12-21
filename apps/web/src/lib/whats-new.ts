@@ -7,6 +7,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Đổi họ cây trên cùng ô để nhận thêm EXP. Thu hoạch nhiều lần giúp cây lớn nhanh hơn và mở danh hiệu Lão Nông Tinh Thông.",
       "Thử Đố vui văn hoá Việt Nam và Nhịp điệu tại Cung Giải Trí để nhận Phiếu Giải Trí và tích điểm xếp hạng tuần.",
       "Khi phố đông, nhân vật ít bị kéo lùi hơn, chat phản hồi nhanh hơn và bạn dễ kết nối lại sau khi mất mạng.",
+      "Từ cấp 10, bạn có thể rót trà đá, gội đầu và cắt tóc, sửa xe đạp hoặc duyệt hồ sơ phường để nhận Xu và Phiếu Giải Trí.",
       "Đã sửa lỗi lên ô tô cạnh tường rồi bị đưa về đi bộ dù xe có đủ chỗ.",
       "Hai bảng xếp hạng tuần mới trong app Crab: Nông dân chăm chỉ (đếm số lượt thu hoạch) và Cao thủ Cung Giải Trí (đếm số ván thắng mini-game). Mỗi bảng hiện Top 10 và hạng của bạn; Top 10 tuần trước được huy hiệu trên bảng tên ngoài phố cả tuần sau, chỉ danh dự, không có thưởng.",
       "Nhật ký vườn: mỗi lần bị trộm, bạn chọn Tha thứ (+10 EXP, kẻ trộm nhận thư) hoặc Trả đũa (kẻ đó bị chó canh bắt trong 3 ngày thì nộp phạt gấp đôi). Chỉ chọn 1 lần, trong 3 ngày.",

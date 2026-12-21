@@ -4,7 +4,7 @@ import { WORLD_CONFIG } from "./world";
 // Làm thêm ngoài phố, Phiếu Giải Trí, Quầy Đổi Quà và mục tiêu tuần "Phố Sạch" (28.7, task 62).
 // Không tốn Thể lực, không XP; trần ca và Xu/ngày cộng chung mọi việc; trần Phiếu Giải Trí dùng chung với mini-game (30/ngày).
 
-export const JOB_CODES = ["cleanup", "paper", "stall"] as const;
+export const JOB_CODES = ["cleanup", "paper", "stall", "pour", "snip", "repair", "papers"] as const;
 export type JobCode = (typeof JOB_CODES)[number];
 
 export const STALL_INGREDIENTS = [
@@ -63,7 +63,47 @@ export function cleanupBagsForShift(completedShifts: number, config: JobsConfig)
   return counts[Math.min(completedShifts, counts.length - 1)]!;
 }
 
+const counterJob = (name: string, poi: string, timeLimitSec: number, sweepMs: number, hits = 1) =>
+  z
+    .object({
+      name: z.string().min(1),
+      poi: z.string().min(1),
+      timeLimitSec: z.number().int().positive(),
+      unlockLevel: z.number().int().positive(),
+      xuMin: z.number().int().positive(),
+      xuMax: z.number().int().positive(),
+      targetOrders: z.number().int().min(2),
+      sweepMs: z.number().int().nonnegative(),
+      hits: z.number().int().positive(),
+      margin: z.number().positive().max(0.2),
+      toleranceMs: z.number().int().nonnegative(),
+    })
+    .strict()
+    .refine((d) => d.xuMin <= d.xuMax)
+    .parse({
+      name,
+      poi,
+      timeLimitSec,
+      unlockLevel: OTHER_JOBS_LEVEL,
+      xuMin: 40,
+      xuMax: 80,
+      targetOrders: 10,
+      sweepMs,
+      hits,
+      margin: 0.1,
+      toleranceMs: 120,
+    });
+
+export function jobGauge(elapsed: number, sweepMs: number, bounce: boolean) {
+  const progress = Math.max(0, elapsed) / sweepMs;
+  return bounce ? 1 - Math.abs(1 - (progress % 2)) : progress;
+}
+
 export const JOBS_CONFIG = {
+  pour: counterJob("Rót trà đá", "tra_da_ba_tu", 50, 3000),
+  snip: counterJob("Gội đầu / cắt tóc", "tiem_goi_dau", 50, 1600, 3),
+  repair: counterJob("Sửa xe đạp", "tiem_xe_dap", 60, 0),
+  papers: counterJob("Duyệt hồ sơ phường", "van_phong_phuong", 60, 0),
   ...DEFAULT_JOB_RULES,
   unlockLevel: FIRST_JOB_LEVEL,
   shiftsPerDay: 3,
@@ -119,6 +159,10 @@ export const JOBS_CONFIG = {
 export const JOB_LOCATIONS: Readonly<Record<JobCode, readonly string[]>> = {
   cleanup: JOBS_CONFIG.cleanup.areas,
   paper: [JOBS_CONFIG.paper.poi],
+  pour: [JOBS_CONFIG.pour.poi],
+  snip: [JOBS_CONFIG.snip.poi],
+  repair: [JOBS_CONFIG.repair.poi],
+  papers: [JOBS_CONFIG.papers.poi],
   stall: [JOBS_CONFIG.stall.poi],
 };
 

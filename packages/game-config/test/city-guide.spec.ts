@@ -60,7 +60,7 @@ describe("thẻ Local Guide của điểm trên Bản đồ", () => {
     expect(poiGuideCard(poi("tra_da_ba_tu"), 3)).toMatchObject({
       present: true,
       hours: "Bà Tư có mặt cả ngày",
-      services: ["Nghỉ trà đá", "Nhận nhiệm vụ"],
+      services: ["Nghỉ trà đá", "Nhận nhiệm vụ", "Làm thêm: Rót trà đá"],
     });
     expect(poiGuideCard(poi("nha_van_hoa"), 12)).toMatchObject({
       present: true,
