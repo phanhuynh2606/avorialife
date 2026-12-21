@@ -35,6 +35,7 @@ export {
   DRIVING_FORMER_B_COURSE,
   type DrivingLicense,
 } from "./driving-courses";
+export const DRIVING_DRILLS = { A1: courseA1, B: courseB } as const;
 export const EXAM_VEHICLES = { A1: "motorbike", B: "car" } as const;
 export const DrivingLicenseSchema = z.nativeEnum(DRIVING_LICENSE);
 export const DRIVING_EXAM_SHOP_POI = {
