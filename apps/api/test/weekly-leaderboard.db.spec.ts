@@ -114,6 +114,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       await farm.harvestCrop({
         playerId,
         plotIndex: 0,
+        cropKey: "seed_potato",
+        family: "Rau củ",
+        masteryGold: 0,
         productCode: "crop_potato",
         productName: "Khoai Tây",
         sellXuPerUnit: 5,

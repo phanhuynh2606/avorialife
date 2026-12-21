@@ -309,6 +309,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       const harvest = await farm.harvestCrop({
         playerId: leader,
         plotIndex: 0,
+        cropKey: "seed_wheat",
+        family: "Ngũ cốc",
+        masteryGold: 0,
         productCode: "crop_wheat",
         productName: "Lúa Mì",
         sellXuPerUnit: 5,

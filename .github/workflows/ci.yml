@@ -1,9 +1,12 @@
 name: CI Quality Gate
 
-# Không chạy mỗi lần push main: trước khi push đã build/typecheck/test ở máy local.
-# Chạy tay khi cần (tab Actions → Run workflow) hoặc qua PR.
+# Repo public thì phút Actions miễn phí: chạy mỗi lần push main (bắt được test DB máy local không chạy).
+# Nếu chuyển lại private, bỏ `push` để đỡ tốn phút; vẫn chạy tay được.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
