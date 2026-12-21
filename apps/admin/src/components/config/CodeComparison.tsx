@@ -1,6 +1,7 @@
 ﻿import React, { useState } from "react";
 import { adminApi } from "../../lib/admin-api";
 import { Button } from "../ui";
+import { formatFieldLabel, formatHumanValue } from "../../constants/config-meta";
 
 type Change = { keys: string[]; from?: unknown; to?: unknown };
 type Comparison = {
@@ -50,6 +51,30 @@ export function takeCode(live: unknown, rows: Change[]) {
 }
 
 const show = (v: unknown) => JSON.stringify(v) ?? "Không có";
+
+// "career › Các bậc nghề › dòng 3 › Xu mỗi phiếu": tên đối tượng (xe, món) ưu tiên hơn mã
+function pathLabel(live: unknown, keys: string[]) {
+  return keys
+    .map((key, i) => {
+      if (/^\d+$/.test(key)) return `dòng ${Number(key) + 1}`;
+      const name = read(read(live, keys.slice(0, i + 1)), ["name"]);
+      return typeof name === "string" ? name : formatFieldLabel(key);
+    })
+    .join(" › ");
+}
+
+function valueLabel(value: unknown, key?: string) {
+  if (value !== null && typeof value === "object") {
+    const name = read(value, ["name"]);
+    return typeof name === "string" ? name : show(value);
+  }
+  // Khớp form Xe cộ: tốc độ lưu m/s nhưng Admin nhập theo km/h
+  if (key === "speed" && typeof value === "number")
+    return `${formatHumanValue(Math.round(value * 36) / 10)} km/h`;
+  return formatHumanValue(value, key);
+}
+
+/** Chỉ liệt kê ô thật sự khác; giá trị chưa lưu nhưng trùng code thì không cần Admin làm gì. */
 export function ComparisonTable({
   data,
   live,
@@ -61,48 +86,36 @@ export function ComparisonTable({
   selected: number[];
   toggle?: (i: number) => void;
 }) {
-  const missing = data.missing.filter(
-    (keys) => !data.changes.some((c) => show(c.keys) === show(keys)),
-  );
   return (
-    <div className="overflow-auto max-h-96">
+    <div className="overflow-auto max-h-96 rounded-lg border">
       <table className="w-full text-sm text-left">
-        <thead>
+        <thead className="bg-muted/50 text-xs text-muted-foreground">
           <tr>
-            <th>Đường dẫn</th>
-            <th>Đang chạy</th>
-            <th>Code</th>
+            <th className="p-2">Mục</th>
+            <th className="p-2">Đang chạy</th>
+            <th className="p-2">Theo code</th>
           </tr>
         </thead>
         <tbody>
-          {[
-            ...data.changes,
-            ...missing.map((keys) => ({
-              keys,
-              from: read(live, keys),
-              to: read(data.code, keys),
-            })),
-          ].map(({ keys, from, to }, i) => (
-            <tr className="border-t align-top break-all" key={show(keys)}>
-              <td className="py-2 pr-3">
-                <label>
-                  {toggle && i < data.changes.length && (
+          {data.changes.map(({ keys, from, to }, i) => (
+            <tr className="border-t align-top" key={show(keys)}>
+              <td className="p-2">
+                <label className="flex items-start gap-2">
+                  {toggle && (
                     <input
                       type="checkbox"
+                      className="mt-1"
                       checked={selected.includes(i)}
                       onChange={() => toggle(i)}
                     />
-                  )}{" "}
-                  {keys.join(".")}
+                  )}
+                  <span>{pathLabel(live, keys)}</span>
                 </label>
-                {data.missing.some((k) => show(k) === show(keys)) && (
-                  <div className="text-muted-foreground">
-                    Thiếu trong bản lưu
-                  </div>
-                )}
               </td>
-              <td className="pr-3">{show(from)}</td>
-              <td>{show(to)}</td>
+              <td className="p-2 font-mono">{valueLabel(from, keys.at(-1))}</td>
+              <td className="p-2 font-mono text-primary">
+                {valueLabel(to, keys.at(-1))}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -134,6 +147,7 @@ export function CodeComparison({
       if (result.version !== version)
         throw Error("Phiên bản đã thay đổi. Hãy tải lại trang.");
       setData(result);
+      setSelected(result.changes.map((_, i) => i));
       setMessage("");
     } catch (e) {
       setMessage((e as Error).message);
@@ -158,7 +172,7 @@ export function CodeComparison({
       {message && <p role="status">{message}</p>}
       {data && (
         <>
-          <ComparisonTable
+          {data.changes.length > 0 && <ComparisonTable
             data={data}
             live={live}
             selected={selected}
@@ -172,42 +186,34 @@ export function CodeComparison({
                     )
                 : undefined
             }
-          />
-          {!data.changes.length && !data.missing.length ? (
-            <p>Giá trị đang chạy khớp với code.</p>
+          />}
+          {!data.changes.length ? (
+            <p className="text-sm">
+              Không có ô nào khác code. Không cần làm gì.
+            </p>
           ) : (
-            canPublish && (
-              <>
-                <p className="text-sm">
-                  Thay bản nháp nhóm này bằng bản đang chạy có các dòng đã chọn
-                  hoặc toàn bộ giá trị code. Chỉ áp dụng sau khi Publish.
-                </p>
-                {data.missing.length > 0 && (
-                  <p className="text-sm">
-                    Khi xuất bản cả bảng, các giá trị đang lấy từ code cũng được
-                    lưu vào phiên bản mới.
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    disabled={!selected.length}
-                    onClick={() =>
-                      stage(
-                        takeCode(
-                          live,
-                          data.changes.filter((_, i) => selected.includes(i)),
-                        ),
-                      )
-                    }
-                  >
-                    Lấy {selected.length} dòng từ code
-                  </Button>
-                  <Button variant="outline" onClick={() => stage(data.code)}>
-                    Đặt lại theo code
-                  </Button>
-                </div>
-              </>
-            )
+            <>
+              <p className="text-sm text-muted-foreground">
+                {data.changes.length} ô đang khác code. Bỏ chọn ô muốn giữ như
+                hiện tại, bấm nút bên dưới để đưa vào bản nháp, rồi Validate và
+                Publish như bình thường.
+              </p>
+              {canPublish && (
+                <Button
+                  disabled={!selected.length}
+                  onClick={() =>
+                    stage(
+                      takeCode(
+                        live,
+                        data.changes.filter((_, i) => selected.includes(i)),
+                      ),
+                    )
+                  }
+                >
+                  Lấy {selected.length} ô theo code
+                </Button>
+              )}
+            </>
           )}
         </>
       )}

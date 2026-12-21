@@ -17,6 +17,7 @@ it("shows inherited values, keeps read-only access and stages selected paths onl
   const changes = [
     { keys: ["car", "speed"], from: 12, to: 15 },
     { keys: ["car", "cost"], from: 30, to: 45 },
+    { keys: ["list", "1"], from: 2, to: 5 },
   ];
   const props = {
     live,
@@ -24,8 +25,10 @@ it("shows inherited values, keeps read-only access and stages selected paths onl
     data: { version: 1, changes, code: live, missing: [["electric"]] },
   };
   const html = renderToStaticMarkup(<ComparisonTable {...props} />);
-  expect(html).toContain("Thiếu trong bản lưu");
-  expect(html).toContain("car.speed");
+  // Ô chưa lưu nhưng trùng code (electric) không hiện; đường dẫn đọc được thay cho JSON
+  expect(html).not.toContain("electric");
+  expect(html).toContain("dòng");
+  expect(html).not.toContain("car.speed");
   expect(html).not.toContain("checkbox");
   expect(
     renderToStaticMarkup(<ComparisonTable {...props} toggle={() => {}} />),
