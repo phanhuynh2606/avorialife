@@ -5,8 +5,9 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger, countToday, trackStoryQuest } from "@avoria/database";
-import { ANALYTICS_EVENT } from "@avoria/contracts";
+import { ANALYTICS_EVENT, CareerBoardSchema } from "@avoria/contracts";
 import {
+  SHIPPER_CLASS, shipperFarePct,
   ATTENDANCE_FUN_TICKET_CODE,
   DAILY_BONUS_CODE,
   TUTORIAL_QUESTS,
@@ -257,6 +258,25 @@ export class QuestService {
   }
 
   // Danh sách: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, cốt truyện đang theo, mốc khai hoang
+  async careers(playerId: string) {
+    const [{data: cfg},profile] = await Promise.all([
+      this.config.get("shipper"),
+      this.prisma.shipperProfile.findUnique({where:{playerId},select:{registeredAt:true,vehicleClass:true}}),
+    ]);
+    const vehicle = profile?.vehicleClass ?? SHIPPER_CLASS.BIKE;
+    const bike = vehicle === SHIPPER_CLASS.BIKE;
+    // Cùng giả định 24 đơn đồ ăn trong giờ đầu, không boa hoặc chi phí xe.
+    const fare = bike ? cfg.bikeOrders.maxFeeXu : cfg.rules.FOOD.baseXu + cfg.rules.FOOD.xuPerMeter * 600;
+    let hourly = 0;
+    for(let n=1;n<=24;n++){
+      const gross=Math.round(fare*shipperFarePct(cfg,n));
+      hourly+=gross-Math.round(gross*cfg.platformFeePct);
+    }
+    return CareerBoardSchema.parse({shipper:{registered:!!profile?.registeredAt,
+      className:bike?"Xe đạp":vehicle===SHIPPER_CLASS.CAR?"Ô tô":"Xe máy", hourly,
+      level:cfg.unlockLevel,fee:cfg.registrationFeeXu}});
+  }
+
   public async list(playerId: string, now = new Date()) {
     const quest = await this.questConfig(now);
     return this.prisma.$transaction(async (tx) => {

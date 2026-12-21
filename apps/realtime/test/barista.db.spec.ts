@@ -5,7 +5,7 @@ import {
   getDatabaseClient,
   hasLiveCareerShift,
 } from "@avoria/database";
-import { BARISTA, JOBS_CONFIG } from "@avoria/game-config";
+import { JOBS_CONFIG } from "@avoria/game-config";
 import { barista } from "../src/jobs/barista";
 
 it.skipIf(!process.env.RUN_DB_TESTS)(
@@ -22,7 +22,6 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
             username: tag,
             displayName: tag,
             wallet: { create: { gold: 0n } },
-            careerProgress: { create: { career: BARISTA } },
           },
         },
       },
@@ -30,6 +29,19 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     });
     const playerId = player!.id,
       r = JOBS_CONFIG.career;
+    await expect(
+      barista(db, playerId, r, { action: "learn", request: randomUUID() }),
+    ).rejects.toThrow("Chưa ứng tuyển");
+    const apply = () =>
+      barista(db, playerId, r, { action: "apply", request: randomUUID() });
+    expect(await apply()).toMatchObject({
+      applied: true,
+      trained: false,
+      hourly: 1196,
+    });
+    await expect(
+      barista(db, playerId, r, { action: "start", request: randomUUID() }),
+    ).rejects.toThrow();
     const lesson = await barista(db, playerId, r, {
       action: "learn",
       request: randomUUID(),
@@ -50,6 +62,31 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     });
     expect(expired.points).toBe(0);
     expect(expired.shift).toBeUndefined();
+    const retry = await barista(db, playerId, r, {
+      action: "learn",
+      request: randomUUID(),
+    });
+    const {
+      id: trialId,
+      deadline: trialDeadline,
+      endsAt: trialEnd,
+      ...trialCup
+    } = retry.shift!;
+    await db.careerShift.update({
+      where: { id: trialId },
+      data: { snapshot: { r, rank: 0, cup: { ...trialCup, mixed: true } } },
+    });
+    const card = await barista(db, playerId, r, {
+      action: "serve",
+      id: trialId,
+      version: 0,
+    });
+    expect(card).toMatchObject({
+      trained: true,
+      points: 0,
+      result: { paid: 0, xp: 0 },
+    });
+    expect((await apply()).trained).toBe(true);
     const start = await barista(db, playerId, r, {
       action: "start",
       request: randomUUID(),

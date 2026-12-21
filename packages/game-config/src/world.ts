@@ -290,6 +290,7 @@ export const POI_SERVICE = {
   TAILOR: "tailor",
   TICKET_SHOP: "ticket_shop",
   LICENSE_EXAM: "license_exam",
+  JOB_CENTER: "job_center",
   WARD_OFFICE: "ward_office",
 } as const;
 export type PoiService = (typeof POI_SERVICE)[keyof typeof POI_SERVICE];
@@ -298,6 +299,8 @@ export const PARK_POI_CODE = "cong_vien";
 export const SEED_SHOP_POI = "tiem_hat_giong";
 export const TEA_SHOP_POI = "tra_da_ba_tu";
 export const SNACK_SHOP_POI = "quan_an_vat";
+export const JOB_CENTER = "trung_tam_viec_lam";
+const CAREER_OFFICER = "npc_chi_thu";
 export const WARD_CONTACT_NPC = "npc_co_hoa";
 
 export const POIS: PoiDef[] = [
@@ -488,6 +491,16 @@ export const POIS: PoiDef[] = [
     npc: "npc_anh_khoa",
   },
   {
+    code: JOB_CENTER,
+    services: [POI_SERVICE.JOB_CENTER],
+    name: "Trung tâm Giới thiệu Việc làm",
+    npc: CAREER_OFFICER,
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 4,
+    minLevel: 1,
+  },
+  {
     code: "van_phong_phuong",
     services: [POI_SERVICE.WARD_OFFICE],
     name: "Văn phòng Phường",
@@ -576,6 +589,7 @@ export const npcShiftAt = (npc: NpcDef, hour: number) =>
   npc.schedule.find((shift) => hour >= (shift.from ?? 0) && hour < (shift.to ?? 24));
 
 export const NPCS: NpcDef[] = [
+  { code: CAREER_OFFICER, name: "Chị Thu · Cán bộ việc làm", schedule: [{poi: JOB_CENTER}] },
   { code: "npc_ba_tu", name: "Bà Tư", schedule: [{ poi: "tra_da_ba_tu" }] },
   {
     code: "npc_chu_sau",

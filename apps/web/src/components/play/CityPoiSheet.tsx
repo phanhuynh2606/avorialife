@@ -15,6 +15,7 @@ import { TicketShopPanel } from "../TicketShopPanel";
 import { FuelStation, VehiclePurchaseSheet, VehicleShop, type VehicleOrder, type VehicleState } from "../VehiclePanel";
 import { mapIcon } from "../city-map-view";
 import { TeaMenuSheet } from "./TeaMenuSheet";
+import { CareerCenter } from "./CareerCenter";
 import { WardPanel } from "./WardPanel";
 import type { DailyQuestResponse } from "../QuestPanel";
 
@@ -31,6 +32,7 @@ type Props = {
   vehicleSelectionBlock: string | null;
   onVehicleState(update: (prev: VehicleState) => VehicleState): void;
   onClose(): void;
+  onNavigate?(code:string): void;
   onOpenDrivingExam(): void;
   onOpenMinigame(): void;
   onOpenSide(code: string): void;
@@ -45,7 +47,7 @@ type Props = {
 };
 
 /** Bảng dịch vụ khi tới 1 điểm ngoài phố (ăn, nghỉ, xe, xăng, câu cá, gội đầu, cờ bàn đá). */
-export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, vehicleSelectionBlock, onVehicleState, onClose, onOpenDrivingExam, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, gold, gems, onBalancePatch, rt }: Props) {
+export function CityPoiSheet({ onNavigate, bridge, onFoot, poi, level, side, vehicleState, vehicleSelectionBlock, onVehicleState, onClose, onOpenDrivingExam, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, gold, gems, onBalancePatch, rt }: Props) {
   const [services, setServices] = useState(false);
   const [busy, setBusy] = useState(false);
   const def = POIS.find((p) => p.code === poi);
@@ -106,7 +108,7 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
       onClose={onClose}
       icon={<img className="hud-img" src={mapIcon(poi)} alt="" />}
     >
-      <NpcAffinity poiCode={poi} />
+      {has(POI_SERVICE.JOB_CENTER) && onNavigate ? <CareerCenter rt={rt} navigate={onNavigate}/> : <NpcAffinity poiCode={poi} />}
       {has(POI_SERVICE.LICENSE_EXAM) && (
         <button type="button" className="gpn-btn" onClick={onOpenDrivingExam}>Trung tâm sát hạch</button>
       )}
@@ -117,7 +119,7 @@ export function CityPoiSheet({ bridge, onFoot, poi, level, side, vehicleState, v
       )}
       {has(POI_SERVICE.TICKET_SHOP) && <TicketShopPanel onChanged={onChanged} onToast={onToast} />}
       <SideQuestButton poiCode={poi} side={side} onOpen={onOpenSide} />
-      <JobPanel poi={poi} level={level} rt={rt} onStarted={onClose} />
+      <JobPanel onNavigate={onNavigate} poi={poi} level={level} rt={rt} onStarted={onClose} />
       {has(POI_SERVICE.MEALS) && (
         <div className="gpn-qlist">
           <p>Ăn ngay tại quầy (tối đa 3 bữa/ngày):</p>

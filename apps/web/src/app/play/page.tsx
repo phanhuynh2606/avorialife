@@ -1191,6 +1191,7 @@ export default function PlayPage() {
       )}
       {cityPoi && createPortal(
         <CityPoiSheet
+          onNavigate={(code) => { setNavTarget(code); setCityPoi(null); }}
           bridge={bridge}
           onFoot={!riding && !npcRide && !driver}
           vehicleSelectionBlock={vehicleSelectionBlock}

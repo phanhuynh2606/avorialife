@@ -9,6 +9,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { RIDE_PHASE } from "@avoria/contracts";
 import {
+  JOB_CENTER, WARD_CONTACT_NPC,
   DRIVING_GROUND,
   FUEL_STATIONS,
   NPCS,
@@ -208,7 +209,7 @@ const CityNpc = memo(function CityNpc({
             }}
           >
             <Suspense fallback={null}>
-              <NpcModel code={code} action={near ? NPC_ACTION.GREET : NPC_ACTION.IDLE} isVisible={isVisible} />
+              <NpcModel code={poi.code === JOB_CENTER ? WARD_CONTACT_NPC : code} action={near ? NPC_ACTION.GREET : NPC_ACTION.IDLE} isVisible={isVisible} />
             </Suspense>
           </group>
           <CityNpcPlate name={mark ? `${mark}  ${name}` : name} subtitle={poi.name} labels={labels} />

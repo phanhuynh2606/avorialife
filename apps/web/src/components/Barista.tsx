@@ -215,7 +215,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
                 {result.quit
                   ? "Đã bỏ ca"
                   : result.practice
-                    ? result.completed ? "Học xong, bạn đã có thể nhận ca" : "Hết giờ học, hãy thử lại"
+                    ? result.completed ? "Nhận Thẻ nhân viên Pha chế · Đã mở ca làm" : "Hết giờ học, hãy thử lại"
                     : "Đã kết ca"}{" "}
                 · {result.completed} ly · {result.fixes} lần sửa
               </p>

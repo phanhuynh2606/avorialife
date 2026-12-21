@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Gặp chị Thu tại Trung tâm Giới thiệu Việc làm phố Hàng Trống để ứng tuyển và nhận Thẻ nhân viên sau ca thử.",
       "Chụp ảnh xe ở góc 360° hoặc chụp cùng bạn bè ngoài phố để tải ảnh PNG có khung Avoria. Mức Thấp dùng ảnh xe tĩnh.",
       "Khi cả hai đang lái xe gần nhau, chọn bạn bè để mời đi theo đoàn và xem hướng trưởng đoàn trong tầm nhìn.",
       "Tại bàn đăng ký sát hạch, luyện miễn phí vòng số 8 và đường chữ S bằng xe mẫu, xem lỗi và thử lại ngay.",

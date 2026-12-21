@@ -1,0 +1,1 @@
+ALTER TABLE career_progress ADD COLUMN trained BOOLEAN NOT NULL DEFAULT true;

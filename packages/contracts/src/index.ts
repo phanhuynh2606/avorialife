@@ -126,6 +126,7 @@ export const ApiRoutes = {
   },
   QUESTS: {
     BASE: "v1/quests",
+    CAREERS: "careers",
     CLAIM: "claim",
     REROLL: "reroll",
     STORY_ACCEPT: "story/accept",
@@ -603,7 +604,7 @@ export const JobActIntentSchema = z.union([
 export type JobActIntent = z.infer<typeof JobActIntentSchema>;
 
 export const CareerIntentSchema = z.union([
-  z.object({ action: z.enum(["learn","start"]), request: z.string().uuid() }).strict(),
+  z.object({ action: z.enum(["apply","learn","start"]), request: z.string().uuid() }).strict(),
   z.object({ id: z.string().uuid(), version: z.number().int().nonnegative(),
     action: z.enum(["base","milk","stop","drain","ice","sugar","pearls","pudding","shake","reset","serve","quit"]),
   }).strict(),
@@ -618,8 +619,12 @@ export const CupSchema = z.object({
   message:z.string(), quit:z.boolean(), xp:z.number(), remainder:z.number(),
 });
 export type Cup = z.infer<typeof CupSchema>;
+export const CareerBoardSchema = z.object({
+  shipper: z.object({registered:z.boolean(),className:z.string(),hourly:z.number(),level:z.number(),fee:z.number()}),
+});
+export type CareerBoard = z.infer<typeof CareerBoardSchema>;
 export interface CareerView {
-  points:number; trained:boolean; title:string; pay:number; cups:number; seconds:number;
+  points:number; applied:boolean; trained:boolean; hourly:number; title:string; pay:number; cups:number; seconds:number;
   pourMs:number; tolerance:number; nextAt:number; cupXp:number; next:string;
   shift?: Cup & {id:string; endsAt:number|null; deadline:number};
   result?: {id:string; paid:number; xp:number; completed:number; fixes:number; quit:boolean; practice:boolean};

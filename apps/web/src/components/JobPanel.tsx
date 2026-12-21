@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { JobStateEvent } from "@avoria/contracts";
 import {
-  JOBS_CONFIG as J,
+  JOB_CENTER, JOBS_CONFIG as J,
   POIS,
   jobAt, jobGauge,
   STALL_INGREDIENTS,
@@ -47,6 +47,7 @@ const stallIcon = (code: string) => `/icons/food/stall_${code}.webp`;
 
 /** Nút nhận ca trong bảng điểm ngoài phố. */
 export function JobPanel({
+  onNavigate,
   poi,
   level,
   rt,
@@ -55,6 +56,7 @@ export function JobPanel({
   poi: string;
   level: number | undefined;
   rt: Rt;
+  onNavigate?: (code:string)=>void;
   onStarted?: () => void;
 }) {
   const job = jobAt(poi);
@@ -95,7 +97,8 @@ export function JobPanel({
       {job==="pour"&&v&&<>
         <b>Nghề Pha chế · {v.trained?v.title:"Chưa học"} · {v.points} điểm</b>
         <p>{v.cups} ly trong {v.seconds}s · {v.pay} Xu gốc và {v.cupXp} XP/ly. Công giảm dần trong ngày. {v.next}</p>
-        <button className="gpn-btn alt" onClick={()=>rt?.careerAct({action:"learn",request:crypto.randomUUID()})}>Học thử một ly · không thưởng</button>
+        {v.applied ? <button className="gpn-btn alt" onClick={()=>rt?.careerAct({action:"learn",request:crypto.randomUUID()})}>{v.trained?"Luyện lại":"Ca thử"} · pha một ly theo phiếu</button> :
+          <button className="gpn-btn alt" onClick={()=>onNavigate?.(JOB_CENTER)}>Tới Trung tâm để ứng tuyển</button>}
         {v.trained&&<button disabled={rest>0||!!st?.session} className="gpn-btn" onClick={()=>rt?.careerAct({action:"start",request:crypto.randomUUID()})}>{rest>0?`Nghỉ giữa ca · ${rest}s`:"Nhận ca Pha chế"}</button>}
       </>}
       <InviteButton />

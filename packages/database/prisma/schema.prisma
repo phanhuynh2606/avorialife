@@ -41,6 +41,7 @@ enum ProfileVisibility {
 }
 
 model CareerProgress {
+  trained Boolean @default(true)
   playerId String @map("player_id")
   player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
   career String

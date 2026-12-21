@@ -129,7 +129,9 @@ export async function barista(
     });
     const key = { playerId, career: BARISTA };
     const where = { playerId_career: key };
-    const progress = await tx.careerProgress.findUnique({ where });
+    const progress = intent?.action === "apply"
+      ? await tx.careerProgress.upsert({where,create:{...key, trained:false},update:{}})
+      : await tx.careerProgress.findUnique({ where });
     let points = progress?.points ?? 0;
     let shift = await tx.careerShift.findFirst({
       where: { playerId, closedAt: null },
@@ -145,10 +147,11 @@ export async function barista(
       r.careerRanks.filter((a) => a.level <= player.level && a.points <= points)
         .length - 1;
     let rank = rankOf();
-    let trained = !!progress;
+    let trained = progress?.trained ?? false;
     let result: CareerView["result"];
-    if (!shift && intent && "request" in intent) {
+    if (!shift && intent && "request" in intent && intent.action !== "apply") {
       const practice = intent.action === "learn";
+      if (!progress) throw Error("Chưa ứng tuyển");
       if (!practice && (!trained || now < nextAt))
         throw Error("Chưa thể nhận ca");
       if (
@@ -287,7 +290,7 @@ export async function barista(
           await tx.careerProgress.upsert({
             where,
             create: { ...key, points: gain },
-            update: { points: { increment: gain } },
+            update: { trained: true, points: { increment: gain } },
           });
           trained = true;
           points += gain;
@@ -320,6 +323,8 @@ export async function barista(
       next = r.careerRanks[rank + 1];
     return {
       points,
+      applied: !!progress || trained,
+      hourly: reward(r,tier.pay,0,Math.floor(3600/(r.shiftSeconds+r.breakSeconds))*r.cups,0).paid,
       trained,
       title: tier.title,
       pay: tier.pay,

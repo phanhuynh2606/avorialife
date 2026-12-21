@@ -1,7 +1,7 @@
 import { FISHING_CONFIG } from "./fishing";
 import { JOBS_CONFIG, jobAt } from "./jobs";
 import {
-  FUEL_STATIONS,
+  JOB_CENTER, FUEL_STATIONS,
   NPCS,
   POI_SERVICE,
   type PoiDef,
@@ -26,6 +26,7 @@ export const POI_SERVICE_LABEL: Record<PoiService, string> = {
   [POI_SERVICE.TAILOR]: "May đồ",
   [POI_SERVICE.TICKET_SHOP]: "Đổi quà bằng vé",
   [POI_SERVICE.LICENSE_EXAM]: "Thi bằng lái",
+  [POI_SERVICE.JOB_CENTER]: "Xem bảng nghề",
   [POI_SERVICE.WARD_OFFICE]: "Xem bảng phường",
 };
 
@@ -104,6 +105,10 @@ export const CITY_GUIDE: Readonly<Record<string, PoiGuideNote>> = {
   showroom_oto: {
     tip: "Bước vào showroom để xem và mua ô tô; cần bằng lái ô tô trước khi cầm lái.",
     culture: "Showroom kính sáng choáng là mặt tiền mới của phố; trước đó người Hà Nội mua xe ở những tiệm nhỏ ven đường.",
+  },
+  [JOB_CENTER]: {
+    tip: "Gặp chị Thu để ứng tuyển Pha chế, rồi theo chỉ đường đến quán làm ca thử.",
+    culture: "Phố Hàng Trống gắn với dòng tranh dân gian in nét rồi tô màu bằng tay.",
   },
   van_phong_phuong: {
     tip: "Đăng ký nghề, nhận đơn phường và làm giấy tờ ở đây.",
