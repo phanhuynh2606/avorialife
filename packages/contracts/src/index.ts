@@ -938,6 +938,7 @@ export const VehiclePaintRequestSchema = VehicleBuyRequestSchema.extend({
 export type VehiclePaintRequest = z.infer<typeof VehiclePaintRequestSchema>;
 // Lên đúng 1 cấp của một nhóm; server tự tính cấp kế tiếp và giá.
 export const VehicleUpgradeRequestSchema = VehicleBuyRequestSchema.extend({
+  currency: z.literal("GOLD"),
   group: z.enum(["engine", "fuel", "charge", "tires", "brakes"]),
 }).strict();
 export type VehicleUpgradeRequest = z.infer<typeof VehicleUpgradeRequestSchema>;
@@ -946,7 +947,7 @@ export interface PlayerVehicleView {
   /** Cấp hiện tại từng nhóm (thiếu = 0). */
   upgrades?: Partial<Record<VehicleUpgradeGroupView, number>>;
   /** Giá lên cấp kế tiếp; null = đã tối đa, nhóm vắng = xe không có nhóm đó. */
-  upgradePrices?: Partial<Record<VehicleUpgradeGroupView, { GOLD: number; GEMS: number | null } | null>>;
+  upgradePrices?: Partial<Record<VehicleUpgradeGroupView, { GOLD: number; requiredLevel: number; locked: boolean } | null>>;
   customization?: VehiclePaintRequest["customization"];
   paintPrice?: { GOLD: number; GEMS: number | null };
   plate?: string;

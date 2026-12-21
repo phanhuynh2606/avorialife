@@ -142,9 +142,10 @@ it("nâng theo giá server, ẩn nhóm vắng và chặn nhóm tối đa", async
     chargeUntil: null,
     upgrades: { engine: 1, tires: 3 },
     upgradePrices: {
-      engine: { GOLD: 321, GEMS: 9 },
-      charge: { GOLD: 123, GEMS: null },
+      engine: { GOLD: 321, requiredLevel: 30, locked: false },
+      charge: { GOLD: 123, requiredLevel: 16, locked: false },
       tires: null,
+      fuel: { GOLD: 500, requiredLevel: 45, locked: true },
     },
   };
   await act(async () =>
@@ -171,6 +172,9 @@ it("nâng theo giá server, ẩn nhóm vắng và chặn nhóm tối đa", async
   expect(dialog.textContent).not.toContain("Phanh");
   expect(dialog.textContent).toContain("321 Xu");
   expect(dialog.querySelector("tbody")?.textContent).toContain("140%");
+  await click("Pin");
+  expect(dialog.textContent).toContain("Mở ở cấp 45 · 500 Xu");
+  expect(dialog.querySelector("details button")).toBeNull();
   await click("Lốp bám");
   expect(dialog.textContent).toContain("Tối đa");
   expect(dialog.textContent).not.toContain("Nâng ·");
@@ -190,10 +194,10 @@ it("nâng theo giá server, ẩn nhóm vắng và chặn nhóm tối đa", async
     vehicles: [{ ...owned, upgrades: { engine: 2, tires: 3 } }],
   };
   vi.mocked(idempotentApi).mockResolvedValueOnce(result);
-  await click("Nâng · 9 KC");
+  await click("Nâng · 321 Xu");
   expect(idempotentApi).toHaveBeenLastCalledWith("v1/city/vehicles/upgrade", {
     method: "POST",
-    body: JSON.stringify({ kind: "ebike", group: "engine", currency: "GEMS" }),
+    body: JSON.stringify({ kind: "ebike", group: "engine", currency: "GOLD" }),
   });
   expect(changed).toHaveBeenCalledWith(result);
 });

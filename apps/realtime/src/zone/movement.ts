@@ -18,6 +18,8 @@ import {
   sweepHanoiVehicle,
   VEHICLES,
   vehicleSpeed,
+  vehicleAcceleration,
+  upgradedVehicle,
   vehicleYawDelta,
   WORLD_CONFIG,
 } from "@avoria/game-config";
@@ -31,6 +33,14 @@ const MOVE_CREDIT_MAX_S = 0.5;
 const VEHICLE_TRANSITION_INTERVAL_MS = 750;
 // Khi lên xe, tâm xe lệch khỏi vị trí đứng cạnh cửa đã được server xác nhận.
 const VEHICLE_TRANSITION_RANGE_M = 2.5;
+
+// Tốc độ cuối đoạn tối đa khi tăng ga từ vận tốc đã được server chấp nhận.
+export function rideLimit(start: number, max: number, accel: number, seconds: number) {
+  const initial = Math.min(start, max);
+  const ramp = Math.min(seconds, (max - initial) / accel);
+  const end = initial + ramp * accel;
+  return { end, distance: (initial + end) * ramp / 2 + max * (seconds - ramp) };
+}
 
 export function registerMovement(
   socket: GameSocket,
@@ -158,10 +168,17 @@ export function registerMovement(
             : (deps.shipper?.speedLimit?.(d.playerId) ?? Infinity),
         )
       : footSpeed;
+    const def = riding && !exam && driveVehicle ? VEHICLES[driveVehicle] : undefined;
+    const dt = Math.max(0, (now - d.lastMoveAt) / 1000);
+    const accel = def && vehicleAcceleration(speed, def.kind === "car", upgradedVehicle(def, d.vehicleUpgrades).accelMul);
+    const start = d.rideSpeed ?? 0;
+    // Cho phép lệch nhịp gửi gói, nhưng không cộng thời gian dự phòng vào vận tốc.
+    const limit = accel && d.riding ? rideLimit(start, speed, accel, elapsed) : undefined;
     const speedOk =
       distance === 0 ||
       (elapsed > 0 &&
-        validatePlayerMovement(d.pos, target, elapsed, speed).valid);
+        validatePlayerMovement(d.pos, target, elapsed, speed).valid &&
+        (!limit || distance <= limit.distance * 1.1 + 0.1));
     const vehicleYaw = riding
       ? (parse.data.vehicleYaw ??
         (distance > 0
@@ -230,12 +247,19 @@ export function registerMovement(
       } satisfies MovementCorrectionEvent);
       return;
     }
+    d.rideSpeed = accel && d.riding && distance > 0
+      ? Math.min(speed, start + accel * dt, distance / Math.max(dt, 0.001) + accel * dt / 2)
+      : 0;
     const prevPos = d.pos;
     d.pos = target;
     checkEventVisit(d, now);
     d.lastMoveAt = now;
+    // Trừ cả thời gian tăng tốc để không tích lũy lại quỹ mạng khi đang tăng ga.
+    const usedSeconds = limit && accel && limit.end < speed
+      ? (Math.sqrt(start ** 2 + 2 * accel * distance / 1.1) - start) / accel
+      : distance / (speed * 1.1);
     d.moveCredit = Math.min(
-      Math.max(elapsed - distance / (speed * 1.1), 0),
+      Math.max(elapsed - usedSeconds, 0),
       MOVE_CREDIT_MAX_S,
     );
     if (!inside) {

@@ -1,3 +1,4 @@
+import { rideLimit } from "../src/zone/movement";
 import { decodeMoveYaw, encodeMoveYaw } from "@avoria/contracts";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,6 +10,7 @@ import { PET_REACTION_EVENT, REALTIME_PROTOCOL_VERSION, RealtimeEvents,
 } from "@avoria/contracts";
 import {
   findCityVault,
+  VEHICLES, upgradedVehicle, vehicleSpeed, vehicleAcceleration,
   DEFAULT_GAMEPLAY_CONFIG,
   PET_ACCESSORY,
   PET_TRICK,
@@ -489,7 +491,7 @@ describe("Zone Gateway (task 21)", () => {
     const driver = client({ token: token("car-at-post") });
     await join(driver);
     move(driver, from.x, from.y, true, Math.PI);
-    await sleep(250);
+    await sleep(800);
     const correction = once(driver, RealtimeEvents.MOVEMENT_CORRECTION);
     move(driver, target.x, target.y, true, Math.PI);
     expect(await correction).toMatchObject({ ...from, riding: true, vehicleYaw: Math.PI, reason: "collision" });
@@ -1720,4 +1722,17 @@ describe("Chat zone, emote & moderation (Task 54 / R2, R6, R7)", () => {
     expect(obsReceivedMoved).toBe(false);
     s3.close();
   });
+});
+
+
+it.each([0, 1, 2, 3])("giới hạn xe từ lúc đứng yên đến tốc độ tối đa bậc %i", engine => {
+  const max = vehicleSpeed("car", 100, VEHICLES, { engine });
+  const car = VEHICLES.car!;
+  expect(max).toBeCloseTo(car.speed * (1 + engine * 0.08));
+  const accel = vehicleAcceleration(max, true, upgradedVehicle(car, { engine }).accelMul);
+  const first = rideLimit(0, max, accel, 0.5);
+  expect(first.distance).toBeCloseTo(max / 2.4 * (1 + engine * 0.2) / 8);
+  expect(first.distance * 1.1).toBeLessThan(max * 0.5);
+  expect(rideLimit(first.end, max, accel, 3).end).toBeCloseTo(max);
+  expect(rideLimit(max, max, accel, 1).distance).toBeCloseTo(max);
 });

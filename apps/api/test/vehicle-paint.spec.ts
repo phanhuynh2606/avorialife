@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { FACTORY_PAINT, VEHICLES, VEHICLE_UPGRADES_CONFIG, paintPrice } from "@avoria/game-config";
+import { VehicleUpgradeRequestSchema } from "@avoria/contracts";
 import { VehicleService } from "../src/modules/city/vehicle.service";
 
 function fixture(kind = "bicycle") {
@@ -26,7 +27,7 @@ function fixture(kind = "bicycle") {
     },
     ledgerEntry: { create: vi.fn() },
     player: {
-      findUniqueOrThrow: vi.fn().mockResolvedValue({ vehicles: [owned] }),
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ vehicles: [owned], level: 45 }),
     },
   };
   const redis = {
@@ -61,6 +62,29 @@ function fixture(kind = "bicycle") {
 describe("Nâng cấp xe", () => {
   const upgrade = (service: VehicleService, key: string, group: "engine" | "charge" = "engine") =>
     service.upgrade("owner", { kind: "car", currency: "GOLD", group }, key);
+
+  it("không nhận Kim cương để nâng cấp", () => {
+    expect(VehicleUpgradeRequestSchema.safeParse({ kind: "car", currency: "GEMS", group: "engine" }).success).toBe(false);
+  });
+
+  it("chặn thiếu cấp hoặc thiếu Xu trước khi đổi xe", async () => {
+    const { service, tx } = fixture("car");
+    tx.player.findUniqueOrThrow.mockResolvedValueOnce({ level: 15 });
+    await expect(upgrade(service, "level")).rejects.toThrow("Cần cấp 16");
+    expect(tx.ledgerTransaction.create).not.toHaveBeenCalled();
+    tx.wallet.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(upgrade(service, "funds")).rejects.toThrow("không đủ");
+    expect(tx.playerVehicle.update).not.toHaveBeenCalled();
+  });
+
+  it("hai yêu cầu đồng thời cùng khóa chỉ trừ một lần", async () => {
+    const { service, tx } = fixture("car");
+    tx.wallet.findUniqueOrThrow.mockResolvedValue({ gold: 2750n, gems: 0, tickets: 0 });
+    const results = await Promise.allSettled([upgrade(service, "race"), upgrade(service, "race")]);
+    expect(results.some(r => r.status === "fulfilled")).toBe(true);
+    expect(tx.ledgerEntry.create).toHaveBeenCalledTimes(1);
+    expect(tx.playerVehicle.update).toHaveBeenCalledTimes(1);
+  });
 
   it("lên đúng cấp kế tiếp, trừ ví một lần dù gửi lặp", async () => {
     const { service, tx } = fixture("car");

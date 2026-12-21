@@ -419,7 +419,7 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 
 ## 4. Dùng lại trước khi viết mới
 
-- `packages/game-config/src/vehicle-upgrades.ts` dùng chung `vehicleUpgradeView` cho hồ sơ và danh sách xe. `apps/web/src/components/VehicleUpgrades.tsx` so sánh chỉ số và dùng giá cấp kế tiếp do server trả.
+- `packages/game-config/src/vehicle-upgrades.ts` dùng chung `vehicleUpgradeView` cho hồ sơ và danh sách xe. `apps/web/src/components/VehicleUpgrades.tsx` so sánh chỉ số và dùng giá Xu, cấp mở bậc kế tiếp do server trả. Client và realtime dùng chung `vehicleAcceleration` trong game-config.
 - Sơn xe dùng bảng màu, validation và giá tại `packages/game-config/src/vehicle-paint.ts`. Vật liệu dùng chung cho preview và người chơi ở `packages/game-client/src/vehicles/paint.ts`.
 
 **API (`apps/api/src/common/`)**

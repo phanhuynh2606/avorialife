@@ -1,4 +1,4 @@
-import { RIDE_HANDLING } from "@avoria/game-config";
+import { RIDE_HANDLING, vehicleAcceleration } from "@avoria/game-config";
 
 export * from "./drive-controls";
 
@@ -25,7 +25,7 @@ export function driveInput(
     Number(held.has("KeyD") || held.has("ArrowRight"));
   const throttle = keyThrottle || clampUnit(pad?.throttle ?? 0);
   const turn = keyTurn || clampUnit(pad?.turn ?? 0);
-  const accel = (max / (car ? 2.4 : 1.6)) * (tune.accelMul ?? 1);
+  const accel = vehicleAcceleration(max, car, tune.accelMul);
   // Quãng phanh tỉ lệ nghịch với lực hãm: ngắn đi 12% nghĩa là hãm mạnh gấp 1/0,88.
   const brake = accel * 2.5 / (tune.brakeDistanceMul ?? 1);
   const brakingToStop = throttle < 0 && speed > 0.05;

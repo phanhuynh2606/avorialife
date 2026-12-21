@@ -342,8 +342,8 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
   vehicleUpgrades: [
     {
       label: "Giá nâng cấp",
-      desc: "Phần tử i của pricePercent là % giá xe để lên cấp i+1; số phần tử = số cấp tối đa. Xe giá 0 trả mức sàn.",
-      keys: ["pricePercent", "priceFloorXu"],
+      desc: "Nhập 3 mức giá theo % và 3 cấp mở tăng dần. Giá mỗi bước ít nhất bằng giá sàn và làm tròn lên theo bước Xu.",
+      keys: ["pricePercent", "unlockLevels", "priceFloorXu", "priceStepXu"],
     },
     {
       label: "Mức tăng mỗi cấp",

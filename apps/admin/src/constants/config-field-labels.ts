@@ -681,7 +681,9 @@ export const FIELD_LABELS: Record<string, string> = {
   wrongPenaltySeconds: "Trừ khi bấm sai (giây)",
   // Nâng cấp xe (STR-13j)
   pricePercent: "Giá mỗi cấp (% giá xe)",
-  priceFloorXu: "Giá sàn mỗi cấp cho xe 0 Xu",
+  priceFloorXu: "Giá sàn mỗi cấp (Xu)",
+  unlockLevels: "Cấp mở từng bậc",
+  priceStepXu: "Bước làm tròn lên (Xu)",
   engine: "Động cơ",
   fuel: "Bình xăng/pin",
   charge: "Sạc nhanh",

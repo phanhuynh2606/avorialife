@@ -54,6 +54,7 @@ export interface SocketData {
   look?: RealtimeLook | null;
   marriage?: RealtimeMarriage | null;
   lastMoveAt: number;
+  rideSpeed?: number;
   // Giây chưa dùng của các gói trước (≤ MOVE_CREDIT_MAX_S): gói đến dồn do mạng giật vẫn hợp lệ
   moveCredit?: number;
   presenceAt: number;

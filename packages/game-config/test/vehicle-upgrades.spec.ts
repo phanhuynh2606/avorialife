@@ -5,11 +5,13 @@ describe("nâng cấp chỉ số xe", () => {
   const muscle = VEHICLES.muscle!;
 
   it("giá mỗi cấp theo % giá xe, làm tròn lên, có sàn cho xe giá 0", () => {
-    expect(upgradePrice(muscle, "engine", 1)).toEqual({ GOLD: 18000, GEMS: 18 });
-    expect(upgradePrice(muscle, "engine", 3)).toEqual({ GOLD: 36000, GEMS: 36 });
+    expect(upgradePrice(muscle, "engine", 1)).toEqual({ GOLD: 9000, requiredLevel: 16 });
+    expect(upgradePrice(muscle, "engine", 3)).toEqual({ GOLD: 14400, requiredLevel: 45 });
+    expect(upgradePrice({ ...muscle, priceXu: 10001 }, "engine", 1)?.GOLD).toBe(550);
+    expect(upgradePrice(VEHICLES.ebike!, "engine", 3)?.GOLD).toBe(500);
     expect(upgradePrice(muscle, "engine", 4)).toBeNull();
-    expect(upgradePrice(VEHICLES.classic!, "brakes", 2)).toEqual({ GOLD: 300000, GEMS: null });
-    expect(upgradePrice(VEHICLES.bicycle!, "tires", 1)).toEqual({ GOLD: 500, GEMS: null });
+    expect(upgradePrice(VEHICLES.classic!, "brakes", 2)).toEqual({ GOLD: 140000, requiredLevel: 30 });
+    expect(upgradePrice(VEHICLES.bicycle!, "tires", 1)).toEqual({ GOLD: 500, requiredLevel: 16 });
   });
 
   it("nhóm không hợp xe thì không bán", () => {

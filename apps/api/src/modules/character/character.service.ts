@@ -130,7 +130,7 @@ export class CharacterService {
             : 0,
         activeVehicle: player.activeVehicle,
         vehicles: player.vehicles.map(({ kind, fuelM, platePrefix, plateNumber, registeredAt, customization, upgrades }) => ({
-          ...vehicleUpgradeView(fleet[kind], upgrades, upgradeCfg),
+          ...vehicleUpgradeView(fleet[kind], upgrades, upgradeCfg, player.level),
           customization: readVehiclePaint(customization),
           paintPrice: fleet[kind] ? paintPrice(fleet[kind]!) : undefined,
           kind, fuelM, plate: formatPlate(platePrefix, plateNumber), registeredAt: registeredAt?.toISOString(),
