@@ -10,6 +10,15 @@ export interface JobMarkerState {
   done: boolean[];
 }
 
+let signs: readonly string[] = [];
+export function setShopSigns(next: readonly string[]) {
+  signs = next;
+  subs.forEach(f => f());
+}
+export function useShopSigns() {
+  return useSyncExternalStore(f => {subs.add(f);return ()=>void subs.delete(f)},()=>signs,()=>signs);
+}
+
 let state: JobMarkerState | null = null;
 const subs = new Set<() => void>();
 

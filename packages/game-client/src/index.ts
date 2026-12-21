@@ -65,5 +65,5 @@ export {
   proceduralBuildings,
   frontagePaint,
 } from "./hanoi/hanoi-houses";
-export { setJobMarkers, type JobMarkerState } from "./job-markers";
+export { setShopSigns, setJobMarkers, type JobMarkerState } from "./job-markers";
 export { setCityDiscoveryMarkers } from "./CityWorkMarkers";

@@ -9,7 +9,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { RIDE_PHASE } from "@avoria/contracts";
 import {
-  JOB_CENTER, WARD_CONTACT_NPC,
+  SHOP_SITES, JOB_CENTER, WARD_CONTACT_NPC,
   DRIVING_GROUND,
   FUEL_STATIONS,
   NPCS,
@@ -45,6 +45,7 @@ import { HanoiPerimeter } from "./hanoi/HanoiPerimeter";
 import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
 import { NPC_ACTION } from "./npc-animation";
+import { useShopSigns } from "./job-markers";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { useStreetNpcDialogue } from "./hooks/use-street-npc-dialogue";
 import { RemotePlayers } from "./RemotePlayers";
@@ -448,6 +449,26 @@ const interactionSpots = POIS.flatMap((poi) => {
   }));
 });
 
+function StreetShopSigns() {
+  const player = usePlayerPos();
+  const signs = useShopSigns();
+  const [near, setNear] = useState(0);
+  useFrame(() => {
+    let best = 14, slot = 0;
+    for (const site of SHOP_SITES) {
+      const d = Math.hypot(site.at.x-player.x,site.at.y-player.z);
+      if (d < best) { best = d; slot = site.slot; }
+    }
+    if (slot !== near) setNear(slot);
+  });
+  const site = SHOP_SITES[near-1];
+  if (!site) return null;
+  const {x,y} = site.at;
+  return <group position={[x,citySurfaceHeight(x,y),y]}>
+    <CityNpcPlate name={signs[near-1] ?? (signs.length ? "Chưa mở" : "Mặt bằng cho thuê")} subtitle={site.name} />
+  </group>;
+}
+
 function PoiZones({ bridge }: { bridge: GameBridge }) {
   const markers = useRef<THREE.InstancedMesh>(null);
   const outline = useMemo(() => makeSquareFrameGeometry(1, 0.055), []);
@@ -489,6 +510,7 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
 
   return (
     <group>
+      <StreetShopSigns />
       <instancedMesh ref={markers} args={[outline, undefined, interactionSpots.length]}>
         <meshBasicMaterial color="#63e48b" transparent opacity={0.72} depthWrite={false} />
       </instancedMesh>

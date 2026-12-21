@@ -1,5 +1,6 @@
 "use client";
 
+import { BusinessPanel } from "./BusinessPanel";
 import { useEffect, useState } from "react";
 import {
   ApiRoutes,
@@ -48,6 +49,7 @@ export function CareerCenter({
 }) {
   const { board, failed, retry } = useCareerBoard();
   const { career: v, session } = useJobState() ?? {};
+  const [business, showBusiness] = useState(false);
   const [applying, setApplying] = useState("");
   const shop = JOBS_CONFIG.pour.poi;
   useEffect(() => {
@@ -75,9 +77,22 @@ export function CareerCenter({
     navigate,
     shop,
   ]);
+  if (business) {
+    return (
+      <section className={styles.list}>
+        <button className="gpn-btn alt" onClick={() => showBusiness(false)}>
+          Trở về bảng nghề
+        </button>
+        <BusinessPanel rt={rt} navigate={navigate} />
+      </section>
+    );
+  }
   const s = board?.shipper;
   return (
     <section className={styles.list}>
+      <button className="gpn-btn" onClick={() => showBusiness(true)}>
+        Đăng ký kinh doanh · Tìm quán tuyển
+      </button>
       <p>
         <b>Chị Thu</b> · Em có thể theo nhiều nghề. Mỗi nghề giữ điểm riêng nhé!
       </p>

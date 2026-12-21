@@ -48,6 +48,69 @@
   min-height: 44px;
 }
 
+.businessTitle,
+.summary,
+.hours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 10px;
+}
+.businessTitle {
+  grid-template-columns: 1fr auto;
+  font-size: 16px;
+}
+.summary {
+  background: #45321e;
+  border-radius: 10px;
+  padding: 10px;
+}
+.summary b {
+  display: block;
+  font-size: 17px;
+}
+.editor {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.editor legend,
+.list summary {
+  color: #ffd45a;
+  padding: 10px 0;
+  font-weight: bold;
+}
+.list summary {
+  cursor: pointer;
+}
+.editor input:not([type="checkbox"]),
+.editor select {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  color: #fff3d3;
+  background: #332415;
+  border: 1px solid #937040;
+  font: inherit;
+  font-size: 16px;
+  padding: 6px 10px;
+  border-radius: 9px;
+}
+.hire {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.hire input {
+  width: 20px;
+  height: 20px;
+  accent-color: #ffd45a;
+}
 .phone {
   padding: 12px;
   background: #2c2416;

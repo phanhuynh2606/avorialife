@@ -240,7 +240,7 @@ export function useCity(input: Input) {
       onJobState: (e) => {
         const lost = getJobState()?.session;
         setJobState(e);
-        if (e.career?.result?.paid) cb.current.onJobFinished?.();
+        if (e.career?.result?.paid || e.career?.business || (e.career?.shift?.slot && !e.career.shift.version)) cb.current.onJobFinished?.();
         if (jobConnectionLost && lost && !e.session && !e.finished)
           cb.current.onToast(`Mất kết nối nên ca ${JOBS_CONFIG[lost.job].name} đã dừng, nhận ca mới nhé`);
         jobConnectionLost = false;

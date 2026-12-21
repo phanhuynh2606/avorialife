@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Nhận cùng một món nhiều lần để lên Đồng, Bạc, Vàng và nấu nhanh hơn. Xem tiến độ trong Bếp hoặc Khám phá → Món ăn. Món đầu tiên đạt Vàng mở danh hiệu Đầu bếp vàng!",
       "Khi bộ gõ tiếng Việt ảnh hưởng đến phím di chuyển, trò chơi sẽ nhắc bạn cách chuyển sang tiếng Anh một lần mỗi phiên.",
+      "Đến Trung tâm Việc làm để tìm ca ở quán của cư dân. Khi đủ bậc nghề, bạn có thể thuê mặt bằng, tự bán hoặc tuyển người đứng quầy.",
       "Quán Dì Út cho chọn đứng bếp hoặc phục vụ mỗi ca. Khi lên bậc cao, nhớ xem lại phiếu nếu khách đổi ý!",
       "Ứng tuyển Nhà hàng tại Trung tâm Việc làm rồi đến Quán Dì Út thử bưng món, giao đúng bàn và dọn bàn nhận công.",
       "Ứng tuyển Bán hàng tại Trung tâm Việc làm, rồi đến Tiệm tiện lợi Cô Mai xếp kệ, quét giỏ và trả tiền thừa.",

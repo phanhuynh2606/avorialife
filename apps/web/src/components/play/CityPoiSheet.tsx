@@ -15,6 +15,7 @@ import { TicketShopPanel } from "../TicketShopPanel";
 import { FuelStation, VehiclePurchaseSheet, VehicleShop, type VehicleOrder, type VehicleState } from "../VehiclePanel";
 import { mapIcon } from "../city-map-view";
 import { TeaMenuSheet } from "./TeaMenuSheet";
+import { BusinessPanel } from "./BusinessPanel";
 import { CareerCenter } from "./CareerCenter";
 import { WardPanel } from "./WardPanel";
 import type { DailyQuestResponse } from "../QuestPanel";
@@ -108,7 +109,7 @@ export function CityPoiSheet({ onNavigate, bridge, onFoot, poi, level, side, veh
       onClose={onClose}
       icon={<img className="hud-img" src={mapIcon(poi)} alt="" />}
     >
-      {has(POI_SERVICE.JOB_CENTER) && onNavigate ? <CareerCenter rt={rt} navigate={onNavigate}/> : <NpcAffinity poiCode={poi} />}
+      {has(POI_SERVICE.PLAYER_SHOP) ? <BusinessPanel rt={rt} navigate={onNavigate} poi={poi}/> : has(POI_SERVICE.JOB_CENTER) && onNavigate ? <CareerCenter rt={rt} navigate={onNavigate}/> : <NpcAffinity poiCode={poi} />}
       {has(POI_SERVICE.LICENSE_EXAM) && (
         <button type="button" className="gpn-btn" onClick={onOpenDrivingExam}>Trung tâm sát hạch</button>
       )}
