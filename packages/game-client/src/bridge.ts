@@ -5,6 +5,7 @@ import type { SupportDiagnostics, CharacterLook, MovementCorrectionEvent, Realti
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
+  lastFamily?: string | null;
   plotIndex: number;
   status: "EMPTY" | "GROWING" | "READY" | "WITHERED";
   cropKey: string | null;

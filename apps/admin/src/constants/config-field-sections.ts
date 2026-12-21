@@ -184,6 +184,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
   ],
   care: [
+    {label: "Luân canh và tinh thông", desc: "Mốc thu hoạch tăng dần. Mỗi bậc giảm tối đa 5%.", keys: ["rotationXpBonus", "masteryBronze", "masterySilver", "masteryGold", "masteryReduction"]},
     {
       label: "Khô đất & héo cây",
       desc: "Các mốc tính theo giây hoặc tỷ lệ tiến độ từ 0 đến 1.",

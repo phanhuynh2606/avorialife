@@ -93,6 +93,7 @@ function seasonalCrop(
 ): CropConfig {
   return {
     code: `seed_${key}`,
+    family: key === "green_rice" ? "Ngũ cốc" : "Hoa và quả",
     productCode: `crop_${key}`,
     name,
     season,

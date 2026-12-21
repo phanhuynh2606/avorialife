@@ -115,6 +115,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
   const ride = shipper.npcRide;
   const cropRows = Object.values(config.crops).map((crop) => [
     crop.name,
+    crop.family,
     crop.season ? SEASON_NAMES[crop.season] : "Quanh năm",
     crop.unlockLevel,
     crop.seedCostXu,
@@ -188,6 +189,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       label: "Cây trồng",
       columns: [
         "Cây",
+        "Họ cây",
         "Mùa",
         "Cấp mở",
         "Giá hạt (Xu)",
@@ -197,6 +199,11 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         "XP",
       ],
       rows: cropRows,
+    },
+    {
+      label: "Luân canh và tinh thông",
+      columns: ["Thưởng EXP khác họ", "Đồng", "Bạc", "Vàng", "Giảm thời gian mỗi bậc"],
+      rows: [[Math.round(care.rotationXpBonus*100)+"%",care.masteryBronze,care.masterySilver,care.masteryGold, Math.round(care.masteryReduction*100)+"%"]],
     },
     {
       label: "Vật nuôi",

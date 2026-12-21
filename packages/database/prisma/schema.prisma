@@ -34,6 +34,7 @@ model Account {
 // 2. Player — Profile & Canonical Owner of Economy
 // -------------------------------------------------------------
 model Player {
+  cropMastery CropMastery[]
   id          String  @id @default(uuid())
   accountId   String  @unique @map("account_id")
   account     Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
@@ -468,7 +469,18 @@ model Home {
   @@map("homes")
 }
 
+model CropMastery {
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  cropKey String @map("crop_key")
+  harvests Int @default(0)
+
+  @@id([playerId, cropKey])
+  @@map("crop_mastery")
+}
+
 model FarmPlot {
+  lastFamily String? @map("last_family")
   id            String     @id @default(uuid())
   homeId        String     @map("home_id")
   home          Home       @relation(fields: [homeId], references: [id], onDelete: Cascade)

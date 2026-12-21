@@ -36,6 +36,8 @@ import { withAnalyticsTransaction } from "../../analytics/record-event";
 import type { GameConfigService } from "../../game-config/game-config.service";
 import type { QuestService } from "../../quest/quest.service";
 import {
+  readMastery,
+  recordHarvest,
   carePlotChange,
   HARVESTED_PLOT,
   mapPlot,
@@ -110,6 +112,8 @@ export async function executeFarmBatch(
     let steps = 0;
     let player = { ...original };
     const plots = new Map(snapshot.plots.map((plot) => [plot.plotIndex, plot]));
+    const mastery = seedCode ? await readMastery(tx, playerId) : {};
+    const harvests = new Map<string, { count: number; gold: number }>();
     const changed = new Map<number, FarmPlot>();
     const products = new Map<string, { item: Harvest; quantity: number }>();
     const questSteps = new Map<
@@ -183,6 +187,7 @@ export async function executeFarmBatch(
         return plot
           ? {
               player: playerState(),
+              mastery,
               plot: mapPlot(plot),
               hasItemInInventory: (code) =>
                 code === seedCode && spentSeeds < seedCount,
@@ -230,6 +235,10 @@ export async function executeFarmBatch(
             code: "INVENTORY_FULL",
           });
         }
+        harvests.set(params.cropKey, {
+          count: (harvests.get(params.cropKey)?.count ?? 0) + 1,
+          gold: params.masteryGold,
+        });
         const guildXpBonus = guildFarmXp(params.xpGained, guildBonusBps);
         const state = progress(
           params.energyCost,
@@ -271,7 +280,7 @@ export async function executeFarmBatch(
         return {
           ...state,
           guildXpBonus,
-          plot: patchPlot(params.plotIndex, HARVESTED_PLOT),
+          plot: patchPlot(params.plotIndex, { ...HARVESTED_PLOT, lastFamily: params.family }),
         };
       },
     };
@@ -302,6 +311,9 @@ export async function executeFarmBatch(
       })),
       inventory.MAX_STACK,
     );
+    for (const [key, { count, gold }] of harvests) {
+      await recordHarvest(tx, playerId, key, gold, count);
+    }
     await writePlots(tx, home.id, [...changed.values()], now);
     await tx.player.update({
       where: { id: playerId },
@@ -353,12 +365,12 @@ async function writePlots(
 ) {
   const count = await tx.$executeRaw`
     UPDATE farm_plots p
-    SET crop_key = d."cropKey", planted_at = d."plantedAt", harvest_due_at = d."harvestDueAt",
+    SET last_family = d."lastFamily", crop_key = d."cropKey", planted_at = d."plantedAt", harvest_due_at = d."harvestDueAt",
         config_version = d."configVersion", weather_version = d."weatherVersion",
         status = d.status::"PlotStatus", fertilized = d.fertilized, has_water = d."hasWater",
         has_bug = d."hasBug", has_weed = d."hasWeed", stolen_count = d."stolenCount", updated_at = ${now}
     FROM jsonb_to_recordset(${JSON.stringify(plots)}::jsonb) AS d(
-      id text, "cropKey" text, "plantedAt" timestamp, "harvestDueAt" timestamp,
+      id text, "lastFamily" text, "cropKey" text, "plantedAt" timestamp, "harvestDueAt" timestamp,
       "configVersion" integer, "weatherVersion" integer, status text, fertilized boolean,
       "hasWater" boolean, "hasBug" boolean, "hasWeed" boolean, "stolenCount" integer
     )

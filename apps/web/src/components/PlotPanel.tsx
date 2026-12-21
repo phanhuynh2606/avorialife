@@ -1,6 +1,6 @@
 "use client";
 
-import { CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode } from "@avoria/game-config";
+import { cropMastery, rotationBonus, CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode } from "@avoria/game-config";
 import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
 import { playSfx, playSound } from "@avoria/game-client/audio";
 import React, { useEffect, useState } from "react";
@@ -24,6 +24,7 @@ export function remaining(due: string | null, offset: number, now: number) {
 }
 
 interface PlotPanelProps {
+  mastery?: Record<string, number>;
   plot: FarmPlotView;
   season?: SeasonCode;
   /** Toạ độ màn hình phía trên ô (cảnh 3D gửi qua openPlot) để đặt bảng ngay cạnh ô. */
@@ -86,7 +87,7 @@ function StealAction({ visit, level, label, target, cycle, onWalk, onClose, onCh
   </button>;
 }
 
-export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onChanged, onPatch, onWalk, onError, onGuildXp, onBuySupplies, level = 0 }: PlotPanelProps) {
+export function PlotPanel({ mastery = {}, plot, season, at, items, offset, visit, onClose, onChanged, onPatch, onWalk, onError, onGuildXp, onBuySupplies, level = 0 }: PlotPanelProps) {
   const visitUsername = visit?.owner.username;
   useEscape(onClose);
   const [now, setNow] = useState(() => Date.now());
@@ -95,6 +96,12 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   // Phản hồi ngay: vẽ trước kết quả dự kiến lên ô và đóng bảng, gửi server chạy nền (DB ở xa, mỗi thao tác ~1 giây);
   // server từ chối thì trang hoàn lại bằng dữ liệu thật và báo lỗi
+  function progress(code: string) {
+    const count = mastery[code] ?? 0;
+    const {tier, target} = cropMastery(count, CARE_CONFIG);
+    return <small>{["Tinh thông", "Đồng", "Bạc", "Vàng"][tier]} {count}/{target}</small>;
+  }
+
   function act(path: string, body: object, patch: Partial<FarmPlotView>) {
     onClose();
     const care = (body as { action?: string }).action;
@@ -127,7 +134,7 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
     act("plant", { seedItemCode: code }, {
       // gieo xong đất ẩm sẵn; giờ chín tính như server (khô lại giữa chừng nếu không tưới)
       status: "GROWING", cropKey: code, plantedAt: nowIso(), hasWater: true, hasBug: false, hasWeed: false, fertilized: false,
-      harvestDueAt: dryHarvestDue(new Date(Date.now() + offset), CROPS_CONFIG[code]?.growSeconds ?? 60, CARE_CONFIG).toISOString(),
+      harvestDueAt: dryHarvestDue(new Date(Date.now() + offset), (CROPS_CONFIG[code]?.growSeconds ?? 60) * cropMastery(mastery[code] ?? 0, CARE_CONFIG).multiplier, CARE_CONFIG).toISOString(),
     });
   const EMPTY: Partial<FarmPlotView> = { status: "EMPTY", cropKey: null, plantedAt: null, harvestDueAt: null, hasWater: false, hasBug: false, hasWeed: false, fertilized: false };
   const seeds = items.filter((i) => i.code.startsWith("seed_") && i.quantity > 0)
@@ -162,6 +169,7 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
         </span>
         <div>
           <div className="gp-name">{crop?.name ?? "Chưa trồng gì"}</div>
+          {!visitUsername && crop && progress(crop.code)}
           {crop?.season && <span className="season-badge">Mùa {SEASON_NAMES[crop.season]}</span>}
           <div className={`gp-status s-${plot.status}`}>{status}</div>
         </div>
@@ -211,6 +219,7 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
           <div className="gp-label">Chọn hạt để gieo</div>
           <div className="gp-seeds">
             {seeds.map((item) => {
+              const bonus = rotationBonus(plot.lastFamily, CROPS_CONFIG[item.code]?.family, CARE_CONFIG);
               const cropSeason = CROPS_CONFIG[item.code]?.season;
               const offSeason = !!season && !!cropSeason && cropSeason !== season;
               return (
@@ -219,6 +228,8 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
                   <span className="ic"><ItemIcon code={item.code} size={40} /></span>
                   <b>{item.quantity}</b>
                   <small>{CROPS_CONFIG[item.code]?.name ?? item.name}</small>
+                  {progress(item.code)}
+                  {bonus > 0 && <small>Luân canh +{Math.round(bonus * 100)}% EXP</small>}
                   {cropSeason && <span className="season-badge">Mùa {SEASON_NAMES[cropSeason]}</span>}
                 </button>
               );

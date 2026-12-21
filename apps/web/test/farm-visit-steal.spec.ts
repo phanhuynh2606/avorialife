@@ -45,3 +45,21 @@ describe("Vặt trộm ở vườn bạn", () => {
     }
   });
 });
+
+it("shows progress and rotation only for seeds from another family", () => {
+  vi.stubGlobal("window", { innerWidth: 375, innerHeight: 640 });
+  try {
+    const html = renderToStaticMarkup(createElement(PlotPanel, {
+      ...common, at: [160, 140], onPatch: vi.fn(),
+      mastery: {seed_wheat: 51, seed_carrot: 205, seed_corn: 600},
+      items: ["seed_wheat", "seed_carrot", "seed_corn"].map(code => ({code,name:code,type:"SEED",quantity:3})),
+      plot: { plotIndex: 0, status: "EMPTY", lastFamily: "Ngũ cốc", cropKey: null, plantedAt: null, harvestDueAt: null, hasWater: false, hasWeed: false, hasBug: false, fertilized: false },
+    }));
+    expect(html).toContain("Đồng 51/200");
+    expect(html).toContain("Bạc 205/600");
+    expect(html).toContain("Vàng 600/600");
+    expect(html.match(/Luân canh \+12% EXP/g)).toHaveLength(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

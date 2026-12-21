@@ -20,6 +20,11 @@ export const PREMIUM_FERTILIZER = {
 } satisfies FertilizerSpec;
 
 export const CARE_CONFIG = {
+  rotationXpBonus: 0.12,
+  masteryBronze: 50,
+  masterySilver: 200,
+  masteryGold: 600,
+  masteryReduction: 0.05,
   dryMultiplier: 1.25,
   // Gieo xong đất ẩm sẵn; khô lại sau phần này của thời gian lớn (cây ngắn hơn minGrowSecondsForDry không bao giờ khô)
   dryAfterFraction: 0.5,
@@ -166,4 +171,14 @@ export function notorietyTier(
     if (tier.fromScore <= score) index = i;
   });
   return { index, name: tiers[index]!.name };
+}
+
+export function cropMastery(count: number, care: CareConfig) {
+  const targets = [care.masteryBronze, care.masterySilver, care.masteryGold];
+  const tier = targets.filter(target => count >= target).length;
+  return { tier, target: targets[tier] ?? care.masteryGold, multiplier: 1 - tier * care.masteryReduction };
+}
+
+export function rotationBonus(previous: string | null | undefined, family: string | undefined, care: CareConfig) {
+  return previous && family && previous !== family ? care.rotationXpBonus : 0;
 }

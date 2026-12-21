@@ -3,7 +3,11 @@ import { SEASONAL_CROPS, type SeasonCode } from "./weather";
 // =============================================================
 // Crop Balancing Definition (Kinh tế Nông sản)
 // =============================================================
+export const MASTERY_TITLE = { code: "crop_master", name: "Lão Nông Tinh Thông" };
+
+
 export interface CropConfig {
+  family: string;
   code: string;
   name: string;
   productCode: string;
@@ -19,6 +23,7 @@ export interface CropConfig {
 export const CROPS_CONFIG: Record<string, CropConfig> = {
   seed_wheat: {
     code: "seed_wheat",
+    family: "Ngũ cốc",
     name: "Lúa Mì",
     productCode: "crop_wheat",
     unlockLevel: 1,
@@ -30,6 +35,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_carrot: {
     code: "seed_carrot",
+    family: "Rau củ",
     name: "Cà Rốt",
     productCode: "crop_carrot",
     unlockLevel: 2,
@@ -41,6 +47,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_corn: {
     code: "seed_corn",
+    family: "Ngũ cốc",
     name: "Bắp Ngô",
     productCode: "crop_corn",
     unlockLevel: 3,
@@ -52,6 +59,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_tomato: {
     code: "seed_tomato",
+    family: "Cà ớt",
     name: "Cà Chua",
     productCode: "crop_tomato",
     unlockLevel: 4,
@@ -63,6 +71,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_strawberry: {
     code: "seed_strawberry",
+    family: "Hoa và quả",
     name: "Dâu Tây",
     productCode: "crop_strawberry",
     unlockLevel: 5,
@@ -75,6 +84,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   // Cây Lv 6–20 (PD-10, trang 28.1): bán thô ≈ ×2 vốn, cây dài cho lúc offline
   seed_potato: {
     code: "seed_potato",
+    family: "Rau củ",
     name: "Khoai Tây",
     productCode: "crop_potato",
     unlockLevel: 6,
@@ -86,6 +96,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_watermelon: {
     code: "seed_watermelon",
+    family: "Bầu bí",
     name: "Dưa Hấu",
     productCode: "crop_watermelon",
     unlockLevel: 8,
@@ -98,6 +109,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   // Cây qua đêm: lãi mỗi lần trồng cao, Xu/giờ thấp hơn cây ngắn — cho người chơi bận (bài học review Avatar)
   seed_peanut: {
     code: "seed_peanut",
+    family: "Đậu và hạt",
     name: "Đậu Phộng",
     productCode: "crop_peanut",
     unlockLevel: 9,
@@ -109,6 +121,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_sunflower: {
     code: "seed_sunflower",
+    family: "Đậu và hạt",
     name: "Hướng Dương",
     productCode: "crop_sunflower",
     unlockLevel: 10,
@@ -120,6 +133,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_onion: {
     code: "seed_onion",
+    family: "Rau củ",
     name: "Hành Tây",
     productCode: "crop_onion",
     unlockLevel: 11,
@@ -132,6 +146,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   // Cây qua đêm 12 giờ, cùng nguyên tắc Đậu Phộng
   seed_aloe: {
     code: "seed_aloe",
+    family: "Rau củ",
     name: "Nha Đam",
     productCode: "crop_aloe",
     unlockLevel: 12,
@@ -143,6 +158,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_pumpkin: {
     code: "seed_pumpkin",
+    family: "Bầu bí",
     name: "Bí Đỏ",
     productCode: "crop_pumpkin",
     unlockLevel: 13,
@@ -154,6 +170,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_chili: {
     code: "seed_chili",
+    family: "Cà ớt",
     name: "Ớt Cay",
     productCode: "crop_chili",
     unlockLevel: 14,
@@ -165,6 +182,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_sugarcane: {
     code: "seed_sugarcane",
+    family: "Ngũ cốc",
     name: "Mía",
     productCode: "crop_sugarcane",
     unlockLevel: 16,
@@ -176,6 +194,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   },
   seed_rose: {
     code: "seed_rose",
+    family: "Hoa và quả",
     name: "Hoa Hồng",
     productCode: "crop_rose",
     unlockLevel: 19,

@@ -9,7 +9,7 @@ import type { FarmItem, TreeView } from "../components/PlotPanel";
 import type { VisitFarmData } from "../components/FriendsPanel";
 import { loadPlayBag } from "../lib/play-inventory";
 
-export type FarmState = { plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number };
+export type FarmState = { mastery?: Record<string,number>; plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number };
 type Bridge = ReturnType<typeof createGameBridge>;
 
 /** Vườn nhà + vườn bạn đang thăm, đồng bộ sang cảnh 3D. Ref giữ bản mới nhất cho callback/sự kiện cảnh đọc không bị cũ. */
@@ -57,12 +57,12 @@ export function useFarm(bridge: Bridge) {
   const refreshFarm = useCallback(async (bag = loadPlayBag()) => {
     let serverDate: string | null = null;
     const [plots, trees, items] = await Promise.all([
-      api<{ plots: FarmPlotView[] }>("v1/farming/plots", undefined, (date) => { serverDate = date; }),
+      api<{ mastery?: Record<string,number>; plots: FarmPlotView[] }>("v1/farming/plots", undefined, (date) => { serverDate = date; }),
       api<{ trees: TreeView[] }>("v1/trees"),
       bag,
     ]);
     const parsed = serverDate ? Date.parse(serverDate) : NaN;
-    const value = { plots: plots.plots, trees: trees.trees, items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
+    const value = { mastery: plots.mastery, plots: plots.plots, trees: trees.trees, items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
     farmRef.current = value;
     setFarm(value);
     // đang thăm vườn bạn thì cảnh vẫn hiện vườn bạn, chỉ cập nhật dữ liệu nhà

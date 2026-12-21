@@ -1188,6 +1188,7 @@ export default function PlayPage() {
           onWalk={(clip, plotIndex, run) => walkThen(run, { clip, plotIndex })}
           key={`${visiting?.owner.username ?? "home"}-${selectedPlot}`}
           at={plotAt}
+          mastery={farm?.mastery}
           plot={(visiting?.plots ?? farm?.plots)!.find((p) => p.plotIndex === selectedPlot)!}
           items={farm?.items ?? []}
           offset={farm?.offset ?? 0}

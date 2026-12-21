@@ -486,6 +486,7 @@ export type PlotStatus = z.infer<typeof PlotStatusSchema>;
 export const FarmPlotDtoSchema = z.object({
   plotIndex: z.number().int().min(0).max(47),
   status: PlotStatusSchema,
+  lastFamily: z.string().nullable().optional(),
   cropKey: z.string().nullable(),
   plantedAt: z.string().datetime().nullable(),
   harvestDueAt: z.string().datetime().nullable(),

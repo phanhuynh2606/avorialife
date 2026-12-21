@@ -2,6 +2,8 @@
 // Config gameplay có version (ADR-026): số trong file này chỉ là bản mặc định để seed v1.
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
+import { CROPS_CONFIG } from "./crops";
+import { CARE_CONFIG } from "./care";
 import { z } from "zod";
 import { SeasonCodeSchema, WeatherConfigSchema, SEASONAL_CROPS } from "./weather";
 import { GuildConfigSchema } from "./guild";
@@ -40,7 +42,8 @@ const CropSchema = z.object({
   sellXuPerUnit: int,
   xpReward: int,
   season: SeasonCodeSchema.optional(),
-});
+  family: z.string().trim().min(1).max(48).optional(),
+}).transform(c => ({...c, family: c.family ?? CROPS_CONFIG[c.code]?.family ?? c.code}));
 
 // Nhu cầu No bụng + Tâm trạng (28.6 mục 9b) nằm cùng domain energy: mọi chỗ trừ Thể lực đã có sẵn config này
 const MoodSourceSchema = z.object({ unlockLevel: pos, gain: pos, perDay: pos });
@@ -380,6 +383,11 @@ const LivestockSchema = z
 
 const unit = z.number().min(0).max(1);
 const CareSchema = z.object({
+  rotationXpBonus: unit.default(CARE_CONFIG.rotationXpBonus),
+  masteryBronze: pos.default(CARE_CONFIG.masteryBronze),
+  masterySilver: pos.default(CARE_CONFIG.masterySilver),
+  masteryGold: pos.default(CARE_CONFIG.masteryGold),
+  masteryReduction: z.number().min(0).max(0.05).default(CARE_CONFIG.masteryReduction),
   dryMultiplier: z.number().min(1),
   dryAfterFraction: unit.default(0.5),
   minGrowSecondsForDry: int.default(600),
@@ -716,7 +724,7 @@ export const CONFIG_SCHEMAS = {
   shop: ShopSchema,
   quest: QuestSchema,
   livestock: LivestockSchema,
-  care: CareSchema,
+  care: CareSchema.refine(c => c.masteryBronze < c.masterySilver && c.masterySilver < c.masteryGold, "Mốc Đồng, Bạc, Vàng phải tăng dần"),
   food: FoodSchema,
   home: HomeSchema,
   cooking: CookingSchema,
