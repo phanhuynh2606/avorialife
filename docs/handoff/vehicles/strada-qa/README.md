@@ -64,6 +64,8 @@ Cuối mỗi vòng đường thử, heap sau GC lần lượt 95, 96, 96 MiB, ge
 | borgo         |  139086 | 118 / 8.9 / 7 / 14749 / 62   | —                           |
 | sedan-four    |  106573 | 120 / 8.6 / 16 / 4483 / 62   | —                           |
 
+[STR-14 · Phương án chăm sóc xe](care.md)
+
 ## STR-13 · Đối chiếu mẫu
 
 [Ảnh thân xe và ghế lái](views.jpg) · [Sơn gốc và sơn thử](finish.jpg) · [Các mẫu chờ duyệt](samples.jpg)
