@@ -217,6 +217,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `hooks/use-showroom-ready.ts` chờ từng xe báo nhóm hiển thị đã commit; showroom chỉ cho phép warm-up sau khi toàn bộ xe có mặt. Nhánh WebGL trong nhà chuẩn bị cả mesh ngoài frustum để camera chuyển góc không bỏ sót shader.
 - `apps/web/public/textures/environments/` chứa HDR môi trường showroom (đúng byte của preset lobby), ghi nguồn/CC0 ở `CREDITS.md`; đường dẫn công khai nằm trong assets-manifest, không tải HDR từ GitHub khi người chơi vào phòng.
 - [Ngân sách công trình Hà Nội](../handoff/client/landmark-budget-2026-12-20/README.md) ghi số tam giác, vật liệu và dung lượng theo cảnh GLB gần và xa.
+- [Lần di chuyển đầu trên WebGPU](../handoff/client/first-move-stutter-2026-12-20/README.md) lưu thời gian khung hình và CPU profile trong 10 giây đầu ở vườn và phố.
 - [Tải vườn và phố ngày 20/12](../handoff/client/loading-stall-2026-12-20/README.md) lưu số đo rAF và CPU profile theo từng cửa sổ tải.
 - `docs/handoff/client/scene-stall/play-2026-12-14.csv` lưu từng lượt chuyển khu trên trang chơi local đã đăng nhập. `measure.mjs`, `benchmark-cdp.mjs` và `probe-runtime.mjs` cùng thư mục chỉ dùng cho chẩn đoán riêng trong lab.
 - `packages/assets-manifest/src/index.ts` liệt kê `NPC_MODEL_CODES`; phòng chỉ tải mô hình NPC đã có trong bản phát hành.
