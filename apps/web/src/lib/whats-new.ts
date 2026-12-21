@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Khi chờ nhận ca cùng bạn tại Quán Dì Út, bảng mời chỉ hiện vai đã phân để bạn dễ nhận đúng việc.",
       "Tại Quán Dì Út, mời một người bạn cùng ca, một người đứng bếp và một người phục vụ. Mỗi người nhận công phần mình làm.",
       "Nhận cùng một món nhiều lần để lên Đồng, Bạc, Vàng và nấu nhanh hơn. Xem tiến độ trong Bếp hoặc Khám phá → Món ăn. Món đầu tiên đạt Vàng mở danh hiệu Đầu bếp vàng!",
       "Sổ quán hiển thị mức ký quỹ tối đa khi tuyển người và số Xu thực giữ theo bậc của người nhận ca.",

@@ -65,7 +65,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `apps/web/src/components/play/CareerCenter.tsx` hiển thị bảng nghề và chỉ đường. API `v1/quests/careers` đọc thông tin nghề, realtime xác nhận ứng tuyển tại Trung tâm.
 - `apps/realtime/src/jobs/restaurant.ts` kiểm phiếu, thời điểm món chín và dọn bàn. `apps/web/src/components/DiningRoom.tsx` hiển thị bàn và khay.
 - `apps/realtime/src/jobs/retail.ts` kiểm kệ, hóa đơn và thanh toán mô phỏng của Bán hàng. `apps/web/src/components/Checkout.tsx` hiển thị kệ và quầy.
-- Ca đôi Quán Dì Út dùng lời mời trong `apps/realtime/src/jobs/gateway.ts`, kiểm tra bạn bè ở `store.ts` và `barista.ts`, đồng bộ bàn và phiên bản trong hai snapshot PostgreSQL cùng giao dịch. `restaurant.ts` phân vai theo trạng thái phiếu.
+- [Ca đôi Quán Dì Út](../handoff/gameplay/nghe-06/README.md) dùng lời mời trong `apps/realtime/src/jobs/gateway.ts`, kiểm tra bạn bè ở `store.ts` và `barista.ts`, đồng bộ bàn và phiên bản trong hai snapshot PostgreSQL cùng giao dịch. `restaurant.ts` phân vai theo trạng thái phiếu.
 - `apps/realtime/src/jobs/barista.ts` xử lý phiếu, khôi phục ca và trả công chung Pha chế, Bán hàng và Nhà hàng. `apps/web/src/components/Barista.tsx` hiển thị quầy trong JobTracker.
 - `jobs.ts` khai báo luật Published của việc làm thêm ngoài phố. `cleanupBagsForShift` dùng chung giữa realtime và Cẩm Nang để lấy số túi theo thứ tự ca.
 - `fishing.ts` khai báo hạng cỡ cá Published, danh sách `FISHING_SPECIES`, hàm `isFishingCatch` để nhận diện cá bán cho NPC và hàm `simulateFishingFight` dùng chung để web vẽ thanh giằng co và API kiểm tra lượt kéo.

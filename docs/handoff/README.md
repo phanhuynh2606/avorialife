@@ -72,4 +72,6 @@
 
 [Báo cáo tháng 11](archive/) giữ lại lịch sử review, kế hoạch liên quan và các lần bàn giao trước.
 
+[NGHE-06 · Ca đôi tại Quán Dì Út](gameplay/nghe-06/README.md)
+
 [NGHE-09 · Chủ quán và nhân viên](gameplay/nghe-09.md)
