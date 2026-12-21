@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Khi bộ gõ tiếng Việt ảnh hưởng đến phím di chuyển, trò chơi sẽ nhắc bạn cách chuyển sang tiếng Anh một lần mỗi phiên.",
       "Quán Dì Út cho chọn đứng bếp hoặc phục vụ mỗi ca. Khi lên bậc cao, nhớ xem lại phiếu nếu khách đổi ý!",
       "Ứng tuyển Nhà hàng tại Trung tâm Việc làm rồi đến Quán Dì Út thử bưng món, giao đúng bàn và dọn bàn nhận công.",
       "Ứng tuyển Bán hàng tại Trung tâm Việc làm, rồi đến Tiệm tiện lợi Cô Mai xếp kệ, quét giỏ và trả tiền thừa.",

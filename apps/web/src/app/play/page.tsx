@@ -1312,7 +1312,11 @@ export default function PlayPage() {
           <button type="button" className="gpn-btn sm alt" onClick={() => ops.markRead([ops.unread[0]!.id])}>Đã xem</button>
         </div>
       )}
-      <PlayToast message={toast} onDismiss={setToast} />
+      <PlayToast
+        message={toast}
+        onDismiss={setToast}
+        movementBridge={sceneReady && !sceneLoading && !sceneFade && !guidancePaused ? bridge : undefined}
+      />
       <PlaySessionStatus reconnecting={reconnecting || cityReconnecting} guest={guest} onLogin={() => router.push("/login")} />
       <PlayLoading
         place={place}

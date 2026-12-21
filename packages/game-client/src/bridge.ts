@@ -270,6 +270,7 @@ export type GameEvent =
   | { type: "rideControls"; riding: boolean; car?: boolean }
   | { type: "requestEmote"; code: EmoteCode }
   // Thông báo ngắn cho người chơi (vd. tự hạ đồ họa sau khi game bị tắt đột ngột)
+  | { type: "movementIme" }
   | { type: "notice"; message: string }
   | { type: "walkViewChanged"; walkView: WalkView }
   | { type: "horn" }

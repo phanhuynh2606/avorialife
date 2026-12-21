@@ -498,7 +498,12 @@ export function PlayerController({
   const carZoom = usePlayerCameraControls({ carCode, controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
   const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
   const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag, !!carCode);
-  usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding, outdoor && !!carCode);
+  usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding, outdoor && !!carCode, () => {
+    if (!freeCam && !bridge?.photo && !fishingView && !npcRideRef.current && !rideTransition &&
+        !seatRef.current && !theorySeat && !benchMove.current) {
+      bridge?.emit({ type: "movementIme" });
+    }
+  });
 
   const restorePhoto = useRef<(() => void) | null>(null);
   useLayoutEffect(() => () => {
