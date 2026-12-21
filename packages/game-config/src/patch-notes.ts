@@ -68,6 +68,8 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   perStopSeconds: "Thời gian giao mỗi điểm (giây)",
   slack: "Hệ số thời gian dự phòng",
   career: "Nghề dịch vụ",
+  kitchenSeconds: "Thời gian Dì Út nấu mỗi món (giây)",
+  restaurantTitles: "Bậc nghề Nhà hàng",
   retailPrices: "Giá giả lập sữa, bánh, nước ép",
   retailNotes: "Mệnh giá trả lại",
   retailCash: "Tiền khách đưa mỗi giỏ",

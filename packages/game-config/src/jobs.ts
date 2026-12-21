@@ -37,11 +37,14 @@ const OTHER_JOBS_LEVEL = 10;
 const PAPER_DEADLINE = { walkSpeed: WORLD_CONFIG.walkSpeed, perStopSeconds: 3, slack: 1.2 };
 const STALL_DIFFICULTY = { orderSecondsStart: 16, orderSecondsMin: 6, stepDown: 2, wrongPenaltySeconds: 2 };
 
+export const RESTAURANT = "restaurant";
 export const RETAIL = "retail";
 export const RETAIL_POI = "tiem_tien_loi";
 export const BARISTA = "barista";
 const positive = z.number().int().positive().max(100000);
 export const CareerRules = z.object({
+  kitchenSeconds:positive.max(30).default(4),
+  restaurantTitles:z.array(z.string().trim().min(1).max(40)).length(5).default(["Học việc","Phục vụ","Phục vụ chính","Trưởng ca","Bậc thầy"]),
   retailPrices:z.tuple([positive,positive,positive]).default([12,8,10]),
   retailNotes:z.array(positive).min(2).max(8).refine(a=>a.includes(1)).default([20,10,5,2,1]),
   retailCash:positive.default(50),

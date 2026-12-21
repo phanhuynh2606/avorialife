@@ -55,39 +55,55 @@ export function CareerCenter({
   }, [rt]);
   useEffect(() => {
     if (!applying) return;
-    if (applying === shop ? v?.applied : v?.retail.applied) {
+    if (
+      applying === shop
+        ? v?.applied
+        : applying === RETAIL_POI
+          ? v?.retail.applied
+          : v?.restaurant.applied
+    ) {
       navigate(applying);
       return;
     }
     const timer = setTimeout(() => setApplying(""), 4000);
     return () => clearTimeout(timer);
-  }, [applying, v?.retail.applied, v?.applied, navigate, shop]);
+  }, [
+    applying,
+    v?.restaurant.applied,
+    v?.retail.applied,
+    v?.applied,
+    navigate,
+    shop,
+  ]);
   const s = board?.shipper;
   return (
     <section className={styles.list}>
       <p>
         <b>Chị Thu</b> · Em có thể theo nhiều nghề. Mỗi nghề giữ điểm riêng nhé!
       </p>
-      {[shop, RETAIL_POI].map((poi) => {
+      {[shop, RETAIL_POI, JOBS_CONFIG.stall.poi].map((poi) => {
         const retail = poi === RETAIL_POI;
-        const card = retail ? v?.retail : v;
+        const dining = poi === JOBS_CONFIG.stall.poi;
+        const card = dining ? v?.restaurant : retail ? v?.retail : v;
         return (
           <article key={poi}>
             <header>
               <img src={mapIcon(poi)} alt="" />
-              {retail ? "Bán hàng" : "Pha chế"}
+              {dining ? "Nhà hàng" : retail ? "Bán hàng" : "Pha chế"}
               <strong>{card?.title}</strong>
             </header>
             <p>
-              {retail
-                ? "Tiệm tiện lợi Cô Mai · Xếp kệ, quét hàng và trả tiền thừa."
-                : "Trà Đá Bà Tư · Pha đúng một ly theo phiếu."}{" "}
+              {dining
+                ? "Quán Dì Út · Nhận phiếu, bưng món và dọn bàn."
+                : retail
+                  ? "Tiệm tiện lợi Cô Mai · Xếp kệ, quét hàng và trả tiền thừa."
+                  : "Trà Đá Bà Tư · Pha đúng một ly theo phiếu."}{" "}
               Không cần xe. Hoàn thành ca thử để nhận thẻ.
             </p>
             {card && (
               <b>
                 ≈ {card.hourly.toLocaleString("vi-VN")} Xu/giờ · {card.pay} Xu/
-                {retail ? "giỏ" : "ly"} gốc
+                {dining ? "bàn" : retail ? "giỏ" : "ly"} gốc
               </b>
             )}
             <button
@@ -99,7 +115,11 @@ export function CareerCenter({
                 rt?.careerAct({
                   action: "apply",
                   request: crypto.randomUUID(),
-                  ...(retail ? { retail: true as const } : {}),
+                  ...(dining
+                    ? { restaurant: true as const }
+                    : retail
+                      ? { retail: true as const }
+                      : {}),
                 });
               }}
             >
@@ -141,18 +161,6 @@ export function CareerCenter({
         >
           Chỉ đường tới Phường
         </button>
-      </article>
-      <article>
-        <header>
-          Nhà hàng · Quán Dì Út<strong>Sắp mở</strong>
-        </header>
-        <p>Phục vụ hoặc đứng bếp. Chưa mở ứng tuyển.</p>
-        {v && (
-          <b>
-            Dự kiến ≈ {v.hourly.toLocaleString("vi-VN")} Xu/giờ nếu cùng bậc Pha
-            chế.
-          </b>
-        )}
       </article>
       <small>
         Ước tính giờ đầu ngày khi hoàn thành đủ phiếu hoặc 24 chuyến Shipper (xe

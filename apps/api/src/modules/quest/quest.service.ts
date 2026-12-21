@@ -7,7 +7,7 @@ import {
 import { shipperShiftReport, PrismaClient, Prisma, applyLedger, countToday, trackStoryQuest } from "@avoria/database";
 import { ANALYTICS_EVENT, CareerBoardSchema, CupSchema } from "@avoria/contracts";
 import {
-  RETAIL, BARISTA, careerRankIndex, SHIPPER_CLASS, SHIPPER_TIER_STYLES, shipperCareerTier, shipperFarePct,
+  RESTAURANT, RETAIL, BARISTA, careerRankIndex, SHIPPER_CLASS, SHIPPER_TIER_STYLES, shipperCareerTier, shipperFarePct,
   ATTENDANCE_FUN_TICKET_CODE,
   DAILY_BONUS_CODE,
   TUTORIAL_QUESTS,
@@ -276,7 +276,7 @@ export class QuestService {
         select:{closedAt:true,paid:true,snapshot:true},orderBy:{closedAt:"desc"},take:10,
       }):[];
       return {
-        trained:progress.trained,rank:rank+1,title:code===RETAIL?career.retailTitles[rank]!:current.title,pay:current.pay,points:progress.points,
+        trained:progress.trained,rank:rank+1,title:code===RESTAURANT?career.restaurantTitles[rank]!:code===RETAIL?career.retailTitles[rank]!:current.title,pay:current.pay,points:progress.points,
         remaining:next?Math.max(0,next.points-progress.points):null,nextLevel:next?.level??null,
         history:shifts.map(row=>{
           const cup=CupSchema.pick({completed:true,quit:true}).parse((row.snapshot as Prisma.JsonObject).cup);
@@ -284,7 +284,7 @@ export class QuestService {
         }),
       };
     };
-    const [barista,retail,trips]=await Promise.all([card(BARISTA),card(RETAIL),
+    const [barista,retail,restaurant,trips]=await Promise.all([card(BARISTA),card(RETAIL),card(RESTAURANT),
       profile?.registeredAt ? this.prisma.shipperShift.findMany({
         where:{playerId,endedAt:{not:null}},orderBy:{endedAt:"desc"},take:10,
       }) : [],
@@ -301,7 +301,7 @@ export class QuestService {
       hourly+=gross-Math.round(gross*cfg.platformFeePct);
     }
     return CareerBoardSchema.parse({
-      barista,retail,
+      barista,retail,restaurant,
       driver:profile?.registeredAt ? {
         rank:tier,title:SHIPPER_TIER_STYLES[tier-1]?.title.name??"Mới đăng ký",points:profile.completedTotal,
         remaining:nextTrip===undefined?null:nextTrip-profile.completedTotal,nextLevel:null,

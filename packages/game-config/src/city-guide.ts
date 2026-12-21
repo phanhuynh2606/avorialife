@@ -107,7 +107,7 @@ export const CITY_GUIDE: Readonly<Record<string, PoiGuideNote>> = {
     culture: "Showroom kính sáng choáng là mặt tiền mới của phố; trước đó người Hà Nội mua xe ở những tiệm nhỏ ven đường.",
   },
   [JOB_CENTER]: {
-    tip: "Gặp chị Thu để ứng tuyển Pha chế hoặc Bán hàng, rồi theo chỉ đường đến nơi làm ca thử.",
+    tip: "Gặp chị Thu để ứng tuyển Pha chế, Bán hàng hoặc Nhà hàng, rồi theo chỉ đường đến nơi làm ca thử.",
     culture: "Phố Hàng Trống gắn với dòng tranh dân gian in nét rồi tô màu bằng tay.",
   },
   van_phong_phuong: {

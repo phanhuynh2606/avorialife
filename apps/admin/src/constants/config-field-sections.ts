@@ -14,7 +14,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     { label: "Hạng cỡ cá", desc: "Mốc đầu là 0 (cân nhẹ nhất của loài), mốc cuối tối đa 1 (cân nặng nhất). Lượt quăng mới dùng bản vừa xuất bản.", keys: ["trophies"] },
   ],
   jobs: [
-    { label: "Nghề dịch vụ · Pha chế và Bán hàng", desc: "Lương và XP theo phiếu. Áp dụng từ ca mới.", keys: ["career"] },
+    { label: "Nghề dịch vụ · Pha chế, Bán hàng và Nhà hàng", desc: "Lương và XP theo phiếu. Áp dụng từ ca mới.", keys: ["career"] },
     { label: "Dọn rác", desc: "Áp dụng khi nhận ca mới.", keys: ["cleanupBagsByShift", "cleanupMapHints"] },
     { label: "Phát báo", desc: "Hạn giờ theo độ dài tuyến đi bộ và thời gian giao mỗi điểm.", keys: ["paperDeadline"] },
     { label: "Phụ quán", desc: "Thời gian giảm qua từng món, kể cả món hết giờ.", keys: ["stallDifficulty"] },

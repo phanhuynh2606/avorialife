@@ -4,6 +4,7 @@ import {
   type CareerView,
   type Cup,
 } from "@avoria/contracts";
+import { openDining, serveTable } from "./restaurant";
 import { openRegister, sell } from "./retail";
 import {
   careerDeadline,
@@ -11,6 +12,7 @@ import {
   type PrismaClient,
 } from "@avoria/database";
 import {
+  RESTAURANT,
   RETAIL,
   BARISTA,
   CareerRules,
@@ -138,7 +140,13 @@ export async function barista(
       where: { playerId, closedAt: null },
     });
     const selected =
-      intent && "request" in intent && intent.retail ? RETAIL : BARISTA;
+      intent && "request" in intent
+        ? intent.restaurant
+          ? RESTAURANT
+          : intent.retail
+            ? RETAIL
+            : BARISTA
+        : BARISTA;
     const career = shift?.career ?? selected;
     const key = { playerId, career };
     const where = { playerId_career: key };
@@ -197,11 +205,14 @@ export async function barista(
         xp: 0,
         remainder: 0,
         quit: false,
+        ...(career === RESTAURANT ? { dining: openDining() } : {}),
         ...(career === RETAIL ? { register: openRegister(r, now) } : {}),
         message:
-          career === RETAIL
-            ? "Kệ sữa trống. Xếp sữa rồi tới quầy."
-            : "Giữ để rót đến vạch",
+          career === RESTAURANT
+            ? "Chạm bàn nhận phiếu. Dì Út sẽ nấu theo yêu cầu."
+            : career === RETAIL
+              ? "Kệ sữa trống. Xếp sữa rồi tới quầy."
+              : "Giữ để rót đến vạch",
       };
       shift = await tx.careerShift.create({
         data: {
@@ -233,6 +244,7 @@ export async function barista(
         quit: last.quit,
         mistakes: last.register?.mistakes,
         shortages: last.register?.shortages,
+        restaurant: previous.career === RESTAURANT,
         retail: previous.career === RETAIL,
         practice: false,
       };
@@ -253,7 +265,8 @@ export async function barista(
         intent.version === cup.version &&
         (intent.action === "quit" || cup.completed < (end ? r.cups : 1));
       if (changed && intent && "id" in intent) {
-        if (cup.register) sell(cup, intent, now, r, rank);
+        if (cup.dining) serveTable(cup, intent, now, r);
+        else if (cup.register) sell(cup, intent, now, r, rank);
         else mix(cup, intent.action, now, r, rank);
         cup.version++;
       }
@@ -332,6 +345,7 @@ export async function barista(
           quit: cup.quit,
           mistakes: cup.register?.mistakes,
           shortages: cup.register?.shortages,
+          restaurant: career === RESTAURANT,
           retail: career === RETAIL,
           practice: !end,
         };
@@ -352,7 +366,11 @@ export async function barista(
       const tier = r.careerRanks[index]!,
         next = r.careerRanks[index + 1];
       const title = (i: number) =>
-        code === RETAIL ? r.retailTitles[i]! : r.careerRanks[i]!.title;
+        code === RESTAURANT
+          ? r.restaurantTitles[i]!
+          : code === RETAIL
+            ? r.retailTitles[i]!
+            : r.careerRanks[i]!.title;
       return {
         points: score,
         applied: !!row || (code === career && trained),
@@ -373,6 +391,7 @@ export async function barista(
     }
     return {
       ...summary(BARISTA),
+      restaurant: summary(RESTAURANT),
       retail: summary(RETAIL),
       cups: r.cups,
       seconds: r.shiftSeconds,

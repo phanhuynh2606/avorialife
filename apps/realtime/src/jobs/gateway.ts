@@ -158,9 +158,10 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     if(!parsed.success) return deps.fail(socket,"BAD_JOB_ACT","Thao tác không hợp lệ");
     const d=socket.data;
     const applying = parsed.data.action === "apply";
+    const dining="request" in parsed.data ? parsed.data.restaurant : !!career?.shift?.dining;
     const selling="request" in parsed.data ? parsed.data.retail : !!career?.shift?.register;
-    if ("id" in parsed.data && parsed.data.id !== career?.shift?.id) return;
-    if(parsed.data.action!=="quit" && (!d.pos||!d.zoneId||d.passengerVehicle||d.interior||!isNearPoi(d.pos,applying ? JOB_CENTER : selling ? RETAIL_POI : J.pour.poi)))
+    if ("id" in parsed.data && parsed.data.id !== career?.shift?.id) return deps.fail(socket,"STALE_SHIFT","Ca đã thay đổi. Mở lại bảng nghề để cập nhật.");
+    if(parsed.data.action!=="quit" && (!d.pos||!d.zoneId||d.passengerVehicle||d.interior||!isNearPoi(d.pos,applying ? JOB_CENTER : dining ? J.stall.poi : selling ? RETAIL_POI : J.pour.poi)))
       return deps.fail(socket,"NOT_IN_RANGE",applying ? "Hãy tới Trung tâm Giới thiệu Việc làm" : "Hãy trở lại nơi làm việc");
     if(session||settling) return deps.fail(socket,"JOB_ACTIVE","Đang làm dở một ca");
     void safe(refreshCareer(parsed.data));

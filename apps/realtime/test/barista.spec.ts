@@ -5,6 +5,7 @@ import { registerJobHandlers } from "../src/jobs/gateway";
 import { expect, it, vi } from "vitest";
 import { CareerIntentSchema, type Cup } from "@avoria/contracts";
 import { JOBS_CONFIG } from "@avoria/game-config";
+import { openDining, serveTable } from "../src/jobs/restaurant";
 import { openRegister, sell } from "../src/jobs/retail";
 import { mix, reward } from "../src/jobs/barista";
 
@@ -73,6 +74,14 @@ it("rejects a remote start and limits intents before hitting storage", async ({
     await new Promise((resolve) => setImmediate(resolve));
   }
   expect(career).toHaveBeenCalledTimes(7);
+  now.mockReturnValue(15000);
+  raw.emit(RealtimeEvents.CAREER_ACT, {
+    id: crypto.randomUUID(),
+    version: 0,
+    action: "order",
+    index: 0,
+  });
+  expect(fail).toHaveBeenCalledWith(raw, "STALE_SHIFT", expect.any(String));
   handlers.dispose();
 });
 
@@ -175,4 +184,28 @@ it("checks shelves, duplicate scans, cash and returns by basket position", () =>
       change: 20,
     }).success,
   ).toBe(false);
+});
+
+it("keeps both plates on a rejected delivery and credits each clean table once", () => {
+  const c = sampleCup();
+  c.dining = openDining();
+  const act = (
+    action: "order" | "collect" | "deliverA" | "deliverB" | "clear",
+    index: number,
+    now = 0,
+  ) => serveTable(c, { action, index, id: "x", version: 0 }, now, r);
+  for (const i of [0, 1]) {
+    act("order", i);
+    act("collect", i);
+    expect(c.dining[i]?.state).toBe("cooking");
+    act("collect", i, r.kitchenSeconds * 1000);
+  }
+  act("deliverB", 0);
+  expect(c.dining.map((t) => t.state)).toEqual(["tray", "tray"]);
+  expect(c.fixes).toBe(1);
+  act("deliverB", 1);
+  act("clear", 1);
+  act("clear", 1);
+  expect(c.completed).toBe(1);
+  expect(c.dining.map((t) => t.state)).toEqual(["tray", "guest"]);
 });

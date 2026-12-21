@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { PrismaClient, type Prisma } from "@avoria/database";
 import {
+  RESTAURANT,
   RETAIL,
   BARISTA,
   DEFAULT_GAMEPLAY_CONFIG,
@@ -74,6 +75,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Chuyên Cần trên PostgreSQL", () 
         data: { playerId, career: BARISTA, points: 300 },
       });
       await tx.careerProgress.create({
+        data: { playerId, career: RESTAURANT, points: 50 },
+      });
+      await tx.careerProgress.create({
         data: { playerId, career: RETAIL, points: 50 },
       });
       await tx.shipperProfile.create({
@@ -100,6 +104,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Chuyên Cần trên PostgreSQL", () 
         })),
       });
       const board = await service.careers(playerId);
+      expect(board.restaurant).toMatchObject({
+        points: 50,
+        pay: 109,
+        title: "Phục vụ",
+        history: [],
+      });
       expect(board.retail).toMatchObject({
         points: 50,
         pay: 109,

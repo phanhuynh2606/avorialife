@@ -87,14 +87,15 @@ export function JobPanel({
     if(st?.career?.shift) onStarted?.();
   },[st?.career?.shift,onStarted]);
   const view=st?.career;
-  const v=retail?view?.retail:view;
-  const unit=retail?"giỏ":"ly";
-  const title=retail?"Bán hàng":"Pha chế";
-  const role=retail?{retail:true as const}:{};
-  const enrollment=view&&v&&(retail||job==="pour")&&<>
+  const dining=job==="stall";
+  const v=dining?view?.restaurant:retail?view?.retail:view;
+  const unit=dining ? "bàn" : retail ? "giỏ":"ly";
+  const title=dining ? "Nhà hàng" : retail ? "Bán hàng":"Pha chế";
+  const role=dining?{restaurant:true as const}:retail?{retail:true as const}:{};
+  const enrollment=view&&v&&(dining||retail||job==="pour")&&<>
     <b>Nghề {title} · {v.trained?v.title:"Chưa học"} · {v.points} điểm</b>
     <p>{view.cups} {unit} trong {view.seconds}s · {v.pay} Xu gốc và {view.cupXp} XP/{unit}. Công giảm dần theo tổng phiếu dịch vụ trong ngày. {v.next}</p>
-    {v.applied?<button className="gpn-btn alt" onClick={()=>rt?.careerAct({...role,action:"learn",request:crypto.randomUUID()})}>{v.trained?"Luyện lại":"Ca thử"} · {retail?"xếp kệ và tính tiền":"pha một ly theo phiếu"}</button>:
+    {v.applied?<button className="gpn-btn alt" onClick={()=>rt?.careerAct({...role,action:"learn",request:crypto.randomUUID()})}>{v.trained?"Luyện lại":"Ca thử"} · {dining?"phục vụ một bàn":retail?"xếp kệ và tính tiền":"pha một ly theo phiếu"}</button>:
     <button className="gpn-btn alt" onClick={()=>onNavigate?.(JOB_CENTER)}>Tới Trung tâm để ứng tuyển</button>}
     {v.trained&&<button disabled={rest>0||!!st?.session} className="gpn-btn" onClick={()=>rt?.careerAct({...role,action:"start",request:crypto.randomUUID()})}>{rest>0?`Nghỉ giữa ca · ${rest}s`:"Nhận ca "+title}</button>}
   </>;

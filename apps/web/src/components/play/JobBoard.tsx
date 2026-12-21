@@ -21,7 +21,7 @@ export function JobBoard({ title, level, daily, onPin }: JobBoardProps) {
       <div className="gpn-qlist">
         {center && <button className="gpn-btn alt discovery-row" onClick={()=>onPin(center)}>
           <strong>{center.name}</strong>
-          <small>Bảng nghề · Pha chế và Bán hàng</small>
+          <small>Bảng nghề · Pha chế, Bán hàng và Nhà hàng</small>
         </button>}
         {jobs.map((job) => (
           <button

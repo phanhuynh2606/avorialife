@@ -64,11 +64,11 @@ export function CareerPhone({
       </button>
     );
   if (!board) return <p role="status">Đang tải thẻ nghề…</p>;
-  const { barista, retail, driver, shipper } = board;
+  const { barista, retail, restaurant, driver, shipper } = board;
   const shop = JOBS_CONFIG.pour.poi;
   return (
     <section className={styles.list + " " + styles.phone}>
-      {!barista && !retail && !driver && (
+      {!restaurant && !barista && !retail && !driver && (
         <p>
           Bạn chưa theo nghề nào. Gặp chị Thu ở phố Hàng Trống để chọn nghề và
           làm ca thử.
@@ -81,6 +81,13 @@ export function CareerPhone({
           name: "Pha chế",
           item: "ly",
           place: "Trà Đá Bà Tư",
+        },
+        {
+          card: restaurant,
+          poi: JOBS_CONFIG.stall.poi,
+          name: "Nhà hàng",
+          item: "bàn",
+          place: "Quán Dì Út",
         },
         {
           card: retail,

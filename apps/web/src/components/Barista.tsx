@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CareerIntent, CareerView } from "@avoria/contracts";
+import { DiningRoom } from "./DiningRoom";
 import { Checkout } from "./Checkout";
 import styles from "./Barista.module.css";
 
@@ -99,10 +100,11 @@ export function Barista({ view: v, serverNow, send }: Props) {
       </button>
     );
   }
+  const dining = !!c?.dining || !!result?.restaurant;
   const retail = !!c?.register || !!result?.retail;
-  const title = retail ? "Bán hàng" : "Pha chế";
-  const card = retail ? v.retail : v;
-  const unit = retail ? "giỏ" : "ly";
+  const title = dining ? "Nhà hàng" : retail ? "Bán hàng" : "Pha chế";
+  const card = dining ? v.restaurant : retail ? v.retail : v;
+  const unit = dining ? "bàn" : retail ? "giỏ" : "ly";
   const total = c?.endsAt ? v.cups : 1;
   const topping = (a: string) => (a === "pearls" ? "Trân châu" : "Pudding");
   return (
@@ -111,9 +113,11 @@ export function Barista({ view: v, serverNow, send }: Props) {
         <header>
           <img
             src={
-              retail
-                ? "/icons/poi/tiem_tien_loi.webp"
-                : "/icons/poi/tra_da_ba_tu.webp"
+              dining
+                ? "/icons/poi/quan_an_vat.webp"
+                : retail
+                  ? "/icons/poi/tiem_tien_loi.webp"
+                  : "/icons/poi/tra_da_ba_tu.webp"
             }
             width="40"
             height="40"
@@ -132,7 +136,16 @@ export function Barista({ view: v, serverNow, send }: Props) {
         </header>
         {c && t ? (
           <>
-            {c.completed < total && c.register ? (
+            {c.completed < total && c.dining ? (
+              <DiningRoom
+                key={c.id}
+                shift={c}
+                tables={c.dining}
+                now={now}
+                send={send}
+                total={total}
+              />
+            ) : c.completed < total && c.register ? (
               <Checkout
                 key={c.completed}
                 shift={c}

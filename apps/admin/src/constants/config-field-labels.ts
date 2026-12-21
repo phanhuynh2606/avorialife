@@ -680,6 +680,8 @@ export const FIELD_LABELS: Record<string, string> = {
   perStopSeconds: "Thời gian giao mỗi điểm (giây)",
   slack: "Hệ số dư thời gian",
   career: "Nghề dịch vụ",
+  kitchenSeconds: "Thời gian Dì Út nấu mỗi món (giây)",
+  restaurantTitles: "Bậc nghề Nhà hàng",
   retailPrices: "Giá giả lập sữa, bánh, nước ép",
   retailNotes: "Mệnh giá trả lại",
   retailCash: "Tiền khách đưa mỗi giỏ",
