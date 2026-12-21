@@ -524,7 +524,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Chờ lời mời sau chuyến", `Thường ${shipper.offerWaitSeconds} giây · Cao điểm ${shipper.peakOfferWaitSeconds} giây`],
         [
           "Phí nâng hạng hồ sơ",
-          `Từ cấp ${shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO)} · Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
+          `Từ cấp ${shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO)} · Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Từ cấp ${shipperUnlockLevel(shipper, SHIPPER_CLASS.CAR)} · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
         ],
         ["Điều kiện mở đơn VIP", `${shipper.vipReputation} Uy tín và ${number.format(shipper.vipMinRating)} sao trung bình · ×${shipper.vip.multiplier} cước`],
         [

@@ -121,8 +121,8 @@ export class MailService {
       this.prisma.player.findUnique({ where: { id: playerId }, select: { level: true } }),
       this.config.get("shipper"),
     ]);
-    const advancedLevel = shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO);
-    if (sent || !player || player.level < advancedLevel - 1) return;
+    const motorbikeLevel = shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO);
+    if (sent || !player || player.level < motorbikeLevel - 1) return;
 
     const { data: mail } = await this.config.get("mail");
     await this.prisma.$transaction(async (tx) => {
@@ -130,7 +130,7 @@ export class MailService {
       await sendMail(tx, playerId, {
         kind: "SYSTEM",
         title: SHIPPER_INVITE_LETTER.title,
-        body: SHIPPER_INVITE_LETTER.body.replace("{level}", String(advancedLevel)),
+        body: SHIPPER_INVITE_LETTER.body.replace("{level}", String(motorbikeLevel)),
         dedupeKey,
       }, mail, now);
     });

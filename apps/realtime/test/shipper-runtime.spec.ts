@@ -12,6 +12,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   const { shipper, vehicles } = DEFAULT_GAMEPLAY_CONFIG;
   const now = new Date("2026-12-05T10:00:00Z");
   vi.useFakeTimers().setSystemTime(now);
+  let level = shipper.unlockLevel - 1;
   const shift = {
     id: "shift",
     playerId: "player",
@@ -58,7 +59,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     $transaction: (run: (tx: unknown) => unknown) => run(db),
     $queryRaw: vi.fn(),
     shipperShift: {
-      findMany: async () => activeShift ? [{ ...shift, player: { shipperProfile: { missionStep } } }] : [],
+      findMany: async () => activeShift ? [{ ...shift, player: { level, shipperProfile: { missionStep } } }] : [],
       findFirst: async () => shift,
       update: async ({ data }: { data: Partial<typeof shift> }) =>
         Object.assign(shift, data),
@@ -128,6 +129,9 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   expect(emit).not.toHaveBeenCalled();
   expect(db.shipperOrder.create).not.toHaveBeenCalled();
   missionStep = SHIPPER_MISSION.M5;
+  await tick();
+  expect(db.shipperOrder.create).not.toHaveBeenCalled();
+  level++;
   await tick();
   expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { cityVisit: "visit", cargoBoxSkin: SHIPPER_ORANGE_BOX.code, tier: 0 }]]));
   await tick();

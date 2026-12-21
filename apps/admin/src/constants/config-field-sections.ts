@@ -74,7 +74,8 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       desc: "Cấp người chơi, phí Xu và quy tắc thi theo hạng bằng.",
       keys: [
         "unlockLevel",
-        "advancedUnlockLevel",
+        "motorbikeUnlockLevel",
+        "carUnlockLevel",
         "registrationFeeXu",
         "rankUpFeeXu",
         "drivingExam",
@@ -663,6 +664,8 @@ export const LIVESTOCK_ENTRY_SECTIONS = [
 
 // Chú thích đơn vị/cách tính hiện dưới nhãn ô nhập
 export const FIELD_HINTS: Record<string, string> = {
+  motorbikeUnlockLevel: "Cấp tối thiểu để nâng lên Hạng Máy và nhận đơn bằng xe máy hoặc xe điện. Cần bằng A1.",
+  carUnlockLevel: "Cấp tối thiểu để nâng lên Hạng Ô tô và nhận đơn bằng ô tô. Cần bằng B.",
   unlockLevel: "Cấp người chơi cần đạt để mở nội dung này.",
   eventCode: "Để trống nếu suất bán không thuộc riêng một sự kiện.",
   rewardXu: "Số Xu nhận khi hoàn thành.",

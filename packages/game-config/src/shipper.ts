@@ -78,7 +78,8 @@ const routeMeters = z
   .refine((r) => r.min < r.max, "min phải nhỏ hơn max");
 const BIKE_ORDERS = { routeMeters: { min: 80, max: 450 }, maxFeeXu: 60 };
 // PO 21/12/2026: mở đơn xe máy/ô tô từ Lv10 (trước 18 ≈ 60 giờ chơi); giá xe là chặn mềm.
-const ADVANCED_UNLOCK_LEVEL = 10;
+const MOTORBIKE_UNLOCK_LEVEL = 10;
+const CAR_UNLOCK_LEVEL = 10;
 const FARE_TIERS = [{ fromOrder: 1, pct: 1 }, { fromOrder: 11, pct: 0.5 }, { fromOrder: 31, pct: 0.1 }];
 const DAILY_XP_MILESTONES = [{ orders: 5, xp: 50 }, { orders: 10, xp: 100 }, { orders: 20, xp: 200 }];
 const DISTANCE_FARE = { baseXu: 100, xuPerMeter: 0.5 };
@@ -154,7 +155,8 @@ const shipperFields = z
   .object({
     npcRide,
     unlockLevel: positiveInt.max(50),
-    advancedUnlockLevel: positiveInt.max(50).default(ADVANCED_UNLOCK_LEVEL),
+    motorbikeUnlockLevel: positiveInt.max(50).default(MOTORBIKE_UNLOCK_LEVEL),
+    carUnlockLevel: positiveInt.max(50).default(CAR_UNLOCK_LEVEL),
     bikeOrders: z.object({ routeMeters, maxFeeXu: positiveInt }).strict().default(BIKE_ORDERS),
     vipReputation: positiveInt,
     vipMinRating: z.number().min(1).max(5).default(4.5),
@@ -302,7 +304,11 @@ const waitError = {
   message: "Giờ cao điểm phải có thời gian chờ ngắn hơn hoặc bằng giờ thường",
 };
 
-export const ShipperSchema = shipperFields.refine(validWait, waitError);
+export const ShipperSchema = z.preprocess((input) => {
+  if (!input || typeof input !== "object" || !("advancedUnlockLevel" in input)) return input;
+  const { advancedUnlockLevel, ...fields } = input;
+  return { motorbikeUnlockLevel: advancedUnlockLevel, carUnlockLevel: advancedUnlockLevel, ...fields };
+}, shipperFields.refine(validWait, waitError));
 export type ShipperConfig = z.infer<typeof ShipperSchema>;
 export type ShipperVehicleTier =
   (typeof SHIPPER_VEHICLE_TIER)[keyof typeof SHIPPER_VEHICLE_TIER];
@@ -320,7 +326,8 @@ export function shipperVehicleAllowed(
 
 const defaults = shipperFields.omit({ drivingExam: true }).refine(validWait, waitError).parse({
   unlockLevel: 5,
-  advancedUnlockLevel: ADVANCED_UNLOCK_LEVEL,
+  motorbikeUnlockLevel: MOTORBIKE_UNLOCK_LEVEL,
+  carUnlockLevel: CAR_UNLOCK_LEVEL,
   bikeOrders: BIKE_ORDERS,
   vipReputation: 100,
   registrationFeeXu: 100,
@@ -355,7 +362,9 @@ export const SHIPPER_CONFIG: ShipperConfig = {
 };
 
 export const shipperUnlockLevel = (cfg: ShipperConfig, rank: ShipperClass) =>
-  rank === SHIPPER_CLASS.BIKE ? cfg.unlockLevel : Math.max(cfg.unlockLevel, cfg.advancedUnlockLevel);
+  rank === SHIPPER_CLASS.BIKE
+    ? cfg.unlockLevel
+    : Math.max(cfg.unlockLevel, rank === SHIPPER_CLASS.MOTO ? cfg.motorbikeUnlockLevel : cfg.carUnlockLevel);
 
 export interface ShipperRoute {
   kind: ShipperKind;

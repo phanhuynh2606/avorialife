@@ -195,15 +195,15 @@ export class ShipperService {
       const hasVehicle = owned.some(({ kind }) =>
         Object.hasOwn(vehicles, kind),
       );
+      const requiredClass = requiredShipperClass(owned, player.activeVehicle, vehicles);
       const canCarryPassenger =
-        player.level >= shipperUnlockLevel(cfg, SHIPPER_CLASS.MOTO) &&
+        player.level >= shipperUnlockLevel(cfg, requiredClass) &&
         owned.some(
           ({ kind }) =>
             kind === player.activeVehicle &&
             shipperVehicleAllowed(SHIPPER_VEHICLE_TIER.MOTORBIKE, vehicles[kind]),
         );
       const unlocked = player.level >= cfg.unlockLevel && hasVehicle;
-      const requiredClass = requiredShipperClass(owned, player.activeVehicle, vehicles);
       let active = await tx.shipperOrder.findFirst({
         where: { playerId, status: running },
       });

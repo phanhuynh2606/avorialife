@@ -22,6 +22,18 @@ import {
 } from "../src";
 
 describe("config Shipper", () => {
+  it("giữ mốc cũ cho từng hạng chưa có cấu hình riêng", () => {
+    const { motorbikeUnlockLevel, carUnlockLevel, ...rest } = SHIPPER_CONFIG;
+    const legacy = { ...rest, advancedUnlockLevel: 18 };
+    const parsed = ShipperSchema.parse(legacy);
+    expect(parsed).toMatchObject({ motorbikeUnlockLevel: 18, carUnlockLevel: 18 });
+    expect(parsed).not.toHaveProperty("advancedUnlockLevel");
+    const split = ShipperSchema.parse({ ...legacy, motorbikeUnlockLevel });
+    expect(shipperUnlockLevel(split, SHIPPER_CLASS.MOTO)).toBe(10);
+    expect(shipperUnlockLevel(split, SHIPPER_CLASS.CAR)).toBe(18);
+    expect(ShipperSchema.parse({ ...legacy, carUnlockLevel }).motorbikeUnlockLevel).toBe(18);
+  });
+
   it("đổi cao điểm và cước đêm theo UTC+7, cộng mưa có trần", () => {
     const demand = (at: string, weather: typeof WEATHER.SUNNY | typeof WEATHER.RAINY = WEATHER.SUNNY) =>
       shipperDemandAt(SHIPPER_CONFIG, new Date(at), weather);
@@ -50,7 +62,8 @@ describe("config Shipper", () => {
     ).toEqual(SHIPPER_CONFIG);
     expect(SHIPPER_CONFIG).toMatchObject({
       unlockLevel: 5,
-      advancedUnlockLevel: 10,
+      motorbikeUnlockLevel: 10,
+      carUnlockLevel: 10,
       vipReputation: 100,
       registrationFeeXu: 100,
       cancelCooldownSeconds: 300,

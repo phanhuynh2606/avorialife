@@ -46,6 +46,7 @@ import {
   SHIPPER_VEHICLE_TIER,
   betterNameBadge,
   shipperClassForVehicle,
+  shipperUnlockLevel,
   shipperCareerTier,
   shipperWeekWindow,
   shipperVehicleAllowed,
@@ -175,7 +176,7 @@ export function createShipperRuntime(
       const [shifts, orders] = await Promise.all([
         db.shipperShift.findMany({
           where: { endedAt: null },
-          include: { player: { select: { shipperProfile: { select: { missionStep: true, completedTotal: true } } } } },
+          include: { player: { select: { level: true, shipperProfile: { select: { missionStep: true, completedTotal: true } } } } },
         }),
         db.shipperOrder.findMany({
           where: { OR: [{ status: OFFERED }, { status: running }] },
@@ -334,6 +335,8 @@ export function createShipperRuntime(
           continue;
         }
         if (!current.vehicle || runningByPlayer.has(shift.playerId)) continue;
+        const rank = shipperClassForVehicle(fleet[current.vehicle]);
+        if (shift.player.level < shipperUnlockLevel(cfg, rank)) continue;
         const offered = offeredByPlayer.get(shift.playerId);
         if (offered && offered.deadlineAt > now) {
           const key = offered.id + ":" + current.cityVisit;
@@ -370,7 +373,8 @@ export function createShipperRuntime(
             profile.pausedAt ||
             (profile.cooldownUntil && profile.cooldownUntil > now) ||
             !vehicle ||
-            profile.vehicleClass !== shipperClassForVehicle(vehicle)
+            profile.vehicleClass !== shipperClassForVehicle(vehicle) ||
+            shift.player.level < shipperUnlockLevel(cfg, profile.vehicleClass)
           )
             return;
           const pending = await tx.shipperOrder.findFirst({
