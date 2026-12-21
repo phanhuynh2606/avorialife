@@ -33,6 +33,13 @@ model Account {
 // -------------------------------------------------------------
 // 2. Player — Profile & Canonical Owner of Economy
 // -------------------------------------------------------------
+// Ai được xem hồ sơ và vườn (UPG-13b): PUBLIC ai cũng xem, FRIENDS bạn ACCEPTED hoặc đang kết hôn, PRIVATE chỉ chính mình
+enum ProfileVisibility {
+  PUBLIC
+  FRIENDS
+  PRIVATE
+}
+
 model Player {
   cropMastery CropMastery[]
   id          String  @id @default(uuid())
@@ -64,6 +71,8 @@ model Player {
   reputation        Int       @default(0)
   // Tai tiếng (UPG-06): +1 mỗi lần vặt trộm thành công, −1 mỗi lần giúp bạn, không âm; bậc đọc từ config steal.notorietyTiers
   notoriety         Int       @default(0)
+  // Không chặn vặt trộm và giúp đỡ (tránh ẩn vườn để né trộm); kiểm ở SocialService khi thăm vườn và thả tim
+  profileVisibility ProfileVisibility @default(PUBLIC) @map("profile_visibility")
   // Bằng lái đã đậu (A1, B): bắt buộc để chạy đơn Shipper bằng xe máy/ô tô
   drivingLicenses   String[]  @default([]) @map("driving_licenses")
 

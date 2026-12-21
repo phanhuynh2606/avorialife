@@ -28,6 +28,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Lên xuống ô tô tự nhiên hơn, nhân vật vắt chân qua yên xe máy và chống chân khi dừng xe hai bánh.",
       "Thân ô tô ngửa nhẹ khi tăng tốc, chúi khi phanh và nghiêng khi vào cua. Bật Giảm rung để tắt chuyển động này.",
       "Xe nâng cấp động cơ phun lửa xanh-cam và hắt ánh sáng xuống đường khi nhả ga ở tốc độ cao; kẹp phanh đỏ rực lên khi phanh gấp.",
+      "Trong Cài đặt điện thoại, chọn Công khai, Bạn bè hoặc Chỉ mình tôi cho hồ sơ và vườn.",
     ],
   },
   {

@@ -117,7 +117,7 @@ const HOME_APPS: AppSpec[] = [
     tagline: "Cùng xóm làm giàu",
   },
   { id: PHONE_APP.WALLET, icon: Icon.coin, tone: "ph-t-gold", label: "Ví & Chợ", brand: "Ví & Chợ", tagline: "Sao kê và Chợ trời" },
-  { id: PHONE_APP.SETTINGS, icon: Icon.settings, tone: styles.gray ?? "", label: "Cài đặt", brand: "Cài đặt", tagline: "Hình nền điện thoại" },
+  { id: PHONE_APP.SETTINGS, icon: Icon.settings, tone: styles.gray ?? "", label: "Cài đặt", brand: "Cài đặt", tagline: "Riêng tư và hình nền" },
   { id: PHONE_APP.FEEDBACK, icon: Icon.tip, tone: "ph-t-gold", label: "Góp ý", brand: "Góp ý", tagline: "Báo lỗi, đề xuất và lộ trình" },
 ];
 const MAP_APP: AppSpec = {

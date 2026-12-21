@@ -98,7 +98,7 @@ describe("Điện thoại", () => {
     [PHONE_APP.GARAGE, "Xe của bạn"],
     [PHONE_APP.GUILD, "Danh bạ hợp tác xã"],
     [PHONE_APP.WALLET, "Lịch sử giao dịch"],
-    [PHONE_APP.SETTINGS, "Hình nền điện thoại"],
+    [PHONE_APP.SETTINGS, "Riêng tư và hình nền"],
     [PHONE_APP.FEEDBACK, "Gửi góp ý"],
   ] as const)("render %s trong khung điện thoại", (app, content) => {
     const html = renderPhone(app);

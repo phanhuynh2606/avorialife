@@ -54,6 +54,8 @@ export const ApiRoutes = {
     ME_PRESET_BUY: "me/presets/buy",
     // Tắm ở giếng sân nhà: Sạch sẽ về đầy (miễn phí, 28.6 mục 9b)
     ME_WASH: "me/wash",
+    // Ai được xem hồ sơ và vườn (UPG-13b): GET đọc, PUT đặt lại
+    ME_PRIVACY: "me/privacy",
   },
   WORLD: { BASE: "v1/world", WEATHER: "weather" },
   FARMING: {
@@ -395,6 +397,14 @@ export const FarmStealResponseSchema = z.object({
   response: z.enum([STEAL_RESPONSE.FORGIVE, STEAL_RESPONSE.RETALIATE]),
 });
 export type FarmStealResponse = z.infer<typeof FarmStealResponseSchema>;
+// Quyền riêng tư hồ sơ/vườn (UPG-13b): PUBLIC ai cũng xem; FRIENDS bạn ACCEPTED hoặc đang kết hôn; PRIVATE chỉ chính mình.
+// Không chặn vặt trộm, giúp đỡ, BXH và bảng tên ngoài phố (tránh ẩn vườn để né trộm).
+export const PROFILE_VISIBILITY = { PUBLIC: "PUBLIC", FRIENDS: "FRIENDS", PRIVATE: "PRIVATE" } as const;
+export type ProfileVisibility = (typeof PROFILE_VISIBILITY)[keyof typeof PROFILE_VISIBILITY];
+export const ProfilePrivacySchema = z
+  .object({ profileVisibility: z.nativeEnum(PROFILE_VISIBILITY) })
+  .strict();
+export type ProfilePrivacy = z.infer<typeof ProfilePrivacySchema>;
 export const MarketListSchema = z.object({
   itemCode: z.string().min(1).max(64),
   quantity: z.number().int().positive(),

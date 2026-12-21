@@ -5,7 +5,8 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { RAINBOW_TITLE } from "@avoria/game-config";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiRoutes } from "@avoria/contracts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHONE_APP, PhonePanel } from "../src/components/PhonePanel";
 import {
   DEFAULT_WALLPAPER,
@@ -17,16 +18,28 @@ import {
   type WallpaperEntry,
 } from "../src/components/play/PhoneSettings";
 
-const api = vi.hoisted(() => ({ titles: vi.fn() }));
-vi.mock("../src/lib/api", () => ({ api: (...args: unknown[]) => api.titles(...args) }));
+// Mỗi đường dẫn API có mock riêng: Cài đặt còn đọc mức riêng tư (UPG-13b) ngoài danh hiệu
+const api = vi.hoisted(() => ({ titles: vi.fn(), privacy: vi.fn() }));
+vi.mock("../src/lib/api", async (original) => ({
+  ...(await original<typeof import("../src/lib/api")>()),
+  api: (path: string, ...args: unknown[]) =>
+    path === ApiRoutes.CHARACTERS.ME_PRIVACY ? api.privacy(path, ...args) : api.titles(path, ...args),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+beforeEach(() => {
+  api.titles.mockReset();
+  api.privacy.mockReset().mockResolvedValue({ profileVisibility: "PUBLIC" });
+});
 
 const entry = (id: string): WallpaperEntry => PHONE_WALLPAPERS.find((wallpaper) => wallpaper.id === id)!;
 const renderSettings = (level: number, titles: readonly string[] | null, wallpaper = DEFAULT_WALLPAPER) =>
   renderToStaticMarkup(
     createElement(PhoneSettings, { apps: [], onMove: vi.fn(), wallpaper, onWallpaper: vi.fn(), level, titles }),
   );
-const lockedButtons = (html: string) => html.split("<button").slice(1).filter((button) => button.includes('disabled=""'));
+// Chỉ xét nút trong nhóm hình nền (phía trên là nhóm riêng tư, nút của nhóm đó cũng bị vô hiệu khi chưa tải)
+const lockedButtons = (html: string) =>
+  html.slice(html.indexOf('aria-label="Hình nền điện thoại"')).split("<button").slice(1).filter((button) => button.includes('disabled=""'));
 
 describe("Hình nền điện thoại mở khoá", () => {
   it("bốn hình nền gốc mở sẵn, ba hình mới khoá theo cấp hoặc danh hiệu", () => {
@@ -37,7 +50,7 @@ describe("Hình nền điện thoại mở khoá", () => {
     expect(entry("mua-pho").unlock).toEqual({ level: 10 });
     expect(entry("trang-ram").unlock).toEqual({ level: 20 });
     expect(entry("cau-vong").unlock).toEqual({ title: RAINBOW_TITLE.code });
-    expect(wallpaperUrl("cau-vong")).toBe("/images/phone/wallpaper-cau-vong.webp");
+    expect(wallpaperUrl("cau-vong")).toBe("/images/phone/wallpaper-cau-vong.webp?v=20261221");
   });
 
   it("mở khi đủ cấp, kể cả khi chưa tải danh hiệu", () => {

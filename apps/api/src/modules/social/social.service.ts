@@ -1,4 +1,4 @@
-import { ANALYTICS_EVENT, type FarmHelpQueue } from "@avoria/contracts";
+import { ANALYTICS_EVENT, PROFILE_VISIBILITY, type FarmHelpQueue, type ProfileVisibility } from "@avoria/contracts";
 import {
   BadRequestException,
   ConflictException,
@@ -94,12 +94,45 @@ export class SocialService {
       });
   }
 
-  private async assertFriends(db: Db, a: string, b: string) {
-    const f = await db.friendship.findUnique({
+  private async areFriends(db: Db, a: string, b: string) {
+    const friendship = await db.friendship.findUnique({
       where: { playerAId_playerBId: pair(a, b) },
+      select: { state: true },
     });
-    if (f?.state !== "ACCEPTED")
+    return friendship?.state === "ACCEPTED";
+  }
+
+  private async assertFriends(db: Db, a: string, b: string) {
+    if (!(await this.areFriends(db, a, b)))
       throw new ForbiddenException("Chỉ làm được với bạn bè");
+  }
+
+  // Chỉ áp dụng cho thăm và thả tim, không cho vặt trộm hay Giúp nhanh.
+  private async assertProfileVisible(db: Db, meId: string, ownerId: string, visibility: ProfileVisibility) {
+    if (visibility === PROFILE_VISIBILITY.PUBLIC) return;
+    if (visibility === PROFILE_VISIBILITY.FRIENDS) {
+      if (await this.areFriends(db, meId, ownerId)) return;
+      const spouse = await db.marriage.findFirst({
+        where: { ...pair(meId, ownerId), divorcedAt: null },
+        select: { id: true },
+      });
+      if (spouse) return;
+    }
+    throw new ForbiddenException({
+      message: "Người chơi này đã ẩn hồ sơ và vườn",
+      code: "PROFILE_HIDDEN",
+    });
+  }
+
+  private async lockVisibleGarden(tx: Tx, meId: string, ownerId: string) {
+    await lockMarriagePair(tx, meId, ownerId);
+    await this.assertNotBlocked(tx, meId, ownerId);
+    // Chủ vườn có thể đổi quyền trong khi chờ khóa.
+    const owner = await tx.player.findUniqueOrThrow({
+      where: { id: ownerId },
+      select: { profileVisibility: true },
+    });
+    await this.assertProfileVisible(tx, meId, ownerId, owner.profileVisibility);
   }
 
   // Đếm trong ngày game (đã khóa dòng người chơi nên không vượt giới hạn khi gửi song song)
@@ -284,11 +317,11 @@ export class SocialService {
     const { other } = await this.resolve(meId, username);
     const marriage = (await this.config.get("marriage")).data;
     await this.assertNotBlocked(this.prisma, meId, other.id);
+    await this.assertProfileVisible(this.prisma, meId, other.id, other.profileVisibility);
     const farm = await this.plots.execute(other.id);
     // Chỉ ghi 1 lượt thăm / người / vườn / ngày game: reload liên tục không làm phình log hay cày nhiệm vụ
     await this.prisma.$transaction(async (tx: Tx) => {
-      await lockMarriagePair(tx, meId, other.id);
-      await this.assertNotBlocked(tx, meId, other.id);
+      await this.lockVisibleGarden(tx, meId, other.id);
       const now = new Date();
       const visited = await tx.farmInteraction.findFirst({
         where: {
@@ -505,9 +538,8 @@ export class SocialService {
     const { other, cfg } = await this.resolve(meId, username);
     const marriage = (await this.config.get("marriage")).data;
     return this.prisma.$transaction(async (tx: Tx) => {
-      await lockMarriagePair(tx, meId, other.id);
+      await this.lockVisibleGarden(tx, meId, other.id);
       const now = new Date();
-      await this.assertNotBlocked(tx, meId, other.id);
       await this.limits(tx, "HEART", [
         [{ actorId: meId }, cfg.heartsPerDay, "thả tim"],
         [{ actorId: meId, ownerId: other.id }, 1, "thả tim vườn này"],

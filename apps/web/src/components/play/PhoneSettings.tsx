@@ -1,10 +1,10 @@
 "use client";
 
-import { ApiRoutes } from "@avoria/contracts";
+import { ApiRoutes, PROFILE_VISIBILITY, type ProfilePrivacy, type ProfileVisibility } from "@avoria/contracts";
 import { RAINBOW_TITLE } from "@avoria/game-config";
 import { useEffect, useRef, useState } from "react";
 import { VehIcon } from "../icons";
-import { api } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 import styles from "./PhoneSettings.module.css";
 
 type WallpaperUnlock = { level: number } | { title: string };
@@ -90,6 +90,93 @@ export function useOwnedTitles(enabled: boolean) {
   return titles;
 }
 
+/** Nhãn và câu giải thích của 3 mức riêng tư hồ sơ/vườn (UPG-13b). */
+export const PROFILE_VISIBILITY_TEXT: Record<ProfileVisibility, { label: string; hint: string }> = {
+  [PROFILE_VISIBILITY.PUBLIC]: { label: "Công khai", hint: "Ai cũng thăm vườn và thả tim được" },
+  [PROFILE_VISIBILITY.FRIENDS]: { label: "Bạn bè", hint: "Chỉ bạn bè và vợ/chồng thăm vườn, thả tim được" },
+  [PROFILE_VISIBILITY.PRIVATE]: { label: "Chỉ mình tôi", hint: "Không ai thăm vườn hay thả tim được" },
+};
+
+/** Chọn ai được xem hồ sơ và vườn: đọc mức đã lưu khi mở Cài đặt, lưu ngay khi chọn; lỗi thì về mức đã lưu và báo dưới danh sách. */
+function PhonePrivacy() {
+  const [value, setValue] = useState<ProfileVisibility | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    api<ProfilePrivacy>(ApiRoutes.CHARACTERS.ME_PRIVACY).then(
+      (d) => { if (alive) setValue(d.profileVisibility); },
+      (e) => {
+        if (!alive) return;
+        if (e instanceof ApiError && e.status === 401) setSignedOut(true);
+        else setError(e instanceof ApiError ? e.message : "Không tải được mức riêng tư.");
+      },
+    );
+    return () => { alive = false; };
+  }, [attempt]);
+
+  async function choose(next: ProfileVisibility) {
+    if (next === value) return;
+    const before = value;
+    setBusy(true);
+    setError("");
+    setValue(next);
+    try {
+      const saved = await api<ProfilePrivacy>(ApiRoutes.CHARACTERS.ME_PRIVACY, {
+        method: "PUT", body: JSON.stringify({ profileVisibility: next }),
+      });
+      setValue(saved.profileVisibility);
+    } catch (e) {
+      setValue(before);
+      setError(e instanceof ApiError ? e.message : "Không lưu được, thử lại sau.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (signedOut) return <p className={styles.foot}>Đăng nhập để chọn ai được xem vườn của bạn.</p>;
+  return (
+    <section className={styles.privacy}>
+      <div role="radiogroup" aria-label="Ai được xem hồ sơ và vườn">
+        {Object.values(PROFILE_VISIBILITY).map((id) => {
+          const { label, hint } = PROFILE_VISIBILITY_TEXT[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={value === id}
+              disabled={value === null || busy}
+              className={styles.privacyOpt}
+              onClick={() => void choose(id)}
+            >
+              <span className={styles.privacyRadio} aria-hidden />
+              <span className={styles.privacyText}>
+                <b>{label}</b>
+                <small>{hint}</small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {value === null && !error && <p className={styles.foot}>Đang tải…</p>}
+      {error && (
+        <p className={styles.privacyError} role="alert">
+          {error}{" "}
+          {value === null && (
+            <button type="button" className={styles.privacyRetry} onClick={() => { setError(""); setAttempt(attempt + 1); }}>
+              Thử lại
+            </button>
+          )}
+        </p>
+      )}
+      <p className={styles.privacyNote}>Tên vẫn hiện ngoài phố và trên bảng xếp hạng. Giúp nhanh và vặt trộm vẫn hoạt động.</p>
+    </section>
+  );
+}
+
 export function PhoneSettings({
   wallpaper,
   onWallpaper,
@@ -123,6 +210,8 @@ export function PhoneSettings({
           ))}
         </details>
       )}
+      <h3 className={styles.label}>Riêng tư hồ sơ và vườn</h3>
+      <PhonePrivacy />
       <h3 className={styles.label}>Hình nền</h3>
       <div className={styles.grid} role="radiogroup" aria-label="Hình nền điện thoại">
         {PHONE_WALLPAPERS.map((entry) => {

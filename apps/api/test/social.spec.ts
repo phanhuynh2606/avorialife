@@ -104,7 +104,7 @@ describe("Giao dịch bạn bè", () => {
 
   it("thăm vườn nhận đúng trạng thái cây của chủ và không khởi tạo cây thay chủ", async () => {
     const sender = { id: "sender", level: 40 };
-    const recipient = { id: "recipient", level: 40, username: "ban-be" };
+    const recipient = { id: "recipient", level: 40, username: "ban-be", profileVisibility: "PUBLIC" };
     const expected = {
       code: "tree_apple",
       owned: true,
@@ -122,6 +122,7 @@ describe("Giao dịch bạn bè", () => {
         }),
     } as unknown as PrismaFarmingRepository;
     const tx = {
+      player: { findUniqueOrThrow: vi.fn().mockResolvedValue(recipient) },
       $queryRaw: vi.fn(),
       playerBlock: { findFirst: vi.fn().mockResolvedValue(null) },
       farmInteraction: {

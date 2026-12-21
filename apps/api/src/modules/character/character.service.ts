@@ -6,7 +6,11 @@ import {
   Optional,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { CharacterLookSchema, type CharacterLook } from "@avoria/contracts";
+import {
+  CharacterLookSchema,
+  type CharacterLook,
+  type ProfileVisibility,
+} from "@avoria/contracts";
 import { getEffectiveEnergy, lockPlayer } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -233,5 +237,25 @@ export class CharacterService {
       if (spot === "bath") await this.quest?.track(playerId, "bath", 1, undefined, tx);
       return { clean: needs.max };
     });
+  }
+
+  /** Mức riêng tư hồ sơ/vườn đang chọn (UPG-13b). */
+  public async getProfileVisibility(playerId: string) {
+    const row = await this.prisma.player.findUnique({
+      where: { id: playerId },
+      select: { profileVisibility: true },
+    });
+    if (!row) throw new NotFoundException("Không tìm thấy thông tin người chơi");
+    return { profileVisibility: row.profileVisibility };
+  }
+
+  /** Đặt ai được xem hồ sơ và vườn; cài đặt ghi đè nên không cần giao dịch hay Idempotency-Key. */
+  public async setProfileVisibility(playerId: string, profileVisibility: ProfileVisibility) {
+    const { count } = await this.prisma.player.updateMany({
+      where: { id: playerId },
+      data: { profileVisibility },
+    });
+    if (!count) throw new NotFoundException("Không tìm thấy thông tin người chơi");
+    return { profileVisibility };
   }
 }

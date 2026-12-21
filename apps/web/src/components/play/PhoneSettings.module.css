@@ -110,3 +110,78 @@
   color: var(--phone-muted);
   font-size: 11px;
 }
+/* Riêng tư hồ sơ/vườn (UPG-13b): 3 mức xếp dọc, mỗi dòng đủ cao để bấm trên điện thoại */
+.privacy {
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--phone-paper);
+  box-shadow: var(--phone-glass);
+}
+.privacyOpt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--phone-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.privacyOpt + .privacyOpt { border-top: 1px solid var(--phone-line); }
+.privacyOpt:disabled { cursor: default; }
+.privacyOpt:focus-visible { outline: 2px solid var(--phone-blue); outline-offset: 2px; border-radius: 10px; }
+.privacyRadio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+  border: 2px solid var(--phone-muted);
+  border-radius: 50%;
+}
+.privacyOpt[aria-checked="true"] .privacyRadio {
+  border-color: var(--phone-action);
+  background: radial-gradient(circle, var(--phone-action) 0 45%, transparent 50%);
+}
+.privacyText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.privacyText small {
+  color: var(--phone-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.privacyOpt[aria-checked="true"] .privacyText b { color: var(--phone-action); }
+.privacyError {
+  margin: 0;
+  padding: 8px 0 10px;
+  border-top: 1px solid var(--phone-line);
+  color: var(--phone-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.privacyRetry {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--phone-action);
+  font-weight: 700;
+  cursor: pointer;
+}
+.privacyNote {
+  margin: 0;
+  padding: 0 0 10px;
+  color: var(--phone-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
