@@ -189,6 +189,16 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     now = first.end;
     expect((await list()).shops[0]?.mine).toBe(true);
     expect(await gold(owner)).toBe(cash - BigInt(b.shopRent));
+
+    // The waitlisted player has no ledger entries, so financial retention does not apply.
+    const { accountId } = await db.player.findUniqueOrThrow({
+      where: { id: other },
+    });
+    await db.account.delete({ where: { id: accountId } });
+    expect(await db.shopLease.count({ where: { ownerId: other } })).toBe(0);
+    expect(
+      await db.shopWeek.count({ where: { week: new Date(first.week) } }),
+    ).toBe(1);
   },
   120000,
 );

@@ -64,7 +64,7 @@ model ShopLease {
   week DateTime
   period ShopWeek @relation(fields: [week], references: [week])
   ownerId String @map("owner_id")
-  owner Player @relation(fields: [ownerId], references: [id])
+  owner Player @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   career String
   slot Int?
   requestedAt DateTime @default(now()) @map("requested_at")
