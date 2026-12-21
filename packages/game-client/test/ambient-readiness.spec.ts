@@ -22,6 +22,8 @@ vi.mock("react", () => ({
   },
   useState: (initial: unknown) => [initial, vi.fn()],
   useEffect: () => {},
+  useContext: () => [],
+  createContext: () => ({ Provider: () => null }),
 }));
 vi.mock("@react-three/fiber", () => ({
   useFrame: (frame: (typeof audit.frames)[number]) => audit.frames.push(frame),

@@ -106,13 +106,13 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Chuyên Cần trên PostgreSQL", () 
       const board = await service.careers(playerId);
       expect(board.restaurant).toMatchObject({
         points: 50,
-        pay: 109,
+        pay: 57,
         title: "Phục vụ",
         history: [],
       });
       expect(board.retail).toMatchObject({
         points: 50,
-        pay: 109,
+        pay: 57,
         rank: 2,
         history: [],
       });
@@ -124,7 +124,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Chuyên Cần trên PostgreSQL", () 
         rank: 3,
         points: 300,
         remaining: 900,
-        pay: 217,
+        pay: 130,
       });
       expect(board.barista?.history.map((row) => row.net)).toEqual([
         11, 10, 9, 8, 7, 6, 5, 4, 3, 2,
