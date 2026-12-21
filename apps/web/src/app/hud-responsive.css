@@ -531,3 +531,10 @@
     top: 2px;
   }
 }
+
+/* Gợi ý phím tắt vô nghĩa trên màn cảm ứng. */
+@media (pointer: coarse) {
+  .key-hint {
+    display: none;
+  }
+}

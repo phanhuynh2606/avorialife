@@ -1052,7 +1052,7 @@ export default function PlayPage() {
               )}
               {roadExam && !inDrivingGround && examHud}
               {driver && <button type="button" className="gpn-btn sm" onClick={() => realtimeRef.current?.leavePassenger()}>
-                Đang đi cùng {driver} · [B] Xuống xe
+                Đang đi cùng {driver} · <span className="key-hint">[B] </span>Xuống xe
               </button>}
               {npcRide && <NpcRideStatus key={npcRide.id} ride={npcRide} client={realtimeRef.current} />}
             </CityStatusSlot>
