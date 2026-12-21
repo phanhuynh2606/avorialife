@@ -111,7 +111,7 @@ describe("Giao dịch bạn bè", () => {
       readyAt: new Date(),
       cycleSeconds: 123,
     };
-    const list = vi.fn().mockResolvedValue({ trees: [expected] });
+    const list = vi.fn().mockResolvedValue({ trees: [expected], inscription: "Vườn Mây" });
     const repo = {
       getPlayerWithHomeAndPlots: vi
         .fn()
@@ -138,6 +138,7 @@ describe("Giao dịch bạn bè", () => {
           .mockImplementation(({ where }) => (where.id ? sender : recipient)),
       },
       pet: { findMany: vi.fn().mockResolvedValue([]) },
+      gardenPlaque: { findUnique: vi.fn().mockResolvedValue({ inscription: "Vườn Mây" }) },
       decorPlacement: { findMany: vi.fn().mockResolvedValue([]) },
       marriage: { findFirst: vi.fn().mockResolvedValue(null) },
     } as unknown as PrismaClient;

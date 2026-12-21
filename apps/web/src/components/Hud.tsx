@@ -150,6 +150,7 @@ export function Hud({
   newsReady = false,
   tutorialFinished = false,
   locationName = "Vườn nhà",
+  farmPhoto,
   outdoorPosition,
   visiting,
   onGoHome,
@@ -199,6 +200,7 @@ export function Hud({
   newsReady?: boolean;
   tutorialFinished?: boolean;
   locationName?: string;
+  farmPhoto?: boolean;
   outdoorPosition?: Point;
   visiting?: { username: string; displayName: string; level: number } | null;
   onGoHome?: () => void;
@@ -465,6 +467,7 @@ export function Hud({
       <div className="hd2-mobile-tools">
         <span className="hd2-mobile-xu"><Icon.coin /> <b className="num">{fmt(Number(profile.gold))}</b> Xu</span>
         <div className="hd2-mobile-buttons">
+          {compact && farmPhoto && <PhotoMode bridge={bridge} />}
           <button type="button" className={!hudExpanded && guide && !guidedPhoneApp ? "hb guide" : undefined} aria-expanded={hudExpanded} aria-label={hudExpanded ? "Thu gọn HUD" : "Mở thêm HUD"} onClick={() => setHudExpanded(!hudExpanded)}>
             {hudExpanded ? <CloseIcon /> : <PlusIcon />}
           </button>
@@ -564,10 +567,10 @@ export function Hud({
             </button>
           </div>
           <div className="hd2-col hd2-shortcuts">
-            {outdoorPosition && (
+            {((farmPhoto && !compact) || outdoorPosition) && (
               <div className="hd2-sys hd2-camera-action">
                 {!(compact && outdoorRiding) && <PhotoMode bridge={bridge} />}
-                <button
+                {outdoorPosition && <button
                   type="button"
                   className="sq"
                   aria-label="Đặt lại camera"
@@ -575,7 +578,7 @@ export function Hud({
                   onClick={() => bridge.send({ type: "resetCamera" })}
                 >
                   <GiCycle />
-                </button>
+                </button>}
               </div>
             )}
             <RoundBtn guide={guide} onGuided={onGuided}

@@ -367,6 +367,7 @@ export class SocialService {
         level: other.level,
       },
       houseLevel: farm.home.houseLevel,
+      inscription: (await this.prisma.gardenPlaque.findUnique({ where: { playerId: other.id } }))?.inscription ?? null,
       canCarePets: !!spouse,
       steal: { unlockLevel: steal.unlockLevel, energyCost: steal.energyCost },
       plots: farm.plots,

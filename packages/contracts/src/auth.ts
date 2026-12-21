@@ -22,6 +22,12 @@ export const RegisterRequestSchema = z.object({
     .max(16, "Tên nhân vật tối đa 16 ký tự"),
   referralCode: ReferralCodeSchema.optional(),
 });
+export const PlaqueRequestSchema = z.object({
+  inscription: RegisterRequestSchema.shape.displayName.regex(/^[\p{L}\p{N} ]+$/u, "Chỉ dùng chữ, số và dấu cách"),
+  previous: RegisterRequestSchema.shape.displayName.nullable(),
+}).strict();
+export type PlaqueRequest = z.infer<typeof PlaqueRequestSchema>;
+
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 
 export const ReferralClaimRequestSchema = z

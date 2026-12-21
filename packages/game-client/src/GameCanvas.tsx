@@ -214,6 +214,7 @@ export const GameCanvas = memo(function GameCanvas({
   initialWalkView,
   initialCropLabels = true,
   character,
+  inscription,
   houseLevel = 1,
   houseBuildAt = null,
   cooking,
@@ -261,6 +262,7 @@ export const GameCanvas = memo(function GameCanvas({
   character?: CharacterLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
+  inscription?: string | null;
   /** Thời điểm hoàn tất theo đồng hồ máy khách, đã trừ độ lệch giờ server. */
   houseBuildAt?: number | null;
   cooking?: readonly { label: string; finishAt: number }[];
@@ -672,14 +674,14 @@ export const GameCanvas = memo(function GameCanvas({
           <FarmMount>
             <group>
               <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} cropLabels={cropLabels} onGeometryReady={onYardReady} />
-              <MSurroundings night={night} onReady={onLaneReady} />
+              <MSurroundings low={quality === "Thấp"} night={night} onReady={onLaneReady} />
               <GardenBenches bridge={bridge} />
               <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
               <MPond bridge={bridge} reflect={envEffects && quality === "Cao"} night={night} />
             </group>
             <group>
               <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn" homeLevel={visiting ? undefined : houseLevel}>
-                <MHouse position={FARM.house} level={houseLevel} />
+                <MHouse inscription={inscription} position={FARM.house} level={houseLevel} />
               </FarmClick>
               {/* giàn giáo luôn bao khung nhà cấp 2-3 (7,2 × 4,5 m) vì nâng cấp chỉ đi lên */}
               {!visiting && houseBuildAt !== null && (

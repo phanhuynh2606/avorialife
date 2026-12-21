@@ -165,6 +165,7 @@ export default function PlayPage() {
   }, [bridge, farmRef]);
 
   // Giàn giáo quanh nhà khi đang nâng cấp: đọc job xây mỗi lần đóng bảng Nhà & Vườn
+  const [inscription, setInscription] = useState<string | null>(null);
   const [houseBuildAt, setHouseBuildAt] = useState<number | null>(null);
   const hasProfile = !!profile;
   useEffect(() => {
@@ -926,6 +927,7 @@ export default function PlayPage() {
           houseBuildAt={houseBuildAt === null ? null : houseBuildAt - serverOffset}
           cooking={cooking}
           visiting={!!visiting}
+          inscription={visiting ? visiting.inscription : inscription}
           houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
           selfPlayerId={profile?.id}
           paused={paused3d || singleTab.inactive}
@@ -994,6 +996,7 @@ export default function PlayPage() {
           newsReady={dialogSceneReady && !guidancePaused && !tutorialOpen && !unlock && !(storyOpen && story)}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
           locationName={interior ? INTERIORS[interior]?.name : undefined}
+          farmPhoto={place === "farm" && !interior}
           outdoorPosition={place === "city" && !interior ? citySpawn : undefined}
           visiting={visiting?.owner ?? null}
           onGoHome={goHome}
@@ -1038,7 +1041,7 @@ export default function PlayPage() {
         <BatchBar season={weather?.season} plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
       )}
       {place === "farm" && !visiting && farm && profile && (
-        <DecorBar bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
+        <DecorBar onInscription={setInscription} bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
       )}
       {((place === "city" && interior !== HANG_HANH && !inDrivingGround) || (place === "farm" && mapOpen)) && (
         <CityPoiNav

@@ -149,6 +149,8 @@ export const ApiRoutes = {
     HOUSE: "house",
     HOUSE_UPGRADE: "house/upgrade",
     DECOR: "decor",
+    GARDEN: "decor/collection",
+    PLAQUE: "decor/plaque",
     DECOR_PLACE: "decor/place",
     DECOR_REMOVE: "decor/remove",
   },
@@ -943,6 +945,15 @@ export type FishingReelResponse =
 export type FishingLogResponse = { code: string; name: string; bestWeightKg: number | null }[];
 
 /** Đặt/dời đồ trang trí (PD-41): id có = dời món đã đặt, không có = lấy itemCode từ túi. x, z là góc ô lưới. */
+export const GardenCollectionSchema = z.object({
+  points: z.number().int().nonnegative(),
+  maxPoints: z.number().int().positive(),
+  sets: z.array(z.object({ name: z.string(), missing: z.array(z.string()) })),
+  inscription: z.string().nullable(),
+  costXu: z.number().int().positive(),
+});
+export type GardenCollection = z.infer<typeof GardenCollectionSchema>;
+
 export const DecorPlaceRequestSchema = z.object({
   id: z.string().uuid().optional(),
   itemCode: z.string().min(1).max(64),

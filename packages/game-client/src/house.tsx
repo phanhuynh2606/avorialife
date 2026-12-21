@@ -219,12 +219,13 @@ function build(level: HouseLevel) {
 const GLOW: Partial<Record<Part, number>> = { fire: 2.2, lantern: 0.6 };
 
 /** Nhà người chơi theo cấp; đặt theo tâm nền nhà, cửa chính hướng +z. */
-export function House(props: { position?: [number, number, number]; rotationY?: number; level?: HouseLevel }) {
+export function House(props: { inscription?: string | null; position?: [number, number, number]; rotationY?: number; level?: HouseLevel }) {
   const level = props.level ?? 1;
   const geos = useMemo(() => build(level), [level]);
   useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   return (
     <group position={props.position ?? [-7, 0, -5]} rotation-y={props.rotationY ?? 0}>
+      {props.inscription && <Plaque text={props.inscription} porch={level !== 1} />}
       {geos.map(([p, g]) => (
         <mesh key={p} geometry={g} castShadow={p !== "smoke"} receiveShadow userData={{ camBlock: p !== "smoke" }}>
           <meshStandardMaterial
@@ -239,6 +240,53 @@ export function House(props: { position?: [number, number, number]; rotationY?: 
           />
         </mesh>
       ))}
+    </group>
+  );
+}
+
+function Plaque({ text, porch }: { text: string; porch: boolean }) {
+  const face = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 960;
+    canvas.height = 192;
+    const ctx = canvas.getContext("2d")!;
+    const red = ctx.createLinearGradient(0, 0, 0, 192);
+    red.addColorStop(0, "#750e08");
+    red.addColorStop(0.48, "#ce2111");
+    red.addColorStop(1, "#8b1009");
+    ctx.fillStyle = red;
+    ctx.fillRect(0, 0, 960, 192);
+    ctx.strokeStyle = "#ffca59";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(16, 16, 928, 160);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(23, 23, 914, 146);
+    for (const x of [16, 910]) for (const y of [16, 142]) {
+      ctx.fillRect(x, y, 34, 34);
+      ctx.strokeRect(x, y, 34, 34);
+      ctx.strokeRect(x + 7, y + 7, 20, 20);
+    }
+    ctx.font = "bold 104px Georgia, 'Times New Roman', serif";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "#490703";
+    ctx.shadowOffsetY = 5;
+    ctx.fillStyle = "#ffdf82";
+    ctx.fillText(text, 480, 130, 825);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }, [text]);
+  useDispose(face, texture => texture.dispose());
+  return (
+    <group position={porch ? [0, 2.08, 4.02] : [0, 2.08, 2.87]}>
+      <mesh>
+        <boxGeometry args={[2.12, 0.49, 0.11]} />
+        <meshStandardMaterial color="#811b12" />
+      </mesh>
+      <mesh position-z={0.056}>
+        <planeGeometry args={[2.04, 0.41]} />
+        <meshBasicMaterial map={face} />
+      </mesh>
     </group>
   );
 }

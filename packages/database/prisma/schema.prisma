@@ -65,6 +65,7 @@ model CareerShift {
 }
 
 model Player {
+  gardenPlaque GardenPlaque?
   careerProgress CareerProgress[]
   careerShifts CareerShift[]
   kioskLots KioskLot[]
@@ -582,6 +583,14 @@ model NpcAffinity {
 }
 
 // Đồ trang trí đã đặt trong vườn (PD-41 lưới 1 m): đặt thì trừ 1 món trong túi, cất thì trả lại túi
+model GardenPlaque {
+  playerId String @id @map("player_id")
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  inscription String
+
+  @@map("garden_plaques")
+}
+
 model DecorPlacement {
   id        String   @id @default(uuid())
   playerId  String   @map("player_id")

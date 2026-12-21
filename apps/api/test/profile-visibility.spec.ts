@@ -61,6 +61,7 @@ function rig(visibility: string, relation: Relation = {}) {
         .mockImplementation(({ where }: { where: { id?: string } }) => (where.id ? me : owner)),
     },
     pet: { findMany: vi.fn().mockResolvedValue([]) },
+    gardenPlaque: { findUnique: vi.fn().mockResolvedValue(null) },
     decorPlacement: { findMany: vi.fn().mockResolvedValue([]) },
   } as unknown as PrismaClient;
   const social = new SocialService(

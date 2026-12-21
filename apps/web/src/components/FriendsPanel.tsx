@@ -37,6 +37,7 @@ export type FriendsData = {
 export type VisitFarmData = {
   owner: { username: string; displayName: string; level: number };
   houseLevel: number;
+  inscription?: string | null;
   canCarePets?: boolean;
   plots: FarmPlotView[];
   trees?: TreeView[];

@@ -507,8 +507,8 @@ export function PlayerController({
   }, []);
   useFrame(({ camera, scene, clock }, dt) => {
     let photo = bridge?.photo;
-    if (photo && (!outdoor || target.current || fishingView || npcRideRef.current || rideTransition || Math.abs(rideV.current) > 0.05)) {
-      photo.cancel("Hãy dừng hẳn ở ngoài phố trước khi chụp ảnh.");
+    if (photo && (indoor || target.current || fishingView || npcRideRef.current || rideTransition || Math.abs(rideV.current) > 0.05)) {
+      photo.cancel("Hãy dừng hẳn ở vườn hoặc ngoài phố trước khi chụp ảnh.");
       photo = null;
     }
     if (!photo && restorePhoto.current) {
