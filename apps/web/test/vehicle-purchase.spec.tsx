@@ -86,6 +86,25 @@ it("chỉ dựng một khung 360° khi xem xe và gỡ khung khi đóng", async 
   expect(idempotentApi).not.toHaveBeenCalled();
 });
 
+it("mức Thấp chỉ tải ảnh WebP", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  localStorage.setItem("avoria.settings", JSON.stringify({ quality: "Thấp" }));
+  try {
+    root = createRoot(host);
+    await act(async () =>
+      root.render(<VehiclePreview kind="car" name={VEHICLES.car!.name} />),
+    );
+    await act(async () => host.querySelector("button")!.click());
+    const dialog = document.querySelector("dialog")!;
+    expect(dialog.querySelector("canvas")).toBeNull();
+    expect(dialog.querySelector("img")?.src).toContain(
+      "/images/vehicles/car.webp",
+    );
+  } finally {
+    localStorage.removeItem("avoria.settings");
+  }
+});
+
 it("xem thử kiểu mâm ô tô miễn phí trước khi áp dụng", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   root = createRoot(host);
@@ -168,7 +187,9 @@ it("nâng theo giá server, ẩn nhóm vắng và chặn nhóm tối đa", async
     });
   expect(dialog.querySelector("progress")).toBeTruthy();
   expect(dialog.querySelector("select")).toBeNull();
-  expect(dialog.querySelector("button strong")?.textContent).toContain("km/h →");
+  expect(dialog.querySelector("button strong")?.textContent).toContain(
+    "km/h →",
+  );
   expect(dialog.textContent).not.toContain("Phanh");
   expect(dialog.textContent).toContain("321 Xu");
   expect(dialog.querySelector("tbody")?.textContent).toContain("140%");

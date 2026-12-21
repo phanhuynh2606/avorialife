@@ -81,3 +81,9 @@ Mỗi cặp trong hai bảng đầu đọc từ trái qua phải, từ trên xu�
 Các bản Falco là biến thể của một mẫu. Sedan EV bốn cửa là thử nghiệm trên xe cũ. Tiếp tục giữ các mẫu trong lab, không gán mã kinh doanh, cấp hoặc giá. [Nguồn và quyền sử dụng](../strada-lab.md).
 
 Đóng lần lượt 11 mẫu sau khi xem ghế lái và ép GC cho heap JS 49 → 62 MiB. Mở lại cùng Hatchback sáu lần ở 375 px cho 48, 48, 48, 49, 50, 50 MiB. Cần soi heap và VRAM qua lượt dài hơn trước khi kết luận về rò bộ nhớ.
+
+## Ảnh 360° và check-in
+
+[Hộp xem ở 375 px](preview375.jpg) · [PNG tải từ xe](car.png) · [Ảnh phố thu nhỏ](check-in.jpg)
+
+Chrome WebGPU tải được PNG với góc xe hiện tại và ảnh nhóm không có HUD. Mức Thấp không tạo canvas trong hộp xem. Chrome ép WebGL2 và gây mất context bằng WEBGL_lose_context trên Hatchback trả về WebP rộng 512 px. Dấu Avoria trong khung gỗ do ChatGPT Image tạo cho dự án.

@@ -19,6 +19,7 @@ import {
 import dynamic from "next/dynamic";
 import { Component, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useSetting } from "../lib/settings";
 import { VehicleUpgrades } from "./VehicleUpgrades";
 import styles from "./VehiclePreview.module.css";
 
@@ -57,6 +58,7 @@ export function VehiclePreview({
   onChanged,
   customization,
 }: VehiclePreviewProps) {
+  const low = useSetting("quality") === "Thấp";
   const [open, setOpen] = useState(false);
   const current = owned?.customization ?? FACTORY_PAINT;
   const [draft, setDraft] = useState(current);
@@ -204,18 +206,24 @@ export function VehiclePreview({
             </header>
             <div className={styles.preview}>
               <img src={`/images/vehicles/${kind}.webp`} alt={name} />
-              <PreviewBoundary>
-                <VehicleScene
-                  kind={kind}
-                  customization={draft}
-                  upgrades={owned?.upgrades}
-                />
-              </PreviewBoundary>
+              {low ? (
+                <p>Ảnh mẫu ở mức Thấp. Chọn Trung hoặc Cao để xem xe 3D.</p>
+              ) : (
+                <PreviewBoundary>
+                  <VehicleScene
+                    kind={kind}
+                    customization={draft}
+                    upgrades={owned?.upgrades}
+                  />
+                </PreviewBoundary>
+              )}
             </div>
             <section className={styles.tools}>
               <h2>
                 Độ xe{" "}
-                <small>{changed ? "Đang xem thử" : "Góc nhìn 360°"}</small>
+                <small>
+                  {low ? "Ảnh mẫu" : changed ? "Đang xem thử" : "Góc nhìn 360°"}
+                </small>
               </h2>
               {choices.slice(0, 2)}
               {car && (

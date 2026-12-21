@@ -220,7 +220,15 @@
   }
   .preview {
     --height: min(30dvh, 62vw);
-    max-height: 38dvh;
+    max-height: 55dvh;
+  }
+  .preview .actions {
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .preview .actions button {
+    font-size: 13px;
+    padding: 6px 8px;
   }
   .tools {
     grid-column: 1;
@@ -281,9 +289,6 @@
   margin: 0 auto 4px;
 }
 @media (max-width: 850px) {
-  .preview {
-    max-height: calc(var(--height) + 32px);
-  }
   .choice div {
     gap: 3px;
   }
