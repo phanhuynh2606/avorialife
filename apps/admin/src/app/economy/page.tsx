@@ -458,44 +458,6 @@ export default function EconomyPage() {
                 </TableBody>
               </Table>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
-              <span className="tabular-nums">
-                {filteredLedger.length} giao dịch hiển thị
-              </span>
-            </div>
-          </Card>
-
-          {/* Cột phải: Form điều chỉnh ADMIN_ADJUST 2 bước */}
-          <Card className="lg:col-span-5 xl:col-span-4">
-            <CardHeader className="border-b border-border pb-4">
-              <CardTitle>Điều chỉnh ví (ADMIN_ADJUST)</CardTitle>
-              <CardDescription>
-                Bắt buộc nhập lý do + xác nhận 2 bước theo yêu cầu Task 42.
-              </CardDescription>
-
-              {/* Stepper */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-2">
-                {steps.map((s) => {
-                  const isCurrent = step === s.id;
-                  const isPast =
-                    (s.id === "form" && step !== "form") ||
-                    (s.id === "confirm" && step === "done");
-                  return (
-                    <span
-                      key={s.id}
-                      className={cn(
-                        "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
-                        isCurrent
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : isPast
-                            ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                            : "border-border bg-muted/50 text-muted-foreground",
-                      )}
-                    >
-                      {s.label}
-                    </span>
-                  );
-                })}
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
                 <span className="tabular-nums">
                   {filteredLedger.length} giao dịch hiển thị

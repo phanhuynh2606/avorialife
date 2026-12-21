@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import type { AdminPublishResponse } from "@avoria/contracts";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, RotateCcw, Search, Shield, Upload } from "lucide-react";
 import { CodeComparison } from "../../components/config/CodeComparison";
@@ -274,8 +274,13 @@ function ConfigManagementContent() {
           <Search className="h-4 w-4" />
           {choosing
             ? "Đóng bộ chọn"
-            : `${activeDomainMeta?.label} · Đổi phân hệ`}
+            : `${activeDomain === "events" ? "Sửa mẫu sự kiện" : activeDomainMeta?.label} · Đổi phân hệ`}
         </Button>
+        {activeDomain === "events" && (
+          <Link className="text-sm text-primary underline" href="/ops?tab=events">
+            Mở đợt sự kiện (lên lịch)
+          </Link>
+        )}
         {choosing && (
           <Card>
             <CardContent className="p-3.5 space-y-3">
@@ -386,21 +391,6 @@ function ConfigManagementContent() {
         {/* Version Bar */}
         <Card>
           <CardContent className="flex flex-wrap items-center gap-6 px-5 py-4">
-            <div className="space-y-0.5">
-              <div className="text-[11px] text-muted-foreground">
-                Phân hệ đang chọn
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-foreground">
-                  {activeDomain === "events" ? "Sửa mẫu sự kiện" : activeDomainMeta?.label ?? activeDomain}
-                  {activeDomain === "events" && <Link className="ml-3 text-primary underline" href="/ops?tab=events">Mở đợt sự kiện</Link>}
-                </span>
-                <span className="font-mono text-xs text-primary">
-                  ({activeDomain})
-                </span>
-              </div>
-            </div>
-
             <div className="space-y-0.5">
               <div className="text-[11px] text-muted-foreground">
                 Bản đang chạy (Live)
