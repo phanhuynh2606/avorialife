@@ -6,7 +6,7 @@ import {
 import {
   listWeeklyLeaders,
   weeklyStandingOf,
-  type PrismaClient,
+  PrismaClient,
 } from "@avoria/database";
 import { getGameWeekWindow, WEEKLY_BOARD_MIN_SCORE } from "@avoria/game-config";
 
