@@ -6,7 +6,7 @@ import { SHIPPER_TIER_STYLES } from "./shipper-progression";
 import { MASTERY_TITLE } from "./crops";
 import { CROPS_CONFIG, type CropConfig } from "./crops";
 import { WEATHER_CONFIG, RAINBOW_TITLE } from "./weather";
-import { VEHICLES } from "./world";
+import { VEHICLES, WORLD_CONFIG as WORLD_DEFAULTS } from "./world";
 import { VEHICLE_UPGRADES_CONFIG } from "./vehicle-upgrades";
 import { MARRIAGE_CONFIG } from "./marriage";
 export * from "./vehicle-plates";
@@ -552,6 +552,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   social: {
     unlockLevel: 4,
     maxFriends: 100,
+    convoyMaxVehicles: WORLD_DEFAULTS.convoy.maxVehicles,
     helpXp: 5,
     helpsPerDay: 20,
     helpsPerFarmPerDay: 5,

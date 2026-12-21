@@ -6,7 +6,7 @@ import { HANOI_DISCOVERIES, HANOI_EXPLORER_TITLE, INTERIORS, JOBS_CONFIG, getGam
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, MinigameInvite, RealtimePlayerState, ShipperOfferEvent, TableView, ZoneSnapshotEvent } from "@avoria/contracts";
-import { RealtimeEvents, RIDE_PHASE, type RideState, type PillionInvite } from "@avoria/contracts";
+import { RealtimeEvents, RIDE_PHASE, type RideState, type ConvoyState, type PillionInvite } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
 import { leaveReplacedSession } from "../lib/api";
 import { getJobState, setJobState } from "../lib/job-state";
@@ -75,6 +75,13 @@ export function useCity(input: Input) {
   const [shipperShiftVersion, setShipperShiftVersion] = useState(0);
   const [shipperOffer, setShipperOffer] = useState<ShipperOfferEvent | null>(null);
   const [driver, setDriver] = useState<string | null>(null);
+  const [convoy, setConvoy] = useState<ConvoyState>(null);
+  const [convoyInvite, setConvoyInvite] = useState<PillionInvite | null>(null);
+  useEffect(() => {
+    if (!convoyInvite) return;
+    const timer = setTimeout(() => setConvoyInvite(null), Math.max(0, convoyInvite.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [convoyInvite]);
   const [rideInvite, setRideInvite] = useState<PillionInvite | null>(null);
   useEffect(() => {
     if (!rideInvite) return;
@@ -157,6 +164,8 @@ export function useCity(input: Input) {
     rideId.current = null;
     bridge.send({ type: "npcRide", ride: null });
     setMinigameInvite(null);
+    setConvoy(null);
+    setConvoyInvite(null);
     lastCityPosRef.current = null;
     resetCityView();
     serverInCityRef.current = false;
@@ -312,6 +321,8 @@ export function useCity(input: Input) {
       },
       onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
       onVehicleTransition: (transition) => bridge.send({ type: "remoteVehicleTransition", transition }),
+      onConvoy: setConvoy,
+      onConvoyInvite: setConvoyInvite,
       onPillionInvite: setRideInvite,
       onPillion: ({ driver, vehicle, pose }) => {
         setDriver(driver);
@@ -366,6 +377,8 @@ export function useCity(input: Input) {
       onReplaced: () => leaveReplacedSession(),
       onReconnecting: (reconnecting) => {
         if (reconnecting) {
+          setConvoy(null);
+          setConvoyInvite(null);
           setDriver(null);
           setRideInvite(null);
           bridge.send({ type: "npcRide", ride: null });
@@ -435,6 +448,7 @@ export function useCity(input: Input) {
 
   return {
     shipperOffer,
+    convoy, convoyInvite, setConvoyInvite, lastCityPosRef,
     npcRide, driver, rideInvite, setRideInvite,
     minigameInvite,
     shipperShiftVersion,

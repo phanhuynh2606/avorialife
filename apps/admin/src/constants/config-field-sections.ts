@@ -450,7 +450,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Kết bạn & mở tương tác",
       desc: "Cấp mở tính năng và số bạn bè tối đa.",
-      keys: ["unlockLevel", "maxFriends"],
+      keys: ["unlockLevel", "maxFriends", "convoyMaxVehicles"],
     },
     {
       label: "Giúp vườn & thả tim",

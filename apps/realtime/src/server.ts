@@ -57,6 +57,7 @@ import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
 import { authenticateSocket, isCurrentSession, type GameSocket, type SocketData, type WalkingPet } from "./socket-auth";
 import { createVehicleRuntime, type VehicleStore } from "./vehicles/runtime";
 import { createVisitChecks, type VisitStore } from "./zone/visits";
+import { createConvoys } from "./zone/convoy";
 import { createPillion } from "./zone/pillion";
 import { registerMovement } from "./zone/movement";
 import { createMoveSender, cellOf, cellRoom, createPositionPublisher, nearbyRooms } from "./zone/area-of-interest";
@@ -113,6 +114,7 @@ export function createRealtimeServer(
     onZoneJoin?(playerId: string): void;
     minigameBot?: BotRunner;
     vehicles?: VehicleStore;
+    socialConfig?: ConfigSource<{ convoyMaxVehicles: number }>;
     vehicleConfig?: ConfigSource<Record<VehicleCode, VehicleDef>>;
     /** Bản Admin của % nâng cấp: tốc độ trần phải khớp số client đang dùng. */
     vehicleUpgradeConfig?: ConfigSource<VehicleUpgradesConfig>;
@@ -366,12 +368,14 @@ export function createRealtimeServer(
     return true;
   };
 
+  const convoy = createConvoys(opts, fail);
   const pillion = createPillion(opts, fail);
   const { flushFuel, loadVehicle, drainFuel } = createVehicleRuntime(opts.vehicles, (socket, broadcast) => {
     const d = socket.data;
     if (!d.zoneId || !d.pos) return;
     writePresence(d);
     if (broadcast) {
+      convoy.move(socket);
       pillion.update(socket);
       socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
     }
@@ -612,6 +616,7 @@ export function createRealtimeServer(
         await enterZone(socket, restore?.zoneId ?? zoneAt(position)!, lifecycle);
         if (isCurrent(socket, lifecycle)) {
           socket.data.resumeKey = join.data.resumeKey;
+          convoy.join(socket, !!restore);
           zoneResume.clear(playerId);
           saveCheckpoint(socket.data, true);
           if (socket.data.zoneId) opts.onZoneJoin?.(playerId);
@@ -657,6 +662,7 @@ export function createRealtimeServer(
         socket.emit(RealtimeEvents.RIDE_DRIVER, event);
       },
     });
+    convoy.register(socket);
     pillion.register(socket, publishPosition, () => !!npcRide?.busy() || !!jobs?.busy() ||
       (!!socket.data.cityVisit && shipperDuty.get(playerId)?.cityVisit === socket.data.cityVisit));
     const waitForMovement = registerMovement(socket, {
@@ -664,12 +670,13 @@ export function createRealtimeServer(
       moderation: (id) => opts.chat.getModerationState(id),
       blocked: () => !!socket.data.passengerVehicle || !!npcRide?.busy(),
       fail, kickIfBanned, isCurrent, loadVehicle, flushFuel, checkEventVisit, writePresence,
-      onMove: () => { jobs?.onMove(); pillion.update(socket); },
+      onMove: () => { jobs?.onMove(); pillion.update(socket); convoy.move(socket); },
       publishPosition,
     });
     registerInteriorHandlers(socket, {
       blocked: () => !!socket.data.passengerVehicle || !!npcRide?.busy(),
       leaveZone: (s, keepVisit) => {
+        convoy.leave(s);
         pillion.update(s, true);
         leaveZone(s);
         if (!keepVisit) s.data.cityVisit = undefined;
@@ -702,6 +709,7 @@ export function createRealtimeServer(
     // Về nhà (vào cổng): lưu chỗ đứng để lần sau ra phố đứng đúng chỗ
 
     socket.on(RealtimeEvents.ZONE_LEAVE, () => {
+      convoy.leave(socket);
       pillion.update(socket, true);
       minigame?.disconnect(playerId);
       npcRide?.leave();

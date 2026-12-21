@@ -548,6 +548,7 @@ export const FIELD_LABELS: Record<string, string> = {
   fromScore: "Từ điểm Tai tiếng",
   expireDays: "Số ngày giữ thư hệ thống",
   adminExpireDays: "Số ngày giữ thư Ban quản trị",
+  convoyMaxVehicles: "Số xe tối đa khi lập đoàn (2–4)",
   maxFriends: "Số bạn bè tối đa",
   helpXp: "XP mỗi lần giúp vườn",
   helpsPerDay: "Lượt giúp vườn / ngày",

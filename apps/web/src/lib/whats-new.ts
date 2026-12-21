@@ -4,6 +4,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Khi cả hai đang lái xe gần nhau, chọn bạn bè để mời đi theo đoàn và xem hướng trưởng đoàn trong tầm nhìn.",
+      "Tại bàn đăng ký sát hạch, luyện miễn phí vòng số 8 và đường chữ S bằng xe mẫu, xem lỗi và thử lại ngay.",
       "Xe ít bị kéo lùi khi tăng ga trên mạng chập chờn.",
       "Nâng cấp xe chỉ dùng Xu, mở lần lượt ở cấp 16, 30 và 45. Xe đã độ vẫn giữ nguyên các nâng cấp.",
       "Khi lái ô tô ngoài phố, giữ Space hoặc nút Drift lúc vào cua để trượt đuôi xe. Thả ra để lấy lại độ bám.",

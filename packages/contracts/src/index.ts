@@ -677,6 +677,11 @@ export interface VehicleTransitionEvent extends VehicleTransitionIntent {
 
 export const PillionAskSchema = z.object({ targetId: z.string().min(1).max(128) }).strict();
 export const PillionAnswerSchema = z.object({ id: z.string().uuid(), accept: z.boolean() }).strict();
+export const ConvoyInviteSchema = z.object({ id: z.string().uuid(), name: z.string(), expiresAt: z.number() }).strict();
+export const ConvoyStateSchema = z.object({
+  leaderId: z.string(), name: z.string(), count: z.number().int().positive(), limit:z.number().int().positive(), leading: z.boolean(),
+}).strict().nullable();
+export type ConvoyState = z.infer<typeof ConvoyStateSchema>;
 export type PillionInvite = { id: string; name: string; expiresAt: number };
 export type PillionState = { driverId: string; driver: string | null; vehicle: string; pose: import("./npc-ride").RidePose };
 

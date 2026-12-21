@@ -26,6 +26,7 @@ import {
   decodeMoveYaw,
   type PlayerMovedEvent,
   type RealtimePlayerState,
+  ConvoyInviteSchema, ConvoyStateSchema, type ConvoyState,
   type PillionInvite, type PillionState,
   type RideDestination,
   type RideDriver,
@@ -71,6 +72,8 @@ export interface RealtimeHandlers {
   onMinigameInvite?: (invite: MinigameInvite | null) => void;
   onShipperShiftEnd?: () => void;
   onShipperOffer?: (offer: ShipperOfferEvent) => void;
+  onConvoyInvite?: (invite: PillionInvite) => void;
+  onConvoy?: (state: ConvoyState) => void;
   onPillionInvite?: (invite: PillionInvite) => void;
   onPillion?: (state: PillionState) => void;
   onRide?: (ride: RideState) => void;
@@ -278,6 +281,7 @@ export function createRealtimeClient(
       vehicleYaw: riding ? decodeMoveYaw(yaw) : undefined,
       npcRideYaw: riding ? undefined : decodeMoveYaw(yaw),
     };
+    nearby.set(id, next);
     handlers.onMoved(next);
     followDriver(next);
   };
@@ -305,6 +309,14 @@ export function createRealtimeClient(
     if (invite.success) handlers.onMinigameInvite?.(invite.data);
   });
   socket.on(RealtimeEvents.SHIPPER_SHIFT_END, () => handlers.onShipperShiftEnd?.());
+  socket.on(RealtimeEvents.CONVOY_INVITE, (raw: unknown) => {
+    const invite = ConvoyInviteSchema.safeParse(raw);
+    if (invite.success) handlers.onConvoyInvite?.(invite.data);
+  });
+  socket.on(RealtimeEvents.CONVOY_STATE, (raw: unknown) => {
+    const state = ConvoyStateSchema.safeParse(raw);
+    if (state.success) handlers.onConvoy?.(state.data);
+  });
   socket.on(RealtimeEvents.PILLION_INVITE, (invite: PillionInvite) => handlers.onPillionInvite?.(invite));
   socket.on(RealtimeEvents.PILLION_STATE, (state: PillionState) => {
     passenger = state.driver ? state : null;
@@ -352,6 +364,10 @@ export function createRealtimeClient(
 
   return {
     voiceSocket: (): Socket => socket,
+    nearbyPlayer: (id: string) => nearby.get(id),
+    inviteConvoy: (targetId: string) => void socket.emit(RealtimeEvents.CONVOY_ASK, { targetId }),
+    answerConvoy: (id: string, accept: boolean) => void socket.emit(RealtimeEvents.CONVOY_ANSWER, { id, accept }),
+    leaveConvoy: () => void socket.emit(RealtimeEvents.CONVOY_LEAVE),
     invitePassenger: (targetId: string) => void socket.emit(RealtimeEvents.PILLION_ASK, { targetId }),
     answerPassenger: (id: string, accept: boolean) => void socket.emit(RealtimeEvents.PILLION_ANSWER, { id, accept }),
     leavePassenger: () => void socket.emit(RealtimeEvents.PILLION_LEAVE),

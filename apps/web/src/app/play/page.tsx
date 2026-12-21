@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
 import { WalkingStreet } from "../../components/minigame/WalkingStreet";
+import { ConvoyStatus } from "../../components/play/ConvoyStatus";
 import { walkingStopAt, RAINBOW, RAINBOW_TITLE, RAINBOW_CARD, LAKE_RAINBOW_SPOT, DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
@@ -213,6 +214,7 @@ export default function PlayPage() {
     setPhoneScreen(app ?? true);
   };
   const {
+    convoy, convoyInvite, setConvoyInvite, lastCityPosRef,
     minigameInvite, driver, rideInvite, setRideInvite,
     place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, npcRide, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, pendingCityExit, cancelCityExit, sendMove, sendChat,
@@ -1054,13 +1056,14 @@ export default function PlayPage() {
         <>
           {/* Trong khu sát hạch, khung thi là thông tin chính nên nổi giữa trên màn hình. */}
           {roadExam && inDrivingGround && examHud}
-          {(roadExam || npcRide || driver || inDrivingLobby) && (
+          {(roadExam || npcRide || driver || convoy || inDrivingLobby) && (
             <CityStatusSlot>
               {inDrivingLobby && !visibleExam && !drivingExamOpen && (
                 <button type="button" className="gpn-btn sm" disabled={!drivingExam.stations.checkIn}
                   onClick={() => setDrivingExamOpen(true)}>Check-in tại quầy</button>
               )}
               {roadExam && !inDrivingGround && examHud}
+              {convoy && realtimeRef.current && <ConvoyStatus convoy={convoy} rt={realtimeRef.current} position={lastCityPosRef} />}
               {driver && <button type="button" className="gpn-btn sm" onClick={() => realtimeRef.current?.leavePassenger()}>
                 Đang đi cùng {driver} · <span className="key-hint">[B] </span>Xuống xe
               </button>}
@@ -1251,6 +1254,12 @@ export default function PlayPage() {
       )}
       {place === "city" && minigameInvite && realtimeRef.current && createPortal(
         <MinigameInviteHud key={minigameInvite.id} invite={minigameInvite} rt={realtimeRef.current} onToast={setToast} />, document.body)}
+      {convoyInvite && !rideInvite && createPortal(
+        <AlertDialog title={`Đi theo đoàn của ${convoyInvite.name}?`} message="Mỗi người tự lái xe của mình. Bạn có thể rời đoàn bất cứ lúc nào."
+          action="Tham gia" cancel="Từ chối"
+          onAction={() => { realtimeRef.current?.answerConvoy(convoyInvite.id, true); setConvoyInvite(null); }}
+          onCancel={() => { realtimeRef.current?.answerConvoy(convoyInvite.id, false); setConvoyInvite(null); }} />,
+        document.body)}
       {rideInvite && createPortal(
         <AlertDialog title={`Đi cùng ${rideInvite.name}?`} message="Chuyến đi miễn phí. Bạn có thể xuống xe bất cứ lúc nào."
           action="Lên xe" cancel="Từ chối"
@@ -1260,6 +1269,7 @@ export default function PlayPage() {
       {playerCard && createPortal(
         <PlayerCardSheet
           key={playerCard.playerId}
+          canInviteConvoy={riding && !interior && (!convoy || (convoy.leading && convoy.count < convoy.limit))}
           canInvitePassenger={riding && !interior && (VEHICLES[vehicleState.active ?? ""]?.seats ?? 1) > 1}
           target={playerCard}
           rt={realtimeRef.current}

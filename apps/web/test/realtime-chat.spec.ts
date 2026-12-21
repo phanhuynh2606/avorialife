@@ -48,6 +48,18 @@ function makeFakeSocket() {
 }
 
 describe("Web realtime chat client (R7)", () => {
+  it("updates the convoy marker only while the leader is visible", () => {
+    const sock = makeFakeSocket();
+    const rt = createRealtimeClient({
+      onSnapshot: vi.fn(), onSpawn: vi.fn(), onMoved: vi.fn(), onDespawn: vi.fn(),
+      onCorrection: vi.fn(), onReplaced: vi.fn(), onReconnecting: vi.fn(), onError: vi.fn(),
+    }, () => sock as unknown as ReturnType<NonNullable<Parameters<typeof createRealtimeClient>[1]>>);
+    sock.emit(RealtimeEvents.PLAYER_SPAWN, {playerId:"lead",x:1,y:1});
+    sock.emit(RealtimeEvents.PLAYER_MOVED, [{id:"lead",x:2,y:3,riding:true}]);
+    expect(rt.nearbyPlayer("lead")).toMatchObject({x:2,y:3,riding:true});
+    sock.emit(RealtimeEvents.PLAYER_DESPAWN, {playerId:"lead"});
+    expect(rt.nearbyPlayer("lead")).toBeUndefined();
+  });
   it("xóa bàn hết hạn khi nối lại và tải số dư sau tất toán", () => {
     const sock = makeFakeSocket();
     const onMinigameState = vi.fn();

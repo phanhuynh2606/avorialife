@@ -21,7 +21,7 @@ import { COOKING_CONFIG } from "./cooking";
 import { ShipperSchema } from "./shipper";
 import { JobsConfigSchema } from "./jobs";
 import { FishingPublishedSchema } from "./fishing";
-import { VEHICLES, VEHICLE_KINDS } from "./world";
+import { VEHICLES, VEHICLE_KINDS, WORLD_CONFIG } from "./world";
 import { VehicleUpgradesSchema } from "./vehicle-upgrades";
 import {
   QUEST_EVENTS,
@@ -530,6 +530,7 @@ const RetentionSchema = z.object({
 const SocialSchema = z.object({
   unlockLevel: pos,
   maxFriends: pos,
+  convoyMaxVehicles: z.number().int().min(2).max(WORLD_CONFIG.convoy.maxVehicles).default(WORLD_CONFIG.convoy.maxVehicles),
   helpXp: int,
   helpsPerDay: pos,
   helpsPerFarmPerDay: pos,

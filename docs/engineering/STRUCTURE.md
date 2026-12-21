@@ -248,6 +248,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 - [QA-001](../handoff/qa/load-2026-12-21/README.md) dùng `test/qa-local.cjs` dựng stack tạm, `qa-loop.cjs` kiểm vòng chơi và `qa-load.cjs` đo API, Socket.IO, AOI và nối lại.
 
+- [zone/convoy.ts](../../apps/realtime/src/zone/convoy.ts) quản lý lời mời, đoàn và nối lại cùng phiên. Giới hạn lấy từ social.convoyMaxVehicles khi lập đoàn. Web dùng ConvoyStatus và vị trí AOI đã nhận để chỉ hướng trưởng đoàn.
 - [zone/pillion.ts](../../apps/realtime/src/zone/pillion.ts) kiểm tra lời mời đi cùng, giữ chỗ và đồng bộ khách theo người lái.
 - [server.ts](../../apps/realtime/src/server.ts) kết nối các tính năng. [Tên sự kiện](../../packages/contracts/src/realtime-session.ts) nằm trong contracts. [Shipper](../../apps/realtime/src/shipper/) xử lý ca giao hàng, chuyến xe và lượt sát hạch. [zone/visits.ts](../../apps/realtime/src/zone/visits.ts) kiểm vị trí để ghi dấu khám phá.
 

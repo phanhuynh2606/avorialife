@@ -214,6 +214,7 @@ export const WORLD_CONFIG = {
   width: 600,
   height: 160,
   // Tốc độ m/s (ADR-033); xe đạp tặng ở Lv 5, xe đạp điện/xe máy/ô tô mua tại cửa hàng
+  convoy: { maxVehicles: 4 },
   pillion: { inviteMs: 30_000, cooldownMs: 2_000, rangeM: 5 },
   walkSpeed: 1.5,
   // Giữ Shift để chạy trong vườn và ngoài phố; realtime kiểm trần runSpeed khi đi bộ.

@@ -106,6 +106,7 @@ const sessions = new Map<string, string | null>([
   ["a-px", "NEW"],
 ]);
 
+const fuelBurn = vi.fn(async (_id: string, _kind: string, _meters: number) => undefined);
 beforeAll(async () => {
   server = http.createServer();
   rtHandle = createRealtimeServer(server, {
@@ -139,7 +140,7 @@ beforeAll(async () => {
         if (id === "ride-actor" || id === "resume-rider") return { kind: "bicycle", fuelM: 0 };
         return id === "car-at-post" || id === "si1" ? { kind: "car", fuelM: 100 } : null;
       },
-      burn: async () => undefined,
+      burn: fuelBurn,
     },
     jobs: {
       level: async (id) => (id.startsWith("lv1") ? 1 : 20),
@@ -190,6 +191,92 @@ const move = (s: Socket, x: number, y: number, riding?: boolean, vehicleYaw?: nu
     ...(riding !== undefined ? { riding } : {}),
     ...(vehicleYaw !== undefined ? { vehicleYaw } : {}),
   });
+
+describe("convoy", () => {
+  const E = RealtimeEvents;
+  const key = "d".repeat(32);
+  async function mount(id: string, observer: Socket) {
+    saved.set(id, SPAWN_POINT);
+    const s = client({ token: token(id) });
+    await join(s, key);
+    const mounted = once(observer, E.PLAYER_STATE);
+    move(s, SPAWN_POINT.x, SPAWN_POINT.y, true, 0);
+    expect(await mounted).toMatchObject({ riding: true });
+    return s;
+  }
+  it("caps a convoy at four independently mounted friends", async () => {
+    saved.set("cap-observer", SPAWN_POINT);
+    const observer = client({ token: token("cap-observer") });
+    await join(observer);
+    const leader = await mount("pillion-captain",observer);
+    const guests: Socket[]=[];
+    for(let i=0;i<4;i++)guests.push(await mount("pillion-member"+i,observer));
+    const now=Date.now();
+    const clock=vi.spyOn(Date,"now");
+    try{
+      for(const [i,guest] of guests.entries()){
+        clock.mockReturnValue(now+i*2100);
+        leader.emit(E.CONVOY_ASK,{targetId:"pillion-member"+i});
+        if(i===3){
+          expect(await once(leader,E.COMMAND_ERROR)).toMatchObject({code:"CONVOY_UNAVAILABLE"});
+          break;
+        }
+        const {id}=await once(guest,E.CONVOY_INVITE);
+        guest.emit(E.CONVOY_ANSWER,{id,accept:true});
+        expect(await once(leader,E.CONVOY_STATE)).toMatchObject({count:i+2,limit:4});
+      }
+    } finally {
+      clock.mockRestore();
+      leader.emit(E.CONVOY_LEAVE);
+      for(const s of [leader,observer,...guests])s.disconnect();
+    }
+  });
+  it("keeps the roster private, consumes invitations once and resumes both vehicles", async () => {
+    const a = "pillion-lead", b = "pillion-follow";
+    saved.set("witness", SPAWN_POINT);
+    const observer = client({ token: token("witness") });
+    await join(observer);
+    const leaked: unknown[] = [];
+    observer.on(E.CONVOY_STATE, state => leaked.push(state));
+    const leader = await mount(a, observer);
+    const guest = await mount(b, observer);
+    leader.emit(E.CONVOY_ASK, { targetId: b });
+    const { id } = await once(guest, E.CONVOY_INVITE);
+    guest.emit(E.CONVOY_ANSWER, { id, accept: true });
+    expect(await once(guest, E.CONVOY_STATE)).toEqual({leaderId:a,name:a,leading:false,count:2,limit:4});
+    guest.emit(E.CONVOY_ANSWER, { id, accept: true });
+    expect(await once(guest, E.COMMAND_ERROR)).toMatchObject({code:"CONVOY_UNAVAILABLE"});
+    await sleep(150);
+    for(const s of [leader,guest]){
+      const moved = once(observer,E.PLAYER_MOVED);
+      move(s, SPAWN_POINT.x, SPAWN_POINT.y + 0.1, true, 0);
+      await moved;
+    }
+    for(const s of [leader,guest]){
+      const gone = once(observer, E.PLAYER_DESPAWN);
+      s.disconnect();
+      await gone;
+    }
+    const restored: Socket[] = [];
+    for(const player of [a,b]){
+      const s=client({token:token(player)});
+      const state=once(s,E.CONVOY_STATE);
+      expect(await join(s,key)).toMatchObject({self:{riding:true}});
+      expect(await state).toMatchObject({leaderId:a,count:2});
+      restored.push(s);
+    }
+    restored[1]!.emit(E.CONVOY_LEAVE);
+    expect(await once(restored[0]!,E.CONVOY_STATE)).toBeNull();
+    expect(leaked).toEqual([]);
+    for(const s of [...restored,observer])s.disconnect();
+    await sleep(50);
+    for(const id of [a,b]){
+      const burns = fuelBurn.mock.calls.filter(([player])=>player===id);
+      expect(burns).toHaveLength(1);
+      expect(burns[0]![2]).toBeCloseTo(0.1);
+    }
+  });
+});
 
 describe("pillion", () => {
   const E = RealtimeEvents;
