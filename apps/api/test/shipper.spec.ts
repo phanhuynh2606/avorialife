@@ -606,7 +606,9 @@ describe("ShipperService", () => {
     const key = "presence:p1";
     const presence = JSON.parse(cache.get(key)!);
     cache.set(key, JSON.stringify({ ...presence, vehicle: "bicycle" }));
-    tx.careerShift.findFirst.mockResolvedValueOnce({ id: "career" });
+    tx.careerShift.findFirst
+      .mockResolvedValueOnce({ endsAt: new Date(Date.now() + 60000) })
+      .mockResolvedValueOnce({ endsAt: new Date(Date.now() - 1) });
     await expect(service.setShift("p1", true, "overlap")).rejects.toThrow("kết thúc ca nghề");
     expect(tx.shipperShift.create).not.toHaveBeenCalled();
     tx.shipperShift.create.mockResolvedValue(shift);

@@ -621,7 +621,7 @@ export type Cup = z.infer<typeof CupSchema>;
 export interface CareerView {
   points:number; trained:boolean; title:string; pay:number; cups:number; seconds:number;
   pourMs:number; tolerance:number; nextAt:number; cupXp:number; next:string;
-  shift?: Cup & {id:string; endsAt:number|null};
+  shift?: Cup & {id:string; endsAt:number|null; deadline:number};
   result?: {id:string; paid:number; xp:number; completed:number; fixes:number; quit:boolean; practice:boolean};
 }
 export interface JobStateEvent {

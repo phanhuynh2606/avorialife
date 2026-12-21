@@ -4,7 +4,7 @@ import {
   type CareerView,
   type Cup,
 } from "@avoria/contracts";
-import { applyLedger, type PrismaClient } from "@avoria/database";
+import { careerDeadline, applyLedger, type PrismaClient } from "@avoria/database";
 import {
   BARISTA,
   CareerRules,
@@ -219,7 +219,8 @@ export async function barista(
       rank = Number(saved.rank);
       const cup = CupSchema.parse(saved.cup);
       const end = shift.endsAt?.getTime() ?? null;
-      const expired = end !== null && now >= end;
+      const deadline = careerDeadline(shift);
+      const expired = now >= deadline;
       const changed =
         !expired &&
         intent &&
@@ -233,7 +234,7 @@ export async function barista(
       }
       const snapshot = { cup, r, rank };
       if (expired || cup.quit || (!end && cup.completed)) {
-        const closedAt = new Date(expired ? end : now);
+        const closedAt = new Date(expired ? deadline : now);
         let paid = 0;
         if (!cup.quit && cup.completed) {
           const gain = end ? cup.completed : 0;
@@ -312,7 +313,7 @@ export async function barista(
             where: { id: shift.id },
             data: { snapshot },
           });
-        current = { ...cup, id: shift.id, endsAt: end };
+        current = { ...cup, id: shift.id, endsAt: end, deadline };
       }
     }
     const tier = r.careerRanks[rank]!,

@@ -677,6 +677,7 @@ export const FIELD_LABELS: Record<string, string> = {
   slack: "Hệ số dư thời gian",
   career: "Nghề dịch vụ",
   careerRanks: "Các bậc nghề",
+  practiceSeconds: "Giây học thử",
   shiftSeconds: "Giây mỗi ca",
   breakSeconds: "Giây nghỉ",
   cups: "Phiếu mỗi ca",

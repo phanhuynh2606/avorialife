@@ -109,7 +109,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `temple.ts` chọn câu `TEMPLE_BLESSINGS` cho từng người chơi theo ngày game (`templeBlessingFor`), nên không cần cột lưu câu đã nhận.
 
 ### `packages/database` — lưu trữ
-- `job-today.ts` đọc số ca, Xu và Phiếu trong ngày game từ sổ thưởng cho cả REST và realtime.
+- `job-today.ts` dùng chung hạn ca nghề giữa API Shipper và realtime, đọc số ca, Xu và Phiếu trong ngày game từ sổ thưởng cho cả REST và realtime.
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/story-quest.ts` (tiến độ cốt truyện dùng chung), `src/repositories/`.
 - `insertAnalyticsEvent` trong `src/index.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
 - `src/pets.ts` đọc bản publish của domain `pets` cho lazy recovery của API và bộ tải thú đi dạo của realtime.

@@ -112,11 +112,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
           />
           <b>Pha chế · {v.title}</b>
           <strong>
-            {c?.endsAt
-              ? Math.max(0, Math.ceil((c.endsAt - now) / 1000)) + "s"
-              : c
-                ? "Học thử"
-                : "Kết ca"}
+            {c ? (c.endsAt ? "" : "Học · ") + Math.max(0, Math.ceil((c.deadline - now) / 1000)) + "s" : "Kết ca"}
           </strong>
         </header>
         {c && t ? (
@@ -219,7 +215,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
                 {result.quit
                   ? "Đã bỏ ca"
                   : result.practice
-                    ? "Học xong, bạn đã có thể nhận ca"
+                    ? result.completed ? "Học xong, bạn đã có thể nhận ca" : "Hết giờ học, hãy thử lại"
                     : "Đã kết ca"}{" "}
                 · {result.completed} ly · {result.fixes} lần sửa
               </p>

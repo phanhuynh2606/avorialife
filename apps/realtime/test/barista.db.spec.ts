@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { countToday, getDatabaseClient } from "@avoria/database";
+import {
+  countToday,
+  getDatabaseClient,
+  hasLiveCareerShift,
+} from "@avoria/database";
 import { BARISTA, JOBS_CONFIG } from "@avoria/game-config";
 import { barista } from "../src/jobs/barista";
 
@@ -26,14 +30,42 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     });
     const playerId = player!.id,
       r = JOBS_CONFIG.career;
+    const lesson = await barista(db, playerId, r, {
+      action: "learn",
+      request: randomUUID(),
+    });
+    const deadline = lesson.shift!.deadline;
+    expect(await hasLiveCareerShift(db, playerId, new Date(deadline - 1))).toBe(
+      true,
+    );
+    expect(await hasLiveCareerShift(db, playerId, new Date(deadline))).toBe(
+      false,
+    );
+    const expired = await barista(db, playerId, r, undefined, () => deadline);
+    expect(expired.result).toMatchObject({
+      practice: true,
+      completed: 0,
+      paid: 0,
+      xp: 0,
+    });
+    expect(expired.points).toBe(0);
+    expect(expired.shift).toBeUndefined();
     const start = await barista(db, playerId, r, {
       action: "start",
       request: randomUUID(),
     });
     const { id, endsAt } = start.shift!;
+    expect(await hasLiveCareerShift(db, playerId, new Date(endsAt!))).toBe(
+      false,
+    );
     const resume = await barista(db, playerId, r);
     expect(resume.shift).toEqual(start.shift);
-    const { id: _id, endsAt: _end, ...cup } = resume.shift!;
+    const {
+      id: _id,
+      endsAt: _end,
+      deadline: _deadline,
+      ...cup
+    } = resume.shift!;
     await db.careerShift.update({
       where: { id },
       data: { snapshot: { r, rank: 0, cup: { ...cup, completed: 5 } } },
@@ -42,7 +74,7 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
       [1, 2].map(() => barista(db, playerId, r, undefined, () => endsAt!)),
     );
     for (const { result } of results) {
-      expect(result).toMatchObject({ paid: 265, xp: 70, completed: 5 });
+      expect(result).toMatchObject({ paid: 260, xp: 70, completed: 5 });
     }
     await expect(
       barista(
@@ -60,7 +92,7 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     ).toBe(1);
     expect(
       (await db.wallet.findUniqueOrThrow({ where: { playerId } })).gold,
-    ).toBe(265n);
+    ).toBe(260n);
     expect(
       (await db.careerProgress.findFirstOrThrow({ where: { playerId } }))
         .points,

@@ -1,6 +1,21 @@
 import type { Prisma } from "@prisma/client";
-import { DAY_MS, getGameDayStart } from "@avoria/game-config";
+import { CareerRules, DAY_MS, getGameDayStart } from "@avoria/game-config";
 import { earnedTicketsToday } from "./ledger";
+
+// Ca học dùng endsAt null để không tính vào công và thời gian nghỉ của ca thật.
+export function careerDeadline(shift: { endsAt: Date | null; startedAt: Date; snapshot: Prisma.JsonValue }) {
+  if (shift.endsAt) return shift.endsAt.getTime();
+  const rules = CareerRules.parse((shift.snapshot as Prisma.JsonObject).r);
+  return shift.startedAt.getTime() + rules.practiceSeconds * 1000;
+}
+
+export async function hasLiveCareerShift(tx: Prisma.TransactionClient, playerId: string, now: Date) {
+  const shift = await tx.careerShift.findFirst({
+    where: { playerId, closedAt: null },
+    select: { startedAt: true, endsAt: true, snapshot: true },
+  });
+  return !!shift && now.getTime() < careerDeadline(shift);
+}
 
 export interface JobToday {
   shifts: number;

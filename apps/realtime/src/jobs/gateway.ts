@@ -140,11 +140,11 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       career = await deps.store.career(playerId,rules.career,intent);
       if(disposed) return;
       await emit(undefined,intent ? lastToday : undefined);
-      const end = career.shift?.endsAt;
+      const end = career.shift?.deadline;
       if(end) careerTimer=setTimeout(()=>void safe(refreshCareer()),Math.max(1,end-Date.now())).unref();
     } catch {
       deps.fail(socket,"CAREER_FAILED","Kiểm tra ca Shipper, thời gian nghỉ và kết nối rồi thử lại.");
-      if(career?.shift?.endsAt && !disposed)
+      if(career?.shift?.deadline && !disposed)
         careerTimer=setTimeout(()=>void safe(refreshCareer()),1500).unref();
     } finally { pending=false; }
   }

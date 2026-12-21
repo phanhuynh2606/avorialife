@@ -69,6 +69,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   slack: "Hệ số thời gian dự phòng",
   career: "Nghề dịch vụ",
   careerRanks: "Các bậc nghề",
+  practiceSeconds: "Giây học thử",
   shiftSeconds: "Giây mỗi ca",
   breakSeconds: "Giây nghỉ",
   cups: "Phiếu mỗi ca",
