@@ -1735,7 +1735,7 @@ model KioskLease {
   id String @id @default(uuid())
   week DateTime
   slot Int
-  guildId String
+  guildId String @map("guild_id")
   cursor DateTime
   progress Float @default(0)
   gross Int @default(0)
@@ -1746,29 +1746,32 @@ model KioskLease {
   @@unique([week, slot])
   @@unique([week, guildId])
   @@index([closed, week])
+  @@map("kiosk_leases")
 }
 
 model KioskLot {
   player Player @relation(fields:[playerId], references:[id], onDelete:Restrict,onUpdate:NoAction)
   id Int @id @default(autoincrement())
-  leaseId String
+  leaseId String @map("lease_id")
   lease KioskLease @relation(fields:[leaseId], references:[id])
-  playerId String
+  playerId String @map("player_id")
   code String
   category String
   price Int
   quantity Int
   @@index([leaseId,id])
+  @@map("kiosk_lots")
 }
 
 model KioskEntry {
   id String @id
-  leaseId String
+  leaseId String @map("lease_id")
   lease KioskLease @relation(fields:[leaseId], references:[id])
   actor String?
   delta Int
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at")
   @@index([leaseId])
+  @@map("kiosk_entries")
 }
 
 model Guild {
