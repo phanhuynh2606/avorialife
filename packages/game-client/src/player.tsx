@@ -96,6 +96,7 @@ import { MOVEMENT_KEYS, useHeldMovementKeys, usePlayerMovementKeys } from "./hoo
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
 import { bodyLean, LEVEL_BODY } from "./vehicles/body-lean";
 import { createDrivePadReader, drivingPreferences } from "./hanoi/drive-controls";
+import { applyDrift, leavesDriftMarks } from "./hanoi/drift";
 import { driveInput, moveCityVehicle, moveDrivingGroundVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
 import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
 import { cameraShake, signalImpact } from "./hanoi/ambient-effects";
@@ -392,6 +393,7 @@ export function PlayerController({
   const driverLook = useDriverLook(bridge, driverActive, ride.requestRide);
   const windshieldPosition = vehicleWindshield(activeCode);
   const closedCar = activeVehicle === "car" && !vehicleRiderSeat(activeCode).visible;
+  const drift = useRef({ handbrake: 0, slip: 0 });
   // tay lái: tiến dần tới hướng bấm A/D thay vì bẻ ngoặt ngay
   const steer = useRef(0);
   const suspension = useRef<THREE.Group>(null);
@@ -495,8 +497,8 @@ export function PlayerController({
   const tires = useTireTrails(body, riding && !rideTransition ? carCode : undefined);
   const carZoom = usePlayerCameraControls({ carCode, controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
   const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
-  const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag);
-  usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding);
+  const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag, !!carCode);
+  usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding, outdoor && !!carCode);
 
   const restorePhoto = useRef<(() => void) | null>(null);
   useLayoutEffect(() => () => {
@@ -704,6 +706,8 @@ export function PlayerController({
     const drivePad = pad.current ?? (gamepad?.turn || gamepad?.throttle ? gamepad : undefined);
     const driving =
       !transition && !inAir && city && ridingRef.current && (held.current.size > 0 || !!drivePad || Math.abs(rideV.current) > 0.05);
+    const canDrift = driving && outdoor && !!carCode && !brakeKeys;
+    if (!canDrift) drift.current.handbrake = drift.current.slip = 0;
     if (transition || inAir) {
       rideV.current = 0;
       steer.current = 0;
@@ -713,6 +717,9 @@ export function PlayerController({
     } else if (driving) {
       const keys = brakeKeys ?? held.current;
       const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : drivePad, tune);
+      const travel = canDrift
+        ? applyDrift(drift.current, input, oldSpeed, keys.has("Space") || !!pad.current?.drift, dt)
+        : input.yaw;
       braking = input.brakeDeceleration;
       if (braking > 0) {
         const now = performance.now();
@@ -728,7 +735,7 @@ export function PlayerController({
       steer.current = input.steering;
       wantLean.current = input.lean;
       if (input.distance > 0) {
-        dir.set(Math.sin(input.yaw) * Math.sign(input.velocity), 0, Math.cos(input.yaw) * Math.sign(input.velocity));
+        dir.set(Math.sin(travel) * Math.sign(input.velocity), 0, Math.cos(travel) * Math.sign(input.velocity));
         stepNow = input.distance;
       }
     } else {
@@ -737,6 +744,7 @@ export function PlayerController({
       wantLean.current = 0;
       if (!benchLock)
         for (const k of held.current) {
+          if (k === "Space") continue;
           const [x, z] = MOVEMENT_KEYS[k]!;
           dir.x += x;
           dir.z += z;
@@ -931,7 +939,7 @@ export function PlayerController({
     // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
-    tires?.(dt, rideV.current, braking, steer.current);
+    tires?.(dt, rideV.current, braking, steer.current, leavesDriftMarks(drift.current.slip, rideV.current));
     if (avatarGroup.current) avatarGroup.current.visible = showAvatar;
     if (!controls || freeCamRef.current || photo || !ridingRef.current || transition || drivingGround)
       playerVehicle.shotStart = -Infinity;

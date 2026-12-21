@@ -114,6 +114,12 @@ export const TIRE_EFFECTS = {
 
 /** Cảm giác lái (phía client): leo vỉa hè phải chạy chậm, trên vỉa hè bị giới hạn tốc độ, chạy nhanh đánh lái ít đi. */
 export const RIDE_HANDLING = {
+  drift: {
+    startSpeed: 4, fullSpeed: 12, maxSlip: 0.72, yawRate: 0.82,
+    markSlip: 0.12, markSpeed: 3,
+    engage: 10, release: 7, slide: 5, recover: 3.8,
+    straightDrag: 4, turnDrag: 0.48, turnScale: 3,
+  },
   // nhanh hơn 6 km/h thì bó vỉa chặn xe lại như tường
   curbClimbSpeed: 6 / 3.6,
   // tối đa 10 km/h khi đang trên vỉa hè/sân trước cổng

@@ -12,19 +12,20 @@ export function useMobilePlayerInput(
   outdoors: boolean,
   enabled: boolean,
   sinceDrag: RefObject<number>,
+  car: boolean,
 ) {
   const walkPad = useRef<{ x: number; z: number; running: boolean } | null>(
     null,
   );
-  const drivePad = useRef<{ throttle: number; turn: number } | null>(null);
+  const drivePad = useRef<{ throttle: number; turn: number; drift?: boolean } | null>(null);
   useEffect(() => {
-    bridge?.emit({ type: "rideControls", riding: outdoors && riding });
-  }, [bridge, outdoors, riding]);
+    bridge?.emit({ type: "rideControls", riding: outdoors && riding, car });
+  }, [bridge, outdoors, riding, car]);
   useEffect(
     () =>
       bridge?.onCommand((command) => {
         if (command.type === "drivePad") {
-          drivePad.current = command.throttle || command.turn ? command : null;
+          drivePad.current = command.throttle || command.turn || command.drift ? command : null;
         } else if (enabled && !riding && command.type === "walkPad") {
           walkPad.current = command.x || command.z ? command : null;
         } else if (

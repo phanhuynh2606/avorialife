@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Xe ít bị kéo lùi khi tăng ga trên mạng chập chờn.",
       "Nâng cấp xe chỉ dùng Xu, mở lần lượt ở cấp 16, 30 và 45. Xe đã độ vẫn giữ nguyên các nâng cấp.",
+      "Khi lái ô tô ngoài phố, giữ Space hoặc nút Drift lúc vào cua để trượt đuôi xe. Thả ra để lấy lại độ bám.",
       "Khi đang lái xe còn chỗ, chọn bạn bè hoặc vợ chồng ở gần để mời đi cùng miễn phí. Nhấn B hoặc chạm Xuống xe để rời chuyến.",
       "Mở Hợp tác xã → Ki-ốt để thuê quầy phố đi bộ, bày món ăn, nông sản và cá cho khách ghé mua cả khi bạn ngoại tuyến.",
       "Mở Quà → Thành tựu để theo dõi 15 mốc dài hạn, nhận Xu và mở 7 danh hiệu mới.",

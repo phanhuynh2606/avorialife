@@ -137,6 +137,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 ### `packages/game-client` — Three.js + React Three Fiber, WebGPU/TSL và WebGL2 dự phòng
 
+- `hanoi/drift.ts` dùng chung bước phanh tay sau driveInput ở sân Falco và khi lái ô tô ngoài phố. Ngưỡng đặt trong RIDE_HANDLING.drift.
 - `PhotoMode.tsx` chụp canvas sau render và ẩn nhãn trong cảnh. `player-camera.ts` giới hạn góc chụp, bán kính và trả camera. Nút HUD và thao tác tải PNG nằm ở `apps/web/src/components/play/PhotoMode.tsx`.
 - `vehicles/CarDetails.tsx` gắn mâm, má phanh và ống xả vào ô tô. Nhóm `overrun` trong đó vẽ lửa pô xanh-cam và một quad sáng cộng màu dưới đường khi nhả ga (+1 draw call lúc đang bật); `vehicles/brake-heat.ts` là hàm thuần tính nhiệt kẹp phanh 0..1 để kẹp phanh sáng đỏ khi phanh gấp, cả hai chỉ từ mức đồ họa Trung. `scripts/build-rims.py` xuất `apps/web/public/models/vehicles/rims.glb` dùng chung.
 - `vehicles/RearMirrors.tsx` dùng chung một render target cho ba gương ở ghế lái. Khi thay GLB, kiểm tra lại mặt kính trên cabin và `hood_view`.

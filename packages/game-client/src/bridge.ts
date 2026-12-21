@@ -98,7 +98,7 @@ export type GameCommand =
   | { type: "petReaction"; petId: string; fed: boolean; trick?: string }
   | { type: "remotePetReaction"; petId: string; fed: boolean; trick?: string }
   // Điều khiển cảm ứng (nút/vô lăng/joystick): trục analog −1…1, ga tiến +, rẽ trái +; thả tay gửi 0, 0
-  | { type: "drivePad"; throttle: number; turn: number }
+  | { type: "drivePad"; throttle: number; turn: number; drift?: boolean }
   | { type: "walkPad"; x: number; z: number; running: boolean }
   | { type: "touchCamera"; dx: number; dy: number; zoom: number }
   | { type: "holdGround"; pointerId: number }
@@ -265,7 +265,7 @@ export interface NearbyInteraction extends ContextAction {
 
 export type GameEvent =
   | { type: "driverView"; active: boolean }
-  | { type: "rideControls"; riding: boolean }
+  | { type: "rideControls"; riding: boolean; car?: boolean }
   | { type: "requestEmote"; code: EmoteCode }
   // Thông báo ngắn cho người chơi (vd. tự hạ đồ họa sau khi game bị tắt đột ngột)
   | { type: "notice"; message: string }

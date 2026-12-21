@@ -26,6 +26,7 @@ export function usePlayerMovementKeys(
   walkRoute: RefObject<Vector3[]>,
   jumpRequested: RefObject<boolean>,
   riding: boolean,
+  car: boolean,
 ) {
   useEffect(() => {
     const activationControls = "button, a[href], [role=button]";
@@ -51,7 +52,8 @@ export function usePlayerMovementKeys(
             !typing() && !focused?.closest("[role=dialog]") &&
             (!control || control === pointerControl)) {
           e.preventDefault();
-          jumpRequested.current = true;
+          if (!riding) jumpRequested.current = true;
+          else if (car) held.current.add(code);
         }
         return;
       }
@@ -90,5 +92,5 @@ export function usePlayerMovementKeys(
       window.removeEventListener("focusin", focus);
       window.removeEventListener("pointerdown", pointerDown, true);
     };
-  }, [held, run, target, walkRoute, jumpRequested, riding]);
+  }, [held, run, target, walkRoute, jumpRequested, riding, car]);
 }

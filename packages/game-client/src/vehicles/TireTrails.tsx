@@ -103,7 +103,7 @@ export function tireSampler(
     previous = 0,
     yaw = 0,
     turning = 0;
-  return (dt: number, speed: number, brake?: number, steer?: number) => {
+  return (dt: number, speed: number, brake?: number, steer?: number, drift = false) => {
     const car = body.current;
     if (!car || dt <= 0) return;
     if (!ready) {
@@ -157,14 +157,14 @@ export function tireSampler(
         p.y === HANOI_SURFACE.sidewalk ||
         p.y === HANOI_SURFACE.ground ||
         p.y === HANOI_SURFACE.greenery;
-      const sliding = skid && p.y === HANOI_SURFACE.road;
+      const sliding = (skid || drift) && p.y === HANOI_SURFACE.road;
       if (c.valid && distance <= FX.maxGap) {
         if (sliding && c.last.y === p.y) pool.emit(p, false, c.last);
         const spray =
           pool.rain &&
           p.y === HANOI_SURFACE.road &&
           Math.abs(speed) >= SPRAY_SPEED;
-        if ((dust || sliding || spray) && c.puff <= 0) {
+        if ((dust || (sliding && !drift) || spray) && c.puff <= 0) {
           pool.emit(p, dust, undefined, pool.rain && !dust);
           c.puff = FX.puffInterval;
         }

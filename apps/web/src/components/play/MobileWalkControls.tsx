@@ -24,19 +24,20 @@ export function MobileWalkControls({
   outdoors,
 }: MobileWalkControlsProps) {
   const enabled = useTouchControls(prefs.touchControls);
-  const [riding, setRiding] = useState(false);
+  const [ride, setRide] = useState({ riding: false, car: false });
   useEffect(
     () =>
       bridge.onEvent((event) => {
-        if (event.type === "rideControls") setRiding(event.riding);
+        if (event.type === "rideControls") setRide({ riding: event.riding, car: !!event.car });
       }),
     [bridge],
   );
 
   if (!enabled) return null;
-  if (outdoors && riding) {
+  if (outdoors && ride.riding) {
     return (
       <MobileDriveControls
+        car={ride.car}
         bridge={bridge}
         mode={prefs.driveMode}
         leftHand={prefs.leftHand}

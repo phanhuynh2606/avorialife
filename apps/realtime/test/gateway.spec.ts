@@ -130,6 +130,7 @@ beforeAll(async () => {
           delayedBikeLookup.entered();
           await delayedBikeLookup.gate;
         }
+        if (id === "pillion-drift") return { kind: "car", fuelM: 100 };
         if (id.startsWith("pillion-")) return { kind: "motorbike", fuelM: 100 };
         if (id === "wall-car") return { kind: "car", fuelM: 1 };
         if (id === "jeep-by-lake") return { kind: "jeep", fuelM: 8 };
@@ -241,8 +242,8 @@ describe("pillion", () => {
     } finally { clock.mockRestore(); }
   });
 
-  it("batches driver and passenger coordinates together and detaches on zone exit", async () => {
-    const { guest, driver, targetId } = await pair("batch");
+  it.each(["batch", "drift"])("batches driver and passenger poses together and detaches on zone exit (%s)", async label => {
+    const { guest, driver, targetId } = await pair(label);
     const { id } = await once(guest, E.PILLION_INVITE);
     const observer = client({ token: token("pillion-witness") });
     saved.set("pillion-witness", SPAWN_POINT);
@@ -253,10 +254,10 @@ describe("pillion", () => {
     await once(guest, E.PILLION_STATE);
     await sleep(80);
     const batch = once<PlayerMovedEvent[]>(observer, E.PLAYER_MOVED);
-    move(driver, SPAWN_POINT.x, SPAWN_POINT.y + 0.1, true, 0);
+    move(driver, SPAWN_POINT.x, SPAWN_POINT.y + 0.1, true, label === "drift" ? 0.09 : 0);
     const moves = await batch;
-    const driverMove = moves.find(m => m.id === "pillion-batch")!;
-    expect(moves.find(m => m.id === targetId)).toMatchObject({ x: driverMove.x, y: driverMove.y, riding: false });
+    const driverMove = moves.find(m => m.id === "pillion-" + label)!;
+    expect(moves.find(m => m.id === targetId)).toMatchObject({ x: driverMove.x, y: driverMove.y, yaw: driverMove.yaw, riding: false });
     driver.emit(E.ZONE_LEAVE);
     expect(await once(guest, E.PILLION_STATE)).toMatchObject({ driver: null });
   });
