@@ -209,3 +209,51 @@ it("keeps both plates on a rejected delivery and credits each clean table once",
   expect(c.completed).toBe(1);
   expect(c.dining.map((t) => t.state)).toEqual(["tray", "guest"]);
 });
+
+it("requires prep, correct onions and cooking before crediting a plate once", () => {
+  const c = sampleCup();
+  c.chef = true;
+  c.dining = openDining();
+  const act = (
+    action: "order" | "cookPlain" | "cookOnions" | "plate",
+    now: number,
+  ) => serveTable(c, { action, index: 1, id: "x", version: 0 }, now, r);
+  const prep = r.kitchenPrepSeconds * 1000;
+  const ready = prep + r.kitchenSeconds * 1000;
+  act("order", 0);
+  act("cookPlain", prep - 1);
+  act("cookOnions", prep);
+  expect(c.fixes).toBe(1);
+  expect(c.dining[1]?.state).toBe("preparing");
+  act("cookPlain", prep);
+  act("plate", ready - 1);
+  expect(c.completed).toBe(0);
+  act("plate", ready);
+  act("plate", ready);
+  expect(c.completed).toBe(1);
+  expect(c.dining[1]?.state).toBe("guest");
+});
+
+it("changes a high-rank order only once and waits for the replacement", () => {
+  const c = sampleCup();
+  c.dining = openDining();
+  const act = (action: "order" | "collect", now: number) =>
+    serveTable(
+      c,
+      { action, index: 1, id: "x", version: 0 },
+      now,
+      r,
+      r.changeOrderRank,
+    );
+  const cook = r.kitchenSeconds * 1000;
+  act("order", 0);
+  act("collect", cook);
+  act("collect", cook * 2 - 1);
+  expect(c.dining[1]).toMatchObject({
+    state: "cooking",
+    changed: true,
+    noOnions: false,
+  });
+  act("collect", cook * 2);
+  expect(c.dining[1]?.state).toBe("tray");
+});

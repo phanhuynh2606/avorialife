@@ -86,7 +86,7 @@ export function CareerPhone({
           card: restaurant,
           poi: JOBS_CONFIG.stall.poi,
           name: "Nhà hàng",
-          item: "bàn",
+          item: "phiếu",
           place: "Quán Dì Út",
         },
         {

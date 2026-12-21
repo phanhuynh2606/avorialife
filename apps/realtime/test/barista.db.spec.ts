@@ -213,6 +213,74 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     expect(
       (await db.wallet.findUniqueOrThrow({ where: { playerId } })).gold,
     ).toBe(520n);
+    let now = saleDeadline + r.breakSeconds * 1000;
+    const restaurant = (action: "apply" | "learn" | "start", chef = false) =>
+      barista(
+        db,
+        playerId,
+        r,
+        {
+          action,
+          restaurant: true,
+          ...(chef && { chef: true as const }),
+          request: randomUUID(),
+        },
+        () => now,
+      );
+    await restaurant("apply");
+    const lessonChef = await restaurant("learn", true);
+    let current = lessonChef.shift!;
+    const table = async (
+      action:
+        "order" | "cookOnions" | "plate" | "collect" | "deliverA" | "clear",
+    ) => {
+      const view = await barista(
+        db,
+        playerId,
+        r,
+        {
+          action,
+          id: current.id,
+          version: current.version,
+          index: 0,
+        },
+        () => now,
+      );
+      if (view.shift) current = view.shift;
+      return view;
+    };
+    await table("order");
+    now += r.kitchenPrepSeconds * 1000;
+    await table("cookOnions");
+    now += r.kitchenSeconds * 1000;
+    expect(await table("plate")).toMatchObject({
+      restaurant: { trained: true, points: 0 },
+      result: { practice: true, paid: 0, xp: 0 },
+    });
+    for (const chef of [false, true]) {
+      current = (await restaurant("start", chef)).shift!;
+      expect(current.chef).toBe(chef);
+      await table("order");
+      if (chef) {
+        now += r.kitchenPrepSeconds * 1000;
+        await table("cookOnions");
+      }
+      now += r.kitchenSeconds * 1000;
+      if (chef) await table("plate");
+      else {
+        await table("collect");
+        await table("deliverA");
+        await table("clear");
+      }
+      now = current.deadline;
+      expect(
+        await barista(db, playerId, r, undefined, () => now),
+      ).toMatchObject({
+        restaurant: { points: chef ? 2 : 1 },
+        result: { restaurant: true, paid: 26, xp: 14 },
+      });
+      now += r.breakSeconds * 1000;
+    }
     expect((await countToday(db, playerId, new Date(endsAt!))).shifts).toBe(0);
   },
   90000,

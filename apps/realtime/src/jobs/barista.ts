@@ -205,11 +205,15 @@ export async function barista(
         xp: 0,
         remainder: 0,
         quit: false,
-        ...(career === RESTAURANT ? { dining: openDining() } : {}),
+        ...(career === RESTAURANT
+          ? { dining: openDining(), chef: !!intent.chef }
+          : {}),
         ...(career === RETAIL ? { register: openRegister(r, now) } : {}),
         message:
           career === RESTAURANT
-            ? "Chạm bàn nhận phiếu. Dì Út sẽ nấu theo yêu cầu."
+            ? intent.chef
+              ? "Nhận phiếu để sơ chế, rồi chọn cách nấu theo yêu cầu."
+              : "Chạm bàn nhận phiếu. Dì Út sẽ nấu theo yêu cầu."
             : career === RETAIL
               ? "Kệ sữa trống. Xếp sữa rồi tới quầy."
               : "Giữ để rót đến vạch",
@@ -265,7 +269,7 @@ export async function barista(
         intent.version === cup.version &&
         (intent.action === "quit" || cup.completed < (end ? r.cups : 1));
       if (changed && intent && "id" in intent) {
-        if (cup.dining) serveTable(cup, intent, now, r);
+        if (cup.dining) serveTable(cup, intent, now, r, end ? rank + 1 : 0);
         else if (cup.register) sell(cup, intent, now, r, rank);
         else mix(cup, intent.action, now, r, rank);
         cup.version++;

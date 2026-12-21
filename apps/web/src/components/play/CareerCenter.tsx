@@ -94,7 +94,7 @@ export function CareerCenter({
             </header>
             <p>
               {dining
-                ? "Quán Dì Út · Nhận phiếu, bưng món và dọn bàn."
+                ? "Quán Dì Út · Chọn phục vụ bàn hoặc đứng bếp khi nhận ca."
                 : retail
                   ? "Tiệm tiện lợi Cô Mai · Xếp kệ, quét hàng và trả tiền thừa."
                   : "Trà Đá Bà Tư · Pha đúng một ly theo phiếu."}{" "}
@@ -103,7 +103,7 @@ export function CareerCenter({
             {card && (
               <b>
                 ≈ {card.hourly.toLocaleString("vi-VN")} Xu/giờ · {card.pay} Xu/
-                {dining ? "bàn" : retail ? "giỏ" : "ly"} gốc
+                {dining ? "phiếu" : retail ? "giỏ" : "ly"} gốc
               </b>
             )}
             <button

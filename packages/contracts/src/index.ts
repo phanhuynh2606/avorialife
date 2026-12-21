@@ -618,13 +618,13 @@ export const RegisterSchema = z.object({
 export type Register = z.infer<typeof RegisterSchema>;
 const DiningSchema = z.array(z.object({
   dish:z.string(),icon:z.string(),noOnions:z.boolean(),
-  state:z.enum(["guest","cooking","tray","dirty"]),readyAt:z.number(),
+  changed:z.boolean().optional(),state:z.enum(["guest","preparing","cooking","tray","dirty"]),readyAt:z.number(),
 })).length(2);
 export type Dining = z.infer<typeof DiningSchema>;
 export const CareerIntentSchema = z.union([
-  z.object({ restaurant:z.literal(true).optional(), retail:z.literal(true).optional(), action: z.enum(["apply","learn","start"]), request: z.string().uuid() }).strict().refine(x=>!(x.restaurant&&x.retail)),
+  z.object({ chef:z.literal(true).optional(), restaurant:z.literal(true).optional(), retail:z.literal(true).optional(), action: z.enum(["apply","learn","start"]), request: z.string().uuid() }).strict().refine(x=>!(x.restaurant&&x.retail)&&(!x.chef||(x.restaurant&&x.action!=="apply"))),
   z.object({id:z.string().uuid(),version:z.number().int().nonnegative(),
-    action:z.enum(["order","collect","deliverA","deliverB","clear","stock","scan","bag","void","return","note"]),index:z.number().int().min(0).max(40),
+    action:z.enum(["cookPlain","cookOnions","plate","order","collect","deliverA","deliverB","clear","stock","scan","bag","void","return","note"]),index:z.number().int().min(0).max(40),
   }).strict(),
   z.object({ id: z.string().uuid(), version: z.number().int().nonnegative(),
     action: z.enum(["shelf","counter","undo","checkout","verify","base","milk","stop","drain","ice","sugar","pearls","pudding","shake","reset","serve","quit"]),
@@ -632,6 +632,7 @@ export const CareerIntentSchema = z.union([
 ]);
 export type CareerIntent = z.infer<typeof CareerIntentSchema>;
 export const CupSchema = z.object({
+  chef:z.boolean().optional(),
   dining:DiningSchema.optional(),
   register:RegisterSchema.optional(),
   version:z.number(), completed:z.number(), fixes:z.number(),

@@ -104,7 +104,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
   const retail = !!c?.register || !!result?.retail;
   const title = dining ? "Nhà hàng" : retail ? "Bán hàng" : "Pha chế";
   const card = dining ? v.restaurant : retail ? v.retail : v;
-  const unit = dining ? "bàn" : retail ? "giỏ" : "ly";
+  const unit = dining ? "phiếu" : retail ? "giỏ" : "ly";
   const total = c?.endsAt ? v.cups : 1;
   const topping = (a: string) => (a === "pearls" ? "Trân châu" : "Pudding");
   return (

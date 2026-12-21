@@ -23,7 +23,8 @@ export function DiningRoom({
       ? selected
       : tables.findIndex((t) => t.state === "tray");
   const ready = tables.filter(
-    (t) => t.state === "cooking" && now >= t.readyAt,
+    (t) =>
+      (t.state === "preparing" || t.state === "cooking") && now >= t.readyAt,
   ).length;
   const previous = useRef({ ready, shift });
   useEffect(() => {
@@ -50,7 +51,8 @@ export function DiningRoom({
     <>
       <p aria-live="polite">{shift.message}</p>
       <b>
-        Đã dọn {shift.completed}/{total} bàn · Bếp Dì Út
+        {shift.chef ? "Ra món" : "Dọn bàn"} · {shift.completed}/{total} · Bếp Dì
+        Út
       </b>
       <div className={styles.tables}>
         {tables.map((t, i) => {
@@ -68,53 +70,100 @@ export function DiningRoom({
               />
               <div>{t.dish}</div>
               <strong>{t.noOnions ? "Không hành" : "Có hành"}</strong>
-              <button
-                className={deliver && active === i ? "gpn-btn" : "gpn-btn alt"}
-                disabled={!dirty && !deliver && t.state !== "guest"}
-                onClick={() =>
-                  dirty
-                    ? act("clear", i)
-                    : deliver
-                      ? act(i === 0 ? "deliverA" : "deliverB", active)
-                      : act("order", i)
-                }
-              >
-                {dirty ? "Dọn" : deliver ? "Giao" : "Bàn"} {name}
-                {!dirty &&
-                  !deliver &&
-                  (t.state === "guest" ? " · Gọi món" : " · Đợi món")}
-              </button>
-              {t.state === "cooking" && (
-                <button
-                  className="gpn-btn"
-                  disabled={seconds > 0}
-                  onClick={() => act("collect", i)}
-                >
-                  {seconds ? "Nấu · " + seconds + "s" : "Lấy món " + name}
-                </button>
+              {t.changed && <div>Đã đổi phiếu</div>}
+              {shift.chef ? (
+                <div>
+                  <div>Bàn {name}</div>
+                  {t.state === "guest" ? (
+                    <button className="gpn-btn" onClick={() => act("order", i)}>
+                      Nhận phiếu {name}
+                    </button>
+                  ) : t.state === "preparing" ? (
+                    seconds ? (
+                      <div>Sơ chế · {seconds}s</div>
+                    ) : (
+                      <>
+                        <button
+                          className="gpn-btn alt"
+                          onClick={() => act("cookOnions", i)}
+                        >
+                          Nấu có hành
+                        </button>
+                        <button
+                          className="gpn-btn alt"
+                          onClick={() => act("cookPlain", i)}
+                        >
+                          Nấu không hành
+                        </button>
+                      </>
+                    )
+                  ) : (
+                    <button
+                      className="gpn-btn"
+                      disabled={seconds > 0}
+                      onClick={() => act("plate", i)}
+                    >
+                      {seconds ? "Nấu · " + seconds + "s" : "Ra món " + name}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <button
+                    className={
+                      deliver && active === i ? "gpn-btn" : "gpn-btn alt"
+                    }
+                    disabled={!dirty && !deliver && t.state !== "guest"}
+                    onClick={() =>
+                      dirty
+                        ? act("clear", i)
+                        : deliver
+                          ? act(i === 0 ? "deliverA" : "deliverB", active)
+                          : act("order", i)
+                    }
+                  >
+                    {dirty ? "Dọn" : deliver ? "Giao" : "Bàn"} {name}
+                    {!dirty &&
+                      !deliver &&
+                      (t.state === "guest" ? " · Gọi món" : " · Đợi món")}
+                  </button>
+                  {t.state === "cooking" && (
+                    <button
+                      className="gpn-btn"
+                      disabled={seconds > 0}
+                      onClick={() => act("collect", i)}
+                    >
+                      {seconds ? "Nấu · " + seconds + "s" : "Lấy món " + name}
+                    </button>
+                  )}
+                </>
               )}
             </div>
           );
         })}
       </div>
-      <b>Khay · {tray.length}/2</b>
-      {!tray.length && (
-        <div>Nhận hai phiếu trước khi lấy món để bưng cùng lượt.</div>
-      )}
-      {tables.map(
-        (t, i) =>
-          t.state === "tray" && (
-            <button
-              key={i}
-              aria-pressed={active === i}
-              className={active === i ? "gpn-btn" : "gpn-btn alt"}
-              onClick={() => select(i)}
-            >
-              {active === i ? "✓ " : ""}
-              {i === 0 ? "A" : "B"} · {t.dish} ·{" "}
-              {t.noOnions ? "Không hành" : "Có hành"}
-            </button>
-          ),
+      {!shift.chef && (
+        <>
+          <b>Khay · {tray.length}/2</b>
+          {!tray.length && (
+            <div>Nhận hai phiếu trước khi lấy món để bưng cùng lượt.</div>
+          )}
+          {tables.map(
+            (t, i) =>
+              t.state === "tray" && (
+                <button
+                  key={i}
+                  aria-pressed={active === i}
+                  className={active === i ? "gpn-btn" : "gpn-btn alt"}
+                  onClick={() => select(i)}
+                >
+                  {active === i ? "✓ " : ""}
+                  {i === 0 ? "A" : "B"} · {t.dish} ·{" "}
+                  {t.noOnions ? "Không hành" : "Có hành"}
+                </button>
+              ),
+          )}
+        </>
       )}
     </>
   );

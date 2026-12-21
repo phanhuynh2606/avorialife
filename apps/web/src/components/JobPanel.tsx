@@ -87,15 +87,21 @@ export function JobPanel({
     if(st?.career?.shift) onStarted?.();
   },[st?.career?.shift,onStarted]);
   const view=st?.career;
+  const [chef,setChef]=useState(false);
   const dining=job==="stall";
   const v=dining?view?.restaurant:retail?view?.retail:view;
-  const unit=dining ? "bàn" : retail ? "giỏ":"ly";
+  const unit=dining ? "phiếu" : retail ? "giỏ":"ly";
   const title=dining ? "Nhà hàng" : retail ? "Bán hàng":"Pha chế";
-  const role=dining?{restaurant:true as const}:retail?{retail:true as const}:{};
+  const role=dining?{restaurant:true as const,...(chef?{chef:true as const}:{})}:retail?{retail:true as const}:{};
   const enrollment=view&&v&&(dining||retail||job==="pour")&&<>
     <b>Nghề {title} · {v.trained?v.title:"Chưa học"} · {v.points} điểm</b>
     <p>{view.cups} {unit} trong {view.seconds}s · {v.pay} Xu gốc và {view.cupXp} XP/{unit}. Công giảm dần theo tổng phiếu dịch vụ trong ngày. {v.next}</p>
-    {v.applied?<button className="gpn-btn alt" onClick={()=>rt?.careerAct({...role,action:"learn",request:crypto.randomUUID()})}>{v.trained?"Luyện lại":"Ca thử"} · {dining?"phục vụ một bàn":retail?"xếp kệ và tính tiền":"pha một ly theo phiếu"}</button>:
+    {dining&&v.applied&&<div role="group" aria-label="Vị trí trong ca">
+      <button className={chef?"gpn-btn alt":"gpn-btn"} aria-pressed={!chef} onClick={()=>setChef(false)}>Phục vụ bàn</button>
+      <button className={chef?"gpn-btn":"gpn-btn alt"} aria-pressed={chef} onClick={()=>setChef(true)}>Đứng bếp</button>
+      <p>{chef?"Nhận phiếu, đợi sơ chế rồi chọn nấu có hành hoặc không hành. Ra món khi chuông reo.":"Gọi món ở hai bàn trước để bưng chung khay. Nếu khách đổi ý, xem lại phiếu và chờ bếp làm lại."} Hai vị trí dùng chung thẻ và điểm Nhà hàng.</p>
+    </div>}
+    {v.applied?<button className="gpn-btn alt" onClick={()=>rt?.careerAct({...role,action:"learn",request:crypto.randomUUID()})}>{v.trained?"Luyện lại":"Ca thử"} · {dining?chef?"nấu một món":"phục vụ một bàn":retail?"xếp kệ và tính tiền":"pha một ly theo phiếu"}</button>:
     <button className="gpn-btn alt" onClick={()=>onNavigate?.(JOB_CENTER)}>Tới Trung tâm để ứng tuyển</button>}
     {v.trained&&<button disabled={rest>0||!!st?.session} className="gpn-btn" onClick={()=>rt?.careerAct({...role,action:"start",request:crypto.randomUUID()})}>{rest>0?`Nghỉ giữa ca · ${rest}s`:"Nhận ca "+title}</button>}
   </>;

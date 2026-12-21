@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Quán Dì Út cho chọn đứng bếp hoặc phục vụ mỗi ca. Khi lên bậc cao, nhớ xem lại phiếu nếu khách đổi ý!",
       "Ứng tuyển Nhà hàng tại Trung tâm Việc làm rồi đến Quán Dì Út thử bưng món, giao đúng bàn và dọn bàn nhận công.",
       "Ứng tuyển Bán hàng tại Trung tâm Việc làm, rồi đến Tiệm tiện lợi Cô Mai xếp kệ, quét giỏ và trả tiền thừa.",
       "Khế, Táo và Cam có thể héo rồi lớn thành Cổ thụ. Ghé vườn bạn cứu cây để nhận Lộc và tăng uy tín.",

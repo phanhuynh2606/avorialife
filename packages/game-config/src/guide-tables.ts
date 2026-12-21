@@ -178,7 +178,13 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       rows: [
         ["Dọn rác", `Số túi theo ca: ${Array.from({ length: JOBS_CONFIG.shiftsPerDay }, (_, i) => cleanupBagsForShift(i, config.jobs)).join(" / ")}. Bản đồ hiện tối đa ${config.jobs.cleanupMapHints} túi gần nhất.`],
         ["Phát báo", `Hạn giờ tính theo tuyến đi bộ (${config.jobs.paperDeadline.walkSpeed} m/s), thêm ${config.jobs.paperDeadline.perStopSeconds} giây mỗi điểm, rồi nhân ${config.jobs.paperDeadline.slack}.`],
+        ["Nhà hàng · Quán Dì Út", `Dùng chung thẻ và điểm. Đứng bếp sơ chế ${config.jobs.career.kitchenPrepSeconds}s, chọn đúng yêu cầu hành, nấu ${config.jobs.career.kitchenSeconds}s rồi ra món. Phục vụ bưng tối đa hai món, dọn bàn để tính phiếu. Từ bậc ${config.jobs.career.changeOrderRank}, khách có thể đổi ý khi lấy món.`],
         ["Pha chế, Bán hàng và Nhà hàng", `Học thử ${config.jobs.career.practiceSeconds} giây · ${config.jobs.career.cups} phiếu trong ${config.jobs.career.shiftSeconds} giây · ${config.jobs.career.careerRanks.map(r => r.pay).join("/")} Xu gốc theo bậc · ${config.jobs.career.cupXp} XP/phiếu.`],
+        ["Tổng phiếu trong ngày của ba nghề", [
+          ...config.jobs.career.careerRates.map(r => `Từ phiếu ${r.from} nhận ${r.percent}% công gốc`),
+          ...config.jobs.career.careerBonuses.map(b => `Phiếu ${b.count} thưởng thêm ${b.xp} XP`),
+          "Mỗi phiếu có lương cộng một điểm cho nghề đang làm. Shipper tính riêng.",
+        ].join(" · ")],
         ["Phụ quán", `Món đầu ${config.jobs.stallDifficulty.orderSecondsStart} giây, giảm ${config.jobs.stallDifficulty.stepDown} giây mỗi món, tối thiểu ${config.jobs.stallDifficulty.orderSecondsMin} giây. Bấm sai trừ ${config.jobs.stallDifficulty.wrongPenaltySeconds} giây.`],
         ...[JOBS_CONFIG.pour, JOBS_CONFIG.snip, JOBS_CONFIG.repair, JOBS_CONFIG.papers].map((job) => [
           job.name,

@@ -43,6 +43,8 @@ export const RETAIL_POI = "tiem_tien_loi";
 export const BARISTA = "barista";
 const positive = z.number().int().positive().max(100000);
 export const CareerRules = z.object({
+  kitchenPrepSeconds:positive.max(30).default(2),
+  changeOrderRank:positive.max(5).default(3),
   kitchenSeconds:positive.max(30).default(4),
   restaurantTitles:z.array(z.string().trim().min(1).max(40)).length(5).default(["Học việc","Phục vụ","Phục vụ chính","Trưởng ca","Bậc thầy"]),
   retailPrices:z.tuple([positive,positive,positive]).default([12,8,10]),
