@@ -42,7 +42,23 @@ export const RETAIL = "retail";
 export const RETAIL_POI = "tiem_tien_loi";
 export const BARISTA = "barista";
 const positive = z.number().int().positive().max(100000);
+export const SHOP_CAPACITY = 36;
+const business = z.object({
+  ownerRank: positive.max(5).default(4),
+  playersPerShop: positive.default(20),
+  minShops: positive.max(SHOP_CAPACITY).default(4),
+  maxShops: positive.max(SHOP_CAPACITY).default(SHOP_CAPACITY),
+  shopRent: positive.default(800),
+  renewalHours: positive.max(168).default(2),
+  salesPct: positive.max(500).default(150),
+  supplyPct: positive.max(100).default(25),
+  salesTaxPct: positive.max(100).default(10),
+  payrollPct: positive.max(200).default(100),
+}).strict().refine(b => b.minShops <= b.maxShops &&
+  b.salesPct * (100 - b.salesTaxPct) >= (b.supplyPct + b.payrollPct) * 100,
+  "Số lô tối thiểu phải hợp lệ và doanh thu sau thuế phải đủ trả lương và nguyên liệu");
 export const CareerRules = z.object({
+  business: business.default({}),
   kitchenPrepSeconds:positive.max(30).default(2),
   changeOrderRank:positive.max(5).default(3),
   kitchenSeconds:positive.max(30).default(4),

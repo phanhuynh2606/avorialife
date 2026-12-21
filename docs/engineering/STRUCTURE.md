@@ -522,4 +522,6 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 - Component React dùng `PascalCase.tsx`, tệp TypeScript khác dùng `kebab-case.ts`. Giữ tên route theo Next.js.
 - Comment tiếng Việt 1–2 dòng, giải thích lý do cho quy tắc khó thấy hoặc liên quan bảo mật. Ghi giới hạn bằng `// shortcut: <giới hạn>, <khi nào nâng cấp>`.
 
+`packages/game-config/src/shop-income.ts` tính ký quỹ, quyết toán và sức chứa dùng chung với economy-sim. `SHOP_SITES` trong hanoi-world.ts giữ thứ tự lô đã lưu.
+
 [NGHE-09 · Chủ quán và nhân viên](../handoff/gameplay/nghe-09.md)

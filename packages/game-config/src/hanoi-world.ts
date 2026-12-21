@@ -1,5 +1,5 @@
 import {
-  POIS as LEGACY_POIS,
+  POIS as LEGACY_POIS, POI_SERVICE,
   PARK_POI_CODE,
   WORLD_CONFIG as LEGACY_WORLD_CONFIG,
   distance,
@@ -12,7 +12,7 @@ import {
 import { HANOI_MAP } from "./hanoi-map";
 import { hanoiPerimeterBounds } from "./hanoi-perimeter";
 import {
-  HANOI_GATES,
+  HANOI_GATES, frontage,
   createHanoiMapWalk,
   CONVENIENCE_STORES,
   HANOI_FISHING_ACCESS,
@@ -378,6 +378,21 @@ export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
     : p.code === FISHING_CONFIG.eastPoi ? HANOI_EAST_FISHING_ACCESS.range
     : p.radius;
   return { ...p, at, radius, zoneId: at.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen" };
+});
+
+// Stable slot order is saved on weekly leases. Append new sites only.
+export const SHOP_SITES = [
+  696,745,1111,700,749,1113,705,753,1116,709,758,1117,713,762,1121,716,766,1942,
+  720,770,729,1050,733,1759,739,1775,743,1887,1037,2150,1041,747,1043,755,1142,764
+].map((id, index) => {
+  const slot = index + 1;
+  const { front, yaw } = frontage(id, 0, 1.6);
+  const at = toHanoiWorld(front);
+  const street = HANOI_MAP.buildings.find(b => b.id === id)!.street;
+  const code = "player_shop_" + slot;
+  const name = "Lô " + slot + " · " + street;
+  POIS.push({ code, name, zoneId: at.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen", at, radius: 2, minLevel: 1, services: [POI_SERVICE.PLAYER_SHOP] });
+  return { code, name, slot, at, yaw };
 });
 
 const pavilion = HANOI_PARK_LANDMARKS.nha_bat_giac;

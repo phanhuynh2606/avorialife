@@ -1,4 +1,4 @@
-﻿import { JOBS_CONFIG } from "@avoria/game-config";
+﻿import { JOBS_CONFIG, shopIncome } from "@avoria/game-config";
 import { CONFIG } from "./scenario";
 import { simulateFarm, simulateShipperEconomy } from "./shipper-economy";
 
@@ -18,6 +18,37 @@ export function serviceHour(pay: number, completed = rules.cups, prior = 0) {
     xp += rules.careerBonuses.find((b) => b.count === n)?.xp ?? 0;
   }
   return { xu: Math.floor(cents / 100), xp, points, cost: 0 };
+}
+
+export function businessTable() {
+  return rules.careerRanks
+    .slice(rules.business.ownerRank - 1)
+    .map(({ level, pay }) => {
+      const W = serviceHour(pay).xu;
+      const { gross, supplies, tax, salary, profit } = shopIncome(rules, W, W);
+      const rent = rules.business.shopRent;
+      let hiredWeek = -rent,
+        selfWeek = -rent;
+      let fractions = {};
+      for (let day = 0; day < 7; day++) {
+        const result = shopIncome(rules, W, W, fractions);
+        fractions = result.fractions;
+        hiredWeek += result.profit;
+        selfWeek += result.profit + result.salary;
+      }
+      return {
+        level,
+        W,
+        gross,
+        supplies,
+        tax,
+        salary,
+        profit,
+        rent,
+        hiredWeek,
+        selfWeek,
+      };
+    });
 }
 
 export function careerTable() {

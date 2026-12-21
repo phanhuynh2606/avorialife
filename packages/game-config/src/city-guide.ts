@@ -1,3 +1,4 @@
+import { SHOP_SITES } from "./hanoi-world";
 import { FISHING_CONFIG } from "./fishing";
 import { JOBS_CONFIG, jobAt } from "./jobs";
 import {
@@ -26,6 +27,7 @@ export const POI_SERVICE_LABEL: Record<PoiService, string> = {
   [POI_SERVICE.TAILOR]: "May đồ",
   [POI_SERVICE.TICKET_SHOP]: "Đổi quà bằng vé",
   [POI_SERVICE.LICENSE_EXAM]: "Thi bằng lái",
+  [POI_SERVICE.PLAYER_SHOP]: "Xem quán và nhận ca",
   [POI_SERVICE.JOB_CENTER]: "Xem bảng nghề",
   [POI_SERVICE.WARD_OFFICE]: "Xem bảng phường",
 };
@@ -48,6 +50,10 @@ const SAC: PoiGuideNote = {
 
 /** Thẻ Local Guide của từng điểm trên Bản đồ. Giờ mở lấy từ lịch NPC, dịch vụ lấy từ `PoiDef.services`. */
 export const CITY_GUIDE: Readonly<Record<string, PoiGuideNote>> = {
+  ...Object.fromEntries(SHOP_SITES.map(({code}) => [code, {
+    tip: "Tới Trung tâm Giới thiệu Việc làm để đăng ký thuê hoặc tìm quán tuyển người.",
+    culture: "Nhà phố cổ thường có mặt tiền hẹp, phía trước bày hàng và phía trong là nơi sinh hoạt.",
+  }])),
   cong_xom_vuon: {
     tip: "Bước qua cổng để ra phố; bấm Về vườn ở góc bản đồ nhỏ để quay lại.",
     culture: "Cổng làng là nơi vườn nhà gặp phố: mỗi cổng mở ra một góc Hà Nội khác nhau.",

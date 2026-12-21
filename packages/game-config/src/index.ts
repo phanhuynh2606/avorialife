@@ -756,6 +756,7 @@ export {
 export * from "./chat";
 export * from "./minigame";
 export * from "./jobs";
+export * from "./shop-income";
 export * from "./fishing";
 export * from "./affinity";
 export * from "./side-quests";
@@ -799,7 +800,7 @@ export {
   ZONES,
   SPAWN_POINT,
   POIS,
-  CITY_MAP_POIS,
+  CITY_MAP_POIS, SHOP_SITES,
   LY_THAI_TO_PARK,
   zoneAt,
   isWalkable,

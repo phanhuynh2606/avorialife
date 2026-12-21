@@ -291,6 +291,7 @@ export const POI_SERVICE = {
   TAILOR: "tailor",
   TICKET_SHOP: "ticket_shop",
   LICENSE_EXAM: "license_exam",
+  PLAYER_SHOP: "player_shop",
   JOB_CENTER: "job_center",
   WARD_OFFICE: "ward_office",
 } as const;

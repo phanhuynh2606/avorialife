@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { POIS, findCityNavigationRoute, findCityRoute } from "./hanoi-world";
+import { POIS, SHOP_SITES, findCityNavigationRoute, findCityRoute } from "./hanoi-world";
 import { routeLength, SEED_SHOP_POI, SNACK_SHOP_POI, TEA_SHOP_POI, type VehicleDef } from "./world";
 import { FISHING_CONFIG } from "./fishing";
 import { DRIVING_LICENSE, DrivingExamConfigSchema, type DrivingLicense } from "./driving-exam";
@@ -360,7 +360,7 @@ export interface ShipperRoute {
 export type ShipperKind = (typeof SHIPPER_KIND)[keyof typeof SHIPPER_KIND];
 
 // Cổng về vườn là cửa dịch chuyển, không phải chỗ giao nhận
-const NOT_STOP = new Set(["cong_xom_vuon"]);
+const NOT_STOP = new Set(["cong_xom_vuon", ...SHOP_SITES.map(site => site.code)]);
 const ROUTE_TRIES = 24;
 
 /**

@@ -640,8 +640,29 @@ const DiningSchema = z.array(z.object({
   changed:z.boolean().optional(),state:z.enum(["guest","preparing","cooking","tray","dirty"]),readyAt:z.number(),
 })).length(2);
 export type Dining = z.infer<typeof DiningSchema>;
+const shopSlot = z.number().int().positive().max(1000);
+const leaseKey = {leaseId: z.string().uuid(), slot: shopSlot};
+const shopVersion = { ...leaseKey, version:z.number().int().nonnegative() };
+export const BusinessCommand = z.discriminatedUnion("op", [
+  z.object({op:z.literal("list")}).strict(),
+  z.object({op:z.literal("rent"), week:z.number().int(), career:z.string().min(1).max(32), rent:z.number().int().positive()}).strict(),
+  z.object({op:z.literal("renew"), ...shopVersion, renew:z.boolean()}).strict(),
+  z.object({op:z.literal("manage"), ...shopVersion, openHour:z.number().int().min(0).max(23), closeHour:z.number().int().min(1).max(24), stock:z.number().int().min(0).max(10000), hiring:z.boolean()}).strict(),
+]);
+export type BusinessCommand = z.infer<typeof BusinessCommand>;
+export interface BusinessBoard {
+  week:number; end:number; rent:number; slots:number; requiredSeconds:number; ownerRank:number;
+  eligible:string[]; queue?:number; notice?:string;
+  shops:{
+    id:string; slot:number; version:number; career:string; owner:string; mine:boolean;
+    openHour:number; closeHour:number; stock:number; hiring:boolean; open:boolean; busyUntil?:number;
+    deposit:number; salaryPct:number;
+    accounts?:{renew:boolean;workedSeconds:number;gross:number;supplies:number;tax:number;salary:number;held:number};
+  }[];
+}
 export const CareerIntentSchema = z.union([
-  z.object({ chef:z.literal(true).optional(), restaurant:z.literal(true).optional(), retail:z.literal(true).optional(), action: z.enum(["apply","learn","start"]), request: z.string().uuid() }).strict().refine(x=>!(x.restaurant&&x.retail)&&(!x.chef||(x.restaurant&&x.action!=="apply"))),
+  z.object({action:z.literal("business"), command:BusinessCommand}).strict(),
+  z.object({ shop:z.object(leaseKey).strict().optional(), chef:z.literal(true).optional(), restaurant:z.literal(true).optional(), retail:z.literal(true).optional(), action: z.enum(["apply","learn","start"]), request: z.string().uuid() }).strict().refine(x=>(!x.shop||x.action==='start')&&!(x.restaurant&&x.retail)&&(!x.chef||(x.restaurant&&x.action!=="apply"))),
   z.object({id:z.string().uuid(),version:z.number().int().nonnegative(),
     action:z.enum(["cookPlain","cookOnions","plate","order","collect","deliverA","deliverB","clear","stock","scan","bag","void","return","note"]),index:z.number().int().min(0).max(40),
   }).strict(),
@@ -678,11 +699,12 @@ export const CareerBoardSchema = z.object({
 });
 export type CareerBoard = z.infer<typeof CareerBoardSchema>;
 export interface CareerView {
+  business?: BusinessBoard;
   restaurant:CareerView["retail"];
   retail:{applied:boolean;trained:boolean;title:string;points:number;hourly:number;pay:number;next:string};
   points:number; applied:boolean; trained:boolean; hourly:number; title:string; pay:number; cups:number; seconds:number;
   pourMs:number; tolerance:number; nextAt:number; cupXp:number; next:string;
-  shift?: Cup & {id:string; endsAt:number|null; deadline:number};
+  shift?: Cup & {slot?:number;id:string; endsAt:number|null; deadline:number};
   result?: {mistakes?:number;shortages?:number;restaurant:boolean;retail:boolean;id:string; paid:number; xp:number; completed:number; fixes:number; quit:boolean; practice:boolean};
 }
 export interface JobStateEvent {

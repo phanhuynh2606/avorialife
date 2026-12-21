@@ -370,7 +370,7 @@ const lotCenter = (id: string) => {
 };
 
 /** Lô dịch vụ gắn với footprint OSM. */
-const frontage = (id: number, along = 0, out = 0) => {
+export const frontage = (id: number, along = 0, out = 0) => {
   const h = serviceBuilding(id) ?? HANOI_MAP.buildings.find(b => b.id === id)!;
   const a = h.outline[h.front!]!, b = h.outline[h.front! + 1]!;
   const yaw = Math.atan2(b.y - a.y, a.x - b.x);
