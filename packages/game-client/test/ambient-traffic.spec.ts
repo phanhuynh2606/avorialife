@@ -4,7 +4,7 @@ import { Euler, PerspectiveCamera, Vector3 } from "three/webgpu";
 import { beginImpactShot, frameImpact, impactTime, NO_SHOT } from "../src/hanoi/impact-camera";
 import { createPool } from "../src/vehicles/TireTrails";
 import { applyRock, brakeEffects, brakeLight, cameraShake, impactRock, impactSmoke, INITIAL_VISUALS, QUIET, signalImpact } from "../src/hanoi/ambient-effects";
-import { HANOI_VEHICLE_FOOTPRINTS, maxUpgradeLevel, toHanoiWorld, vehicleSpeed, type HanoiAmbientTrack } from "@avoria/game-config";
+import { SHIPPER_CONFIG, SIGNAL_PHASE, signalPhase, HANOI_VEHICLE_FOOTPRINTS, maxUpgradeLevel, toHanoiWorld, vehicleSpeed, type HanoiAmbientTrack } from "@avoria/game-config";
 import { setDynamicGroup, vehicleHitsDynamic } from "../src/dynamic-colliders";
 import { moveCityVehicle } from "../src/hanoi/vehicle-motion";
 import {
@@ -49,6 +49,57 @@ function lane(
 }
 const away = { x: 300, z: 300, yaw: 0, halfWidth: 0.36, halfLength: 0.36 };
 const clear = () => false;
+it("queues without overlap on yellow and red, then releases on green", () => {
+  const road = lane(0, 0, 0, 100);
+  road.signal = { axis: 0, offset: 60 };
+  const car = spawnRoadUser("car", road, 0.35);
+  const bike = spawnRoadUser("motorbike", road, 0.24);
+  const tail = spawnRoadUser("car", road, 0.12);
+  const traffic = [car, bike, tail];
+  const advance = (at: number) => {
+    const stopped = [0, 1].map(axis =>
+      signalPhase(at, axis, SHIPPER_CONFIG.trafficSignals) !== SIGNAL_PHASE.GREEN
+    );
+    for (const actor of traffic)
+      stepRoadUser(actor, [road], traffic, away, MAX_FRAME, clear, stopped);
+  };
+  for (let frame = 0; frame < 800; frame++) {
+    advance(30000 + frame * MAX_FRAME * 1000);
+    if (frame === 59) expect(car.offset + car.halfLength).toBeLessThan(60);
+    expect(overlap(car, bike) || overlap(bike, tail)).toBe(false);
+  }
+  expect(car.offset + car.halfLength).toBeCloseTo(59.5);
+  for (const a of traffic) expect(a.speed).toBeLessThan(0.01);
+  for (let frame = 0; frame < 100; frame++)
+    advance(70000 + frame * MAX_FRAME * 1000);
+  for (const a of traffic) expect(a.offset).toBeGreaterThan(60);
+});
+
+it("looks ahead to connector and next lane, clearing vehicles already across", () => {
+  const first = lane(0, 0, 0, 40, 1),
+    next = lane(0, 44, 0, 100, 0);
+  const turn = lane(0, 40, 0, 44);
+  first.links[0]!.turn = turn;
+  for (const leg of [next, turn]) {
+    leg.signal = { axis: 1, offset: 1 };
+    const car = spawnRoadUser("car", first, 0.5);
+    for (let i = 0; i < 100; i++)
+      stepRoadUser(car, [first, next], [car], away, MAX_FRAME, clear, [
+        false,
+        true,
+      ]);
+    expect(car.z + car.halfLength).toBeCloseTo(leg.a.y + 0.5);
+    delete leg.signal;
+  }
+  first.signal = { axis: 0, offset: 22 };
+  const passing = spawnRoadUser("car", first, 0.5);
+  stepRoadUser(passing, [first, next], [passing], away, MAX_FRAME, clear, [
+    true,
+    false,
+  ]);
+  expect(passing.speed).toBeGreaterThan(0);
+});
+
 const CAR = "supercar";
 const MAX_FRAME = 0.05;
 const MAX_PENETRATION = 0.1;

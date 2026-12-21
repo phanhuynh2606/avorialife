@@ -1,4 +1,10 @@
-﻿import { useEffect, useMemo, useRef } from "react";
+﻿import {
+  createContext,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import {
@@ -77,7 +83,15 @@ function buildSignals() {
   return { lights, meshes: [body, ...lights.map((l) => l.mesh)] };
 }
 
-export function TrafficSignals({ bridge }: { bridge: GameBridge }) {
+export const StoppedAxes = createContext<readonly boolean[]>([]);
+export function TrafficSignals({
+  bridge,
+  children,
+}: {
+  bridge: GameBridge;
+  children: ReactNode;
+}) {
+  const stopped = useMemo(() => [false, false], []);
   const { lights, meshes } = useMemo(buildSignals, []);
   const clock = useRef({ config: SHIPPER_CONFIG.trafficSignals, offset: 0 });
   useEffect(
@@ -98,16 +112,22 @@ export function TrafficSignals({ bridge }: { bridge: GameBridge }) {
   useFrame(() => {
     const { config, offset } = clock.current;
     const now = performance.timeOrigin + performance.now() + offset;
-    for (const { mesh, axis, phase, on } of lights)
-      mesh.material.color.setHex(
-        signalPhase(now, axis, config) === phase ? on : 0x29323a,
-      );
-  });
+    for (let axis = 0; axis < stopped.length; axis++) {
+      const active = signalPhase(now, axis, config);
+      stopped[axis] = active !== SIGNAL_PHASE.GREEN;
+      for (const light of lights)
+        if (light.axis === axis)
+          light.mesh.material.color.setHex(
+            active === light.phase ? light.on : 0x29323a,
+          );
+    }
+  }, -1);
   return (
-    <>
+    <StoppedAxes.Provider value={stopped}>
+      {children}
       {meshes.map((mesh) => (
         <primitive key={mesh.uuid} object={mesh} />
       ))}
-    </>
+    </StoppedAxes.Provider>
   );
 }

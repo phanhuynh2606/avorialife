@@ -1,5 +1,6 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { StoppedAxes } from "./TrafficSignals";
+import { useContext, useEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { AMBIENT_VEHICLE_MODELS } from "@avoria/assets-manifest";
 import {
@@ -95,6 +96,7 @@ interface HanoiAmbientProps {
 
 export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
   const tier = quality === "Thấp" ? "Trung" : quality;
+  const stopped = useContext(StoppedAxes);
   const player = usePlayerPos();
   const vehicle = usePlayerVehicle();
   const pool = useTirePool();
@@ -252,6 +254,7 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
           playerBody,
           delta,
           pedestrianBlocked,
+          stopped,
         );
         const { x, z } = actor;
         if (actor.impact > 0) {

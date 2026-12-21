@@ -722,22 +722,23 @@ export function City({
   }, [readiness, onGeometryReady]);
   return (
     <>
-      <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
-        <HanoiGeometry rain={rain} map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
-        <HanoiPerimeter bounds={HANOI_MAP.bounds} />
-        {walkReady && <HanoiDetails
-          fallingLeaves={ambientEnabled && ambientTier !== "Thấp"}
-          bridge={bridge}
-          night={night}
-          lampLights={lampLights}
-          landmarkRange={landmarkRange}
-          landmarkShadow={landmarkShadow}
-          deferDetails={deferDetails}
-          streamLandmarks={streamLandmarks}
-          onReady={detailsReady}
-        />}
-      </group>
-      <TrafficSignals bridge={bridge} />
+      <TrafficSignals bridge={bridge}>
+        <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
+          <HanoiGeometry rain={rain} map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
+          <HanoiPerimeter bounds={HANOI_MAP.bounds} />
+          {walkReady && <HanoiDetails
+            fallingLeaves={ambientEnabled && ambientTier !== "Thấp"}
+            bridge={bridge}
+            night={night}
+            lampLights={lampLights}
+            landmarkRange={landmarkRange}
+            landmarkShadow={landmarkShadow}
+            deferDetails={deferDetails}
+            streamLandmarks={streamLandmarks}
+            onReady={detailsReady}
+          />}
+        </group>
+      </TrafficSignals>
       <CityNpcs bridge={bridge} rain={rain} />
       <group visible={!takingPhoto}><CityWorkMarkers /></group>
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />

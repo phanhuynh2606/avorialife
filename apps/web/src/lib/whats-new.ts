@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "21/12/2026",
     items: [
       "Trong Cài đặt, bạn có thể tắt riêng nhạc nền và hiệu ứng. Bếp, vườn và bàn chơi cũng có thêm âm thanh theo thao tác.",
+      "Xe trên phố Hà Nội giờ xếp hàng chờ đèn đỏ, đèn vàng và đi tiếp khi đèn xanh.",
       "Khi chờ nhận ca cùng bạn tại Quán Dì Út, bảng mời chỉ hiện vai đã phân để bạn dễ nhận đúng việc.",
       "Tại Quán Dì Út, mời một người bạn cùng ca, một người đứng bếp và một người phục vụ. Mỗi người nhận công phần mình làm.",
       "Các ngã tư lớn ở Hà Nội đã có đèn giao thông. Khi chạy đơn Shipper, hãy dừng trước vạch đèn đỏ để giữ sao an toàn.",

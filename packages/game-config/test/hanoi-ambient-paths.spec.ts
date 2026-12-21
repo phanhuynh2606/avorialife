@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { planHanoiAmbientPaths } from "../src/hanoi-ambient-paths";
+import { HANOI_SIGNALS } from "../src/hanoi-signals";
 import { HANOI_WALK } from "../src/hanoi-world";
 import { planHanoiMapStreets } from "../src/hanoi-layout";
 import { HANOI_MAP, type HanoiMap } from "../src/hanoi-map";
@@ -40,6 +41,11 @@ it("giữ xe bên phải và theo chiều của nhánh một chiều", () => {
 
 it("giữ toàn bộ làn và đoạn nối trên đúng mặt phố của bản đồ thật", () => {
   const { vehicles, walkers } = planHanoiAmbientPaths(HANOI_MAP);
+  const stops = vehicles
+    .flatMap((lane) => [lane, ...lane.links.map((link) => link.turn)])
+    .filter((leg) => leg?.signal);
+  expect(stops).toHaveLength(HANOI_SIGNALS.length);
+  expect(walkers.some((lane) => lane.signal)).toBe(false);
   const streets = planHanoiMapStreets(HANOI_MAP);
   const graph = buildRoadGraph(HANOI_MAP.roads);
   expect(vehicles.filter(({ links }) => links.length).length).toBeGreaterThan(
