@@ -1,0 +1,126 @@
+"use client";
+
+import type { CareerBoard } from "@avoria/contracts";
+import {
+  JOB_CENTER,
+  JOBS_CONFIG,
+  SHIPPER_REGISTER_POI,
+} from "@avoria/game-config";
+import { mapIcon } from "../city-map-view";
+import { useCareerBoard } from "./CareerCenter";
+import styles from "./Careers.module.css";
+
+const when = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
+function Progress({
+  card,
+  unit,
+}: {
+  card: NonNullable<CareerBoard["driver"]>;
+  unit: string;
+}) {
+  return (
+    <>
+      <p>
+        {card.points} {unit} ·{" "}
+        {card.remaining === null
+          ? "Đã đạt bậc cao nhất"
+          : `Còn ${card.remaining} ${unit}${card.nextLevel ? `, cần cấp ${card.nextLevel}` : ""}`}
+      </p>
+      <details>
+        <summary>Ca gần nhất ({card.history.length}/10)</summary>
+        {!card.history.length && <p>Chưa có ca đã kết thúc.</p>}
+        {card.history.map((shift, i) => (
+          <div className={styles.row} key={shift.at + i}>
+            <time dateTime={shift.at}>{when.format(new Date(shift.at))}</time>
+            <span>
+              {shift.quit
+                ? "Bỏ ca"
+                : shift.completed + (unit === "điểm" ? " ly" : " đơn")}
+            </span>
+            <b>{shift.net.toLocaleString("vi-VN")} Xu</b>
+          </div>
+        ))}
+      </details>
+    </>
+  );
+}
+
+export function CareerPhone({
+  navigate,
+}: {
+  navigate: (code: string) => void;
+}) {
+  const { board, failed, retry } = useCareerBoard();
+  if (failed)
+    return (
+      <button className="gpn-btn" onClick={retry}>
+        Tải lại thẻ nghề
+      </button>
+    );
+  if (!board) return <p role="status">Đang tải thẻ nghề…</p>;
+  const { barista, driver, shipper } = board;
+  const shop = JOBS_CONFIG.pour.poi;
+  return (
+    <section className={styles.list + " " + styles.phone}>
+      {!barista && !driver && (
+        <p>
+          Bạn chưa theo nghề nào. Gặp chị Thu ở phố Hàng Trống để chọn nghề và
+          làm ca thử.
+        </p>
+      )}
+      {barista && (
+        <article>
+          <header>
+            <img src={mapIcon(shop)} alt="" />
+            Pha chế
+            <strong>
+              {barista.trained ? "Bậc " + barista.rank : "Đã ứng tuyển"}
+            </strong>
+          </header>
+          {barista.trained ? (
+            <>
+              <b>Thẻ nhân viên · {barista.title}</b>
+              <p>{barista.pay} Xu gốc/ly · giảm dần theo số ly trong ngày</p>
+              <Progress card={barista} unit="điểm" />
+            </>
+          ) : (
+            <p>Hoàn thành một ly trong ca thử để nhận thẻ.</p>
+          )}
+          <button className="gpn-btn" onClick={() => navigate(shop)}>
+            Tới Trà Đá Bà Tư
+          </button>
+        </article>
+      )}
+      {driver && (
+        <article>
+          <header>
+            <img src={mapIcon(SHIPPER_REGISTER_POI)} alt="" />
+            Shipper
+            <strong>
+              {driver.rank ? "Bậc " + driver.rank : shipper.className}
+            </strong>
+          </header>
+          <b>{driver.title}</b>
+          <p>{shipper.className} · Cước từng đơn hiển thị trên Crab</p>
+          <Progress card={driver} unit="đơn" />
+          <button
+            className="gpn-btn"
+            onClick={() => navigate(SHIPPER_REGISTER_POI)}
+          >
+            Tới Văn phòng Phường
+          </button>
+        </article>
+      )}
+      <button className="gpn-btn alt" onClick={() => navigate(JOB_CENTER)}>
+        Tới Trung tâm Việc làm
+      </button>
+    </section>
+  );
+}

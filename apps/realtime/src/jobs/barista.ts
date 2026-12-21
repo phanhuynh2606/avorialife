@@ -8,6 +8,7 @@ import { careerDeadline, applyLedger, type PrismaClient } from "@avoria/database
 import {
   BARISTA,
   CareerRules,
+  careerRankIndex,
   calculateXpGain,
   getGameDayStart,
 } from "@avoria/game-config";
@@ -143,9 +144,7 @@ export async function barista(
           orderBy: { closedAt: "desc" },
         });
     let nextAt = previous ? +previous.closedAt! + r.breakSeconds * 1000 : 0;
-    const rankOf = () =>
-      r.careerRanks.filter((a) => a.level <= player.level && a.points <= points)
-        .length - 1;
+    const rankOf = () => careerRankIndex(r, player.level, points);
     let rank = rankOf();
     let trained = progress?.trained ?? false;
     let result: CareerView["result"];

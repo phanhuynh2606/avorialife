@@ -619,7 +619,16 @@ export const CupSchema = z.object({
   message:z.string(), quit:z.boolean(), xp:z.number(), remainder:z.number(),
 });
 export type Cup = z.infer<typeof CupSchema>;
+const CareerCardSchema = z.object({
+  rank: z.number().int().nonnegative(), title: z.string(), points: z.number().int().nonnegative(),
+  remaining: z.number().int().nonnegative().nullable(), nextLevel: z.number().int().positive().nullable(),
+  history: z.array(z.object({
+    at: z.string().datetime(), completed: z.number().int().nonnegative(), net: z.number().int(), quit: z.boolean(),
+  })).max(10),
+});
 export const CareerBoardSchema = z.object({
+  barista: CareerCardSchema.extend({ trained:z.boolean(), pay:z.number().int().positive() }).nullable(),
+  driver: CareerCardSchema.nullable(),
   shipper: z.object({registered:z.boolean(),className:z.string(),hourly:z.number(),level:z.number(),fee:z.number()}),
 });
 export type CareerBoard = z.infer<typeof CareerBoardSchema>;

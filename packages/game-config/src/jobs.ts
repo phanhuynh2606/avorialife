@@ -65,6 +65,9 @@ export const CareerRules = z.object({
     .default([{from:1,percent:100},{from:11,percent:50},{from:31,percent:10}]),
 }).strict();
 export type CareerRules = z.infer<typeof CareerRules>;
+export function careerRankIndex(rules: CareerRules, level: number, points: number) {
+  return rules.careerRanks.filter(rank => rank.level <= level && rank.points <= points).length - 1;
+}
 export const JobsConfigSchema = z.object({
   career: CareerRules.default({}),
   cleanupBagsByShift: z.array(z.number().int().min(1).max(15)).min(1).max(3)

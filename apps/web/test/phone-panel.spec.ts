@@ -52,8 +52,8 @@ describe("Điện thoại", () => {
     expect(harvestHint(true, null, now)).toBe("Đã chín");
   });
   it("chỉ cho đổi thứ tự từ 15 ứng dụng, tính cả app Góp ý", () => {
-    // Bạn bè và Hộp thư nằm ở dock: lưới có Túi + 9 app trang chủ = 10, cộng 4 app dock là 14.
-    const hudApps = { bag: "Túi", friends: "Bạn", mail: "Thư" };
+    // Bạn bè và Hộp thư nằm ở dock: lưới có 10 app trang chủ, cộng 4 app dock là 14.
+    const hudApps = { friends: "Bạn", mail: "Thư" };
     const settings = { ...props, initialApp: PHONE_APP.SETTINGS, hudApps };
     expect(renderToStaticMarkup(createElement(PhonePanel, settings))).not.toContain("Chỉnh trang chủ");
     const html = renderToStaticMarkup(createElement(PhonePanel, {
@@ -69,6 +69,7 @@ describe("Điện thoại", () => {
       ...html.matchAll(/class="ph-app(?: dock)?" aria-label="([^"]+)"/g),
     ].map((match) => match[1]?.replaceAll("&amp;", "&"));
     expect(labels).toEqual([
+      "Việc làm",
       "Hôm nay, có thông báo mới",
       "Sự Kiện, có thông báo mới",
       "Khám phá",
@@ -91,6 +92,7 @@ describe("Điện thoại", () => {
   });
 
   it.each([
+    [PHONE_APP.CAREERS, "Đang tải thẻ nghề"],
     [PHONE_APP.TODAY, "Danh sách hôm nay"],
     [PHONE_APP.CRAB, "Bảng giao hàng"],
     [PHONE_APP.EVENTS, "Sự kiện Xóm Vườn"],

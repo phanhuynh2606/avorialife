@@ -4,10 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { PrismaClient, Prisma, applyLedger, countToday, trackStoryQuest } from "@avoria/database";
-import { ANALYTICS_EVENT, CareerBoardSchema } from "@avoria/contracts";
+import { shipperShiftReport, PrismaClient, Prisma, applyLedger, countToday, trackStoryQuest } from "@avoria/database";
+import { ANALYTICS_EVENT, CareerBoardSchema, CupSchema } from "@avoria/contracts";
 import {
-  SHIPPER_CLASS, shipperFarePct,
+  BARISTA, careerRankIndex, SHIPPER_CLASS, SHIPPER_TIER_STYLES, shipperCareerTier, shipperFarePct,
   ATTENDANCE_FUN_TICKET_CODE,
   DAILY_BONUS_CODE,
   TUTORIAL_QUESTS,
@@ -257,12 +257,29 @@ export class QuestService {
     await trackStoryQuest(db, playerId, [...quest.story, ...SIDE_QUESTS], event, amount, detail);
   }
 
-  // Danh sách: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, cốt truyện đang theo, mốc khai hoang
   async careers(playerId: string) {
-    const [{data: cfg},profile] = await Promise.all([
+    const [{data: cfg}, {data: {career}}, profile, player] = await Promise.all([
       this.config.get("shipper"),
-      this.prisma.shipperProfile.findUnique({where:{playerId},select:{registeredAt:true,vehicleClass:true}}),
+      this.config.get("jobs"),
+      this.prisma.shipperProfile.findUnique({where:{playerId},select:{registeredAt:true,vehicleClass:true,completedTotal:true}}),
+      this.prisma.player.findUniqueOrThrow({where:{id:playerId}, select:{
+        level:true, careerProgress:{where:{career:BARISTA},select:{trained:true,points:true}},
+      }}),
     ]);
+    const progress = player.careerProgress[0];
+    const [shifts, trips] = await Promise.all([
+      progress?.trained ? this.prisma.careerShift.findMany({
+        where:{playerId,career:BARISTA,closedAt:{not:null},endsAt:{not:null}},
+        select:{closedAt:true,paid:true,snapshot:true},orderBy:{closedAt:"desc"},take:10,
+      }) : [],
+      profile?.registeredAt ? this.prisma.shipperShift.findMany({
+        where:{playerId,endedAt:{not:null}},orderBy:{endedAt:"desc"},take:10,
+      }) : [],
+    ]);
+    const rank=careerRankIndex(career,player.level,progress?.points??0);
+    const current=career.careerRanks[rank]!, next=career.careerRanks[rank+1];
+    const tier=shipperCareerTier(profile?.completedTotal??0,cfg.tiers);
+    const nextTrip=cfg.tiers[tier];
     const vehicle = profile?.vehicleClass ?? SHIPPER_CLASS.BIKE;
     const bike = vehicle === SHIPPER_CLASS.BIKE;
     // Cùng giả định 24 đơn đồ ăn trong giờ đầu, không boa hoặc chi phí xe.
@@ -272,11 +289,26 @@ export class QuestService {
       const gross=Math.round(fare*shipperFarePct(cfg,n));
       hourly+=gross-Math.round(gross*cfg.platformFeePct);
     }
-    return CareerBoardSchema.parse({shipper:{registered:!!profile?.registeredAt,
+    return CareerBoardSchema.parse({
+      barista:progress ? {
+        trained:progress.trained,rank:rank+1,title:current.title,pay:current.pay,points:progress.points,
+        remaining:next?Math.max(0,next.points-progress.points):null,nextLevel:next?.level??null,
+        history:shifts.map(row=>{
+          const cup=CupSchema.pick({completed:true,quit:true}).parse((row.snapshot as Prisma.JsonObject).cup);
+          return {at:row.closedAt!.toISOString(),completed:cup.completed,net:row.paid,quit:cup.quit};
+        }),
+      }:null,
+      driver:profile?.registeredAt ? {
+        rank:tier,title:SHIPPER_TIER_STYLES[tier-1]?.title.name??"Mới đăng ký",points:profile.completedTotal,
+        remaining:nextTrip===undefined?null:nextTrip-profile.completedTotal,nextLevel:null,
+        history:trips.map(row=>({at:row.endedAt!.toISOString(),completed:row.completedOrders,net:shipperShiftReport(row).netXu,quit:false})),
+      }:null,
+      shipper:{registered:!!profile?.registeredAt,
       className:bike?"Xe đạp":vehicle===SHIPPER_CLASS.CAR?"Ô tô":"Xe máy", hourly,
       level:cfg.unlockLevel,fee:cfg.registrationFeeXu}});
   }
 
+  // Danh sách: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, cốt truyện đang theo, mốc khai hoang
   public async list(playerId: string, now = new Date()) {
     const quest = await this.questConfig(now);
     return this.prisma.$transaction(async (tx) => {

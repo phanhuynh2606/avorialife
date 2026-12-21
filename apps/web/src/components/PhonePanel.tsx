@@ -23,6 +23,7 @@ import {
 import { Icon, VehIcon, WeatherIcon } from "./icons";
 import { BellIcon } from "./svgIcons";
 import { useEscape } from "../hooks/use-escape";
+import { CareerPhone } from "./play/CareerPhone";
 import { useJobPins } from "../hooks/use-job-pins";
 import { formatWalkBikeEta } from "../lib/city-navigation";
 import { useCityPin } from "../lib/city-pin";
@@ -45,6 +46,7 @@ import styles from "./PhonePanel.module.css";
 import type { DailyQuestResponse } from "./QuestPanel";
 
 export const PHONE_APP = {
+  CAREERS: "careers",
   TODAY: "today",
   CRAB: "crab",
   EVENTS: "events",
@@ -81,6 +83,7 @@ interface AppSpec {
 }
 
 const HOME_APPS: AppSpec[] = [
+  { id: PHONE_APP.CAREERS, icon: Icon.orders, tone: "ph-t-teal", label: "Việc làm", brand: "Việc làm" },
   { id: PHONE_APP.TODAY, icon: Icon.clock, tone: "ph-t-teal", label: "Hôm nay", brand: "Hôm nay làm gì?" },
   { id: PHONE_APP.CRAB, icon: Icon.crab, tone: "ph-t-rose", label: "Crab", brand: "Crab Tài xế", tagline: "Giao nhanh, chạy an toàn" },
   {
@@ -193,7 +196,7 @@ interface PhonePanelProps {
   onEventsChanged?: () => void;
   daily: DailyQuestResponse | null;
   apps: Record<
-    Exclude<PhoneApp, HudPhoneApp | typeof PHONE_APP.CRAB | typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.DISCOVERY | typeof PHONE_APP.SETTINGS | typeof PHONE_APP.FEEDBACK>,
+    Exclude<PhoneApp, HudPhoneApp | typeof PHONE_APP.CRAB | typeof PHONE_APP.MAP | typeof PHONE_APP.EVENTS | typeof PHONE_APP.CAREERS | typeof PHONE_APP.DISCOVERY | typeof PHONE_APP.SETTINGS | typeof PHONE_APP.FEEDBACK>,
     React.ReactNode
   > & {
     [PHONE_APP.CRAB]: (onPickMap: () => void) => React.ReactNode;
@@ -591,6 +594,11 @@ export function PhonePanel({
                         )}
                         <PhoneEventsCard rainbowEndsAt={weather?.rainbowEndsAt} onChanged={onEventsChanged} />
                       </>
+                    ) : screen === PHONE_APP.CAREERS ? (
+                      <CareerPhone navigate={(code) => {
+                        navigate(code);
+                        if (inCity) onClose();
+                      }} />
                     ) : screen === PHONE_APP.DISCOVERY ? (
                       <DiscoveryBook onNavigate={(code) => {
                         navigate(code);
