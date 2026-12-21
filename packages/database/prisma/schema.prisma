@@ -50,7 +50,49 @@ model CareerProgress {
   @@map("career_progress")
 }
 
+model ShopWeek {
+  week DateTime @id
+  slots Int
+  rent Int
+  requiredSeconds Int @map("required_seconds")
+  leases ShopLease[]
+  @@map("shop_weeks")
+}
+
+model ShopLease {
+  id String @id @default(uuid())
+  week DateTime
+  period ShopWeek @relation(fields: [week], references: [week])
+  ownerId String @map("owner_id")
+  owner Player @relation(fields: [ownerId], references: [id])
+  career String
+  slot Int?
+  requestedAt DateTime @default(now()) @map("requested_at")
+  queuedAt DateTime? @map("queued_at")
+  openHour Int @default(0) @map("open_hour")
+  closeHour Int @default(24) @map("close_hour")
+  hiring Boolean @default(false)
+  stock Int @default(0)
+  version Int @default(0)
+  workedSeconds Int @default(0) @map("worked_seconds")
+  salesDay DateTime? @map("sales_day")
+  sold Int @default(0)
+  gross BigInt @default(0)
+  costs BigInt @default(0)
+  taxes BigInt @default(0)
+  wages BigInt @default(0)
+  fractions Json @default("{}")
+  shifts CareerShift[]
+  @@unique([week, ownerId])
+  @@unique([week, slot])
+  @@map("shop_leases")
+}
+
 model CareerShift {
+  leaseId String? @map("lease_id")
+  lease ShopLease? @relation(fields: [leaseId], references: [id])
+  deposit Int @default(0)
+  @@index([leaseId, closedAt])
   id String @id @default(uuid())
   playerId String @map("player_id")
   player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
@@ -65,6 +107,7 @@ model CareerShift {
 }
 
 model Player {
+  shops ShopLease[]
   gardenPlaque GardenPlaque?
   careerProgress CareerProgress[]
   careerShifts CareerShift[]
@@ -293,6 +336,10 @@ model PlayerReferralClaim {
 
 // Sổ cái append-only (ADR-024): mọi thay đổi Xu/Gem đi qua applyLedger; wallets là số dư cache.
 enum LedgerReason {
+  SHOP_RENT
+  SHOP_DEPOSIT
+  SHOP_SETTLEMENT
+  SHOP_WAGE
   MARRIAGE_FEE
   MARRIAGE_REWARD
   OPENING_BALANCE
