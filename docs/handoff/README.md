@@ -8,6 +8,7 @@
 
 | Nhóm        | Nội dung                                                 |
 | ----------- | -------------------------------------------------------- |
+| `admin/` | [Khảo sát UX Admin 21/12/2026](admin/ux-audit-2026-12-21/README.md) |
 | `city/`     | Phố, địa điểm, cửa hàng, NPC và chỉ đường                |
 | `client/`   | Hoạt ảnh, âm thanh, đồ họa, giao diện chung và hiệu năng |
 | `gameplay/` | Nghề nghiệp, nông trại, thú cưng và mô phỏng kinh tế     |

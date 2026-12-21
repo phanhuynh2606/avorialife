@@ -8,6 +8,8 @@ Tài liệu cho người và AI agent (Claude, Codex, Antigravity…) trước k
 
 ## 1. Toàn cảnh
 
+[Khảo sát UX Admin](../handoff/admin/ux-audit-2026-12-21/README.md) gồm ảnh 15 trang và 31 phân hệ cấu hình.
+
 Xem [kiểm tra production ngày 21/12](../handoff/qa/prod-2026-12-21/README.md) cho luồng nghề qua Web, realtime và ví.
 
 ```
