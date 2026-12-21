@@ -61,10 +61,16 @@ export function DateField({
   );
 }
 
-export function ReasonField() {
+export function ReasonField({ defaultValue }: { defaultValue?: string }) {
   return (
     <Field label="Lý do">
-      <Input name="reason" minLength={5} maxLength={500} required />
+      <Input
+        name="reason"
+        defaultValue={defaultValue}
+        minLength={5}
+        maxLength={500}
+        required
+      />
     </Field>
   );
 }

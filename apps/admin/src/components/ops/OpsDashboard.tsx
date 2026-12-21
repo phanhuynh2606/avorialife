@@ -8,6 +8,7 @@ import {
   type OpsAnnouncement,
   type OpsMaintenance,
 } from "@avoria/contracts";
+import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useOpsList } from "../../hooks/use-ops-list";
 import { adminApi } from "../../lib/admin-api";
@@ -39,17 +40,18 @@ import {
 
 const TABS = [
   { id: "announcements", label: "Thông báo", Panel: AnnouncementsPanel },
-  { id: "events", label: "Lịch sự kiện", Panel: EventSchedulePanel },
+  { id: "events", label: "Mở đợt sự kiện", Panel: EventSchedulePanel },
   { id: "maintenance", label: "Bảo trì", Panel: MaintenancePanel },
   { id: "chat", label: "Từ cấm chat", Panel: BannedWordsPanel },
   { id: "broadcasts", label: "Thư hàng loạt", Panel: BroadcastPanel },
 ];
 
 export function OpsDashboard() {
+  const events = useSearchParams().get("tab") === "events";
   return (
     <section className="grid gap-5">
       <PageHeader title="Thông báo, thư & sự kiện" />
-      <Tabs defaultValue="announcements">
+      <Tabs defaultValue={events ? "events" : "announcements"}>
         <TabsList
           aria-label="Phân hệ vận hành"
           className="max-w-full justify-start overflow-x-auto"

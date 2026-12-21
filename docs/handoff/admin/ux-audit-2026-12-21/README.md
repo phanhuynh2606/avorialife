@@ -67,3 +67,7 @@ Chrome qua Playwright 1440 × 900, nhánh adminux tại 1a969621. Admin local v�
 | [Sự kiện](cfg-events.png) | 24 | Số ngày gợi ý |
 | [Hộp thư](cfg-mail.png) | 2 | Số ngày giữ thư hệ thống |
 | [Chat & Kiểm duyệt](cfg-chat.png) | 9 | Khoảng cách tối thiểu giữa 2 tin (ms) |
+
+## Sau khi sửa P0 · Mở đợt sự kiện
+
+Luồng ở đầu tài liệu là hiện trạng trước sửa. Từ [Mở đợt sự kiện](after-events.png), chọn mẫu, thời gian và lý do. [Trước](draft.png) phải mở lại lịch. [Sau](after-draft.png) giữ nháp và lý do, đánh dấu dòng vừa lưu. Bấm **Lên lịch ngay** để [xem lại rồi xác nhận](after-schedule.png). Đã thử hủy và đi qua lại với Sửa mẫu sự kiện. [Chặn trùng](after-duplicate.png) dựa trên các lịch tải được, kể cả thời gian nhận thưởng. Đây là kiểm tra giao diện, không bảo đảm loại trừ thao tác đồng thời từ nhiều phiên.

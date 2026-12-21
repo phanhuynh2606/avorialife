@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { AdminPublishResponse } from "@avoria/contracts";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -351,7 +352,8 @@ function ConfigManagementContent() {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-foreground">
-                  {activeDomainMeta?.label ?? activeDomain}
+                  {activeDomain === "events" ? "Sửa mẫu sự kiện" : activeDomainMeta?.label ?? activeDomain}
+                  {activeDomain === "events" && <Link className="ml-3 text-primary underline" href="/ops?tab=events">Mở đợt sự kiện</Link>}
                 </span>
                 <span className="font-mono text-xs text-primary">
                   ({activeDomain})
