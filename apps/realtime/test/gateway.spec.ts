@@ -1,4 +1,5 @@
-import { driveInput } from "@avoria/game-client/drive-input";
+// Import thẳng mã nguồn: không khai báo game-client làm phụ thuộc, để image backend không phải build gói 3D.
+import { driveInput } from "../../../packages/game-client/src/hanoi/drive-input";
 import { movementBudget, rideLimit } from "../src/zone/movement";
 import { decodeMoveYaw, encodeMoveYaw } from "@avoria/contracts";
 import http from "node:http";
