@@ -67,7 +67,7 @@ export interface AdminState {
     playerId: string,
     amount: number,
     reason: string,
-  ) => Promise<boolean>;
+  ) => Promise<string | null>;
   rawConfig: Record<string, unknown>;
   /** Bản Published lúc tải (không sửa) để tô ô đã đổi và hoàn tác từng ô. */
   publishedConfig: Record<string, unknown>;
@@ -383,18 +383,24 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   prepareAdminAdjust: async (playerId, amount, reason) => {
+    set({ pendingAdjustToken: null });
     try {
-      const res = await adminApi<{ confirmToken: string }>(
+      const res = await adminApi<{
+        confirmToken: string;
+        preview: { goldBefore: string };
+      }>(
         `players/${playerId}/adjust`,
         {
           body: { xu: amount, reason },
         },
       );
+      if (!res.confirmToken || !/^\d+$/.test(res.preview?.goldBefore))
+        throw new Error("Không thể xác minh số dư trước điều chỉnh.");
       set({ pendingAdjustToken: res.confirmToken });
-      return true;
+      return res.preview.goldBefore;
     } catch (e) {
       get().showNotification((e as Error).message, "error");
-      return false;
+      return null;
     }
   },
 

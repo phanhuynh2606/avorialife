@@ -28,7 +28,7 @@
 
 ## Giao diện và mobile
 
-- [Biểu mẫu cấu hình Admin](admin/config-forms/README.md)
+- [Biểu mẫu cấu hình Admin](admin/config-forms/README.md) · [Ví và lịch sử giao dịch](admin/wallet/README.md)
 
 - [Production 21/12 · Ba ca nghề, Crab, đèn giao thông và âm thanh](qa/prod-2026-12-21/README.md)
 - [QA-001 · Vòng chơi và tải local 100–1.000 CCU](qa/load-2026-12-21/README.md)
