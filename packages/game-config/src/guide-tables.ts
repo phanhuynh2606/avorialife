@@ -252,6 +252,15 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       ]),
     },
     {
+      label: "Tinh thông từng món",
+      columns: ["Bậc", "Lượt nhận cùng món", "Giảm thời gian nấu"],
+      rows: [
+        ["Đồng", cooking.dishBronze, cooking.bronzeTimePct + "%"],
+        ["Bạc", cooking.dishSilver, cooking.silverTimePct + "%"],
+        ["Vàng", cooking.dishGold, cooking.goldTimePct + "%"],
+      ],
+    },
+    {
       label: "Mở bếp củi",
       columns: ["Bậc nhà", "Cấp người chơi tối thiểu", "Số lò"],
       rows: Object.entries(cooking.stovesByHouseTier).map(([tier, stoves]) => [

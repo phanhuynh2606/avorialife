@@ -2,6 +2,8 @@ import { formatDistance } from "../src/distance-format";
 import { describe, expect, it } from "vitest";
 import {
   CONFIG_DOMAINS,
+  cookingSeconds,
+  dishMastery,
   DEFAULT_GAMEPLAY_CONFIG,
   formatPatchNotes,
   parseConfigPayload,
@@ -11,6 +13,24 @@ import {
 import { GUIDE_DOMAIN_STATUS } from "../src/guide-tables";
 
 describe("Published config presentation", () => {
+  it("tinh thông bếp theo lượt nhận, không cộng dồn và giữ cấu hình cũ", () => {
+    const c = DEFAULT_GAMEPLAY_CONFIG.cooking;
+    const { recipes, unlockLevel, stovesByHouseTier } = c;
+    expect(parseStoredConfigPayload("cooking", { recipes, unlockLevel, stovesByHouseTier })).toEqual(c);
+    for (const [count, tier, reductionPct, target] of [
+      [0, 0, 0, 50], [49, 0, 0, 50], [50, 1, 3, 200], [199, 1, 3, 200],
+      [200, 2, 6, 600], [599, 2, 6, 600], [600, 3, 10, 600], [601, 3, 10, 600],
+    ] as const) {
+      expect(dishMastery(count, c)).toEqual({ count, tier, reductionPct, target });
+    }
+    expect(cookingSeconds(45, 10)).toBe(41);
+    expect(dishMastery(20, { ...c, dishBronze: 20, bronzeTimePct: 2 }).reductionPct).toBe(2);
+    for (const patch of [{ dishSilver: 50 }, { dishGold: 0 }, { goldTimePct: 100 }, { silverTimePct: 3 }]) {
+      expect(() => parseConfigPayload("cooking", { ...c, ...patch })).toThrow();
+    }
+    expect(renderGuideMarkdown({ config: DEFAULT_GAMEPLAY_CONFIG, configVersion: "cooking@1" })).toContain("Tinh thông từng món");
+  });
+
   it("đọc cấu hình Crab đã lưu mà bỏ trường trần Xu đã nghỉ", () => {
     const shipper = { ...DEFAULT_GAMEPLAY_CONFIG.shipper, fareTiers: [{ fromOrder: 1, pct: 0.8 }] };
     const legacy = { ...shipper, dailyXuCaps: [{ fromLevel: 1, xu: 3600 }] };

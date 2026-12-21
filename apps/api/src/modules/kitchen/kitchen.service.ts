@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Optional } from "@nestjs/common";
 import type { StoveRequest } from "@avoria/contracts";
 import { PrismaClient, Prisma } from "@avoria/database";
-import { QuestEvents, type GameplayConfig } from "@avoria/game-config";
+import { CHEF_TITLE, cookingSeconds, dishMastery, QuestEvents, type GameplayConfig } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
 import { recordCollection } from "../retention/retention.service";
 import { withAnalyticsTransaction } from "../analytics/record-event";
@@ -51,13 +51,18 @@ export class KitchenService {
     const jobs = await this.prisma.cookingJob.findMany({ where: { playerId } });
     // Số đang có + tên từng nguyên liệu để bảng Bếp hiện "có/cần" mà không phải gọi thêm API túi đồ
     const codes = [...new Set(Object.values(cooking.recipes).flatMap((r) => r.ingredients.flatMap((i) => i.codes)))];
-    const [held, defs] = await Promise.all([
+    const [held, defs, counts] = await Promise.all([
       this.prisma.inventoryItem.findMany({
         where: { playerId, storageType: "INVENTORY", shipperOrderId: null, itemDefinition: { code: { in: codes } } },
         select: { quantity: true, itemDefinition: { select: { code: true } } },
       }),
       this.prisma.itemDefinition.findMany({ where: { code: { in: codes } }, select: { code: true, name: true } }),
+      this.prisma.collectionEntry.findMany({
+        where: { playerId, itemCode: { in: Object.keys(cooking.recipes) } },
+        select: { itemCode: true, count: true },
+      }),
     ]);
+    const collected = new Map(counts.map(row => [row.itemCode, row.count]));
     const have: Record<string, number> = {};
     for (const h of held) have[h.itemDefinition.code] = (have[h.itemDefinition.code] ?? 0) + h.quantity;
     return {
@@ -73,16 +78,22 @@ export class KitchenService {
             ? {
                 jobId: job.id,
                 recipeCode: job.recipeCode,
+                startedAt: job.startedAt,
                 finishAt: job.finishAt,
                 ready: job.finishAt <= now,
               }
             : null,
         };
       }),
-      recipes: Object.values(cooking.recipes).map((r) => ({
-        ...r,
-        unlocked: unlocked && level >= r.unlockLevel,
-      })),
+      recipes: Object.values(cooking.recipes).map((r) => {
+        const mastery = dishMastery(collected.get(r.code) ?? 0, cooking);
+        return {
+          ...r,
+          mastery,
+          cookSeconds: cookingSeconds(r.cookSeconds, mastery.reductionPct),
+          unlocked: unlocked && level >= r.unlockLevel,
+        };
+      }),
     };
   }
 
@@ -145,6 +156,11 @@ export class KitchenService {
           });
       }
 
+      const entry = await tx.collectionEntry.findUnique({
+        where: { playerId_itemCode: { playerId, itemCode: recipeCode } },
+        select: { count: true },
+      });
+      const { reductionPct } = dishMastery(entry?.count ?? 0, cooking);
       const result: DishResult = {
         code: recipe.code,
         name: recipe.name,
@@ -159,7 +175,7 @@ export class KitchenService {
           consumed,
           result: result as unknown as Prisma.InputJsonValue,
           startedAt: now,
-          finishAt: new Date(now.getTime() + recipe.cookSeconds * 1000),
+          finishAt: new Date(now.getTime() + cookingSeconds(recipe.cookSeconds, reductionPct) * 1000),
         },
       });
       await this.quest?.track(playerId, QuestEvents.COOK, 1, recipeCode, tx);
@@ -201,7 +217,12 @@ export class KitchenService {
           inv,
         );
         await tx.cookingJob.delete({ where: { id: job.id } });
-        await recordCollection(tx, playerId, dish.code, 1);
+        const { count } = await recordCollection(tx, playerId, dish.code, 1);
+        if (count >= cooking.dishGold)
+          await tx.playerTitle.createMany({
+            data: [{ playerId, titleCode: CHEF_TITLE.code }],
+            skipDuplicates: true,
+          });
         const { player } = await grantXp(tx, playerId, dish.xp, (await this.config.get("energy")).data.needs);
         return {
           stove: job.stove,

@@ -9,6 +9,8 @@ import {
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   ACHIEVEMENTS,
+  CHEF_TITLE,
+  dishMastery,
   TICKET_SHOP_POI,
   DAY_MS,
   GOLDEN_HAND,
@@ -42,7 +44,8 @@ export async function recordCollection(
   itemCode: string,
   quantity: number,
 ) {
-  await db.collectionEntry.upsert({
+  return db.collectionEntry.upsert({
+    select: { count: true },
     where: { playerId_itemCode: { playerId, itemCode } },
     create: { playerId, itemCode, count: quantity },
     update: { count: { increment: quantity } },
@@ -366,7 +369,7 @@ export class RetentionService {
         this.config.get("livestock"),
         this.config.get("cooking"),
       ]);
-    return {
+    const pages = {
       crops: [...new Set(Object.values(crops).map((c) => c.productCode))],
       livestock: [
         ...new Set(
@@ -379,11 +382,12 @@ export class RetentionService {
       ],
       dishes: Object.keys(cooking.recipes),
     };
+    return { pages, cooking };
   }
 
   /** Sổ sưu tập 3 trang (cá thêm khi có câu cá); đủ mốc thì trao danh hiệu ngay khi xem. */
   public async collection(playerId: string) {
-    const [{ data: cfg }, pages, entries] = await Promise.all([
+    const [{ data: cfg }, { pages, cooking }, entries] = await Promise.all([
       this.config.get("retention"),
       this.pages(),
       this.prisma.collectionEntry.findMany({ where: { playerId } }),
@@ -393,9 +397,12 @@ export class RetentionService {
       const got = pages[m.page].filter((c) => have.has(c)).length;
       return got >= (m.count || pages[m.page].length);
     });
-    if (earned.length)
+    const grants = earned.map((m) => ({ playerId, titleCode: m.title }));
+    if (pages.dishes.some(code => (have.get(code)?.count ?? 0) >= cooking.dishGold))
+      grants.push({ playerId, titleCode: CHEF_TITLE.code });
+    if (grants.length)
       await this.prisma.playerTitle.createMany({
-        data: earned.map((m) => ({ playerId, titleCode: m.title })),
+        data: grants,
         skipDuplicates: true,
       });
     return {
@@ -409,6 +416,10 @@ export class RetentionService {
             code,
             firstAt: have.get(code)?.firstAt ?? null,
             count: have.get(code)?.count ?? 0,
+            ...(page === "dishes" && {
+              name: cooking.recipes[code]!.name,
+              mastery: dishMastery(have.get(code)?.count ?? 0, cooking),
+            }),
           })),
         ]),
       ),
@@ -422,7 +433,7 @@ export class RetentionService {
   public async achievements(playerId: string, db: Db = this.prisma) {
     const [
       { data: cfg },
-      pages,
+      { pages },
       crops,
       entries,
       jobs,

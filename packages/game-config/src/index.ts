@@ -24,7 +24,7 @@ import { LIVESTOCK_CONFIG, type LivestockConfig, type Species } from "./livestoc
 import { CARE_CONFIG, type CareConfig } from "./care";
 import { FOOD_CONFIG } from "./food";
 import { NEEDS_CONFIG } from "./needs";
-import { COOKING_CONFIG } from "./cooking";
+import { CHEF_TITLE, COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
 import { SHIPPER_CONFIG } from "./shipper";
 import { FISHING_CONFIG, FISHING_PUBLISHED } from "./fishing";
@@ -843,7 +843,7 @@ export * as LEGACY_CITY from "./world";
 export { createHanoiRoadCut, indexHanoiStreets, planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";
 
 export function titleDefinitions(titles: { code: string; name: string }[]) {
-  const builtins = [GOLDEN_HAND, MASTERY_TITLE, RAINBOW_TITLE, HANOI_EXPLORER_TITLE, OPENING_TITLE,
+  const builtins = [GOLDEN_HAND, MASTERY_TITLE, CHEF_TITLE, RAINBOW_TITLE, HANOI_EXPLORER_TITLE, OPENING_TITLE,
     ...ACHIEVEMENTS.flatMap(({ title }) => title ? [title] : []),
     ...SHIPPER_TIER_STYLES.map(({ title }) => title)];
   return [...titles, ...builtins.filter(t => !titles.some(entry => entry.code === t.code))];

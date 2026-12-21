@@ -18,8 +18,22 @@ it("cho thử lại, chỉ đường tới điểm còn thiếu và nhận dấu
   const codes = HANOI_DISCOVERIES.map((stop) => stop.code);
   vi.mocked(api)
     .mockRejectedValueOnce(new Error())
-    .mockResolvedValueOnce({ discoveries: codes.slice(1) })
-    .mockResolvedValueOnce({ discoveries: HANOI_EXPLORER_STOPS });
+    .mockResolvedValueOnce({
+      discoveries: codes.slice(1),
+      pages: { dishes: [{ code: "dish", count: 1, firstAt: null }] },
+    })
+    .mockResolvedValueOnce({
+      discoveries: HANOI_EXPLORER_STOPS,
+      pages: {
+        dishes: [
+          {
+            code: "dish",
+            name: "Bánh",
+            mastery: { count: 600, tier: 3, target: 600, reductionPct: 10 },
+          },
+        ],
+      },
+    });
   const host = document.createElement("div");
   const root = createRoot(host);
   const navigate = vi.fn();
@@ -40,6 +54,9 @@ it("cho thử lại, chỉ đường tới điểm còn thiếu và nhận dấu
     expect(host.textContent).toContain(
       `Đã mở danh hiệu ${HANOI_EXPLORER_TITLE.name}`,
     );
+    expect(host.textContent).toContain("Đầu bếp vàng");
+    expect(host.textContent).toContain("Vàng · −10% thời gian");
+    expect(host.textContent).toContain("600 lượt nhận");
     expect(host.querySelectorAll("button")).toHaveLength(
       codes.length - HANOI_EXPLORER_STOPS.length,
     );

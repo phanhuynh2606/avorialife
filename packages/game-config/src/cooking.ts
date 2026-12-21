@@ -8,7 +8,15 @@ const EGG = ["prod_egg", "prod_duck_egg"];
 // "Cá tươi" = cá ao + cá thường câu được (PD-11)
 const FISH = ["prod_fish", ...COMMON_FISH_CODES];
 
+export const CHEF_TITLE = { code: "golden_chef", name: "Đầu bếp vàng" };
+
 export const COOKING_CONFIG = {
+  dishBronze: 50,
+  dishSilver: 200,
+  dishGold: 600,
+  bronzeTimePct: 3,
+  silverTimePct: 6,
+  goldTimePct: 10,
   unlockLevel: 2,
   stovesByHouseTier: { 1: 1, 2: 1, 3: 2 } as const,
   recipes: {
@@ -233,6 +241,18 @@ export const COOKING_CONFIG = {
 };
 
 export type CookingConfig = typeof COOKING_CONFIG;
+
+export function dishMastery(count: number, config: Omit<CookingConfig, "recipes" | "stovesByHouseTier">) {
+  const { dishBronze, dishSilver, dishGold, bronzeTimePct, silverTimePct, goldTimePct } = config;
+  const tier = count >= dishGold ? 3 : count >= dishSilver ? 2 : count >= dishBronze ? 1 : 0;
+  const target = [dishBronze, dishSilver, dishGold, dishGold][tier]!;
+  const reductionPct = [0, bronzeTimePct, silverTimePct, goldTimePct][tier]!;
+  return { count, tier, target, reductionPct };
+}
+
+export function cookingSeconds(seconds: number, reductionPct: number) {
+  return Math.ceil(seconds * (100 - reductionPct) / 100);
+}
 
 /** Mã nguyên liệu trong công thức không có thật (không phải nông sản hay sản phẩm chuồng): món đó không bao giờ nấu được. */
 export function findUnknownIngredients(

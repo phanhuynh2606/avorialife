@@ -461,6 +461,7 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 | `usePurchaseConfirmation` | Hiện xác nhận trước giao dịch mua lớn từ bảng cửa hàng. |
 | `usePanelAction` | Nút gọi API có busy/lỗi và callback kết quả tùy chọn để hiện thông báo từ biên nhận |
 | `useEscape`, `useChargeLeft`, `useFarm`, `useBadges`, `useGuidance`, `useCity` (`hooks/`) | Esc đóng bảng; đếm giờ sạc xe; state vườn; chấm đỏ HUD; tân thủ/cốt truyện; kết nối phố |
+| `DishProgress` (`components/`) | Bậc, mức giảm và tiến độ món dùng chung cho Bếp và Sổ khám phá. API tính theo `CollectionEntry.count` qua `dishMastery` trong `game-config/src/cooking.ts`. [Kết quả mô phỏng](../handoff/gameplay/dish-mastery/README.md) |
 | `useFarmKitchen` (`hooks/`) | Lấy trạng thái lò cho nhãn 3D khi về vườn nhà hoặc đóng bảng Bếp |
 | `components/notifications/`, `public/sw.js` | Feed và cài đặt thông báo trong HUD. Service worker hiển thị Web Push và mở `/play`. `StaticAssetsWorker` đăng ký worker ở production. Nâng phiên bản `STATIC_CACHE` khi phát hành asset công khai có URL giữ nguyên. |
 | `components/notifications/NotificationFeedPanel.tsx` | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở bảng bằng nút chuông. |

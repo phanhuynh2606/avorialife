@@ -99,8 +99,8 @@ const HOME_APPS: AppSpec[] = [
     icon: Icon.place,
     tone: "ph-t-teal",
     label: "Khám phá",
-    brand: "Sổ khám phá Hà Nội",
-    tagline: "Một vòng Hồ Gươm",
+    brand: "Sổ khám phá",
+    tagline: "Dấu Hà Nội và món ăn",
   },
   {
     id: PHONE_APP.FARM,

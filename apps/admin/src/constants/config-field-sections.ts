@@ -160,6 +160,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       keys: ["unlockLevel", "stovesByHouseTier"],
     },
     {
+      label: "Tinh thông từng món",
+      desc: "Tính số lần nhận thành công từng món. Giảm theo bậc cao nhất, không cộng dồn. Mẻ đang nấu giữ giờ chín.",
+      keys: ["dishBronze", "bronzeTimePct", "dishSilver", "silverTimePct", "dishGold", "goldTimePct"],
+    },
+    {
       label: "Công thức & thành phẩm",
       desc: "Nguyên liệu theo số lượng, thời gian nấu theo giây, thưởng theo điểm thể lực hoặc XP.",
       keys: ["recipes"],

@@ -451,6 +451,12 @@ const HomeSchema = z.object({
 
 // Bếp (task 24): công thức theo mã món; mỗi nguyên liệu là 1 nhóm mã thay thế được cho nhau
 const CookingSchema = z.object({
+  dishBronze: pos.default(COOKING_CONFIG.dishBronze),
+  dishSilver: pos.default(COOKING_CONFIG.dishSilver),
+  dishGold: pos.default(COOKING_CONFIG.dishGold),
+  bronzeTimePct: pos.max(99).default(COOKING_CONFIG.bronzeTimePct),
+  silverTimePct: pos.max(99).default(COOKING_CONFIG.silverTimePct),
+  goldTimePct: pos.max(99).default(COOKING_CONFIG.goldTimePct),
   unlockLevel: pos.max(50),
   stovesByHouseTier: z.object({ 1: z.literal(1), 2: z.literal(1), 3: z.literal(2) }).strict(),
   recipes: z
@@ -743,7 +749,9 @@ export const CONFIG_SCHEMAS = {
   care: CareSchema.refine(c => c.masteryBronze < c.masterySilver && c.masterySilver < c.masteryGold, "Mốc Đồng, Bạc, Vàng phải tăng dần"),
   food: FoodSchema,
   home: HomeSchema,
-  cooking: CookingSchema,
+  cooking: CookingSchema
+    .refine(c => c.dishBronze < c.dishSilver && c.dishSilver < c.dishGold, "Mốc nhận món phải tăng dần")
+    .refine(c => c.bronzeTimePct < c.silverTimePct && c.silverTimePct < c.goldTimePct, "Mức giảm thời gian nấu phải tăng dần"),
   orders: OrdersSchema,
   shipper: ShipperSchema,
   jobs: JobsConfigSchema,

@@ -346,7 +346,26 @@ export const QuestClaimRequestSchema = z.object({
 });
 export type QuestClaimRequest = z.infer<typeof QuestClaimRequestSchema>;
 
-export const DiscoveryBookSchema = z.object({ discoveries: z.array(z.string()) });
+export const DishMasterySchema = z.object({
+  count: z.number().int().nonnegative(),
+  tier: z.number().int().min(0).max(3),
+  target: z.number().int().positive(),
+  reductionPct: z.number().int().min(0).max(99),
+});
+export type DishMastery = z.infer<typeof DishMasterySchema>;
+export const DiscoveryBookSchema = z.object({
+  discoveries: z.array(z.string()),
+  pages: z.object({
+    dishes: z.array(z.object({
+      code: z.string(),
+      name: z.string(),
+      mastery: DishMasterySchema,
+    })).or(
+      // Older servers only returned counts. Keep landmark stamps available during rollout.
+      z.array(z.object({ code: z.string(), count: z.number(), firstAt: z.string().nullable() }).strict()).transform(() => []),
+    ),
+  }).optional(),
+});
 export const LandmarkDiscoveredSchema = z.object({ code: z.string(), completed: z.boolean() });
 export type LandmarkDiscovered = z.infer<typeof LandmarkDiscoveredSchema>;
 
