@@ -275,19 +275,26 @@ export function Changed({
   onUndo: () => void;
   children: ReactNode;
 }) {
-  if (base === NO_BASE || same(base, value)) return <>{children}</>;
+  const changed = base !== NO_BASE && !same(base, value);
   return (
-    <div className="flex items-center gap-1 rounded-md ring-2 ring-amber-500/70">
+    <div
+      className={cn(
+        "flex items-center gap-1",
+        changed && "rounded-md ring-2 ring-amber-500/70",
+      )}
+    >
       <div className="min-w-0 flex-1">{children}</div>
-      <button
-        type="button"
-        title={`Hoàn tác về ${formatHumanValue(base)}`}
-        aria-label="Hoàn tác ô này"
-        onClick={onUndo}
-        className="shrink-0 px-1 text-xs text-amber-600 hover:text-amber-500"
-      >
-        ↺
-      </button>
+      {changed && (
+        <button
+          type="button"
+          title={`Hoàn tác về ${formatHumanValue(base)}`}
+          aria-label="Hoàn tác ô này"
+          onClick={onUndo}
+          className="shrink-0 px-1 text-xs text-amber-600 hover:text-amber-500"
+        >
+          ↺
+        </button>
+      )}
     </div>
   );
 }

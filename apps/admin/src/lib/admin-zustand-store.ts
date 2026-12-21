@@ -134,7 +134,7 @@ const DOMAIN_FIELD: Record<string, keyof AdminState> = {
   care: "careConfig",
   home: "homeConfig",
 };
-const draftPayload = (s: AdminState, domain: string) =>
+export const draftPayload = (s: AdminState, domain: string) =>
   DOMAIN_FIELD[domain] ? s[DOMAIN_FIELD[domain]!] : s.rawConfig[domain];
 
 let ledgerFor = "";

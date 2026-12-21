@@ -13,6 +13,7 @@
 | `client/`   | Hoạt ảnh, âm thanh, đồ họa, giao diện chung và hiệu năng |
 | `gameplay/` | Nghề nghiệp, nông trại, thú cưng và mô phỏng kinh tế     |
 | `mobile/`   | HUD, cảm ứng và điện thoại trong game                    |
+| `admin/`    | Biểu mẫu và thao tác quản trị nội bộ |
 | `qa/`       | Kiểm thử liên tính năng, Admin, phiên đăng nhập và audit |
 | `vehicles/` | Xe người chơi, lên xuống xe và sát hạch                  |
 | `archive/`  | Biên bản cũ cần giữ để đối chiếu                         |
@@ -26,6 +27,8 @@
 Ở cấp đầu của `docs/handoff/`, giữ mục lục và các thư mục nhóm. Lưu ảnh, log đã loại dữ liệu nhạy cảm và tệp đo cạnh tài liệu của tính năng. Các đường dẫn ví dụ chỉ tạo khi cần dùng.
 
 ## Giao diện và mobile
+
+- [Biểu mẫu cấu hình Admin](admin/config-forms/README.md)
 
 - [Production 21/12 · Ba ca nghề, Crab, đèn giao thông và âm thanh](qa/prod-2026-12-21/README.md)
 - [QA-001 · Vòng chơi và tải local 100–1.000 CCU](qa/load-2026-12-21/README.md)

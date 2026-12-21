@@ -158,7 +158,7 @@ export function CodeComparison({
     setData(undefined);
     setSelected([]);
     setMessage(
-      "Đã nạp vào bản nháp. Kiểm tra Schema để xem trước rồi xác nhận Publish.",
+      "Đã nạp vào bản nháp. Kiểm tra bản nháp, xem khác biệt rồi xác nhận phát hành.",
     );
   }
   return (
@@ -195,8 +195,7 @@ export function CodeComparison({
             <>
               <p className="text-sm text-muted-foreground">
                 {data.changes.length} ô đang khác code. Bỏ chọn ô muốn giữ như
-                hiện tại, bấm nút bên dưới để đưa vào bản nháp, rồi Validate và
-                Publish như bình thường.
+                hiện tại, bấm nút bên dưới để đưa vào bản nháp, rồi kiểm tra và phát hành.
               </p>
               {canPublish && (
                 <Button

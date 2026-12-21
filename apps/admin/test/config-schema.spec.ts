@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  configFieldErrors,
   childSchema,
   emptyComposite,
   fieldKind,
@@ -84,4 +85,21 @@ it("nhóm Chăn nuôi bao phủ trường con giống, sản phẩm, chuồng v�
 });
 it("marks the chat protocol length as fixed by the schema", () => {
   expect(fieldKind(childSchema(schemaOf("chat"), "maxLength"))).toBe("literal");
+});
+
+it("chỉ rõ từng ô sai kể cả dòng lồng trong bảng Shipper", async () => {
+  const { DEFAULT_GAMEPLAY_CONFIG } = await import("@avoria/game-config");
+  const config = DEFAULT_GAMEPLAY_CONFIG.shipper;
+  const errors = configFieldErrors("shipper", {
+    ...config,
+    motorbikeUnlockLevel: 0,
+    carUnlockLevel: 51,
+    fareTiers: config.fareTiers.map((row, index) =>
+      index === 1 ? { ...row, pct: -1 } : row,
+    ),
+  });
+  expect(errors.get("motorbikeUnlockLevel")).toBe("Nhập số lớn hơn 0.");
+  expect(errors.get("carUnlockLevel")).toBe("Nhập số không quá 50.");
+  expect(errors.has("fareTiers.1.pct")).toBe(true);
+  expect(configFieldErrors("shipper", config).size).toBe(0);
 });

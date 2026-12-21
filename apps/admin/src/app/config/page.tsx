@@ -20,8 +20,10 @@ import {
   formatPathLabel,
   type DomainGroupId,
 } from "../../constants/config-meta";
+import { configFieldErrors } from "../../lib/config-schema";
+import { ConfigFieldResults } from "../../components/config/ConfigFieldResults";
 import { adminApi, useTotpRequired } from "../../lib/admin-api";
-import { useAdminStore, useCan } from "../../lib/admin-store";
+import { draftPayload, useAdminStore, useCan } from "../../lib/admin-store";
 import { ConfigDomain } from "../../lib/admin-mock-data";
 import {
   Button,
@@ -53,15 +55,11 @@ const SPECIALIZED_DOMAINS: ReadonlySet<ConfigDomain> = new Set([
 
 function ConfigManagementContent() {
   const searchParams = useSearchParams();
+  const store = useAdminStore();
   const {
     activeDomain,
     domainVersions,
-    cropsConfig,
     livestockMap,
-    inventoryConfig,
-    energyConfig,
-    careConfig,
-    homeConfig,
     rawConfig,
     publishedConfig,
     configLoaded,
@@ -71,7 +69,9 @@ function ConfigManagementContent() {
     publishDomainConfig,
     rollbackDomainConfig,
     validateDomainConfig,
-  } = useAdminStore();
+    loadDraft,
+  } = store;
+  const draft = draftPayload(store, activeDomain);
 
   const canPublish = useCan("config.publish");
   const [choosing, setChoosing] = useState(false);
@@ -96,6 +96,9 @@ function ConfigManagementContent() {
   const [changes, setChanges] = useState<
     { path: string; from: unknown; to: unknown }[] | null
   >(null);
+  const [fieldQuery, setFieldQuery] = useState("");
+  const [invalidPaths, setInvalidPaths] = useState<string[]>([]);
+  const [dialog, setDialog] = useState<"changes" | "publish" | null>(null);
   const [validationError, setValidationError] = useState("");
 
   // Đồng bộ domain từ URL ?domain=... (khi mở từ trang Tra cứu Cấu hình)
@@ -146,27 +149,47 @@ function ConfigManagementContent() {
   }, [groupFilter, domainSearch]);
 
   useEffect(() => {
+    setFieldQuery("");
+    setInvalidPaths([]);
+    setPublishReason("");
+    setTotpCode("");
+  }, [activeDomain]);
+
+  useEffect(() => {
     setChanges(null);
     setValidationError("");
-  }, [
-    activeDomain,
-    cropsConfig,
-    livestockMap,
-    inventoryConfig,
-    energyConfig,
-    careConfig,
-    homeConfig,
-    rawConfig,
-  ]);
+    setDialog(null);
+  }, [activeDomain, draft]);
+
+  const errors = invalidPaths.length
+    ? configFieldErrors(activeDomain, draft)
+    : new Map<string, string>();
 
   const handleValidate = async () => {
     setIsValidating(true);
     setValidationError("");
+    const current = () => {
+      const state = useAdminStore.getState();
+      return (
+        activeDomain === state.activeDomain &&
+        draft === draftPayload(state, activeDomain)
+      );
+    };
     try {
-      setChanges((await validateDomainConfig(activeDomain)).changes);
+      const result = await validateDomainConfig(activeDomain);
+      if (!current()) return;
+      setInvalidPaths([]);
+      setChanges(result.changes);
     } catch (e) {
+      if (!current()) return;
       setChanges(null);
-      setValidationError((e as Error).message);
+      const message = (e as Error).message;
+      setValidationError(message);
+      const issues = configFieldErrors(activeDomain, draft);
+      if (issues.size && message.startsWith("Config ")) {
+        setFieldQuery("");
+        setInvalidPaths([...issues.keys()]);
+      }
     } finally {
       setIsValidating(false);
     }
@@ -237,10 +260,10 @@ function ConfigManagementContent() {
 
   return (
     <AdminShell>
-      <div className="space-y-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
         <PageHeader
           title="Sửa cấu hình game"
-          description={`${CONFIG_DOMAINS_META.length} phân hệ cấu hình độc lập theo ADR-026. Chỉnh trực quan trên biểu mẫu → Kiểm tra Zod Schema → Publish.`}
+          description={`${CONFIG_DOMAINS_META.length} phân hệ. Kiểm tra bản nháp và xem khác biệt trước khi phát hành.`}
         />
 
         <Button
@@ -409,20 +432,6 @@ function ConfigManagementContent() {
                 Khôi phục phiên bản cũ
               </Button>
             )}
-
-            <div className="ml-auto flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <span className="text-primary">1. Sửa nháp</span>
-              <span className="text-muted-foreground">→</span>
-              <span
-                className={
-                  validationSuccess ? "text-primary" : "text-muted-foreground"
-                }
-              >
-                2. Kiểm tra Schema
-              </span>
-              <span className="text-muted-foreground">→</span>
-              <span className="text-muted-foreground">3. Publish</span>
-            </div>
           </CardContent>
         </Card>
 
@@ -432,206 +441,246 @@ function ConfigManagementContent() {
           version={currentVersion}
           live={publishedConfig[activeDomain]}
           canPublish={canPublish}
-          onDraft={(data) =>
-            useAdminStore.getState().loadDraft(activeDomain, data)
-          }
+          onDraft={(data) => loadDraft(activeDomain, data)}
         />
 
-        {/* Nội dung chính & Sidebar Publish */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-8 space-y-5 min-w-0">
-            <LivestockConfigEditor
-              animal={animal}
-              selectedAnimal={selectedAnimal}
-              setSelectedAnimal={setSelectedAnimal}
+        <div className="flex items-center gap-3">
+          <Input
+            type="search"
+            value={fieldQuery}
+            aria-label="Tìm trường trong phân hệ"
+            placeholder="Tìm trường theo tên, ví dụ giá, cấp…"
+            onChange={(event) => {
+              setFieldQuery(event.target.value);
+              setInvalidPaths([]);
+            }}
+          />
+          {(fieldQuery || invalidPaths.length > 0) && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFieldQuery("");
+                setInvalidPaths([]);
+              }}
+            >
+              Hiện tất cả
+            </Button>
+          )}
+        </div>
+        <div className="space-y-5 min-w-0">
+          {fieldQuery.trim() || invalidPaths.length ? (
+            <ConfigFieldResults
+              domain={activeDomain}
+              draft={draft}
+              base={publishedConfig[activeDomain]}
+              query={fieldQuery}
+              errors={errors}
+              paths={invalidPaths}
+              onChange={(value) => loadDraft(activeDomain, value)}
             />
-            <CropsConfigEditor />
-            <OtherConfigEditors />
-            {activeDomain === "characters" && <CharactersEditor />}
-            {activeDomain === "vehicles" && <VehiclesEditor />}
-            {!isSpecializedDomain && (
-              <StructuredConfig
-                key={activeDomain}
-                data={rawConfig[activeDomain]}
-                domain={activeDomain}
-                base={publishedConfig[activeDomain]}
-                editable
-                onChange={(nextVal) =>
-                  useAdminStore.setState((s) => ({
-                    rawConfig: { ...s.rawConfig, [activeDomain]: nextVal },
-                  }))
-                }
+          ) : (
+            <>
+              <LivestockConfigEditor
+                animal={animal}
+                selectedAnimal={selectedAnimal}
+                setSelectedAnimal={setSelectedAnimal}
               />
+              <CropsConfigEditor />
+              <OtherConfigEditors />
+              {activeDomain === "characters" && <CharactersEditor />}
+              {activeDomain === "vehicles" && <VehiclesEditor />}
+              {!isSpecializedDomain && (
+                <StructuredConfig
+                  key={activeDomain}
+                  data={rawConfig[activeDomain]}
+                  domain={activeDomain}
+                  base={publishedConfig[activeDomain]}
+                  editable
+                  onChange={(value) => loadDraft(activeDomain, value)}
+                />
+              )}
+            </>
+          )}
+        </div>
+        {/* Economic Impact Card */}
+        {activeDomain === "livestock" && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">
+                Ước tính kinh tế ({animal.name})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-[1fr_auto] gap-y-2 text-xs">
+              <span className="text-muted-foreground">Xu sinh ra / giờ</span>
+              <strong className="font-mono text-primary tabular-nums">
+                {xuPerHour} Xu/h
+              </strong>
+              <span className="text-muted-foreground">XP sinh ra / giờ</span>
+              <strong className="font-mono text-primary tabular-nums">
+                {xpPerHour} XP/h
+              </strong>
+              <span className="text-muted-foreground">Thức ăn / giờ</span>
+              <strong className="font-mono text-foreground tabular-nums">
+                {Math.round(
+                  (60 / animal.cycleMinutes) * animal.feedPerCycle * 10,
+                ) / 10}{" "}
+                phần
+              </strong>
+            </CardContent>
+          </Card>
+        )}
+
+        <ConfigEditorial publication={publication} canPublish={canPublish} />
+        <div className="sticky bottom-2 mt-auto z-20 flex flex-wrap items-center justify-end gap-2 rounded-xl border bg-card p-3 shadow-lg">
+          <div className="mr-auto max-w-xl text-sm" role="status">
+            {errors.size ? (
+              <Button
+                variant="outline"
+                className="text-destructive"
+                onClick={() => {
+                  const target =
+                    document.querySelector<HTMLElement>("[data-field-error]");
+                  target?.scrollIntoView({ block: "center" });
+                  (
+                    target?.querySelector<HTMLElement>(
+                      "input, textarea, [role=combobox], [role=switch]",
+                    ) ?? target
+                  )?.focus({ preventScroll: true });
+                }}
+              >
+                Tới lỗi đầu tiên ({errors.size})
+              </Button>
+            ) : validationError ? (
+              <p className="max-h-24 overflow-auto text-destructive">
+                {validationError}
+              </p>
+            ) : changes ? (
+              changes.length ? (
+                `${changes.length} thay đổi hợp lệ`
+              ) : (
+                "Hợp lệ, không có thay đổi"
+              )
+            ) : (
+              activeDomainMeta?.label
+            )}
+            {!canPublish && (
+              <p className="text-xs">
+                Bạn có thể kiểm tra nhưng chưa có quyền phát hành.
+              </p>
             )}
           </div>
-
-          <aside className="lg:col-span-4 space-y-5">
-            {/* Validation Checklist */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-                <CardTitle className="text-sm">Kiểm tra Zod Schema</CardTitle>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleValidate}
-                  disabled={isValidating}
-                  className="h-7 px-2.5 text-xs"
-                >
-                  {isValidating ? "Đang quét…" : "Validate"}
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {validationError ? (
-                  <p
-                    role="alert"
-                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-500 whitespace-pre-wrap"
-                  >
-                    {validationError}
-                  </p>
-                ) : changes === null ? (
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Bấm Validate để server kiểm bản nháp và liệt kê khác biệt so
-                    với bản đang chạy. Publish chỉ mở sau khi validate thành
-                    công.
-                  </p>
-                ) : changes.length === 0 ? (
-                  <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                    Hợp lệ, không có thay đổi so với bản đang chạy.
-                  </p>
-                ) : (
-                  <ul className="space-y-2 text-xs max-h-64 overflow-y-auto">
-                    {changes.map((c) => (
-                      <li
-                        key={c.path}
-                        className="flex items-start gap-2 rounded-lg border border-border/70 bg-muted/30 p-2.5"
-                      >
-                        <Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-500" />
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="font-semibold text-foreground break-words">
-                            {formatPathLabel(c.path)}
-                          </div>
-                          <div className="text-muted-foreground break-words">
-                            <span className="line-through opacity-75">
-                              {formatHumanValue(c.from)}
-                            </span>
-                            {" → "}
-                            <span className="font-semibold text-primary">
-                              {formatHumanValue(c.to)}
-                            </span>
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Economic Impact Card */}
-            {activeDomain === "livestock" && (
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm">
-                    Ước tính kinh tế ({animal.name})
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="grid grid-cols-[1fr_auto] gap-y-2 text-xs">
-                  <span className="text-muted-foreground">
-                    Xu sinh ra / giờ
-                  </span>
-                  <strong className="font-mono text-primary tabular-nums">
-                    {xuPerHour} Xu/h
-                  </strong>
-                  <span className="text-muted-foreground">
-                    XP sinh ra / giờ
-                  </span>
-                  <strong className="font-mono text-primary tabular-nums">
-                    {xpPerHour} XP/h
-                  </strong>
-                  <span className="text-muted-foreground">Thức ăn / giờ</span>
-                  <strong className="font-mono text-foreground tabular-nums">
-                    {Math.round(
-                      (60 / animal.cycleMinutes) * animal.feedPerCycle * 10,
-                    ) / 10}{" "}
-                    phần
-                  </strong>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Publish Form: chỉ vai trò có config.publish mới thấy */}
-            {!canPublish ? (
-              <p className="text-xs text-muted-foreground">
-                Vai trò của bạn chỉ xem và Validate; Publish cần quyền Owner.
-              </p>
-            ) : (
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm">
-                    Publish {activeDomain}@v{currentVersion + 1}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={handlePublish} className="space-y-3.5">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs">
-                        Lý do publish{" "}
-                        <span className="text-destructive">*</span>
-                      </Label>
-                      <Textarea
-                        rows={2}
-                        required
-                        value={publishReason}
-                        onChange={(e) => setPublishReason(e.target.value)}
-                        placeholder={`Ví dụ: Cập nhật thông số ${activeDomainMeta?.label ?? activeDomain} v${currentVersion + 1}`}
-                        className="text-xs min-h-[64px]"
-                      />
-                    </div>
-
-                    {totpRequired && (
-                      <div className="space-y-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3">
-                        <Label className="flex items-center gap-1.5 text-xs font-semibold text-rose-500">
-                          <Shield className="h-3.5 w-3.5" />
-                          TOTP MFA (6 chữ số)
-                        </Label>
-                        <Input
-                          inputMode="numeric"
-                          maxLength={6}
-                          placeholder="123456"
-                          value={totpCode}
-                          onChange={(e) =>
-                            setTotpCode(
-                              e.target.value.replace(/\D/g, "").slice(0, 6),
-                            )
-                          }
-                          className="h-9 border-rose-500/40 text-center font-mono tracking-[0.25em] tabular-nums"
-                        />
-                      </div>
-                    )}
-
-                    <Button
-                      type="submit"
-                      disabled={!validationSuccess || publishing}
-                      title={
-                        validationSuccess
-                          ? undefined
-                          : changes?.length === 0
-                            ? "Không có thay đổi để publish"
-                            : "Validate bản nháp trước khi publish"
-                      }
-                      className="w-full font-semibold"
-                    >
-                      <Upload className="h-4 w-4" />
-                      Xuất bản {activeDomain}@v{currentVersion + 1}
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-            )}
-          </aside>
+          <Button
+            disabled={isValidating || publishing}
+            onClick={handleValidate}
+          >
+            {isValidating ? "Đang kiểm tra…" : "Kiểm tra"}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!validationSuccess}
+            onClick={() => setDialog("changes")}
+          >
+            Xem khác biệt
+          </Button>
+          {canPublish && (
+            <Button
+              disabled={!validationSuccess || publishing}
+              onClick={() => setDialog("publish")}
+            >
+              Phát hành
+            </Button>
+          )}
         </div>
-        <ConfigEditorial publication={publication} canPublish={canPublish} />
+        <Modal
+          isOpen={dialog === "changes"}
+          onClose={() => setDialog(null)}
+          title="Khác biệt so với bản đang chạy"
+        >
+          {changes && (
+            <ul className="space-y-2 text-xs max-h-64 overflow-y-auto">
+              {changes.map((c) => (
+                <li
+                  key={c.path}
+                  className="flex items-start gap-2 rounded-lg border border-border/70 bg-muted/30 p-2.5"
+                >
+                  <Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-500" />
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-semibold text-foreground break-words">
+                      {formatPathLabel(c.path)}
+                    </div>
+                    <div className="text-muted-foreground break-words">
+                      <span className="line-through opacity-75">
+                        {formatHumanValue(c.from)}
+                      </span>
+                      {" → "}
+                      <span className="font-semibold text-primary">
+                        {formatHumanValue(c.to)}
+                      </span>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Modal>
+        {canPublish && (
+          <Modal
+            isOpen={dialog === "publish"}
+            onClose={() => setDialog(null)}
+            title={`Phát hành ${activeDomainMeta?.label} v${currentVersion + 1}`}
+          >
+            <form onSubmit={handlePublish} className="space-y-3.5">
+              <div className="space-y-1.5">
+                <Label className="text-xs">
+                  Lý do phát hành <span className="text-destructive">*</span>
+                </Label>
+                <Textarea
+                  rows={2}
+                  required
+                  value={publishReason}
+                  onChange={(e) => setPublishReason(e.target.value)}
+                  placeholder={`Ví dụ: Cập nhật thông số ${activeDomainMeta?.label ?? activeDomain} v${currentVersion + 1}`}
+                  className="text-xs min-h-[64px]"
+                />
+              </div>
+
+              {totpRequired && (
+                <div className="space-y-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3">
+                  <Label className="flex items-center gap-1.5 text-xs font-semibold text-rose-500">
+                    <Shield className="h-3.5 w-3.5" />
+                    TOTP MFA (6 chữ số)
+                  </Label>
+                  <Input
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="123456"
+                    value={totpCode}
+                    onChange={(e) =>
+                      setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                    }
+                    className="h-9 border-rose-500/40 text-center font-mono tracking-[0.25em] tabular-nums"
+                  />
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                disabled={!validationSuccess || publishing}
+                title={
+                  validationSuccess
+                    ? undefined
+                    : changes?.length === 0
+                      ? "Không có thay đổi để phát hành"
+                      : "Kiểm tra bản nháp trước khi phát hành"
+                }
+                className="w-full font-semibold"
+              >
+                <Upload className="h-4 w-4" />
+                Phát hành {activeDomain}@v{currentVersion + 1}
+              </Button>
+            </form>
+          </Modal>
+        )}
       </div>
 
       {/* Modal chọn phiên bản Rollback (thay window.prompt) */}
@@ -639,7 +688,7 @@ function ConfigManagementContent() {
         isOpen={rollbackOpen}
         onClose={() => setRollbackOpen(false)}
         title={`Khôi phục ${activeDomainMeta?.label ?? activeDomain}`}
-        description="Chọn phiên bản cũ để nạp vào bản nháp, sau đó kiểm tra lại và Publish để áp dụng."
+        description="Chọn phiên bản cũ để nạp vào bản nháp, sau đó kiểm tra lại và phát hành để áp dụng."
       >
         <div className="space-y-3">
           {versionsError ? (
