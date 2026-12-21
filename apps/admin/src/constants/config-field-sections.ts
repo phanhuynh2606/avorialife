@@ -39,12 +39,12 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
     {
       label: "③ Nhiệm vụ tân thủ & mở đất",
-      desc: "Áp dụng ngay khi Publish.",
+      desc: "Áp dụng ngay khi phát hành.",
       keys: ["tutorial", "plotMilestoneXuPerPlot"],
     },
     {
       label: "④ Cốt truyện",
-      desc: "Áp dụng ngay khi Publish. Cấp yêu cầu không được giảm theo chuỗi.",
+      desc: "Áp dụng ngay khi phát hành. Cấp yêu cầu không được giảm theo chuỗi.",
       keys: ["story"],
     },
     {
@@ -260,7 +260,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
     {
       label: "Danh mục loài",
-      desc: "Giá theo Xu hoặc Kim cương, thức ăn, quà và hiệu ứng theo loài.",
+      desc: "Giá theo Xu hoặc Lượng, thức ăn, quà và hiệu ứng theo loài.",
       keys: ["species"],
     },
   ],
@@ -343,7 +343,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
   vehicles: [
     {
       label: "Mẫu xe, giá & vận hành",
-      desc: "Giá theo Xu hoặc Kim cương, tốc độ cấu hình theo m/s, tầm di chuyển theo mét, sạc theo giây.",
+      desc: "Giá theo Xu hoặc Lượng, tốc độ cấu hình theo m/s, tầm di chuyển theo mét, sạc theo giây.",
       keys: null,
     },
   ],
@@ -691,7 +691,7 @@ export const FIELD_HINTS: Record<string, string> = {
   harvestEnergy: "Điểm thể lực tiêu hao mỗi lượt thu hái.",
   priceXu: "Số Xu cần trả.",
   priceGems:
-    "Số Kim cương cần trả, giá trị null nghĩa là không bán bằng Kim cương.",
+    "Số Lượng cần trả, giá trị null nghĩa là không bán bằng Lượng.",
   speed: "Tốc độ lưu theo mét/giây.",
   rangeM: "Quãng đường tối đa khi đầy năng lượng, tính bằng mét.",
   chargeSeconds: "Số giây để sạc đầy xe điện.",

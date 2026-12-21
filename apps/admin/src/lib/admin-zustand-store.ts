@@ -33,6 +33,7 @@ export interface AdminState {
   players: PlayerData[];
   /** Từ khoá đang tìm: loadAll tải lại theo từ khoá này để danh sách không nhảy về 50 người mới nhất. */
   playerQuery: string;
+  playerSearchError: string;
   playersHasMore: boolean;
   /** Tìm phía server (email/username/tên/id); append = trang tiếp theo. */
   searchPlayers: (q: string, append?: boolean) => Promise<void>;
@@ -47,6 +48,7 @@ export interface AdminState {
   /** loadAll đang chạy, và tên các nguồn lỗi ở lần tải gần nhất (AdminShell báo + nút thử lại). */
   loading: boolean;
   loadErrors: string[];
+  accessDenied: string[];
   cropsConfig: Record<string, CropConfigItem>;
   livestockMap: Record<string, LivestockConfigItem>;
   inventoryConfig: InventoryDomainConfig;
@@ -158,6 +160,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   pendingAdjustToken: null,
   players: [],
   playerQuery: "",
+  playerSearchError: "",
   playersHasMore: false,
   ledger: [],
   auditLogs: [],
@@ -168,6 +171,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   configError: null,
   loading: false,
   loadErrors: [],
+  accessDenied: [],
   cropsConfig: {},
   livestockMap: {},
   inventoryConfig: {} as InventoryDomainConfig,
@@ -199,10 +203,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         isAuthenticated: true,
         user: toAdminUser(res.admin),
       });
-      get().showNotification(
-        `Đăng nhập thành công (${res.admin.role})`,
-        "success",
-      );
+      get().showNotification("Đăng nhập thành công", "success");
       await get().loadAll();
       return true;
     } catch (e) {
@@ -234,6 +235,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     set({
       loading: false,
       // 403 = vai trò không có quyền mục đó (vd. Support xem Giftcode), không phải lỗi tải
+      accessDenied: [players, audit, giftcodes, cfg, rbac].flatMap((r, i) =>
+        r.status === "rejected" && (r.reason as {status?:number}).status === 403 ? [labels[i]!] : []),
       loadErrors: [players, audit, giftcodes, cfg, rbac].flatMap((r, i) =>
         r.status === "rejected" &&
         (r.reason as { status?: number }).status !== 403
@@ -260,6 +263,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         toAdminUser({ id: claims.sub, email: claims.email, role: claims.role }),
       // Ghép theo id: trang 1 cập nhật số mới, các dòng đã "Tải thêm" vẫn giữ để Admin không bị đổi người đang chọn
       ...(players.status === "fulfilled" && {
+        playerSearchError: "",
         players: mergePlayers(players.value.map(toPlayer), get().players),
         playersHasMore:
           players.value.length === PLAYER_PAGE || get().playersHasMore,
@@ -322,10 +326,14 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       const next = rows.map(toPlayer);
       set({
         playerQuery: q,
+        loadErrors: get().loadErrors.filter((label) => label !== "Người chơi"),
+        playerSearchError: "",
         players: append ? [...get().players, ...next] : next,
         playersHasMore: rows.length === PLAYER_PAGE,
       });
     } catch (e) {
+      if (seq !== searchSeq) return;
+      if (!append) set({ playerSearchError: (e as Error).message });
       get().showNotification((e as Error).message, "error");
     }
   },
@@ -342,8 +350,13 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   logout: () => {
+    searchSeq++;
     adminToken.clear();
     set({
+      playerSearchError: "",
+      playerQuery: "",
+      accessDenied: [],
+      loadErrors: [],
       user: null,
       isAuthenticated: false,
       players: [],
@@ -511,7 +524,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       ));
       await get().loadAll();
       get().showNotification(
-        `Đã xuất bản ${domain}@v${res.version}. ${res.effectiveNote}`,
+        `Đã phát hành phiên bản ${res.version}. ${res.effectiveNote}`,
         "success",
       );
       return res;
@@ -537,7 +550,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       );
       get().loadDraft(domain, prev.data);
       get().showNotification(
-        `Đã nạp ${domain}@v${version} vào bản nháp, kiểm tra rồi publish để áp dụng`,
+        `Đã nạp phiên bản ${version} vào bản nháp, kiểm tra rồi phát hành để áp dụng`,
         "info",
       );
     } catch (e) {

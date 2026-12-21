@@ -93,7 +93,7 @@ export function ComparisonTable({
           <tr>
             <th className="p-2">Mục</th>
             <th className="p-2">Đang chạy</th>
-            <th className="p-2">Theo code</th>
+            <th className="p-2">Theo mặc định</th>
           </tr>
         </thead>
         <tbody>
@@ -167,7 +167,7 @@ export function CodeComparison({
         variant="outline"
         onClick={() => (data ? setData(undefined) : compare())}
       >
-        {data ? "Đóng so sánh" : "So với code"}
+        {data ? "Đóng so sánh" : "So với mặc định"}
       </Button>
       {message && <p role="status">{message}</p>}
       {data && (
@@ -189,12 +189,12 @@ export function CodeComparison({
           />}
           {!data.changes.length ? (
             <p className="text-sm">
-              Không có ô nào khác code. Không cần làm gì.
+              Không có ô nào khác mặc định. Không cần làm gì.
             </p>
           ) : (
             <>
               <p className="text-sm text-muted-foreground">
-                {data.changes.length} ô đang khác code. Bỏ chọn ô muốn giữ như
+                {data.changes.length} ô đang khác mặc định. Bỏ chọn ô muốn giữ như
                 hiện tại, bấm nút bên dưới để đưa vào bản nháp, rồi kiểm tra và phát hành.
               </p>
               {canPublish && (
@@ -209,7 +209,7 @@ export function CodeComparison({
                     )
                   }
                 >
-                  Lấy {selected.length} ô theo code
+                  Lấy {selected.length} ô theo mặc định
                 </Button>
               )}
             </>

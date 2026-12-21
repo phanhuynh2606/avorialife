@@ -229,7 +229,7 @@ export function EventSchedulePanel() {
         </Link>
       </div>
       <ul className={listLayout}>
-        {!state.rows.length && (
+        {!state.error && !state.loading && !state.rows.length && (
           <li className={listRow}>Chưa có lịch sự kiện.</li>
         )}
         {state.rows.map((row) => (

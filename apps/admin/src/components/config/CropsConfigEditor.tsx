@@ -1,5 +1,6 @@
 "use client";
 
+import { CodeDetails } from "../../components/CodeDetails";
 import { FIELD_HINTS, FIELD_SECTIONS } from "../../constants/config-meta";
 import { Edit3 } from "lucide-react";
 import { useState } from "react";
@@ -63,7 +64,7 @@ export function CropsConfigEditor() {
         <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <Edit3 className="h-4 w-4 text-primary" />
-            Chỉnh sửa thông số cây: {selectedCrop.name} ({selectedCrop.code})
+            Thông số cây {selectedCrop.name}
           </CardTitle>
           <span className="font-mono text-xs text-muted-foreground">
             Cấp mở khóa: Lv {selectedCrop.unlockLevel}
@@ -259,7 +260,7 @@ export function CropsConfigEditor() {
                     {crop.name}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
-                    {crop.code}
+                    <CodeDetails code={crop.code} />
                   </TableCell>
                   <TableCell className="font-mono tabular-nums">
                     Lv {crop.unlockLevel}

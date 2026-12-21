@@ -112,7 +112,7 @@ export function ConfigFieldResults({
     <div className="grid gap-3 sm:grid-cols-2">{results}</div>
   ) : (
     <p role="status" className="text-sm text-muted-foreground">
-      Không tìm thấy trường phù hợp.
+      Không khớp bộ lọc. Đang lọc theo {query.trim() || "trường có lỗi"}.
     </p>
   );
 }

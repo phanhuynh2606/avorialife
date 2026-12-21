@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyList } from "../EmptyList";
 import {
   ADMIN_SUPPORT,
   SUPPORT_CATEGORIES,
@@ -167,7 +168,7 @@ function SupportQueue() {
       {error && (
         <div className="space-y-2">
           <p role="alert" className="text-destructive">
-            {error}
+            Lỗi tải phiếu hỗ trợ. {error}
           </p>
           <Button
             variant="outline"
@@ -182,7 +183,22 @@ function SupportQueue() {
       )}
       {saved && <p role="status">{saved}</p>}
       {!tickets && !error && <p role="status">Đang tải phiếu hỗ trợ…</p>}
-      {tickets?.length === 0 && <p>Không có phiếu hỗ trợ phù hợp.</p>}
+      {!error && tickets?.length === 0 && (
+        <EmptyList
+          disabled={busy}
+          filters={[
+            status && STATUS_LABELS[status as SupportStatus],
+            category && CATEGORY_LABELS[category as SupportCategory],
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          clear={() => {
+            setStatus("");
+            setCategory("");
+            resetQueue();
+          }}
+        />
+      )}
       {tickets && tickets.length > 0 && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Card className="min-w-0">
@@ -492,7 +508,7 @@ function TicketEditor({
           ) : (
             role && (
               <p className="text-sm text-muted-foreground">
-                Chỉ Owner có quyền đền bù.
+                Chỉ chủ quản có quyền đền bù.
               </p>
             )
           )}

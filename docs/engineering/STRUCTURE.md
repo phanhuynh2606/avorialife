@@ -346,9 +346,9 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ### `apps/admin` — bảng quản trị nội bộ
 
+- [Nhãn nhật ký](../../apps/admin/src/constants/audit-labels.ts) phục vụ Tổng quan và Phân quyền. [CodeDetails](../../apps/admin/src/components/CodeDetails.tsx) hiển thị mã khi cần sao chép. [EmptyList](../../apps/admin/src/components/EmptyList.tsx) phân biệt lỗi tải, chưa có dữ liệu và bộ lọc không khớp.
 - [useRewardItems](../../apps/admin/src/hooks/use-reward-items.tsx) dùng danh mục Admin để tìm quà theo tên hoặc mã trong thư hàng loạt và Giftcode.
 
-- [Nhãn giao dịch](../../packages/contracts/src/wallet.ts) dùng chung cho API và [Admin](../../apps/admin/src/constants/ledger-labels.ts). Admin giữ mã gốc để tra cứu.
 - [Nhãn giao dịch](../../packages/contracts/src/wallet.ts) dùng chung cho API và [Admin](../../apps/admin/src/constants/ledger-labels.ts). Admin giữ mã gốc để tra cứu. [Kiểm tra giao diện Ví](../handoff/admin/wallet/README.md).
 - Xem [hướng dẫn Admin](../../apps/admin/AGENTS.md). Dùng Tailwind và [bộ component của dashboard](../../apps/admin/src/components/ui/). Các trang trong `src/app/` gọi `/admin/v1/` qua [admin-api.ts](../../apps/admin/src/lib/admin-api.ts). Server kiểm quyền cho từng thao tác.
 - `ConfigFieldResults` trong `src/components/config/` lọc ô theo đường dẫn và hiển thị lỗi. [Ảnh thử nghiệm](../handoff/admin/config-forms/README.md).

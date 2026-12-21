@@ -27,8 +27,6 @@ export interface AuditLogEntry {
   module: string;
   action: string;
   target: string;
-  scope: "Production";
-  ip: string;
   reason: string;
   diff: string;
   beforeData?: unknown;

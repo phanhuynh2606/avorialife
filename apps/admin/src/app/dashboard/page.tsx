@@ -1,5 +1,6 @@
 "use client";
 
+import { auditLabel, auditTarget } from "../../constants/audit-labels";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AdminAnalyticsOverview } from "@avoria/contracts";
@@ -35,7 +36,7 @@ const RANGES = [
 const num = (v: string | number) => Number(v).toLocaleString("vi-VN");
 
 export default function DashboardPage() {
-  const { auditLogs, user } = useAdminStore();
+  const { auditLogs, user, loadErrors, accessDenied, loading } = useAdminStore();
   const { live } = useLive();
   const [days, setDays] = useState("1");
   const [stats, setStats] = useState<AdminAnalyticsOverview | null>(null);
@@ -146,18 +147,18 @@ export default function DashboardPage() {
                 Thao tác Admin gần đây
               </CardTitle>
               <Link href="/access" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                Toàn bộ Audit Log
+                Toàn bộ nhật ký
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </CardHeader>
             <CardContent className="space-y-2.5">
-              {auditLogs.length === 0 && <p className="text-sm text-muted-foreground">Chưa có thao tác nào.</p>}
+              {!loading && !accessDenied.includes("Nhật ký") && !loadErrors.includes("Nhật ký") && auditLogs.length === 0 && <p className="text-sm text-muted-foreground">Chưa có thao tác nào.</p>}
               {auditLogs.slice(0, 5).map((log) => (
                 <div key={log.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/35 px-3.5 py-2.5">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-primary/12 border border-primary/20 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-primary">{log.action}</span>
-                      <span className="text-sm font-semibold text-foreground truncate">{log.target}</span>
+                      <span className="rounded bg-primary/12 border border-primary/20 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-primary">{auditLabel(log.action)}</span>
+                      <span className="text-sm font-semibold text-foreground truncate">{auditTarget(log.target)}</span>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground truncate">{log.reason}</p>
                   </div>

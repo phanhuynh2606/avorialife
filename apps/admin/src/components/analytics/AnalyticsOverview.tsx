@@ -1,5 +1,7 @@
 "use client";
 
+import { ledgerLabel } from "../../constants/ledger-labels";
+import { CodeDetails } from "../../components/CodeDetails";
 import { useEffect, useState } from "react";
 import type { AdminAnalyticsOverview } from "@avoria/contracts";
 import { AlertTriangle, RefreshCw } from "lucide-react";
@@ -135,7 +137,7 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
     <div className="grid gap-5 xl:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Hoàn thành tân thủ (FTUE)</CardTitle>
+          <CardTitle>Hoàn thành hướng dẫn tân thủ</CardTitle>
           <CardDescription>
             Tỷ lệ trên số người đã nhận thưởng bước 1 trong kỳ.
           </CardDescription>
@@ -176,7 +178,7 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Người chơi quay lại (Retention)</CardTitle>
+          <CardTitle>Người chơi quay lại</CardTitle>
           <CardDescription>
             Mỗi mốc tính trên các nhóm đã có đủ ngày quan sát kể từ phiên đầu
             tiên ghi nhận.
@@ -406,7 +408,7 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
                 {economy.reasons.map((row) => (
                   <TableRow key={row.reason}>
                     <TableCell className="font-mono text-xs font-medium">
-                      {row.reason}
+                      {ledgerLabel(row.reason)}<CodeDetails code={row.reason} />
                     </TableCell>
                     <TableCell className="tabular-nums font-mono text-emerald-600 dark:text-emerald-400">
                       {integer.format(BigInt(row.faucet))}

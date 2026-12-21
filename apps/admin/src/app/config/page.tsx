@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyList } from "../../components/EmptyList";
+import { CodeDetails } from "../../components/CodeDetails";
 import type { AdminPublishResponse } from "@avoria/contracts";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -132,7 +134,7 @@ function ConfigManagementContent() {
   const validationSuccess =
     changes !== null && changes.length > 0 && !validationError;
   const currentVersion = domainVersions[activeDomain] || 1;
-  const draftVersion = `v${currentVersion + 1}-draft`;
+  const draftVersion = `v${currentVersion + 1}`;
   const isSpecializedDomain = SPECIALIZED_DOMAINS.has(activeDomain);
 
   const filteredDomains = useMemo(() => {
@@ -277,7 +279,10 @@ function ConfigManagementContent() {
             : `${activeDomain === "events" ? "Sửa mẫu sự kiện" : activeDomainMeta?.label} · Đổi phân hệ`}
         </Button>
         {activeDomain === "events" && (
-          <Link className="text-sm text-primary underline" href="/ops?tab=events">
+          <Link
+            className="text-sm text-primary underline"
+            href="/ops?tab=events"
+          >
             Mở đợt sự kiện (lên lịch)
           </Link>
         )}
@@ -329,7 +334,18 @@ function ConfigManagementContent() {
               </div>
 
               {filteredDomains.length === 0 && (
-                <p role="status">Không tìm thấy phân hệ.</p>
+                <EmptyList
+                  filters={[
+                    domainSearch,
+                    DOMAIN_GROUPS.find((g) => g.id === groupFilter)?.label,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  clear={() => {
+                    setDomainSearch("");
+                    setGroupFilter("all");
+                  }}
+                />
               )}
               <div className="grid max-h-72 overflow-y-auto grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {filteredDomains.map((domain) => {
@@ -375,7 +391,7 @@ function ConfigManagementContent() {
                         >
                           {v
                             ? `Đang dùng bản lưu v${v}`
-                            : "Đang dùng mặc định code"}
+                            : "Đang dùng giá trị mặc định"}
                         </span>
                       </div>
                       <span className="w-full text-[11px] text-muted-foreground">
@@ -393,12 +409,12 @@ function ConfigManagementContent() {
           <CardContent className="flex flex-wrap items-center gap-6 px-5 py-4">
             <div className="space-y-0.5">
               <div className="text-[11px] text-muted-foreground">
-                Bản đang chạy (Live)
+                Bản đang chạy
               </div>
               <span className="inline-flex rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                 {domainVersions[activeDomain]
                   ? `Đang dùng bản lưu v${currentVersion}`
-                  : "Đang dùng mặc định code"}
+                  : "Đang dùng giá trị mặc định"}
               </span>
             </div>
 
@@ -409,6 +425,7 @@ function ConfigManagementContent() {
               <span className="inline-flex rounded-md border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-400">
                 {draftVersion}
               </span>
+              <CodeDetails title="Mã phân hệ" code={activeDomain} />
             </div>
 
             {currentVersion > 1 && (
@@ -453,7 +470,7 @@ function ConfigManagementContent() {
                 setInvalidPaths([]);
               }}
             >
-              Hiện tất cả
+              Bỏ lọc
             </Button>
           )}
         </div>
@@ -666,7 +683,7 @@ function ConfigManagementContent() {
                 className="w-full font-semibold"
               >
                 <Upload className="h-4 w-4" />
-                Phát hành {activeDomain}@v{currentVersion + 1}
+                Phát hành {activeDomainMeta?.label} v{currentVersion + 1}
               </Button>
             </form>
           </Modal>
@@ -698,10 +715,15 @@ function ConfigManagementContent() {
                 >
                   <div>
                     <div className="font-mono text-sm font-semibold text-foreground">
-                      {activeDomain}@v{item.version}
+                      {activeDomainMeta?.label} v{item.version}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      Trạng thái lưu trữ: {item.status}
+                      {{
+                        DRAFT: "Bản nháp",
+                        VALIDATED: "Đã kiểm tra",
+                        PUBLISHED: "Đã phát hành",
+                        ARCHIVED: "Đã lưu trữ",
+                      }[item.status] ?? "Phiên bản cũ"}
                     </div>
                   </div>
                   <Button

@@ -1,5 +1,6 @@
 "use client";
 
+import { CodeDetails } from "../../components/CodeDetails";
 import { useState } from "react";
 import Link from "next/link";
 import { Edit3, ShoppingBag } from "lucide-react";
@@ -8,7 +9,6 @@ import { useAdminStore } from "../../lib/admin-store";
 import {
   Button,
   Card,
-  CardDescription,
   CardHeader,
   CardTitle,
   PageHeader,
@@ -111,7 +111,7 @@ const SHOPS: { id: string; label: string; domain: string; rows: (c: Cfg) => Row[
         code: String(x.id),
         name: String(x.name),
         level: Number(x.unlockLevel ?? 1),
-        price: x.currency === "GEMS" ? `${String(x.price)} KC` : xu(x.price),
+        price: x.currency === "GEMS" ? `${String(x.price)} Lượng` : xu(x.price),
         sort: Number(x.price),
         note: x.isActive === false ? "Đang tắt" : x.perPlayerLimit ? `Tối đa ${String(x.perPlayerLimit)}/người` : undefined,
       })),
@@ -125,14 +125,14 @@ const SHOPS: { id: string; label: string; domain: string; rows: (c: Cfg) => Row[
         code: key,
         name: String(x.name),
         level: Number(x.unlockLevel),
-        price: x.priceGems ? `${xu(x.priceXu)} · ${String(x.priceGems)} KC` : xu(x.priceXu),
+        price: x.priceGems ? `${xu(x.priceXu)} · ${String(x.priceGems)} Lượng` : xu(x.priceXu),
         sort: Number(x.priceXu),
       })),
   },
 ];
 
 export default function ItemsShopPage() {
-  const { rawConfig } = useAdminStore();
+  const { rawConfig, configError, configLoaded } = useAdminStore();
   const [tab, setTab] = useState(SHOPS[0]!.id);
   const shop = SHOPS.find((s) => s.id === tab)!;
   const { sortKey, sortDir, toggleSort, sortRows } = useTableSort<"name" | "level" | "price">();
@@ -147,9 +147,13 @@ export default function ItemsShopPage() {
       <div className="space-y-6">
         <PageHeader
           title="Vật phẩm & Cửa hàng"
-          description="Bảng giá đang áp dụng, đọc từ cấu hình Published. Muốn đổi giá thì sửa ở trang Cấu hình để qua kiểm tra và ghi audit."
+          description="Bảng giá đang áp dụng. Mở cấu hình để sửa giá và kiểm tra trước khi phát hành."
         >
-          <Tabs items={SHOPS.map(({ id, label }) => ({ id, label }))} activeId={tab} onChange={setTab} />
+          <Tabs
+            items={SHOPS.map(({ id, label }) => ({ id, label }))}
+            activeId={tab}
+            onChange={setTab}
+          />
         </PageHeader>
 
         <Card className="overflow-hidden">
@@ -159,7 +163,7 @@ export default function ItemsShopPage() {
                 <ShoppingBag className="h-4 w-4 text-primary" />
                 {shop.label} ({rows.length})
               </CardTitle>
-              <CardDescription>Domain cấu hình: {shop.domain}</CardDescription>
+              <CodeDetails code={shop.domain} title="Mã phân hệ" />
             </div>
             <Button asChild variant="outline" size="sm">
               <Link href={`/config?domain=${shop.domain}`}>
@@ -171,30 +175,65 @@ export default function ItemsShopPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <SortableTableHead sortKey="name" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("name")}>Tên</SortableTableHead>
-                <SortableTableHead sortKey="level" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("level")}>Cấp mở</SortableTableHead>
-                <SortableTableHead sortKey="price" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("price")} align="right">Giá</SortableTableHead>
+                <SortableTableHead
+                  sortKey="name"
+                  activeKey={sortKey}
+                  direction={sortDir}
+                  onSort={() => toggleSort("name")}
+                >
+                  Tên
+                </SortableTableHead>
+                <SortableTableHead
+                  sortKey="level"
+                  activeKey={sortKey}
+                  direction={sortDir}
+                  onSort={() => toggleSort("level")}
+                >
+                  Cấp mở
+                </SortableTableHead>
+                <SortableTableHead
+                  sortKey="price"
+                  activeKey={sortKey}
+                  direction={sortDir}
+                  onSort={() => toggleSort("price")}
+                  align="right"
+                >
+                  Giá
+                </SortableTableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center text-sm text-muted-foreground">
-                    Chưa có dữ liệu trong cấu hình Published.
+                  <TableCell
+                    colSpan={3}
+                    className="text-center text-sm text-muted-foreground"
+                  >
+                    {configError
+                      ? "Lỗi tải cấu hình. " + configError
+                      : configLoaded
+                        ? "Chưa có dữ liệu."
+                        : "Đang tải…"}
                   </TableCell>
                 </TableRow>
               )}
               {rows.map((r) => (
                 <TableRow key={r.code}>
                   <TableCell>
-                    <div className="font-semibold text-foreground">{r.name}</div>
+                    <div className="font-semibold text-foreground">
+                      {r.name}
+                    </div>
                     <div className="font-mono text-xs text-muted-foreground">
-                      {r.code}
+                      <CodeDetails code={r.code} />
                       {r.note && ` · ${r.note}`}
                     </div>
                   </TableCell>
-                  <TableCell className="font-mono tabular-nums">{r.level ?? "—"}</TableCell>
-                  <TableCell className="text-right font-mono font-semibold tabular-nums">{r.price}</TableCell>
+                  <TableCell className="font-mono tabular-nums">
+                    {r.level ?? "—"}
+                  </TableCell>
+                  <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    {r.price}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

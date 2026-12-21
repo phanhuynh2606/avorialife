@@ -190,8 +190,6 @@ export function toAudit(l: {
     module: (l.action.split(".")[0] ?? "").toUpperCase(),
     action: l.action,
     target: [l.targetType, l.targetId].filter(Boolean).join(" "),
-    scope: "Production",
-    ip: "—",
     reason: l.reason ?? "",
     beforeData: l.before,
     afterData: l.after,

@@ -157,7 +157,7 @@ export const FIELD_LABELS: Record<string, string> = {
   stealable: "Có thể bị trộm",
   price: "Giá",
   priceXu: "Giá (Xu)",
-  priceGems: "Giá (Kim cương)",
+  priceGems: "Giá (Lượng)",
   costXu: "Chi phí (Xu)",
   sellXu: "Giá bán (Xu)",
   sellXuPerUnit: "Giá bán / đv (Xu)",

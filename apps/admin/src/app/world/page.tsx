@@ -1,5 +1,6 @@
 "use client";
 
+import { CodeDetails } from "../../components/CodeDetails";
 import Link from "next/link";
 import { Globe, Radio, Settings, Users } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
@@ -21,8 +22,8 @@ export default function WorldZonesPage() {
     ? [
         { label: "Tốc độ đi bộ", value: `${live.world.walkSpeed} m/giây` },
         { label: "Tốc độ chạy (Shift)", value: `${live.world.runSpeed} m/giây` },
-        { label: "Ô lưới AOI", value: `${live.world.aoiCellSize} m` },
-        { label: "Vùng đệm đổi zone", value: `± ${live.world.zoneSwitchMargin} m` },
+        { label: "Kích thước ô quan sát", value: `${live.world.aoiCellSize} m` },
+        { label: "Vùng đệm chuyển khu vực", value: `± ${live.world.zoneSwitchMargin} m` },
       ]
     : [];
 
@@ -31,7 +32,7 @@ export default function WorldZonesPage() {
       <div className="space-y-6">
         <PageHeader
           title="Thế giới & Khu vực"
-          description="Người chơi online theo khu vực (presence realtime ghi vào Redis, làm mới mỗi 15 giây) và tham số di chuyển từ game-config."
+          description="Số người trực tuyến theo khu vực được cập nhật mỗi 15 giây. Người vừa rời đi có thể còn được tính trong một phút."
         >
           <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-2.5 shadow-card">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
@@ -59,7 +60,7 @@ export default function WorldZonesPage() {
                 <div key={z.id} className="flex items-center justify-between gap-4 px-5 py-4">
                   <div>
                     <div className="text-[15px] font-semibold text-foreground">{z.name}</div>
-                    <div className="font-mono text-xs text-muted-foreground">{z.id}</div>
+                    <CodeDetails code={z.id} title="Mã khu vực" />
                   </div>
                   <div className="font-mono text-sm font-semibold tabular-nums text-foreground">
                     {z.online} online

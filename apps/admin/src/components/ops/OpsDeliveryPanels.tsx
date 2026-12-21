@@ -63,7 +63,7 @@ export function BannedWordsPanel() {
         Danh sách này bổ sung bộ lọc mặc định của game.
       </p>
       <ul className={listLayout}>
-        {!state.rows.length && (
+        {!state.error && !state.loading && !state.rows.length && (
           <li className={listRow}>Chưa có từ cấm do Admin quản lý.</li>
         )}
         {state.rows.map(({ word }) => (
@@ -207,7 +207,7 @@ export function BroadcastPanel() {
     <div className="grid gap-4">
       <ListFeedback state={state} />
       <ul className={listLayout}>
-        {!state.rows.length && (
+        {!state.error && !state.loading && !state.rows.length && (
           <li className={listRow}>Chưa có đợt gửi thư.</li>
         )}
         {state.rows.map((row) => (
@@ -221,8 +221,8 @@ export function BroadcastPanel() {
               {row.status === OPS_BROADCAST_STATUS.PENDING &&
                 Date.now() - new Date(row.createdAt).getTime() > 2 * 60_000 && (
                   <p role="alert" className="text-sm text-rose-500">
-                    Đã chờ quá 2 phút — worker có thể đang dừng. Xem Giám sát →
-                    Hàng đợi worker.
+                    Đã chờ quá 2 phút — tác vụ có thể bị gián đoạn. Xem Giám sát →
+                    Hàng đợi tác vụ.
                   </p>
                 )}
             </div>

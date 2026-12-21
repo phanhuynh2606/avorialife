@@ -1,5 +1,7 @@
 "use client";
 
+import { CodeDetails } from "../../components/CodeDetails";
+import { EmptyList } from "../../components/EmptyList";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Search, SlidersHorizontal } from "lucide-react";
@@ -34,7 +36,7 @@ function summarizeDomain(value: unknown): string {
 }
 
 export default function GameConfigPage() {
-  const { rawConfig, domainVersions } = useAdminStore();
+  const { rawConfig, domainVersions, configError } = useAdminStore();
   const [groupFilter, setGroupFilter] = useState<"all" | DomainGroupId>("all");
   const [query, setQuery] = useState("");
   const [selectedDomain, setSelectedDomain] = useState<ConfigDomain>("crops");
@@ -69,14 +71,16 @@ export default function GameConfigPage() {
       <div className="flex flex-1 flex-col gap-6">
         <PageHeader
           title="Tra cứu Cấu hình Game"
-          description="Toàn bộ thông số Published hiện hành đang chạy trên máy chủ, hiển thị trực quan theo từng phân hệ."
+          description="Tra cứu thông số đang áp dụng theo từng phân hệ."
         >
-          <Button asChild size="sm">
-            <Link href={`/config?domain=${activeDomain}`}>
-              Chỉnh sửa {activeMeta?.label ?? activeDomain}
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
+          {!!filteredDomains.length && !configError && (
+            <Button asChild size="sm">
+              <Link href={`/config?domain=${activeDomain}`}>
+                Chỉnh sửa {activeMeta?.label ?? activeDomain}
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          )}
         </PageHeader>
 
         {/* Thanh tìm kiếm & lọc nhóm */}
@@ -122,7 +126,9 @@ export default function GameConfigPage() {
           </div>
         </div>
 
-        {loadedCount === 0 ? (
+        {configError ? (
+          <EmptyList error={configError} />
+        ) : loadedCount === 0 ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <Card className="lg:col-span-4">
               <CardContent className="p-4 space-y-2.5">
@@ -156,7 +162,18 @@ export default function GameConfigPage() {
               <div className="flex-1 overflow-y-auto divide-y divide-border/60">
                 {filteredDomains.length === 0 ? (
                   <div className="p-6 text-center text-xs text-muted-foreground">
-                    Không tìm thấy phân hệ phù hợp.
+                    <EmptyList
+                      filters={[
+                        query,
+                        DOMAIN_GROUPS.find((g) => g.id === groupFilter)?.label,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      clear={() => {
+                        setQuery("");
+                        setGroupFilter("all");
+                      }}
+                    />
                   </div>
                 ) : (
                   filteredDomains.map((meta) => {
@@ -198,7 +215,7 @@ export default function GameConfigPage() {
                             {meta.desc}
                           </p>
                           <div className="mt-1 font-mono text-[11px] text-muted-foreground/80">
-                            {meta.id} · {summarizeDomain(rawConfig[meta.id])}
+                            {summarizeDomain(rawConfig[meta.id])}
                           </div>
                         </div>
                       </button>
@@ -209,41 +226,48 @@ export default function GameConfigPage() {
             </Card>
 
             {/* Cột phải: Nội dung chi tiết trực quan */}
-            <div className="lg:col-span-8 space-y-4 min-w-0">
-              <Card>
-                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 py-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    {activeMeta && (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary">
-                        <activeMeta.icon className="h-5 w-5" />
+            {!!filteredDomains.length && (
+              <div className="lg:col-span-8 space-y-4 min-w-0">
+                <Card>
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 py-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {activeMeta && (
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary">
+                          <activeMeta.icon className="h-5 w-5" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <CardTitle className="text-base">
+                            {activeMeta?.label ?? activeDomain}
+                          </CardTitle>
+                          <span className="rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            Bản đang chạy v{activeVersion}
+                          </span>
+                        </div>
+                        <CardDescription className="mt-0.5">
+                          {activeMeta?.desc}
+                        </CardDescription>
                       </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <CardTitle className="text-base">
-                          {activeMeta?.label ?? activeDomain}
-                        </CardTitle>
-                        <span className="rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                          {activeDomain}@v{activeVersion} · Live
-                        </span>
-                      </div>
-                      <CardDescription className="mt-0.5">
-                        {activeMeta?.desc}
-                      </CardDescription>
                     </div>
-                  </div>
 
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/config?domain=${activeDomain}`}>
-                      Mở trình chỉnh sửa
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </CardHeader>
-              </Card>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/config?domain=${activeDomain}`}>
+                        Mở trình chỉnh sửa
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                  </CardHeader>
+                </Card>
 
-              <StructuredConfig key={activeDomain} data={activeValue} domain={activeDomain} />
-            </div>
+                <CodeDetails title="Mã phân hệ" code={activeDomain} />
+                <StructuredConfig
+                  key={activeDomain}
+                  data={activeValue}
+                  domain={activeDomain}
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyList } from "../../components/EmptyList";
 import React, { useEffect, useState } from "react";
 import { Check, Copy, Gift, Plus, Users, X } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
@@ -35,16 +36,39 @@ import {
 import { cn } from "../../lib/utils";
 
 export default function GiftcodePage() {
-  const { giftcodes, createGiftcode, setGiftcodeEnabled, showNotification } =
-    useAdminStore();
+  const {
+    loading,
+    accessDenied,
+    loadErrors,
+    giftcodes,
+    createGiftcode,
+    setGiftcodeEnabled,
+    showNotification,
+  } = useAdminStore();
+  const [claimsStatus, setClaimsStatus] = useState("Đang tải…");
   const [claims, setClaims] = useState<
     { code: string; playerId: string; player: string; redeemedAt: string }[]
   >([]);
   // Tải lại khi danh sách mã đổi (vừa tạo/bật/tắt) để số lượt nhập khớp
   useEffect(() => {
+    let active = true;
+    setClaimsStatus("Đang tải…");
     adminApi<typeof claims>("giftcodes/redemptions")
-      .then(setClaims)
-      .catch(() => setClaims([]));
+      .then((rows) => {
+        if (active) {
+          setClaims(rows);
+          setClaimsStatus("");
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setClaims([]);
+          setClaimsStatus("Lỗi tải lượt nhập mã.");
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [giftcodes]);
 
   const handleToggle = (id: string, enable: boolean) => {
@@ -179,7 +203,7 @@ export default function GiftcodePage() {
         >
           <Tabs
             items={[
-              { id: "all", label: "Tất cả code" },
+              { id: "all", label: "Tất cả mã" },
               { id: "newbie", label: "Tân thủ" },
               { id: "event", label: "Sự kiện" },
               { id: "compensation", label: "Đền bù" },
@@ -198,7 +222,7 @@ export default function GiftcodePage() {
                   Danh sách mã quà tặng ({filteredCodes.length})
                 </CardTitle>
                 <span className="text-xs text-muted-foreground">
-                  Giới hạn 1 lần / Player ID
+                  Mỗi người chỉ nhập một lần
                 </span>
               </CardHeader>
 
@@ -211,7 +235,7 @@ export default function GiftcodePage() {
                       direction={sortDir}
                       onSort={() => toggleSort("code")}
                     >
-                      Mã Code
+                      Mã quà tặng
                     </SortableTableHead>
                     <SortableTableHead
                       sortKey="kind"
@@ -256,6 +280,29 @@ export default function GiftcodePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+                  {!sortedCodes.length && (
+                    <TableRow>
+                      <TableCell colSpan={6}>
+                        <EmptyList
+                          denied={accessDenied.includes("Giftcode")}
+                          loading={loading}
+                          error={
+                            loadErrors.includes("Giftcode")
+                              ? "Không tải được mã quà tặng."
+                              : undefined
+                          }
+                          filters={
+                            {
+                              newbie: "Tân thủ",
+                              event: "Sự kiện",
+                              compensation: "Đền bù",
+                            }[kindFilter]
+                          }
+                          clear={() => setKindFilter("all")}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {sortedCodes.map((c) => {
                     const usagePct = Math.min(
                       100,
@@ -374,7 +421,7 @@ export default function GiftcodePage() {
               <CardContent className="space-y-2">
                 {claims.length === 0 && (
                   <p className="text-xs text-muted-foreground">
-                    Chưa có ai nhập mã.
+                    {claimsStatus || "Chưa có dữ liệu."}
                   </p>
                 )}
                 {claims.map((r) => (
@@ -415,7 +462,7 @@ export default function GiftcodePage() {
             <CardContent className="p-5">
               <form onSubmit={handleCreateSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Mã code (Viết hoa)</Label>
+                  <Label>Mã quà tặng (chữ hoa)</Label>
                   <Input
                     type="text"
                     required

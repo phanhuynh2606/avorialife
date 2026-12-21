@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyList } from "../EmptyList";
 import {
   ADMIN_FEEDBACK,
   FEEDBACK_ROUTES,
@@ -62,7 +63,11 @@ export function FeedbackAdmin() {
             <StatusOptions />
           </select>
         </label>
-        <FeedbackQueue key={filter} filter={filter} />
+        <FeedbackQueue
+          key={filter}
+          filter={filter}
+          clear={() => setFilter("")}
+        />
       </div>
     </AdminShell>
   );
@@ -76,7 +81,13 @@ function StatusOptions() {
   ));
 }
 
-function FeedbackQueue({ filter }: { filter: string }) {
+function FeedbackQueue({
+  filter,
+  clear,
+}: {
+  filter: string;
+  clear: () => void;
+}) {
   const [items, setItems] = useState<AdminFeedbackItem[] | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -119,7 +130,7 @@ function FeedbackQueue({ filter }: { filter: string }) {
     <>
       {loadError && (
         <div role="alert" className="space-y-2 text-destructive">
-          <p>{loadError}</p>
+          <p>Lỗi tải góp ý. {loadError}</p>
           <Button
             type="button"
             variant="outline"
@@ -134,7 +145,12 @@ function FeedbackQueue({ filter }: { filter: string }) {
       )}
       {saved && <p role="status">{saved}</p>}
       {!items && !loadError && <p role="status">Đang tải góp ý…</p>}
-      {items?.length === 0 && <p>Chưa có góp ý nào trong mục này.</p>}
+      {!loadError && items?.length === 0 && (
+        <EmptyList
+          filters={STATUS_LABELS[filter as FeedbackView["status"]]}
+          clear={clear}
+        />
+      )}
       {items && items.length > 0 && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Card>

@@ -26,13 +26,13 @@ import { useTotpRequired } from "../../lib/admin-api";
 const SECURITY_PILLARS = [
   {
     icon: ShieldCheck,
-    title: "Phân quyền RBAC chặt chẽ",
-    desc: "Kiểm soát truy cập theo từng module và hành động, ghi vết Audit Log bất biến.",
+    title: "Phân quyền theo vai trò",
+    desc: "Kiểm soát quyền thực hiện từng thao tác và ghi nhật ký quản trị.",
   },
   {
     icon: GitBranch,
     title: "Cấu hình theo phiên bản",
-    desc: "Quy trình Draft → Validated → Published hỗ trợ đối chiếu diff và rollback tức thì.",
+    desc: "Xem thay đổi trước khi phát hành và khôi phục từ phiên bản cũ.",
   },
   {
     icon: Layers,
@@ -158,7 +158,7 @@ export default function LoginPage() {
 
         {/* Footer metadata */}
         <div className="relative z-10 flex items-center justify-between text-xs text-[#6F8479] border-t border-white/[0.07] pt-5">
-          <span>Avoria Life Operations · ADR-026 / ADR-027</span>
+          <span>Avoria Life · Quản trị vận hành</span>
           <span className="font-mono">TLS 1.3 · MFA Required</span>
         </div>
       </aside>

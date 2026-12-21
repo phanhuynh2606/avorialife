@@ -78,7 +78,7 @@ export function ConfigEditorial({
       )}
       <section className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-card">
         <h2 className="text-sm font-semibold text-foreground">
-          Bảng số liệu wiki từ cấu hình Published
+          Bảng số liệu wiki từ cấu hình đã phát hành
         </h2>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -110,7 +110,7 @@ export function ConfigEditorial({
 }
 
 function PatchNotesEditor({ publication, canPublish }: PatchNotesEditorProps) {
-  const { domain, version, patchNotes, effectiveAt, effectiveNote } =
+  const { version, patchNotes, effectiveAt, effectiveNote } =
     publication;
   // Thông báo mặc định chạy từ lúc số mới có hiệu lực, giữ 3 ngày
   const endsAt = new Date(
@@ -152,12 +152,12 @@ function PatchNotesEditor({ publication, canPublish }: PatchNotesEditorProps) {
   return (
     <section className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-card">
       <h2 className="text-sm font-semibold text-foreground">
-        Nháp patch notes · {domain}@v{version}
+        Nháp ghi chú cập nhật · phiên bản {version}
       </h2>
       <p className="text-sm text-muted-foreground">
         {patchNotes.previousVersion === null
-          ? "Đây là lần publish đầu tiên."
-          : `So sánh với bản Published v${patchNotes.previousVersion}.`}
+          ? "Đây là lần phát hành đầu tiên."
+          : `So sánh với bản đã phát hành v${patchNotes.previousVersion}.`}
       </p>
       <p
         role="status"
@@ -216,7 +216,7 @@ function PatchNotesEditor({ publication, canPublish }: PatchNotesEditorProps) {
               </div>
             </>
           ) : (
-            <p>Chỉ Owner có thể đăng nháp patch notes từ màn Cấu hình.</p>
+            <p>Chỉ chủ quản có thể đăng nháp ghi chú cập nhật từ màn Cấu hình.</p>
           )}
         </form>
       )}

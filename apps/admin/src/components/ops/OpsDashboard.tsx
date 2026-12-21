@@ -114,7 +114,9 @@ function AnnouncementsPanel() {
     <div className="grid gap-4">
       <ListFeedback state={state} />
       <ul className={listLayout}>
-        {!state.rows.length && <li className={listRow}>Chưa có thông báo.</li>}
+        {!state.error && !state.loading && !state.rows.length && (
+          <li className={listRow}>Chưa có thông báo.</li>
+        )}
         {state.rows.map((row) => (
           <li key={row.id} className={listRow}>
             <div>
@@ -237,7 +239,7 @@ function MaintenancePanel() {
     <div className="grid gap-4">
       <ListFeedback state={state} />
       <ul className={listLayout}>
-        {!state.rows.length && (
+        {!state.error && !state.loading && !state.rows.length && (
           <li className={listRow}>Chưa có lịch bảo trì.</li>
         )}
         {state.rows.map((row) => (

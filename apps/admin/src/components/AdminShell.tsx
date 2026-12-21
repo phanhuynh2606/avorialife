@@ -1,5 +1,6 @@
 "use client";
 
+import { auditLabel, auditTarget } from "../constants/audit-labels";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -234,7 +235,7 @@ function SidebarBody({
             </span>
             {!collapsed && (
               <span className="text-[11px] font-mono text-sidebar-muted">
-                2h TTL
+                Phiên 2 giờ
               </span>
             )}
           </Button>
@@ -280,8 +281,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useAdminTheme();
-  const { user, logout, notification, isAuthenticated, loadAll, auditLogs } =
-    useAdminStore();
+  const {
+    user,
+    logout,
+    notification,
+    isAuthenticated,
+    loadAll,
+    auditLogs,
+    accessDenied,
+    loadErrors,
+    loading,
+  } = useAdminStore();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -355,7 +365,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Sidebar Drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-[272px] p-0 border-r border-sidebar-border">
+        <SheetContent
+          side="left"
+          className="w-[272px] p-0 border-r border-sidebar-border"
+        >
           <SheetTitle className="sr-only">Điều hướng quản trị</SheetTitle>
           <SidebarBody
             navGroups={ADMIN_NAV_GROUPS}
@@ -409,7 +422,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm người chơi, Player ID, mã giao dịch…"
+                placeholder="Tìm người chơi, mã người chơi, mã giao dịch…"
                 className="h-9 w-full rounded-lg bg-muted/50 border-border/80 pl-9 pr-14 text-[13px] placeholder:text-muted-foreground/80 focus-visible:bg-background"
               />
               {searchQuery ? (
@@ -486,21 +499,27 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <div className="divide-y divide-border/70 max-h-72 overflow-y-auto">
                   {auditLogs.length === 0 ? (
                     <p className="p-4 text-xs text-muted-foreground text-center">
-                      Chưa có hoạt động gần đây.
+                      {loading
+                        ? "Đang tải…"
+                        : accessDenied.includes("Nhật ký")
+                          ? "Bạn không có quyền xem nhật ký."
+                          : loadErrors.includes("Nhật ký")
+                            ? "Lỗi tải nhật ký."
+                            : "Chưa có hoạt động gần đây."}
                     </p>
                   ) : (
                     auditLogs.slice(0, 5).map((log) => (
                       <div key={log.id} className="px-4 py-2.5 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-[11px] font-semibold text-primary">
-                            {log.action}
+                            {auditLabel(log.action)}
                           </span>
                           <span className="text-[11px] text-muted-foreground tabular-nums">
                             {log.time}
                           </span>
                         </div>
                         <p className="mt-0.5 font-medium text-foreground truncate">
-                          {log.target}
+                          {auditTarget(log.target)}
                         </p>
                         {log.reason && (
                           <p className="mt-0.5 text-muted-foreground line-clamp-1">
@@ -524,7 +543,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   {user ? user.name : "Chưa đăng nhập"}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {user ? user.role : "Khách"}
+                  {user
+                    ? {
+                        Owner: "Chủ quản",
+                        Operator: "Vận hành",
+                        Support: "Hỗ trợ",
+                      }[user.role]
+                    : "Khách"}
                 </div>
               </div>
             </div>
