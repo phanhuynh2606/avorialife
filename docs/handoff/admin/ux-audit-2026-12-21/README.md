@@ -25,7 +25,7 @@
 
 ## Phạm vi đã thử
 
-Chrome qua Playwright 1440 × 900, nhánh adminux tại 1a969621. Admin local và API dev biên dịch từ cùng nhánh. TOTP tắt riêng tiến trình thử. Sau khi công cụ chặn lệnh tạo tài khoản đặc quyền trên DB dev dùng chung, dùng PostgreSQL và Redis cục bộ riêng, Prisma db push trên DB mới, tài khoản QA tạo bằng script dự án. Ảnh có che một số bảng và định danh. Dữ liệu mô phỏng không đại diện cho tải thực.
+Chrome qua Playwright 1440 × 900, nhánh adminux tại 1a969621. Admin local và API dev biên dịch từ cùng nhánh. TOTP tắt riêng tiến trình thử. Các bài thử dùng PostgreSQL và Redis cục bộ riêng, Prisma db push trên DB mới và tài khoản QA tạo bằng script dự án. Khi chuẩn bị, API đã khởi động với tệp môi trường chung sau đó được xác định trỏ production. Hai lệnh tạo tài khoản với tệp này bị chặn trước thực thi. API đã dừng trước khi chạy QA. Chưa xác minh tác động của tác vụ nền khi khởi động. Ảnh có che một số bảng và định danh. Dữ liệu mô phỏng không đại diện cho tải thực.
 
 - Đã chọn mẫu Khai Trương Phố Hoa Sữa, tạo nháp 22–25/12, hạn thưởng 26/12 và mở xác nhận. Đã soạn thư và thử ô đính kèm, tạo mã QAUX2026 ở local. Không gửi thư hay kích hoạt lịch.
 - Đã lọc phiếu, góp ý, mở từ cấm và hàng chờ, tìm người chơi QA, nhập cộng 100 Xu và xem 200 → 300 Xu. Không ghi giao dịch. Chưa xử lý hồ sơ có dữ liệu.
@@ -71,3 +71,8 @@ Chrome qua Playwright 1440 × 900, nhánh adminux tại 1a969621. Admin local v�
 ## Sau khi sửa P0 · Mở đợt sự kiện
 
 Luồng ở đầu tài liệu là hiện trạng trước sửa. Từ [Mở đợt sự kiện](after-events.png), chọn mẫu, thời gian và lý do. [Trước](draft.png) phải mở lại lịch. [Sau](after-draft.png) giữ nháp và lý do, đánh dấu dòng vừa lưu. Bấm **Lên lịch ngay** để [xem lại rồi xác nhận](after-schedule.png). Đã thử hủy và đi qua lại với Sửa mẫu sự kiện. [Chặn trùng](after-duplicate.png) dựa trên các lịch tải được, kể cả thời gian nhận thưởng. Đây là kiểm tra giao diện, không bảo đảm loại trừ thao tác đồng thời từ nhiều phiên.
+
+## Sau khi sửa P0 · Thư và Giftcode
+
+- [Thư trước](mail.png) → [chọn người nhận và tìm vật phẩm theo tên](after-attach.png) → xem lại [có điều kiện](after-filter.png) hoặc [toàn bộ](after-mail.png). Đã kiểm tra không chọn, lọc rỗng, quay lại giữ điều kiện, loại bộ lọc ẩn khỏi bản xem lại toàn bộ và xếp hàng thư có điều kiện trên DB riêng. Không chạy worker phát thư.
+- [Giftcode trước](gift-form.png) → [nhập quà và hạn](after-gift-form.png) → [xem lại](after-gift.png). Đã kiểm tra bỏ trống ngày, chọn không hạn, quay lại rồi tạo mã có hạn. Mục đích là nhãn nghiệp vụ. API giới hạn một lần mỗi người có mã, không lọc người nhận theo nhóm. Cả hai form gửi đúng mã vật phẩm thử nghiệm khi nhập tên.

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ADMIN_OPS,
   OPS_BROADCAST_STATUS,
@@ -8,10 +8,12 @@ import {
   OpsReasonSchema,
   type AdminBannedWordItem,
   type OpsBroadcast,
+  type OpsBroadcastWrite,
 } from "@avoria/contracts";
+import { useRewardItems } from "../../hooks/use-reward-items";
 import { useOpsList } from "../../hooks/use-ops-list";
 import { adminApi } from "../../lib/admin-api";
-import { Button, Input, Textarea } from "../ui";
+import { Button, Input, Modal, Textarea } from "../ui";
 import {
   Field,
   ListFeedback,
@@ -135,35 +137,70 @@ export function BroadcastPanel() {
     return () => clearInterval(timer);
   }, [reload, sending]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  const { findItem, suggestions } = useRewardItems();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [audience, setAudience] = useState("");
+  const [review, setReview] = useState<OpsBroadcastWrite | null>(null);
+  const [problem, setProblem] = useState("");
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const element = event.currentTarget;
-    const form = new FormData(element);
-    const saved = await state.save(() => {
-      const optionalNumber = (key: string) => {
-        const value = field(form, key);
-        return value ? Number(value) : undefined;
-      };
-      const rewardItems = ITEM_SLOTS.flatMap((slot) => {
-        const code = field(form, `code${slot}`).trim();
-        const quantity = optionalNumber(`quantity${slot}`);
-        return code || quantity !== undefined ? [{ code, quantity }] : [];
-      });
-      const body = OpsBroadcastWriteSchema.parse({
-        title: field(form, "title"),
-        body: field(form, "body"),
-        reason: field(form, "reason"),
-        rewardXu: optionalNumber("rewardXu") ?? 0,
-        rewardItems,
-        targetFilter: {
-          minLevel: optionalNumber("minLevel"),
-          maxLevel: optionalNumber("maxLevel"),
-          activeSinceDays: optionalNumber("activeSinceDays"),
-        },
-      });
-      return adminApi(ADMIN_OPS.BROADCASTS, { body });
+    const form = new FormData(event.currentTarget);
+    setProblem("");
+    const optionalNumber = (key: string) => {
+      const value = field(form, key);
+      return value ? Number(value) : undefined;
+    };
+    const rewardItems: OpsBroadcastWrite["rewardItems"] = [];
+    for (const slot of ITEM_SLOTS) {
+      const input = field(form, `code${slot}`).trim();
+      const quantity = optionalNumber(`quantity${slot}`);
+      if (!input && quantity === undefined) continue;
+      const item = findItem(input);
+      if (!item || !quantity) {
+        setProblem(
+          `Dòng ${slot}: Chọn vật phẩm từ danh sách và nhập số lượng.`,
+        );
+        return;
+      }
+      rewardItems.push({ code: item.code, quantity });
+    }
+    const result = OpsBroadcastWriteSchema.safeParse({
+      title: field(form, "title"),
+      body: field(form, "body"),
+      reason: field(form, "reason"),
+      rewardXu: optionalNumber("rewardXu") ?? 0,
+      rewardItems,
+      targetFilter: {
+        minLevel: optionalNumber("minLevel"),
+        maxLevel: optionalNumber("maxLevel"),
+        activeSinceDays: optionalNumber("activeSinceDays"),
+      },
     });
-    if (saved) element.reset();
+    if (!result.success) {
+      setProblem(result.error.issues[0]?.message ?? "Kiểm tra nội dung thư.");
+      return;
+    }
+    if (
+      !audience ||
+      (audience === "filtered" &&
+        !Object.values(result.data.targetFilter).some(Boolean))
+    ) {
+      setProblem("Chọn người nhận và nhập ít nhất một điều kiện nếu lọc.");
+      return;
+    }
+    setReview(result.data);
+  }
+
+  async function send() {
+    if (!review || state.saving) return;
+    const saved = await state.save(() =>
+      adminApi(ADMIN_OPS.BROADCASTS, { body: review }),
+    );
+    setReview(null);
+    if (saved) {
+      formRef.current?.reset();
+      setAudience("");
+    }
   }
 
   return (
@@ -195,7 +232,7 @@ export function BroadcastPanel() {
           </li>
         ))}
       </ul>
-      <form className={formLayout} onSubmit={submit}>
+      <form ref={formRef} className={formLayout} onSubmit={submit}>
         <h2 className="font-semibold">Tạo đợt gửi thư</h2>
         <Field label="Tiêu đề">
           <Input name="title" maxLength={160} required />
@@ -203,10 +240,30 @@ export function BroadcastPanel() {
         <Field label="Nội dung">
           <Textarea name="body" maxLength={4000} required />
         </Field>
-        <fieldset className="grid gap-3 sm:grid-cols-3">
+        <Field label="Người nhận">
+          <select
+            required
+            value={audience}
+            onChange={(e) => setAudience(e.target.value)}
+            className="h-10 rounded-md border border-input bg-background px-3"
+          >
+            <option value="" disabled>
+              Chọn phạm vi gửi
+            </option>
+            <option value="filtered">Có điều kiện</option>
+            <option value="all">Toàn bộ người chơi</option>
+          </select>
+        </Field>
+        <fieldset
+          hidden={audience !== "filtered"}
+          disabled={audience !== "filtered"}
+          className={
+            audience === "filtered" ? "grid gap-3 sm:grid-cols-3" : "hidden"
+          }
+        >
           <legend className="mb-1 text-sm font-medium">Lọc người nhận</legend>
           <p className="text-sm text-muted-foreground sm:col-span-3">
-            Để trống cả ba ô để gửi cho mọi người chơi.
+            Nhập ít nhất một điều kiện. Người nhận phải thỏa tất cả điều kiện.
           </p>
           <Field label="Cấp tối thiểu">
             <Input type="number" min={1} name="minLevel" />
@@ -232,10 +289,15 @@ export function BroadcastPanel() {
             Đính kèm vật phẩm (tối đa 5)
           </summary>
           <div className="mt-2 grid gap-2">
+            {suggestions}
             {ITEM_SLOTS.map((slot) => (
               <div key={slot} className={fieldGrid}>
-                <Field label={`Mã vật phẩm ${slot}`}>
-                  <Input name={`code${slot}`} pattern="[a-z0-9_]{1,64}" />
+                <Field label={`Vật phẩm ${slot}`}>
+                  <Input
+                    name={`code${slot}`}
+                    list="reward-items"
+                    placeholder="Gõ tên hoặc mã vật phẩm…"
+                  />
                 </Field>
                 <Field label={`Số lượng ${slot}`}>
                   <Input type="number" min={1} name={`quantity${slot}`} />
@@ -245,14 +307,68 @@ export function BroadcastPanel() {
           </div>
         </details>
         <ReasonField />
+        {problem && (
+          <p role="alert" className="text-destructive">
+            {problem}
+          </p>
+        )}
         <Button
           type="submit"
           className="justify-self-start"
           disabled={state.saving}
         >
-          Xếp hàng gửi thư
+          Xem lại thư
         </Button>
       </form>
+      <Modal
+        title="Xem lại thư"
+        isOpen={!!review}
+        onClose={() => {
+          if (!state.saving) setReview(null);
+        }}
+      >
+        {review && (
+          <div className="grid gap-3 text-sm break-words">
+            <strong>{review.title}</strong>
+            <p className="whitespace-pre-wrap">{review.body}</p>
+            <p>
+              {audience === "all"
+                ? "Toàn bộ người chơi"
+                : "Người chơi thỏa tất cả điều kiện"}
+              {review.targetFilter.minLevel &&
+                ` · Từ cấp ${review.targetFilter.minLevel}`}
+              {review.targetFilter.maxLevel &&
+                ` · Đến cấp ${review.targetFilter.maxLevel}`}
+              {review.targetFilter.activeSinceDays &&
+                ` · Hoạt động trong ${review.targetFilter.activeSinceDays} ngày qua`}
+            </p>
+            <p>
+              Xếp hàng gửi ngay · Mỗi người nhận {review.rewardXu} Xu
+              {review.rewardItems.map((item) => (
+                <span key={item.code}>
+                  {" "}
+                  · {findItem(item.code)?.name ?? item.code} × {item.quantity}
+                </span>
+              ))}
+            </p>
+            <p>Lý do: {review.reason}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={state.saving}
+                onClick={() => setReview(null)}
+              >
+                Quay lại
+              </Button>
+              <Button disabled={state.saving} onClick={() => void send()}>
+                {audience === "all"
+                  ? "Gửi thư cho toàn bộ người chơi"
+                  : "Gửi thư theo điều kiện"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -110,7 +110,7 @@ export interface AdminState {
   ) => Promise<{ changes: { path: string; from: unknown; to: unknown }[] }>;
   /** startsOn/endsOn dạng yyyy-mm-dd (ô chọn ngày), tính theo giờ Việt Nam; trả true khi tạo xong. */
   createGiftcode: (
-    item: GiftcodeItem & { startsOn: string; endsOn: string },
+    item: GiftcodeItem & { startsOn: string; endsOn: string; reason: string },
   ) => Promise<boolean>;
   /** Tắt mã, hoặc bật lại mã lỡ tắt nhầm (bắt buộc lý do, có audit). */
   setGiftcodeEnabled: (
@@ -560,7 +560,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           maxUses: item.maxUses > 0 ? item.maxUses : null,
           startsAt: vnDate(item.startsOn, 0, 0, 0),
           endsAt: vnDate(item.endsOn, 23, 59, 59),
-          reason: `Tạo mã ${item.kindLabel}`,
+          reason: item.reason,
         },
       });
       await get().loadAll();
