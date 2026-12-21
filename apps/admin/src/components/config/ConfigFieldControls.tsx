@@ -182,11 +182,14 @@ export function PrimitiveArrayControl({
   fieldKey,
   items,
   editable,
+  fixed = false,
   onChange,
 }: {
   fieldKey: string;
   items: (string | number | boolean | null)[];
   editable: boolean;
+  /** Mảng có số phần tử cố định (vd 5 bậc nghề): chỉ sửa, không thêm/xóa */
+  fixed?: boolean;
   onChange: (next: unknown[]) => void;
 }) {
   if (!editable) {
@@ -207,7 +210,7 @@ export function PrimitiveArrayControl({
     );
   }
 
-  const allStrings = items.every((x) => typeof x === "string");
+  const allStrings = !fixed && items.every((x) => typeof x === "string");
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">

@@ -37,6 +37,11 @@ export function objectKeys(s: Z): string[] {
   return u?.shape ? Object.keys(u.shape) : [];
 }
 
+/** Số phần tử cố định của mảng (z.array().length(n)); form không cho thêm/xóa. */
+export function exactLength(s: Z) {
+  return (unwrap(s)?._def.exactLength as { value: number } | null | undefined)?.value;
+}
+
 export function emptyComposite(s: Z) {
   const field = unwrap(s);
   if (field?.shape) return {};

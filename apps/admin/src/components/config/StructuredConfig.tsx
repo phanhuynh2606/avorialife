@@ -32,6 +32,7 @@ import {
   fieldKind,
   objectKeys,
   schemaOf,
+  exactLength,
 } from "../../lib/config-schema";
 
 import {
@@ -505,6 +506,7 @@ function ObjectNode({
                     fieldKey={key}
                     items={val as (string | number | boolean | null)[]}
                     editable={editable}
+                    fixed={exactLength(childSchema(schema, key)) !== undefined}
                     onChange={(nextArr) =>
                       onChange({ ...data, [key]: nextArr })
                     }
