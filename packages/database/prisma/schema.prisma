@@ -449,6 +449,7 @@ model NpcRide {
   playerId    String    @map("player_id")
   player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
   free        Boolean
+  freeRefunded Boolean   @default(false) @map("free_refunded")
   chargedXu   Int       @map("charged_xu")
   refundedXu  Int       @default(0) @map("refunded_xu")
   startedAt   DateTime  @map("started_at")

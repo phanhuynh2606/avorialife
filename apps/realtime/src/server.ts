@@ -740,7 +740,7 @@ export function createRealtimeServer(
     });
 
     socket.on("disconnect", () => {
-      npcRide?.leave();
+      npcRide?.disconnect();
       socket.data.npcRideYaw = undefined;
       jobs?.dispose();
       socket.data.lifecycle++;

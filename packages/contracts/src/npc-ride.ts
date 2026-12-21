@@ -62,6 +62,9 @@ export type RideState = {
   pickupInMs?: number;
   home?: boolean;
   balanceXu?: number;
+  freeTrip?: boolean;
+  chargedXu?: number;
+  refund?: { freeTrip: true } | { xu: number };
 };
 export type RideDriver = { id: string; pose: RidePose | null };
 export type RideReply<T> =

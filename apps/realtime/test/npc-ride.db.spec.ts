@@ -101,6 +101,37 @@ describe.skipIf(!run)("Crab NPC với PostgreSQL", () => {
     expect(await npcRideEligibility(db, playerId, midnight, config)).toBe(3);
   });
 
+  it("hoàn lượt miễn phí hoặc toàn bộ cước khi chuyến bị gián đoạn, chỉ một lần", async () => {
+    const freePlayer = await makePlayer(10);
+    const freeRide = { ...ride(freePlayer), quotedFree: true, fareXu: 0 };
+    await bookNpcRide(db, freeRide);
+    expect(await npcRideEligibility(db, freePlayer, beforeMidnight, config)).toBe(2);
+    await Promise.all([
+      settleNpcRide(db, freePlayer, freeRide.id, midnight, 0, null, true),
+      settleNpcRide(db, freePlayer, freeRide.id, midnight, 0, null, true),
+    ]);
+    expect(await npcRideEligibility(db, freePlayer, beforeMidnight, config)).toBe(3);
+    expect(await db.npcRide.findUniqueOrThrow({ where: { id: freeRide.id } })).toMatchObject({
+      free: true,
+      freeRefunded: true,
+      refundedXu: 0,
+    });
+
+    const paidPlayer = await makePlayer();
+    const paidRide = ride(paidPlayer);
+    await bookNpcRide(db, paidRide);
+    await Promise.all([
+      settleNpcRide(db, paidPlayer, paidRide.id, midnight, 0, null, true),
+      settleNpcRide(db, paidPlayer, paidRide.id, midnight, 0, null, true),
+    ]);
+    expect(await balance(paidPlayer)).toBe(1000n);
+    expect(await db.npcRide.findUniqueOrThrow({ where: { id: paidRide.id } })).toMatchObject({
+      freeRefunded: false,
+      refundedXu: paidRide.fareXu,
+    });
+    expect(await db.ledgerTransaction.count({ where: { playerId: paidPlayer, reason: "NPC_RIDE_REFUND" } })).toBe(1);
+  });
+
   it("trừ tiền đúng một lần, hoàn một lần theo quãng đã đi và chặn đặt lại trong thời gian chờ", async () => {
     const playerId = await makePlayer();
     const trip = ride(playerId);
@@ -310,8 +341,9 @@ describe.skipIf(!run)("Crab NPC với PostgreSQL", () => {
         expect(
           await db.npcRide.findUnique({ where: { id: travel.id } }),
         ).toMatchObject({
-          refundedXu: quote.value.driverXu - config.minimumXu,
-          cooldownAt: expect.any(Date),
+          refundedXu: quote.value.driverXu,
+          freeRefunded: false,
+          cooldownAt: null,
         }),
       );
       expect(checkpoints.get(playerId)).toMatchObject({

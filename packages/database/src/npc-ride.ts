@@ -43,6 +43,7 @@ export async function npcRideEligibility(
       where: {
         playerId,
         free: true,
+        freeRefunded: false,
         startedAt: { gte: day, lt: new Date(+day + DAY_MS) },
       },
     }),
@@ -82,11 +83,12 @@ async function closeRide(
   now: Date,
   finalXu: number,
   cooldownAt: Date | null,
+  refundFree = false,
 ) {
   const refund = ride.chargedXu - Math.min(ride.chargedXu, finalXu);
   await tx.npcRide.update({
     where: { id: ride.id },
-    data: { endedAt: now, refundedXu: refund, cooldownAt },
+    data: { endedAt: now, refundedXu: refund, cooldownAt, freeRefunded: refundFree && ride.free },
   });
   return refund > 0
     ? applyLedger(
@@ -140,7 +142,7 @@ export function bookNpcRide(
       if (active.expiresAt > now)
         throw new NpcRideBlocked("Bạn đang có chuyến Crab.");
       // Tiến độ xe mất khi process dừng, hoàn cước chuyến treo.
-      await closeRide(tx, active, now, 0, null);
+      await closeRide(tx, active, now, 0, null, true);
     }
     const free =
       mode === RIDE_MODE.DRIVER &&
@@ -194,6 +196,7 @@ export function settleNpcRide(
   now: Date,
   finalXu: number,
   cooldownAt: Date | null,
+  refundFree = false,
 ) {
   return db.$transaction(async (tx) => {
     await lockShipperPlayer(tx, playerId);
@@ -205,21 +208,25 @@ export function settleNpcRide(
           where: { playerId },
           select: { gold: true },
         })
-      : await closeRide(tx, ride, now, finalXu, cooldownAt);
+      : await closeRide(tx, ride, now, finalXu, cooldownAt, refundFree);
     return Number(wallet.gold);
   });
 }
 
-export async function recoverExpiredNpcRides(
+export async function recoverInterruptedNpcRides(
   db: PrismaClient,
+  startedBefore: Date,
   now = new Date(),
 ) {
-  const expired = await db.npcRide.findMany({
-    where: { endedAt: null, expiresAt: { lte: now } },
-    select: { id: true, playerId: true },
-    orderBy: { expiresAt: "asc" },
-    take: 50,
-  });
-  for (const { id, playerId } of expired)
-    await settleNpcRide(db, playerId, id, now, 0, null);
+  for (;;) {
+    const interrupted = await db.npcRide.findMany({
+      where: { endedAt: null, startedAt: { lt: startedBefore } },
+      select: { id: true, playerId: true },
+      orderBy: { startedAt: "asc" },
+      take: 50,
+    });
+    if (!interrupted.length) return;
+    for (const { id, playerId } of interrupted)
+      await settleNpcRide(db, playerId, id, now, 0, null, true);
+  }
 }
