@@ -270,6 +270,12 @@ export default function PlayPage() {
     place, destinationKnown, profilePending, farmPending, sceneReady,
     sceneLoading: !!sceneLoading, sceneFade: sceneFadePending,
   });
+  const wiltNotice = farm?.trees.filter(t => t.wilted).map(t =>
+    t.name + " đang héo — nhờ bạn bè cứu hoặc tự hồi " + t.reviveXu + " Xu").join(". ");
+  useEffect(() => {
+    if (place === "farm" && !visiting && dialogSceneReady && wiltNotice) setToast(wiltNotice);
+  }, [place, visiting, dialogSceneReady, wiltNotice]);
+
   // Khi đổi vườn, đợi lệnh đi cũ được xóa và cảnh nhà nhận điều khiển.
   useEffect(() => {
     const run = homeAction.current;

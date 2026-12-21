@@ -260,6 +260,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Gieo hạt", `−${energy.PLANT_SEED_COST} Thể lực`],
         ["Tưới, bắt sâu hoặc nhổ cỏ", `−${energy.CARE_PLOT_COST} Thể lực`],
         ["Thu hoạch theo vụ", `−${energy.HARVEST_COST} Thể lực`],
+        ["Khế, Táo, Cam", `Héo sau lứa ${trees.wiltAt}, thành Cổ thụ sau lứa ${trees.ancientAt}`],
+        ["Cứu cây", `Tự hồi ${trees.reviveXu} Xu, giúp bạn tối đa ${trees.dailyLuck} Lộc/ngày`],
         ["Thu hái cây ăn quả", `−${trees.harvestEnergy} Thể lực`],
         [
           "Hồi tự nhiên 1 Thể lực",

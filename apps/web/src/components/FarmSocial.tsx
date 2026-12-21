@@ -42,6 +42,9 @@ function logLine({ kind, detail }: FarmLog): { text: string; item?: string } {
   const d = detail ?? {};
   const plot = typeof d.plotIndex === "number" ? ` ô ${d.plotIndex + 1}` : "";
   switch (kind) {
+    case "TREE_WILT": return { text: String(d.name) + " đã héo sau khi hái" };
+    case "TREE_RESCUE": return { text: "đã cứu " + d.name };
+    case "TREE_REVIVE": return { text: "đã tự hồi " + d.name };
     case "VISIT": return { text: "ghé thăm vườn" };
     case "HEART": return { text: "thả tim vườn của bạn" };
     case "HELP":
@@ -173,7 +176,7 @@ export function FarmSocial({ onChanged }: FarmSocialProps) {
       const line = logLine(entry);
       return <div className="gpn-fcard" key={entry.id}>
         <div className="gpn-finfo">
-          <strong>{entry.actor.displayName} {line.text} {line.item && <ItemIcon code={line.item} size={18} />}</strong>
+          <strong>{entry.kind !== "TREE_WILT" && entry.actor.displayName} {line.text} {line.item && <ItemIcon code={line.item} size={18} />}</strong>
           <small>{new Date(entry.at).toLocaleString("vi-VN")}{entry.response ? ` · ${RESPONSE_TEXT[entry.response] ?? "Đã xử lý"}` : ""}</small>
         </div>
         {entry.respond && <div className="gpn-factions">

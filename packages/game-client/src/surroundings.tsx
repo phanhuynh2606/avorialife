@@ -168,10 +168,10 @@ function skylineTexture() {
 }
 
 /** Đom đóm bay nhẹ quanh vườn & bờ ao khi trời tối, chỉ dùng 1 InstancedMesh. */
-function Fireflies({ night }: { night: number }) {
+export function Fireflies({ night, crowns }: { night: number; crowns: [number, number, number][] }) {
   const tex = useTexture("/textures/surroundings/particle_dom_dom.png");
   tex.colorSpace = THREE.SRGBColorSpace;
-  return <Swarm night={night} tex={tex} />;
+  return <Swarm night={night} tex={tex} crowns={crowns} />;
 }
 
 function DayInsects({ bee }: { bee: boolean }) {
@@ -205,7 +205,7 @@ function DayInsects({ bee }: { bee: boolean }) {
   return <Swarm night={0} tex={tex} bee={bee} />;
 }
 
-function Swarm({ night, tex, bee }: { night: number; tex: THREE.Texture; bee?: boolean }) {
+function Swarm({ night, tex, bee, crowns }: { crowns?: [number, number, number][]; night: number; tex: THREE.Texture; bee?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const seeds = useMemo(() => {
     let s = bee ? 91 : 37;
@@ -239,6 +239,11 @@ function Swarm({ night, tex, bee }: { night: number; tex: THREE.Texture; bee?: b
         f.y + Math.sin(t * f.sp * 1.4 + f.p) * 0.25,
         f.z + Math.cos(t * f.sp * 0.8 + f.p) * 0.6,
       );
+      const crown = crowns?.[Math.floor(i / 5)];
+      if (crown) {
+        dummy.position.x = crown[0] + 1.4 * Math.sin(t * f.sp + f.p);
+        dummy.position.z = crown[2] + 1.4 * Math.cos(t * f.sp + f.p);
+      }
       dummy.quaternion.copy(camera.quaternion);
       if (night) dummy.scale.setScalar((0.14 + 0.08 * pulse) * Math.min(1, night * 1.4));
       else {
@@ -394,7 +399,7 @@ function SurroundingsScene({ data: { geos, plants }, low, night }: {
       />
       <Suspense fallback={null}>
         <BackgroundPlants plants={plants} />
-        {!low && (night > 0.15 ? <Fireflies night={night} /> : <><DayInsects bee /><DayInsects bee={false} /></>)}
+        {!low && night <= 0.15 && <><DayInsects bee /><DayInsects bee={false} /></>}
       </Suspense>
     </>
   );

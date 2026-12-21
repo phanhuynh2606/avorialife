@@ -447,13 +447,13 @@ export function twoSided(g: THREE.BufferGeometry) {
   return out;
 }
 
-export function CardsMesh({ g, part, castShadow = true }: { g: THREE.BufferGeometry; part: string; castShadow?: boolean }) {
+export function CardsMesh({ g, part, wilted, castShadow = true }: { wilted?: boolean; g: THREE.BufferGeometry; part: string; castShadow?: boolean }) {
   const tex = useTexture(part === "pointedCards" ? TEX.leafPointed : part in TEX && part.endsWith("Cards") ? TEX[part as keyof typeof TEX] : TEX.leafRound);
   tex.colorSpace = THREE.SRGBColorSpace;
   return (
     // tấm lá không nhận bóng: tự đổ bóng lên nhau thành mảng đen kịt trong tán
     <mesh geometry={twoSided(g)} castShadow={castShadow}>
-      <meshStandardMaterial map={tex} vertexColors alphaTest={0.5} roughness={0.9} />
+      <meshStandardMaterial color={wilted ? "#ff7840" : "#ffffff"} map={tex} vertexColors alphaTest={0.5} roughness={0.9} />
     </mesh>
   );
 }
@@ -479,6 +479,7 @@ export function Tree({
   position,
   rotationY = 0,
   scale = 1,
+  wilted,
   fruit = 1,
   fruitCount,
   castShadow = true,
@@ -487,6 +488,7 @@ export function Tree({
   position?: [number, number, number];
   rotationY?: number;
   scale?: number;
+  wilted?: boolean;
   fruit?: number;
   fruitCount?: number;
   castShadow?: boolean;
@@ -498,7 +500,7 @@ export function Tree({
         (p === "fruit" || p === "fruitStem") && (kind === "apple" || kind === "orange") && fruit < 1 ? null
         : p.endsWith("Cards") ? (
           <Suspense key={p} fallback={null}>
-            <CardsMesh g={g} part={p} castShadow={castShadow} />
+            <CardsMesh g={g} part={p} wilted={wilted} castShadow={castShadow} />
           </Suspense>
         ) : BARK_PARTS.has(p) ? (
           <Suspense key={p} fallback={null}>

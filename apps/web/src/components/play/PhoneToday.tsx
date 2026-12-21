@@ -60,7 +60,7 @@ export function PhoneToday(props: Props) {
     });
   }
   for (const tree of summary?.trees ?? []) {
-    const detail = tree.owned && harvestHint(tree.ripe, tree.readyAt, now);
+    const detail = tree.wilted ? "Đang héo · Cần cứu" : tree.owned && harvestHint(tree.ripe, tree.readyAt, now);
     if (detail) rows.push({ title: tree.name, detail, go: () => props.onTree(tree.code) });
   }
   for (const barn of summary?.barns ?? []) {

@@ -190,7 +190,7 @@ export class StealService {
           playerId_treeCode: { playerId: ownerId, treeCode: target.treeCode },
         },
       });
-      if (!tree || !slot || slot.readyAt > now)
+      if (!tree || !slot || slot.wilted || slot.readyAt > now)
         throw new BadRequestException("Cây này chưa có quả");
       if (!tree.stealable)
         throw new BadRequestException(`${tree.name} không vặt được`);
@@ -211,6 +211,7 @@ export class StealService {
             await tx.treeSlot.updateMany({
               where: {
                 id: slot.id,
+                wilted: false,
                 readyAt: slot.readyAt,
                 stolenCount: slot.stolenCount,
               },

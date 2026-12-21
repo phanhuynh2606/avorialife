@@ -138,6 +138,7 @@ describe("Giao dịch bạn bè", () => {
           .mockImplementation(({ where }) => (where.id ? sender : recipient)),
       },
       pet: { findMany: vi.fn().mockResolvedValue([]) },
+      friendship: { findUnique: vi.fn().mockResolvedValue({ state: "ACCEPTED" }) },
       gardenPlaque: { findUnique: vi.fn().mockResolvedValue({ inscription: "Vườn Mây" }) },
       decorPlacement: { findMany: vi.fn().mockResolvedValue([]) },
       marriage: { findFirst: vi.fn().mockResolvedValue(null) },

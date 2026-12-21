@@ -111,11 +111,12 @@ const countdowns = new Set<(now: number) => void>();
 let tick: ReturnType<typeof setInterval> | undefined;
 
 interface FarmCountdownProps {
+  rescue?: boolean;
   position: [number, number, number];
   entries: readonly Countdown[];
 }
 
-export function FarmCountdown({ position, entries }: FarmCountdownProps) {
+export function FarmCountdown({ position, entries, rescue }: FarmCountdownProps) {
   const root = useRef<HTMLDivElement>(null);
   const hasContent = useRef(false);
   const player = usePlayerPos();
@@ -152,7 +153,10 @@ export function FarmCountdown({ position, entries }: FarmCountdownProps) {
   });
   return (
     <Html center position={position} zIndexRange={LABEL_Z_INDEX} style={{ pointerEvents: "none" }}>
-      <div ref={root} style={{ ...LABEL_STYLE, whiteSpace: "pre-line", display: "none" }} />
+      <div ref={root} style={{ ...LABEL_STYLE, ...(rescue && {
+        background: "#fff0cc url(/icons/care/withered.webp) no-repeat 5px center / 20px",
+        paddingLeft: 29,
+      }), whiteSpace: "pre-line", display: "none" }} />
     </Html>
   );
 }

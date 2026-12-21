@@ -18,6 +18,8 @@ export interface FarmPlotView {
 }
 /** Cây ăn quả (GET v1/trees): readyAt = lúc lứa quả chín; cycleSeconds để tính quả đang lớn tới đâu. */
 export interface FarmTreeView {
+  wilted?: boolean;
+  ancient?: boolean;
   code: string;
   owned: boolean;
   readyAt: string | null;

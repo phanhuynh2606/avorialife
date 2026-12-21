@@ -13,7 +13,7 @@ export * from "./vehicle-plates";
 export { PARK_POI_CODE } from "./world";
 import { PETS_CONFIG } from "./pets";
 import { CHARACTERS_CONFIG } from "./characters";
-import { NOTORIETY_TIERS, parseConfigPayload, type EnergyConfig, type GameplayConfig } from "./config";
+import { TREE_AGE, NOTORIETY_TIERS, parseConfigPayload, type EnergyConfig, type GameplayConfig } from "./config";
 import {
   DAILY_QUEST_POOL,
   DAILY_QUESTS_PER_DAY,
@@ -582,6 +582,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   referral: REFERRAL_CONFIG,
   // PD-10: Khế có sẵn từ Lv 5, Táo/Cam mua cây giống, Cây Vàng thưởng S20
   trees: {
+    ...TREE_AGE,
     harvestEnergy: 2,
     trees: [
       {

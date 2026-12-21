@@ -576,10 +576,15 @@ const TreeSchema = z.object({
   tradeable: z.boolean(),
   stealable: z.boolean(),
 });
+export const TREE_AGE = { wiltAt: 3, ancientAt: 5, reviveXu: 30, dailyLuck: 10 } as const;
 const TreesSchema = z.object({
+  wiltAt: pos.default(TREE_AGE.wiltAt),
+  ancientAt: pos.default(TREE_AGE.ancientAt),
+  reviveXu: pos.default(TREE_AGE.reviveXu),
+  dailyLuck: pos.max(TREE_AGE.dailyLuck).default(TREE_AGE.dailyLuck),
   harvestEnergy: int,
   trees: z.array(TreeSchema).min(1),
-});
+}).refine(t => t.wiltAt < t.ancientAt, "Cây phải héo trước tuổi Cổ thụ");
 
 // Bậc Tai tiếng (UPG-06): điểm của người chơi thuộc bậc có fromScore lớn nhất mà không vượt điểm
 export const NOTORIETY_TIERS: { fromScore: number; name: string }[] = [

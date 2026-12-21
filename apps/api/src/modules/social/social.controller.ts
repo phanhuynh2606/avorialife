@@ -13,6 +13,8 @@ import {
 } from "@nestjs/common";
 import {
   ApiRoutes,
+  TreeRevive,
+  TreeReviveSchema,
   FarmHelp,
   FarmHelpSchema,
   FarmSteal,
@@ -119,6 +121,15 @@ export class SocialController {
     @Param("username") username: string,
   ) {
     return this.social.visit(u.playerId, username);
+  }
+
+  @Post(`${ApiRoutes.SOCIAL.FARMS}/:username/rescue-tree`)
+  public rescueTree(
+    @CurrentUser() u: JwtPayload,
+    @Param("username") username: string,
+    @Body(new ZodValidationPipe(TreeReviveSchema)) body: TreeRevive,
+  ) {
+    return this.social.rescueTree(u.playerId, username, body);
   }
 
   @Post(`${ApiRoutes.SOCIAL.FARMS}/:username/help`)

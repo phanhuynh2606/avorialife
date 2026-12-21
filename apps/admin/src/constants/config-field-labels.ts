@@ -516,6 +516,10 @@ export const FIELD_LABELS: Record<string, string> = {
   perPlayerPerItem: "Giới hạn mua mỗi người / món",
 
   // Cây ăn quả, Trộm, Hộp thư, Bạn bè, Chat, Quest, Điểm danh, Minigame, Sự kiện
+  wiltAt: "Lứa cây héo",
+  ancientAt: "Lứa thành Cổ thụ",
+  reviveXu: "Xu tự hồi cây",
+  dailyLuck: "Lộc cứu cây tối đa mỗi ngày",
   harvestEnergy: "Thể lực mỗi lần thu hái",
   trees: "Danh sách cây ăn quả",
   source: "Nguồn sở hữu",

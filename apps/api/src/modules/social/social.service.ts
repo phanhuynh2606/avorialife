@@ -1,4 +1,4 @@
-import { ANALYTICS_EVENT, PROFILE_VISIBILITY, type FarmHelpQueue, type ProfileVisibility } from "@avoria/contracts";
+import { ANALYTICS_EVENT, PROFILE_VISIBILITY, type TreeRevive, type FarmHelpQueue, type ProfileVisibility } from "@avoria/contracts";
 import {
   BadRequestException,
   ConflictException,
@@ -23,7 +23,7 @@ import { QuestService } from "../quest/quest.service";
 import { LivestockService } from "../livestock/livestock.service";
 import { PrismaFarmingRepository } from "../farming/repositories/prisma-farming.repository";
 import { sendMail } from "../mail/mail.service";
-import { TreesService } from "../trees/trees.service";
+import { TreesService, reviveTree } from "../trees/trees.service";
 import { lockMarriagePair, trackCoupleCare, trackIntimacy } from "../marriage/marriage-progress";
 import {
   countInventoryItem,
@@ -312,6 +312,31 @@ export class SocialService {
 
   // ---------------- Vườn ----------------
 
+  public async rescueTree(meId: string, username: string, request: TreeRevive) {
+    const { other } = await this.resolve(meId, username);
+    const { data } = await this.config.get("trees");
+    const tree = data.trees.find(t => t.code === request.treeCode);
+    if (!tree) throw new NotFoundException("Không có cây này");
+    return this.prisma.$transaction(async tx => {
+      await this.lockVisibleGarden(tx, meId, other.id);
+      const spouse = await tx.marriage.findFirst({ where: { ...pair(meId, other.id), divorcedAt: null } });
+      if (!spouse) await this.assertFriends(tx, meId, other.id);
+      await reviveTree(tx, other.id, request);
+      const now = new Date();
+      const actorId = meId;
+      const kind = "TREE_RESCUE";
+      const count = await tx.farmInteraction.count({
+        where: { actorId, kind, createdAt: { gte: getGameDayStart(now) } },
+      });
+      const luck = count < data.dailyLuck ? 1 : 0;
+      if (luck) await tx.player.update({ where: { id: meId }, data: { reputation: { increment: luck } } });
+      await tx.farmInteraction.create({
+        data: { actorId, ownerId: other.id, kind, createdAt: now, detail: { name: tree.name, luck } },
+      });
+      return { luck, dailyLuck: data.dailyLuck };
+    });
+  }
+
   // Ảnh chụp vườn qua REST: không lộ Xu, Thể lực của chủ vườn
   public async visit(meId: string, username: string) {
     const { other } = await this.resolve(meId, username);
@@ -368,6 +393,7 @@ export class SocialService {
       },
       houseLevel: farm.home.houseLevel,
       inscription: (await this.prisma.gardenPlaque.findUnique({ where: { playerId: other.id } }))?.inscription ?? null,
+      canRescueTrees: !!spouse || await this.areFriends(this.prisma, meId, other.id),
       canCarePets: !!spouse,
       steal: { unlockLevel: steal.unlockLevel, energyCost: steal.energyCost },
       plots: farm.plots,

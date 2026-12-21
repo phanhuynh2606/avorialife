@@ -560,7 +560,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Cây giống & thu hái",
       desc: "Giá giống bằng Xu, thời gian trưởng thành và ra trái theo giây, sản lượng và thể lực mỗi lượt hái.",
-      keys: ["harvestEnergy", "trees"],
+      keys: ["harvestEnergy", "wiltAt", "ancientAt", "reviveXu", "dailyLuck", "trees"],
     },
   ],
   chat: [

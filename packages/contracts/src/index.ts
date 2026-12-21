@@ -200,6 +200,7 @@ export const ApiRoutes = {
     BASE: "v1/trees",
     PLANT: "plant",
     HARVEST: "harvest",
+    REVIVE: "revive",
     DIG: "dig",
   },
   GIFTCODES: {
@@ -453,6 +454,8 @@ export type MarketNpcBuy = z.infer<typeof MarketNpcBuySchema>;
 export const TreeCodeSchema = z.object({
   treeCode: z.string().min(1).max(64),
 });
+export const TreeReviveSchema = TreeCodeSchema.extend({ readyAt: z.string().datetime() }).strict();
+export type TreeRevive = z.infer<typeof TreeReviveSchema>;
 export type TreeCode = z.infer<typeof TreeCodeSchema>;
 export type FarmSteal = z.infer<typeof FarmStealSchema>;
 export const GiftSendSchema = z.object({

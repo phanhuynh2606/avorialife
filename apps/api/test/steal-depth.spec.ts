@@ -125,6 +125,14 @@ function stealRig(chance: number) {
   return { tx, steal: new StealService(prisma, reader) };
 }
 
+it("không vặt được cây héo dù đã qua giờ chín", async () => {
+  const { tx, steal } = stealRig(0);
+  tx.treeSlot.findUnique.mockResolvedValue({ readyAt: new Date(0), stolenCount: 0, wilted: true });
+  const tree = cfg.trees.trees.find(t => t.stealable)!;
+  await expect(steal.stealFrom("thief", "chu-vuon", { treeCode: tree.code })).rejects.toThrow("chưa có quả");
+  expect(tx.treeSlot.updateMany).not.toHaveBeenCalled();
+});
+
 describe("UPG-06 Tha thứ / Trả đũa trong nhật ký vườn", () => {
   it("tha thứ: chủ vườn +10 EXP, kẻ trộm nhận thư, ghi nguồn XP; chọn lần 2 thì 409", async () => {
     vi.useFakeTimers();

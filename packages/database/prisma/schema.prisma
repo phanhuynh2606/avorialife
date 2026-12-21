@@ -1227,6 +1227,9 @@ model MarketTrade {
 
 // Vườn cây ăn quả (PD-10): mỗi loại 1 cây, ngoài 48 ô đất; quả để trên cây tối đa 1 lứa
 model TreeSlot {
+  harvests    Int      @default(0)
+  wilted      Boolean  @default(false)
+  ancient     Boolean  @default(false)
   id          String   @id @default(uuid())
   playerId    String   @map("player_id")
   player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
