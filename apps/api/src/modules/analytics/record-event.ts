@@ -6,8 +6,17 @@ import {
 } from "@avoria/database";
 
 type Tx = Prisma.TransactionClient;
-type PendingEvent = Parameters<typeof insertAnalyticsEvent>[1];
+type PendingEvent = (db: PrismaClient) => void;
 const pending = new WeakMap<Tx, PendingEvent[]>();
+
+export function afterAnalyticsCommit(
+  db: PrismaClient | Tx,
+  write: PendingEvent,
+) {
+  const queue = pending.get(db);
+  if (queue) queue.push(write);
+  else if ("$transaction" in db) write(db);
+}
 
 export function recordEvent(
   db: PrismaClient | Tx,
@@ -17,18 +26,30 @@ export function recordEvent(
 ): void {
   const parsed = AnalyticsEventSchema.safeParse(event);
   if (!parsed.success) return;
-  const queued = pending.get(db);
-  const data = {
-    playerId,
-    eventName: parsed.data.name,
-    payload: parsed.data.payload,
-    occurredAt,
-  };
-  if (queued) {
-    queued.push(data);
-  } else if ("$transaction" in db) {
-    insertAnalyticsEvent(db, data);
-  }
+  const { name: eventName, payload } = parsed.data;
+  afterAnalyticsCommit(db, (client) => {
+    if ("castId" in payload) {
+      const { castId, ...details } = payload;
+      // The partitioned event table has a fixed allowlist. A cast has one receipt per stage.
+      void Promise.resolve()
+        .then(() =>
+          client.analyticsFishing.createMany({
+            data: [
+              { castId, playerId, eventName, occurredAt, payload: details },
+            ],
+            skipDuplicates: true,
+          }),
+        )
+        .catch(() => undefined);
+    } else {
+      insertAnalyticsEvent(client, {
+        playerId,
+        eventName,
+        payload,
+        occurredAt,
+      });
+    }
+  });
 }
 
 export async function withAnalyticsTransaction<T>(
@@ -49,6 +70,6 @@ export async function withAnalyticsTransaction<T>(
       pending.delete(tx);
     }
   }, options);
-  for (const event of events) insertAnalyticsEvent(db, event);
+  for (const write of events) write(db);
   return result;
 }

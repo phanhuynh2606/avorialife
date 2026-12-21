@@ -306,7 +306,7 @@ export class ShopService {
               playerId,
               [{ currency: "GOLD", delta: totalEarned }],
               "HARVEST_SELL",
-              { type: "inventory_item", id: invItem.id },
+              { type: "inventory_item", id: invItem.id, itemCode: invItem.itemDefinition.code },
               ledgerKey,
             );
 

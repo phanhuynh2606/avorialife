@@ -2,8 +2,8 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import { FISHING_CONFIG as F, FISHING_SPECIES, FISHING_FIGHT, fishTrophy, rollCast, simulateFishingFight, type CastResult } from "@avoria/game-config";
-import { FISHING_RESULT as RESULT, type FishingCastResponse, type FishingHookResponse, type FishingLogResponse, type FishingReelRequest, type FishingReelResponse } from "@avoria/contracts";
-import { withAnalyticsTransaction } from "../analytics/record-event";
+import { ANALYTICS_EVENT, FISHING_RESULT as RESULT, type FishingCastResponse, type FishingHookResponse, type FishingLogResponse, type FishingReelRequest, type FishingReelResponse } from "@avoria/contracts";
+import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { QuestService } from "../quest/quest.service";
@@ -79,6 +79,10 @@ export class FishingService {
     const { biteMs, fish } = rollCast(randomUUID(), hourVN(castAt), F, level);
     const cast: Cast = { castId, biteAt: +castAt + biteMs, fish: fish && { ...fish, trophy: fishTrophy(fish, fishing).name } };
     const ttl = Math.ceil((biteMs + F.reelWindowMs + F.fight.durationMs + 2 * F.networkGraceMs) / 1000) + 5;
+    recordEvent(this.prisma, playerId, {
+      name: ANALYTICS_EVENT.FISHING_CAST,
+      payload: { castId, deadlineMs: cast.biteAt + F.reelWindowMs + F.fight.durationMs + 2 * F.networkGraceMs },
+    }, castAt);
     await this.redis.set(key(playerId), JSON.stringify(cast), ttl);
     const replyAt = Date.now();
     return {
@@ -96,10 +100,17 @@ export class FishingService {
       if (+now >= cast.biteAt && +now <= cast.biteAt + F.reelWindowMs + F.networkGraceMs) {
         const ttl = Math.ceil((F.fight.durationMs + F.networkGraceMs) / 1000) + 5;
         await this.redis.set(hookKey(playerId, castId), String(+now), ttl);
+        recordEvent(this.prisma, playerId, {
+          name: ANALYTICS_EVENT.FISHING_HOOK, payload: { castId, result: RESULT.HOOKED },
+        }, now);
         return { result: RESULT.HOOKED };
       }
       await this.redis.replaceCacheValue(key(playerId), raw, "null", 1).catch(() => undefined);
-      return { result: +now < cast.biteAt ? RESULT.EARLY : RESULT.LATE };
+      const result = +now < cast.biteAt ? RESULT.EARLY : RESULT.LATE;
+      recordEvent(this.prisma, playerId, {
+        name: ANALYTICS_EVENT.FISHING_HOOK, payload: { castId, result },
+      }, now);
+      return { result };
     });
   }
 
@@ -112,15 +123,26 @@ export class FishingService {
 
       const realElapsed = +now - Number(hookedAt);
       const { elapsedMs, switchesMs } = body;
-      if (realElapsed > F.fight.durationMs + F.networkGraceMs) return { result: RESULT.ESCAPED };
+      const report = (result: FishingReelResponse["result"]) => {
+        const caught = result === RESULT.CATCH ? cast.fish : null;
+        recordEvent(this.prisma, playerId, {
+          name: ANALYTICS_EVENT.FISHING_REEL,
+          payload: { castId: cast.castId, result, fish: caught?.code ?? null, valueXu: caught?.sellXu ?? 0 },
+        }, now);
+      };
+      if (realElapsed > F.fight.durationMs + F.networkGraceMs) {
+        report(RESULT.ESCAPED);
+        return { result: RESULT.ESCAPED };
+      }
       if (elapsedMs > F.fight.durationMs || realElapsed < elapsedMs - F.latencyGraceMs)
         throw new BadRequestException("Thời gian giằng co không hợp lệ");
 
       const { status } = simulateFishingFight(elapsedMs, switchesMs);
       if (status === FISHING_FIGHT.ACTIVE) throw new BadRequestException("Lượt giằng co chưa kết thúc");
-      const result = status === FISHING_FIGHT.LANDED
+      const result: FishingReelResponse = status === FISHING_FIGHT.LANDED
         ? await this.rewardCatch(playerId, cast.fish, now)
         : { result: status === FISHING_FIGHT.SNAPPED ? RESULT.SNAPPED : RESULT.ESCAPED };
+      report(result.result);
       // Chỉ kết thúc lượt đã kéo. Nếu Redis lỗi sau commit, để key tự hết hạn và giữ biên nhận.
       await this.redis.replaceCacheValue(key(playerId), raw, "null", 1).catch(() => undefined);
       return result;

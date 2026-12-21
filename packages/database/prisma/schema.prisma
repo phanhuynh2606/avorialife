@@ -108,6 +108,9 @@ model CareerShift {
 
 model Player {
   shops ShopLease[]
+  analyticsWindows AnalyticsPlayWindow[]
+  analyticsFishing AnalyticsFishing[]
+  analyticsExclusion AnalyticsExclusion?
   gardenPlaque GardenPlaque?
   careerProgress CareerProgress[]
   careerShifts CareerShift[]
@@ -412,6 +415,7 @@ enum LedgerDirection {
 }
 
 model LedgerTransaction {
+  itemCode String? @map("item_code")
   id             String        @id @default(uuid())
   playerId       String        @map("player_id")
   player         Player        @relation(fields: [playerId], references: [id], onDelete: Restrict)
@@ -458,6 +462,39 @@ model NpcRide {
 }
 
 // RANGE partitions and event-name constraint are maintained by migration M23.
+model AnalyticsPlayWindow {
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  windowId String @db.Uuid @map("window_id")
+  startedAt DateTime @map("started_at") @db.Timestamptz(6)
+  endedAt DateTime @map("ended_at") @db.Timestamptz(6)
+  startLevel Int @map("start_level")
+
+  @@id([playerId, windowId])
+  @@index([endedAt], map: "analytics_play_windows_end_idx")
+  @@map("analytics_play_windows")
+}
+
+model AnalyticsFishing {
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  castId String @db.Uuid @map("cast_id")
+  eventName String @map("event_name")
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(6)
+  payload Json
+
+  @@id([castId, eventName])
+  @@index([occurredAt], map: "analytics_fishing_time_idx")
+  @@map("analytics_fishing")
+}
+
+model AnalyticsExclusion {
+  playerId String @id @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@map("analytics_exclusions")
+}
+
 model AnalyticsEvent {
   id         String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   eventName  String   @map("event_name")

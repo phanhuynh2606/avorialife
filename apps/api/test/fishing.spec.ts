@@ -47,6 +47,7 @@ it("giờ cá cắn bắt đầu khi quăng xong dù transaction xử lý mồi 
       },
     };
     const db = {
+      analyticsFishing: { createMany: vi.fn() },
       $transaction: async (fn: (input: typeof tx) => unknown) => {
         const result = await fn(tx);
         vi.setSystemTime(committedAt);
@@ -65,6 +66,7 @@ it("giờ cá cắn bắt đầu khi quăng xong dù transaction xử lý mồi 
     expect(changeEnergy).not.toHaveBeenCalled();
     const cast = await service.cast("p", "retry");
     await expect(service.cast("p", "retry")).resolves.toEqual(cast);
+    expect(db.analyticsFishing.createMany).toHaveBeenCalledTimes(1);
     expect(tx.inventoryItem.delete).toHaveBeenCalledOnce();
     expect(changeEnergy).toHaveBeenCalledOnce();
     expect(cast.biteInMs).toBeGreaterThanOrEqual(FISHING_CONFIG.biteMinMs);
@@ -172,6 +174,7 @@ it.each([[0, 600], [1, 1200], [0, 20000]] as const)("máy chủ tính lại gi�
     ]),
   };
   const db = {
+    analyticsFishing: { createMany: vi.fn() },
     collectionEntry,
     $transaction: async (run: (tx: { collectionEntry: typeof collectionEntry }) => unknown) => run({ collectionEntry }),
   };
@@ -199,6 +202,11 @@ it.each([[0, 600], [1, 1200], [0, 20000]] as const)("máy chủ tính lại gi�
   }
   expect(landed).toMatchObject({ result: FISHING_RESULT.CATCH, personalBest: count === 1, fish: { code: species.code, weightKg: 2.1, trophy: "Cỡ lớn" } });
   await expect(service.reel("p", proof, new Date(now + 20_000))).resolves.toEqual(landed);
+  expect(db.analyticsFishing.createMany).toHaveBeenCalledTimes(2);
+  expect(db.analyticsFishing.createMany).toHaveBeenLastCalledWith({
+    data: [expect.objectContaining({ castId, eventName: "fishing_reel", payload: {result: "catch", fish: species.code, valueXu: species.sellXu} })],
+    skipDuplicates: true,
+  });
   expect(collectionEntry.upsert).toHaveBeenCalledTimes(1);
   expect(collectionEntry.updateMany).toHaveBeenCalledExactlyOnceWith({
     where: { playerId: "p", itemCode: species.code, OR: [{ bestFishWeightGrams: null }, { bestFishWeightGrams: { lt: 2_100 } }] },

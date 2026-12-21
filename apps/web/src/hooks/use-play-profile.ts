@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiRoutes, type CharacterLook, type PetsView } from "@avoria/contracts";
+import { PLAY_PULSE_LIMIT_MS, ApiRoutes, type CharacterLook, type PetsView } from "@avoria/contracts";
 import { playSfx } from "@avoria/game-client/audio";
 import {
   applyFarmConfig, applyVehiclesConfig, VEHICLE_UPGRADES_CONFIG, type VehicleUpgradesConfig,
@@ -72,6 +72,7 @@ export function usePlayProfile(onPetGrowth: (message: string) => void) {
   const [houseLevel, setHouseLevel] = useState<1 | 2 | 3>(1);
   const serverInCityRef = useRef(false);
   const profileLoaded = useRef(false);
+  const pulse = useRef<{ id: string; at: number } | null>(null);
   const previousGold = useRef<string | null>(null);
 
   const load = useCallback(async () => {
@@ -83,7 +84,14 @@ export function usePlayProfile(onPetGrowth: (message: string) => void) {
         setError(null);
         return;
       }
-      const me = await api<Me>("v1/characters/me");
+      const at = Date.now();
+      if (!document.hidden && navigator.onLine) {
+        const id = pulse.current && at - pulse.current.at <= PLAY_PULSE_LIMIT_MS
+          ? pulse.current.id : crypto.randomUUID?.();
+        pulse.current = id ? { id, at } : null;
+      }
+      const play = navigator.onLine && !document.hidden && pulse.current ? `?play=${pulse.current.id}` : "";
+      const me = await api<Me>(`v1/characters/me${play}`);
       if (!me.character?.appearanceSetAt) return router.replace("/create");
       const next = { preset: me.character.preset, colors: me.character.colors };
       // Giữ tham chiếu khi ngoại hình chưa đổi để cảnh không dựng lại mỗi phút.
@@ -108,6 +116,7 @@ export function usePlayProfile(onPetGrowth: (message: string) => void) {
       });
       setError(null);
     } catch (e) {
+      pulse.current = null;
       if (e instanceof ApiError && e.status === 401)
         return router.replace("/login");
       setError(e instanceof ApiError ? e.message : "Không tải được nhân vật");
@@ -157,10 +166,21 @@ export function usePlayProfile(onPetGrowth: (message: string) => void) {
   const hasProfile = profile !== null;
   useEffect(() => {
     if (!hasProfile || guest) return;
+    const closeWindow = () => {
+      const previous = pulse.current;
+      pulse.current = null;
+      if (previous && navigator.onLine)
+        void api(`v1/characters/me?play=${previous.id}`, { keepalive: true }).catch(() => undefined);
+    };
+    const visibility = () => document.hidden ? closeWindow() : void load();
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("offline", closeWindow);
     const id = setInterval(load, 60_000);
     window.addEventListener("focus", load);
     return () => {
       clearInterval(id);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("offline", closeWindow);
       window.removeEventListener("focus", load);
     };
   }, [load, guest, hasProfile]);

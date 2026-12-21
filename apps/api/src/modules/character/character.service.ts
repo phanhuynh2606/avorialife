@@ -13,6 +13,8 @@ import {
 } from "@avoria/contracts";
 import { getEffectiveEnergy, lockPlayer } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
+import { playPulse } from "../analytics/playtime";
+import { z } from "zod";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import {
@@ -57,7 +59,7 @@ export class CharacterService {
   /**
    * Lấy hồ sơ người chơi kèm tính toán hồi phục thể lực tự nhiên (Lazy recovery).
    */
-  public async getMyProfile(playerId: string) {
+  public async getMyProfile(playerId: string, play?: string) {
     // Nhà xây xong trong lúc offline thì hồ sơ hiện ngay cấp mới
     await this.prisma.$transaction((tx) =>
       settleBuildJobs(tx, playerId, new Date()),
@@ -94,6 +96,9 @@ export class CharacterService {
         ?? null)
       : null;
     const owned = await this.prisma.playerPreset.findMany({ where: { playerId }, select: { preset: true } });
+
+    if (play && z.string().uuid().safeParse(play).success && player.character?.appearanceSetAt)
+      void playPulse(this.prisma, playerId, player.level, play).catch(() => undefined);
 
     return {
       player: {

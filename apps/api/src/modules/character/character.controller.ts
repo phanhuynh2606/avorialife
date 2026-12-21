@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Body, UseGuards } from "@nestjs/common";
+import { Controller, Get, Query, Post, Put, Body, UseGuards } from "@nestjs/common";
 import {
   CharacterLook,
   CharacterLookSchema,
@@ -22,8 +22,8 @@ export class CharacterController {
   constructor(private readonly characterService: CharacterService) {}
 
   @Get(ApiRoutes.CHARACTERS.ME)
-  public async getMyCharacter(@CurrentUser() user: JwtPayload) {
-    return await this.characterService.getMyProfile(user.playerId);
+  public async getMyCharacter(@CurrentUser() user: JwtPayload, @Query("play") play?: string) {
+    return await this.characterService.getMyProfile(user.playerId, play);
   }
 
   @Put(ApiRoutes.CHARACTERS.ME_LOOK)

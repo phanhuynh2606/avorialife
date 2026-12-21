@@ -13,6 +13,7 @@ export * from "./support";
 export * from "./weather";
 export * from "./minigame";
 export * from "./events";
+import { FISHING_RESULT } from "./analytics";
 export * from "./analytics";
 export * from "./notifications";
 export * from "./shipper";
@@ -983,16 +984,6 @@ export const FishingReelRequestSchema = FishingHookRequestSchema.extend({
   { path: ["switchesMs"], message: "Các mốc giữ và nhả phải tăng dần trong thời gian của lượt kéo" },
 );
 export type FishingReelRequest = z.infer<typeof FishingReelRequestSchema>;
-
-export const FISHING_RESULT = {
-  HOOKED: "hooked",
-  EARLY: "early",
-  LATE: "late",
-  CATCH: "catch",
-  JUNK: "junk",
-  SNAPPED: "snapped",
-  ESCAPED: "escaped",
-} as const;
 
 export interface FishingCastResponse {
   castId: string;

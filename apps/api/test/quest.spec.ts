@@ -438,9 +438,9 @@ describe("API: QuestService v2", () => {
     expect(db.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ eventName: "tutorial_step", payload: { n: 4 } }),
     }));
-    expect(db.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ eventName: "level_up", payload: { level: 2, playtime: expect.any(Number) } }),
-    }));
+    await vi.waitFor(() => expect(db.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ eventName: "level_up", payload: { level: 2, playtime: 0, clock: "missing" } }),
+    })));
   });
 });
 

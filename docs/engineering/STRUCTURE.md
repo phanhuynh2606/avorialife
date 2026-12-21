@@ -244,7 +244,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `src/modules/license/` quản lý lượt thi và cấp bằng trong `/v1/driving-exam`. API xác nhận xe trong vòng xuất phát trước khi bắt đầu tính giờ. Realtime giữ cả chuyển động trước nhịp lấy mẫu đầu và dùng buffer Redis riêng để chấm thực hành từ chuyển động đã xác thực.
 - Luồng giao đơn kiểm tra xe đã sở hữu, chốt trừ hàng và cộng thưởng trong cùng transaction. Profile giữ uy tín nghề để mở VIP. Mỗi chuyến thành công cộng số điểm đó vào `Player.reputation` và giữ biên nhận trong PostgreSQL để replay cả khi cache hết hạn.
 - Tra cứu [các module API](../../apps/api/src/modules/) theo tính năng. Khi kiểm tra một endpoint, đối chiếu controller, service và contract. Xem [quy ước đặt mã](#6-quy-ước-đặt-mã-nguồn) khi thêm module.
-- `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
+- `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin. `analytics/playtime.ts` gộp nhịp online và `analytics/activity-report.ts` đối soát ledger với các kỳ chơi, lượt câu trong 7 ngày.
 - UPG-13b lưu `players.profile_visibility` qua `GET/PUT /v1/characters/me/privacy` từ `play/PhoneSettings.tsx`. `social/social.service.ts` kiểm quyền thăm và thả tim. Test `apps/api/test/profile-visibility*.spec.ts` và `apps/web/test/phone-privacy.spec.tsx`.
 - `social/steal.service.ts` (UPG-06): `respond` cho chủ vườn chọn Tha thứ (+XP qua `grantXp`, thư cho kẻ trộm) hoặc Trả đũa đúng 1 lần trong `responseDays`, ghi bằng `updateMany` điều kiện `response IS NULL` dưới `withIdempotency`; `caught` nhân phạt khi nạn nhân đang Trả đũa; trộm thành công cộng `players.notoriety`. `social.service.ts` giảm Tai tiếng khi giúp vườn và trả hàng đợi `GET /v1/farm-help` (chỉ đọc). Test mock `apps/api/test/steal-depth.spec.ts`, test PostgreSQL `steal-depth.db.spec.ts` (`RUN_DB_TESTS`). Migration `20261221042500_theft_depth` chỉ thêm cột `farm_interactions.response`, `responded_at` và `players.notoriety`.
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
@@ -281,7 +281,7 @@ BXH tuần (UPG-04): `shipper/runtime.ts` đọc `readShipperWeeklyBadges` và `
 - `mail-broadcast.worker.ts` lấy đợt gửi từ PostgreSQL, ghi các batch vào `mails` với dedupe key theo đợt và người chơi, đồng thời cập nhật số người đã nhận.
 - Lịch đọc Game Config đã publish tại `startsAt`. Sau khi mở lịch, giữ nguyên `eventCode`, `startsAt`, `configOverride` và mốc mục tiêu để tiến độ, giá và thưởng cùng dùng một phiên bản. Công tắc trong `enabledComponents` có thể đổi riêng. Để retry job close đã hết lượt, dùng lại job thất bại trong BullMQ sau khi xử lý nguyên nhân.
 - Danh hiệu Cư Dân Đầu Tiên dành cho đợt khai trương. Khi dùng lại kịch bản cho đợt khác, đặt phần thưởng mốc 3 mới trong `configOverride.communityGoal` ngay từ lúc lập lịch.
-- `analytics-retention.worker.ts` duy trì phân vùng analytics mỗi ngày.
+- `analytics-retention.worker.ts` duy trì phân vùng analytics và dọn lượt câu quá 13 tháng mỗi ngày.
 - `notification.worker.ts` quét mỗi phút, đọc các lô từ `notification-candidates.ts`, ghi log in-app và gửi Web Push. Xem [runbook thông báo](../runbooks/notifications.md).
 - `shipper-leaderboard.worker.ts` quét mỗi phút để chốt Top 10 tuần trước: `awardShipperWeeklyBadges` cho Vua Shipper rồi `awardWeeklyBadges` cho hai BXH Nông dân chăm chỉ và Cao thủ Cung Giải Trí (UPG-04). Cả hai đều idempotent theo (bảng, đầu tuần).
 
@@ -342,7 +342,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - Xem [hướng dẫn Admin](../../apps/admin/AGENTS.md). Dùng Tailwind và [bộ component của dashboard](../../apps/admin/src/components/ui/). Các trang trong `src/app/` gọi `/admin/v1/` qua [admin-api.ts](../../apps/admin/src/lib/admin-api.ts). Server kiểm quyền cho từng thao tác.
 - `src/components/config/` chứa các editor domain, `StructuredConfig` (trình xem/sửa trực quan dùng chung cho các domain config và `/game-config`) và `ConfigEditorial` (sửa nháp patch notes, đăng qua Ops Announcement, tải Markdown wiki Published). `src/constants/config-meta.ts` giữ danh mục 27 domain, từ điển nhãn tiếng Việt và formatter hiển thị.
 - `/ops` ghép các tab lịch sự kiện, thông báo, bảo trì, từ cấm và thư hàng loạt từ `src/components/ops/`. Form lịch dùng giờ Việt Nam (UTC+7) và đổi sang ISO UTC để gọi Admin API. `EventContent.tsx` xử lý tùy chỉnh và xem trước mẫu. `GET /admin/v1/ops/events/templates` dùng `readEventCatalog` theo giờ bắt đầu.
-- `src/app/analytics/` và `src/components/analytics/` hiển thị 5 KPI cho vận hành game.
+- `src/app/analytics/` và `src/components/analytics/` hiển thị KPI và báo cáo Xu/giờ, tỷ lệ câu cá cho vận hành game.
 
 ### Khác
 - `tools/economy-sim/`: simulator kinh tế P1 (SIM-003/ADR-041), đọc số liệu từ `@avoria/game-config`. Chạy `pnpm economy:sim` để tái tạo `REPORT-v3.md` cho ba archetype và kịch bản xe đạp PD-16. Sau khi build game-config, chạy `pnpm --filter @avoria/economy-sim sim --early-game` để tái tạo `docs/handoff/gameplay/early-game/sim.md`.
