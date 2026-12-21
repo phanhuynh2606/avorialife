@@ -10,6 +10,7 @@ import {
   Shield,
   Upload,
 } from "lucide-react";
+import { CodeComparison } from "../../components/config/CodeComparison";
 import { ConfigEditorial } from "../../components/config/ConfigEditorial";
 import { CropsConfigEditor } from "../../components/config/CropsConfigEditor";
 import { LivestockConfigEditor } from "../../components/config/LivestockConfigEditor";
@@ -293,7 +294,7 @@ function ConfigManagementContent() {
               {filteredDomains.map((domain) => {
                 const Icon = domain.icon;
                 const isSelected = activeDomain === domain.id;
-                const v = domainVersions[domain.id] || 1;
+                const v = domainVersions[domain.id];
                 return (
                   <button
                     key={domain.id}
@@ -306,25 +307,29 @@ function ConfigManagementContent() {
                         : "border-border/60 bg-muted/25 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                     )}
                   >
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 min-w-0 text-xs font-semibold">
+                    <div className="flex w-full flex-col items-start gap-1">
+                      <span className="flex max-w-full items-center gap-1.5 min-w-0 text-xs font-semibold">
                         <Icon
                           className={cn(
                             "h-3.5 w-3.5 shrink-0",
-                            isSelected ? "text-primary" : "text-muted-foreground",
+                            isSelected
+                              ? "text-primary"
+                              : "text-muted-foreground",
                           )}
                         />
                         <span className="truncate">{domain.label}</span>
                       </span>
                       <span
                         className={cn(
-                          "shrink-0 rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums",
+                          "max-w-full rounded px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums",
                           isSelected
                             ? "bg-primary/15 text-primary"
                             : "bg-muted text-muted-foreground",
                         )}
                       >
-                        v{v}
+                        {v
+                          ? `Đang dùng bản lưu v${v}`
+                          : "Đang dùng mặc định code"}
                       </span>
                     </div>
                     <span className="w-full truncate text-[11px] text-muted-foreground">
@@ -359,7 +364,9 @@ function ConfigManagementContent() {
                 Bản đang chạy (Live)
               </div>
               <span className="inline-flex rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                {activeDomain}@v{currentVersion} (Active)
+                {domainVersions[activeDomain]
+                  ? `Đang dùng bản lưu v${currentVersion}`
+                  : "Đang dùng mặc định code"}
               </span>
             </div>
 
@@ -399,6 +406,17 @@ function ConfigManagementContent() {
             </div>
           </CardContent>
         </Card>
+
+        <CodeComparison
+          key={`${activeDomain}:${currentVersion}`}
+          domain={activeDomain}
+          version={currentVersion}
+          live={publishedConfig[activeDomain]}
+          canPublish={canPublish}
+          onDraft={(data) =>
+            useAdminStore.getState().loadDraft(activeDomain, data)
+          }
+        />
 
         {/* Nội dung chính & Sidebar Publish */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

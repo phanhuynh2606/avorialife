@@ -149,6 +149,12 @@ export class AdminController {
     return this.admin.configWikiMarkdown();
   }
 
+  @Get("config/:domain/code")
+  @AdminAction("config.read")
+  public async code(@Param("domain") domain: string) {
+    return this.admin.configCode(domain);
+  }
+
   @Get("config/:domain/versions")
   @AdminAction("config.read")
   public async versions(@Param("domain") domain: string) {

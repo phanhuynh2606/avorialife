@@ -346,6 +346,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ### Khác
 - `tools/economy-sim/`: simulator kinh tế P1 (SIM-003/ADR-041), đọc số liệu từ `@avoria/game-config`. Chạy `pnpm economy:sim` để tái tạo `REPORT-v3.md` cho ba archetype và kịch bản xe đạp PD-16. Sau khi build game-config, chạy `pnpm --filter @avoria/economy-sim sim --early-game` để tái tạo `docs/handoff/gameplay/early-game/sim.md`.
+- `pnpm --filter @avoria/economy-sim sim --careers` in bảng Xu ròng, chi phí, XP và điểm nghề theo bậc trong một giờ (NGHE-07).
 - `pnpm economy:sim --shipper` tái tạo `docs/handoff/gameplay/shipper-economy-sim.md`, đối chiếu ca Crab 4/8 giờ với thu nhập trồng trọt cùng cấp.
 - `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `compress-glb-ktx2.py` nén texture GLB sang KTX2/Basis có mipmap, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).
 - `scripts/build-crab-helmet.py` và `scripts/build-helmet-hair.mjs` dùng chung số đo sọ và vành từ `scripts/shipper-helmet-fit.json`. `scripts/review-crab-helmet.py` render bộ GLB đã xuất cho [bàn giao mũ Crab](../handoff/gameplay/shipper-helmet-v2/).

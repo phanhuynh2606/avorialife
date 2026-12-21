@@ -4,6 +4,7 @@ import {
   STARTING_STATE,
   VEHICLES,
 } from "@avoria/game-config";
+import { careerTable, serviceHour } from "../src/careers";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -160,4 +161,22 @@ describe("Economy Simulation v3", () => {
     expect(report).toContain("Xu dư trước mua xe");
     expect(report).toContain("Xu dư sau mua xe");
   }, 30_000);
+});
+
+it("uses shared daily rates even after switching careers", () => {
+  expect(
+    careerTable().some(
+      (row) => row.job === "Shipper" && row.level === 10 && row.xu > 0,
+    ),
+  ).toBe(true);
+  for (const { pay } of JOBS_CONFIG.career.careerRanks) {
+    expect(serviceHour(pay)).toEqual({
+      xu: pay * 23,
+      xp: 1190,
+      points: 60,
+      cost: 0,
+    });
+    expect(serviceHour(pay, 5, 60).xu).toBe(pay * 6);
+    expect(serviceHour(pay, 0).xu).toBe(0);
+  }
 });

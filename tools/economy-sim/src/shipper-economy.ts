@@ -15,6 +15,7 @@ import {
   rollPlotIssues,
   SHIPPER_CLASS,
   SHIPPER_KIND,
+  shipperClassForVehicle,
   shipperDemandAt,
   shipperDailyXpMilestone,
   shipperFareAfterBonus,
@@ -139,7 +140,9 @@ function shipperDay(
       ? BICYCLE
       : Object.values(CONFIG.vehicles)
           .filter(
-            (item) => item.kind === "motorbike" && item.unlockLevel <= level,
+            (item) =>
+              shipperClassForVehicle(item) === rank &&
+              item.unlockLevel <= level,
           )
           .sort((a, b) => b.speed - a.speed)[0]!;
   const cap = rank === SHIPPER_CLASS.BIKE ? cfg.bikeOrders.maxFeeXu : Infinity;
@@ -149,6 +152,7 @@ function shipperDay(
   if (!routes.length) throw new Error(`Không có tuyến Crab cho cấp ${level}`);
   let at = start;
   let netXu = 0;
+  let feesAndFuel = 0;
   let milestoneXp = 0;
   let trips = 0;
   const { energy, food, shop, cooking } = CONFIG;
@@ -283,6 +287,7 @@ function shipperDay(
       shipperRatingTip(raw, farePct, 5, cfg) -
       paid.platformFeeXu -
       fuel;
+    feesAndFuel += paid.platformFeeXu + fuel;
     netXu += xu - mealCost;
     mealCost = 0;
     trips++;
@@ -301,6 +306,8 @@ function shipperDay(
   return {
     trips,
     xu: netXu - mealCost,
+    cost: feesAndFuel + foodXu,
+    xp: trips * cfg.normal.xp + milestoneXp,
     milestoneXp,
     foodXu,
     firstFatigueMinutes,
@@ -326,9 +333,18 @@ export function simulateShipperEconomy(
   routes = routesForLevel(level),
 ) {
   const farm = cropDay(level, hours, rainy);
-  const fullFarm = CROPS.filter(
-    (crop) => crop.unlockLevel <= level && !crop.season,
-  )
+  const fullFarm = simulateFarm(level, hours, rainy);
+  const run = shipperDay(level, hours, rainy, routes);
+  return {
+    farm,
+    fullFarm,
+    run,
+    ratio: fullFarm.xu > 0 ? run.xu / fullFarm.xu : null,
+  };
+}
+
+export function simulateFarm(level: number, hours: number, rainy: boolean) {
+  return CROPS.filter((crop) => crop.unlockLevel <= level && !crop.season)
     .map((crop) =>
       new Simulation(
         PROFILES[1]!,
@@ -342,13 +358,6 @@ export function simulateShipperEconomy(
       ).runFarmSession(level, start, hours, rainy, crop),
     )
     .sort((a, b) => b.xu - a.xu)[0]!;
-  const run = shipperDay(level, hours, rainy, routes);
-  return {
-    farm,
-    fullFarm,
-    run,
-    ratio: fullFarm.xu > 0 ? run.xu / fullFarm.xu : null,
-  };
 }
 
 export function renderShipperEconomy() {

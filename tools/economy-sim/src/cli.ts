@@ -6,6 +6,13 @@ import { renderLivestockLifecycle } from "./livestock-lifecycle";
 import { renderEarlyGame } from "./early-game";
 import { renderShipperEconomy } from "./shipper-economy";
 
+import { careerTable } from "./careers";
+
+if (process.argv.includes("--careers")) {
+  console.table(careerTable());
+  process.exit(0);
+}
+
 const livestock = process.argv.includes("--livestock");
 const earlyGame = process.argv.includes("--early-game");
 const shipper = process.argv.includes("--shipper");

@@ -24,6 +24,7 @@ import {
 } from "@avoria/contracts";
 import {
   CONFIG_DOMAINS,
+  DEFAULT_GAMEPLAY_CONFIG,
   ConfigDomain,
   diffPaths,
   DAY_MS,
@@ -704,6 +705,48 @@ export class AdminService {
     });
   }
 
+  private async storedPayload(
+    domain: ConfigDomain,
+    version: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const row = await db.configVersion.findUnique({
+      where: { domain_version: { domain, version } },
+      select: { payload: true },
+    });
+    if (!row) throw new NotFoundException("Không tìm thấy phiên bản");
+    return row.payload;
+  }
+
+  // A legacy row can inherit every missing value and still need a new snapshot.
+  private async publishChanges(
+    domain: ConfigDomain,
+    previous: { version: number; data: unknown } | null,
+    next: unknown,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const changes = diffPaths(previous?.data ?? {}, next);
+    if (changes.length || !previous) return changes;
+    const stored = await this.storedPayload(domain, previous.version, tx);
+    return diffPaths(stored, next).filter((c) => c.from === undefined);
+  }
+
+  public async configCode(domain: string) {
+    const d = this.domain(domain);
+    const { version, data } = await this.config.get(d);
+    const stored = await this.storedPayload(d, version);
+    const code = DEFAULT_GAMEPLAY_CONFIG[d];
+    const missing = diffPaths(stored, code)
+      .filter((change) => change.from === undefined)
+      .map(({ keys }) => keys);
+    return {
+      version,
+      code,
+      missing,
+      changes: diffPaths(data, code).map((c) => ({ ...c })),
+    };
+  }
+
   public async configVersions(domain: string) {
     return this.config.versions(this.domain(domain));
   }
@@ -722,7 +765,7 @@ export class AdminService {
     return {
       valid: true,
       currentVersion: current.version,
-      changes: diffPaths(current.data, next).map(flattenChange),
+      changes: (await this.publishChanges(d, current, next)).map(flattenChange),
     };
   }
 
@@ -786,7 +829,7 @@ export class AdminService {
       admin.sub,
       async (tx, next, previous) => {
         const before = previous?.data ?? {};
-        const changes = diffPaths(before, next.data);
+        const changes = await this.publishChanges(d, previous, next.data, tx);
         if (changes.length === 0)
           throw new BadRequestException("Không có thay đổi để publish");
         response = AdminPublishResponseSchema.parse({

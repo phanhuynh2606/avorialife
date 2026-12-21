@@ -224,8 +224,8 @@ export class Simulation {
   }
 
   gainXp(xp: number, source: string) {
-    if (this.farmLevel !== undefined) return;
     add(this.xpSources, source, xp);
+    if (this.farmLevel !== undefined) return;
     this.totalXp += xp;
     const next = calculateXpGain(this.level, this.xp, xp);
     if (this.targetLevel !== undefined) {
@@ -327,6 +327,7 @@ export class Simulation {
         this.provisions.count(crop.code) * crop.seedCostXu,
       earned: this.earned,
       spent: this.spent,
+      xp: Object.values(this.xpSources).reduce((sum, n) => sum + n, 0),
       minEnergy: this.day.minEnergy,
       crop: crop.name,
     };

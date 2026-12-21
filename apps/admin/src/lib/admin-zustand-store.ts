@@ -99,6 +99,7 @@ export interface AdminState {
     reason: string,
     totpCode: string,
   ) => Promise<AdminPublishResponse | null>;
+  loadDraft: (domain: ConfigDomain, data: unknown) => void;
   rollbackDomainConfig: (
     domain: ConfigDomain,
     version: number,
@@ -514,19 +515,21 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }
   },
 
-  // Nạp payload bản trước vào bản nháp; Admin xem lại rồi publish (cần TOTP) để hoàn tất rollback
+  loadDraft: (domain, data) => {
+    const field = DOMAIN_FIELD[domain];
+    set(
+      field
+        ? ({ [field]: data } as Partial<AdminState>)
+        : { rawConfig: { ...get().rawConfig, [domain]: data } },
+    );
+  },
   // Nạp payload phiên bản Admin chọn vào bản nháp; xem khác biệt rồi publish (cần TOTP) để hoàn tất rollback
   rollbackDomainConfig: async (domain, version) => {
     try {
       const prev = await adminApi<{ data: unknown }>(
         `config/${domain}/versions/${version}`,
       );
-      const field = DOMAIN_FIELD[domain];
-      set(
-        field
-          ? ({ [field]: prev.data } as Partial<AdminState>)
-          : { rawConfig: { ...get().rawConfig, [domain]: prev.data } },
-      );
+      get().loadDraft(domain, prev.data);
       get().showNotification(
         `Đã nạp ${domain}@v${version} vào bản nháp, kiểm tra rồi publish để áp dụng`,
         "info",
@@ -583,10 +586,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         "success",
       );
     } catch (e) {
+
       get().showNotification((e as Error).message, "error");
     }
   },
-
 }));
 
 /** Ẩn nút theo quyền thật của server thay vì để Admin bấm rồi nhận 403. */
