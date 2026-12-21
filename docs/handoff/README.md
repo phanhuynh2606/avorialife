@@ -71,3 +71,5 @@
 - [Highvale T8 · Hạt mưa trên GPU](client/highvale-t8-2026-12-21/README.md) · Ảnh ngày đêm, thời gian CPU và FPS.
 
 [Báo cáo tháng 11](archive/) giữ lại lịch sử review, kế hoạch liên quan và các lần bàn giao trước.
+
+[NGHE-09 · Chủ quán và nhân viên](gameplay/nghe-09.md)
