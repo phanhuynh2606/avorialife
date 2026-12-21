@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import {
   JOBS_CONFIG,
+  JOB_CENTER,
+  POIS,
+  findCityNavigationRoute,
+  isNearPoi,
   SHOP_SITES,
   SHOP_CAPACITY,
   isOnRoad,
@@ -12,7 +16,10 @@ import {
 const r = JOBS_CONFIG.career;
 it("keeps a distinct reachable interaction for every shop", () => {
   expect(SHOP_SITES).toHaveLength(SHOP_CAPACITY);
+  const office = POIS.find((p) => p.code === JOB_CENTER)!;
   for (const site of SHOP_SITES) {
+    const route = findCityNavigationRoute(office.at, site.at, false, site.code);
+    expect(isNearPoi(route.at(-1)!, site.code)).toBe(true);
     expect(isOnRoad(site.at)).toBe(false);
     expect(nearestCityPoi(site.at)?.code).toBe(site.code);
   }

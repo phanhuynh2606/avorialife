@@ -97,6 +97,33 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
         },
         clock,
       );
+    // A different card cannot bypass the counter's opening hours or its deposit.
+    const expensive = CareerRules.parse({
+      ...r,
+      careerRanks: r.careerRanks.map((rank, i) => ({
+        ...rank,
+        pay: 90000 + i,
+      })),
+    });
+    await expect(
+      barista(
+        db,
+        worker,
+        expensive,
+        { action: "start", restaurant: true, shop, request: randomUUID() },
+        clock,
+      ),
+    ).rejects.toThrow("không đủ");
+    expect(await gold(owner)).toBe(100000n - BigInt(b.shopRent));
+    await businessBoard(
+      db,
+      owner,
+      r,
+      { ...manage, version: 1, openHour: 8, closeHour: 18 },
+      new Date(now),
+    );
+    await expect(start(worker)).rejects.toThrow();
+    now += 9 * 3600000;
     const work = async (id: string) => {
       const c = (await start(id)).shift!;
       expect(c.slot).toBe(1);

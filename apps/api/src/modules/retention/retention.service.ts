@@ -452,7 +452,7 @@ export class RetentionService {
         where: { playerId },
         select: { itemCode: true, count: true },
       }),
-      db.ledgerTransaction.count({ where: { playerId, reason: "JOB_REWARD" } }),
+      db.ledgerTransaction.count({ where: { playerId, reason: { in: ["JOB_REWARD", "SHOP_WAGE"] } } }),
       db.minigameMatchPlayer.count({
         where: {
           playerId,
