@@ -495,6 +495,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
   ],
   retention: [
+    { label: "Thành tựu", desc: "Mốc tăng dần trong từng nhóm. Mỗi mốc thưởng tối đa 500 Xu.", keys: ["achievements"] },
     {
       label: "Vòng quay may mắn",
       desc: "Thứ tự 8 ô cố định gồm Xu, Phiếu, hạt giống, Xu, phân thường, Phiếu, Xu, Xu kèm danh hiệu. Tổng tỉ lệ bằng 100%.",

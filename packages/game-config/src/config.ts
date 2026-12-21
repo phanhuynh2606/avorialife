@@ -2,6 +2,7 @@
 // Config gameplay có version (ADR-026): số trong file này chỉ là bản mặc định để seed v1.
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
+import { AchievementSchema, ACHIEVEMENT_DEFAULTS } from "./achievements";
 import { SpinSchema, SPIN_DEFAULT, SPIN_ITEM } from "./lucky-spin";
 import { CROPS_CONFIG } from "./crops";
 import { CARE_CONFIG } from "./care";
@@ -501,6 +502,7 @@ const RewardSchema = z.object({
 
 // Quà đăng nhập 7 ngày, hồi hương, sổ sưu tập, danh hiệu (PD-26/27/29)
 const RetentionSchema = z.object({
+  achievements: AchievementSchema.default(ACHIEVEMENT_DEFAULTS),
   luckySpin: SpinSchema.default(SPIN_DEFAULT),
   loginRewards: z.array(RewardSchema).length(7),
   comeback: z.object({

@@ -1,3 +1,5 @@
+import { ACHIEVEMENTS, ACHIEVEMENT_DEFAULTS } from "./achievements";
+export * from "./achievements";
 import { SPIN_DEFAULT, GOLDEN_HAND } from "./lucky-spin";
 export * from "./lucky-spin";
 import { SHIPPER_TIER_STYLES } from "./shipper-progression";
@@ -681,6 +683,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   },
   // shortcut: ngày 7 (Ba Lô Cói / Phiếu Nghỉ + Rương Tuần) chưa có vật phẩm, thêm qua Admin khi có EQUIP-001/WEEKLY-001
   retention: {
+    achievements: ACHIEVEMENT_DEFAULTS,
     luckySpin: SPIN_DEFAULT,
     loginRewards: [
       { xu: 50, items: [], bestSeeds: 0 },
@@ -839,6 +842,7 @@ export { createHanoiRoadCut, indexHanoiStreets, planHanoiStreets, planRoadMarkin
 
 export function titleDefinitions(titles: { code: string; name: string }[]) {
   const builtins = [GOLDEN_HAND, MASTERY_TITLE, RAINBOW_TITLE, HANOI_EXPLORER_TITLE, OPENING_TITLE,
+    ...ACHIEVEMENTS.flatMap(({ title }) => title ? [title] : []),
     ...SHIPPER_TIER_STYLES.map(({ title }) => title)];
   return [...titles, ...builtins.filter(t => !titles.some(entry => entry.code === t.code))];
 }

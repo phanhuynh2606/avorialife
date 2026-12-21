@@ -37,6 +37,7 @@ packages/database           → contracts, game-config
 
 ### `packages/game-config` — số liệu & nội dung game
 
+- `src/achievements.ts` định nghĩa mã, nhóm, danh hiệu và mốc mặc định của `retention.achievements`. Domain giới hạn tiến độ bằng `achievementProgress`. Retention API tổng hợp dữ liệu cũ và cấp thưởng một lần qua ledger. `GiftPanel` mở `Achievements` trong Quà.
 - `src/lucky-spin.ts` định nghĩa tám ô, kiểm tỉ lệ và ánh xạ số ngẫu nhiên sang phần thưởng của `retention.luckySpin`. API Retention ghi biên nhận theo ngày game. `GiftPanel` mở `LuckySpin` từ Quà. `titleDefinitions` dùng chung cho danh sách chọn và bảng tên realtime.
 Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh sách nội dung (cây, vật nuôi, POI, NPC, xe, minigame…).
 - `pets.ts` khai báo loài, giá, chăm sóc và buff PET-001. Bậc chó canh đọc từ `steal.dog.tiers` như trước.

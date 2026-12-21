@@ -168,6 +168,7 @@ export const ApiRoutes = {
   },
   RETENTION: {
     STATUS: "v1/retention",
+    ACHIEVEMENTS: "v1/retention/achievements",
     SPIN: "v1/retention/spin",
     LOGIN_CLAIM: "v1/login-reward/claim",
     COLLECTION: "v1/collection",
@@ -349,6 +350,13 @@ const SpinPrizesSchema = z.array(z.object({
   label: z.string().min(1),
   percent: z.number().int().positive().max(100),
 })).length(8);
+export const AchievementClaimSchema = z.object({ code: z.string().min(1).max(40) }).strict();
+export const AchievementListSchema = z.array(AchievementClaimSchema.extend({
+  name: z.string(), progress: z.number().int().nonnegative(), target: z.number().int().positive(),
+  rewardXu: z.number().int().positive(), title: z.string().nullable(), claimed: z.boolean(),
+}));
+export type AchievementList = z.infer<typeof AchievementListSchema>;
+
 export const SpinStatusSchema = z.object({
   prizes: SpinPrizesSchema,
   level: z.number().int().nonnegative(),

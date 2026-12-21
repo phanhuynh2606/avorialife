@@ -1,3 +1,4 @@
+import { achievementProgress } from "@avoria/domain";
 import { randomInt } from "node:crypto";
 import {
   BadRequestException,
@@ -7,6 +8,8 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  ACHIEVEMENTS,
+  TICKET_SHOP_POI,
   DAY_MS,
   GOLDEN_HAND,
   SPIN_ITEM,
@@ -414,6 +417,106 @@ export class RetentionService {
         done: earned.includes(m),
       })),
     };
+  }
+
+  public async achievements(playerId: string, db: Db = this.prisma) {
+    const [
+      { data: cfg },
+      pages,
+      crops,
+      entries,
+      jobs,
+      wins,
+      friends,
+      profile,
+      receipts,
+    ] = await Promise.all([
+      this.config.get("retention"),
+      this.pages(),
+      db.cropMastery.aggregate({
+        where: { playerId },
+        _sum: { harvests: true },
+      }),
+      db.collectionEntry.findMany({
+        where: { playerId },
+        select: { itemCode: true, count: true },
+      }),
+      db.ledgerTransaction.count({ where: { playerId, reason: "JOB_REWARD" } }),
+      db.minigameMatchPlayer.count({
+        where: {
+          playerId,
+          netXu: { gt: 0 },
+          match: { venue: TICKET_SHOP_POI },
+        },
+      }),
+      db.friendship.count({
+        where: {
+          state: "ACCEPTED",
+          OR: [{ playerAId: playerId }, { playerBId: playerId }],
+        },
+      }),
+      db.shipperProfile.findUnique({
+        where: { playerId },
+        select: { completedTotal: true },
+      }),
+      db.ledgerTransaction.findMany({
+        where: { playerId, idempotencyKey: { startsWith: "achv:" } },
+        select: { idempotencyKey: true },
+      }),
+    ]);
+    const collected = new Map(entries.map((e) => [e.itemCode, e.count]));
+    const total = (codes: string[]) =>
+      codes.reduce((n, key) => n + (collected.get(key) ?? 0), 0);
+    const counts = {
+      harvest: crops._sum.harvests ?? 0,
+      livestock: total(pages.livestock),
+      dishes: total(pages.dishes),
+      jobs,
+      wins,
+      friends,
+      shipper: profile?.completedTotal ?? 0,
+    };
+    return ACHIEVEMENTS.map(({ code, name, group, title }) => {
+      const { target, rewardXu } = cfg.achievements[code];
+      const claimed = receipts.some((r) => r.idempotencyKey === `achv:${code}`);
+      return {
+        code,
+        name,
+        target,
+        rewardXu,
+        title: title?.name ?? null,
+        claimed,
+        progress: achievementProgress(counts[group], target, claimed),
+      };
+    });
+  }
+
+  public async claimAchievement(playerId: string, code: string) {
+    const def = ACHIEVEMENTS.find((a) => a.code === code);
+    if (!def) throw new BadRequestException("Thành tựu không tồn tại");
+    return this.prisma.$transaction(async (tx: Tx) => {
+      await lockPlayer(tx, playerId);
+      const rows = await this.achievements(playerId, tx);
+      const row = rows.find((a) => a.code === code)!;
+      if (row.claimed) return rows;
+      if (row.progress < row.target)
+        throw new BadRequestException("Chưa đạt mốc thành tựu");
+      await applyLedger(
+        tx,
+        playerId,
+        [{ currency: "GOLD", delta: BigInt(row.rewardXu) }],
+        "QUEST_REWARD",
+        { type: "achievement", id: code },
+        `achv:${code}`,
+      );
+      if (def.title)
+        await tx.playerTitle.createMany({
+          data: [{ playerId, titleCode: def.title.code }],
+          skipDuplicates: true,
+        });
+      row.claimed = true;
+      return rows;
+    });
   }
 
   public async titles(playerId: string) {

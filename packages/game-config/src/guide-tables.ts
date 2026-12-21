@@ -1,3 +1,4 @@
+import { ACHIEVEMENTS } from "./achievements";
 import { SPIN_ITEM, spinLabels } from "./lucky-spin";
 import { formatDistance } from "./distance-format";
 import { calculatePlotUnlockCost } from "./care";
@@ -392,6 +393,14 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       label: "Trang phục Tiệm May",
       columns: ["Bộ đồ", "Nhân vật gốc", "Cấp mở", "Giá mua (Xu)"],
       rows: outfitRows,
+    },
+    {
+      label: "Thành tựu",
+      columns: ["Hoạt động", "Mốc", "Xu", "Danh hiệu"],
+      rows: ACHIEVEMENTS.map(({ code, name, title }) => {
+        const { target, rewardXu } = config.retention.achievements[code];
+        return [name, target, rewardXu, title?.name ?? "—"];
+      }),
     },
     {
       label: `Vòng quay may mắn từ cấp ${config.retention.luckySpin.unlockLevel} (mỗi ngày một lượt)`,

@@ -53,3 +53,7 @@ export function validatePlayerMovement(
   };
 }
 export * from "./guild";
+
+export function achievementProgress(count: number, target: number, claimed: boolean) {
+  return claimed ? target : Math.min(count, target);
+}

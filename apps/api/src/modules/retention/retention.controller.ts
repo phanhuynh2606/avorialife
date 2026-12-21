@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
 import {
+  AchievementClaimSchema,
+  AchievementListSchema,
   ActiveTitle,
   ActiveTitleSchema,
   ApiRoutes,
@@ -42,6 +44,23 @@ export class RetentionController {
   @Post(ApiRoutes.RETENTION.SPIN)
   public async spin(@CurrentUser() u: JwtPayload) {
     return SpinResultSchema.parse(await this.retention.spin(u.playerId));
+  }
+
+  @Get(ApiRoutes.RETENTION.ACHIEVEMENTS)
+  public async achievements(@CurrentUser() u: JwtPayload) {
+    return AchievementListSchema.parse(
+      await this.retention.achievements(u.playerId),
+    );
+  }
+
+  @Post(ApiRoutes.RETENTION.ACHIEVEMENTS)
+  public async claimAchievement(
+    @CurrentUser() u: JwtPayload,
+    @Body(new ZodValidationPipe(AchievementClaimSchema)) body: { code: string },
+  ) {
+    return AchievementListSchema.parse(
+      await this.retention.claimAchievement(u.playerId, body.code),
+    );
   }
 
   @Get(ApiRoutes.RETENTION.TITLES)
