@@ -8,6 +8,8 @@ import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
 import { WalkingStreet } from "../../components/minigame/WalkingStreet";
+import type { Drill } from "../../components/play/drill-route";
+import { DrivingDrill } from "../../components/play/DrivingDrill";
 import { ConvoyStatus } from "../../components/play/ConvoyStatus";
 import { walkingStopAt, RAINBOW, RAINBOW_TITLE, RAINBOW_CARD, LAKE_RAINBOW_SPOT, DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
@@ -119,6 +121,7 @@ export default function PlayPage() {
   const [feedPetId, setFeedPetId] = useState<string>();
   const petting = useRef(false);
   const [cityPoi, setCityPoi] = useState<string | null>(null);
+  const [drill, setDrill] = useState<Drill | null>(null);
   const [drivingExamOpen, setDrivingExamOpen] = useState(false);
   const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
   // bàn trong Cung Giải Trí: sảnh lọc theo trò của bàn
@@ -840,6 +843,11 @@ export default function PlayPage() {
       onYard={() => { if (drivingExam.yardCode) enterInterior(drivingExam.yardCode); }}
       onAbandon={abandonDrivingExam} onTheory={() => setDrivingExamOpen(true)} />
   );
+  useEffect(() => {
+    if (!inDrivingLobby || !drivingExamOpen || drivingExam.active) setDrill(null);
+  }, [inDrivingLobby, drivingExamOpen, drivingExam.active]);
+  if (drill && inDrivingLobby && drivingExamOpen && !drivingExam.active)
+    return <DrivingDrill drill={drill} onBack={() => setDrill(null)} />;
   return (
     <InviteContext.Provider value={!guest && place === "city" ? () => setInviteOpen(true) : null}>
     <main
@@ -899,7 +907,7 @@ export default function PlayPage() {
           place={place === "city" ? (interior ? "interior" : "city") : "farm"}
           interior={interior}
           interiorRoom={interiorRoom}
-          citySpawn={citySpawn}
+          citySpawn={inDrivingLobby ? latestCityMove ?? citySpawn : citySpawn}
           // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
           vehiclePaint={examVehicle ? undefined : activeVehicle?.customization}
           vehicleUpgrades={examVehicle ? undefined : activeVehicle?.upgrades}
@@ -1208,7 +1216,7 @@ export default function PlayPage() {
         document.body,
       )}
       {drivingExamOpen && createPortal(
-        <DrivingExamPanel exam={drivingExam} inGround={inDrivingGround} onEnter={() => enterInterior(DRIVING_GROUND.code)} onClose={() => setDrivingExamOpen(false)} />,
+        <DrivingExamPanel onDrill={inDrivingLobby ? setDrill : undefined} exam={drivingExam} inGround={inDrivingGround} onEnter={() => enterInterior(DRIVING_GROUND.code)} onClose={() => setDrivingExamOpen(false)} />,
         document.body,
       )}
       <JobNavigation setNavTarget={setNavTarget} />

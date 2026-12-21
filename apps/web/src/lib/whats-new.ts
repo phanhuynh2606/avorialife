@@ -8,6 +8,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Tại bàn đăng ký sát hạch, luyện miễn phí vòng số 8 và đường chữ S bằng xe mẫu, xem lỗi và thử lại ngay.",
       "Lương Pha chế tăng đều theo bậc nghề. Hết giờ học thử, bạn có thể chuyển sang Shipper ngay.",
       "Ghé Trà Đá Bà Tư học pha trà sữa, nhận ca và mở thêm công thức theo bậc nghề.",
+      "Ở bàn đăng ký sát hạch, chọn Luyện tập để lái xe mẫu miễn phí trong sân A1 hoặc B, xem lỗi và thử lại ngay.",
       "Xe ít bị kéo lùi khi tăng ga trên mạng chập chờn.",
       "Nâng cấp xe chỉ dùng Xu, mở lần lượt ở cấp 16, 30 và 45. Xe đã độ vẫn giữ nguyên các nâng cấp.",
       "Khi lái ô tô ngoài phố, giữ Space hoặc nút Drift lúc vào cua để trượt đuôi xe. Thả ra để lấy lại độ bám.",

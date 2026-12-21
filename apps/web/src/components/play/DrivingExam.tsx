@@ -21,12 +21,13 @@ import type { DrivingExamState } from "../../hooks/use-driving-exam";
 import { pinCityPoi } from "../../lib/city-pin";
 import { Icon } from "../icons";
 import { AlertDialog, Sheet } from "../ui";
+import { drillStages, type Drill } from "./drill-route";
 import styles from "./DrivingExam.module.css";
 
 const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
 const { START, THEORY: SUBMIT, SAFETY: CHECK, ABANDON } = DRIVING_EXAM_ACTION;
 const COURSE_NAMES = { A1: "Sa hình xe máy", B: "Sa hình ô tô" };
-const FAILURE_TEXT: Record<string, string> = {
+export const FAILURE_TEXT: Record<string, string> = {
   [DRIVING_THEORY_RESULT.SCORE]:
     "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
   [DRIVING_THEORY_RESULT.CRITICAL]:
@@ -50,6 +51,7 @@ interface DrivingExamPanelProps {
   onClose(): void;
   inGround?: boolean;
   onEnter?: () => void;
+  onDrill?(drill: Drill): void;
 }
 
 export function DrivingExamPanel({
@@ -57,6 +59,7 @@ export function DrivingExamPanel({
   onClose,
   inGround = false,
   onEnter,
+  onDrill,
 }: DrivingExamPanelProps) {
   const { board, error, active, busy, offset, refresh, run } = exam;
 
@@ -64,6 +67,25 @@ export function DrivingExamPanel({
     null,
   );
   const now = useClock(offset);
+  const [practice, setPractice] = useState<DrivingLicense | null>(null);
+  if (!active && practice && board && exam.stations.checkIn && onDrill) {
+    const seconds = practice === DRIVING_LICENSE.B
+      ? board.offer.practicalSecondsB ?? board.offer.practicalSeconds
+      : board.offer.practicalSeconds;
+    return (
+      <Sheet title={`Luyện tập · ${practice}`} icon={<Icon.orders />} onClose={() => setPractice(null)}>
+        <div className="gpn-qlist">
+          <p>Chọn bài để lái xe mẫu trong sân. Miễn phí, không tính lượt thi, không cấp bằng hay thưởng.</p>
+          {drillStages(practice).map(({kind}) => (
+            <button key={kind} type="button" className="gpn-btn alt"
+              onClick={() => onDrill({license: practice, kind, seconds})}>
+              {DRIVING_STAGE_NAMES[kind]}
+            </button>
+          ))}
+        </div>
+      </Sheet>
+    );
+  }
 
   const activeVehicleReason =
     active && board?.missingVehicleReasons?.[active.license];
@@ -198,6 +220,11 @@ export function DrivingExamPanel({
                       : board.offer.questionCount}{" "}
                     câu.
                   </p>
+                  {onDrill && (
+                    <button type="button" className="gpn-btn sm alt" onClick={() => setPractice(license)}>
+                      Luyện tập · Xe mẫu {license}
+                    </button>
+                  )}
                   {licensed ? (
                     <p>
                       Đã có bằng. Đến Văn phòng Phường để nâng hạng hồ sơ
@@ -563,7 +590,7 @@ export function DrivingExamHud({
 }
 
 // Gợi ý luật của bài đang chạy; step là số cọc đã qua kể từ cọc đầu bài.
-function stageTip(kind: string, step: number, layout?: number) {
+export function stageTip(kind: string, step: number, layout?: number) {
   const S = DRIVING_STAGE;
   if (layout === DRIVING_COURSE_LAYOUT.QCVN) {
     if (
