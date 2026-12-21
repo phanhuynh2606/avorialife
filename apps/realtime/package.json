@@ -22,6 +22,7 @@
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
+    "@avoria/game-client": "workspace:*",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.13.5",
     "playwright": "1.66.1",

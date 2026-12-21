@@ -242,6 +242,9 @@ importers:
         specifier: ^4.8.1
         version: 4.8.4
     devDependencies:
+      '@avoria/game-client':
+        specifier: workspace:*
+        version: link:../../packages/game-client
       '@types/jsonwebtoken':
         specifier: ^9.0.10
         version: 9.0.10

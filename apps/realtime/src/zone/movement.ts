@@ -42,6 +42,35 @@ export function rideLimit(start: number, max: number, accel: number, seconds: nu
   return { end, distance: (initial + end) * ramp / 2 + max * (seconds - ramp) };
 }
 
+export function movementBudget(
+  state: Pick<SocketData, "rideSpeed" | "moveCredit">,
+  from: Position,
+  target: Position,
+  dt: number,
+  speed: number,
+  accel?: number,
+) {
+  const distance = Math.hypot(target.x - from.x, target.y - from.y);
+  const elapsed = Math.min(dt + (state.moveCredit ?? 0), 1.5);
+  // driveInput tích phân bằng vận tốc cuối bước, mỗi bước tối đa 50 ms.
+  const start = Math.min(speed, state.rideSpeed || (accel ?? 0) * 0.025);
+  const limit = accel ? rideLimit(start, speed, accel, elapsed) : undefined;
+  const valid =
+    distance === 0 ||
+    (elapsed > 0 &&
+      validatePlayerMovement(from, target, elapsed, speed).valid &&
+      (!limit || distance <= limit.distance * 1.1 + 0.1));
+  // v² = v₀² + 2as. Gói đến cùng lúc vẫn tiêu phần thời gian ứng với quãng đã đi.
+  const rideSpeed = accel && distance > 0
+    ? Math.min(speed, Math.sqrt(start ** 2 + 2 * accel * distance))
+    : 0;
+  const rampSeconds = accel && rideSpeed ? (rideSpeed - start) / accel : 0;
+  const rampDistance = rampSeconds * (start + rideSpeed) / 2;
+  const usedSeconds = (rampSeconds + Math.max(0, distance - rampDistance) / speed) / 1.1;
+  const moveCredit = Math.min(Math.max(elapsed - usedSeconds, 0), MOVE_CREDIT_MAX_S);
+  return { valid, elapsed, distance, rideSpeed, moveCredit };
+}
+
 export function registerMovement(
   socket: GameSocket,
   deps: {
@@ -138,11 +167,7 @@ export function registerMovement(
     const now = Date.now();
     // Quỹ thời gian: 2 gói đến sát nhau (gửi 150ms/gói nhưng mạng dồn) được dùng phần dư của gói trước,
     // tính trung bình vẫn không nhanh hơn tốc độ cho phép; trước đây gói dồn bị kéo lùi làm xe khựng
-    const elapsed = Math.min(
-      Math.max((now - d.lastMoveAt) / 1000, 0) + (d.moveCredit ?? 0),
-      1.5,
-    );
-    const distance = Math.hypot(target.x - d.pos.x, target.y - d.pos.y);
+    const dt = Math.max(0, (now - d.lastMoveAt) / 1000);
     // Xe đang cắm sạc chưa đi được
     const inside = d.interior?.code;
     const examId = exam?.id;
@@ -169,16 +194,11 @@ export function registerMovement(
         )
       : footSpeed;
     const def = riding && !exam && driveVehicle ? VEHICLES[driveVehicle] : undefined;
-    const dt = Math.max(0, (now - d.lastMoveAt) / 1000);
-    const accel = def && vehicleAcceleration(speed, def.kind === "car", upgradedVehicle(def, d.vehicleUpgrades).accelMul);
-    const start = d.rideSpeed ?? 0;
-    // Cho phép lệch nhịp gửi gói, nhưng không cộng thời gian dự phòng vào vận tốc.
-    const limit = accel && d.riding ? rideLimit(start, speed, accel, elapsed) : undefined;
-    const speedOk =
-      distance === 0 ||
-      (elapsed > 0 &&
-        validatePlayerMovement(d.pos, target, elapsed, speed).valid &&
-        (!limit || distance <= limit.distance * 1.1 + 0.1));
+    const accel = def && d.riding
+      ? vehicleAcceleration(speed, def.kind === "car", upgradedVehicle(def, d.vehicleUpgrades).accelMul)
+      : undefined;
+    const { elapsed, distance, valid: speedOk, rideSpeed, moveCredit } =
+      movementBudget(d, d.pos, target, dt, speed, accel);
     const vehicleYaw = riding
       ? (parse.data.vehicleYaw ??
         (distance > 0
@@ -247,21 +267,12 @@ export function registerMovement(
       } satisfies MovementCorrectionEvent);
       return;
     }
-    d.rideSpeed = accel && d.riding && distance > 0
-      ? Math.min(speed, start + accel * dt, distance / Math.max(dt, 0.001) + accel * dt / 2)
-      : 0;
+    d.rideSpeed = rideSpeed;
+    d.moveCredit = moveCredit;
     const prevPos = d.pos;
     d.pos = target;
     checkEventVisit(d, now);
     d.lastMoveAt = now;
-    // Trừ cả thời gian tăng tốc để không tích lũy lại quỹ mạng khi đang tăng ga.
-    const usedSeconds = limit && accel && limit.end < speed
-      ? (Math.sqrt(start ** 2 + 2 * accel * distance / 1.1) - start) / accel
-      : distance / (speed * 1.1);
-    d.moveCredit = Math.min(
-      Math.max(elapsed - usedSeconds, 0),
-      MOVE_CREDIT_MAX_S,
-    );
     if (!inside) {
       d.shipperMeters = (d.shipperMeters ?? 0) + distance;
       if (distance > 0 && d.cityVisit) {

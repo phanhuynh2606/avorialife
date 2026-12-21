@@ -1,4 +1,5 @@
-import { rideLimit } from "../src/zone/movement";
+import { driveInput } from "@avoria/game-client/drive-input";
+import { movementBudget, rideLimit } from "../src/zone/movement";
 import { decodeMoveYaw, encodeMoveYaw } from "@avoria/contracts";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -1735,4 +1736,40 @@ it.each([0, 1, 2, 3])("giới hạn xe từ lúc đứng yên đến tốc độ
   expect(first.distance * 1.1).toBeLessThan(max * 0.5);
   expect(rideLimit(first.end, max, accel, 3).end).toBeCloseTo(max);
   expect(rideLimit(max, max, accel, 1).distance).toBeCloseTo(max);
+});
+
+describe.each(["motorbike", "car"] as const)("mạng di động %s", kind => {
+  it.each([0, 3])("tăng ga, phanh và va chạm ở bậc %i", engine => {
+    const tune = upgradedVehicle(VEHICLES[kind]!, { engine });
+    const car = kind === "car";
+    const accel = vehicleAcceleration(tune.speed, car, tune.accelMul);
+    const gas = new Set(["KeyW"]);
+    const brake = new Set(["KeyS"]);
+    const initial = { pos: { x: 0, y: 0 }, rideSpeed: 0, moveCredit: 0 };
+    for (const seed of [0, 1, 17, 12345, 98765]) {
+      let random = seed;
+      let state = initial;
+      let velocity = 0;
+      let received = 0;
+      for (let i = 1; i <= 200; i++) {
+        random = (Math.imul(1664525, random) + 1013904223) >>> 0;
+        // Seed 0 dồn đúng bốn gói mỗi 200 ms, các seed khác giữ thứ tự qua TCP.
+        const now = seed === 0
+          ? Math.ceil(i / 4) * 200
+          : Math.max(received, i * 50 + (random % 251));
+        const braking = i > 60 && i <= 85;
+        const input = driveInput(braking ? brake : gas, velocity, 0, 0, tune.speed, car, 0.05, undefined, tune);
+        velocity = i === 140 || (braking && velocity <= 0.05) ? 0 : input.velocity;
+        const pos = { x: state.pos.x + (velocity ? input.distance : 0), y: 0 };
+        const next = movementBudget(state, state.pos, pos, (now - received) / 1000, tune.speed, accel);
+        expect(next.valid, `seed ${seed}, packet ${i}`).toBe(true);
+        if (i === 85 || i === 140) expect(next.rideSpeed).toBe(0);
+        if (i === 60 || i === 139) expect(velocity).toBe(tune.speed);
+        state = { ...next, pos };
+        received = now;
+      }
+      expect(velocity).toBe(tune.speed);
+    }
+    expect(movementBudget(initial, initial.pos, { x: tune.speed * 0.05, y: 0 }, 0.05, tune.speed, accel).valid).toBe(false);
+  });
 });
