@@ -46,6 +46,7 @@ import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
 import { NPC_ACTION } from "./npc-animation";
 import { useShopSigns } from "./job-markers";
+import { TrafficSignals } from "./hanoi/TrafficSignals";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { useStreetNpcDialogue } from "./hooks/use-street-npc-dialogue";
 import { RemotePlayers } from "./RemotePlayers";
@@ -736,6 +737,7 @@ export function City({
           onReady={detailsReady}
         />}
       </group>
+      <TrafficSignals bridge={bridge} />
       <CityNpcs bridge={bridge} rain={rain} />
       <group visible={!takingPhoto}><CityWorkMarkers /></group>
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />

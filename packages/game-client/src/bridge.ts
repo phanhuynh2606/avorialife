@@ -1,4 +1,4 @@
-import type { BarnType, DrivingCourse, MinigameCode, VehicleCode } from "@avoria/game-config";
+import type { BarnType, ShipperConfig, DrivingCourse, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
 import type { SupportDiagnostics, CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary, VehicleTransitionEvent, VehicleTransitionIntent, WeeklyNameBadge } from "@avoria/contracts";
@@ -177,6 +177,7 @@ export type GameCommand =
     }
   | { type: "clearChatVisuals" }
   // Đường dẫn 3D trên mặt phố từ CityPoiNav; mảng rỗng = tắt dẫn đường
+  | { type: "trafficSignals"; config: ShipperConfig["trafficSignals"]; offset: number }
   | { type: "setNavRoute"; points: { x: number; y: number }[]; targetCode?: string | null; shipperCode?: string | null }
   | { type: "shipperPassenger"; carrying: boolean; bulky?: boolean }
   | { type: "shipperDuty"; active: boolean; cargoBoxSkin: string | null; careerTier: number }
@@ -416,6 +417,7 @@ export function createGameBridge() {
         cmd.type === "setBarns" ||
         cmd.type === "setDecor" ||
         cmd.type === "highlight" ||
+        cmd.type === "trafficSignals" ||
         cmd.type === "setNavRoute" ||
         cmd.type === "shipperPassenger" ||
         cmd.type === "npcRide" ||

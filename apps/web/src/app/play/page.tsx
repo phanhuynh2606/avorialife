@@ -332,6 +332,11 @@ export default function PlayPage() {
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
   const shipper = useShipper({ bridge, enabled: !!profile && !guest, open: shipperOpen || phoneOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget, onToast: setToast, onChanged: refreshAll });
+  const signals = tipConfig?.shipper.trafficSignals;
+  const signalOffset = weather?.clockOffset ?? (shipper.board ? shipper.clockOffset : serverOffset);
+  useEffect(() => {
+    if (signals) bridge.send({ type: "trafficSignals", config: signals, offset: signalOffset });
+  }, [bridge, signals, signalOffset]);
   const phoneBadge = useShipperOfferBadge(outdoors && !guest && !shipper.board?.active ? shipperOffer : null, shipper.clockOffset);
   const inDrivingGround = isDrivingInterior(interior);
   const inDrivingLobby = interior === DRIVING_GROUND.code;

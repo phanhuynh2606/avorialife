@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Khi chờ nhận ca cùng bạn tại Quán Dì Út, bảng mời chỉ hiện vai đã phân để bạn dễ nhận đúng việc.",
       "Tại Quán Dì Út, mời một người bạn cùng ca, một người đứng bếp và một người phục vụ. Mỗi người nhận công phần mình làm.",
+      "Các ngã tư lớn ở Hà Nội đã có đèn giao thông. Khi chạy đơn Shipper, hãy dừng trước vạch đèn đỏ để giữ sao an toàn.",
       "Nhận cùng một món nhiều lần để lên Đồng, Bạc, Vàng và nấu nhanh hơn. Xem tiến độ trong Bếp hoặc Khám phá → Món ăn. Món đầu tiên đạt Vàng mở danh hiệu Đầu bếp vàng!",
       "Sổ quán hiển thị mức ký quỹ tối đa khi tuyển người và số Xu thực giữ theo bậc của người nhận ca.",
       "Khi bộ gõ tiếng Việt ảnh hưởng đến phím di chuyển, trò chơi sẽ nhắc bạn cách chuyển sang tiếng Anh một lần mỗi phiên.",

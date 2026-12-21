@@ -50,6 +50,8 @@
 
 ## Thành phố, phương tiện và hình ảnh
 
+- [Đèn giao thông Hà Nội và lỗi Shipper](city/traffic-signals/README.md)
+
 - [Ngân sách công trình Hà Nội](client/landmark-budget-2026-12-20/README.md)
 - [Tải vườn và phố ngày 20/12](client/loading-stall-2026-12-20/README.md)
 - [Ô phố](city/2026-11-26-hanoi-block-layout/README.md) · [Camera](city/cam-tree/README.md) · [Chỉ đường](city/lane-arrows/README.md) · [Xe NPC](city/npc-cars/README.md) · [Chuyển cảnh](client/scene-stall/README.md) · [Câu cá 3D](client/fishing-3d-2026-12-20/README.md)

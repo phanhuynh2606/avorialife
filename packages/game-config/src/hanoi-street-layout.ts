@@ -601,7 +601,7 @@ interface MarkingSpan {
   way: number;
 }
 
-const junctionMarkingRadius = ({ edges }: MarkingNode) =>
+export const junctionMarkingRadius = ({ edges }: MarkingNode) =>
   Math.max(...edges.map(({ width }) => width)) / 2 +
   SIDEWALK_WIDTH + 1.6 + ROAD_MARKING.zebraLength / 2;
 
@@ -610,7 +610,7 @@ const otherEnd = (edge: MarkingEdge, node: MarkingNode) =>
 const directionFrom = (edge: MarkingEdge, node: MarkingNode) =>
   edge.a === node ? edge.way : -edge.way;
 
-function markingNetwork(roads: HanoiMap["roads"]) {
+export function markingNetwork(roads: HanoiMap["roads"]) {
   const nodes = new Map<string, MarkingNode>();
   const edges: MarkingEdge[] = [];
   function node(p: Point) {

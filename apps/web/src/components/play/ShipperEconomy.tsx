@@ -19,6 +19,7 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
 });
 const FAULT_LABEL = {
   [SHIPPER_DRIVING_FAULT.CRASH]: "Va chạm",
+  [SHIPPER_DRIVING_FAULT.RED_LIGHT]: "Vượt đèn đỏ",
   [SHIPPER_DRIVING_FAULT.SIDEWALK]: "Leo vỉa hè",
   [SHIPPER_DRIVING_FAULT.BRAKE]: "Phanh gấp",
   [SHIPPER_DRIVING_FAULT.ROUGH]: "Lái giật cục",

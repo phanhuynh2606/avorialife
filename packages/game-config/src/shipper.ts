@@ -84,6 +84,12 @@ const DAILY_XP_MILESTONES = [{ orders: 5, xp: 50 }, { orders: 10, xp: 100 }, { o
 const DISTANCE_FARE = { baseXu: 100, xuPerMeter: 0.5 };
 const PIN_WRONG_ATTEMPTS = 3;
 const ratio = z.number().min(0).max(1);
+export const TrafficSignalSchema = z.object({
+  greenSeconds: positiveInt.max(300).default(30),
+  yellowSeconds: positiveInt.max(30).default(3),
+  allRedSeconds: positiveInt.max(30).default(2),
+  redLightSpeedMps: z.number().nonnegative().max(50).default(2),
+}).strict();
 const reviewLines = z.array(z.string().trim().min(1).max(240)).min(1).max(12);
 const ratingWeights = z.object({
   safety: ratio,
@@ -156,6 +162,7 @@ const shipperFields = z
     ratingWeights: ratingWeights.default({ safety: 0.4, punctuality: 0.3, comfort: 0.2, courtesy: 0.1 }),
     refuseCourtesyLoss: ratio.default(1 / PIN_WRONG_ATTEMPTS),
     // Mặc định cân bằng chờ PO chốt, có thể điều chỉnh qua bản Published.
+    trafficSignals: TrafficSignalSchema.default({}),
     ratingRules: z.object({
       onTimePct: z.number().gt(0).lt(1),
       speedLimitMps: z.number().positive().max(50),
@@ -180,8 +187,8 @@ const shipperFields = z
       starThresholds: [0.45, 0.6, 0.75, 0.9],
     }),
     ratingPenalties: z.object({
-      crash: ratio, sidewalk: ratio, brake: ratio, rough: ratio, speeding: ratio,
-    }).strict().default({ crash: 0.75, sidewalk: 0.15, brake: 0.15, rough: 0.15, speeding: 0.1 }),
+      redLight: ratio.default(0.3), crash: ratio, sidewalk: ratio, brake: ratio, rough: ratio, speeding: ratio,
+    }).strict().default({ redLight: 0.3, crash: 0.75, sidewalk: 0.15, brake: 0.15, rough: 0.15, speeding: 0.1 }),
     tipByStars: z.tuple([ratio, ratio, ratio, ratio, ratio]).refine(
       (values) => values.every((value, i) => value >= (values[i - 1] ?? 0)),
       "Tỉ lệ boa phải tăng hoặc giữ nguyên theo số sao",

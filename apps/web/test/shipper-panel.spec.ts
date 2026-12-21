@@ -132,6 +132,7 @@ it("hiện riêng tình huống tại điểm giao nhận, rồi hiện lại b�
 
 it("hiện nhãn và số lần từ biên nhận và báo cáo kết ca, kể cả lỗi lái giật cục", () => {
   const drivingFaults = {
+    [SHIPPER_DRIVING_FAULT.RED_LIGHT]: 2,
     [SHIPPER_DRIVING_FAULT.CRASH]: 2,
     [SHIPPER_DRIVING_FAULT.SIDEWALK]: 1,
     [SHIPPER_DRIVING_FAULT.BRAKE]: 1,
@@ -149,6 +150,7 @@ it("hiện nhãn và số lần từ biên nhận và báo cáo kết ca, kể c
     history: [], onToast: vi.fn(),
   }));
   for (const html of [receipt, report]) {
+    expect(html).toContain("Vượt đèn đỏ · <b>2 lần</b>");
     expect(html).toContain("Va chạm · <b>2 lần</b>");
     expect(html).toContain("Leo vỉa hè · <b>1 lần</b>");
     expect(html).toContain("Phanh gấp · <b>1 lần</b>");

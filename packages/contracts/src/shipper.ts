@@ -195,6 +195,7 @@ export type ShipperOfferEvent = z.infer<typeof ShipperOfferEventSchema>;
 export const ShipperShiftCommandSchema = z.object({ receiving: z.boolean() }).strict();
 export const SHIPPER_DRIVING_FAULT = {
   CRASH: "crash",
+  RED_LIGHT: "redLight",
   SIDEWALK: "sidewalk",
   BRAKE: "brake",
   ROUGH: "rough",

@@ -137,6 +137,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       keys: [
         "ratingWeights",
         "refuseCourtesyLoss",
+        "trafficSignals",
         "ratingRules",
         "ratingPenalties",
         "tipByStars",
