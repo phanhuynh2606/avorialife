@@ -63,7 +63,8 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `makeShipperCarOffer` trong domain dùng bảng đơn và tuyến ô tô để báo giá đơn riêng trong ca. `shipper-handoff.ts` lưu số lượt và thời điểm hoàn tất vào JSON có sẵn, API dùng mẫu realtime để kiểm tra xe dừng suốt lượt.
 - `apps/web/src/components/play/CareerPhone.tsx` hiển thị thẻ và 10 ca gần nhất mỗi nghề. `careerRankIndex` trong `packages/game-config/src/jobs.ts` tính bậc dùng chung API và realtime.
 - `apps/web/src/components/play/CareerCenter.tsx` hiển thị bảng nghề và chỉ đường. API `v1/quests/careers` đọc thông tin nghề, realtime xác nhận ứng tuyển tại Trung tâm.
-- `apps/realtime/src/jobs/barista.ts` xử lý phiếu, khôi phục ca và trả công nghề Pha chế. `apps/web/src/components/Barista.tsx` hiển thị quầy trong JobTracker.
+- `apps/realtime/src/jobs/retail.ts` kiểm kệ, hóa đơn và thanh toán mô phỏng của Bán hàng. `apps/web/src/components/Checkout.tsx` hiển thị kệ và quầy.
+- `apps/realtime/src/jobs/barista.ts` xử lý phiếu, khôi phục ca và trả công chung Pha chế và Bán hàng. `apps/web/src/components/Barista.tsx` hiển thị quầy trong JobTracker.
 - `jobs.ts` khai báo luật Published của việc làm thêm ngoài phố. `cleanupBagsForShift` dùng chung giữa realtime và Cẩm Nang để lấy số túi theo thứ tự ca.
 - `fishing.ts` khai báo hạng cỡ cá Published, danh sách `FISHING_SPECIES`, hàm `isFishingCatch` để nhận diện cá bán cho NPC và hàm `simulateFishingFight` dùng chung để web vẽ thanh giằng co và API kiểm tra lượt kéo.
 - `shipper-economy.ts` dùng lịch UTC+7, thời tiết và config Published để tính hệ số cước, phí giao và boa. API lưu hệ số trên đơn lúc nhận. Economy sim dùng lại các công thức này.

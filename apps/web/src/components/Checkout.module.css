@@ -1,0 +1,106 @@
+.store {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.queue,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+.queue {
+  padding: 6px;
+  color: #ffdc90;
+}
+.line button {
+  min-width: 0;
+}
+.help {
+  background: #523c24;
+  border-radius: 10px;
+  padding: 7px;
+  color: #ffedb6;
+  margin: 4px 0;
+}
+.shelves {
+  border: 6px solid #885132;
+  background: #402418;
+  box-shadow: inset 0 9px 12px #190901;
+  border-radius: 10px;
+}
+.shelves button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(#25120b88, #bc764755);
+  border: 0;
+  border-bottom: 8px solid #a66c3a;
+  color: #fff4d6;
+  cursor: pointer;
+}
+.shelves button div {
+  display: flex;
+  min-height: 62px;
+  align-items: end;
+}
+.shelves img {
+  width: 49px;
+  margin: 0 -8px;
+  filter: drop-shadow(0 5px 3px #160901aa);
+}
+.shelves b {
+  color: #ffd88c;
+  font-size: 12px;
+}
+.product {
+  display: grid;
+  justify-items: center;
+  border-radius: 10px;
+  background: #412f1b;
+  border: 2px solid #856340;
+  color: #fff1cf;
+  cursor: pointer;
+}
+.product[aria-pressed="true"] {
+  border-color: #ffd45a;
+  background: #664629;
+}
+.product img {
+  height: 48px;
+  width: 48px;
+  object-fit: contain;
+}
+.product small {
+  color: #ffe487;
+}
+.bill {
+  margin: 5px 0;
+  padding: 7px;
+  border-radius: 6px;
+  background: #fff2d1;
+  color: #422b16;
+}
+.store .bill strong {
+  display: block;
+  color: #422b16;
+}
+.bill button {
+  border: 0;
+  background: transparent;
+  color: #6f2818;
+  cursor: pointer;
+  border-bottom: 1px dashed #bda174;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shelves img,
+  .bill button {
+    animation: place 0.2s ease-out;
+  }
+}
+@keyframes place {
+  from {
+    transform: translateY(-8px);
+    opacity: 0.3;
+  }
+}

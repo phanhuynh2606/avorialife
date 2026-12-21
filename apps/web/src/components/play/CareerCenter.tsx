@@ -6,7 +6,11 @@ import {
   CareerBoardSchema,
   type CareerBoard,
 } from "@avoria/contracts";
-import { JOBS_CONFIG, SHIPPER_REGISTER_POI } from "@avoria/game-config";
+import {
+  RETAIL_POI,
+  JOBS_CONFIG,
+  SHIPPER_REGISTER_POI,
+} from "@avoria/game-config";
 import { api } from "../../lib/api";
 import { useJobState } from "../../lib/job-state";
 import type { JobPanel } from "../JobPanel";
@@ -44,60 +48,74 @@ export function CareerCenter({
 }) {
   const { board, failed, retry } = useCareerBoard();
   const { career: v, session } = useJobState() ?? {};
-  const [applying, setApplying] = useState(false);
+  const [applying, setApplying] = useState("");
   const shop = JOBS_CONFIG.pour.poi;
   useEffect(() => {
     rt?.jobInfo();
   }, [rt]);
   useEffect(() => {
     if (!applying) return;
-    if (v?.applied) {
-      navigate(shop);
+    if (applying === shop ? v?.applied : v?.retail.applied) {
+      navigate(applying);
       return;
     }
-    const timer = setTimeout(() => setApplying(false), 4000);
+    const timer = setTimeout(() => setApplying(""), 4000);
     return () => clearTimeout(timer);
-  }, [applying, v?.applied, navigate, shop]);
+  }, [applying, v?.retail.applied, v?.applied, navigate, shop]);
   const s = board?.shipper;
   return (
     <section className={styles.list}>
       <p>
         <b>Chị Thu</b> · Em có thể theo nhiều nghề. Mỗi nghề giữ điểm riêng nhé!
       </p>
-      <article>
-        <header>
-          <img src={mapIcon(shop)} alt="" />
-          Pha chế <strong>{v?.title}</strong>
-        </header>
-        <p>
-          Trà Đá Bà Tư · Không cần xe. Pha đúng một ly trong ca thử để nhận Thẻ
-          nhân viên.
-        </p>
-        {v && (
-          <b>
-            ≈ {v.hourly.toLocaleString("vi-VN")} Xu/giờ · {v.pay} Xu/ly gốc
-          </b>
-        )}
-        <button
-          className="gpn-btn"
-          disabled={!v || !rt || applying || !!session || !!v.shift}
-          onClick={() => {
-            if (v?.applied) return navigate(shop);
-            setApplying(true);
-            rt?.careerAct({ action: "apply", request: crypto.randomUUID() });
-          }}
-        >
-          {applying
-            ? "Đang gửi…"
-            : session || v?.shift
-              ? "Hãy kết thúc ca trước"
-              : v?.trained
-                ? "Chỉ đường tới quán"
-                : v?.applied
-                  ? "Tới quán làm ca thử"
-                  : "Ứng tuyển và chỉ đường"}
-        </button>
-      </article>
+      {[shop, RETAIL_POI].map((poi) => {
+        const retail = poi === RETAIL_POI;
+        const card = retail ? v?.retail : v;
+        return (
+          <article key={poi}>
+            <header>
+              <img src={mapIcon(poi)} alt="" />
+              {retail ? "Bán hàng" : "Pha chế"}
+              <strong>{card?.title}</strong>
+            </header>
+            <p>
+              {retail
+                ? "Tiệm tiện lợi Cô Mai · Xếp kệ, quét hàng và trả tiền thừa."
+                : "Trà Đá Bà Tư · Pha đúng một ly theo phiếu."}{" "}
+              Không cần xe. Hoàn thành ca thử để nhận thẻ.
+            </p>
+            {card && (
+              <b>
+                ≈ {card.hourly.toLocaleString("vi-VN")} Xu/giờ · {card.pay} Xu/
+                {retail ? "giỏ" : "ly"} gốc
+              </b>
+            )}
+            <button
+              className="gpn-btn"
+              disabled={!card || !rt || !!applying || !!session || !!v?.shift}
+              onClick={() => {
+                if (card?.applied) return navigate(poi);
+                setApplying(poi);
+                rt?.careerAct({
+                  action: "apply",
+                  request: crypto.randomUUID(),
+                  ...(retail ? { retail: true as const } : {}),
+                });
+              }}
+            >
+              {applying === poi
+                ? "Đang gửi…"
+                : session || v?.shift
+                  ? "Hãy kết thúc ca trước"
+                  : card?.trained
+                    ? "Chỉ đường tới nơi làm"
+                    : card?.applied
+                      ? "Tới nơi làm ca thử"
+                      : "Ứng tuyển và chỉ đường"}
+            </button>
+          </article>
+        );
+      })}
       <article>
         <header>
           <img src={mapIcon(SHIPPER_REGISTER_POI)} alt="" />
@@ -126,17 +144,13 @@ export function CareerCenter({
       </article>
       <article>
         <header>
-          Bán hàng · Tiệm tiện lợi<strong>Sắp mở</strong>
-        </header>
-        <p>Nhận hàng, xếp kệ và thanh toán. Chưa mở ứng tuyển.</p>
-        <header>
           Nhà hàng · Quán Dì Út<strong>Sắp mở</strong>
         </header>
         <p>Phục vụ hoặc đứng bếp. Chưa mở ứng tuyển.</p>
         {v && (
           <b>
-            Dự kiến mỗi nghề ≈ {v.hourly.toLocaleString("vi-VN")} Xu/giờ nếu
-            cùng bậc Pha chế.
+            Dự kiến ≈ {v.hourly.toLocaleString("vi-VN")} Xu/giờ nếu cùng bậc Pha
+            chế.
           </b>
         )}
       </article>

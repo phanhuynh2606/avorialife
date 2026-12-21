@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { JobStateEvent } from "@avoria/contracts";
 import {
-  JOB_CENTER, JOBS_CONFIG as J,
+  RETAIL_POI, JOB_CENTER, JOBS_CONFIG as J,
   POIS,
   jobAt, jobGauge,
   STALL_INGREDIENTS,
@@ -59,6 +59,7 @@ export function JobPanel({
   onNavigate?: (code:string)=>void;
   onStarted?: () => void;
 }) {
+  const retail=poi===RETAIL_POI;
   const job = jobAt(poi);
   const st = useJobState();
   const requested = useRef(false);
@@ -74,8 +75,8 @@ export function JobPanel({
   },[nextAt,st?.serverNow]);
   const [connectionError, setConnectionError] = useState(false);
   useEffect(() => {
-    if (job) rt?.jobInfo(job === "paper");
-  }, [job, rt]);
+    if (job||retail) rt?.jobInfo(job === "paper");
+  }, [job, rt,retail]);
   useEffect(() => {
     if (!requested.current || !st?.session || st.session.job !== job) return;
     if (job === "cleanup" && st.session.area !== poi) return;
@@ -85,8 +86,19 @@ export function JobPanel({
   useEffect(()=>{
     if(st?.career?.shift) onStarted?.();
   },[st?.career?.shift,onStarted]);
-  if (!job) return null;
-  const v=st?.career;
+  const view=st?.career;
+  const v=retail?view?.retail:view;
+  const unit=retail?"giỏ":"ly";
+  const title=retail?"Bán hàng":"Pha chế";
+  const role=retail?{retail:true as const}:{};
+  const enrollment=view&&v&&(retail||job==="pour")&&<>
+    <b>Nghề {title} · {v.trained?v.title:"Chưa học"} · {v.points} điểm</b>
+    <p>{view.cups} {unit} trong {view.seconds}s · {v.pay} Xu gốc và {view.cupXp} XP/{unit}. Công giảm dần theo tổng phiếu dịch vụ trong ngày. {v.next}</p>
+    {v.applied?<button className="gpn-btn alt" onClick={()=>rt?.careerAct({...role,action:"learn",request:crypto.randomUUID()})}>{v.trained?"Luyện lại":"Ca thử"} · {retail?"xếp kệ và tính tiền":"pha một ly theo phiếu"}</button>:
+    <button className="gpn-btn alt" onClick={()=>onNavigate?.(JOB_CENTER)}>Tới Trung tâm để ứng tuyển</button>}
+    {v.trained&&<button disabled={rest>0||!!st?.session} className="gpn-btn" onClick={()=>rt?.careerAct({...role,action:"start",request:crypto.randomUUID()})}>{rest>0?`Nghỉ giữa ca · ${rest}s`:"Nhận ca "+title}</button>}
+  </>;
+  if(!job)return retail?<div className="gpn-qlist">{enrollment}</div>:null;
   const today = st?.today;
   const rule = J[job];
   const locked = (level ?? 0) < rule.unlockLevel;
@@ -94,13 +106,7 @@ export function JobPanel({
   const paperMeters = st?.session?.routeMeters ?? st?.paperPreviewMeters;
   return (
     <div className="gpn-qlist">
-      {job==="pour"&&v&&<>
-        <b>Nghề Pha chế · {v.trained?v.title:"Chưa học"} · {v.points} điểm</b>
-        <p>{v.cups} ly trong {v.seconds}s · {v.pay} Xu gốc và {v.cupXp} XP/ly. Công giảm dần trong ngày. {v.next}</p>
-        {v.applied ? <button className="gpn-btn alt" onClick={()=>rt?.careerAct({action:"learn",request:crypto.randomUUID()})}>{v.trained?"Luyện lại":"Ca thử"} · pha một ly theo phiếu</button> :
-          <button className="gpn-btn alt" onClick={()=>onNavigate?.(JOB_CENTER)}>Tới Trung tâm để ứng tuyển</button>}
-        {v.trained&&<button disabled={rest>0||!!st?.session} className="gpn-btn" onClick={()=>rt?.careerAct({action:"start",request:crypto.randomUUID()})}>{rest>0?`Nghỉ giữa ca · ${rest}s`:"Nhận ca Pha chế"}</button>}
-      </>}
+      {enrollment}
       <InviteButton />
       <p>
         <b>Làm thêm · {rule.name}</b>

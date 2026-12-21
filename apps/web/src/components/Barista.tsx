@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CareerIntent, CareerView } from "@avoria/contracts";
+import { Checkout } from "./Checkout";
 import styles from "./Barista.module.css";
 
 type Props = {
@@ -44,7 +45,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
         className={styles.resume + " gpn-btn"}
         onClick={() => minimize(false)}
       >
-        Trở lại quầy pha chế
+        Trở lại quầy
       </button>
     );
   const t = c?.target;
@@ -55,7 +56,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
     );
   }
   function button(
-    action: Extract<CareerIntent, { id: string }>["action"],
+    action: Extract<CareerIntent, { id: string; index?: never }>["action"],
     label: string,
     selected = false,
   ) {
@@ -98,26 +99,49 @@ export function Barista({ view: v, serverNow, send }: Props) {
       </button>
     );
   }
+  const retail = !!c?.register || !!result?.retail;
+  const title = retail ? "Bán hàng" : "Pha chế";
+  const card = retail ? v.retail : v;
+  const unit = retail ? "giỏ" : "ly";
   const total = c?.endsAt ? v.cups : 1;
   const topping = (a: string) => (a === "pearls" ? "Trân châu" : "Pudding");
   return (
     <div className={styles.backdrop} onKeyDown={(e) => e.stopPropagation()}>
-      <section className={styles.panel} role="dialog" aria-label="Quầy pha chế">
+      <section className={styles.panel} role="dialog" aria-label={title}>
         <header>
           <img
-            src="/icons/poi/tra_da_ba_tu.webp"
+            src={
+              retail
+                ? "/icons/poi/tiem_tien_loi.webp"
+                : "/icons/poi/tra_da_ba_tu.webp"
+            }
             width="40"
             height="40"
             alt=""
           />
-          <b>Pha chế · {v.title}</b>
+          <b>
+            {title} · {card.title}
+          </b>
           <strong>
-            {c ? (c.endsAt ? "" : "Học · ") + Math.max(0, Math.ceil((c.deadline - now) / 1000)) + "s" : "Kết ca"}
+            {c
+              ? (c.endsAt ? "" : "Học · ") +
+                Math.max(0, Math.ceil((c.deadline - now) / 1000)) +
+                "s"
+              : "Kết ca"}
           </strong>
         </header>
         {c && t ? (
           <>
-            {c.completed < total ? (
+            {c.completed < total && c.register ? (
+              <Checkout
+                key={c.completed}
+                shift={c}
+                register={c.register}
+                now={now}
+                send={send}
+                total={total}
+              />
+            ) : c.completed < total ? (
               <>
                 <div className={styles.ticket}>
                   <b>
@@ -180,7 +204,9 @@ export function Barista({ view: v, serverNow, send }: Props) {
                 </div>
               </>
             ) : (
-              <p>Đã giao đủ {total} ly. Máy chủ trả công khi hết giờ.</p>
+              <p>
+                Đã giao đủ {total} {unit}. Máy chủ trả công khi hết giờ.
+              </p>
             )}
             <div className={styles.actions}>
               {confirmQuit ? (
@@ -215,12 +241,20 @@ export function Barista({ view: v, serverNow, send }: Props) {
                 {result.quit
                   ? "Đã bỏ ca"
                   : result.practice
-                    ? result.completed ? "Nhận Thẻ nhân viên Pha chế · Đã mở ca làm" : "Hết giờ học, hãy thử lại"
+                    ? result.completed
+                      ? "Thẻ nhân viên " + title + " · Đã mở ca làm"
+                      : "Hết giờ học, hãy thử lại"
                     : "Đã kết ca"}{" "}
-                · {result.completed} ly · {result.fixes} lần sửa
+                · {result.completed} {unit} · {result.fixes} lần sửa
               </p>
+              {result.retail && (
+                <p>
+                  {result.mistakes} lỗi quét hoặc trả tiền · {result.shortages}{" "}
+                  lần thiếu hàng
+                </p>
+              )}
               <p>
-                +{result.paid} Xu · +{result.xp} XP · {v.points} điểm nghề
+                +{result.paid} Xu · +{result.xp} XP · {card.points} điểm nghề
               </p>
               <button className="gpn-btn" onClick={() => hide(result.id)}>
                 Đóng

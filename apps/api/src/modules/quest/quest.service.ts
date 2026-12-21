@@ -7,7 +7,7 @@ import {
 import { shipperShiftReport, PrismaClient, Prisma, applyLedger, countToday, trackStoryQuest } from "@avoria/database";
 import { ANALYTICS_EVENT, CareerBoardSchema, CupSchema } from "@avoria/contracts";
 import {
-  BARISTA, careerRankIndex, SHIPPER_CLASS, SHIPPER_TIER_STYLES, shipperCareerTier, shipperFarePct,
+  RETAIL, BARISTA, careerRankIndex, SHIPPER_CLASS, SHIPPER_TIER_STYLES, shipperCareerTier, shipperFarePct,
   ATTENDANCE_FUN_TICKET_CODE,
   DAILY_BONUS_CODE,
   TUTORIAL_QUESTS,
@@ -263,21 +263,32 @@ export class QuestService {
       this.config.get("jobs"),
       this.prisma.shipperProfile.findUnique({where:{playerId},select:{registeredAt:true,vehicleClass:true,completedTotal:true}}),
       this.prisma.player.findUniqueOrThrow({where:{id:playerId}, select:{
-        level:true, careerProgress:{where:{career:BARISTA},select:{trained:true,points:true}},
+        level:true, careerProgress:{select:{career:true,trained:true,points:true}},
       }}),
     ]);
-    const progress = player.careerProgress[0];
-    const [shifts, trips] = await Promise.all([
-      progress?.trained ? this.prisma.careerShift.findMany({
-        where:{playerId,career:BARISTA,closedAt:{not:null},endsAt:{not:null}},
+    const card=async(code:string)=>{
+      const progress=player.careerProgress.find(row=>row.career===code);
+      if(!progress)return null;
+      const rank=careerRankIndex(career,player.level,progress.points);
+      const current=career.careerRanks[rank]!,next=career.careerRanks[rank+1];
+      const shifts=progress.trained?await this.prisma.careerShift.findMany({
+        where:{playerId,career:code,closedAt:{not:null},endsAt:{not:null}},
         select:{closedAt:true,paid:true,snapshot:true},orderBy:{closedAt:"desc"},take:10,
-      }) : [],
+      }):[];
+      return {
+        trained:progress.trained,rank:rank+1,title:code===RETAIL?career.retailTitles[rank]!:current.title,pay:current.pay,points:progress.points,
+        remaining:next?Math.max(0,next.points-progress.points):null,nextLevel:next?.level??null,
+        history:shifts.map(row=>{
+          const cup=CupSchema.pick({completed:true,quit:true}).parse((row.snapshot as Prisma.JsonObject).cup);
+          return {at:row.closedAt!.toISOString(),completed:cup.completed,net:row.paid,quit:cup.quit};
+        }),
+      };
+    };
+    const [barista,retail,trips]=await Promise.all([card(BARISTA),card(RETAIL),
       profile?.registeredAt ? this.prisma.shipperShift.findMany({
         where:{playerId,endedAt:{not:null}},orderBy:{endedAt:"desc"},take:10,
       }) : [],
     ]);
-    const rank=careerRankIndex(career,player.level,progress?.points??0);
-    const current=career.careerRanks[rank]!, next=career.careerRanks[rank+1];
     const tier=shipperCareerTier(profile?.completedTotal??0,cfg.tiers);
     const nextTrip=cfg.tiers[tier];
     const vehicle = profile?.vehicleClass ?? SHIPPER_CLASS.BIKE;
@@ -290,14 +301,7 @@ export class QuestService {
       hourly+=gross-Math.round(gross*cfg.platformFeePct);
     }
     return CareerBoardSchema.parse({
-      barista:progress ? {
-        trained:progress.trained,rank:rank+1,title:current.title,pay:current.pay,points:progress.points,
-        remaining:next?Math.max(0,next.points-progress.points):null,nextLevel:next?.level??null,
-        history:shifts.map(row=>{
-          const cup=CupSchema.pick({completed:true,quit:true}).parse((row.snapshot as Prisma.JsonObject).cup);
-          return {at:row.closedAt!.toISOString(),completed:cup.completed,net:row.paid,quit:cup.quit};
-        }),
-      }:null,
+      barista,retail,
       driver:profile?.registeredAt ? {
         rank:tier,title:SHIPPER_TIER_STYLES[tier-1]?.title.name??"Mới đăng ký",points:profile.completedTotal,
         remaining:nextTrip===undefined?null:nextTrip-profile.completedTotal,nextLevel:null,

@@ -4,8 +4,14 @@ import {
   type CareerView,
   type Cup,
 } from "@avoria/contracts";
-import { careerDeadline, applyLedger, type PrismaClient } from "@avoria/database";
+import { openRegister, sell } from "./retail";
 import {
+  careerDeadline,
+  applyLedger,
+  type PrismaClient,
+} from "@avoria/database";
+import {
+  RETAIL,
   BARISTA,
   CareerRules,
   careerRankIndex,
@@ -128,15 +134,24 @@ export async function barista(
       where: { id: playerId },
       select: { level: true, currentXp: true },
     });
-    const key = { playerId, career: BARISTA };
-    const where = { playerId_career: key };
-    const progress = intent?.action === "apply"
-      ? await tx.careerProgress.upsert({where,create:{...key, trained:false},update:{}})
-      : await tx.careerProgress.findUnique({ where });
-    let points = progress?.points ?? 0;
     let shift = await tx.careerShift.findFirst({
       where: { playerId, closedAt: null },
     });
+    const selected =
+      intent && "request" in intent && intent.retail ? RETAIL : BARISTA;
+    const career = shift?.career ?? selected;
+    const key = { playerId, career };
+    const where = { playerId_career: key };
+    if (!shift && intent?.action === "apply") {
+      await tx.careerProgress.upsert({
+        where,
+        create: { ...key, trained: false },
+        update: {},
+      });
+    }
+    const cards = await tx.careerProgress.findMany({ where: { playerId } });
+    const progress = cards.find((p) => p.career === career);
+    let points = progress?.points ?? 0;
     const previous = shift
       ? null
       : await tx.careerShift.findFirst({
@@ -182,7 +197,11 @@ export async function barista(
         xp: 0,
         remainder: 0,
         quit: false,
-        message: "Giữ để rót đến vạch",
+        ...(career === RETAIL ? { register: openRegister(r, now) } : {}),
+        message:
+          career === RETAIL
+            ? "Kệ sữa trống. Xếp sữa rồi tới quầy."
+            : "Giữ để rót đến vạch",
       };
       shift = await tx.careerShift.create({
         data: {
@@ -212,6 +231,9 @@ export async function barista(
         completed: last.completed,
         fixes: last.fixes,
         quit: last.quit,
+        mistakes: last.register?.mistakes,
+        shortages: last.register?.shortages,
+        retail: previous.career === RETAIL,
         practice: false,
       };
     }
@@ -230,8 +252,9 @@ export async function barista(
         intent.id === shift.id &&
         intent.version === cup.version &&
         (intent.action === "quit" || cup.completed < (end ? r.cups : 1));
-      if (changed && intent) {
-        mix(cup, intent.action, now, r, rank);
+      if (changed && intent && "id" in intent) {
+        if (cup.register) sell(cup, intent, now, r, rank);
+        else mix(cup, intent.action, now, r, rank);
         cup.version++;
       }
       const snapshot = { cup, r, rank };
@@ -307,6 +330,9 @@ export async function barista(
           completed: cup.completed,
           fixes: cup.fixes,
           quit: cup.quit,
+          mistakes: cup.register?.mistakes,
+          shortages: cup.register?.shortages,
+          retail: career === RETAIL,
           practice: !end,
         };
       } else {
@@ -318,24 +344,42 @@ export async function barista(
         current = { ...cup, id: shift.id, endsAt: end, deadline };
       }
     }
-    const tier = r.careerRanks[rank]!,
-      next = r.careerRanks[rank + 1];
+    function summary(code: string) {
+      const row = cards.find((p) => p.career === code);
+      const score = code === career ? points : (row?.points ?? 0);
+      const index =
+        code === career ? rank : careerRankIndex(r, player.level, score);
+      const tier = r.careerRanks[index]!,
+        next = r.careerRanks[index + 1];
+      const title = (i: number) =>
+        code === RETAIL ? r.retailTitles[i]! : r.careerRanks[i]!.title;
+      return {
+        points: score,
+        applied: !!row || (code === career && trained),
+        trained: code === career ? trained : !!row?.trained,
+        hourly: reward(
+          r,
+          tier.pay,
+          0,
+          Math.floor(3600 / (r.shiftSeconds + r.breakSeconds)) * r.cups,
+          0,
+        ).paid,
+        title: title(index),
+        pay: tier.pay,
+        next: next
+          ? `${title(index + 1)} · cấp ${next.level}, ${next.points} điểm`
+          : "",
+      };
+    }
     return {
-      points,
-      applied: !!progress || trained,
-      hourly: reward(r,tier.pay,0,Math.floor(3600/(r.shiftSeconds+r.breakSeconds))*r.cups,0).paid,
-      trained,
-      title: tier.title,
-      pay: tier.pay,
+      ...summary(BARISTA),
+      retail: summary(RETAIL),
       cups: r.cups,
       seconds: r.shiftSeconds,
       pourMs: r.pourMs,
       tolerance: r.tolerancePct,
       nextAt,
       cupXp: r.cupXp,
-      next: next
-        ? `${next.title} · cấp ${next.level}, ${next.points} điểm`
-        : "",
       shift: current,
       result,
     };

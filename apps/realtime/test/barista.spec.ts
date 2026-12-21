@@ -5,35 +5,12 @@ import { registerJobHandlers } from "../src/jobs/gateway";
 import { expect, it, vi } from "vitest";
 import { CareerIntentSchema, type Cup } from "@avoria/contracts";
 import { JOBS_CONFIG } from "@avoria/game-config";
+import { openRegister, sell } from "../src/jobs/retail";
 import { mix, reward } from "../src/jobs/barista";
 
 const r = JOBS_CONFIG.career;
 it("checks pour time and toppings before serving once", () => {
-  const c: Cup = {
-    version: 0,
-    completed: 0,
-    fixes: 0,
-    base: 0,
-    milk: 0,
-    ice: false,
-    sugar: false,
-    topping: null,
-    mixed: false,
-    pouring: null,
-    since: 0,
-    message: "",
-    quit: false,
-    xp: 0,
-    remainder: 0,
-    target: {
-      drink: "Trà sữa",
-      base: 50,
-      milk: 20,
-      ice: false,
-      sugar: false,
-      topping: "pearls",
-    },
-  };
+  const c = sampleCup();
   mix(c, "base", 0, r, 0);
   mix(c, "stop", 2000, r, 0);
   mix(c, "milk", 2100, r, 0);
@@ -97,4 +74,105 @@ it("rejects a remote start and limits intents before hitting storage", async ({
   }
   expect(career).toHaveBeenCalledTimes(7);
   handlers.dispose();
+});
+
+function sampleCup() {
+  const c: Cup = {
+    version: 0,
+    completed: 0,
+    fixes: 0,
+    base: 0,
+    milk: 0,
+    ice: false,
+    sugar: false,
+    topping: null,
+    mixed: false,
+    pouring: null,
+    since: 0,
+    message: "",
+    quit: false,
+    xp: 0,
+    remainder: 0,
+    target: {
+      drink: "Trà sữa",
+      base: 50,
+      milk: 20,
+      ice: false,
+      sugar: false,
+      topping: "pearls",
+    },
+  };
+  return c;
+}
+
+it("checks shelves, duplicate scans, cash and returns by basket position", () => {
+  const c = sampleCup();
+  const s = openRegister(r, 0);
+  c.register = s;
+  const act = (
+    action: "stock" | "scan" | "bag" | "void" | "return" | "note",
+    index: number,
+  ) => sell(c, { action, index, id: "x", version: 0 }, 100, r, 0);
+  const step = (action: "counter" | "checkout" | "undo" | "shelf") =>
+    sell(c, { action, id: "x", version: 0 }, 100, r, 0);
+  step("counter");
+  act("scan", 0);
+  expect(s.scanned).toEqual([]);
+  step("shelf");
+  act("stock", 0);
+  step("counter");
+  for (let i = 0; i < 3; i++) {
+    act("scan", i);
+    act("bag", i);
+  }
+  act("scan", 1);
+  act("note", 0);
+  step("checkout");
+  expect(c.completed).toBe(0);
+  act("void", 3);
+  expect(s.bag).toEqual([0, 1, 2]);
+  act("note", 1);
+  step("checkout");
+  expect(c.completed).toBe(0);
+  step("undo");
+  step("checkout");
+  expect(c.completed).toBe(1);
+  expect(s.shelf).toEqual([0, 0, 1]);
+  step("shelf");
+  for (let i = 0; i < 3; i++) {
+    act("stock", i);
+    act("stock", i);
+  }
+  step("counter");
+  act("scan", 0);
+  act("bag", 0);
+  act("scan", 1);
+  expect(s.cancelled).toBe(0);
+  act("return", 0);
+  expect(s.returned).toBe(false);
+  act("void", 0);
+  act("return", 0);
+  expect(s.returned).toBe(true);
+  expect(s.scanned).toEqual([1]);
+  expect(s.bag).toEqual([]);
+  act("bag", 1);
+  act("scan", 2);
+  act("bag", 2);
+  step("checkout");
+  expect(c.completed).toBe(1);
+  const verify = { action: "verify" as const, id: "x", version: 0 };
+  sell(c, verify, 100, r, 0);
+  expect(s.verified).toBe(false);
+  sell(c, verify, 100 + r.transferSeconds * 1000, r, 0);
+  expect(s.verified).toBe(true);
+  step("checkout");
+  expect(c.completed).toBe(2);
+  expect(
+    CareerIntentSchema.safeParse({
+      action: "checkout",
+      id: crypto.randomUUID(),
+      version: 0,
+      change: 20,
+    }).success,
+  ).toBe(false);
 });

@@ -605,14 +605,26 @@ export const JobActIntentSchema = z.union([
 ]);
 export type JobActIntent = z.infer<typeof JobActIntentSchema>;
 
+export const RegisterSchema = z.object({
+  goods:z.array(z.object({name:z.string(), price:z.number(), icon:z.string()})),
+  shelf:z.array(z.number()), basket:z.array(z.number()), scanned:z.array(z.number()), bag:z.array(z.number()),
+  cancelled:z.number().nullable(), returned:z.boolean(), cash:z.number(), change:z.array(z.number()), notes:z.array(z.number()),
+  transferAt:z.number().nullable(), verified:z.boolean(), shortages:z.number(), mistakes:z.number(),
+  waitingSince:z.number(), nextCustomer:z.number(), stocked:z.boolean(), counter:z.boolean(),
+});
+export type Register = z.infer<typeof RegisterSchema>;
 export const CareerIntentSchema = z.union([
-  z.object({ action: z.enum(["apply","learn","start"]), request: z.string().uuid() }).strict(),
+  z.object({ retail:z.literal(true).optional(), action: z.enum(["apply","learn","start"]), request: z.string().uuid() }).strict(),
+  z.object({id:z.string().uuid(),version:z.number().int().nonnegative(),
+    action:z.enum(["stock","scan","bag","void","return","note"]),index:z.number().int().min(0).max(40),
+  }).strict(),
   z.object({ id: z.string().uuid(), version: z.number().int().nonnegative(),
-    action: z.enum(["base","milk","stop","drain","ice","sugar","pearls","pudding","shake","reset","serve","quit"]),
+    action: z.enum(["shelf","counter","undo","checkout","verify","base","milk","stop","drain","ice","sugar","pearls","pudding","shake","reset","serve","quit"]),
   }).strict(),
 ]);
 export type CareerIntent = z.infer<typeof CareerIntentSchema>;
 export const CupSchema = z.object({
+  register:RegisterSchema.optional(),
   version:z.number(), completed:z.number(), fixes:z.number(),
   base:z.number(), milk:z.number(), ice:z.boolean(), sugar:z.boolean(),
   topping:z.enum(["pearls","pudding"]).nullable(), mixed:z.boolean(),
@@ -629,16 +641,18 @@ const CareerCardSchema = z.object({
   })).max(10),
 });
 export const CareerBoardSchema = z.object({
+  retail: CareerCardSchema.extend({ trained:z.boolean(), pay:z.number().int().positive() }).nullable(),
   barista: CareerCardSchema.extend({ trained:z.boolean(), pay:z.number().int().positive() }).nullable(),
   driver: CareerCardSchema.nullable(),
   shipper: z.object({registered:z.boolean(),className:z.string(),hourly:z.number(),level:z.number(),fee:z.number()}),
 });
 export type CareerBoard = z.infer<typeof CareerBoardSchema>;
 export interface CareerView {
+  retail:{applied:boolean;trained:boolean;title:string;points:number;hourly:number;pay:number;next:string};
   points:number; applied:boolean; trained:boolean; hourly:number; title:string; pay:number; cups:number; seconds:number;
   pourMs:number; tolerance:number; nextAt:number; cupXp:number; next:string;
   shift?: Cup & {id:string; endsAt:number|null; deadline:number};
-  result?: {id:string; paid:number; xp:number; completed:number; fixes:number; quit:boolean; practice:boolean};
+  result?: {mistakes?:number;shortages?:number;retail:boolean;id:string; paid:number; xp:number; completed:number; fixes:number; quit:boolean; practice:boolean};
 }
 export interface JobStateEvent {
   career?: CareerView;

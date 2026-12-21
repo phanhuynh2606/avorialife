@@ -1,4 +1,4 @@
-import { JOB_CENTER, CITY_MAP_POIS, FISHING_CONFIG, distance, findCityNavigationRoute, FUEL_STATIONS, HANG_HANH, LY_THAI_TO_PARK, PARK_POI_CODE, WORLD_CONFIG, ZONES, jobAt, type PoiDef, type Point } from "@avoria/game-config";
+import { RETAIL_POI, JOB_CENTER, CITY_MAP_POIS, FISHING_CONFIG, distance, findCityNavigationRoute, FUEL_STATIONS, HANG_HANH, LY_THAI_TO_PARK, PARK_POI_CODE, WORLD_CONFIG, ZONES, jobAt, type PoiDef, type Point } from "@avoria/game-config";
 
 const MAP_MOVE_DEAD_ZONE = 0.12;
 const MAP_ANGLE_DEAD_ZONE = 2;
@@ -146,7 +146,7 @@ export function poiCategory(code: string): Exclude<MapFilter, "all" | "jobs"> {
 }
 
 export function matchesMapFilter(code: string, filter: MapFilter) {
-  return filter === "all" || (filter === "jobs" ? code === JOB_CENTER || jobAt(code) !== null : poiCategory(code) === filter);
+  return filter === "all" || (filter === "jobs" ? code === JOB_CENTER || code === RETAIL_POI || jobAt(code) !== null : poiCategory(code) === filter);
 }
 
 export function poiPinColor(code: string) {

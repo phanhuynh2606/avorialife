@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Socket } from "socket.io";
 import { CareerIntentSchema, type CareerIntent, type CareerView, JobActIntentSchema, JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
-import { JOB_CENTER, JOBS_CONFIG as J, STALL_RECIPES, cleanupBagsForShift, getGameDayKey, isNearPoi, type JobsConfig } from "@avoria/game-config";
+import { RETAIL_POI, JOB_CENTER, JOBS_CONFIG as J, STALL_RECIPES, cleanupBagsForShift, getGameDayKey, isNearPoi, type JobsConfig } from "@avoria/game-config";
 import { actChallenge, actStallSession, createPaperRoute, expireStallOrder, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
 import type { JobPayResult, JobStore, JobToday } from "./store";
 
@@ -158,8 +158,10 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     if(!parsed.success) return deps.fail(socket,"BAD_JOB_ACT","Thao tác không hợp lệ");
     const d=socket.data;
     const applying = parsed.data.action === "apply";
-    if(parsed.data.action!=="quit" && (!d.pos||!d.zoneId||d.passengerVehicle||d.interior||!isNearPoi(d.pos,applying ? JOB_CENTER : J.pour.poi)))
-      return deps.fail(socket,"NOT_IN_RANGE",applying ? "Hãy tới Trung tâm Giới thiệu Việc làm" : "Hãy trở lại quán Trà Đá Bà Tư");
+    const selling="request" in parsed.data ? parsed.data.retail : !!career?.shift?.register;
+    if ("id" in parsed.data && parsed.data.id !== career?.shift?.id) return;
+    if(parsed.data.action!=="quit" && (!d.pos||!d.zoneId||d.passengerVehicle||d.interior||!isNearPoi(d.pos,applying ? JOB_CENTER : selling ? RETAIL_POI : J.pour.poi)))
+      return deps.fail(socket,"NOT_IN_RANGE",applying ? "Hãy tới Trung tâm Giới thiệu Việc làm" : "Hãy trở lại nơi làm việc");
     if(session||settling) return deps.fail(socket,"JOB_ACTIVE","Đang làm dở một ca");
     void safe(refreshCareer(parsed.data));
   });

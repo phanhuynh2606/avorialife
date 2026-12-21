@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Ứng tuyển Bán hàng tại Trung tâm Việc làm, rồi đến Tiệm tiện lợi Cô Mai xếp kệ, quét giỏ và trả tiền thừa.",
       "Mở Việc làm trên điện thoại để xem thẻ nghề, tiến độ lên bậc, tiền công và 10 ca gần nhất của từng nghề.",
       "Gặp chị Thu tại Trung tâm Giới thiệu Việc làm phố Hàng Trống để ứng tuyển và nhận Thẻ nhân viên sau ca thử.",
       "Chụp ảnh trong vườn, gom bộ trang trí để tăng Điểm Vườn và khắc Hoành Phi trước nhà. Ban ngày có ong và bướm ghé thăm.",

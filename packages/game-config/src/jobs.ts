@@ -37,9 +37,17 @@ const OTHER_JOBS_LEVEL = 10;
 const PAPER_DEADLINE = { walkSpeed: WORLD_CONFIG.walkSpeed, perStopSeconds: 3, slack: 1.2 };
 const STALL_DIFFICULTY = { orderSecondsStart: 16, orderSecondsMin: 6, stepDown: 2, wrongPenaltySeconds: 2 };
 
+export const RETAIL = "retail";
+export const RETAIL_POI = "tiem_tien_loi";
 export const BARISTA = "barista";
 const positive = z.number().int().positive().max(100000);
 export const CareerRules = z.object({
+  retailPrices:z.tuple([positive,positive,positive]).default([12,8,10]),
+  retailNotes:z.array(positive).min(2).max(8).refine(a=>a.includes(1)).default([20,10,5,2,1]),
+  retailCash:positive.default(50),
+  transferSeconds:positive.max(30).default(4),
+  customerSeconds:positive.max(120).default(20),
+  retailTitles:z.array(z.string().trim().min(1).max(40)).length(5).default(["Học việc","Thu ngân","Nhân viên chính","Trưởng ca","Bậc thầy"]),
   careerRanks: z.array(z.object({
     level: positive.max(50), points: z.number().int().nonnegative(), pay: positive,
     title: z.string().trim().min(1).max(32), drink: z.string().trim().min(1).max(40),
@@ -63,7 +71,10 @@ export const CareerRules = z.object({
   careerRates: z.array(z.object({ from: positive, percent: positive.max(100) }).strict()).min(1).max(10)
     .refine(a => a.every((r,i) => i === 0 ? r.from === 1 : r.from > a[i-1]!.from && r.percent <= a[i-1]!.percent))
     .default([{from:1,percent:100},{from:11,percent:50},{from:31,percent:10}]),
-}).strict();
+}).strict().refine(r=>r.retailCash>=Math.max(...r.retailPrices)*3 &&
+  r.retailCash<=Math.max(...r.retailNotes)*10 && r.retailNotes.every((n,i,a)=>!i||n<a[i-1]!),
+  "Tiền khách đưa phải đủ mua 3 món, mệnh giá giảm dần").refine(r=>r.retailPrices.every(p=>p<=100)&&r.retailCash<=100,
+  "Giá mô phỏng tối đa 100 Xu");
 export type CareerRules = z.infer<typeof CareerRules>;
 export function careerRankIndex(rules: CareerRules, level: number, points: number) {
   return rules.careerRanks.filter(rank => rank.level <= level && rank.points <= points).length - 1;

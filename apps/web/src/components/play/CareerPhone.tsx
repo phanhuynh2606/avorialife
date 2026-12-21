@@ -2,6 +2,7 @@
 
 import type { CareerBoard } from "@avoria/contracts";
 import {
+  RETAIL_POI,
   JOB_CENTER,
   JOBS_CONFIG,
   SHIPPER_REGISTER_POI,
@@ -21,9 +22,11 @@ const when = new Intl.DateTimeFormat("vi-VN", {
 function Progress({
   card,
   unit,
+  item = "đơn",
 }: {
   card: NonNullable<CareerBoard["driver"]>;
   unit: string;
+  item?: string;
 }) {
   return (
     <>
@@ -39,11 +42,7 @@ function Progress({
         {card.history.map((shift, i) => (
           <div className={styles.row} key={shift.at + i}>
             <time dateTime={shift.at}>{when.format(new Date(shift.at))}</time>
-            <span>
-              {shift.quit
-                ? "Bỏ ca"
-                : shift.completed + (unit === "điểm" ? " ly" : " đơn")}
-            </span>
+            <span>{shift.quit ? "Bỏ ca" : shift.completed + " " + item}</span>
             <b>{shift.net.toLocaleString("vi-VN")} Xu</b>
           </div>
         ))}
@@ -65,38 +64,59 @@ export function CareerPhone({
       </button>
     );
   if (!board) return <p role="status">Đang tải thẻ nghề…</p>;
-  const { barista, driver, shipper } = board;
+  const { barista, retail, driver, shipper } = board;
   const shop = JOBS_CONFIG.pour.poi;
   return (
     <section className={styles.list + " " + styles.phone}>
-      {!barista && !driver && (
+      {!barista && !retail && !driver && (
         <p>
           Bạn chưa theo nghề nào. Gặp chị Thu ở phố Hàng Trống để chọn nghề và
           làm ca thử.
         </p>
       )}
-      {barista && (
-        <article>
-          <header>
-            <img src={mapIcon(shop)} alt="" />
-            Pha chế
-            <strong>
-              {barista.trained ? "Bậc " + barista.rank : "Đã ứng tuyển"}
-            </strong>
-          </header>
-          {barista.trained ? (
-            <>
-              <b>Thẻ nhân viên · {barista.title}</b>
-              <p>{barista.pay} Xu gốc/ly · giảm dần theo số ly trong ngày</p>
-              <Progress card={barista} unit="điểm" />
-            </>
-          ) : (
-            <p>Hoàn thành một ly trong ca thử để nhận thẻ.</p>
-          )}
-          <button className="gpn-btn" onClick={() => navigate(shop)}>
-            Tới Trà Đá Bà Tư
-          </button>
-        </article>
+      {[
+        {
+          card: barista,
+          poi: shop,
+          name: "Pha chế",
+          item: "ly",
+          place: "Trà Đá Bà Tư",
+        },
+        {
+          card: retail,
+          poi: RETAIL_POI,
+          name: "Bán hàng",
+          item: "giỏ",
+          place: "Tiệm tiện lợi Cô Mai",
+        },
+      ].map(
+        ({ card, poi, name, item, place }) =>
+          card && (
+            <article key={poi}>
+              <header>
+                <img src={mapIcon(poi)} alt="" />
+                {name}
+                <strong>
+                  {card.trained ? "Bậc " + card.rank : "Đã ứng tuyển"}
+                </strong>
+              </header>
+              {card.trained ? (
+                <>
+                  <b>Thẻ nhân viên · {card.title}</b>
+                  <p>
+                    {card.pay} Xu gốc/{item} · giảm dần theo tổng phiếu các nghề
+                    trong ngày
+                  </p>
+                  <Progress card={card} unit="điểm" item={item} />
+                </>
+              ) : (
+                <p>Hoàn thành một {item} trong ca thử để nhận thẻ.</p>
+              )}
+              <button className="gpn-btn" onClick={() => navigate(poi)}>
+                Tới {place}
+              </button>
+            </article>
+          ),
       )}
       {driver && (
         <article>

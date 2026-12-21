@@ -5,7 +5,7 @@ import {
   getDatabaseClient,
   hasLiveCareerShift,
 } from "@avoria/database";
-import { JOBS_CONFIG } from "@avoria/game-config";
+import { BARISTA, JOBS_CONFIG } from "@avoria/game-config";
 import { barista } from "../src/jobs/barista";
 
 it.skipIf(!process.env.RUN_DB_TESTS)(
@@ -87,15 +87,65 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
       result: { paid: 0, xp: 0 },
     });
     expect((await apply()).trained).toBe(true);
-    const start = await barista(db, playerId, r, {
-      action: "start",
+    const applyRetail = await barista(db, playerId, r, {
+      action: "apply",
+      retail: true,
       request: randomUUID(),
     });
+    expect(applyRetail).toMatchObject({
+      trained: true,
+      retail: { applied: true, trained: false, points: 0 },
+    });
+    const learn = await barista(db, playerId, r, {
+      action: "learn",
+      retail: true,
+      request: randomUUID(),
+    });
+    const run = async (
+      action: "stock" | "scan" | "bag" | "note",
+      index: number,
+      version: number,
+    ) =>
+      barista(db, playerId, r, { action, index, id: learn.shift!.id, version });
+    const stock = await run("stock", 0, 0);
+    expect((await run("stock", 0, 0)).shift).toEqual(stock.shift);
+    const trial = learn.shift!.id;
+    await barista(db, playerId, r, {
+      id: trial,
+      action: "counter",
+      version: 1,
+    });
+    for (let i = 0; i < 3; i++) {
+      await run("scan", i, i * 2 + 2);
+      await run("bag", i, i * 2 + 3);
+    }
+    await run("note", 0, 8);
+    const hired = await barista(db, playerId, r, {
+      id: trial,
+      action: "checkout",
+      version: 9,
+    });
+    expect(hired).toMatchObject({
+      trained: true,
+      retail: { trained: true, points: 0 },
+      result: { retail: true, paid: 0, xp: 0 },
+    });
+    const fixed = () => Date.UTC(2026, 11, 21, 6);
+    const start = await barista(
+      db,
+      playerId,
+      r,
+      {
+        action: "start",
+        request: randomUUID(),
+      },
+      fixed,
+    );
     const { id, endsAt } = start.shift!;
     expect(await hasLiveCareerShift(db, playerId, new Date(endsAt!))).toBe(
       false,
     );
-    const resume = await barista(db, playerId, r);
+    const resume = await barista(db, playerId, r, undefined, fixed);
     expect(resume.shift).toEqual(start.shift);
     const {
       id: _id,
@@ -131,10 +181,39 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
       (await db.wallet.findUniqueOrThrow({ where: { playerId } })).gold,
     ).toBe(260n);
     expect(
-      (await db.careerProgress.findFirstOrThrow({ where: { playerId } }))
-        .points,
+      (
+        await db.careerProgress.findFirstOrThrow({
+          where: { playerId, career: BARISTA },
+        })
+      ).points,
     ).toBe(5);
+    const later = () => endsAt! + r.breakSeconds * 1000;
+    const sale = await barista(
+      db,
+      playerId,
+      r,
+      { action: "start", retail: true, request: randomUUID() },
+      later,
+    );
+    const { id: saleId, deadline: saleDeadline, ...register } = sale.shift!;
+    await db.careerShift.update({
+      where: { id: saleId },
+      data: { snapshot: { r, rank: 0, cup: { ...register, completed: 5 } } },
+    });
+    const [first, second] = await Promise.all(
+      [1, 2].map(() => barista(db, playerId, r, undefined, () => saleDeadline)),
+    );
+    for (const response of [first, second]) {
+      expect(response).toMatchObject({
+        points: 5,
+        retail: { points: 5 },
+        result: { retail: true, paid: 260, xp: 120 },
+      });
+    }
+    expect(
+      (await db.wallet.findUniqueOrThrow({ where: { playerId } })).gold,
+    ).toBe(520n);
     expect((await countToday(db, playerId, new Date(endsAt!))).shifts).toBe(0);
   },
-  30000,
+  90000,
 );
