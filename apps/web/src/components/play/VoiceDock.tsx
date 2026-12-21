@@ -225,7 +225,7 @@ function Controls({
   }
   const stop = () => session.current?.stop();
   return (
-    <section>
+    <section className={channel === "street" && !on ? css.idleStreet : undefined}>
       <button aria-pressed={on} onClick={on ? exit : start}>
         {on ? "Tắt nghe" : "Bật nghe"} · {channel === "street" ? "Phố" : "Bàn"}
       </button>

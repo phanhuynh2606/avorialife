@@ -8,6 +8,8 @@ Tài liệu cho người và AI agent (Claude, Codex, Antigravity…) trước k
 
 ## 1. Toàn cảnh
 
+Xem [kiểm tra production ngày 21/12](../handoff/qa/prod-2026-12-21/README.md) cho luồng nghề qua Web, realtime và ví.
+
 ```
 Trình duyệt ── apps/web (Next.js) ──REST──▶ apps/api (NestJS) ──▶ PostgreSQL (Prisma)
                  │  └ packages/game-client (3D R3F)        │            ▲

@@ -1,3 +1,6 @@
+body:has(main [role="dialog"]) .idleStreet {
+  display: none;
+}
 .dock {
   position: fixed;
   right: max(8px, env(safe-area-inset-right));

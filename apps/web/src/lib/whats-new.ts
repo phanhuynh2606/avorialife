@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Nút Bật nghe ngoài phố tạm ẩn khi mở bảng thao tác để bạn nhìn rõ quầy và phần cài đặt.",
       "Trong Cài đặt, bạn có thể tắt riêng nhạc nền và hiệu ứng. Bếp, vườn và bàn chơi cũng có thêm âm thanh theo thao tác.",
       "Xe trên phố Hà Nội giờ xếp hàng chờ đèn đỏ, đèn vàng và đi tiếp khi đèn xanh.",
       "Khi chờ nhận ca cùng bạn tại Quán Dì Út, bảng mời chỉ hiện vai đã phân để bạn dễ nhận đúng việc.",
