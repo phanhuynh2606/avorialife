@@ -4,6 +4,7 @@ import {
   type CareerView,
   type Cup,
 } from "@avoria/contracts";
+import { reserveShop, settleShop } from "./business";
 import { openDining, serveTable } from "./restaurant";
 import { openRegister, sell } from "./retail";
 import {
@@ -218,13 +219,31 @@ export async function barista(
               ? "Kệ sữa trống. Xếp sữa rồi tới quầy."
               : "Giữ để rót đến vạch",
       };
+      const reservation = intent.shop
+        ? await reserveShop(
+            tx,
+            intent.shop,
+            playerId,
+            career,
+            intent.request,
+            r,
+            r.careerRanks[rank]!.pay,
+            new Date(now),
+          )
+        : undefined;
       shift = await tx.careerShift.create({
         data: {
           ...key,
+          ...reservation,
           id: intent.request,
           startedAt: new Date(now),
           endsAt: practice ? null : new Date(now + r.shiftSeconds * 1000),
-          snapshot: { cup, r, rank },
+          snapshot: {
+            cup,
+            r,
+            rank,
+            ...(intent.shop && { slot: intent.shop.slot }),
+          },
         },
       });
     }
@@ -274,7 +293,8 @@ export async function barista(
         else mix(cup, intent.action, now, r, rank);
         cup.version++;
       }
-      const snapshot = { cup, r, rank };
+      const site = shift.leaseId ? { slot: Number(saved.slot) } : {};
+      const snapshot = { cup, r, rank, ...site };
       if (expired || cup.quit || (!end && cup.completed)) {
         const closedAt = new Date(expired ? deadline : now);
         let paid = 0;
@@ -302,7 +322,19 @@ export async function barista(
               gain,
               history.at(-1)?.remainder ?? 0,
             );
-            paid = wage.paid;
+            paid = shift.leaseId
+              ? await settleShop(
+                  tx,
+                  shift.leaseId,
+                  shift.id,
+                  shift.deposit,
+                  r,
+                  r.careerRanks[rank]!.pay,
+                  wage.paid,
+                  gain,
+                  closedAt,
+                )
+              : wage.paid;
             cup.xp = wage.xp;
             cup.remainder = wage.remainder;
             const xp = calculateXpGain(player.level, player.currentXp, wage.xp);
@@ -320,7 +352,7 @@ export async function barista(
                 tx,
                 playerId,
                 [{ currency: "GOLD", delta: BigInt(paid) }],
-                "JOB_REWARD",
+                shift.leaseId ? "SHOP_WAGE" : "JOB_REWARD",
                 { type: "career", id: shift.id },
                 "career:" + shift.id,
                 closedAt,
@@ -335,6 +367,18 @@ export async function barista(
           points += gain;
           rank = rankOf();
         }
+        if (shift.leaseId && (cup.quit || !cup.completed))
+          await settleShop(
+            tx,
+            shift.leaseId,
+            shift.id,
+            shift.deposit,
+            r,
+            r.careerRanks[rank]!.pay,
+            0,
+            0,
+            closedAt,
+          );
         if (end) nextAt = +closedAt + r.breakSeconds * 1000;
         await tx.careerShift.update({
           where: { id: shift.id },
@@ -359,7 +403,7 @@ export async function barista(
             where: { id: shift.id },
             data: { snapshot },
           });
-        current = { ...cup, id: shift.id, endsAt: end, deadline };
+        current = { ...cup, ...site, id: shift.id, endsAt: end, deadline };
       }
     }
     function summary(code: string) {

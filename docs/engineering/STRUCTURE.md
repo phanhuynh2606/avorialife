@@ -524,4 +524,6 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 
 `packages/game-config/src/shop-income.ts` tính ký quỹ, quyết toán và sức chứa dùng chung với economy-sim. `SHOP_SITES` trong hanoi-world.ts giữ thứ tự lô đã lưu.
 
+`apps/realtime/src/jobs/business.ts` phân lô theo tuần, quản lý quán, giữ tiền và quyết toán trong giao dịch ca nghề. Kiểm tra với `apps/realtime/test/business.db.spec.ts`.
+
 [NGHE-09 · Chủ quán và nhân viên](../handoff/gameplay/nghe-09.md)

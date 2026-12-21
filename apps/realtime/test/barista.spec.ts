@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { RealtimeEvents } from "@avoria/contracts";
-import { POIS } from "@avoria/game-config";
+import { POIS, SHOP_SITES } from "@avoria/game-config";
 import { registerJobHandlers } from "../src/jobs/gateway";
 import { expect, it, vi } from "vitest";
 import { CareerIntentSchema, type Cup } from "@avoria/contracts";
@@ -82,6 +82,33 @@ it("rejects a remote start and limits intents before hitting storage", async ({
     index: 0,
   });
   expect(fail).toHaveBeenCalledWith(raw, "STALE_SHIFT", expect.any(String));
+  const shop = { slot: 1, leaseId: crypto.randomUUID() };
+  const intent = { action: "start", shop, request: crypto.randomUUID() };
+  raw.emit(RealtimeEvents.CAREER_ACT, intent);
+  expect(fail).toHaveBeenLastCalledWith(
+    raw,
+    "NOT_IN_RANGE",
+    expect.any(String),
+  );
+  raw.data.pos = SHOP_SITES[0]!.at;
+  raw.emit(RealtimeEvents.CAREER_ACT, {
+    action: "business",
+    command: { op: "rent", week: 1, rent: 1, career: "fake" },
+  });
+  expect(fail).toHaveBeenLastCalledWith(
+    raw,
+    "NOT_IN_RANGE",
+    expect.any(String),
+  );
+  raw.emit(RealtimeEvents.CAREER_ACT, intent);
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(career).toHaveBeenCalledTimes(8);
+  expect(
+    CareerIntentSchema.safeParse({
+      ...intent,
+      shop: { ...shop, ownerId: "fake" },
+    }).success,
+  ).toBe(false);
   handlers.dispose();
 });
 

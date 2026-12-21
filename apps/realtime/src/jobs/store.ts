@@ -1,4 +1,5 @@
 import type { CareerIntent, CareerView } from "@avoria/contracts";
+import { businessBoard } from "./business";
 import { barista } from "./barista";
 import { applyLedger, countToday, trackStoryQuest, type JobToday, type PrismaClient } from "@avoria/database";
 import { DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameWeekKey, type JobCode, type JobsConfig, type QuestConfig } from "@avoria/game-config";
@@ -25,7 +26,7 @@ export interface JobStore {
   pay(playerId: string, job: JobCode, xu: number, key: string, now: Date): Promise<JobPayResult>;
 }
 
-type Db = Pick<PrismaClient, "$transaction" | "player" | "ledgerTransaction" | "ledgerEntry" | "cleanStreetContribution" | "questProgress">;
+type Db = Pick<PrismaClient, "$transaction" | "careerShift" | "player" | "ledgerTransaction" | "ledgerEntry" | "cleanStreetContribution" | "questProgress">;
 type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
 export function createPrismaJobStore(
@@ -36,7 +37,15 @@ export function createPrismaJobStore(
 ): JobStore {
   return {
     config: jobConfig,
-    career: (...args) => barista(db,...args),
+    async career(playerId,r,intent) {
+      if(intent?.action!=="business") return barista(db,playerId,r,intent);
+      // Reconcile abandoned counters before allocating a new week or displaying vacancies.
+      const expired=await db.careerShift.findMany({where:{leaseId:{not:null},closedAt:null,endsAt:{lte:new Date()}},select:{playerId:true},take:r.business.maxShops});
+      for (const row of expired) await barista(db,row.playerId,r);
+      const view=await barista(db,playerId,r);
+      view.business=await businessBoard(db,playerId,r,intent.command);
+      return view;
+    },
     async level(playerId) {
       return (await db.player.findUnique({ where: { id: playerId }, select: { level: true } }))?.level ?? 0;
     },

@@ -1,7 +1,9 @@
+import { InsufficientBalanceError } from "@avoria/database";
+import { ShopError } from "./business";
 import { randomUUID } from "node:crypto";
 import type { Socket } from "socket.io";
 import { CareerIntentSchema, type CareerIntent, type CareerView, JobActIntentSchema, JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
-import { RETAIL_POI, JOB_CENTER, JOBS_CONFIG as J, STALL_RECIPES, cleanupBagsForShift, getGameDayKey, isNearPoi, type JobsConfig } from "@avoria/game-config";
+import { SHOP_SITES, RETAIL_POI, JOB_CENTER, JOBS_CONFIG as J, STALL_RECIPES, cleanupBagsForShift, getGameDayKey, isNearPoi, type JobsConfig } from "@avoria/game-config";
 import { actChallenge, actStallSession, createPaperRoute, expireStallOrder, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
 import type { JobPayResult, JobStore, JobToday } from "./store";
 
@@ -142,8 +144,8 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       await emit(undefined,intent ? lastToday : undefined);
       const end = career.shift?.deadline;
       if(end) careerTimer=setTimeout(()=>void safe(refreshCareer()),Math.max(1,end-Date.now())).unref();
-    } catch {
-      deps.fail(socket,"CAREER_FAILED","Kiểm tra ca Shipper, thời gian nghỉ và kết nối rồi thử lại.");
+    } catch (e) {
+      deps.fail(socket,"CAREER_FAILED",e instanceof ShopError ? e.message : e instanceof InsufficientBalanceError ? "Chủ quán không đủ Xu ký quỹ." : "Kiểm tra ca Shipper, thời gian nghỉ và kết nối rồi thử lại.");
       if(career?.shift?.deadline && !disposed)
         careerTimer=setTimeout(()=>void safe(refreshCareer()),1500).unref();
     } finally { pending=false; }
@@ -161,7 +163,12 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     const dining="request" in parsed.data ? parsed.data.restaurant : !!career?.shift?.dining;
     const selling="request" in parsed.data ? parsed.data.retail : !!career?.shift?.register;
     if ("id" in parsed.data && parsed.data.id !== career?.shift?.id) return deps.fail(socket,"STALE_SHIFT","Ca đã thay đổi. Mở lại bảng nghề để cập nhật.");
-    if(parsed.data.action!=="quit" && (!d.pos||!d.zoneId||d.passengerVehicle||d.interior||!isNearPoi(d.pos,applying ? JOB_CENTER : dining ? J.stall.poi : selling ? RETAIL_POI : J.pour.poi)))
+    const cmd=parsed.data.action==="business"?parsed.data.command:undefined;
+    const slot="request" in parsed.data ? parsed.data.shop?.slot : career?.shift?.slot;
+    const target=slot ? SHOP_SITES[slot-1]?.code : applying ? JOB_CENTER : dining ? J.stall.poi : selling ? RETAIL_POI : J.pour.poi;
+    const pos=d.pos;
+    const near=pos && (cmd ? isNearPoi(pos,JOB_CENTER) || (cmd.op==="list" && SHOP_SITES.some(site=>isNearPoi(pos,site.code))) : target && isNearPoi(pos,target));
+    if(parsed.data.action!=="quit" && (!near||!d.zoneId||d.passengerVehicle||d.interior))
       return deps.fail(socket,"NOT_IN_RANGE",applying ? "Hãy tới Trung tâm Giới thiệu Việc làm" : "Hãy trở lại nơi làm việc");
     if(session||settling) return deps.fail(socket,"JOB_ACTIVE","Đang làm dở một ca");
     void safe(refreshCareer(parsed.data));
