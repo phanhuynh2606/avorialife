@@ -21,7 +21,7 @@ it("đếm ca API theo sổ thưởng cùng ngày game, kể cả ca chỉ nhậ
   const start = getGameDayStart(now);
   await expect(service.list("p_1", now)).resolves.toMatchObject({ shiftsToday: 2 });
   expect(db.ledgerTransaction.findMany).toHaveBeenCalledWith(expect.objectContaining({
-    where: { playerId: "p_1", reason: "JOB_REWARD", createdAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) } },
+    where: { playerId: "p_1", reason: "JOB_REWARD", NOT: { idempotencyKey: { startsWith: "career:" } }, createdAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) } },
   }));
 });
 
