@@ -63,3 +63,21 @@ Cuối mỗi vòng đường thử, heap sau GC lần lượt 95, 96, 96 MiB, ge
 | rocca         |  165283 | 114 / 8.6 / 7 / 15249 / 62   | —                           |
 | borgo         |  139086 | 118 / 8.9 / 7 / 14749 / 62   | —                           |
 | sedan-four    |  106573 | 120 / 8.6 / 16 / 4483 / 62   | —                           |
+
+## STR-13 · Đối chiếu mẫu
+
+[Ảnh thân xe và ghế lái](views.jpg) · [Sơn gốc và sơn thử](finish.jpg) · [Các mẫu chờ duyệt](samples.jpg)
+
+Mỗi cặp trong hai bảng đầu đọc từ trái qua phải, từ trên xuống. Thứ tự là Hatchback, Jeep, Muscle, SUV cỡ lớn, Sedan điện, SUV vuông, Thể thao, Siêu xe, Ô tô điện cao cấp, Coupe bạc và Xe cổ 1936. Ảnh ghế lái từ VehiclePreview ở 1366 × 768. Mỗi lần xem đều đóng hộp thoại trước khi đổi xe. Đã thấy vô-lăng trong 11 góc lái. Chưa đối chiếu từng khớp bàn tay khi đánh lái.
+
+Ảnh mẫu chờ duyệt theo hàng, cùng góc showroom trừ ảnh cabin.
+
+| Trái | Giữa | Phải |
+|---|---|---|
+| Falco R nhẹ | Falco R chi tiết | Khoang lái Falco R |
+| Corsa 6S | Strale 82 | Livia Turismo |
+| Rocca Q4 | Borgo Furgone | Sedan EV bốn cửa |
+
+Các bản Falco là biến thể của một mẫu. Sedan EV bốn cửa là thử nghiệm trên xe cũ. Tiếp tục giữ các mẫu trong lab, không gán mã kinh doanh, cấp hoặc giá. [Nguồn và quyền sử dụng](../strada-lab.md).
+
+Đóng lần lượt 11 mẫu sau khi xem ghế lái và ép GC cho heap JS 49 → 62 MiB. Mở lại cùng Hatchback sáu lần ở 375 px cho 48, 48, 48, 49, 50, 50 MiB. Cần soi heap và VRAM qua lượt dài hơn trước khi kết luận về rò bộ nhớ.
