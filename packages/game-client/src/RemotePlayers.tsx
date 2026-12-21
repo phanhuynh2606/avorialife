@@ -165,10 +165,10 @@ const RemoteAvatar = memo(function RemoteAvatar({
     const honorStyle = honor ? nameBadgeStyle(honor) : null;
     return namePlate(
       marriage ? `💍 ${r.username}` : r.username,
-      [honorStyle?.text, guild, marriageSub].filter(Boolean).join(" · "),
+      [honorStyle?.text ?? r.activeTitleName, guild, marriageSub].filter(Boolean).join(" · "),
       { border: honorStyle?.color ?? shipperStyle?.color },
     );
-  }, [r.username, r.guildTag, r.guildBadge, r.shipperWeeklyRank, r.weeklyBadge, shipperStyle, marriage]);
+  }, [r.username, r.guildTag, r.guildBadge, r.shipperWeeklyRank, r.weeklyBadge, r.activeTitleName, shipperStyle, marriage]);
   useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
@@ -429,21 +429,21 @@ export function RemotePlayers({
             const guildChanged =
               (c.player.guildTag !== undefined && c.player.guildTag !== cur.guildTag) ||
               (c.player.guildBadge !== undefined && c.player.guildBadge !== cur.guildBadge);
-            const shipperChanged = c.player.shipperWeeklyRank !== cur.shipperWeeklyRank || !sameBadge(c.player.weeklyBadge, cur.weeklyBadge) || c.player.shipperCareerTier !== cur.shipperCareerTier;
+            const honorChanged = c.player.activeTitleName !== cur.activeTitleName || c.player.shipperWeeklyRank !== cur.shipperWeeklyRank || !sameBadge(c.player.weeklyBadge, cur.weeklyBadge) || c.player.shipperCareerTier !== cur.shipperCareerTier;
             const paint = c.player.vehiclePaint;
             const oldPaint = cur.vehiclePaint;
             const paintChanged = paint?.paint !== oldPaint?.paint || paint?.stripe !== oldPaint?.stripe ||
               paint?.finish !== oldPaint?.finish || paint?.rim !== oldPaint?.rim ||
               paint?.rimStyle !== oldPaint?.rimStyle;
             const plateChanged = c.player.vehiclePlate !== cur.vehiclePlate || paintChanged;
-            const next = guildChanged || shipperChanged || plateChanged ? { ...cur } : cur;
+            const next = guildChanged || honorChanged || plateChanged ? { ...cur } : cur;
             Object.assign(next, c.player, {
               vehiclePaint: paintChanged ? paint : oldPaint,
               updatedAt: now,
               motionSpeed: speed > WORLD_CONFIG.walkSpeed * 1.3 ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed,
               vehicleSpeed: c.player.riding ? Math.min(speed, (VEHICLES[c.player.vehicle ?? "bicycle"] ?? VEHICLES.bicycle!).speed) * (reverse ? -1 : 1) : 0,
             });
-            if (guildChanged || shipperChanged || plateChanged) {
+            if (guildChanged || honorChanged || plateChanged) {
               m.set(next.playerId, next);
               setNearIds(ids => ids.includes(next.playerId) ? [...ids] : ids);
             }

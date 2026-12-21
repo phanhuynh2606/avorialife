@@ -2,6 +2,7 @@
 // Config gameplay có version (ADR-026): số trong file này chỉ là bản mặc định để seed v1.
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
+import { SpinSchema, SPIN_DEFAULT, SPIN_ITEM } from "./lucky-spin";
 import { CROPS_CONFIG } from "./crops";
 import { CARE_CONFIG } from "./care";
 import { z } from "zod";
@@ -411,6 +412,7 @@ const CareSchema = z.object({
       }),
     )
     .superRefine((all, ctx) => {
+      if (!all[SPIN_ITEM]) ctx.addIssue({ code: "custom", message: "Thiếu phân bón thường cho vòng quay" });
       for (const [key, f] of Object.entries(all)) {
         if (f.code !== key)
           ctx.addIssue({
@@ -499,6 +501,7 @@ const RewardSchema = z.object({
 
 // Quà đăng nhập 7 ngày, hồi hương, sổ sưu tập, danh hiệu (PD-26/27/29)
 const RetentionSchema = z.object({
+  luckySpin: SpinSchema.default(SPIN_DEFAULT),
   loginRewards: z.array(RewardSchema).length(7),
   comeback: z.object({
     shortMinDays: pos,

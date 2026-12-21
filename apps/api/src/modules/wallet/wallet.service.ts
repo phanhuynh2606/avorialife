@@ -28,6 +28,7 @@ const REASON_LABELS: Record<LedgerReason, string> = {
   MARKET_BUY: "Mua ở Chợ Trời",
   ADMIN_ADJUST: "Điều chỉnh số dư",
   MAIL_CLAIM: "Nhận quà trong thư",
+  LUCKY_SPIN: "Vòng quay may mắn",
   LOGIN_REWARD: "Thưởng điểm danh",
   COMEBACK: "Quà trở lại",
   THIEF_FINE_IN: "Tiền bồi hoàn",
@@ -95,7 +96,7 @@ export class WalletService {
     const rows = await this.prisma.ledgerTransaction.findMany({
       where: {
         playerId,
-        ...(direction && { entries: { some: { direction } } }),
+        entries: { some: direction ? { direction } : {} },
         ...(cursor && {
           createdAt: { lte: cursor.createdAt },
           OR: [

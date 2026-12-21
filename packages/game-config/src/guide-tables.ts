@@ -1,3 +1,4 @@
+import { SPIN_ITEM, spinLabels } from "./lucky-spin";
 import { formatDistance } from "./distance-format";
 import { calculatePlotUnlockCost } from "./care";
 import type { ConfigDomain, GameplayConfig } from "./config";
@@ -36,7 +37,7 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
   mail: "internal",
   social: "internal",
   referral: "wiki",
-  retention: "internal",
+  retention: "wiki",
   steal: "internal",
   market: "internal",
   chat: "internal",
@@ -391,6 +392,12 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       label: "Trang phục Tiệm May",
       columns: ["Bộ đồ", "Nhân vật gốc", "Cấp mở", "Giá mua (Xu)"],
       rows: outfitRows,
+    },
+    {
+      label: `Vòng quay may mắn từ cấp ${config.retention.luckySpin.unlockLevel} (mỗi ngày một lượt)`,
+      columns: ["Phần thưởng", "Tỉ lệ"],
+      rows: spinLabels(config.retention.luckySpin, config.care.fertilizers[SPIN_ITEM]!.name)
+        .map(({ label, percent }) => [label, percent + "%"]),
     },
     {
       label: "Phiếu Giải Trí",

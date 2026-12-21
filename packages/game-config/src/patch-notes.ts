@@ -18,7 +18,7 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
   mail: "Hộp thư",
   social: "Bạn bè",
   referral: "Mời bạn",
-  retention: "Điểm danh",
+  retention: "Điểm danh và vòng quay",
   steal: "Vặt trộm và chó canh",
   market: "Chợ Trời",
   chat: "Trò chuyện",
@@ -35,6 +35,9 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
 };
 
 const FIELD_LABELS: Readonly<Record<string, string>> = {
+  luckySpin: "Vòng quay may mắn",
+  spinSlots: "Các ô thưởng",
+  percent: "Tỉ lệ (%)",
   milestones: "Các mốc thưởng",
   amount: "Số lượng",
   dailyClaimLimit: "Số lượt nhận thưởng tối đa mỗi ngày",

@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import {
   BadRequestException,
   ConflictException,
@@ -7,19 +8,22 @@ import {
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   DAY_MS,
+  GOLDEN_HAND,
+  SPIN_ITEM,
+  SPIN_KINDS,
+  spinIndex,
+  spinLabels,
   GameplayConfig,
   getGameDayKey,
   HANOI_DISCOVERIES,
-  MASTERY_TITLE, RAINBOW_TITLE,
-  HANOI_EXPLORER_TITLE,
-  OPENING_TITLE,
-  SHIPPER_TIER_STYLES,
+  titleDefinitions,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { MailItem, sendMail } from "../mail/mail.service";
 import { lockPlayer } from "../../common/player-state";
 import {
   addInventoryItem,
+  inventoryRoomByCode,
   seedItemName,
   withCurrentPrice,
 } from "../../common/inventory";
@@ -235,6 +239,121 @@ export class RetentionService {
     });
   }
 
+  private async wheel() {
+    const [
+      {
+        data: { luckySpin },
+      },
+      { data: care },
+    ] = await Promise.all([
+      this.config.get("retention"),
+      this.config.get("care"),
+    ]);
+    const item = care.fertilizers[SPIN_ITEM];
+    if (!item) throw new BadRequestException("Thiếu vật phẩm vòng quay");
+    return { ...luckySpin, item, prizes: spinLabels(luckySpin, item.name) };
+  }
+
+  private async spinReceipt(db: Db, playerId: string) {
+    const idempotencyKey = `spin:${playerId}:${getGameDayKey()}`;
+    const receipt = await db.ledgerTransaction.findUnique({
+      where: { playerId_idempotencyKey: { playerId, idempotencyKey } },
+      select: { id: true },
+    });
+    return { idempotencyKey, played: !!receipt };
+  }
+
+  public async spinStatus(playerId: string) {
+    const [{ unlockLevel, prizes }, { played }, { level }] = await Promise.all([
+      this.wheel(),
+      this.spinReceipt(this.prisma, playerId),
+      this.prisma.player.findUniqueOrThrow({
+        where: { id: playerId },
+        select: { level: true },
+      }),
+    ]);
+    return { unlockLevel, prizes, played, level };
+  }
+
+  public async spin(playerId: string) {
+    const [wheel, { data: crops }, { data: inv }] = await Promise.all([
+      this.wheel(),
+      this.config.get("crops"),
+      this.config.get("inventory"),
+    ]);
+    return this.prisma.$transaction(async (tx: Tx) => {
+      const { level } = await lockPlayer(tx, playerId);
+      if (level < wheel.unlockLevel)
+        throw new BadRequestException(
+          `Mở vòng quay ở cấp ${wheel.unlockLevel}`,
+        );
+      const { idempotencyKey, played } = await this.spinReceipt(tx, playerId);
+      if (played) throw new ConflictException("Hôm nay đã quay rồi");
+
+      const seeds = Object.values(crops).filter((c) => c.unlockLevel <= level);
+      if (!seeds.length)
+        throw new BadRequestException("Chưa có hạt giống phù hợp");
+      // Kiểm mọi kết quả trước khi rút để túi đầy không cho phép quay lại né ô.
+      const room = await inventoryRoomByCode(tx, playerId, inv);
+      const seedCount = wheel.spinSlots[SPIN_KINDS.indexOf("seeds")]!.amount;
+      const itemCount = wheel.spinSlots[SPIN_KINDS.indexOf("item")]!.amount;
+      if (
+        room(SPIN_ITEM) < itemCount ||
+        seeds.some((c) => room(c.code) < seedCount)
+      )
+        throw new BadRequestException("Túi đầy — dọn bớt rồi quay nhé");
+
+      const index = spinIndex(wheel.spinSlots, randomInt(100));
+      const kind = SPIN_KINDS[index]!;
+      const { amount } = wheel.spinSlots[index]!;
+      let result = wheel.prizes[index]!.label;
+      let reference: string = kind;
+      const inventory = kind === "seeds" || kind === "item";
+      if (inventory) {
+        const seed =
+          kind === "seeds" ? seeds[randomInt(seeds.length)] : undefined;
+        const def = seed
+          ? {
+              code: seed.code,
+              name: seedItemName(seed.name),
+              type: "SEED" as const,
+            }
+          : {
+              code: SPIN_ITEM,
+              name: wheel.item.name,
+              type: "MATERIAL" as const,
+            };
+        await addInventoryItem(tx, playerId, def, amount, inv);
+        result = `${amount} ${def.name}`;
+        reference = def.code;
+      }
+      if (kind === "jackpot") {
+        const grant = await tx.playerTitle.createMany({
+          data: [{ playerId, titleCode: GOLDEN_HAND.code }],
+          skipDuplicates: true,
+        });
+        if (!grant.count) result = `${amount} Xu`;
+      }
+      // Biên nhận chung cả khi chỉ trúng đồ, không ghi bút toán tiền cho ô vật phẩm.
+      await applyLedger(
+        tx,
+        playerId,
+        inventory
+          ? []
+          : [
+              {
+                currency: kind === "tickets" ? "TICKET" : "GOLD",
+                delta: BigInt(amount),
+              },
+            ],
+        "LUCKY_SPIN",
+        { type: "spin", id: reference },
+        idempotencyKey,
+      );
+      return { index, result, prizes: wheel.prizes };
+    });
+  }
+
   // ---------------- Sổ sưu tập & danh hiệu ----------------
 
   private async pages() {
@@ -249,7 +368,9 @@ export class RetentionService {
       livestock: [
         ...new Set(
           Object.values(livestock).flatMap((l) =>
-            [l.product?.code, l.meat?.cut.code, l.oldMeat?.code].filter((x): x is string => !!x),
+            [l.product?.code, l.meat?.cut.code, l.oldMeat?.code].filter(
+              (x): x is string => !!x,
+            ),
           ),
         ),
       ],
@@ -275,7 +396,9 @@ export class RetentionService {
         skipDuplicates: true,
       });
     return {
-      discoveries: HANOI_DISCOVERIES.filter(({ code }) => have.has(code)).map(({ code }) => code),
+      discoveries: HANOI_DISCOVERIES.filter(({ code }) => have.has(code)).map(
+        ({ code }) => code,
+      ),
       pages: Object.fromEntries(
         Object.entries(pages).map(([page, codes]) => [
           page,
@@ -302,8 +425,7 @@ export class RetentionService {
         select: { activeTitle: true },
       }),
     ]);
-    const definitions = [...cfg.titles, ...[MASTERY_TITLE, RAINBOW_TITLE, HANOI_EXPLORER_TITLE, OPENING_TITLE, ...SHIPPER_TIER_STYLES.map(({ title }) => title)]
-      .filter((title) => !cfg.titles.some((entry) => entry.code === title.code))];
+    const definitions = titleDefinitions(cfg.titles);
     return {
       active: player?.activeTitle ?? null,
       titles: [
@@ -314,7 +436,11 @@ export class RetentionService {
         // Danh hiệu thư sự kiện/HTX có thể không nằm trong bảng retention: vẫn hiện để chọn được
         ...owned
           .filter((o) => !definitions.some((t) => t.code === o.titleCode))
-          .map((o) => ({ code: o.titleCode, name: o.titleCode.replace(/_/g, " "), owned: true })),
+          .map((o) => ({
+            code: o.titleCode,
+            name: o.titleCode.replace(/_/g, " "),
+            owned: true,
+          })),
       ],
     };
   }

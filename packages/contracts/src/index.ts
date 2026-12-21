@@ -168,6 +168,7 @@ export const ApiRoutes = {
   },
   RETENTION: {
     STATUS: "v1/retention",
+    SPIN: "v1/retention/spin",
     LOGIN_CLAIM: "v1/login-reward/claim",
     COLLECTION: "v1/collection",
     TITLES: "v1/titles",
@@ -343,6 +344,24 @@ export type QuestClaimRequest = z.infer<typeof QuestClaimRequestSchema>;
 export const DiscoveryBookSchema = z.object({ discoveries: z.array(z.string()) });
 export const LandmarkDiscoveredSchema = z.object({ code: z.string(), completed: z.boolean() });
 export type LandmarkDiscovered = z.infer<typeof LandmarkDiscoveredSchema>;
+
+const SpinPrizesSchema = z.array(z.object({
+  label: z.string().min(1),
+  percent: z.number().int().positive().max(100),
+})).length(8);
+export const SpinStatusSchema = z.object({
+  prizes: SpinPrizesSchema,
+  level: z.number().int().nonnegative(),
+  unlockLevel: z.number().int().positive(),
+  played: z.boolean(),
+});
+export const SpinResultSchema = z.object({
+  prizes: SpinPrizesSchema,
+  index: z.number().int().min(0).max(7),
+  result: z.string().min(1),
+});
+export type SpinStatus = z.infer<typeof SpinStatusSchema>;
+export type SpinResult = z.infer<typeof SpinResultSchema>;
 
 export const ActiveTitleSchema = z.object({
   code: z.string().min(1).nullable(),
@@ -670,6 +689,7 @@ export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;
   /** Huy hiệu BXH tuần duy nhất trên bảng tên (đã xếp ưu tiên giữa các bảng); server cũ không gửi. */
+  activeTitleName?: string | null;
   weeklyBadge?: WeeklyNameBadge | null;
   shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;

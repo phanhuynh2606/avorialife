@@ -1,3 +1,7 @@
+import { SPIN_DEFAULT, GOLDEN_HAND } from "./lucky-spin";
+export * from "./lucky-spin";
+import { SHIPPER_TIER_STYLES } from "./shipper-progression";
+import { MASTERY_TITLE } from "./crops";
 import { CROPS_CONFIG, type CropConfig } from "./crops";
 import { WEATHER_CONFIG, RAINBOW_TITLE } from "./weather";
 import { VEHICLES } from "./world";
@@ -677,6 +681,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   },
   // shortcut: ngày 7 (Ba Lô Cói / Phiếu Nghỉ + Rương Tuần) chưa có vật phẩm, thêm qua Admin khi có EQUIP-001/WEEKLY-001
   retention: {
+    luckySpin: SPIN_DEFAULT,
     loginRewards: [
       { xu: 50, items: [], bestSeeds: 0 },
       { xu: 0, items: [{ code: "fert_basic", quantity: 5 }], bestSeeds: 0 },
@@ -709,6 +714,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
       { code: "sat_ca_ben_sen", name: "Sát Cá Bến Sen" },
       { code: "phu_nong", name: "Phú Nông" },
       { code: "ky_thu_pho", name: "Kỳ Thủ Phố" },
+      GOLDEN_HAND,
       ...SIDE_TITLES,
       RAINBOW_TITLE,
       HANOI_EXPLORER_TITLE,
@@ -830,3 +836,9 @@ export { POI_SERVICE, WARD_CONTACT_NPC, npcShiftAt, type PoiService } from "./wo
 
 export * as LEGACY_CITY from "./world";
 export { createHanoiRoadCut, indexHanoiStreets, planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";
+
+export function titleDefinitions(titles: { code: string; name: string }[]) {
+  const builtins = [GOLDEN_HAND, MASTERY_TITLE, RAINBOW_TITLE, HANOI_EXPLORER_TITLE, OPENING_TITLE,
+    ...SHIPPER_TIER_STYLES.map(({ title }) => title)];
+  return [...titles, ...builtins.filter(t => !titles.some(entry => entry.code === t.code))];
+}

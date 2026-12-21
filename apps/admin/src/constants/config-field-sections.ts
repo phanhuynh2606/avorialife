@@ -496,6 +496,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
   ],
   retention: [
     {
+      label: "Vòng quay may mắn",
+      desc: "Thứ tự 8 ô cố định gồm Xu, Phiếu, hạt giống, Xu, phân thường, Phiếu, Xu, Xu kèm danh hiệu. Tổng tỉ lệ bằng 100%.",
+      keys: ["luckySpin"],
+    },
+    {
       label: "Điểm danh & quay lại",
       desc: "Phần thưởng điểm danh và các mốc nghỉ, nhận lại quà tính bằng ngày.",
       keys: ["loginRewards", "comeback"],

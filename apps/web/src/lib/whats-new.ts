@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
+      "Từ cấp 5, mở Quà để quay miễn phí mỗi ngày và săn danh hiệu Bàn Tay Vàng. Danh hiệu đã chọn hiện trên bảng tên ngoài phố khi bạn không có huy hiệu tuần.",
       "Đổi họ cây trên cùng ô để nhận thêm EXP. Thu hoạch nhiều lần giúp cây lớn nhanh hơn và mở danh hiệu Lão Nông Tinh Thông.",
       "Thử Đố vui văn hoá Việt Nam và Nhịp điệu tại Cung Giải Trí để nhận Phiếu Giải Trí và tích điểm xếp hạng tuần.",
       "Khi phố đông, nhân vật ít bị kéo lùi hơn, chat phản hồi nhanh hơn và bạn dễ kết nối lại sau khi mất mạng.",

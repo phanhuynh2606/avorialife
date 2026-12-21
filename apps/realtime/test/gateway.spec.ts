@@ -1297,7 +1297,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       chat: fakeChat,
       rateLimiter: createMemoryChatRateLimiter(),
       guilds: {
-        load: async ids => new Map(affiliation && ids.includes("biker") ? [["biker", affiliation]] : []),
+        load: async ids => new Map(affiliation && ids.includes("biker") ? [["biker", { ...affiliation, activeTitleName: "Bàn Tay Vàng" }]] : []),
       },
       vehicles: {
         load: async (id) =>
@@ -1337,11 +1337,11 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     sockets.push(obs);
     const snapshot = await join(obs);
     expect(snapshot.players).toContainEqual(expect.objectContaining({
-      playerId: "biker", guildTag: "RUA", guildBadge: GUILD_BADGE.GOLD,
+      playerId: "biker", activeTitleName: "Bàn Tay Vàng", guildTag: "RUA", guildBadge: GUILD_BADGE.GOLD,
     }));
     const refreshed = once<RealtimePlayerState>(obs, RealtimeEvents.PLAYER_STATE);
     affiliation = null;
-    expect(await refreshed).toMatchObject({ playerId: "biker", guildTag: null, guildBadge: null });
+    expect(await refreshed).toMatchObject({ playerId: "biker", activeTitleName: null, guildTag: null, guildBadge: null });
     boughtBike = true;
     // API báo vừa mua xe qua pub/sub → gateway đọc lại xe
     await rt2.reloadVehicle("biker");

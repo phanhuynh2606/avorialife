@@ -54,7 +54,7 @@ describe("GET /v1/wallet/ledger", () => {
     );
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { playerId: "signed-player" },
+        where: { playerId: "signed-player", entries: { some: {} } },
         take: WALLET_LEDGER_PAGINATION.defaultLimit + 1,
       }),
     );
@@ -128,6 +128,7 @@ describe("GET /v1/wallet/ledger", () => {
       expect.objectContaining({
         where: {
           playerId: "signed-player",
+          entries: { some: {} },
           createdAt: { lte: CREATED_AT },
           OR: [
             { createdAt: { lt: CREATED_AT } },

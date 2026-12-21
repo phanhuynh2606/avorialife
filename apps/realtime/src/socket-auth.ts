@@ -25,6 +25,7 @@ export interface SocketData {
   playerId: string;
   username: string;
   sid?: string;
+  activeTitleName?: string | null;
   guildTag?: string | null;
   guildBadge?: string | null;
   // vùng phố ZoneId hoặc phòng trong nhà "in:<mã>"

@@ -121,7 +121,7 @@ export function createRealtimeServer(
     // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
     looks?: { load(playerId: string): Promise<RealtimeLook | null> };
     loadMarriage?(playerId: string): Promise<RealtimeMarriage | null>;
-    guilds?: { load(playerIds: string[]): Promise<Map<string, { tag: string; badge: string | null }>> };
+    guilds?: { load(playerIds: string[]): Promise<Map<string, { tag: string | null; badge: string | null; activeTitleName?: string | null }>> };
     presenceRefreshMs?: number;
     banReconcileMs?: number;
     /** Mã phiên đăng nhập hiện hành (API ghi); token mang mã cũ = máy đã bị máy khác thay. */
@@ -259,7 +259,9 @@ export function createRealtimeServer(
         const guild = guilds.get(d.playerId);
         const tag = guild?.tag ?? null;
         const badge = guild?.badge ?? null;
-        if (d.guildTag === tag && d.guildBadge === badge) continue;
+        const title = guild?.activeTitleName ?? null;
+        if (d.guildTag === tag && d.guildBadge === badge && d.activeTitleName === title) continue;
+        d.activeTitleName = title;
         d.guildTag = tag;
         d.guildBadge = badge;
         s.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
@@ -327,7 +329,7 @@ export function createRealtimeServer(
       shipperCareerTier: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
         ? shipperDuty.get(d.playerId)?.tier ?? 0 : 0,
       shipperWeeklyRank: badge?.board === WEEKLY_BADGE_BOARDS.SHIPPER ? badge.rank : null,
-      weeklyBadge: badge,
+      weeklyBadge: badge, activeTitleName: d.activeTitleName,
       shipperCargoBoxSkin: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
         ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
       ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
@@ -589,6 +591,7 @@ export function createRealtimeServer(
         const guild = guilds?.get(playerId);
         socket.data.look = look;
         socket.data.marriage = marriage;
+        socket.data.activeTitleName = guild?.activeTitleName ?? null;
         socket.data.guildTag = guild?.tag ?? null;
         socket.data.guildBadge = guild?.badge ?? null;
         const restore = resumed && canResumeZone(resumed, socket.data, zoneSize) ? resumed : undefined;

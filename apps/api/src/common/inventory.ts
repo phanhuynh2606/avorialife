@@ -129,6 +129,10 @@ export async function inventoryRoom(
   code: string,
   inv: InventoryConfig,
 ): Promise<number> {
+  return (await inventoryRoomByCode(tx, playerId, inv))(code);
+}
+
+export async function inventoryRoomByCode(tx: Tx, playerId: string, inv: InventoryConfig) {
   const [{ inventoryCapacity }, items] = await Promise.all([
     tx.player.findUniqueOrThrow({
       where: { id: playerId },
@@ -143,16 +147,14 @@ export async function inventoryRoom(
       },
     }),
   ]);
-  const sameStacks = items
-    .filter((i) => !i.shipperOrderId && i.itemDefinition.code === code)
-    .reduce(
-      (sum: number, i: { quantity: number }) =>
-        sum + Math.max(0, inv.MAX_STACK - i.quantity),
-      0,
-    );
-  return (
-    sameStacks + Math.max(0, inventoryCapacity - items.length) * inv.MAX_STACK
-  );
+  const free = Math.max(0, inventoryCapacity - items.length) * inv.MAX_STACK;
+  const room = new Map<string, number>();
+  for (const item of items) {
+    if (item.shipperOrderId) continue;
+    const code = item.itemDefinition.code;
+    room.set(code, (room.get(code) ?? free) + Math.max(0, inv.MAX_STACK - item.quantity));
+  }
+  return (code: string) => room.get(code) ?? free;
 }
 
 export async function countInventoryItem(

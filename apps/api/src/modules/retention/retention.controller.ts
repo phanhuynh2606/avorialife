@@ -1,5 +1,11 @@
 import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
-import { ActiveTitle, ActiveTitleSchema, ApiRoutes } from "@avoria/contracts";
+import {
+  ActiveTitle,
+  ActiveTitleSchema,
+  ApiRoutes,
+  SpinStatusSchema,
+  SpinResultSchema,
+} from "@avoria/contracts";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
@@ -26,6 +32,16 @@ export class RetentionController {
   @Get(ApiRoutes.RETENTION.COLLECTION)
   public async collection(@CurrentUser() u: JwtPayload) {
     return this.retention.collection(u.playerId);
+  }
+
+  @Get(ApiRoutes.RETENTION.SPIN)
+  public async spinStatus(@CurrentUser() u: JwtPayload) {
+    return SpinStatusSchema.parse(await this.retention.spinStatus(u.playerId));
+  }
+
+  @Post(ApiRoutes.RETENTION.SPIN)
+  public async spin(@CurrentUser() u: JwtPayload) {
+    return SpinResultSchema.parse(await this.retention.spin(u.playerId));
   }
 
   @Get(ApiRoutes.RETENTION.TITLES)

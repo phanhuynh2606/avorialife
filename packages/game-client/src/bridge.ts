@@ -204,6 +204,7 @@ export interface RemotePlayerView {
   shipperPassenger?: true;
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;
+  activeTitleName?: string | null;
   weeklyBadge?: WeeklyNameBadge | null;
   shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;

@@ -6,7 +6,7 @@ import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest, recordHanoiDiscovery, recoverExpiredNpcRides } from "@avoria/database";
 import { petLooks } from "@avoria/domain";
-import { readVehiclePaint, readVehicleUpgrades, formatPlate, CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
+import { titleDefinitions, readVehiclePaint, readVehicleUpgrades, formatPlate, CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
 import { ANALYTICS_EVENT, MINIGAME_PLAYED_TIMED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, PET_REACTION_EVENT, PetReactionSchema, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
@@ -64,6 +64,7 @@ const chatStore = createPrismaChatStore(db, redis);
 const rateLimiter = createRedisChatRateLimiter(redis);
 const minigameConfig = createMinigameConfigSource(db, redis);
 const vehicleConfig = createConfigSource("vehicles", db, redis);
+const retention = createConfigSource("retention", db, redis);
 const shipperConfig = createConfigSource("shipper", db, redis);
 const rideRecovery = setInterval(() => {
   void recoverExpiredNpcRides(db).catch((error) => console.error("[Realtime] Lỗi khôi phục cước Crab:", error));
@@ -164,11 +165,20 @@ const rt = createRealtimeServer(server, {
   },
   guilds: {
     load: async (playerIds) => {
-      const rows = await db.guildMember.findMany({
-        where: { playerId: { in: playerIds } },
-        select: { playerId: true, guild: { select: { tag: true, badge: true } } },
-      });
-      return new Map(rows.map(row => [row.playerId, row.guild]));
+      const [rows, config] = await Promise.all([
+        db.player.findMany({
+          where: { id: { in: playerIds } },
+          select: { id: true, activeTitle: true, guildMember: {
+            select: { guild: { select: { tag: true, badge: true } } },
+          } },
+        }),
+        retention.get(),
+      ]);
+      const titles = new Map(titleDefinitions(config.titles).map(t => [t.code, t.name]));
+      return new Map(rows.map(({ id, activeTitle, guildMember }) => [id, {
+        tag: guildMember?.guild.tag ?? null, badge: guildMember?.guild.badge ?? null,
+        activeTitleName: activeTitle ? titles.get(activeTitle) ?? activeTitle.replace(/_/g, " ") : null,
+      }]));
     },
   },
   looks: {
