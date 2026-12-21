@@ -136,7 +136,9 @@ export function Barista({ view: v, serverNow, send }: Props) {
         </header>
         {c && t ? (
           <>
-            {c.completed < total && c.dining ? (
+            {c.replaced ? (
+              <p>{c.message}</p>
+            ) : c.completed < total && c.dining ? (
               <DiningRoom
                 key={c.id}
                 shift={c}
@@ -222,7 +224,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
               </p>
             )}
             <div className={styles.actions}>
-              {confirmQuit ? (
+              {c.replaced ? null : confirmQuit ? (
                 <>
                   <button
                     className="gpn-btn alt"

@@ -284,3 +284,69 @@ it("changes a high-rank order only once and waits for the replacement", () => {
   act("collect", cook * 2);
   expect(c.dining[1]?.state).toBe("tray");
 });
+
+it("binds one invitation to the recipient, checks expiry and reserves both players once", async ({
+  onTestFinished,
+}) => {
+  vi.useFakeTimers();
+  onTestFinished(() => vi.useRealTimers());
+  const a = crypto.randomUUID(),
+    b = crypto.randomUUID();
+  const pair = vi.fn().mockResolvedValue([{}, {}]);
+  const friends = vi.fn(async (id: string) => [
+    { id: id === a ? b : a, displayName: "Test" },
+  ]);
+  function connect(playerId: string) {
+    const raw = Object.assign(new EventEmitter(), {
+      data: {
+        playerId,
+        zoneId: "city",
+        pos: POIS.find((p) => p.code === JOBS_CONFIG.stall.poi)!.at,
+      },
+    });
+    const handler = registerJobHandlers(
+      raw as unknown as Parameters<typeof registerJobHandlers>[0],
+      {
+        fail: vi.fn(),
+        store: {
+          level: vi.fn(),
+          pay: vi.fn(),
+          today: vi.fn().mockResolvedValue({ shifts: 0 }),
+          career: vi.fn().mockResolvedValue({}),
+          pair,
+          friends,
+        },
+      },
+    );
+    onTestFinished(() => handler.dispose());
+    let offer: string | undefined;
+    raw.on(RealtimeEvents.JOB_STATE, (event) => {
+      offer = event.career?.invitation?.id;
+    });
+    return {
+      offer: () => offer,
+      send: async (data: unknown) => {
+        raw.emit(RealtimeEvents.CAREER_ACT, data);
+        await vi.advanceTimersByTimeAsync(0);
+      },
+    };
+  }
+  const host = connect(a),
+    guest = connect(b);
+  const invite = { action: "invite", friend: b, chef: true };
+  await host.send(invite);
+  const id = guest.offer();
+  expect(id).toBeTruthy();
+  await guest.send({ ...invite, friend: a });
+  await host.send({ action: "accept", invite: id });
+  expect(pair).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(r.diningInviteSeconds * 1000);
+  await guest.send({ action: "accept", invite: id });
+  expect(pair).not.toHaveBeenCalled();
+  await host.send(invite);
+  const accept = { action: "accept", invite: guest.offer() };
+  await guest.send(accept);
+  await guest.send(accept);
+  expect(pair).toHaveBeenCalledTimes(1);
+  expect(pair).toHaveBeenCalledWith(a, b, true, r);
+});

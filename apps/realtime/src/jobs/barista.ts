@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   CupSchema,
   type CareerIntent,
@@ -10,6 +11,7 @@ import { openRegister, sell } from "./retail";
 import {
   careerDeadline,
   applyLedger,
+  type Prisma,
   type PrismaClient,
 } from "@avoria/database";
 import {
@@ -129,10 +131,64 @@ export async function barista(
   r: CareerRules,
   intent?: CareerIntent,
   clock = Date.now,
+  replaceId?: string,
 ): Promise<CareerView> {
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
-    const now = clock();
+    return careerTurn(tx, playerId, r, intent, clock(), undefined, replaceId);
+  });
+}
+
+export async function startDiningPair(
+  db: Pick<PrismaClient, "$transaction">,
+  a: string,
+  b: string,
+  chef: boolean,
+  r: CareerRules,
+) {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM players WHERE id IN (${a},${b}) ORDER BY id FOR UPDATE`;
+    if (
+      a === b ||
+      !(await tx.friendship.findFirst({
+        where: {
+          state: "ACCEPTED",
+          OR: [
+            { playerAId: a, playerBId: b },
+            { playerAId: b, playerBId: a },
+          ],
+        },
+      })) ||
+      (await tx.playerBlock.findFirst({
+        where: {
+          OR: [
+            { blockerId: a, blockedId: b },
+            { blockerId: b, blockedId: a },
+          ],
+        },
+      }))
+    )
+      throw Error("Không thể ghép ca");
+    const now = Date.now();
+    const start = (id: string, partner: string, kitchen: boolean) =>
+      careerTurn(
+        tx,
+        id,
+        r,
+        {
+          action: "start",
+          restaurant: true,
+          chef: kitchen ? true : undefined,
+          request: randomUUID(),
+        },
+        now,
+        partner,
+      );
+    return [await start(a, b, chef), await start(b, a, !chef)] as const;
+  });
+}
+
+async function careerTurn(tx:Prisma.TransactionClient,playerId:string,r:CareerRules,intent:CareerIntent|undefined,now:number,partner?:string,replaceId?:string):Promise<CareerView> {
     const player = await tx.player.findUniqueOrThrow({
       where: { id: playerId },
       select: { level: true, currentXp: true },
@@ -140,6 +196,12 @@ export async function barista(
     let shift = await tx.careerShift.findFirst({
       where: { playerId, closedAt: null },
     });
+    if (partner && shift) throw Error("Đang làm ca khác");
+    const peer = shift && CupSchema.parse((shift.snapshot as Record<string, unknown>).cup).partner;
+    if (shift && peer) {
+      await tx.$queryRaw`SELECT id FROM career_shifts WHERE player_id IN (${playerId},${peer}) AND closed_at IS NULL ORDER BY id FOR UPDATE`;
+      shift = await tx.careerShift.findUniqueOrThrow({where:{id:shift.id}});
+    }
     const selected =
       intent && "request" in intent
         ? intent.restaurant
@@ -199,6 +261,7 @@ export async function barista(
         throw Error("Kết thúc Shipper trước");
       const cup: Cup = {
         ...empty,
+        ...(partner && {partner,graceSeconds:r.diningGraceSeconds}),
         target: deal(r, rank),
         completed: 0,
         fixes: 0,
@@ -210,7 +273,7 @@ export async function barista(
           ? { dining: openDining(), chef: !!intent.chef }
           : {}),
         ...(career === RETAIL ? { register: openRegister(r, now) } : {}),
-        message:
+        message: partner ? (intent.chef ? "Chờ bạn ghi món rồi nhận phiếu." : "Ghi món để bạn đứng bếp nhận phiếu.") :
           career === RESTAURANT
             ? intent.chef
               ? "Nhận phiếu để sơ chế, rồi chọn cách nấu theo yêu cầu."
@@ -280,18 +343,73 @@ export async function barista(
       const end = shift.endsAt?.getTime() ?? null;
       const deadline = careerDeadline(shift);
       const expired = now >= deadline;
-      const changed =
-        !expired &&
-        intent &&
-        "id" in intent &&
-        intent.id === shift.id &&
-        intent.version === cup.version &&
-        (intent.action === "quit" || cup.completed < (end ? r.cups : 1));
+      const replaced = !!cup.partner && replaceId === shift.id && !expired;
+      let changed =
+        replaced ||
+        (!cup.replaced &&
+          !expired &&
+          intent &&
+          "id" in intent &&
+          intent.id === shift.id &&
+          intent.version === cup.version &&
+          (intent.action === "quit" || cup.completed < (end ? r.cups : 1)));
       if (changed && intent && "id" in intent) {
-        if (cup.dining) serveTable(cup, intent, now, r, end ? rank + 1 : 0);
-        else if (cup.register) sell(cup, intent, now, r, rank);
+        if (cup.dining) {
+          const before = cup.partner && JSON.stringify(cup);
+          serveTable(cup, intent, now, r, end ? rank + 1 : 0);
+          if (before && before === JSON.stringify(cup)) changed = false;
+        } else if (cup.register) sell(cup, intent, now, r, rank);
         else mix(cup, intent.action, now, r, rank);
+        if (changed) cup.version++;
+      }
+      if (replaced) {
+        cup.replaced = true;
         cup.version++;
+        cup.message = "Dì Út đã thay bạn. Cuối ca bạn nhận công phần đã làm.";
+      }
+      if (changed && cup.partner && cup.dining) {
+        const peer = await tx.careerShift.findFirst({
+          where: { playerId: cup.partner, closedAt: null },
+        });
+        const data = peer?.snapshot as Record<string, unknown>;
+        const other = peer && CupSchema.parse(data.cup);
+        if (
+          peer &&
+          other?.partner === playerId &&
+          other.version === cup.version - 1
+        ) {
+          other.dining = cup.dining;
+          other.version = cup.version;
+          other.message =
+            "Bạn cùng ca vừa cập nhật bàn. Xem phiếu để tiếp tục.";
+          if (cup.quit || replaced) {
+            delete other.partner;
+            other.message = "Dì Út đã vào thay bạn cùng ca.";
+            for (const t of other.dining) {
+              if (
+                other.chef &&
+                ["ordered", "ready", "tray", "dirty"].includes(t.state)
+              )
+                t.state = "guest";
+              if (
+                !other.chef &&
+                ["ordered", "preparing", "ready"].includes(t.state)
+              ) {
+                t.readyAt =
+                  t.state === "ready" ? now : now + r.kitchenSeconds * 1000;
+                t.state = "cooking";
+                t.changed = true;
+              }
+            }
+            delete cup.partner;
+          }
+          await tx.careerShift.update({
+            where: { id: peer.id },
+            data: {
+              snapshot: { ...data, cup: other } as Prisma.InputJsonValue,
+            },
+          });
+        } else if (!expired) throw Error("Ca đã thay đổi");
       }
       const site = shift.leaseId ? { slot: Number(saved.slot) } : {};
       const snapshot = { cup, r, rank, ...site };
@@ -450,5 +568,4 @@ export async function barista(
       shift: current,
       result,
     };
-  });
 }

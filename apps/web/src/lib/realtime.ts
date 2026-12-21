@@ -15,7 +15,7 @@ import {
   type ChatSendAck,
   type CommandErrorEvent,
   type EmoteCodeContract,
-  type CareerIntent, type JobStartIntent, type JobActIntent,
+  type DiningInvite, type CareerIntent, type JobStartIntent, type JobActIntent,
   type JobStateEvent,
   type MinigameInvite,
   type MovementCorrectionEvent,
@@ -400,7 +400,7 @@ export function createRealtimeClient(
       if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_ENTER, room ? { code, room } : { code });
     },
     // Làm thêm: server tự tính nhặt/giao theo vị trí, trả job:state
-    careerAct: (intent: CareerIntent) => {
+    careerAct: (intent: CareerIntent | DiningInvite) => {
       if(socket.connected) socket.emit(RealtimeEvents.CAREER_ACT,intent);
     },
     startJob: (job: JobStartIntent["job"], area?: string) => {

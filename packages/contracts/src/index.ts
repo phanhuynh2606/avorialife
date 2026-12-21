@@ -638,7 +638,7 @@ export const RegisterSchema = z.object({
 export type Register = z.infer<typeof RegisterSchema>;
 const DiningSchema = z.array(z.object({
   dish:z.string(),icon:z.string(),noOnions:z.boolean(),
-  changed:z.boolean().optional(),state:z.enum(["guest","preparing","cooking","tray","dirty"]),readyAt:z.number(),
+  changed:z.boolean().optional(),state:z.enum(["guest","ordered","ready","preparing","cooking","tray","dirty"]),readyAt:z.number(),
 })).length(2);
 export type Dining = z.infer<typeof DiningSchema>;
 const shopSlot = z.number().int().positive().max(1000);
@@ -661,6 +661,12 @@ export interface BusinessBoard {
     accounts?:{renew:boolean;workedSeconds:number;gross:number;supplies:number;tax:number;salary:number;held:number;selfDeposit:number};
   }[];
 }
+export const DiningInviteSchema = z.union([
+  z.object({action:z.literal("friends")}).strict(),
+  z.object({action:z.literal("invite"),friend:z.string().uuid(),chef:z.boolean()}).strict(),
+  z.object({action:z.enum(["accept","decline"]),invite:z.string().uuid()}).strict(),
+]);
+export type DiningInvite = z.infer<typeof DiningInviteSchema>;
 export const CareerIntentSchema = z.union([
   z.object({action:z.literal("business"), command:BusinessCommand}).strict(),
   z.object({ shop:z.object(leaseKey).strict().optional(), chef:z.literal(true).optional(), restaurant:z.literal(true).optional(), retail:z.literal(true).optional(), action: z.enum(["apply","learn","start"]), request: z.string().uuid() }).strict().refine(x=>(!x.shop||x.action==='start')&&!(x.restaurant&&x.retail)&&(!x.chef||(x.restaurant&&x.action!=="apply"))),
@@ -673,6 +679,9 @@ export const CareerIntentSchema = z.union([
 ]);
 export type CareerIntent = z.infer<typeof CareerIntentSchema>;
 export const CupSchema = z.object({
+  partner:z.string().uuid().optional(),
+  graceSeconds:z.number().int().positive().optional(),
+  replaced:z.boolean().optional(),
   chef:z.boolean().optional(),
   dining:DiningSchema.optional(),
   register:RegisterSchema.optional(),
@@ -700,6 +709,8 @@ export const CareerBoardSchema = z.object({
 });
 export type CareerBoard = z.infer<typeof CareerBoardSchema>;
 export interface CareerView {
+  friends?:{id:string;displayName:string}[];
+  invitation?:{id:string;name:string;chef:boolean;incoming:boolean;until:number};
   business?: BusinessBoard;
   restaurant:CareerView["retail"];
   retail:{applied:boolean;trained:boolean;title:string;points:number;hourly:number;pay:number;next:string};

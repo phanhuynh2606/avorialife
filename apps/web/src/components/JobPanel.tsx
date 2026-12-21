@@ -101,6 +101,19 @@ export function JobPanel({
       <button className={chef?"gpn-btn":"gpn-btn alt"} aria-pressed={chef} onClick={()=>setChef(true)}>Đứng bếp</button>
       <p>{chef?"Nhận phiếu, đợi sơ chế rồi chọn nấu có hành hoặc không hành. Ra món khi chuông reo.":"Gọi món ở hai bàn trước để bưng chung khay. Nếu khách đổi ý, xem lại phiếu và chờ bếp làm lại."} Hai vị trí dùng chung thẻ và điểm Nhà hàng.</p>
     </div>}
+    {dining&&v.trained&&!rest&&<div aria-live="polite">
+      {view.invitation ? <>
+        <p>{view.invitation.incoming?view.invitation.name+" mời bạn":"Đang chờ "+view.invitation.name} · Bạn {view.invitation.chef?"đứng bếp":"phục vụ"}</p>
+        {view.invitation.incoming&&<>
+          <button className="gpn-btn" onClick={()=>rt?.careerAct({action:"accept",invite:view.invitation!.id})}>Nhận ca cùng bạn</button>
+          <button className="gpn-btn alt" onClick={()=>rt?.careerAct({action:"decline",invite:view.invitation!.id})}>Từ chối</button>
+        </>}
+      </>:<>
+        <button className="gpn-btn alt" onClick={()=>rt?.careerAct({action:"friends"})}>Tìm bạn cùng ca tại quán</button>
+        {view.friends?.length===0&&<p>Chưa có bạn rảnh ở quán.</p>}
+        {view.friends?.map(f=><button className="gpn-btn" key={f.id} onClick={()=>rt?.careerAct({action:"invite",friend:f.id,chef})}>Mời {f.displayName} {chef?"phục vụ":"đứng bếp"}</button>)}
+      </>}
+    </div>}
     {v.applied?<button className="gpn-btn alt" onClick={()=>rt?.careerAct({...role,action:"learn",request:crypto.randomUUID()})}>{v.trained?"Luyện lại":"Ca thử"} · {dining?chef?"nấu một món":"phục vụ một bàn":retail?"xếp kệ và tính tiền":"pha một ly theo phiếu"}</button>:
     <button className="gpn-btn alt" onClick={()=>onNavigate?.(JOB_CENTER)}>Tới Trung tâm để ứng tuyển</button>}
     {v.trained&&<button disabled={rest>0||!!st?.session} className="gpn-btn" onClick={()=>rt?.careerAct({...role,action:"start",request:crypto.randomUUID()})}>{rest>0?`Nghỉ giữa ca · ${rest}s`:"Nhận ca "+title}</button>}

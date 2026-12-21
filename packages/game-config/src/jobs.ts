@@ -59,6 +59,9 @@ const business = z.object({
   "Số lô tối thiểu phải hợp lệ và doanh thu sau thuế phải đủ trả lương và nguyên liệu");
 export const CareerRules = z.object({
   business: business.default({}),
+  diningInviteSeconds:positive.default(30),
+  diningCooldownSeconds:positive.default(10),
+  diningGraceSeconds:positive.default(30),
   kitchenPrepSeconds:positive.max(30).default(2),
   changeOrderRank:positive.max(5).default(3),
   kitchenSeconds:positive.max(30).default(4),

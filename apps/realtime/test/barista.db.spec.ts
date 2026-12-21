@@ -6,7 +6,7 @@ import {
   hasLiveCareerShift,
 } from "@avoria/database";
 import { BARISTA, JOBS_CONFIG } from "@avoria/game-config";
-import { barista } from "../src/jobs/barista";
+import { barista, startDiningPair } from "../src/jobs/barista";
 
 it.skipIf(!process.env.RUN_DB_TESTS)(
   "serializes expired shift payout and restores a saved cup",
@@ -284,4 +284,107 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     expect((await countToday(db, playerId, new Date(endsAt!))).shifts).toBe(0);
   },
   90000,
+);
+
+it.skipIf(!process.env.RUN_DB_TESTS)(
+  "synchronizes two roles, rejects stale actions and preserves only earned pay after replacement",
+  async () => {
+    const db = getDatabaseClient(),
+      r = JOBS_CONFIG.career;
+    async function create() {
+      const name = "duo" + randomUUID().slice(0, 8);
+      const row = await db.account.create({
+        data: {
+          email: name + "@test.local",
+          passwordHash: "x",
+          player: {
+            create: {
+              username: name,
+              displayName: name,
+              wallet: { create: { gold: 0n } },
+            },
+          },
+        },
+        include: { player: true },
+      });
+      return row.player!.id;
+    }
+    const [a, b] = (await Promise.all([create(), create()])).sort() as [
+      string,
+      string,
+    ];
+    await db.careerProgress.createMany({
+      data: [a, b].map((playerId) => ({
+        playerId,
+        career: "restaurant",
+        trained: true,
+      })),
+    });
+    await expect(startDiningPair(db, a, b, true, r)).rejects.toThrow();
+    await db.friendship.create({
+      data: { playerAId: a, playerBId: b, requestedBy: a, state: "ACCEPTED" },
+    });
+    const [chef, waiter] = await startDiningPair(db, a, b, true, r);
+    const id = chef.shift!.id,
+      deadline = chef.shift!.deadline;
+    expect(waiter.shift!.deadline).toBe(deadline);
+    const now = Date.now();
+    const wrongRole = await barista(db, a, r, {
+      id,
+      action: "order",
+      version: 0,
+      index: 0,
+    });
+    expect(wrongRole.shift?.version).toBe(0);
+    const order = {
+      action: "order" as const,
+      index: 0,
+      version: 0,
+      id: waiter.shift!.id,
+    };
+    await Promise.all([barista(db, b, r, order), barista(db, b, r, order)]);
+    const first = await barista(db, a, r);
+    expect(first.shift?.version).toBe(1);
+    expect(first.shift?.dining?.[0].state).toBe("ordered");
+    await barista(db, a, r, { ...order, id, version: 1 }, () => now);
+    const prep = now + r.kitchenPrepSeconds * 1000;
+    await barista(
+      db,
+      a,
+      r,
+      { ...order, id, version: 2, action: "cookOnions" },
+      () => prep,
+    );
+    const end = prep + r.kitchenSeconds * 1000;
+    await barista(
+      db,
+      a,
+      r,
+      { ...order, id, version: 3, action: "plate" },
+      () => end,
+    );
+    expect((await barista(db, b, r)).shift?.dining?.[0].state).toBe("ready");
+    const frozen = await barista(db, a, r, undefined, () => end, id);
+    expect(frozen.shift).toMatchObject({ completed: 1, replaced: true });
+    expect(
+      (await barista(db, a, r, { action: "quit", id, version: 5 }, () => end))
+        .shift?.quit,
+    ).toBe(false);
+    const solo = await barista(
+      db,
+      b,
+      r,
+      { ...order, action: "collect", version: 5 },
+      () => end,
+    );
+    expect(solo.shift?.dining?.[0].state).toBe("tray");
+    expect(solo.shift?.completed).toBe(0);
+    expect(
+      (await barista(db, a, r, undefined, () => deadline)).result?.paid,
+    ).toBeGreaterThan(0);
+    expect(
+      (await barista(db, b, r, undefined, () => deadline)).result?.paid,
+    ).toBe(0);
+  },
+  30000,
 );

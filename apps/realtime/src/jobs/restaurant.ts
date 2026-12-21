@@ -32,7 +32,7 @@ export function serveTable(
   if (!t) return;
   const name = i.index === 0 ? "A" : "B";
   if (c.chef) {
-    if (i.action === "order" && t.state === "guest") {
+    if (i.action === "order" && t.state === (c.partner ? "ordered" : "guest")) {
       t.state = "preparing";
       t.readyAt = now + r.kitchenPrepSeconds * 1000;
       c.message = "Đang sơ chế " + t.dish + " cho bàn " + name;
@@ -55,21 +55,23 @@ export function serveTable(
       now >= t.readyAt
     ) {
       c.completed++;
-      Object.assign(t, guest(c.completed, !t.noOnions));
+      if (c.partner) t.state = "ready";
+      else Object.assign(t, guest(c.completed, !t.noOnions));
       c.message = "Phục vụ đã nhận món bàn " + name + "!";
     }
     return;
   }
   if (i.action === "order" && t.state === "guest") {
-    t.state = "cooking";
+    t.state = c.partner ? "ordered" : "cooking";
     t.readyAt = now + r.kitchenSeconds * 1000;
     c.message = "Bếp đã nhận phiếu bàn " + name;
   } else if (
     i.action === "collect" &&
-    t.state === "cooking" &&
+    t.state === (c.partner ? "ready" : "cooking") &&
     now >= t.readyAt
   ) {
     if (
+      !c.partner &&
       tier >= r.changeOrderRank &&
       !t.changed &&
       (c.completed + i.index) % 2 === 1

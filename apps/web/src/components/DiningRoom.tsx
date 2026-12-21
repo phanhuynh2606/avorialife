@@ -51,8 +51,8 @@ export function DiningRoom({
     <>
       <p aria-live="polite">{shift.message}</p>
       <b>
-        {shift.chef ? "Ra món" : "Dọn bàn"} · {shift.completed}/{total} · Bếp Dì
-        Út
+        {shift.chef ? "Ra món" : "Dọn bàn"} · {shift.completed}/{total} ·{" "}
+        {shift.partner ? "Ca cùng bạn" : "Bếp Dì Út"}
       </b>
       <div className={styles.tables}>
         {tables.map((t, i) => {
@@ -74,7 +74,12 @@ export function DiningRoom({
               {shift.chef ? (
                 <div>
                   <div>Bàn {name}</div>
-                  {t.state === "guest" ? (
+                  {shift.partner && t.state === "guest" ? (
+                    "Chờ phục vụ ghi món"
+                  ) : shift.partner &&
+                    ["ready", "tray", "dirty"].includes(t.state) ? (
+                    "Chờ phục vụ dọn bàn"
+                  ) : t.state === "guest" || t.state === "ordered" ? (
                     <button className="gpn-btn" onClick={() => act("order", i)}>
                       Nhận phiếu {name}
                     </button>
@@ -127,7 +132,9 @@ export function DiningRoom({
                       !deliver &&
                       (t.state === "guest" ? " · Gọi món" : " · Đợi món")}
                   </button>
-                  {t.state === "cooking" && (
+                  {(shift.partner
+                    ? t.state === "ready"
+                    : t.state === "cooking") && (
                     <button
                       className="gpn-btn"
                       disabled={seconds > 0}
