@@ -64,7 +64,7 @@ export default function DashboardPage() {
       <div className="space-y-6">
         <PageHeader
           title="Tổng quan vận hành"
-          description={`Xin chào ${user?.name ?? "Admin"}. Số liệu lấy trực tiếp từ API production.`}
+          description={`Xin chào ${user?.name ?? "Admin"}. Số liệu theo kỳ đã chọn.`}
         >
           <Tabs items={RANGES} activeId={days} onChange={setDays} />
         </PageHeader>

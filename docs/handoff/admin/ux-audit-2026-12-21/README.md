@@ -76,3 +76,7 @@ Luồng ở đầu tài liệu là hiện trạng trước sửa. Từ [Mở đ�
 
 - [Thư trước](mail.png) → [chọn người nhận và tìm vật phẩm theo tên](after-attach.png) → xem lại [có điều kiện](after-filter.png) hoặc [toàn bộ](after-mail.png). Đã kiểm tra không chọn, lọc rỗng, quay lại giữ điều kiện, loại bộ lọc ẩn khỏi bản xem lại toàn bộ và xếp hàng thư có điều kiện trên DB riêng. Không chạy worker phát thư.
 - [Giftcode trước](gift-form.png) → [nhập quà và hạn](after-gift-form.png) → [xem lại](after-gift.png). Đã kiểm tra bỏ trống ngày, chọn không hạn, quay lại rồi tạo mã có hạn. Mục đích là nhãn nghiệp vụ. API giới hạn một lần mỗi người có mã, không lọc người nhận theo nhóm. Cả hai form gửi đúng mã vật phẩm thử nghiệm khi nhập tên.
+
+## Sau khi sửa P0 · Nguồn trạng thái
+
+Đã đối chiếu [Tổng quan trước](try-dashboard.png) và [sau](after-dashboard.png), [Giám sát trước](refresh.png) và [sau](after-monitoring.png), [Ví trước](try-economy.png) và [sau](after-economy.png). Đã bỏ các khẳng định cố định về môi trường và kiểm tra sổ cái.

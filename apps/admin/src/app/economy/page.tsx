@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  ShieldCheck,
   Wallet,
 } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
@@ -359,10 +358,6 @@ export default function EconomyPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
               <span className="tabular-nums">
                 {filteredLedger.length} giao dịch hiển thị
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Ledger Hash Valid · Zero Drift
               </span>
             </div>
           </Card>
