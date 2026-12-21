@@ -141,9 +141,9 @@ export const VEHICLE_SHOP_POI = {
 const { CHU_BAY, ANH_KHOA } = VEHICLE_SHOP_POI;
 export const LICENSE_CENTER_CODE = "trung_tam_sat_hach";
 export const VEHICLES: Record<VehicleCode, VehicleDef> = {
-  bicycle: { seats: 1, kind: "bicycle", tier: "basic", name: "Xe đạp", unlockLevel: 5, priceXu: 0, priceGems: null, speed: 5.5, energy: "none", rangeM: 0, soldAt: CHU_BAY },
+  bicycle: { seats: 1, kind: "bicycle", tier: "basic", name: "Xe đạp", unlockLevel: 5, priceXu: 0, priceGems: null, speed: 6.5, energy: "none", rangeM: 0, soldAt: CHU_BAY },
   ebike: { seats: 1, kind: "ebike", tier: "mid", name: "Xe cub điện", unlockLevel: 10, priceXu: 5000, priceGems: 5, speed: 11, energy: "electric", rangeM: 3000, chargeSeconds: 90, soldAt: CHU_BAY },
-  motorbike: { seats: 2, kind: "motorbike", tier: "luxury", name: "Xe cub cổ", unlockLevel: 16, priceXu: 20000, priceGems: 20, speed: 12, energy: "petrol", rangeM: 5000, soldAt: CHU_BAY },
+  motorbike: { seats: 2, kind: "motorbike", tier: "luxury", name: "Xe cub cổ", unlockLevel: 12, priceXu: 20000, priceGems: 20, speed: 12, energy: "petrol", rangeM: 5000, soldAt: CHU_BAY },
   adventure: { seats: 2, kind: "motorbike", tier: "premium", name: "Xe phượt", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 13, energy: "petrol", rangeM: 5500, soldAt: CHU_BAY },
   scooter_ev: { seats: 2, kind: "motorbike", tier: "premium", name: "Xe máy điện cao cấp", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 13, energy: "electric", rangeM: 4000, chargeSeconds: 90, soldAt: CHU_BAY },
   car: { seats: 4, kind: "car", tier: "basic", name: "Ô tô Hatchback", unlockLevel: 25, priceXu: 55000, priceGems: 55, speed: 14, energy: "electric", rangeM: 4500, chargeSeconds: 180, soldAt: ANH_KHOA },
@@ -218,7 +218,7 @@ export const WORLD_CONFIG = {
   pillion: { inviteMs: 30_000, cooldownMs: 2_000, rangeM: 5 },
   walkSpeed: 1.5,
   // Giữ Shift để chạy trong vườn và ngoài phố; realtime kiểm trần runSpeed khi đi bộ.
-  runSpeed: 3.2,
+  runSpeed: 4.2,
   bicycleSpeed: VEHICLES.bicycle!.speed,
   bicycleMinLevel: VEHICLES.bicycle!.unlockLevel,
   // PD-03: điểm dùng hằng ngày ≤ 160 m từ Cổng, mọi POI P1 ≤ 400 m

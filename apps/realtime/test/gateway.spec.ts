@@ -36,6 +36,7 @@ import {
   DRIVING_GROUND,
   DRIVING_LEGACY,
   LICENSE_CENTER_POI,
+  WORLD_CONFIG,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
 import type { ChatModerationState, ChatStore } from "../src/chat-store";
@@ -1022,7 +1023,8 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(300);
     expect(seen).toContain(Math.round((SPAWN_POINT.y - 1) * 20) / 20);
     const fix = once(s, RealtimeEvents.MOVEMENT_CORRECTION);
-    move(s, SPAWN_POINT.x, SPAWN_POINT.y - 3);
+    // Xa hơn trần chạy × quỹ thời gian tối đa 1,5 s: không được cộng dồn để nhảy.
+    move(s, SPAWN_POINT.x, SPAWN_POINT.y - 1 - WORLD_CONFIG.runSpeed * 1.1 * 1.5 - 1);
     expect(await fix).toMatchObject({ reason: "speed", y: SPAWN_POINT.y - 1 });
     s.close();
     observer.close();

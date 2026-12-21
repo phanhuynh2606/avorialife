@@ -77,7 +77,8 @@ const routeMeters = z
   .strict()
   .refine((r) => r.min < r.max, "min phải nhỏ hơn max");
 const BIKE_ORDERS = { routeMeters: { min: 80, max: 450 }, maxFeeXu: 60 };
-const ADVANCED_UNLOCK_LEVEL = 18;
+// PO 21/12/2026: mở đơn xe máy/ô tô từ Lv10 (trước 18 ≈ 60 giờ chơi); giá xe là chặn mềm.
+const ADVANCED_UNLOCK_LEVEL = 10;
 const FARE_TIERS = [{ fromOrder: 1, pct: 1 }, { fromOrder: 11, pct: 0.5 }, { fromOrder: 31, pct: 0.1 }];
 const DAILY_XP_MILESTONES = [{ orders: 5, xp: 50 }, { orders: 10, xp: 100 }, { orders: 20, xp: 200 }];
 const DISTANCE_FARE = { baseXu: 100, xuPerMeter: 0.5 };

@@ -668,7 +668,7 @@ describe("ShipperService", () => {
       expect(item.distanceM).toBeLessThanOrEqual(450);
       expect(item.rewardXu - item.goodsXu).toBeLessThanOrEqual(60);
     }
-    lockPlayer.mockResolvedValue({ id: "p1", level: 17, activeVehicle: "motorbike", drivingLicenses: ["A1"] });
+    lockPlayer.mockResolvedValue({ id: "p1", level: 9, activeVehicle: "motorbike", drivingLicenses: ["A1"] });
     tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
     expect(await service.getBoard("p1", acceptedAt)).toMatchObject({ unlocked: true, canCarryPassenger: false, offers: [] });
   });
@@ -1241,9 +1241,9 @@ describe("ShipperService", () => {
     tx.shipperProfile.findUnique.mockResolvedValue(profile);
     await expect(service.profileOp("p1", "register", "reg2")).rejects.toThrow("đã đăng ký");
     await expect(service.profileOp("p1", "rank", "rank1", "MOTO")).rejects.toThrow("bằng lái A1");
-    lockPlayer.mockResolvedValue({ id: "p1", level: 17, activeVehicle: "bicycle", drivingLicenses: ["A1"] });
-    await expect(service.profileOp("p1", "rank", "rank-locked", "MOTO")).rejects.toThrow("mở ở Cấp 18");
-    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "bicycle", drivingLicenses: ["A1"] });
+    lockPlayer.mockResolvedValue({ id: "p1", level: 9, activeVehicle: "bicycle", drivingLicenses: ["A1"] });
+    await expect(service.profileOp("p1", "rank", "rank-locked", "MOTO")).rejects.toThrow("mở ở Cấp 10");
+    lockPlayer.mockResolvedValue({ id: "p1", level: 10, activeVehicle: "bicycle", drivingLicenses: ["A1"] });
     await expect(service.profileOp("p1", "rank", "rank2", "MOTO")).resolves.toEqual({ op: "rank" });
     expect(tx.shipperProfile.update).toHaveBeenLastCalledWith({
       where: { playerId: "p1" },

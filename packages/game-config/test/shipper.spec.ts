@@ -50,7 +50,7 @@ describe("config Shipper", () => {
     ).toEqual(SHIPPER_CONFIG);
     expect(SHIPPER_CONFIG).toMatchObject({
       unlockLevel: 5,
-      advancedUnlockLevel: 18,
+      advancedUnlockLevel: 10,
       vipReputation: 100,
       registrationFeeXu: 100,
       cancelCooldownSeconds: 300,
@@ -60,12 +60,12 @@ describe("config Shipper", () => {
 
   it("hạng Đạp mở cấp 5 và chỉ sinh tuyến giao hàng ngắn", () => {
     expect(shipperUnlockLevel(SHIPPER_CONFIG, SHIPPER_CLASS.BIKE)).toBe(5);
-    expect(shipperUnlockLevel(SHIPPER_CONFIG, SHIPPER_CLASS.MOTO)).toBe(18);
-    expect(shipperUnlockLevel(SHIPPER_CONFIG, SHIPPER_CLASS.CAR)).toBe(18);
+    expect(shipperUnlockLevel(SHIPPER_CONFIG, SHIPPER_CLASS.MOTO)).toBe(10);
+    expect(shipperUnlockLevel(SHIPPER_CONFIG, SHIPPER_CLASS.CAR)).toBe(10);
     let seed = 17;
     const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     expect(pickShipperRoutes(SHIPPER_CONFIG, 4, SHIPPER_CLASS.BIKE, 2, random)).toEqual([]);
-    expect(pickShipperRoutes(SHIPPER_CONFIG, 17, SHIPPER_CLASS.MOTO, 2, random)).toEqual([]);
+    expect(pickShipperRoutes(SHIPPER_CONFIG, 9, SHIPPER_CLASS.MOTO, 2, random)).toEqual([]);
     const routes = pickShipperRoutes(SHIPPER_CONFIG, 5, SHIPPER_CLASS.BIKE, 2, random);
     expect(routes.some(({ kind }) => kind === SHIPPER_KIND.AGRI)).toBe(true);
     const { min, max } = SHIPPER_CONFIG.bikeOrders.routeMeters;

@@ -47,9 +47,9 @@ export const CareerRules = z.object({
     r.level > a[i-1]!.level && r.points > a[i-1]!.points && r.pay > a[i-1]!.pay)).default([
     {level:1,points:0,pay:52,title:"Học việc",drink:"Trà sữa"},
     {level:5,points:50,pay:109,title:"Thợ pha",drink:"Trà đào"},
-    {level:10,points:300,pay:217,title:"Chuyên viên",drink:"Matcha"},
-    {level:14,points:1200,pay:348,title:"Nghệ nhân",drink:"Cà phê sữa"},
-    {level:18,points:3000,pay:522,title:"Bậc thầy",drink:"Trà trái cây phối vị"},
+    {level:8,points:300,pay:217,title:"Chuyên viên",drink:"Matcha"},
+    {level:10,points:1200,pay:348,title:"Nghệ nhân",drink:"Cà phê sữa"},
+    {level:12,points:3000,pay:522,title:"Bậc thầy",drink:"Trà trái cây phối vị"},
   ]),
   practiceSeconds: positive.min(60).max(3600).default(600),
   shiftSeconds: positive.min(60).max(900).default(240),
