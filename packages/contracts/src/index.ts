@@ -657,7 +657,7 @@ export interface BusinessBoard {
     id:string; slot:number; version:number; career:string; owner:string; mine:boolean;
     openHour:number; closeHour:number; stock:number; hiring:boolean; open:boolean; busyUntil?:number;
     deposit:number; salaryPct:number;
-    accounts?:{renew:boolean;workedSeconds:number;gross:number;supplies:number;tax:number;salary:number;held:number};
+    accounts?:{renew:boolean;workedSeconds:number;gross:number;supplies:number;tax:number;salary:number;held:number;selfDeposit:number};
   }[];
 }
 export const CareerIntentSchema = z.union([

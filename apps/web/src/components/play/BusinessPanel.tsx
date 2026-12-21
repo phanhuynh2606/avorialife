@@ -112,8 +112,10 @@ function Manage({
           Tuyển người có thẻ nghề
         </label>
         <small>
-          Chủ ký quỹ đủ lương và nguyên liệu theo bậc người nhận ca. Phần dư trả
-          về ví sau ca.
+          {shop.busyUntil
+            ? "Ký quỹ đã tính theo bậc người đang đứng quầy."
+            : `Ký quỹ tối đa ${xu(shop.deposit)} theo bậc người nhận ca.`}{" "}
+          Phần dư trả về ví sau ca.
         </small>
         <button
           className="gpn-btn"
@@ -322,10 +324,11 @@ export function BusinessPanel({
                       {shop.salaryPct}% mức {xu(card.pay)}/phiếu theo bậc của
                       bạn, giảm theo tổng phiếu ngày.
                     </p>
-                    {shop.mine && (
+                    {shop.accounts && !shop.busyUntil && (
                       <p>
-                        Ký quỹ {xu(shop.deposit)} khi nhận ca. Bạn nhận cả lương
-                        và lãi.
+                        Tự đứng quầy ký quỹ{" "}
+                        {xu(shop.accounts.selfDeposit ?? shop.deposit)}. Bạn
+                        nhận cả lương và lãi.
                       </p>
                     )}
                     {shop.career === RESTAURANT && (

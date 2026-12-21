@@ -70,6 +70,22 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     expect(await gold(owner)).toBe(100000n - BigInt(b.shopRent));
     expect((await rent(other)).queue).toBe(1);
     const shop = { leaseId: board.shops[0]!.id, slot: 1 };
+    const maximum = Math.max(
+      ...r.careerRanks.map((t) => shopDeposit(r, t.pay)),
+    );
+    expect(board.shops[0]?.deposit).toBe(maximum);
+    expect(board.shops[0]?.accounts?.selfDeposit).toBe(
+      shopDeposit(r, tier.pay),
+    );
+    const visitor = await businessBoard(
+      db,
+      worker,
+      r,
+      { op: "list" },
+      new Date(now),
+    );
+    expect(visitor.shops[0]?.deposit).toBe(maximum);
+    expect(visitor.shops[0]?.accounts).toBeUndefined();
     const manage = {
       op: "manage" as const,
       ...shop,
@@ -127,6 +143,14 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     const work = async (id: string) => {
       const c = (await start(id)).shift!;
       expect(c.slot).toBe(1);
+      const held = shopDeposit(
+        r,
+        id === owner ? tier.pay : r.careerRanks[0]!.pay,
+      );
+      expect((await list()).shops[0]).toMatchObject({
+        deposit: held,
+        accounts: { held },
+      });
       const action = (
         action: "order" | "cookOnions" | "plate",
         version: number,

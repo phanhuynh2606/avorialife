@@ -213,6 +213,10 @@ export async function businessBoard(
             where: { week, slot: null, queuedAt: { lte: waiting.queuedAt! } },
           })
         : undefined;
+      const maxDeposit = shopDeposit(
+        r,
+        Math.max(...r.careerRanks.map((t) => t.pay)),
+      );
       return {
         week: +week,
         end: +getGameWeekWindow(now).end,
@@ -226,7 +230,6 @@ export async function businessBoard(
         shops: leases.map((l) => {
           const mine = l.ownerId === playerId;
           const held = l.shifts[0];
-          const pay = r.careerRanks[Math.max(0, rank(l.career))]!.pay;
           return {
             id: l.id,
             slot: l.slot!,
@@ -240,7 +243,7 @@ export async function businessBoard(
             hiring: l.hiring,
             open: open(l, now),
             busyUntil: held?.endsAt?.getTime(),
-            deposit: shopDeposit(r, pay),
+            deposit: mine && held ? held.deposit : maxDeposit,
             salaryPct: r.business.payrollPct,
             accounts: mine
               ? {
@@ -251,6 +254,10 @@ export async function businessBoard(
                   tax: Number(l.taxes),
                   salary: Number(l.wages),
                   held: held?.deposit ?? 0,
+                  selfDeposit: shopDeposit(
+                    r,
+                    r.careerRanks[Math.max(0, rank(l.career))]!.pay,
+                  ),
                 }
               : undefined,
           };
