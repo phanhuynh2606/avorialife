@@ -28,11 +28,15 @@ try {
     env: { ...env, WEB_RELEASE: release, WEB_UPLOAD_MAPS: upload ? "1" : "0" },
   });
   if (upload) {
-    // sentry-cli 4 injects debug IDs during upload.
-    execSync(
-      `sentry-cli sourcemaps upload out/_next/static --url-prefix "~/_next/static" --release ${release}`,
-      { stdio: "inherit" },
-    );
+    // sentry-cli 4 injects debug IDs during upload. A Sentry outage must not block the deploy.
+    try {
+      execSync(
+        `sentry-cli sourcemaps upload out/_next/static --url-prefix "~/_next/static" --release ${release}`,
+        { stdio: "inherit" },
+      );
+    } catch {
+      console.warn("Sentry source map upload failed; continuing the build.");
+    }
   }
 } finally {
   // Pages publishes out/, including maps copied from public/.
