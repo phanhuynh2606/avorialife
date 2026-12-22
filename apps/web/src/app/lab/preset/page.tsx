@@ -30,6 +30,13 @@ export default function PresetLab() {
       coat: q.has("coat"),
       helmet: q.has("helmet"),
     });
+    // #items=a,b đổi món tại chỗ, để chụp ảnh từng món không phải tải lại trang
+    const onHash = () => {
+      const items = new URLSearchParams(window.location.hash.slice(1)).get("items")?.split(",");
+      if (items) setP((old) => old?.outfit ? { ...old, outfit: { ...old.outfit, items } } : old);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
   if (!p) return null;

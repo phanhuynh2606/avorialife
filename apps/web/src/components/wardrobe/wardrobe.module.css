@@ -1,0 +1,146 @@
+.wardrobe {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.85fr) minmax(0, 1.15fr);
+  gap: 14px;
+  container-type: inline-size;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  overflow: hidden;
+  border: 2px solid #6a5332;
+  border-radius: 14px;
+  background: #e3efda;
+}
+.stage > div {
+  border-radius: 0 !important;
+}
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tabs button {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1.5px solid #6a5332;
+  border-radius: 12px;
+  background: rgba(20, 15, 9, 0.6);
+  color: #cbb894;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] {
+  border-color: #ffd45a;
+  background: #5a4320;
+  color: #fff4dc;
+}
+.tabs button:focus-visible,
+.swatch:focus-visible {
+  outline: 2px solid #ffd45a;
+  outline-offset: 2px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  max-height: 300px;
+  padding: 2px;
+  overflow-y: auto;
+}
+.photo {
+  display: block;
+  width: 76px;
+  height: 76px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.grid :global(.gpn-card-ic) {
+  width: 76px;
+  height: 76px;
+}
+.palettes {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1.5px solid #523e24;
+  border-radius: 12px;
+  background: rgba(20, 15, 9, 0.6);
+  color: #f3e6cc;
+  font-size: 14px;
+}
+.palettes > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border: 2px solid #6a5332;
+  border-radius: 50%;
+  background: #1f180e;
+  cursor: pointer;
+}
+.swatch[aria-pressed="true"] {
+  border-color: #ffd45a;
+}
+.swatch > span {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.swatch i {
+  flex: 1;
+}
+.coin {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 18px;
+  height: 18px;
+}
+.note {
+  min-height: 1.4em;
+  margin: 0;
+  color: #cbb894;
+  font-size: 14px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+}
+.actions > button {
+  flex: 1 1 140px;
+}
+@media (max-width: 680px) {
+  .wardrobe {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage {
+    z-index: 1;
+  }
+  .stage > div {
+    height: 230px !important;
+  }
+  .grid {
+    max-height: none;
+  }
+}

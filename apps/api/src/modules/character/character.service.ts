@@ -92,7 +92,7 @@ function wardrobeOf(
   }
   for (const code of items)
     for (const [i, p] of palettesFor(code).entries()) {
-      if (!i || cfg.items[code]?.starter) palettes.add(code + ":" + p.id);
+      if (!i || cfg.items[code]?.starter || cfg.items[code]?.slot === "hair") palettes.add(code + ":" + p.id);
     }
   return { items: [...items], palettes: [...palettes], presets: [...presets] };
 }

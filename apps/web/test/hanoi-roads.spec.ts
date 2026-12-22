@@ -409,7 +409,14 @@ describe("Hanoi road surfaces", () => {
         (entry) => distanceToRoad(entry!.approach[1]!, line) < 0.07,
       ).length).toBeGreaterThanOrEqual(1);
     }
-    const remaining = planned.buildings.filter(({ fill }) => fill);
+    // Hai dãy phố Đinh Tiên Hoàng mở cửa thẳng ra hè, không đi qua ngõ.
+    const facing = planned.buildings.filter(({ id }) => id <= -25200 && id > -25210);
+    expect(facing).toHaveLength(10);
+    for (const { id, outline: [a, b] } of facing) {
+      const door = { x: (a!.x + b!.x) / 2 - 0.6, y: (a!.y + b!.y) / 2 };
+      expect(walk.clear(door, { x: door.x - 3, y: door.y }), `street door ${id}`).toBe(true);
+    }
+    const remaining = planned.buildings.filter((house) => house.fill && !facing.includes(house));
     expect(remaining).toHaveLength(Object.keys(hanoiAccess.fronts).length);
     for (const { id, front, inner } of remaining) {
       const access = hanoiAccess.fronts[id]!;
