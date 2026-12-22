@@ -1535,5 +1535,75 @@
         "80 Vòng tay · Ngọc": "#c0503a"
       }
     }
+  ],
+  "wings-angel": [
+    {
+      "id": "trang-nga",
+      "name": "Trắng ngà",
+      "colors": {}
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "81 Cánh thiên thần · Lông": "#2b2a31"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "81 Cánh thiên thần · Lông": "#f0b3c1"
+      }
+    },
+    {
+      "id": "xanh-troi",
+      "name": "Xanh trời",
+      "colors": {
+        "81 Cánh thiên thần · Lông": "#a9cfea"
+      }
+    },
+    {
+      "id": "vang",
+      "name": "Vàng",
+      "colors": {
+        "81 Cánh thiên thần · Lông": "#f0c766"
+      }
+    }
+  ],
+  "wings-butterfly": [
+    {
+      "id": "xanh-lam",
+      "name": "Xanh lam",
+      "colors": {}
+    },
+    {
+      "id": "cam",
+      "name": "Cam",
+      "colors": {
+        "82 Cánh bướm · Màu": "#e8873a"
+      }
+    },
+    {
+      "id": "tim",
+      "name": "Tím",
+      "colors": {
+        "82 Cánh bướm · Màu": "#9a74cf"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "82 Cánh bướm · Màu": "#ea84a8"
+      }
+    },
+    {
+      "id": "luc",
+      "name": "Lục",
+      "colors": {
+        "82 Cánh bướm · Màu": "#62b58a"
+      }
+    }
   ]
 }

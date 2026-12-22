@@ -1,4 +1,6 @@
 export interface Pose {
+  /** Giây, cho chuyển động tự lặp như vỗ cánh. */
+  readonly time: number;
   head(bone: string, axis: number): number;
   rotX(bone: string): number;
 }

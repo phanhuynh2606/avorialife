@@ -54,7 +54,7 @@ def js(expr, names):
 
 
 def names_of(driver):
-    r = {}
+    r = {"frame": "(p.time * 24)"}  # cánh vỗ theo khung hình
     for v in driver.variables:
         t = v.targets[0]
         bone = re.fullmatch(r'pose\.bones\["(.+?)"\]\.head\[(\d)\]', t.data_path)
@@ -317,16 +317,19 @@ for o in bodies:
     for g in [g for g in o.vertex_groups if g.name not in arm.data.bones]: o.vertex_groups.remove(g)
 
 
-def pack_morphs(path):
+def pack_morphs(path, light):
     """Draco bỏ qua morph: chỉ ghi các đỉnh lệch đủ thấy, dạng thưa.
     Giữ float vì bộ nạp của drei (three-stdlib) đọc sai morph thưa kiểu số nguyên."""
     data = path.read_bytes(); n = int.from_bytes(data[12:16], "little"); g = json.loads(data[20:20 + n]); blob = data[28 + n:]
+    if light:  # phụ kiện chỉ dịch nhẹ theo áo: bỏ pháp tuyến của morph cho nhẹ một nửa
+        dead = [t.pop("NORMAL") for m in g["meshes"] for p in m["primitives"] for t in p.get("targets", []) if "NORMAL" in t]
+        dead = {v for a in dead for x in [g["accessors"][a]] for s in [x.pop("sparse", None)] for v in [x.pop("bufferView", None), *([s["indices"]["bufferView"], s["values"]["bufferView"]] if s else [])] if v is not None}
     ids = {a for m in g["meshes"] for p in m["primitives"] for t in p.get("targets", []) for a in t.values()}
     if not ids: return
     normals = {t["NORMAL"] for m in g["meshes"] for p in m["primitives"] for t in p.get("targets", []) if "NORMAL" in t}
     views = g["bufferViews"]; chunks = {i: blob[v.get("byteOffset", 0):][:v["byteLength"]] for i, v in enumerate(views)}
     read = lambda ref, kind, count: np.frombuffer(chunks[ref["bufferView"]], kind, count, ref.get("byteOffset", 0))
-    old = set()
+    old = dead if light else set()
     for i in ids:
         a = g["accessors"][i]; assert a["componentType"] == 5126 and a["type"] == "VEC3"
         full = np.zeros((a["count"], 3), "f")
@@ -336,7 +339,7 @@ def pack_morphs(path):
         if s := a.get("sparse"):
             at = read(s["indices"], {5121: "u1", 5123: "<u2", 5125: "<u4"}[s["indices"]["componentType"]], s["count"])
             full[at] = read(s["values"], "<f4", s["count"] * 3).reshape(-1, 3); old |= {s["indices"]["bufferView"], s["values"]["bufferView"]}
-        hit = np.flatnonzero(np.abs(full).max(1) > (1e-2 if i in normals else 5e-5))  # pháp tuyến 0,6°, vị trí 0,05 mm
+        hit = np.flatnonzero(np.abs(full).max(1) > (1e-2 if i in normals else 3e-4 if light else 5e-5))  # pháp tuyến 0,6°, vị trí 0,05 mm
         if not len(hit): hit = np.array([0])
         full[np.setdiff1d(np.arange(len(full)), hit)] = 0
         wide = a["count"] > 65535; base = len(views)
@@ -370,7 +373,7 @@ def export(name, parts):
         export_image_format="WEBP", export_image_quality=100 if layered else 95 if name == "base" else 88,  # 100 = không mất, vùng màu không lem
         export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=10, export_draco_position_quantization=16,
         export_draco_normal_quantization=12, export_draco_texcoord_quantization=14, export_draco_generic_quantization=16)
-    pack_morphs(path)
+    pack_morphs(path, name in ITEMS and ITEMS[name][1].startswith("01 ") and ITEMS[name][1] != "01 Tóc")
     data = path.read_bytes(); g = json.loads(data[20:20 + int.from_bytes(data[12:16], "little")])
     order = [g["nodes"][i]["name"] for i in g["skins"][0]["joints"]]
     assert len(order) == len(arm.data.bones) and len(g["meshes"]) == len(parts)

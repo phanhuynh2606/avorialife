@@ -31,6 +31,8 @@ const ACCESSORIES = {
   "scarf-knit": "Khăn len",
   "bag-backpack": "Ba lô",
   "bag-tote": "Túi chéo",
+  "wings-angel": "Cánh thiên thần",
+  "wings-butterfly": "Cánh bướm",
   "watch-classic": "Đồng hồ",
   "bracelet-jade": "Vòng ngọc",
 };
@@ -301,6 +303,8 @@ const AREA: Record<string, string> = {
   headphones: "đầu",
   "bag-backpack": "lưng",
   "bag-tote": "lưng",
+  "wings-angel": "lưng",
+  "wings-butterfly": "lưng",
 };
 /** Bỏ các món cùng vị trí với `file` (kể cả chính nó) khỏi danh sách. */
 export const withoutArea = (files: string[], file: string) =>
