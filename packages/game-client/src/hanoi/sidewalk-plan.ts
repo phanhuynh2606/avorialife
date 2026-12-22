@@ -542,7 +542,9 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
     for (const side of [-1, 1] as const) {
       for (let along = 4; along < road.length - 2; along += 3) {
         const p = pointAt(road.a, road.ux, road.uy, along, side * (road.half + SIDEWALK_WIDTH + 2));
-        if (walkCheck.walkable(p)) continue;
+        // Tính cả cửa hàng lùi sau lối lát và quầy mở sâu vào tầng trệt.
+        if (walkCheck.walkable(p) &&
+          walkCheck.walkable(pointAt(road.a, road.ux, road.uy, along, side * (road.half + SIDEWALK_WIDTH + 5)))) continue;
         const district = hanoiDistrict({ id: 0, outline: [p], street: road.name });
         const slot = Math.floor(along / 3);
         const kind = slot % 5 === 0 ? "tea" : slot % 7 === 0 ? "vendor" : "motorbike";

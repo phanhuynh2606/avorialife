@@ -258,6 +258,8 @@ export const HANOI_FLOWER_BEDS = ([
   // Hai bên sân Cảm Tử Quân, chừa trục vào tượng từ phía hồ.
   [272, -314], [277, -309], [277, -318], [294, -317],
   [294, -302], [279, -299], [283, -291],
+  // Sân trong phía sau hai dãy nhà, giữ thông ngõ giữa ra bờ hồ.
+  [332, -190], [348, -190], [332, -156], [348, -156],
 ] as const).map(([x, y]) => ({ x, y, halfWidth: 1.85, halfDepth: 0.94 }));
 
 export const TREE_OBSTACLES: Polygon[] = PARK_TREES.map(({ x, y }, index) => ({

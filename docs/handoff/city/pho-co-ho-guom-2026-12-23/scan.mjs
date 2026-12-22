@@ -47,7 +47,22 @@ for (const [id,p] of cells) {
       }
     }
   }
+  // Dải hẹp sát tường có diện tích lớn nhưng không đủ chỗ cho một lô nhà.
+  const ids = new Set(group.map(({x,y}) => key(x,y)));
+  let radius = 0, center = p;
+  for (const q of group) {
+    outer: for (let r=1; ; r++) {
+      for (let i=-r; i<=r; i++) {
+        for (const edge of [-r,r]) {
+          if (!ids.has(key(q.x+i*step,q.y+edge*step)) ||
+              !ids.has(key(q.x+edge*step,q.y+i*step))) break outer;
+        }
+      }
+      if (r > radius) { radius = r; center = q; }
+    }
+  }
   const xs = group.map(q=>q.x), ys = group.map(q=>q.y);
-  lots.push({area:group.length*step**2, street:p.name, bounds:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]});
+  lots.push({area:group.length*step**2, street:center.name, center:[center.x,center.y],
+    width:(2*radius+1)*step, bounds:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]});
 }
 console.log(JSON.stringify(lots.sort((a,b)=>b.area-a.area)));

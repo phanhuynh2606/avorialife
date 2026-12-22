@@ -4,6 +4,7 @@ import {
   FISHING_CONFIG,
   HANOI_DISCOVERIES,
   HANOI_FLOWER_BEDS,
+  HANOI_MAP,
   HANOI_WALK,
   LAKE_BOARDWALK_APPROACH,
   POIS,
@@ -46,6 +47,29 @@ it("chặn bồn hoa nhưng giữ đường từ Hàng Gai tới từng bồn v�
     const stop = HANOI_DISCOVERIES.find(p => p.code === code)!;
     const end = fromHanoiWorld(stop.at);
     expect(HANOI_WALK.route(start, end).at(-1)).toEqual(end);
+  }
+});
+
+it("loang từ lòng Đinh Tiên Hoàng tới mười mặt tiền và xuyên ngõ vào sân sau", () => {
+  const queue = [{ x: 297, y: -172 }];
+  const seen = new Set(["297,-172"]);
+  for (const p of queue) {
+    for (const [x, y] of [[p.x + 1, p.y], [p.x - 1, p.y], [p.x, p.y + 1], [p.x, p.y - 1]] as const) {
+      if (x < 296 || x > 341 || y < -206 || y > -138 || seen.has(`${x},${y}`)) continue;
+      if (!HANOI_WALK.clear(p, { x, y })) continue;
+      seen.add(`${x},${y}`);
+      queue.push({ x, y });
+    }
+  }
+  expect(seen.has("340,-172")).toBe(true);
+  const houses = HANOI_MAP.buildings.filter(({ id }) => id <= -25200 && id >= -25209);
+  expect(houses).toHaveLength(10);
+  for (const { outline } of houses) {
+    for (const corner of outline) expect(hanoiSurfaceAt(corner)).toBe("ground");
+    const x = Math.round((outline[0]!.x + outline[1]!.x) / 2);
+    const y = Math.round((outline[0]!.y + outline[1]!.y) / 2);
+    expect(seen.has(`${x - 1},${y}`)).toBe(true);
+    expect(HANOI_WALK.walkable({ x: x + 5, y })).toBe(false);
   }
 });
 
