@@ -7,6 +7,7 @@
 import {
   HANOI_MAP,
   HANOI_WALK,
+  HANOI_WELCOME_ARCHES,
   hanoiSurfaceAt,
   isPedestrianPath,
   roadWidth,
@@ -55,6 +56,16 @@ const STREET_ROWS = new Map<string, TreeRow>([
   ["Hàng Đào", BANG],
   ["Hàng Gai", SAU],
   ["Cầu Gỗ", BANG],
+  ["Tràng Tiền", HOA_SUA],
+  ["Hàng Trống", SAU],
+  ["Hàng Bài", BANG],
+  ["Hàng Dầu", SAU],
+  ["Hàng Tre", BANG],
+  ["Lý Quốc Sư", SAU],
+  ["Nhà Chung", HOA_SUA],
+  ["Đinh Lễ", SAU],
+  ["Lê Lai", SAU],
+  ["Trần Nguyên Hãn", HOA_SUA],
   ["Phan Đình Phùng", SAU],
   ["Lý Thái Tổ", SAU],
   ["Ngô Quyền", SAU],
@@ -214,13 +225,20 @@ function frontDoors() {
 }
 
 function clearPitAndWalk(
-  { p, segment: { ux, uy }, nx, ny }: Candidate,
+  { p, segment: { ux, uy }, nx, ny, row }: Candidate,
   segments: readonly Segment[],
   junctions: readonly Point[],
   doors: ReturnType<typeof frontDoors>,
 ) {
   if (segments.some((s) => roadEdgeDistance(p, s) < ROAD_CLEAR + PIT_HALF))
     return false;
+  // Chừa cả rễ cây lớn nhất trong hàng dưới cổng chào.
+  const root = Math.max(0.8, row.scale * 1.04 * (row.kind === "willow" ? 1.05 : 0.75));
+  if (HANOI_WELCOME_ARCHES.some(({ x, y, rotY, span }) => {
+    const dx = p.x - x, dy = p.y - y;
+    return Math.abs(dx * Math.sin(rotY) + dy * Math.cos(rotY)) < 2 + root &&
+      Math.abs(dx * Math.cos(rotY) - dy * Math.sin(rotY)) < span / 2 + root;
+  })) return false;
   if (
     junctions.some(
       (j) => distance(j, p) < JUNCTION_CLEAR + Math.SQRT2 * PIT_HALF,

@@ -212,7 +212,15 @@ export function frontageGeometry(map: HanoiMap, compact = false,
       continue;
     }
     if (!open && retailFront(a, b, side)) {
-      retailFacade(add, width, height, windows, balconyClear, hasFlatRoof(house) && house.front === edge);
+      // Giữ các ô kính bán lẻ xen kẽ dãy cửa vòm trên trục Tràng Tiền.
+      if (a.y > 250 && height >= 8.8 && width > 4 && (kind === "french" || width >= 12)) {
+        add(0, height / 2, 0.012, width, height, 0.024, "#e6bf73");
+        frenchFacade(add, {
+          width, height, wall: "#e6bf73", trim: "#f8e6c0", detailed: width < 22,
+          variant: { door: doorStyle, windows, balcony: balconyClear },
+          hash: salt => houseHash(house, salt),
+        });
+      } else retailFacade(add, width, height, windows, balconyClear, hasFlatRoof(house) && house.front === edge);
       // Lô OSM không có biển theo phố. Dùng cùng atlas, đặt giữa diềm trên cửa kính.
       if (!house.street && width > 3.4) {
         const signWidth = Math.min(3, width * 0.72);
