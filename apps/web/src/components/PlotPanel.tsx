@@ -11,7 +11,7 @@ import type { VisitFarmData } from "./FriendsPanel";
 
 import { GiPlantSeed, StatusIcon } from "./icons";
 export interface FarmItem { code: string; name: string; type: string; quantity: number }
-export interface TreeView extends FarmTreeView { name: string; ripe: boolean }
+export interface TreeView extends FarmTreeView { name: string; ripe: boolean; source: "default" | "buy" | "story"; unlockLevel: number }
 
 const LOW_STOCK = 3;
 
@@ -322,13 +322,14 @@ export function TreePanel({ tree, offset, visit, level = 0, onClose, onChanged, 
         <span className="gp-crop">{product ? <ItemIcon code={product} size={42} /> : <GiPlantSeed />}</span>
         <div>
           <div className="gp-name">{tree.name}</div>
-          <div className={`gp-status s-${ripe ? "READY" : "GROWING"}`}>{!tree.owned ? "Chưa trồng" : ripe ? "Chín rồi!" : "Đang ra quả"}</div>
+          <div className={`gp-status s-${ripe ? "READY" : "GROWING"}`}>{!tree.owned ? (tree.source === "buy" ? "Chưa trồng" : "Chưa mở") : ripe ? "Chín rồi!" : "Đang ra quả"}</div>
         </div>
       </div>
       {tree.owned && !ripe && (
         <div className="gp-bar"><i style={{ width: `${pct}%` }} /><span><StatusIcon.hourglass /> {remaining(tree.readyAt, offset, now)}</span></div>
       )}
-      {!tree.owned && !visit && <div className="gp-empty">Bấm vào nhà rồi chọn Vườn cây để mua cây giống.</div>}
+      {/* Khế có sẵn, chỉ chờ đủ cấp; chỉ Táo/Cam mới bán cây giống */}
+      {!tree.owned && !visit && tree.source !== "story" && <div className="gp-empty">{tree.source === "default" ? `Cây có sẵn trong vườn, hái quả được từ Cấp ${tree.unlockLevel}.` : "Bấm vào nhà rồi chọn Vườn cây để mua cây giống."}</div>}
       {ripe && visit && (
         <StealAction visit={visit} level={level} label="Vặt quả" target={{ treeCode: tree.code }} cycle={tree.readyAt}
           onWalk={onWalk} onClose={onClose} onChanged={onChanged} onError={onError} />

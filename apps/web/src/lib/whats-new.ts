@@ -1,6 +1,13 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.22",
+    date: "22/12/2026",
+    items: [
+      "Bấm vào cây khế khi chưa đủ cấp sẽ báo cấp được hái quả, không còn nhắc mua cây giống.",
+    ],
+  },
+  {
     version: "2026.12.20",
     date: "20/12/2026",
     items: [

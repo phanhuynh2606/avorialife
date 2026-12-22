@@ -14,6 +14,8 @@ const tree = {
   ripe: true,
   readyAt: "2026-01-01T00:00:00.000Z",
   cycleSeconds: 3600,
+  source: "default" as const,
+  unlockLevel: 5,
 };
 const common = { offset: 0, onClose: vi.fn(), onChanged: vi.fn(), onError: vi.fn() };
 
@@ -43,5 +45,15 @@ describe("Vặt trộm ở vườn bạn", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("Cây chưa mở ở vườn mình", () => {
+  it("cây khế có sẵn chỉ báo cấp mở, không bảo mua giống", () => {
+    const locked = { ...tree, owned: false, ripe: false, readyAt: null };
+    const html = renderTree({ visit: null, level: 1, tree: locked });
+    expect(html).toContain("hái quả được từ Cấp 5");
+    expect(html).not.toContain("mua cây giống");
+    expect(renderTree({ visit: null, tree: { ...locked, source: "buy" } })).toContain("mua cây giống");
   });
 });
