@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { HANOI_GATES, type HanoiMap, type HanoiPoint as Point } from "@avoria/game-config";
+import { HANOI_GATES, JOB_CENTER_LOT_ID, type HanoiMap, type HanoiPoint as Point } from "@avoria/game-config";
 import { hasFlatRoof, HANOI_SHOP_SIGNS, HOUSE_PALETTE, OPEN_SHOP, houseHash, houseWallColor, hasSimpleFacade, isOpenShop, frontagePaint, planHouseStyles, isLandmarkReplacedBuilding, isNhaOngLot, planHanoiFacade, facadeIsExposed, indexFacadeNeighbors, isOldQuarterSample } from "./hanoi-houses";
 import { merge } from "./geo-utils";
 import { mappedFacade, retailFacade, retailFront } from "./facade-retail";
@@ -395,7 +395,8 @@ export function frontageGeometry(map: HanoiMap, compact = false,
       }
       // biển hiệu trên cửa: nhà buôn mỗi 2 nhịp 1 biển; dãy phố cổ đã có biển tên tiệm ở HanoiSigns
 
-      if (commercial && bay % 2 === 0 && !isOldQuarterSample(house)) {
+      // Trung tâm Việc làm đã treo biển riêng trên căn này.
+      if (commercial && bay % 2 === 0 && id !== JOB_CENTER_LOT_ID && !isOldQuarterSample(house)) {
         const inset = 0.22 * scale;
         const signW = Math.min(2.6, Math.max(1.4, bayWidth * 0.8));
         signs.push(

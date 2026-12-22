@@ -45,7 +45,11 @@ function makeGateSign(label: string) {
 
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.font = "800 44px 'Be Vietnam Pro', sans-serif";
+  // Tên dài (Phòng khám Thú y, Showroom…) thu nhỏ chữ cho vừa lòng biển.
+  for (let size = 44; size > 24; size -= 2) {
+    g.font = `800 ${size}px 'Be Vietnam Pro', sans-serif`;
+    if (g.measureText(label).width <= 436) break;
+  }
   g.fillStyle = "#231004";
   g.fillText(label, 256, 58);
   g.fillStyle = "#fff7de";

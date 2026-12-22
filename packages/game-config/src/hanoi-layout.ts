@@ -394,6 +394,9 @@ const licenseCenterFrontage = setback(frontage(TRUNG_TAM_SAT_HACH_LOT_ID, .035),
 const { front: licenseCenterLanding } = setback(licenseCenterFrontage, .36);
 const licenseCenterYaw = licenseCenterFrontage.yaw;
 
+/** Căn mặt phố Trung tâm Việc làm dùng nhờ, không có công trình riêng. */
+export const JOB_CENTER_LOT_ID = 2978;
+
 /** Tâm đáy GLB trên khoảng lùi mặt phố Tràng Thi. Trục +Z hướng ra phố. */
 export const QUAN_AN_VAT_FRAME = { x: 26.34, y: 252.84, deg: 163.15 } as const;
 const diUtYaw = (QUAN_AN_VAT_FRAME.deg * Math.PI) / 180;
@@ -403,7 +406,7 @@ export const serviceLots = {
   tiem_tien_loi: [-102, 123],
   tra_da_ba_tu: [-141, 98],
   nha_van_hoa: [cultureHallForecourt.x, cultureHallForecourt.y],
-  [JOB_CENTER]: lotFront(2978, 1.6),
+  [JOB_CENTER]: lotFront(JOB_CENTER_LOT_ID, 1.6),
   van_phong_phuong: lotFront(VAN_PHONG_PHUONG_LOT_ID, 1.4),
   // Phố cổ Bắc (Chợ Trời Hàng Đào, Tiệm may Hàng Gai) · Cửa hàng xe Hai Bà Trưng (cạnh Cổng Nam) · Thú y Lý Thái Tổ
   cho_troi: lotFront(CHO_TROI_LOT_ID, -1.62),
