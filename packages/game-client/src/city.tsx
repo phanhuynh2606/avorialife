@@ -445,6 +445,9 @@ const interactionSpots = POIS.flatMap((poi) => {
     return { ...area, code: poi.code, y };
   });
   if (INTERIORS[poi.code]) return [];
+  // Vạch lô cho thuê xoay theo mặt tiền và nằm gọn trên vỉa hè, không tràn xuống lòng đường.
+  const site = SHOP_SITES.find(({ code }) => code === poi.code);
+  if (site) return [{ at: site.at, code: poi.code, yaw: site.yaw, halfWidth: 1.7, halfDepth: 1.1, y: citySurfaceHeight(site.at.x, site.at.y) + 0.05 }];
   return poiLocations(poi).map((at) => ({
     at, code: poi.code, yaw: 0, halfWidth: poi.radius, halfDepth: poi.radius,
     y: citySurfaceHeight(at.x, at.y) + 0.05,
