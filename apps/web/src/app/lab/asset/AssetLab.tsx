@@ -144,6 +144,8 @@ function SalonKiosk() {
 }
 
 const LAB_NOW =Date.parse("2026-01-01T00:00:00Z");
+// ?m=farm-full&nha=1|2|3: xem nhà từng cấp
+const LAB_HOUSE_LEVEL = ([1, 2, 3] as const).find((level) => String(level) === new URLSearchParams(window.location.search).get("nha")) ?? 3;
 const LAB_CROPS = ["wheat", "carrot", "corn", "tomato", "strawberry", "potato", "watermelon", "peanut", "sunflower", "onion", "aloe", "pumpkin", "chili", "sugarcane", "rose"];
 // 48 ô: lần lượt các loại cây, giai đoạn xoay vòng; vài ô bật khô/sâu/cỏ để xem dấu hiệu
 // 36 ô mở: trạng thái xoay vòng (trống / vừa gieo / mầm / đang lớn / chín / héo / gần chín đã bón), dấu hiệu bật xen kẽ;
@@ -202,7 +204,7 @@ function FullFarmLab({ empty, forceWebGL }: { empty: boolean; forceWebGL: boolea
   const count = empty ? 0 : LAB_BARNS.reduce((sum, barn) => sum + barn.animals.length, 0);
   return (
     <main style={{ position: "fixed", inset: 0, touchAction: "none" }}>
-      <GameCanvas bridge={bridge} houseLevel={3} forceWebGL={forceWebGL} />
+      <GameCanvas bridge={bridge} houseLevel={LAB_HOUSE_LEVEL} forceWebGL={forceWebGL} />
       <div style={{ position: "absolute", left: 12, top: 12, padding: 8, background: "#151a11e8", color: "#fff", pointerEvents: "none" }}>
         <div>{count} con · {FULL_FARM_PLOTS.length} ô ruộng · mức Trung</div>
         <output ref={output} />
