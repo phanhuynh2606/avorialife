@@ -8,12 +8,14 @@
 import {
   HANOI_GATES,
   HANOI_MAP,
+  HANOI_OFFSET,
   HANOI_SURFACE,
   HANOI_WALK,
   PLAYER_COLLISION_RADIUS,
   SIDEWALK_WIDTH,
   CITY_MAP_POIS,
   HANOI_VEHICLE_FOOTPRINTS,
+  cityCurbStop,
   createHanoiWalk,
   fromHanoiWorld,
   hanoiSurfaceAt,
@@ -26,7 +28,9 @@ import {
   type HanoiPoint as Point,
 } from "@avoria/game-config";
 import { CATHEDRAL_FACADE } from "./facade-cathedral";
+import { CITY_PROP_BOXES } from "./city-prop-placements";
 import { FRENCH_FACADE } from "./facade-french";
+import { DISTRICT_TREE_PIT_WIDTH, planDistrictTrees } from "./street-trees-plan";
 import {
   HANOI_DISTRICT,
   frontFrame,
@@ -113,6 +117,12 @@ export interface SidewalkPlacement {
 
 // Vùng đứng trước cửa POI, nới thêm nửa bề rộng ô tô: người vào cửa và xe đỗ sát bó vỉa đều không chạm đồ.
 const POI_DOOR_PAD = HANOI_VEHICLE_FOOTPRINTS.car![0];
+const [halfCar, rear, front] = HANOI_VEHICLE_FOOTPRINTS.car!;
+const TURN_RADIUS = Math.hypot(halfCar, Math.max(rear, front));
+const CURB_STOPS = CITY_MAP_POIS.flatMap(({ at, code }) => {
+  const stop = cityCurbStop(at, code);
+  return stop ? [fromHanoiWorld(stop)] : [];
+});
 const POI_DOORS: Footprint[] = CITY_MAP_POIS.flatMap((poi) =>
   (poiDoorAreas(poi.code) ?? []).map(({ at, yaw, halfWidth, halfDepth }) => ({
     ...fromHanoiWorld(at),
@@ -317,6 +327,15 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
     length: 0.34,
     depth: 0.34,
   }));
+  if (map.cityId === HANOI_MAP.cityId) {
+    for (const { x, z, yaw, halfL, halfD } of CITY_PROP_BOXES)
+      fixtures.push({
+        x: x - HANOI_OFFSET.x, y: z - HANOI_OFFSET.y, ux: Math.cos(yaw), uy: -Math.sin(yaw),
+        length: 2 * halfL, depth: 2 * halfD,
+      });
+    for (const { x, z } of planDistrictTrees())
+      fixtures.push({ x, y: z, ux: 1, uy: 0, length: DISTRICT_TREE_PIT_WIDTH, depth: DISTRICT_TREE_PIT_WIDTH });
+  }
   // Giữ khe đủ một người giữa bàn ghế và sạp để không bị kẹt sau sạp sát tường.
   for (const [items, half] of [
     [tables, CAFE_HALF.tables],
@@ -386,6 +405,7 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
         (g) => Math.hypot(g.x - prop.x, g.y - prop.y) < 3 + radius,
       ) ||
       reserved.some((entry) => overlaps(entry, prop)) ||
+      CURB_STOPS.some(stop => distanceToFootprint(stop, prop) < TURN_RADIUS) ||
       fixtures.some(
         (fixture) => overlaps(fixture, prop) || overlaps(fixture, walk),
       ) ||
@@ -512,6 +532,27 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
           district,
           nextVariant,
         );
+      }
+    }
+  }
+
+  // Dãy OSM gộp thiếu cạnh front. Tìm chỗ dọc bó vỉa, vẫn kiểm tra cửa và lối đi bằng place.
+  for (const road of roads) {
+    if (!road.name || !["Phố Tràng Tiền", "Phố Lê Thái Tổ", "Phố Hàng Đào", "Phố Hàng Gai", "Phố Đinh Tiên Hoàng"].includes(road.name)) continue;
+    for (const side of [-1, 1] as const) {
+      for (let along = 4; along < road.length - 2; along += 3) {
+        const p = pointAt(road.a, road.ux, road.uy, along, side * (road.half + SIDEWALK_WIDTH + 2));
+        // Tính cả cửa hàng lùi sau lối lát và quầy mở sâu vào tầng trệt.
+        if (walkCheck.walkable(p) &&
+          walkCheck.walkable(pointAt(road.a, road.ux, road.uy, along, side * (road.half + SIDEWALK_WIDTH + 5)))) continue;
+        const district = hanoiDistrict({ id: 0, outline: [p], street: road.name });
+        const slot = Math.floor(along / 3);
+        const kind = slot % 5 === 0 ? "tea" : slot % 7 === 0 ? "vendor" : "motorbike";
+        const paint = kind === "motorbike" ? slot % BIKE_PAINT.length : 0;
+        if (!place(kind, road, side, along, district, paint)) continue;
+        if (kind === "motorbike")
+          place(kind, road, side, along + PARKED_BIKE_STEP, district, (slot + 1) % BIKE_PAINT.length);
+        along += 9;
       }
     }
   }

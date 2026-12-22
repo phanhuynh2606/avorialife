@@ -212,7 +212,15 @@ export function frontageGeometry(map: HanoiMap, compact = false,
       continue;
     }
     if (!open && retailFront(a, b, side)) {
-      retailFacade(add, width, height, windows, balconyClear, hasFlatRoof(house) && house.front === edge);
+      // Giữ các ô kính bán lẻ xen kẽ dãy cửa vòm trên trục Tràng Tiền.
+      if (a.y > 250 && height >= 8.8 && width > 4 && (kind === "french" || width >= 12)) {
+        add(0, height / 2, 0.012, width, height, 0.024, "#e6bf73");
+        frenchFacade(add, {
+          width, height, wall: "#e6bf73", trim: "#f8e6c0", detailed: width < 22,
+          variant: { door: doorStyle, windows, balcony: balconyClear },
+          hash: salt => houseHash(house, salt),
+        });
+      } else retailFacade(add, width, height, windows, balconyClear, hasFlatRoof(house) && house.front === edge);
       // Lô OSM không có biển theo phố. Dùng cùng atlas, đặt giữa diềm trên cửa kính.
       if (!house.street && width > 3.4) {
         const signWidth = Math.min(3, width * 0.72);
@@ -281,10 +289,16 @@ export function frontageGeometry(map: HanoiMap, compact = false,
       for (const sx of [-1, 1]) add(sx * (width / 2 - 0.55), 1.1, -R + 0.32, 0.9, 2.0, 0.4, "#8c7a64");
       for (let lv = 0; lv < 3; lv++)
         for (const sx of [-1, 1])
-          add(sx * (width / 2 - 0.55), 0.55 + lv * 0.6, -R + 0.55, 0.8, 0.22, 0.15, HOUSE_PALETTE.sign[(house.id + lv + sx + 2) % 6]!);
+          add(sx * (width / 2 - 0.55), 0.55 + lv * 0.6, -R + 0.55, 0.8, 0.22, 0.15, HOUSE_PALETTE.sign[(Math.abs(id) + lv + sx + 2) % 6]!);
       add(0, G - 0.12, -R / 2, width * 0.5, 0.05, 0.09, "#fff6da", "lit");
       for (const sx of [-1, 1]) add(sx * (width / 2 - 0.14), G / 2, -0.05, 0.28, G, 0.3, trim);
       add(0, G - 0.45, 0.02, width - 0.56, 0.7, 0.06, "#7d8487");
+      // DistrictSigns bỏ qua nhà lấp. Gắn biển vào diềm dưới bạt của gian mở.
+      signs.push(signGeometry(
+        Math.floor(houseHash(house, 40) * HANOI_SHOP_SIGNS.length),
+        Math.min(3, width - 0.6), (a.x + b.x) / 2 + dz * side * 0.1 * scale,
+        G - 0.48, (a.y + b.y) / 2 - dx * side * 0.1 * scale, Math.atan2(dz * side, -dx * side),
+      ));
       add(0, G - 0.06, 0.12, width - 0.4, 0.22, 0.32, "#6b7173");
       const stripe = ["#2f6fb0", "#c0392b", "#1e8e5a"][Math.floor(houseHash(house, 5) * 3)]!;
       const n = Math.max(4, Math.round(width / 0.5));
@@ -331,7 +345,7 @@ export function frontageGeometry(map: HanoiMap, compact = false,
           add(x, 2.15, 0.11, door, 0.5, 0.06, "#7d8487");
           for (let lv = 0; lv < 3; lv++)
             for (const hand of [-1, 1])
-              add(x + hand * door * 0.3, 0.45 + lv * 0.55, 0.16, door * 0.34, 0.2, 0.12, HOUSE_PALETTE.sign[(id + bay + lv + hand + 2) % 6]!);
+              add(x + hand * door * 0.3, 0.45 + lv * 0.55, 0.16, door * 0.34, 0.2, 0.12, HOUSE_PALETTE.sign[(Math.abs(id) + bay + lv + hand + 2) % 6]!);
           add(x, 0.45, 0.45, door * 0.5, 0.9, 0.5, "#7b5a3c");
           add(x, 0.92, 0.45, door * 0.52, 0.05, 0.54, "#d8d2c4");
         } else {

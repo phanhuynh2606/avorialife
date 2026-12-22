@@ -8,6 +8,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HANOI_MAP, HANOI_STREET_POST, HANOI_SURFACE, planStreetLife, type HanoiPoint, type HanoiStreetPlacement } from "@avoria/game-config";
 import { HanoiFlagMapContext } from "./street-flags";
 import { CHUNK } from "./ChunkedMesh";
+import { DISTRICT_TREE_PIT_WIDTH, planDistrictTrees } from "./street-trees-plan";
 
 const HO_GUOM_WIRE_CLEARANCE_METERS = 35;
 
@@ -239,6 +240,15 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
       colored(new THREE.BoxGeometry(0.3, 0.4, 0.2).translate(0.18, 5.2, 0), "#5b5f58"),
     ]);
     out.push(instanced(poleGeo, vc, L.poles, (m, p) => at(m, p)));
+    if (map.cityId === HANOI_MAP.cityId) {
+      const width = DISTRICT_TREE_PIT_WIDTH;
+      const pit = mergeGeometries([
+        colored(new THREE.BoxGeometry(width, 0.09, width).translate(0, 0.045, 0), "#a59580"),
+        colored(new THREE.BoxGeometry(width - 0.13, 0.02, width - 0.13).translate(0, 0.091, 0), "#594435"),
+      ]);
+      const roots = planDistrictTrees().map(t => ({ ...t, y: HANOI_SURFACE.sidewalk, k: 0 }));
+      out.push(instanced(pit, vc, roots, (m, p) => at(m, p)));
+    }
     // dây điện võng: mỗi dây 4 đoạn bám theo parabol giữa 2 cột
     const SEG = 4;
     const segs: { a: THREE.Vector3; b: THREE.Vector3 }[] = [];
@@ -250,7 +260,7 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
           const pt = (t: number) =>
             new THREE.Vector3(
               w.a.x + (w.b.x - w.a.x) * t,
-              HANOI_SURFACE.sidewalk + 6.95 + lane * 0.15 - w.sag * 4 * t * (1 - t),
+              HANOI_SURFACE.sidewalk + 6.95 + lane * 0.15 - w.sag * (1 - lane * 0.55) * 4 * t * (1 - t),
               w.a.y + (w.b.y - w.a.y) * t,
             );
           segs.push({ a: pt(i / SEG), b: pt((i + 1) / SEG) });
@@ -306,7 +316,7 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
       ),
     );
     return out;
-  }, [L, heads, mats]);
+  }, [L, heads, mats, map.cityId]);
   useNearbyInstances(meshes, CHUNK.streetDetailDistance);
   useDispose(meshes, () =>
       meshes.forEach((mesh) => {

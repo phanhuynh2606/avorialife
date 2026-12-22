@@ -164,6 +164,21 @@ const LE_THAI_TO_ALLEY_HOUSES: HanoiMap["buildings"] = [
   return { id: -25100 - index, outline: [...outline, outline[0]!], height: [6.2, 7.4, 8.5, 6.8][index % 4], inner: true, front: 0 };
 });
 
+// Mặt phố bám theo mép hè phía đông. Hai cụm liền tường cách nhau một ngõ 6 m.
+const DINH_TIEN_HOANG_HOUSES: HanoiMap["buildings"] = Array.from({ length: 10 }, (_, i) => {
+  const y = -203 + (i % 5) * 5.6 + (i >= 5 ? 34 : 0);
+  const corner = (along: number, depth: number) => ({
+    x: 309 - (y + along + 203) * 0.044 + depth,
+    y: y + along + depth * 0.044,
+  });
+  const a = corner(5.6, 0);
+  return {
+    id: -25200 - i, street: "Phố Đinh Tiên Hoàng", front: 0, fill: true,
+    style: [1, 2, 4][i % 3], height: [10.4, 7.4, 13.2, 9.8][i % 4],
+    outline: [a, corner(0, 0), corner(0, 16), corner(5.6, 16), a],
+  };
+});
+
 export function planHanoiMap(map: HanoiMap): HanoiMap {
   const { bounds, road: ringRoad, extendRoad } = planHanoiPerimeter(map.bounds);
   // Replace the disconnected courtyard loop and stub with a through alley.
@@ -385,5 +400,5 @@ export function planBuildings(sourceBuildings: HanoiMap["buildings"]): HanoiMap[
       : [];
   });
 
-  return [...buildings, ...LE_LAI_ALLEY_HOUSES, ...LE_THAI_TO_ALLEY_HOUSES];
+  return [...buildings, ...LE_LAI_ALLEY_HOUSES, ...LE_THAI_TO_ALLEY_HOUSES, ...DINH_TIEN_HOANG_HOUSES];
 }

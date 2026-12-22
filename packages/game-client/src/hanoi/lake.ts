@@ -1,7 +1,29 @@
 import * as THREE from "three/webgpu";
 import { cameraPosition, color, cos, dot, float, length, max, mix, mx_noise_float, normalize, oneMinus, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from "three/tsl";
-import { HANOI_MAP, HANOI_SURFACE, lakeBoardwalkHeight, LAKE_BOARDWALK_ENTRY, LAKE_BOARDWALK_PANELS, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
+import { HANOI_MAP, HANOI_SURFACE, lakeBoardwalkHeight, LAKE_BOARDWALK_ENTRY, LAKE_BOARDWALK_PANELS, THE_HUC, TURTLE_TOWER, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
 import { merge, paintGeometry } from "./geo-utils";
+import { kit } from "./landmark-kit";
+
+// Cùng hệ số cho GLB, gò đất và bóng nước khi nhìn từ bờ.
+export const TOWER_SCALE = 1.7;
+
+export function floweringBranch() {
+  const k = kit();
+  k.add(new THREE.CylinderGeometry(0.065, 0.17, 3.6, 6).rotateX(1.24).translate(0, 2.55, 1.64), "#583d2a");
+  for (let i = 0; i < 5; i++) {
+    const x = (i - 2) * 0.56, z = 3.2 - x * x * 0.45;
+    k.add(new THREE.IcosahedronGeometry(1).scale(0.78, 0.32, 0.66).translate(x, 3.22, z), i % 2 ? "#749337" : "#466b34");
+    for (let j = 0; j < 5; j++) {
+      const length = 0.65 + 1.2 * Math.abs(Math.sin(i * 5 + j * 3.7));
+      const dx = x + j * 0.13 - 0.26, dz = z + 0.18 + Math.sin(j) * 0.28;
+      k.cyl(0.012, 0.005, length, 3, dx, 3.2 - length, dz, "#66752d");
+      for (let n = 0; n < 7; n++)
+        k.add(new THREE.ConeGeometry(0.063, 0.086, 5, 1, true).rotateZ(Math.sin(n * 4) * 0.64)
+          .translate(dx + Math.cos(n * 4) * 0.027, 3.2 - length + n * 0.057, dz), (i + j + n) % 3 ? "#e62932" : "#ff7a46");
+    }
+  }
+  return k.done();
+}
 
 export function fountainWaterMaterial() {
   // Mọi tia trong GLB đều chảy từ tâm ra ngoài, kể cả khi đổi hướng ở đỉnh.
@@ -27,10 +49,38 @@ export function hanoiWaterMaterial() {
   const cross = cos(positionWorld.z.mul(2.9).sub(positionWorld.x.mul(0.85)).add(time.mul(1.4))).mul(0.026);
   const surfaceNormal = normalize(vec3(swell.sub(cross.mul(0.29)), 1, swell.mul(0.38).add(cross)));
   const fresnel = pow(oneMinus(max(dot(surfaceNormal, viewDir), 0)), 3.2);
-  const jade = mix(vec3(0.12, 0.33, 0.28), vec3(0.07, 0.16, 0.18), nightU)
+  const jade = mix(vec3(0.055, 0.24, 0.155), vec3(0.024, 0.08, 0.085), nightU)
     .mul(float(0.93).add(ripple.mul(0.22)).add(swell.mul(0.28)));
   const skyRef = mix(vec3(0.6, 0.74, 0.85), vec3(0.08, 0.13, 0.22), nightU);
-  m.colorNode = mix(jade, skyRef, fresnel.mul(0.55));
+  // Chiếu bóng tháp và nhịp cầu theo hướng nhìn để tránh render lại cả phố vào texture.
+  const horizontal = max(length(viewDir.xz), 0.001);
+  const ray = viewDir.xz.negate().div(horizontal);
+  const slope = viewDir.y.div(horizontal);
+  const tower = vec2(TURTLE_TOWER.x, TURTLE_TOWER.y).sub(positionWorld.xz);
+  const along = dot(tower, ray);
+  const elevation = along.mul(slope).add(ripple.mul(0.8)).div(TOWER_SCALE);
+  const width = float(3.4).sub(smoothstep(2, 7, elevation).mul(1.9));
+  const offset = dot(tower, vec2(ray.y, ray.x.negate())).add(ripple.mul(2.8)).div(TOWER_SCALE);
+  const silhouette = oneMinus(smoothstep(width, width.add(0.6), offset.abs()))
+    .mul(smoothstep(0, 0.6, elevation)).mul(oneMinus(smoothstep(6.3, 7, elevation)));
+  const { island, shore } = THE_HUC;
+  const span = vec2(shore.x - island.x, shore.y - island.y);
+  const normal = normalize(vec2(span.y, span.x.negate()));
+  const start = vec2(island.x, island.y).sub(positionWorld.xz);
+  const facing = dot(ray, normal);
+  const distance = dot(start, normal).mul(facing).div(max(facing.mul(facing), 0.001));
+  const t = dot(ray.mul(distance).sub(start), span).div(dot(span, span));
+  const deck = sin(t.mul(Math.PI)).mul(1.2).add(0.24);
+  const bridge = oneMinus(smoothstep(0.35, 0.9, distance.mul(slope).sub(deck).add(ripple).abs()))
+    .mul(smoothstep(0, 2, distance)).mul(smoothstep(0, 0.04, t)).mul(oneMinus(smoothstep(0.96, 1, t)));
+  // Dải tán cây ở góc nhìn sát mặt nước, mép phản chiếu vỡ theo sóng.
+  const horizon = smoothstep(0.72, 0.97, fresnel.add(ripple.mul(0.14)));
+  const canopy = vec3(0.055, 0.135, 0.062).mul(oneMinus(nightU.mul(0.85)));
+  const water = mix(jade, mix(skyRef, canopy, horizon.mul(0.84)), fresnel.mul(0.52));
+  const glimmer = ripple.mul(0.56).add(swell.mul(2)).add(0.5).clamp();
+  m.colorNode = mix(mix(water, vec3(0.16, 0.12, 0.065), silhouette.mul(glimmer)), vec3(0.45, 0.045, 0.018), bridge.mul(glimmer));
+  m.emissiveNode = vec3(1, 0.48, 0.12).mul(silhouette).add(vec3(0.85, 0.055, 0.012).mul(bridge))
+    .mul(nightU).mul(glimmer).mul(0.48);
   return { material: m, night: nightU };
 }
 
@@ -169,6 +219,11 @@ export function buildLakeShoreDetails(water: Polygon | undefined) {
             [-0.4, 0, 0.4].some((t) => lakeBoardwalkHeight({ x: bx + ux * bw * t, y: bz + uz * bw * t }) !== undefined))
           continue;
         const shade = (bi + i) % 2 === 0 ? "#6d7879" : "#788382";
+        if (ring === water.outline) {
+          pushPainted(mossParts, new THREE.BoxGeometry(bw - 0.018, 0.075, 0.62)
+            .rotateY(rotY).translate(bx - ix * 0.53, 0.075, bz - iz * 0.53),
+            (bi + i) % 3 ? "#a45e43" : "#b77959");
+        }
         pushPainted(
           mossParts,
           new THREE.BoxGeometry(Math.max(0.25, bw - 0.045), 0.11, 0.44)

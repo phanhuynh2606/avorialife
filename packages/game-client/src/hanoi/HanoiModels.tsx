@@ -8,6 +8,7 @@ import {
 } from "@avoria/game-config";
 import { useGLTF } from "@react-three/drei";
 import { attachKtx2 } from "../gltf-ktx2";
+import { TOWER_SCALE } from "./lake";
 import { useDispose } from "../hooks/use-dispose";
 import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
 import { disposeModelObjects } from "../dispose-model-objects";
@@ -78,8 +79,10 @@ function LandmarkModel({
     return { model: clone, lamps };
   }, [scene, sourceRotationX, lit, groundNode]);
   useLayoutEffect(() => {
-    lamps.forEach((lamp) => lamp.emissiveIntensity = (night ?? 0) * (groundNode ? 0.42 : 0.55));
-  }, [lamps, night, groundNode]);
+    // Mặt tháp ngược nắng khi nhìn từ bờ Tây, bù sáng nhẹ để còn thấy phào đá.
+    const intensity = name === "thap_rua" ? 0.14 + (night ?? 0) * 0.41 : (night ?? 0) * (groundNode ? 0.42 : 0.55);
+    lamps.forEach((lamp) => lamp.emissiveIntensity = intensity);
+  }, [lamps, night, groundNode, name]);
   useDispose(lamps, (copies) => copies.forEach((lamp) => lamp.dispose()));
   useDispose(model, disposeModelObjects);
   const bounds = useMemo(() => new THREE.Box3().setFromObject(model), [model]);
@@ -269,9 +272,9 @@ export const HanoiModels = memo(function HanoiModels({ night }: { night: number 
         />
       ))}
       <Landmark
-        name="thap_rua"
+        name="thap_rua" night={night}
         position={[TURTLE_TOWER.x, 0.33, TURTLE_TOWER.y]}
-        size={[5.7, 6.5, 6.7]}
+        size={[5.7 * TOWER_SCALE, 6.5 * TOWER_SCALE, 6.7 * TOWER_SCALE]}
       />
       <Landmark
         name="den_ngoc_son" night={night}

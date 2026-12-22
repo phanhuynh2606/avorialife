@@ -4,7 +4,9 @@
 // Mã Mây: https://vnanet.vn/en/anh/vna-photos-1027/hanoi-ancient-house-at-87-ma-may-street-5054544.html
 // Tạ Hiện: https://commons.wikimedia.org/wiki/File:Ta-hien-street-3559133.jpg
 
+import * as THREE from "three/webgpu";
 import type { FacadeAdd, FacadeOptions } from "./facade-french";
+import { kit } from "./landmark-kit";
 import { OPEN_SHOP } from "./hanoi-houses";
 
 const TUBE_FACADE = {
@@ -35,6 +37,52 @@ const TUBE_FACADE = {
     colors: ["#743e31", "#92513e", "#aa6250"],
   },
 } as const;
+
+// Cùng mô-đun 4 m cho các nhà ngõ dùng cửa sổ shader, co ngang theo chiều rộng lô.
+export function alleyFront(variant: number) {
+  const k = kit();
+  const iron = "#303b38", cream = "#eacf9d";
+  const door = variant === 0 ? "#6f422b" : variant === 1 ? "#687a70" : "#365a4a";
+  k.box(2.32, 2.42, 0.08, 0, 0, 0.04, "#342c25");
+  for (const side of [-1, 1]) {
+    k.box(0.14, 2.52, 0.17, side * 1.16, 0, 0.08, cream);
+    if (variant !== 1) {
+      k.box(1.06, 2.18, 0.07, side * 0.55, 0.08, 0.102, door);
+      for (const y of [0.22, 1.2])
+        k.box(0.82, 0.83, 0.045, side * 0.55, y, 0.15, "#30271d");
+      for (let j = 0; j < 4; j++)
+        k.box(0.18, 1.76, 0.04, side * (0.24 + j * 0.21), 0.24, 0.18, door);
+    }
+  }
+  if (variant === 1) {
+    k.box(2.16, 2.25, 0.04, 0, 0.08, 0.095, "#393d35");
+    for (let i = 0; i < 15; i++)
+      k.box(2.16, 0.144, 0.06, 0, 0.08 + i * 0.15, 0.12, door);
+  }
+  k.box(2.44, 0.14, 0.31, 0, 0.04, 0.15, "#8d8171");
+  k.box(2.57, 0.18, 0.26, 0, 2.36, 0.13, cream);
+  k.cyl(0.053, 0.053, 5.45, 6, 1.78, 0.12, 0.09, "#7e7661");
+  k.box(3.94, 0.14, 0.21, 0, 2.96, 0.1, cream);
+  if (variant === 0) {
+    k.add(new THREE.BoxGeometry(3.55, 0.11, 0.84).rotateX(0.37).translate(0, 2.75, 0.36), "#98412c");
+    for (let i = -9; i <= 9; i++)
+      k.add(new THREE.CylinderGeometry(0.066, 0.066, 0.85, 6).rotateX(1.94).translate(i * 0.185, 2.81, 0.36), "#bc643e");
+  } else {
+    k.box(3.56, 0.17, 0.72, 0, 3.04, 0.35, "#b8a58b");
+    k.rail(3.46, 0.85, 0, 3.2, 0.69, iron, 0.345);
+    for (const x of [-1.72, 1.72]) k.box(0.06, 0.085, 0.7, x, 3.96, 0.35, iron);
+    for (let i = -5; i < 5; i++)
+      k.add(new THREE.TorusGeometry(0.15, 0.019, 3, 8).translate((i + 0.5) * 0.345, 3.62, 0.69), iron);
+    k.box(0.98, 0.28, 0.26, -0.88, 3.21, 0.48, "#ac5935");
+    for (let i = 0; i < 5; i++)
+      k.add(new THREE.IcosahedronGeometry(0.23).translate(-1.26 + i * 0.19, 3.55 + 0.09 * (i % 2), 0.49), i % 2 ? "#849740" : "#427337");
+    if (variant === 1) {
+      k.box(0.82, 0.5, 0.34, 1.1, 3.26, 0.16, "#cfc8b9");
+      k.add(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 10).rotateX(Math.PI / 2).translate(1.1, 3.51, 0.35), "#53534c");
+    }
+  }
+  return k.done();
+}
 
 export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
   const T = TUBE_FACADE;
@@ -138,9 +186,15 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
     );
     if (hash(14) < 0.45) {
       const awning = T.awningColors[Math.floor(hash(15) * T.awningColors.length)]!;
-      add(0, opening + ground * 0.03, 0.26, shopWidth * 0.96, 0.06, 0.34, awning);
-      add(0, opening - ground * 0.02, 0.48, shopWidth * 0.96, 0.06, 0.22, awning);
-      add(0, opening - ground * 0.07, 0.58, shopWidth * 0.96, 0.09, 0.04, T.signLettering);
+      // Nối mép bạt vào mái và tường, tránh ba dải rời khi nhìn xiên từ vỉa hè.
+      const span = shopWidth * 0.96;
+      add(0, opening, 0.29, span, 0.075, 0.58, awning);
+      add(0, opening - 0.1, 0.58, span, 0.23, 0.04, awning);
+      add(0, opening - 0.22, 0.58, span, 0.035, 0.045, T.signLettering);
+      if (hash(16) < 0.5) {
+        for (let i = -3; i <= 3; i++)
+          add(i * span / 7, opening - 0.1, 0.603, span / 15, 0.2, 0.012, T.signLettering);
+      }
     }
   }
 
@@ -257,7 +311,7 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
     } else if (variant?.balcony ?? true) {
       const balconyWidth = width * 0.88;
       const cage = style === 0;
-      const depth = cage ? 0.54 : 0.67;
+      const depth = cage ? 0.54 : 0.61;
       const railHeight = floorHeight * 0.28;
       add(0, sill, depth / 2, balconyWidth, 0.15, depth, "#64574c");
       if (cage) {
@@ -288,6 +342,17 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
           T.concrete,
         );
         add(0, sill + railHeight, depth, balconyWidth, 0.07, 0.14, trim);
+        // Chậu tựa trên gờ lan can, dây leo rủ ra ngoài nhưng vẫn trong khoảng lùi ban công.
+        if (detailed && hash(60 + floor) < 0.6) {
+          const x = side * balconyWidth * 0.23;
+          const y = sill + railHeight;
+          add(x, y + 0.105, depth, width * 0.26, 0.14, 0.14, "#a95836");
+          add(x, y + 0.24, depth, width * 0.29, 0.16, 0.21, "#547537");
+          for (const edge of [-1, 1]) {
+            const drop = edge === side ? 0.46 : 0.28;
+            add(x + edge * width * 0.08, y + 0.22 - drop / 2, depth + 0.09, width * 0.065, drop, 0.04, "#759347");
+          }
+        }
       }
       for (const edge of [-1, 1]) {
         add(

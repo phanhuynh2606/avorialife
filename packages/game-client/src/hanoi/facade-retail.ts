@@ -83,6 +83,18 @@ export function retailFacade(
       variant === 1 ? "#9a654c" : "#f3e5c7",
     );
     add(offset, ground * 0.22, 0.14, display, 0.13, 0.07, "#ffdfa7", "lit");
+    // Kệ có chiều sâu và từng chồng hàng sau khung kính thay cho tấm trưng bày trống.
+    if (clear && display > 0.55) {
+      for (let row = 0; row < 3; row++) {
+        const y = ground * (0.25 + row * 0.125);
+        add(offset, y, 0.205, display, 0.055, 0.22, "#845637");
+        for (let col = 0; col < 3; col++) {
+          const h = 0.18 + ((row + col + i) % 3) * 0.06;
+          const tint = ["#c07546", "#e5bd62", "#6e9679", "#ae4241"][(i + col + row * 3) % 4]!;
+          add(offset + (col - 1) * display * 0.3, y + 0.025 + h / 2, 0.21, display * 0.26, h, 0.13, tint);
+        }
+      }
+    }
     add(center, ground * 0.4, 0.1, 0.055, ground * 0.76, 0.065, metal);
     add(center, 0.26, 0.11, pane, 0.24, 0.14, metal);
     add(center, ground * 0.75, 0.11, pane, 0.055, 0.07, "#fbe2bc", "lit");
