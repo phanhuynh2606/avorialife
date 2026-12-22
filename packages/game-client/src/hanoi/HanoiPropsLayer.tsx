@@ -323,7 +323,7 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ plan, onBuilt }: 
   const batches = useMemo(() => {
     const result: Batch[] = [];
     if (!overview) plan.alleyFronts.forEach((poses, i) => {
-      result.push({ poses, distance: 38, build: () => [
+      result.push({ poses, distance: 28, build: () => [
         { geometry: alleyFront(i), material: propSolidMat, ownsGeometry: true, shadow: true },
       ] });
     });

@@ -381,7 +381,7 @@ function NearbyStreetTrees({ groups, onReady }: { groups: ReturnType<typeof buil
     <group name="trees" userData={{ hanoiLayer: "trees" }}>
         <primitive object={branches[0]!} dispose={null} />
       {groups.map(({ kind, instances }, i) =>
-          instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} maxDistance={155} occludeCanopy />,
+          instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} maxDistance={130} occludeCanopy />,
       )}
     </group>
   );

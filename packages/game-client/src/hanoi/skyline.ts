@@ -99,7 +99,7 @@ export function buildSkyline(groups: TreeGroups) {
       // Thân mảnh nối tán xuống đất khi LOD gần đã ẩn.
       trees.cyl(0.09 * scale, 0.2 * scale, height - y, 4, x, y + 0.01, z, "#554235");
       trees.add(
-        new THREE.SphereGeometry(1, 6, 4)
+        new THREE.IcosahedronGeometry(1)
           .rotateY(rotationY)
           .scale(radius, (1.8 - spread * 0.46) * scale, radius)
           .translate(x, height, z),
@@ -114,7 +114,14 @@ export function buildSkyline(groups: TreeGroups) {
       );
     }
   }
-  return { shell: shell.done(), lights: lights.done(), trees: trees.done() };
+  // MeshBasic ở xa không nhận ánh sáng. Tô trước các mặt hướng lên để tán có khối.
+  const canopy = trees.done();
+  const normal = canopy.getAttribute("normal"), color = canopy.getAttribute("color");
+  for (let i = 0; i < color.count; i++) {
+    const light = 0.94 + 0.32 * normal.getY(i) + 0.14 * normal.getX(i);
+    color.setXYZ(i, color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light);
+  }
+  return { shell: shell.done(), lights: lights.done(), trees: canopy };
 }
 
 export function packSkyline(groups: TreeGroups) {
