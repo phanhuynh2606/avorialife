@@ -1,6 +1,6 @@
 "use client";
 
-import { playSound } from "@avoria/game-client/audio";
+import { playSfx, playSound } from "@avoria/game-client/audio";
 import { loadSettings } from "../lib/settings";
 import { HANOI_DISCOVERIES, HANOI_EXPLORER_TITLE, INTERIORS, JOBS_CONFIG, getGameDayKey, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
@@ -240,29 +240,25 @@ export function useCity(input: Input) {
       onJobState: (e) => {
         const lost = getJobState()?.session;
         setJobState(e);
+        const current = e.session;
+        if (current && (current.job === "paper" || current.job === "cleanup") &&
+            lost?.job === current.job && lost.startedAt === current.startedAt &&
+            current.done.some((done, i) => done && lost.done[i] === false)) {
+          playSfx("bell");
+          const count = current.done.filter(Boolean).length;
+          cb.current.onToast(current.job === "cleanup"
+            ? `♻ Đã nhặt ${count}/${current.points.length} · Còn ${current.points.length - count} món nữa!`
+            : ["Cảm ơn nhé, đang đợi báo đây!", "Có báo rồi, cảm ơn bạn!", "Mai lại ghé nhé!"][(count - 1) % 3]!);
+        }
         if (e.career?.result?.paid || e.career?.business || (e.career?.shift?.slot && !e.career.shift.version)) cb.current.onJobFinished?.();
         if (jobConnectionLost && lost && !e.session && !e.finished)
           cb.current.onToast(`Mất kết nối nên ca ${JOBS_CONFIG[lost.job].name} đã dừng, nhận ca mới nhé`);
         jobConnectionLost = false;
         if (e.finished) {
           const f = e.finished;
-          if (f.reason === "done" && (f.xu > 0 || f.tickets > 0)) {
-            const parts = [
-              f.xu > 0 ? `+${f.xu} Xu` : "",
-              f.tickets > 0 ? `+${f.tickets} Phiếu` : "",
-              f.cleanStreetAdded ? `+${f.cleanStreetAdded} Phố Sạch` : "",
-            ].filter(Boolean);
-            cb.current.onToast(`Xong ca ${JOBS_CONFIG[f.job].name}: ${parts.join(" · ")}`);
-            cb.current.onJobFinished?.();
-          } else {
-            cb.current.onToast(
-              f.reason === "timeout"
-                ? `Hết giờ ca ${JOBS_CONFIG[f.job].name}`
-                : f.reason === "done"
-                  ? "Xong ca nhưng hôm nay đã nhận đủ trần làm thêm"
-                  : "Đã bỏ ca",
-            );
-          }
+          // Ca xong đã có bảng WorkResult của JobTracker.
+          if (f.reason === "done") cb.current.onJobFinished?.();
+          else cb.current.onToast(f.reason === "timeout" ? `Hết giờ ca ${JOBS_CONFIG[f.job].name}` : "Đã bỏ ca");
         }
       },
       onSnapshot: (snap) => {

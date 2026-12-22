@@ -190,10 +190,20 @@ export function JobTracker({ rt }: { rt: Rt }) {
   useEffect(() => {
     if (s) last.current = s;
   }, [s]);
-  if (!s && finished?.reason === "done" && finished !== closed && ended?.stall)
-    return <WorkResult name={J.stall.name} done={ended.stall.completed} goal={ended.stall.targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
-  if (!s && finished?.reason === "done" && finished !== closed && ended?.challenge && "sweepMs" in J[ended.job])
-    return <WorkResult name={J[ended.job].name} done={ended.challenge.completed} goal={J.papers.targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
+  if (!s && finished?.reason === "done" && finished !== closed && ended)
+    return (
+      <WorkResult
+        name={J[ended.job].name}
+        done={(ended.challenge ?? ended.stall)?.completed ?? ended.done.length}
+        goal={ended.stall?.targetOrders ?? J.papers.targetOrders}
+        time={ended.challenge || ended.stall ? undefined : {
+          left: Math.max(0, Math.round((ended.endsAt - (st?.serverNow ?? Date.now())) / 1000)),
+          total: (ended.endsAt - ended.startedAt) / 1000,
+        }}
+        finished={finished}
+        onClose={() => setClosed(finished)}
+      />
+    );
   if (!s) return st?.career && rt ? <Barista view={st.career} send={rt.careerAct} serverNow={st.serverNow??Date.now()}/> : null;
   const serverNow = now + clockOffset;
   const left = Math.max(0, Math.ceil((s.endsAt - Math.max(serverNow, s.startedAt)) / 1000));

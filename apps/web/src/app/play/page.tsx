@@ -741,6 +741,7 @@ export default function PlayPage() {
   const hudPanels = {
     [PHONE_APP.BAG]: (embedded = false) => (
       <InventoryPanel
+        foodConfig={tipConfig}
         onClose={embedded ? closePhone : closeInventory}
         onSell={(item, quantity) => {
           if (embedded) openPhone(PHONE_APP.SELL);

@@ -228,3 +228,9 @@
 .job-gauge i:last-of-type { background: #32c990; border-inline: 2px dashed white; }
 .job-gauge b { width: 4px; transform: translateX(-50%); background: white; box-shadow: 0 0 3px black; inset-block: -4px; }
 .job-hold { touch-action: none; user-select: none; }
+
+body:has(.job-tracker) .hd2-tip { display: none; }
+@media (max-width: 600px) {
+  .job-tracker { top: calc(env(safe-area-inset-top) + 184px); }
+  .job-tracker .job-bike-tip { display: none; }
+}

@@ -6,7 +6,7 @@ import {
   applyFarmConfig, applyVehiclesConfig, VEHICLE_UPGRADES_CONFIG, type VehicleUpgradesConfig,
   PETS_CONFIG,
   PET_ROLE,
-  type IdleTipConfig,
+  type IdleTipConfig, type GameplayConfig,
   type VehicleCode,
   type VehicleDef,
 } from "@avoria/game-config";
@@ -41,7 +41,7 @@ interface Me {
 export function usePlayProfile(onPetGrowth: (message: string) => void) {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [tipConfig, setTipConfig] = useState<IdleTipConfig>();
+  const [tipConfig, setTipConfig] = useState<IdleTipConfig & Pick<GameplayConfig, "food">>();
   const [error, setError] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
   const [guest, setGuest] = useState(false);
@@ -145,13 +145,13 @@ export function usePlayProfile(onPetGrowth: (message: string) => void) {
 
   useEffect(() => {
     // Số Admin đã publish đè lên số mặc định trong code: bảng xe, ô đất, chuồng hiện đúng giá server tính
-    api<{ config: IdleTipConfig & { vehicles?: Record<string, VehicleDef>; vehicleUpgrades?: VehicleUpgradesConfig } & Parameters<typeof applyFarmConfig>[0] }>(ApiRoutes.CONFIG.BASE)
+    api<{ config: IdleTipConfig & Pick<GameplayConfig, "food"> & { vehicles?: Record<string, VehicleDef>; vehicleUpgrades?: VehicleUpgradesConfig } & Parameters<typeof applyFarmConfig>[0] }>(ApiRoutes.CONFIG.BASE)
       .then((r) => {
         if (r.config.vehicles) applyVehiclesConfig(r.config.vehicles);
         if (r.config.vehicleUpgrades) Object.assign(VEHICLE_UPGRADES_CONFIG, r.config.vehicleUpgrades);
         applyFarmConfig(r.config);
-        const { cooking, orders, shipper } = r.config;
-        setTipConfig({ cooking, orders, shipper });
+        const { cooking, orders, shipper, food } = r.config;
+        setTipConfig({ cooking, orders, shipper, food });
       })
       .catch(() => {});
   }, []);

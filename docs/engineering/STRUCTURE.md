@@ -541,4 +541,7 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 
 `apps/realtime/src/jobs/business.ts` phân lô theo tuần, quản lý quán, giữ tiền và quyết toán trong giao dịch ca nghề. Kiểm tra với `apps/realtime/test/business.db.spec.ts`.
 
+[Chơi thử Dọn rác và Phát báo](../handoff/gameplay/outdoor-jobs/README.md) ghi lại giao diện và phản hồi của `JobTracker`, `use-city.ts` và `job-markers.tsx`.
+
 `apps/web/src/components/play/BusinessPanel.tsx` dùng chung cho Trung tâm và điểm nhận ca. `packages/game-client/src/job-markers.tsx` nhận trạng thái biển quán từ Web. Ảnh kiểm tra và đặc tả ở [NGHE-09 · Chủ quán và nhân viên](../handoff/gameplay/nghe-09.md)
+- [Dọn rác và Phát báo ngoài phố](../handoff/gameplay/outdoor-jobs/README.md) ghi lại phản hồi nhặt, giao báo và ảnh kiểm tra.

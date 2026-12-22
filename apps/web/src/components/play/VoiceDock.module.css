@@ -14,6 +14,16 @@ body:has([role="dialog"], :global(.ls)) .idleStreet {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+.dock:has(.idleStreet) {
+  left: max(12px, env(safe-area-inset-left));
+  right: auto;
+  top: calc(env(safe-area-inset-top) + 204px);
+}
+@media (max-width: 600px) {
+  .dock:has(.idleStreet) {
+    top: calc(env(safe-area-inset-top) + 102px);
+  }
+}
 .dock section {
   width: fit-content;
   margin: 4px 0 4px auto;

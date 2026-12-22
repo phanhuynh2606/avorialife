@@ -79,14 +79,22 @@ interface WorkResultProps {
   name: string;
   done: number;
   goal: number;
+  /** Việc chạy ngoài phố chấm sao theo số giây còn lại, vì lần nào cũng phải làm hết các điểm. */
+  time?: { left: number; total: number };
   finished: NonNullable<JobStateEvent["finished"]>;
   onClose(): void;
 }
 
-/** Bảng kết ca: sao theo số lượt đạt, kèm mốc cần cho sao kế tiếp. */
-export function WorkResult({ name, done, goal, finished, onClose }: WorkResultProps) {
-  const stars = done >= goal ? 3 : done >= goal * 0.6 ? 2 : done > 0 ? 1 : 0;
-  const next = stars === 3 ? 0 : Math.ceil(stars === 2 ? goal : stars === 1 ? goal * 0.6 : 1) - done;
+/** Bảng kết ca: sao theo số lượt đạt hoặc thời gian, kèm mốc cần cho sao kế tiếp. */
+export function WorkResult({ name, done, goal, time, finished, onClose }: WorkResultProps) {
+  const stars = time
+    ? time.left >= time.total * 0.4 ? 3 : time.left >= time.total * 0.2 ? 2 : 1
+    : done >= goal ? 3 : done >= goal * 0.6 ? 2 : done > 0 ? 1 : 0;
+  const tip = stars === 3
+    ? "Ca hoàn hảo, bà con khen nức nở!"
+    : time
+      ? `Xong khi còn từ ${Math.ceil(time.total * stars * 0.2)} giây là lên ${stars + 1} sao.`
+      : `Thêm ${Math.ceil(stars === 2 ? goal : stars === 1 ? goal * 0.6 : 1) - done} lượt đạt là lên ${stars + 1} sao.`;
   useEffect(() => playSound(stars ? "ui_quest_done" : "ui_close"), [stars]);
   return createPortal(
     <section className={`${styles.shift} ${styles.ended}`} role="dialog" aria-label="Kết ca">
@@ -95,8 +103,11 @@ export function WorkResult({ name, done, goal, finished, onClose }: WorkResultPr
         <div className={styles.stars} role="img" aria-label={`${stars} trên 3 sao`}>
           {"★".repeat(stars)}{"☆".repeat(3 - stars)}
         </div>
-        <div>{done} lượt đạt · +{finished.xu} Xu{finished.tickets > 0 && ` · +${finished.tickets} Phiếu`}</div>
-        <div>{next > 0 ? `Thêm ${next} lượt đạt là lên ${stars + 1} sao.` : "Ca hoàn hảo, bà con khen nức nở!"}</div>
+        <div>
+          {time ? `Còn ${time.left} giây` : `${done} lượt đạt`} · +{finished.xu} Xu{finished.tickets > 0 && ` · +${finished.tickets} Phiếu`}
+          {!!finished.cleanStreetAdded && ` · +${finished.cleanStreetAdded} Phố Sạch`}
+        </div>
+        <div>{tip}</div>
         <button type="button" className="gpn-btn" autoFocus onClick={onClose}>Xong</button>
       </div>
     </section>,
