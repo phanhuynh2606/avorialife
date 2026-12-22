@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Vào tiệm tiện lợi, góc nhìn không còn chui qua tường.",
       "Lời thoại trên điện thoại rộng và dễ đọc hơn, không còn che nút của bảng kết quả ca làm.",
       "Ca đôi ở Nhà hàng: cả hai làm đủ phiếu là nhận công ngay, không phải chờ hết giờ.",
       "Ngõ nhỏ trong phố lát gạch sáng, không còn là vệt đen. Biển phòng khám thú y và showroom hiện đủ tên.",
