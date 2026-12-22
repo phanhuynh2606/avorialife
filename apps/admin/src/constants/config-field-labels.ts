@@ -492,6 +492,7 @@ export const FIELD_LABELS: Record<string, string> = {
 
   // Shop, Bếp, Ăn uống, Đơn hàng, Chợ Trời
   meals: "Bữa ăn cửa hàng",
+  decorCatalogVersion: "Phiên bản danh mục trang trí",
   mealsDailyLimit: "Số bữa tối đa / ngày",
   offers: "Suất bán đặc biệt",
   itemCode: "Mã vật phẩm",

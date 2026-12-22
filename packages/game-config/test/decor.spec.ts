@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DECOR_CONFIG, decorPlaceError, decorRect } from "../src/decor";
 
-it("mỗi món trang trí thuộc đúng một bộ và tổng điểm là 140", () => {
+it("mỗi món trang trí thuộc đúng một bộ và tổng điểm là 420", () => {
   const { items, sets, pointsPerItem, pointsPerSet } = DECOR_CONFIG;
   const codes = sets.flatMap(set => set.codes);
   expect(codes.sort()).toEqual(Object.keys(items).sort());
-  expect(codes.length * pointsPerItem + sets.length * pointsPerSet).toBe(140);
+  expect(codes.length * pointsPerItem + sets.length * pointsPerSet).toBe(420);
 });
 
 describe("decor placement", () => {

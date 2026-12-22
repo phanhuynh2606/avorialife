@@ -11,6 +11,7 @@ import {
   ShopSellRequest,
 } from "@avoria/contracts";
 import {
+  DECOR_OFFERS,
   isFishingCatch,
   CropConfig,
   type SeasonCode,
@@ -141,7 +142,7 @@ export class ShopService {
     const { data: care } = await this.config.get("care");
     const fertilizers = new Set(Object.keys(care.fertilizers));
     return (await this.getAvailableItems(playerId)).filter(
-      (item) => item.type === "SEED" || fertilizers.has(item.code),
+      (item) => item.type === "SEED" || fertilizers.has(item.code) || Object.hasOwn(DECOR_OFFERS, item.code),
     );
   }
 
@@ -221,7 +222,7 @@ export class ShopService {
             tx,
             playerId,
             // Đồ mua ở tiệm không bán lại được (giá bán 0) để không thành vòng lặp mua-bán
-            { code: offer.code, name: offer.name, type: offer.type },
+            { code: offer.code, name: offer.name, type: offer.type, isTradeable: !Object.hasOwn(DECOR_OFFERS, offer.code) },
             req.quantity,
             inventory,
           );

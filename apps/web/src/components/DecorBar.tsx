@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DECOR_CONFIG } from "@avoria/game-config";
 import type { DecorView, GameBridge } from "@avoria/game-client";
 import type { GardenCollection } from "@avoria/contracts";
+import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
 import { api, ApiError, idempotentApi } from "../lib/api";
 import { GiPlantSeed } from "./icons";
@@ -118,7 +119,7 @@ export function DecorBar({ bridge, items, onInscription, onChanged, onToast }: {
         <small>{open ? "Xong" : "Trang trí"}</small>
       </button>
       {open && (
-        <div className="bb-list">
+        <div className="bb-list bb-decor">
           {edit && (
             <>
               <span className="bb-btn">Bấm ô sáng để đặt {DECOR_CONFIG.items[edit.itemCode]?.name}</span>
@@ -136,9 +137,10 @@ export function DecorBar({ bridge, items, onInscription, onChanged, onToast }: {
           {!edit && !picked && <button type="button" className="bb-btn" onClick={collection}>Bộ sưu tập & Hoành Phi</button>}
           {!edit && !picked && (bag.length ? bag.map((i) => (
             <button key={i.code} type="button" className="bb-btn" onClick={() => setEdit({ itemCode: i.code, rot: 0 })}>
+              <ItemIcon code={i.code} size={32} />
               {DECOR_CONFIG.items[i.code]!.name} ×{i.quantity}
             </button>
-          )) : <span className="bb-btn">Túi chưa có đồ trang trí. Bấm món đã đặt để dời/cất.</span>)}
+          )) : <span className="bb-btn">Mua đồ trang trí ở tiệm Chú Sáu hoặc bấm món đã đặt để dời, cất.</span>)}
         </div>
       )}
     </div>

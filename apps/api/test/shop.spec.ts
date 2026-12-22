@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
+  DECOR_OFFERS,
+  parseStoredConfigPayload,
   DEFAULT_GAMEPLAY_CONFIG,
   POIS,
   SEASONAL_CROPS,
@@ -143,6 +145,24 @@ const serviceFor = (tx: any, redis?: any, config = cfg) =>
     config,
     redis,
   );
+
+it("bán trang trí theo cấp, giữ giá Published và không mở lại suất đã xoá", async () => {
+  const { meals, mealsDailyLimit } = DEFAULT_GAMEPLAY_CONFIG.shop;
+  const offer = Object.values(DECOR_OFFERS)[0]!;
+  const old = { meals, mealsDailyLimit, offers: { [offer.id]: { ...offer, price: 710 } } };
+  const shop = parseStoredConfigPayload("shop", old);
+  expect(Object.keys(shop.offers)).toHaveLength(20);
+  expect(parseStoredConfigPayload("shop", { ...shop, offers: {} }).offers).toEqual({});
+  const tx = fakeTx({ level: offer.unlockLevel });
+  const service = serviceFor(tx, fakeRedis(), testConfigReader({ ...DEFAULT_GAMEPLAY_CONFIG, shop }));
+  expect(await service.getFarmNpcItems("p_1")).toContainEqual(expect.objectContaining({ id: offer.id, price: 710 }));
+  const req = { offerId: offer.id, quantity: 1 };
+  await expect(serviceFor(fakeTx({ level: 1 })).buyItem("p_1", req, "low")).rejects.toThrow(/Cấp độ/);
+  await service.buyItem("p_1", req, "decor");
+  expect(tx.itemDefinition.upsert).toHaveBeenCalledWith(expect.objectContaining({
+    create: expect.objectContaining({ code: offer.id, type: "MATERIAL", isTradeable: false }),
+  }));
+});
 
 describe("seasonal seeds", () => {
   it("lists and sells the in-season seed, rejects direct off-season buys, and allows idempotent replay", async () => {

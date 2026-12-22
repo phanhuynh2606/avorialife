@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- icon tĩnh nhỏ trong public/icons */
 import React from "react";
-import { SEASONAL_CROPS } from "@avoria/game-config";
+import { DECOR_CONFIG, SEASONAL_CROPS } from "@avoria/game-config";
 
 // Ảnh đại diện cho từng loại cây / quả theo khóa (dùng chung cho gói hạt và nông sản thu hoạch)
 const CROP_IMG: Record<string, string> = {
@@ -87,7 +87,7 @@ export function ItemIcon({ code, type, size = 40 }: { code: string; type?: strin
     );
   }
 
-  const directSrc = ITEM_IMG[code] ?? cropSrc ?? TYPE_IMG[type ?? ""] ?? DEFAULT_CROP_ICON;
+  const directSrc = Object.hasOwn(DECOR_CONFIG.items, code) ? `/icons/decor/${code}.webp` : ITEM_IMG[code] ?? cropSrc ?? TYPE_IMG[type ?? ""] ?? DEFAULT_CROP_ICON;
   return (
     <span className="ii-img" style={style} aria-hidden>
       <img src={directSrc} alt="" width={size} height={size} draggable={false} />
