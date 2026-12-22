@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Vào tiệm trên điện thoại thấy rõ gian phòng, nhân vật không còn choán màn hình.",
       "Ở trong tiệm, bản đồ và chỉ đường tính đúng từ cửa tiệm đó.",
       "Kéo xa góc nhìn ở vườn thấy trọn cổng và ngôi nhà, không còn cột điện chắn giữa.",
       "Vào tiệm tiện lợi, góc nhìn không còn chui qua tường.",
