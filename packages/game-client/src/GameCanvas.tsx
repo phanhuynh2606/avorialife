@@ -58,6 +58,7 @@ import { HangHanhPost, HangHanhSun } from "./hanoi/hang-hanh/HangHanhScene";
 import { WeatherRain } from "./WeatherRain";
 import { Post, GAME_CAMERA_FAR, cityCameraFar, renderQuality, type Quality, Sky, lightAt, vnHour } from "./world";
 import { SceneWarmup } from "./SceneWarmup";
+import { retainPipelines } from "./retain-pipelines";
 export { rendererInfo } from "./SceneWarmup";
 import { useCityPreload } from "./hooks/use-city-preload";
 import { VehicleEffects } from "./vehicles/CarDetails";
@@ -568,6 +569,7 @@ export const GameCanvas = memo(function GameCanvas({
           powerPreference: "high-performance",
         });
         await r.init();
+        retainPipelines(r);
         r.onDeviceLost = () => onDeviceLostRef.current?.();
         initKtx2Loader(r);
         return r as never;

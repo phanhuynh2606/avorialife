@@ -1,6 +1,14 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.22",
+    date: "22/12/2026",
+    items: [
+      "Từ lần thứ hai trong một phiên chơi, về vườn và ra phố nhanh hơn trên trình duyệt hỗ trợ WebGPU.",
+      "Nút Bật nghe ngoài phố cũng ẩn khi đang tải khu hoặc mở các bảng dùng chung.",
+    ],
+  },
+  {
     version: "2026.12.21",
     date: "21/12/2026",
     items: [

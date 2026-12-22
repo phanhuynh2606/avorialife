@@ -1,4 +1,5 @@
-body:has(main [role="dialog"]) .idleStreet {
+/* Bảng dùng chung (Sheet) gắn vào body, không nằm trong main. */
+body:has([role="dialog"], :global(.ls)) .idleStreet {
   display: none;
 }
 .dock {
