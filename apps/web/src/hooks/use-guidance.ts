@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
 import { setCityDiscoveryMarkers } from "@avoria/game-client";
-import { FOOD_CONFIG, poiDoorAreas } from "@avoria/game-config";
+import { poiDoorAreas } from "@avoria/game-config";
+import { tutorialHarvestDue, tutorialFoodStage } from "./tutorial-food";
 import type { Profile } from "../components/Hud";
 import type { DailyQuestResponse } from "../components/QuestPanel";
 import type { IconName } from "../components/icons";
@@ -102,18 +103,10 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   const tutorialStep = activeTutorial && tutorial ? tutorial.findIndex((q) => q.code === activeTutorial.code) + 1 : 0;
   const tutorialTotal = tutorial?.length ?? 0;
   // Bước 5 (ăn cà rốt): tự phân nhánh gợi ý theo túi & vườn để người chơi biết bấm đâu ngay
-  const eatStage = useMemo(() => {
-    if (tutCode !== "tut_eat_city") return null;
-    const items = farm?.items ?? [];
-    const plots = farm?.plots ?? [];
-    if (items.some((i) => i.code in FOOD_CONFIG.raw && i.quantity > 0)) return "eat" as const;
-    if (plots.some((p) => p.cropKey === "seed_carrot" && p.status === "READY")) return "harvest" as const;
-    if (items.some((i) => i.code === "seed_carrot" && i.quantity > 0)) return "plant" as const;
-    if (plots.some((p) => p.cropKey === "seed_carrot" && p.status === "GROWING")) return "wait" as const;
-    return "buy" as const;
-  }, [tutCode, farm]);
+  const eatStage = tutCode === "tut_eat_city" && farm ? tutorialFoodStage(farm.items, farm.plots) : null;
   const tutorialHint =
-    eatStage === "eat" ? "Mở nút Túi nhấp nháy → bấm Ăn 1 củ Cà Rốt"
+    eatStage === "eat" ? "Mở Túi → chọn nông sản ăn được → bấm Ăn"
+    : eatStage === "full" ? "Vườn đã kín. Thu hoạch để lấy chỗ gieo Cà Rốt"
     : eatStage === "harvest" ? "Cà Rốt chín rồi! Bấm vào ô có mũi tên để gặt"
     : eatStage === "plant" ? "Bấm ô đất trống (mũi tên vàng) → gieo Hạt Cà Rốt"
     : eatStage === "wait" ? "Chờ Cà Rốt lớn rồi gặt và ăn trong Túi"
@@ -130,7 +123,7 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   // cây chín theo thời gian, không có lần tải vườn mới: soát lại mỗi 5 giây để mũi tên kịp chuyển sang ô chín
   const [tutTick, setTutTick] = useState(0);
   useEffect(() => {
-    if (tutCode !== "tut_harvest" && eatStage !== "wait") return;
+    if (tutCode !== "tut_harvest" && eatStage !== "wait" && eatStage !== "full") return;
     const id = setInterval(() => setTutTick((n) => n + 1), 5000);
     return () => clearInterval(id);
   }, [tutCode, eatStage]);
@@ -138,13 +131,14 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
     const plots = farm?.plots ?? [];
     const now = Date.now() + (farm?.offset ?? 0);
     // chỉ ô server đã báo chín (bảng ô mới có nút thu); tới hạn mà chưa READY thì tải lại vườn
-    if ((tutCode === "tut_harvest" || eatStage === "wait") && !plots.some((p) => p.status === "READY") && plots.some((p) => p.status === "GROWING" && !!p.harvestDueAt && Date.parse(p.harvestDueAt) <= now))
+    if ((tutCode === "tut_harvest" || eatStage === "wait" || eatStage === "full") &&
+      tutorialHarvestDue(plots, now, eatStage === "wait"))
       void refreshFarm().catch(() => undefined);
     const ready = (p: FarmPlotView) => p.status === "READY";
     const pick =
       tutCode === "tut_plant" ? plots.find((p) => p.status === "EMPTY")
       : tutCode === "tut_care" ? plots.find((p) => p.status === "EMPTY")
-      : tutCode === "tut_harvest" ? plots.find(ready)
+      : tutCode === "tut_harvest" || eatStage === "full" ? plots.find(ready)
       : eatStage === "harvest" ? plots.find((p) => p.cropKey === "seed_carrot" && ready(p))
       : eatStage === "plant" ? plots.find((p) => p.status === "EMPTY")
       : undefined;
