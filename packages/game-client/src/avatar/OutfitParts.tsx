@@ -27,7 +27,7 @@ import {
 
 const VERSION = ".glb?v=20261222-24";
 export const wardrobeUrl = (catalog: Catalog, file: string) =>
-  catalog.dir + file + VERSION;
+  catalog.dir + file + (file === "aodai-hac" ? ".glb?v=a6799486" : VERSION);
 
 interface SlotDye {
   slot: string;
