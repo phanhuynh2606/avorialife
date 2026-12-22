@@ -15,6 +15,8 @@ import {
 } from "./ambient-wheels";
 import { createAmbientMesh, type AmbientKind } from "./ambient-models";
 
+export const STREET_RIDERS = "/models/characters/street-riders.glb";
+
 const BRAKE_BOOST = 3;
 // Ô màu thân xe trong atlas chung, tính từ góc trên trái. Mâm và kính có thể dùng cùng ô.
 const ATLAS_COLUMNS = 25;
@@ -65,7 +67,11 @@ export function isAmbientModelMesh(
 }
 
 /** Bake transforms and material regions once: one draw per model, including its rider. */
-export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
+export function createAmbientVehicleMesh(
+  scene: THREE.Group,
+  count: number,
+  riders?: THREE.Group,
+) {
   scene.updateMatrixWorld(true);
   const bicycle = !!scene.getObjectByName("crank");
   const swatch = BODY_SWATCH[scene.name];
@@ -154,7 +160,33 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
     parts.push(geometry);
   });
   const twoWheeler = !!scene.getObjectByName("wheel_rear");
-  if (twoWheeler) {
+  const person =
+    twoWheeler && riders?.getObjectByName(bicycle ? "Cyclist" : "Scooter");
+  let atlas: THREE.Texture | null = null;
+  if (person && isAmbientModelMesh(person) && person.material.map) {
+    atlas = person.material.map;
+    const geometry = person.geometry.clone();
+    const uv = geometry.getAttribute("uv");
+    const surfaces = new Float32Array(uv.count * 3);
+    for (let i = 0; i < uv.count; i++) {
+      // Chỉ ô áo trắng trên hàng cuối atlas nhận màu riêng của từng người.
+      const shirt = uv.getY(i) > 0.875 && Math.floor(uv.getX(i) * 8) === 2;
+      surfaces.set([shirt ? -3 : -2, 0, 0.8], i * 3);
+    }
+    geometry.setAttribute(
+      "ambientSurface",
+      new THREE.BufferAttribute(surfaces, 3),
+    );
+    geometry.setAttribute(
+      "ambientJoint",
+      new THREE.BufferAttribute(new Float32Array(uv.count * 4), 4),
+    );
+    geometry.setAttribute(
+      "color",
+      new THREE.BufferAttribute(new Float32Array(uv.count * 3).fill(1), 3),
+    );
+    parts.push(geometry);
+  } else if (twoWheeler) {
     const rider = createAmbientMesh(
       "motorbike",
       1,
@@ -197,22 +229,30 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   const surface = attribute<"vec3">("ambientSurface", "vec3");
   const color = texture(map).rgb;
   // instanceColor nhân màu cả xe, nên chỉ trộn màu sơn trên phần thân đã đánh dấu.
-  const paint = swatch
-    ? new THREE.InstancedBufferAttribute(
-        new Float32Array(count * 3),
-        3,
-      ).setUsage(THREE.DynamicDrawUsage)
-    : undefined;
+  const paint =
+    swatch || atlas
+      ? new THREE.InstancedBufferAttribute(
+          new Float32Array(count * 3),
+          3,
+        ).setUsage(THREE.DynamicDrawUsage)
+      : undefined;
   if (paint) geometry.setAttribute("ambientPaint", paint);
-  // Kính dùng màu đỉnh (-1) để giữ chung một draw với atlas (0) và sơn (1).
-  material.colorNode = mix(
-    surface.x.lessThan(0).select(vertexColor().rgb, color),
-    // Giữ màu gốc trong atlas, chỉ nhuộm nhẹ theo bảng màu phố của từng instance.
-    paint
-      ? color.mul(attribute<"vec3">("ambientPaint", "vec3"))
-      : vertexColor().rgb,
-    surface.x.max(0),
-  );
+  if (atlas && paint) {
+    const cloth = texture(atlas).rgb;
+    const tint = attribute<"vec3">("ambientPaint", "vec3");
+    material.colorNode = surface.x
+      .lessThan(-1)
+      .select(surface.x.lessThan(-2).select(cloth.mul(tint), cloth), color);
+  } else {
+    // Kính dùng màu đỉnh (-1) để giữ chung một draw với atlas (0) và sơn (1).
+    material.colorNode = mix(
+      surface.x.lessThan(0).select(vertexColor().rgb, color),
+      paint
+        ? color.mul(attribute<"vec3">("ambientPaint", "vec3"))
+        : vertexColor().rgb,
+      surface.x.max(0),
+    );
+  }
   material.roughnessNode = surface.z;
   const braking = attribute<"vec3">("ambientMotion", "vec3").z;
   // positionLocal đã qua instanceMatrix nên sẽ nhận nhầm đầu/đuôi khi xe đổi hướng.
@@ -256,11 +296,12 @@ export function createAmbientFleet(
   kind: AmbientKind,
   count: number,
   models: (THREE.Group | undefined)[] = [],
+  riders?: THREE.Group,
 ) {
   return models.some((scene) => scene !== undefined)
     ? models.map((scene) =>
         scene
-          ? createAmbientVehicleMesh(scene, count)
+          ? createAmbientVehicleMesh(scene, count, riders)
           : createAmbientMesh(kind, count),
       )
     : [createAmbientMesh(kind, count)];
