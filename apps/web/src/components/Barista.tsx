@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CareerIntent, CareerView } from "@avoria/contracts";
 import { DiningRoom } from "./DiningRoom";
 import { DiningShift } from "./work/FoodShift";
@@ -146,7 +147,8 @@ export function Barista({ view: v, serverNow, send }: Props) {
   const share = (result?.completed ?? 0) / v.cups;
   const stars = share >= 1 ? 3 : share >= 0.6 ? 2 : share > 0 ? 1 : 0;
   const topping = (a: string) => (a === "pearls" ? "Trân châu" : "Pudding");
-  return (
+  // Đưa ra body để bảng nằm trên lời thoại hướng dẫn, không bị che nút.
+  return createPortal(
     <div className={styles.backdrop} onKeyDown={(e) => e.stopPropagation()}>
       <section className={styles.panel} role="dialog" aria-label={title}>
         <header>
@@ -326,6 +328,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
           )
         )}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
