@@ -1,5 +1,5 @@
 import {
-  HANOI_MAP, HANOI_SURFACE, HANOI_GATES, GATE_Z, COURT_PLANTERS, PARK_TREES,
+  HANOI_MAP, HANOI_SURFACE, HANOI_GATES, GATE_Z, COURT_PLANTERS, PARK_TREES, HANOI_FLOWER_BEDS,
   NPC_EXTERIORS, courtPoint, hanoiSurfaceAt, perimeterWalls, planHanoiMapStreets, HANOI_WELCOME_ARCHES,
   serviceBuildingFrame, serviceLots, type HanoiMap,
 } from "@avoria/game-config";
@@ -212,6 +212,12 @@ function mergeTreeGroups(list: readonly { kind: TreeKind; instances: StreetTreeI
 }
 
 const planDecorTrees = () => mergeTreeGroups([
+  ...(["sau", "flamboyant", "bang"] as const).map((kind, index) => ({
+    kind,
+    instances: HANOI_FLOWER_BEDS.filter((_, i) => i % 3 === index).map<StreetTreeInstance>(({ x, y }, i) => ({
+      position: [x, 0.36, y], scale: 0.95 + ((i + index) % 3) * 0.17, rotationY: x * 1.3,
+    })),
+  })),
   { kind: "locvung", instances: toTrees(lakeLocVung(), HANOI_SURFACE.greenery, 1.08, 0.09) },
   // 297 gốc cây thật lọc từ 742 node natural=tree trên OSM quanh Hồ Gươm & Vườn hoa Lý Thái Tổ
   ...OSM_PARK_TREES.map(({ kind, points }) => ({

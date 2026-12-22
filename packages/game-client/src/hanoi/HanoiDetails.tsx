@@ -38,6 +38,7 @@ import {
   COURT_WIDTH,
   GATE_Z,
   HANOI_GATES,
+  HANOI_FLOWER_BEDS,
   HANOI_MAP,
   JOB_CENTER, HANOI_SERVICES,
   SERVICE_BUILDINGS,
@@ -234,6 +235,18 @@ function buildDetails() {
   }
 
 
+  for (const { x, y, halfWidth: w, halfDepth: d } of HANOI_FLOWER_BEDS) {
+    matrix.makeTranslation(x, 0, y);
+    box(0, 0.18, 0, w * 2 - 0.12, 0.34, d * 2 - 0.12, "#985942");
+    box(0, 0.37, 0, w * 2, 0.09, d * 2, "#d8bf93");
+    box(0, 0.42, 0, w * 2 - 0.28, 0.06, d * 2 - 0.28, "#596e31");
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5;
+      const px = Math.cos(a) * (w - 0.54), pz = Math.sin(a) * (d - 0.42);
+      add(new THREE.SphereGeometry(0.42, 5, 3).scale(1.24, 0.68, 1).translate(px, 0.55, pz), i % 2 ? "#73933a" : "#48632c");
+      add(new THREE.SphereGeometry(0.18, 4, 3).translate(px, 0.78, pz), (x + i) % 3 ? "#e24d40" : "#ffbf33");
+    }
+  }
   matrix.makeTranslation(TURTLE_TOWER.x, 0, TURTLE_TOWER.y);
   add(
     new THREE.CylinderGeometry(7.1, 7.7, 0.48, 20).translate(0, 0.09, 0),

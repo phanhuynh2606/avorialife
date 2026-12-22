@@ -52,6 +52,9 @@ const XA_CU: TreeRow = { kind: "sau", spacing: 15, scale: 1.82 };
 const WILLOW: TreeRow = { kind: "willow", spacing: 12, scale: 1.35 };
 const LOC_VUNG: TreeRow = { kind: "locvung", spacing: 15, scale: 1.25 };
 const STREET_ROWS = new Map<string, TreeRow>([
+  ["Hàng Đào", BANG],
+  ["Hàng Gai", SAU],
+  ["Cầu Gỗ", BANG],
   ["Phan Đình Phùng", SAU],
   ["Lý Thái Tổ", SAU],
   ["Ngô Quyền", SAU],

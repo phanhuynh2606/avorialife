@@ -298,7 +298,13 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
   const markingMesh = flatMesh([...marks.dashes, ...marks.zebras], HANOI_SURFACE.road + 0.004);
   const yellowMesh = flatMesh(marks.yellow, HANOI_SURFACE.road + 0.004);
   const sidewalkMesh = flatMesh([], HANOI_SURFACE.sidewalk);
-  const footpathMesh = flatMesh(streets.footpaths, HANOI_SURFACE.footway);
+  // Lát sân phía bắc đài phun nước, mép nam lùi theo vòng xuyến.
+  const plaza = [
+    { x: 41.5, y: -444 }, { x: 90, y: -441.5 }, { x: 90, y: -412 },
+    { x: 63, y: -412 }, { x: 57, y: -428 }, { x: 41.5, y: -428 },
+  ];
+  const footpathMesh = flatMesh([...streets.footpaths, plaza.slice(0, 2).concat(plaza.slice(4)),
+    [plaza[1]!, plaza[2]!, plaza[3]!, plaza[4]!]], HANOI_SURFACE.footway);
   const alleyLayers = [
     { rings: streets.alleys, height: HANOI_SURFACE.footway, tint: ALLEY_TINT.paving },
     { rings: streets.alleyEdges, height: HANOI_SURFACE.footway + 0.004, tint: ALLEY_TINT.edge },

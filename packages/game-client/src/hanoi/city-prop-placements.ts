@@ -7,6 +7,8 @@ export const CITY_PROPS: {
   size: number;
   rotationY?: number;
 }[] = [
+  { name: "xe_mia", position: [48, HANOI_SURFACE.ground, -430.5], size: 1.9, rotationY: -0.45 },
+  { name: "sap_hoa_qua", position: [58, HANOI_SURFACE.ground, -438.5], size: 2.1, rotationY: 0.24 },
   // Đặt dọc vỉa hè Hàng Đào, cách lối vào chợ 7 m để chừa khoảng đi bộ.
   { name: "sap_hoa_qua", position: [33.51, HANOI_SURFACE.sidewalk, -490.57], size: 1.85, rotationY: -1.318 },
   // Sạp trái cây đặt ngay cạnh Tiệm Tiện Lợi Cô Mai
@@ -86,6 +88,8 @@ export const POLYFORK_BINS: readonly (readonly [number, number, number, number])
 
 // Ghế viết tay quanh công viên, quảng trường và tuyến Hàng Trống.
 export const CITY_BENCH_SPOTS = [
+  [45, -438.2, 0], [55, -437.2, 0], [67, -436.2, 0], [78, -436.2, 0],
+  [70, -426.8, Math.PI], [85, -426.8, Math.PI],
   [serviceLots.cong_vien[0] - 4, serviceLots.cong_vien[1] - 3, 0.4],
   [serviceLots.cong_vien[0] + 4, serviceLots.cong_vien[1] - 3, -0.4],
   [66, -421, -0.5],

@@ -251,6 +251,12 @@ export const COURT_OBSTACLES = HANOI_GATES.flatMap((gate, index) =>
   ),
 );
 
+// Bồn thấp ở rìa quảng trường, giữ hai trục đi bộ qua đài phun nước.
+export const HANOI_FLOWER_BEDS = ([
+  [45, -440], [55, -439], [67, -438], [78, -438], [86, -438],
+  [45, -431], [56, -431], [70, -425], [85, -425], [69, -415], [86, -415],
+] as const).map(([x, y]) => ({ x, y, halfWidth: 1.85, halfDepth: 0.94 }));
+
 export const TREE_OBSTACLES: Polygon[] = PARK_TREES.map(({ x, y }, index) => ({
   id: -25 - index,
   outline: [
@@ -781,6 +787,11 @@ export function createHanoiMapWalk(map: HanoiMap) {
     ...COURT_OBSTACLES,
     ...STORE_WALL_OBSTACLES,
     ...TREE_OBSTACLES,
+    ...(map.cityId === HANOI_MAP.cityId ? HANOI_FLOWER_BEDS : []).map(({ x, y, halfWidth: w, halfDepth: d }, i) => ({
+      id: -32000 - i,
+      outline: [{ x: x - w, y: y - d }, { x: x + w, y: y - d }, { x: x + w, y: y + d },
+        { x: x - w, y: y + d }, { x: x - w, y: y - d }],
+    })),
     ...THAP_BUT_OBSTACLES,
     ...SERVICE_BUILDING_OBSTACLES,
     ...(hasBoardwalk ? LAKE_BOARDWALK_RAILS : []),

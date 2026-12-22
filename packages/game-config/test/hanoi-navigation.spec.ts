@@ -3,6 +3,7 @@ import {
   EVENT_DEFINITIONS,
   FISHING_CONFIG,
   HANOI_DISCOVERIES,
+  HANOI_FLOWER_BEDS,
   HANOI_WALK,
   LAKE_BOARDWALK_APPROACH,
   POIS,
@@ -30,6 +31,21 @@ const plaza = POIS.find(({ code }) => code === "quang_truong")!;
 const market = POIS.find(({ code }) => code === "cho_troi")!;
 const salon = POIS.find(({ code }) => code === "tiem_goi_dau")!;
 const hangTrong = toHanoiWorld({ x: -44.35, y: -94.78 });
+
+it("chặn bồn hoa nhưng giữ đường từ Hàng Gai tới từng bồn và điểm khám phá", () => {
+  const start = { x: 35, y: -438 };
+  for (const bed of HANOI_FLOWER_BEDS) {
+    expect(HANOI_WALK.walkable(bed)).toBe(false);
+    for (const dx of [-bed.halfWidth, bed.halfWidth])
+      for (const dy of [-bed.halfDepth, bed.halfDepth])
+        expect(hanoiSurfaceAt({ x: bed.x + dx, y: bed.y + dy })).toBe("ground");
+    const end = { x: bed.x, y: bed.y + bed.halfDepth + 1 };
+    expect(HANOI_WALK.route(start, end).at(-1)).toEqual(end);
+  }
+  const stop = HANOI_DISCOVERIES.find(p => p.code === "discovery_hanoi_square")!;
+  const end = fromHanoiWorld(stop.at);
+  expect(HANOI_WALK.route(start, end).at(-1)).toEqual(end);
+});
 
 function samples(route: Point[]) {
   return route.slice(1).flatMap((b, i) => {
