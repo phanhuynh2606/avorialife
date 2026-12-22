@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Cài đặt Riêng tư hồ sơ và vườn đã chọn và lưu được. Điểm khám phá trên bản đồ có biểu tượng.",
       "Vào tiệm trên điện thoại thấy rõ gian phòng, nhân vật không còn choán màn hình.",
       "Ở trong tiệm, bản đồ và chỉ đường tính đúng từ cửa tiệm đó.",
       "Kéo xa góc nhìn ở vườn thấy trọn cổng và ngôi nhà, không còn cột điện chắn giữa.",

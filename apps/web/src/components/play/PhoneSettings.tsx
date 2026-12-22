@@ -97,6 +97,8 @@ export const PROFILE_VISIBILITY_TEXT: Record<ProfileVisibility, { label: string;
   [PROFILE_VISIBILITY.PRIVATE]: { label: "Chỉ mình tôi", hint: "Không ai thăm vườn hay thả tim được" },
 };
 
+const PRIVACY_ROUTE = `${ApiRoutes.CHARACTERS.BASE}/${ApiRoutes.CHARACTERS.ME_PRIVACY}`;
+
 /** Chọn ai được xem hồ sơ và vườn: đọc mức đã lưu khi mở Cài đặt, lưu ngay khi chọn; lỗi thì về mức đã lưu và báo dưới danh sách. */
 function PhonePrivacy() {
   const [value, setValue] = useState<ProfileVisibility | null>(null);
@@ -106,7 +108,7 @@ function PhonePrivacy() {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    api<ProfilePrivacy>(ApiRoutes.CHARACTERS.ME_PRIVACY).then(
+    api<ProfilePrivacy>(PRIVACY_ROUTE).then(
       (d) => { if (alive) setValue(d.profileVisibility); },
       (e) => {
         if (!alive) return;
@@ -124,7 +126,7 @@ function PhonePrivacy() {
     setError("");
     setValue(next);
     try {
-      const saved = await api<ProfilePrivacy>(ApiRoutes.CHARACTERS.ME_PRIVACY, {
+      const saved = await api<ProfilePrivacy>(PRIVACY_ROUTE, {
         method: "PUT", body: JSON.stringify({ profileVisibility: next }),
       });
       setValue(saved.profileVisibility);

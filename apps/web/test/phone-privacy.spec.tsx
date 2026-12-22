@@ -3,7 +3,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ApiRoutes } from "@avoria/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/lib/api";
 import {
@@ -19,7 +18,8 @@ vi.mock("../src/lib/api", async (original) => ({
   api: (...args: unknown[]) => api.privacy(...args),
 }));
 
-const PRIVACY = ApiRoutes.CHARACTERS.ME_PRIVACY;
+// Ghi đường dẫn thật: dùng lại hằng số thì thiếu tiền tố cũng không ai biết.
+const PRIVACY = "v1/characters/me/privacy";
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
 async function mountSettings() {
