@@ -201,7 +201,7 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
       data: { snapshot: { r, rank: 0, cup: { ...register, completed: 5 } } },
     });
     const [first, second] = await Promise.all(
-      [1, 2].map(() => barista(db, playerId, r, undefined, () => saleDeadline)),
+      [1, 2].map(() => barista(db, playerId, r, undefined, () => saleDeadline - 60000)),
     );
     for (const response of [first, second]) {
       expect(response).toMatchObject({
@@ -213,6 +213,11 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
     expect(
       (await db.wallet.findUniqueOrThrow({ where: { playerId } })).gold,
     ).toBe(520n);
+    // Trả công sớm không cho nhận ca kế tiếp sớm hơn.
+    expect(first!.nextAt).toBe(saleDeadline + r.breakSeconds * 1000);
+    await expect(
+      barista(db, playerId, r, { action: "start", request: randomUUID() }, () => saleDeadline),
+    ).rejects.toThrow("Chưa thể nhận ca");
     let now = saleDeadline + r.breakSeconds * 1000;
     const restaurant = (action: "apply" | "learn" | "start", chef = false) =>
       barista(

@@ -259,7 +259,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
               </>
             ) : (
               <p>
-                Đã giao đủ {total} {unit}. Máy chủ trả công khi hết giờ.
+                Đã giao đủ {total} {unit}. Chờ bạn cùng ca xong là nhận công.
               </p>
             )}
             <div className={styles.actions}>
@@ -316,6 +316,9 @@ export function Barista({ view: v, serverNow, send }: Props) {
               <p>
                 +{result.paid} Xu · +{result.xp} XP · {card.points} điểm nghề
               </p>
+              {!result.quit && !result.practice && !!v.nextAt && v.nextAt > now && (
+                <p>Quầy mở ca mới sau {Math.ceil((v.nextAt - now) / 60000)} phút. Trong lúc chờ bạn cứ đi chơi hoặc làm việc khác.</p>
+              )}
               <button className="gpn-btn" onClick={() => hide(result.id)}>
                 Đóng
               </button>

@@ -229,7 +229,16 @@ async function careerTurn(tx:Prisma.TransactionClient,playerId:string,r:CareerRu
           where: { playerId, endsAt: { not: null }, closedAt: { not: null } },
           orderBy: { closedAt: "desc" },
         });
-    let nextAt = previous ? +previous.closedAt! + r.breakSeconds * 1000 : 0;
+    // Xong sớm được trả công ngay, nhưng ca sau vẫn tính từ giờ hết ca để Xu mỗi giờ không đổi.
+    const reopens = (closedAt: Date, endsAt: Date, quit: boolean) =>
+      Math.max(+closedAt, quit ? 0 : +endsAt) + r.breakSeconds * 1000;
+    let nextAt = previous
+      ? reopens(
+          previous.closedAt!,
+          previous.endsAt!,
+          CupSchema.parse((previous.snapshot as Record<string, unknown>).cup).quit,
+        )
+      : 0;
     const rankOf = () => careerRankIndex(r, player.level, points);
     let rank = rankOf();
     let trained = progress?.trained ?? false;
@@ -413,7 +422,9 @@ async function careerTurn(tx:Prisma.TransactionClient,playerId:string,r:CareerRu
       }
       const site = shift.leaseId ? { slot: Number(saved.slot) } : {};
       const snapshot = { cup, r, rank, ...site };
-      if (expired || cup.quit || (!end && cup.completed)) {
+      // Ca đôi còn chờ bạn cùng ca nên vẫn chốt theo giờ.
+      const finished = !!end && !cup.partner && cup.completed >= r.cups;
+      if (expired || finished || cup.quit || (!end && cup.completed)) {
         const closedAt = new Date(expired ? deadline : now);
         let paid = 0;
         if (!cup.quit && cup.completed) {
@@ -497,7 +508,7 @@ async function careerTurn(tx:Prisma.TransactionClient,playerId:string,r:CareerRu
             0,
             closedAt,
           );
-        if (end) nextAt = +closedAt + r.breakSeconds * 1000;
+        if (end) nextAt = reopens(closedAt, new Date(end), cup.quit);
         await tx.careerShift.update({
           where: { id: shift.id },
           data: { snapshot, closedAt, paid },

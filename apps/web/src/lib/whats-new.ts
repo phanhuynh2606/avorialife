@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "23/12/2026",
     items: [
       "Nhà hàng và Phụ quán có quầy 3D. Chạm bàn ghi món, nấu theo phiếu, bưng khay và xếp nguyên liệu cho khách.",
+      "Pha chế, Bán hàng và Nhà hàng: xong đủ phiếu là nhận công ngay, không phải ngồi chờ hết giờ.",
       "Sửa lỗi không nhận được ca Gội đầu. Việc ở quầy đủ 10 lượt đạt là được về sớm, nhận đủ công.",
       "Sửa xe đạp và Gội đầu, cắt tóc cũng có tiệm 3D: nhìn xe xem hỏng chỗ nào rồi lấy đồ nghề, canh kéo vào vùng xanh để cắt.",
       "Rót trà đá, Pha chế và Bán hàng có quầy 3D: giữ ấm để rót đúng vạch, lắc ly đưa khách, quét món, bỏ túi và trả tiền thừa bằng từng tờ. Khách vui hay buồn thấy ngay.",
