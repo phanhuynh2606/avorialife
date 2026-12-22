@@ -393,3 +393,64 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
   },
   30000,
 );
+
+it.skipIf(!process.env.RUN_DB_TESTS)(
+  "pays a pair as soon as both finish and keeps the next opening time",
+  async () => {
+    const db = getDatabaseClient(),
+      r = { ...JOBS_CONFIG.career, cups: 1 };
+    const [a, b] = (
+      await Promise.all(
+        [0, 1].map(async () => {
+          const name = "duo" + randomUUID().slice(0, 8);
+          const row = await db.account.create({
+            data: {
+              email: name + "@test.local",
+              passwordHash: "x",
+              player: {
+                create: {
+                  username: name,
+                  displayName: name,
+                  wallet: { create: { gold: 0n } },
+                  careerProgress: { create: { career: "restaurant", trained: true } },
+                },
+              },
+            },
+            include: { player: true },
+          });
+          return row.player!.id;
+        }),
+      )
+    ).sort() as [string, string];
+    await db.friendship.create({
+      data: { playerAId: a, playerBId: b, requestedBy: a, state: "ACCEPTED" },
+    });
+    const [chef, waiter] = await startDiningPair(db, a, b, true, r);
+    const cook = { index: 0, id: chef.shift!.id },
+      serve = { index: 0, id: waiter.shift!.id };
+    const now = Date.now(),
+      prep = now + r.kitchenPrepSeconds * 1000,
+      end = prep + r.kitchenSeconds * 1000;
+    const noOnions = chef.shift!.dining![0].noOnions;
+    await barista(db, b, r, { ...serve, action: "order", version: 0 }, () => now);
+    await barista(db, a, r, { ...cook, action: "order", version: 1 }, () => now);
+    await barista(db, a, r, { ...cook, action: noOnions ? "cookPlain" : "cookOnions", version: 2 }, () => prep);
+    const waiting = await barista(db, a, r, { ...cook, action: "plate", version: 3 }, () => end);
+    // Bếp xong trước vẫn chờ phục vụ giao tới bàn.
+    expect(waiting.shift).toMatchObject({ completed: 1 });
+    await barista(db, b, r, { ...serve, action: "collect", version: 4 }, () => end);
+    await barista(db, b, r, { ...serve, action: "deliverA", version: 5 }, () => end);
+    const served = await barista(db, b, r, { ...serve, action: "clear", version: 6 }, () => end);
+    const cooked = await barista(db, a, r, undefined, () => end);
+    for (const view of [served, cooked]) {
+      expect(view.shift).toBeFalsy();
+      expect(view.result?.paid).toBeGreaterThan(0);
+      expect(view.nextAt).toBe(chef.shift!.deadline + r.breakSeconds * 1000);
+    }
+    // Gọi lại sau khi chốt không được trả công lần hai.
+    await Promise.all([a, b].map((id) => barista(db, id, r, undefined, () => end)));
+    const wallets = await db.wallet.findMany({ where: { playerId: { in: [a, b] } } });
+    expect(wallets.map((w) => Number(w.gold)).sort()).toEqual([served.result!.paid, cooked.result!.paid].sort());
+  },
+  30000,
+);

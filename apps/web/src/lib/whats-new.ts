@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Ca đôi ở Nhà hàng: cả hai làm đủ phiếu là nhận công ngay, không phải chờ hết giờ.",
       "Ngõ nhỏ trong phố lát gạch sáng, không còn là vệt đen. Biển phòng khám thú y và showroom hiện đủ tên.",
       "Đang làm ca mà đi ngang Cổng Xóm Vườn thì không còn bị hỏi rời phố. Muốn về vườn, bấm nút Về vườn.",
       "Tin vui như giao đơn xong, khám phá địa danh, khách cảm ơn hiện dấu tích xanh thay cho dấu cảnh báo.",
