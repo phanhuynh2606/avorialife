@@ -93,7 +93,39 @@ export function retarget(
       }
       return c;
     });
-  // Game dựng dáng ngồi bằng code, không dùng clip sit trong anims.glb.
-  const sit = createNpcPoseClips(model).find((c) => c.name === "sit");
+  const sit = gameSit(model);
   return sit ? [...clips, sit] : clips;
+}
+
+/** Game dựng dáng ngồi bằng code, không dùng clip sit trong anims.glb. */
+function gameSit(model: THREE.Object3D) {
+  const sit = createNpcPoseClips(model).find((c) => c.name === "sit");
+  if (!sit) return;
+  const feet: [THREE.Object3D, THREE.Quaternion][] = [];
+  const saved: [THREE.Object3D, THREE.Quaternion][] = [];
+  model.traverse((o) => {
+    saved.push([o, o.quaternion.clone()]);
+    if (/(Left|Right)Foot$/.test(o.name))
+      feet.push([o, o.getWorldQuaternion(new THREE.Quaternion())]);
+  });
+  const track = (o: THREE.Object3D) =>
+    sit.tracks.find((t) => t.name === o.uuid + ".quaternion");
+  for (const [o] of saved) {
+    const pose = track(o);
+    if (pose) o.quaternion.fromArray(pose.values);
+  }
+  model.updateMatrixWorld(true);
+  // Bàn chân base đặt phẳng sẵn, hướng xương mũi chân khác male_01 nên giữ nguyên thế phẳng đó.
+  for (const [foot, flat] of feet) {
+    const local = foot
+      .parent!.getWorldQuaternion(new THREE.Quaternion())
+      .invert()
+      .multiply(flat);
+    const pose = track(foot);
+    for (let i = 0; pose && i < pose.values.length; i += 4)
+      local.toArray(pose.values, i);
+  }
+  for (const [o, q] of saved) o.quaternion.copy(q);
+  model.updateMatrixWorld(true);
+  return sit;
 }

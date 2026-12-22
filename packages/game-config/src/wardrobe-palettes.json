@@ -52,5 +52,1138 @@
         "48 Hài · Nơ": "#9f587a"
       }
     }
+  ],
+  "tee": [
+    {
+      "id": "cam-nang",
+      "name": "Cam nắng",
+      "colors": {}
+    },
+    {
+      "id": "xanh-ngoc",
+      "name": "Xanh ngọc",
+      "colors": {
+        "24 Tee · Vải": "#217b79"
+      }
+    },
+    {
+      "id": "hong-dao",
+      "name": "Hồng đào",
+      "colors": {
+        "24 Tee · Vải": "#f08a8a"
+      }
+    },
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {
+        "24 Tee · Vải": "#ecdcc0"
+      }
+    },
+    {
+      "id": "xanh-bien",
+      "name": "Xanh biển",
+      "colors": {
+        "24 Tee · Vải": "#2f62a8"
+      }
+    },
+    {
+      "id": "tim-khoi",
+      "name": "Tím khói",
+      "colors": {
+        "24 Tee · Vải": "#7a68a6"
+      }
+    }
+  ],
+  "tee-base": [
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {}
+    },
+    {
+      "id": "trang",
+      "name": "Trắng",
+      "colors": {
+        "25 Base · Vải": "#f7f5f0"
+      }
+    },
+    {
+      "id": "than",
+      "name": "Than",
+      "colors": {
+        "25 Base · Vải": "#2e3136"
+      }
+    },
+    {
+      "id": "la-non",
+      "name": "Lá non",
+      "colors": {
+        "25 Base · Vải": "#7ba06c"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "25 Base · Vải": "#e79aa5"
+      }
+    },
+    {
+      "id": "xanh-troi",
+      "name": "Xanh trời",
+      "colors": {
+        "25 Base · Vải": "#7fb2dc"
+      }
+    }
+  ],
+  "polo": [
+    {
+      "id": "kem-thong",
+      "name": "Kem thông",
+      "colors": {}
+    },
+    {
+      "id": "xanh-bien",
+      "name": "Xanh biển",
+      "colors": {
+        "07 Polo · Thân": "#f5f3ec",
+        "08 Polo · Cổ": "#24508c",
+        "09 Polo · Bo tay": "#24508c",
+        "10 Polo · Viền": "#e8b04a"
+      }
+    },
+    {
+      "id": "hong-dao",
+      "name": "Hồng đào",
+      "colors": {
+        "07 Polo · Thân": "#f4b9b0",
+        "08 Polo · Cổ": "#9c3d4b",
+        "09 Polo · Bo tay": "#9c3d4b",
+        "10 Polo · Viền": "#fff0dc"
+      }
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "07 Polo · Thân": "#6f8a5c",
+        "08 Polo · Cổ": "#2f4632",
+        "09 Polo · Bo tay": "#2f4632",
+        "10 Polo · Viền": "#f0d58c"
+      }
+    },
+    {
+      "id": "den-vang",
+      "name": "Đen vàng",
+      "colors": {
+        "07 Polo · Thân": "#2b2d33",
+        "08 Polo · Cổ": "#15161a",
+        "09 Polo · Bo tay": "#15161a",
+        "10 Polo · Viền": "#e3b04b"
+      }
+    }
+  ],
+  "blazer": [
+    {
+      "id": "xanh-than",
+      "name": "Xanh than",
+      "colors": {}
+    },
+    {
+      "id": "xam-khoi",
+      "name": "Xám khói",
+      "colors": {
+        "31 Blazer · Thân": "#6b7078",
+        "32 Blazer · Ve": "#5a5f68",
+        "33 Blazer · Sơ mi": "#fbf8f0",
+        "34 Blazer · Cà vạt": "#2f4a7a",
+        "35 Blazer · Khăn": "#fbf8f0"
+      }
+    },
+    {
+      "id": "ca-phe",
+      "name": "Cà phê",
+      "colors": {
+        "31 Blazer · Thân": "#6a4632",
+        "32 Blazer · Ve": "#573828",
+        "33 Blazer · Sơ mi": "#f7ecd8",
+        "34 Blazer · Cà vạt": "#b5672f",
+        "35 Blazer · Khăn": "#f2dcc0"
+      }
+    },
+    {
+      "id": "ruou-vang",
+      "name": "Rượu vang",
+      "colors": {
+        "31 Blazer · Thân": "#6b1f33",
+        "32 Blazer · Ve": "#571829",
+        "33 Blazer · Sơ mi": "#fdf3ea",
+        "34 Blazer · Cà vạt": "#2b2d3a",
+        "35 Blazer · Khăn": "#f1cfc8"
+      }
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "31 Blazer · Thân": "#3f5a45",
+        "32 Blazer · Ve": "#334a39",
+        "33 Blazer · Sơ mi": "#fbf6e6",
+        "34 Blazer · Cà vạt": "#c58a34",
+        "35 Blazer · Khăn": "#f3e2b8"
+      }
+    },
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {
+        "31 Blazer · Thân": "#e6d8be",
+        "32 Blazer · Ve": "#d8c7a8",
+        "33 Blazer · Sơ mi": "#ffffff",
+        "34 Blazer · Cà vạt": "#3d6b74",
+        "35 Blazer · Khăn": "#ffffff"
+      }
+    }
+  ],
+  "bomber": [
+    {
+      "id": "co-vit",
+      "name": "Cổ vịt",
+      "colors": {}
+    },
+    {
+      "id": "do-do",
+      "name": "Đỏ đô",
+      "colors": {
+        "26 Bomber · Thân": "#8f2436",
+        "27 Bomber · Tay": "#f3e6d0",
+        "28 Bomber · Bo": "#7d1e30",
+        "29 Bomber · Viền": "#f2c14e",
+        "30 Bomber · Hoa": "#f2c14e"
+      }
+    },
+    {
+      "id": "den-trang",
+      "name": "Đen trắng",
+      "colors": {
+        "26 Bomber · Thân": "#2a2c33",
+        "27 Bomber · Tay": "#f4f1ea",
+        "28 Bomber · Bo": "#202228",
+        "29 Bomber · Viền": "#d94a4a",
+        "30 Bomber · Hoa": "#f4f1ea"
+      }
+    },
+    {
+      "id": "oai-huong",
+      "name": "Oải hương",
+      "colors": {
+        "26 Bomber · Thân": "#6c5aa5",
+        "27 Bomber · Tay": "#efe6f7",
+        "28 Bomber · Bo": "#5c4c92",
+        "29 Bomber · Viền": "#f7c6d9",
+        "30 Bomber · Hoa": "#f7c6d9"
+      }
+    },
+    {
+      "id": "xanh-bien",
+      "name": "Xanh biển",
+      "colors": {
+        "26 Bomber · Thân": "#2b5ca6",
+        "27 Bomber · Tay": "#f5f1e6",
+        "28 Bomber · Bo": "#234c8c",
+        "29 Bomber · Viền": "#ffcf5a",
+        "30 Bomber · Hoa": "#ffcf5a"
+      }
+    }
+  ],
+  "cardigan": [
+    {
+      "id": "hong-dao",
+      "name": "Hồng đào",
+      "colors": {}
+    },
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {
+        "38 Cardigan · Len": "#e9d9bb",
+        "39 Cardigan · Bo": "#d6c09a",
+        "40 Cardigan · Áo trong": "#fffaf0",
+        "41 Cardigan · Nhụy": "#e8a13a"
+      }
+    },
+    {
+      "id": "bac-ha",
+      "name": "Bạc hà",
+      "colors": {
+        "38 Cardigan · Len": "#8cc2ae",
+        "39 Cardigan · Bo": "#6ba591",
+        "40 Cardigan · Áo trong": "#fdf8ec",
+        "41 Cardigan · Nhụy": "#f2b84b"
+      }
+    },
+    {
+      "id": "oai-huong",
+      "name": "Oải hương",
+      "colors": {
+        "38 Cardigan · Len": "#a899d0",
+        "39 Cardigan · Bo": "#8b7bbb",
+        "40 Cardigan · Áo trong": "#fdf8f4",
+        "41 Cardigan · Nhụy": "#f2c45a"
+      }
+    },
+    {
+      "id": "nau-gau",
+      "name": "Nâu gấu",
+      "colors": {
+        "38 Cardigan · Len": "#a9754f",
+        "39 Cardigan · Bo": "#8c5c3b",
+        "40 Cardigan · Áo trong": "#fbf0de",
+        "41 Cardigan · Nhụy": "#f0b34a"
+      }
+    }
+  ],
+  "sweatshirt": [
+    {
+      "id": "doi-xanh",
+      "name": "Đội xanh",
+      "colors": {}
+    },
+    {
+      "id": "doi-do",
+      "name": "Đội đỏ",
+      "colors": {
+        "65 Thể thao · Thân": "#a52a35",
+        "66 Thể thao · Tay": "#f1e6d2",
+        "67 Thể thao · Sọc": "#f0b93c"
+      }
+    },
+    {
+      "id": "bien",
+      "name": "Biển",
+      "colors": {
+        "65 Thể thao · Thân": "#2a56a0",
+        "66 Thể thao · Tay": "#f1ece0",
+        "67 Thể thao · Sọc": "#f3a93a"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "65 Thể thao · Thân": "#2c2e35",
+        "66 Thể thao · Tay": "#dcdcd8",
+        "67 Thể thao · Sọc": "#d94a4a"
+      }
+    },
+    {
+      "id": "tim",
+      "name": "Tím",
+      "colors": {
+        "65 Thể thao · Thân": "#6a4f9c",
+        "66 Thể thao · Tay": "#efe6f5",
+        "67 Thể thao · Sọc": "#f0c24b"
+      }
+    }
+  ],
+  "hoodie": [
+    {
+      "id": "ruou-vang",
+      "name": "Rượu vang",
+      "colors": {}
+    },
+    {
+      "id": "xam",
+      "name": "Xám",
+      "colors": {
+        "68 Hoodie · Nỉ": "#8a8f98"
+      }
+    },
+    {
+      "id": "xanh-than",
+      "name": "Xanh than",
+      "colors": {
+        "68 Hoodie · Nỉ": "#2c4372"
+      }
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "68 Hoodie · Nỉ": "#5d7550"
+      }
+    },
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {
+        "68 Hoodie · Nỉ": "#e2d2b4"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "68 Hoodie · Nỉ": "#e08ea2"
+      }
+    }
+  ],
+  "aodai-mai": [
+    {
+      "id": "do-tet",
+      "name": "Đỏ Tết",
+      "colors": {}
+    },
+    {
+      "id": "vang-mai",
+      "name": "Vàng mai",
+      "colors": {
+        "49 Áo dài · Thân": "#e5a52e",
+        "50 Áo dài · Tà": "#c77f1c",
+        "51 Áo dài · Chỉ kim": "#b5412e",
+        "52 Áo dài · Chỉ tơ": "#fff6dc"
+      }
+    },
+    {
+      "id": "hong-sen",
+      "name": "Hồng sen",
+      "colors": {
+        "49 Áo dài · Thân": "#e48aa4",
+        "50 Áo dài · Tà": "#bf5379",
+        "51 Áo dài · Chỉ kim": "#f7d27a",
+        "52 Áo dài · Chỉ tơ": "#fff5ee"
+      }
+    },
+    {
+      "id": "ngoc-bich",
+      "name": "Ngọc bích",
+      "colors": {
+        "49 Áo dài · Thân": "#2f9287",
+        "50 Áo dài · Tà": "#1b6467",
+        "51 Áo dài · Chỉ kim": "#f5cf75",
+        "52 Áo dài · Chỉ tơ": "#fdf7e6"
+      }
+    },
+    {
+      "id": "trang-nga",
+      "name": "Trắng ngà",
+      "colors": {
+        "49 Áo dài · Thân": "#f3eadb",
+        "50 Áo dài · Tà": "#dccab0",
+        "51 Áo dài · Chỉ kim": "#c58f35",
+        "52 Áo dài · Chỉ tơ": "#d9808f"
+      }
+    }
+  ],
+  "aodai-hac": [
+    {
+      "id": "lam-ngoc",
+      "name": "Lam ngọc",
+      "colors": {}
+    },
+    {
+      "id": "do-tet",
+      "name": "Đỏ Tết",
+      "colors": {
+        "49 Áo dài · Thân": "#b3222f",
+        "50 Áo dài · Tà": "#6f1526",
+        "51 Áo dài · Chỉ kim": "#f5c451",
+        "52 Áo dài · Chỉ tơ": "#fff3d6"
+      }
+    },
+    {
+      "id": "xanh-than",
+      "name": "Xanh than",
+      "colors": {
+        "49 Áo dài · Thân": "#243d74",
+        "50 Áo dài · Tà": "#162547",
+        "51 Áo dài · Chỉ kim": "#efc25f",
+        "52 Áo dài · Chỉ tơ": "#fdf5e2"
+      }
+    },
+    {
+      "id": "vang-gam",
+      "name": "Vàng gấm",
+      "colors": {
+        "49 Áo dài · Thân": "#d9a23a",
+        "50 Áo dài · Tà": "#a86f1e",
+        "51 Áo dài · Chỉ kim": "#8c2f26",
+        "52 Áo dài · Chỉ tơ": "#fff6dc"
+      }
+    },
+    {
+      "id": "nau-tram",
+      "name": "Nâu trầm",
+      "colors": {
+        "49 Áo dài · Thân": "#6a4330",
+        "50 Áo dài · Tà": "#452a1f",
+        "51 Áo dài · Chỉ kim": "#eebc62",
+        "52 Áo dài · Chỉ tơ": "#fbeeda"
+      }
+    }
+  ],
+  "tuxedo": [
+    {
+      "id": "hoang-gia",
+      "name": "Hoàng gia",
+      "colors": {}
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "54 Smoking · Veste": "#24252b",
+        "55 Smoking · Ve": "#101115",
+        "56 Smoking · Sơ mi": "#ffffff",
+        "57 Smoking · Nơ": "#15161a",
+        "58 Smoking · Khăn": "#d9dce2"
+      }
+    },
+    {
+      "id": "ruou-vang",
+      "name": "Rượu vang",
+      "colors": {
+        "54 Smoking · Veste": "#6e1c30",
+        "55 Smoking · Ve": "#2b0f18",
+        "56 Smoking · Sơ mi": "#fff8ee",
+        "57 Smoking · Nơ": "#2b0f18",
+        "58 Smoking · Khăn": "#e5c28c"
+      }
+    },
+    {
+      "id": "trang",
+      "name": "Trắng",
+      "colors": {
+        "54 Smoking · Veste": "#f0ebe0",
+        "55 Smoking · Ve": "#d9ccb4",
+        "56 Smoking · Sơ mi": "#ffffff",
+        "57 Smoking · Nơ": "#2a2c33",
+        "58 Smoking · Khăn": "#cfae72"
+      }
+    },
+    {
+      "id": "luc-bao",
+      "name": "Lục bảo",
+      "colors": {
+        "54 Smoking · Veste": "#1f5444",
+        "55 Smoking · Ve": "#0f2b24",
+        "56 Smoking · Sơ mi": "#fffaf0",
+        "57 Smoking · Nơ": "#0f2b24",
+        "58 Smoking · Khăn": "#e0c07a"
+      }
+    }
+  ],
+  "shorts": [
+    {
+      "id": "kaki",
+      "name": "Kaki",
+      "colors": {}
+    },
+    {
+      "id": "than",
+      "name": "Than",
+      "colors": {
+        "11 Quần · Kaki": "#3a3d44"
+      }
+    },
+    {
+      "id": "xanh-bien",
+      "name": "Xanh biển",
+      "colors": {
+        "11 Quần · Kaki": "#3a64a0"
+      }
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "11 Quần · Kaki": "#66744c"
+      }
+    },
+    {
+      "id": "trang-kem",
+      "name": "Trắng kem",
+      "colors": {
+        "11 Quần · Kaki": "#e9dfc8"
+      }
+    }
+  ],
+  "joggers": [
+    {
+      "id": "xanh-thong",
+      "name": "Xanh thông",
+      "colors": {}
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "12 Quần · Jogger": "#26282d"
+      }
+    },
+    {
+      "id": "xam",
+      "name": "Xám",
+      "colors": {
+        "12 Quần · Jogger": "#8b9098"
+      }
+    },
+    {
+      "id": "xanh-than",
+      "name": "Xanh than",
+      "colors": {
+        "12 Quần · Jogger": "#2b3f6b"
+      }
+    },
+    {
+      "id": "do-ruou",
+      "name": "Đỏ rượu",
+      "colors": {
+        "12 Quần · Jogger": "#7c2537"
+      }
+    }
+  ],
+  "cargo": [
+    {
+      "id": "denim",
+      "name": "Denim",
+      "colors": {}
+    },
+    {
+      "id": "kaki",
+      "name": "Kaki",
+      "colors": {
+        "13 Quần · Cargo": "#b1915f"
+      }
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "13 Quần · Cargo": "#5f6c48"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "13 Quần · Cargo": "#2c2e33"
+      }
+    },
+    {
+      "id": "nau",
+      "name": "Nâu",
+      "colors": {
+        "13 Quần · Cargo": "#7a563a"
+      }
+    }
+  ],
+  "trousers": [
+    {
+      "id": "xanh-than",
+      "name": "Xanh than",
+      "colors": {}
+    },
+    {
+      "id": "xam",
+      "name": "Xám",
+      "colors": {
+        "14 Quần · Quần tây": "#6d727b"
+      }
+    },
+    {
+      "id": "nau",
+      "name": "Nâu",
+      "colors": {
+        "14 Quần · Quần tây": "#6b4a36"
+      }
+    },
+    {
+      "id": "be",
+      "name": "Be",
+      "colors": {
+        "14 Quần · Quần tây": "#cdb994"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "14 Quần · Quần tây": "#222327"
+      }
+    }
+  ],
+  "skirt-pleated": [
+    {
+      "id": "dong-phuc",
+      "name": "Đồng phục",
+      "colors": {}
+    },
+    {
+      "id": "do-do",
+      "name": "Đỏ đô",
+      "colors": {
+        "36 Váy · Vải": "#7d2236",
+        "37 Váy · Viền": "#f3e4c8"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "36 Váy · Vải": "#2a2c33",
+        "37 Váy · Viền": "#f1eee6"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "36 Váy · Vải": "#d98a9c",
+        "37 Váy · Viền": "#fff5ec"
+      }
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "36 Váy · Vải": "#4c6650",
+        "37 Váy · Viền": "#f0e0b4"
+      }
+    }
+  ],
+  "trousers-silk": [
+    {
+      "id": "trang-nga",
+      "name": "Trắng ngà",
+      "colors": {}
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "53 Quần · Lụa": "#24252a"
+      }
+    },
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {
+        "53 Quần · Lụa": "#9c2230"
+      }
+    },
+    {
+      "id": "vang",
+      "name": "Vàng",
+      "colors": {
+        "53 Quần · Lụa": "#e5b65a"
+      }
+    },
+    {
+      "id": "hong-phan",
+      "name": "Hồng phấn",
+      "colors": {
+        "53 Quần · Lụa": "#f0c4c4"
+      }
+    }
+  ],
+  "sneaker-runner": [
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {}
+    },
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {
+        "20 Giày · Runner": "#c23b3b"
+      }
+    },
+    {
+      "id": "xanh",
+      "name": "Xanh",
+      "colors": {
+        "20 Giày · Runner": "#3a6fc0"
+      }
+    },
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {
+        "20 Giày · Runner": "#e6dcc6"
+      }
+    }
+  ],
+  "sneakers": [
+    {
+      "id": "xanh-ngoc",
+      "name": "Xanh ngọc",
+      "colors": {}
+    },
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {
+        "17 Giày · Sneaker": "#b5383c"
+      }
+    },
+    {
+      "id": "xanh-bien",
+      "name": "Xanh biển",
+      "colors": {
+        "17 Giày · Sneaker": "#2f5fa8"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "17 Giày · Sneaker": "#e191a3"
+      }
+    }
+  ],
+  "oxford": [
+    {
+      "id": "nau-den",
+      "name": "Nâu đen",
+      "colors": {}
+    },
+    {
+      "id": "nau-bo",
+      "name": "Nâu bò",
+      "colors": {
+        "18 Giày · Oxford": "#8a5030"
+      }
+    },
+    {
+      "id": "do-ruou",
+      "name": "Đỏ rượu",
+      "colors": {
+        "18 Giày · Oxford": "#6a1f2c"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "18 Giày · Oxford": "#1c1c1f"
+      }
+    }
+  ],
+  "sneaker-high": [
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {}
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "19 Giày · High-top": "#26272c"
+      }
+    },
+    {
+      "id": "xanh",
+      "name": "Xanh",
+      "colors": {
+        "19 Giày · High-top": "#2f5ea6"
+      }
+    },
+    {
+      "id": "vang",
+      "name": "Vàng",
+      "colors": {
+        "19 Giày · High-top": "#e0a52f"
+      }
+    }
+  ],
+  "sneaker-slipon": [
+    {
+      "id": "xanh-than",
+      "name": "Xanh than",
+      "colors": {}
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "21 Giày · Slip-on": "#26272c"
+      }
+    },
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {
+        "21 Giày · Slip-on": "#9e3038"
+      }
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "21 Giày · Slip-on": "#5c6e4c"
+      }
+    }
+  ],
+  "sneaker-court": [
+    {
+      "id": "trang",
+      "name": "Trắng",
+      "colors": {}
+    },
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {
+        "22 Giày · Court": "#e9d9b8"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "22 Giày · Court": "#f0bcc4"
+      }
+    },
+    {
+      "id": "xanh",
+      "name": "Xanh",
+      "colors": {
+        "22 Giày · Court": "#a9cbe6"
+      }
+    }
+  ],
+  "sandals": [
+    {
+      "id": "vang",
+      "name": "Vàng",
+      "colors": {}
+    },
+    {
+      "id": "xanh",
+      "name": "Xanh",
+      "colors": {
+        "15 Giày · Sục": "#3d8f88"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "15 Giày · Sục": "#e58a98"
+      }
+    },
+    {
+      "id": "than",
+      "name": "Than",
+      "colors": {
+        "15 Giày · Sục": "#3c4048"
+      }
+    }
+  ],
+  "sandals-flipflop": [
+    {
+      "id": "cam",
+      "name": "Cam",
+      "colors": {}
+    },
+    {
+      "id": "xanh",
+      "name": "Xanh",
+      "colors": {
+        "16 Giày · Xỏ ngón": "#2f7fb5"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "16 Giày · Xỏ ngón": "#e5738f"
+      }
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "16 Giày · Xỏ ngón": "#6c8a4e"
+      }
+    }
+  ],
+  "shoes-stardust": [
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {}
+    },
+    {
+      "id": "xanh",
+      "name": "Xanh",
+      "colors": {
+        "47 Hài · Satin": "#334587",
+        "48 Hài · Nơ": "#ffdf9b"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "47 Hài · Satin": "#f0b7c0",
+        "48 Hài · Nơ": "#fff2e0"
+      }
+    },
+    {
+      "id": "vang",
+      "name": "Vàng",
+      "colors": {
+        "47 Hài · Satin": "#e2ab45",
+        "48 Hài · Nơ": "#fff5dc"
+      }
+    }
+  ],
+  "shoes-celeste": [
+    {
+      "id": "xanh-dem",
+      "name": "Xanh đêm",
+      "colors": {}
+    },
+    {
+      "id": "bac",
+      "name": "Bạc",
+      "colors": {
+        "63 Dạ Tinh · Satin": "#d5dae6",
+        "64 Dạ Tinh · Đá": "#9fd0f0"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "63 Dạ Tinh · Satin": "#e59db4",
+        "64 Dạ Tinh · Đá": "#ffd6e2"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "63 Dạ Tinh · Satin": "#23242b",
+        "64 Dạ Tinh · Đá": "#e5c26a"
+      }
+    }
+  ],
+  "glasses-luna": [
+    {
+      "id": "vang",
+      "name": "Vàng",
+      "colors": {}
+    },
+    {
+      "id": "bac",
+      "name": "Bạc",
+      "colors": {
+        "59 Kính · Gọng": "#c9ced8"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "59 Kính · Gọng": "#2a2b30"
+      }
+    },
+    {
+      "id": "vang-hong",
+      "name": "Vàng hồng",
+      "colors": {
+        "59 Kính · Gọng": "#d79a88"
+      }
+    }
+  ],
+  "tiara-astra": [
+    {
+      "id": "lam",
+      "name": "Lam",
+      "colors": {}
+    },
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {
+        "60 Miện · Đá": "#c7324a"
+      }
+    },
+    {
+      "id": "luc",
+      "name": "Lục",
+      "colors": {
+        "60 Miện · Đá": "#2fa37c"
+      }
+    },
+    {
+      "id": "tim",
+      "name": "Tím",
+      "colors": {
+        "60 Miện · Đá": "#8a5fc9"
+      }
+    }
+  ],
+  "earrings-dew": [
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {}
+    },
+    {
+      "id": "lam",
+      "name": "Lam",
+      "colors": {
+        "61 Hoa tai · Đá": "#3c7fd0"
+      }
+    },
+    {
+      "id": "luc",
+      "name": "Lục",
+      "colors": {
+        "61 Hoa tai · Đá": "#2fa37c"
+      }
+    },
+    {
+      "id": "vang",
+      "name": "Vàng",
+      "colors": {
+        "61 Hoa tai · Đá": "#f0b63e"
+      }
+    }
+  ],
+  "pin-polaris": [
+    {
+      "id": "lam",
+      "name": "Lam",
+      "colors": {}
+    },
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {
+        "62 Ghim · Đá": "#c7324a"
+      }
+    },
+    {
+      "id": "luc",
+      "name": "Lục",
+      "colors": {
+        "62 Ghim · Đá": "#2fa37c"
+      }
+    },
+    {
+      "id": "tim",
+      "name": "Tím",
+      "colors": {
+        "62 Ghim · Đá": "#8a5fc9"
+      }
+    }
   ]
 }

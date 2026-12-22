@@ -1,49 +1,35 @@
 "use client";
 
-import {
-  Canvas,
-  extend,
-  useFrame,
-  useLoader,
-  useThree,
-} from "@react-three/fiber";
-import {
-  OrbitControls,
-  useAnimations,
-  useGLTF,
-  useProgress,
-} from "@react-three/drei";
+import { Canvas, extend, useLoader, useThree } from "@react-three/fiber";
+import { OrbitControls, useProgress } from "@react-three/drei";
 import {
   Suspense,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
   useTransition,
 } from "react";
 import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { color, luminance, texture } from "three/tsl";
 import * as THREE from "three/webgpu";
 import { lightAt } from "@avoria/game-client/environment";
 import { GameSelect } from "../../../components/GameSelect";
 import { Segmented } from "../../../components/Segmented";
-import FemaleAvatar, {
-  FEMALE_WARDROBE,
+import Avatar from "./Avatar";
+import {
+  CATALOG,
   PALETTES,
-  femaleOutfit,
-  type FemaleOutfit,
-} from "./FemaleAvatar";
-import { retarget } from "./retarget";
+  fits,
+  initialOutfit,
+  wornFiles,
+  type Outfit,
+  type SlotName,
+} from "./catalog";
 import styles from "./wardrobe.module.css";
 
 extend(THREE as never);
 
 const DIR = "/models/characters/wardrobe/";
-const MALE01 = "/models/characters/male_01.glb";
-const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";
 const q = new URLSearchParams(window.location.search);
-const asset = (name: string) => DIR + name + ".glb?v=20261220-seam";
 const CLIPS = {
   rest: "Dáng gốc",
   idle: "Đứng nghỉ",
@@ -66,57 +52,11 @@ const CLIP_OPTIONS = Object.entries(CLIPS).map(([value, label]) => ({
   value,
   label,
 }));
-const SLOTS = {
-  hair: {
-    label: "Kiểu tóc",
-    initial: "hair-bun",
-    options: {
-      "hair-original": "Origin",
-      "hair-fluffy": "Mái rủ",
-      "hair-curly": "Xoăn",
-      "hair-wolf": "Layer",
-      "hair-bun": "Búi cao",
-      "": "Trọc",
-    },
-  },
-  top: {
-    label: "Áo",
-    initial: "bomber",
-    options: {
-      bomber: "Bomber",
-      tee: "Áo thun",
-      sweatshirt: "Thể thao",
-      hoodie: "Hoodie",
-      blazer: "Blazer",
-      "": "Bỏ áo",
-    },
-  },
-  bottom: {
-    label: "Quần",
-    initial: "cargo",
-    options: {
-      cargo: "Túi hộp",
-      "cargo-canvas": "Túi hộp vải mới",
-      shorts: "Quần đùi",
-      joggers: "Jogger",
-      trousers: "Quần tây",
-      "": "Bỏ quần",
-    },
-  },
-  shoes: {
-    label: "Giày dép",
-    initial: "sneakers",
-    options: {
-      sneakers: "Sneaker",
-      oxford: "Oxford",
-      "sandals-slide": "Dép quai ngang",
-      "sandals-flipflop": "Dép xỏ ngón",
-      "": "Chân trần",
-    },
-  },
-} as const;
-type Slot = keyof typeof SLOTS;
-type Outfit = Record<Slot, string>;
+const NEEDS: Record<string, string> = {
+  "pin-polaris": "Cần mặc Tuxedo",
+  "tiara-astra": "Cần tóc búi cao và bỏ mấn",
+  "headpiece-mai": "Cần tóc búi cao và bỏ miện",
+};
 const DYES = [
   "#281e22",
   "#784329",
@@ -126,163 +66,6 @@ const DYES = [
   "#695697",
   "#306e73",
 ];
-const DYE_GAIN: Record<string, number> = {
-  "hair-original": 26,
-  "hair-bun": 20,
-  "hair-fluffy": 27,
-  "hair-curly": 40,
-  "hair-wolf": 7.6,
-};
-
-function initialItem(slot: Slot) {
-  if (
-    (slot === "top" && q.get("tee") === "0") ||
-    (slot === "bottom" && q.get("shorts") === "0")
-  )
-    return "";
-  const value = q.get(slot);
-  return value !== null && Object.hasOwn(SLOTS[slot].options, value)
-    ? value
-    : SLOTS[slot].initial;
-}
-
-const isSkinned = (o: THREE.Object3D | undefined): o is THREE.SkinnedMesh =>
-  !!o && (o as THREE.SkinnedMesh).isSkinnedMesh === true;
-
-interface ItemProps {
-  body: THREE.Object3D;
-  file: string;
-  dye: string;
-}
-
-function Item({ body, file, dye }: ItemProps) {
-  const { scene } = useGLTF(asset(file), true);
-  const { meshes, dyed } = useMemo(() => {
-    const source = body.getObjectByProperty("isSkinnedMesh", true);
-    if (!isSkinned(source)) throw new Error("Thiếu skeleton của nhân vật");
-    const meshes: THREE.SkinnedMesh[] = [];
-    let dyed: THREE.MeshStandardNodeMaterial | undefined;
-    scene.traverse((o) => {
-      if (!isSkinned(o)) return;
-      const skeleton = source.skeleton;
-      if (o.skeleton.bones.some((b, i) => b.name !== skeleton.bones[i]?.name)) {
-        throw new Error("Sai thứ tự xương trong " + file);
-      }
-      // Mỗi món được xuất từ cùng bind pose. Dùng chung skeleton để đổi đồ giữa clip.
-      const m = new THREE.SkinnedMesh(o.geometry, o.material);
-      m.name = file;
-      m.bind(skeleton, o.bindMatrix);
-      m.frustumCulled = false;
-      if (
-        dye &&
-        o.material instanceof THREE.MeshStandardMaterial &&
-        o.material.map
-      ) {
-        dyed = new THREE.MeshStandardNodeMaterial();
-        dyed.roughness = o.material.roughness;
-        dyed.metalness = o.material.metalness;
-        // Giữ sáng tối từng lọn như node Nhuộm tóc trong Blender.
-        dyed.colorNode = luminance(texture(o.material.map).rgb)
-          .mul(DYE_GAIN[file] ?? 1)
-          .clamp(0, 1)
-          .mul(color(dye));
-        m.material = dyed;
-      }
-      meshes.push(m);
-    });
-    return { meshes, dyed };
-  }, [body, scene, file, dye]);
-  useEffect(() => () => dyed?.dispose(), [dyed]);
-  return meshes.map((m, i) => <primitive key={i} object={m} dispose={null} />);
-}
-
-interface AvatarProps {
-  outfit: Outfit;
-  clip: string;
-  dye: string;
-  close: boolean;
-}
-
-function Avatar({ outfit, clip, dye, close }: AvatarProps) {
-  const { scene } = useGLTF(q.get("base") ?? asset("base-male"), true);
-  const { animations } = useGLTF(ANIMS);
-  const ref = useGLTF(MALE01, true).scene;
-  const model = useMemo(() => clone(scene), [scene]);
-  const clips = useMemo(
-    () => retarget(animations, model, ref),
-    [animations, model, ref],
-  );
-  const { actions } = useAnimations(clips, model);
-  useEffect(() => {
-    const a = actions[clip];
-    a?.reset().fadeIn(0.2).play();
-    // ?t=0.4 dừng clip ở tỉ lệ thời lượng đó để chụp đối chứng cùng khung
-    const t = q.get("t");
-    if (a && t && Number.isFinite(Number(t))) {
-      a.time = a.getClip().duration * THREE.MathUtils.clamp(Number(t), 0, 1);
-      a.paused = true;
-    }
-    return () => {
-      a?.stop();
-    };
-  }, [actions, clip]);
-  const { top, bottom, shoes, hair } = outfit;
-  useLayoutEffect(() => {
-    const longSleeves = top !== "" && top !== "tee";
-    const longPants = bottom !== "" && bottom !== "shorts";
-    // Các cặp mesh là hai trạng thái của cùng Mask modifier trong Blender.
-    const visible: Record<string, boolean> = {
-      Body_Torso: !top,
-      Body_UpperArm: !top,
-      Body_Sleeve: top === "tee",
-      Body_Forearm: !longSleeves,
-      Body_Hand: longSleeves,
-      Body_Hips: !bottom,
-      Body_Thigh: !longPants,
-      Body_Shin: !longPants,
-      Body_Ankle: longPants,
-    };
-    for (const [name, show] of Object.entries(visible)) {
-      const part = model.getObjectByName(name);
-      if (part) part.visible = show;
-    }
-    const head = model.getObjectByName("Body_Head");
-    if (isSkinned(head) && head.morphTargetInfluences) {
-      const neck = head.morphTargetDictionary?.BomberNeck;
-      if (neck !== undefined)
-        head.morphTargetInfluences[neck] = Number(top === "bomber");
-    }
-  }, [model, top, bottom]);
-  const lift = !shoes ? 0 : shoes.startsWith("sandals") ? 0.014 : 0.022;
-  const headBone = useMemo(
-    () => model.getObjectByName("mixamorigHead"),
-    [model],
-  );
-  const center = useMemo(() => new THREE.Vector3(), []);
-  useFrame(() => {
-    model.position.set(0, lift, 0);
-    if (close && headBone && clip !== "rest") {
-      headBone.getWorldPosition(center);
-      model.position.sub(center);
-      model.position.y += 1.4;
-    }
-  });
-  return (
-    <primitive object={model} dispose={null}>
-      {Object.values(outfit)
-        .filter(Boolean)
-        .map((file) => (
-          <Item
-            key={file}
-            body={model}
-            file={file}
-            dye={file === hair ? dye : ""}
-          />
-        ))}
-    </primitive>
-  );
-}
-
 interface LightingProps {
   preview: boolean;
 }
@@ -368,6 +151,43 @@ function Framing({ view, clip }: FramingProps) {
   return <OrbitControls target={target} makeDefault />;
 }
 
+const paletteOf = (file: string, id?: string) =>
+  PALETTES[file]?.find((p) => p.id === id) ?? PALETTES[file]?.[0];
+
+interface PaletteRowProps {
+  name: string;
+  file: string;
+  defaults: Record<string, string>;
+  picked?: string;
+  onPick: (id: string) => void;
+}
+
+function PaletteRow({ name, file, defaults, picked, onPick }: PaletteRowProps) {
+  const palettes = PALETTES[file] ?? [];
+  const current = paletteOf(file, picked);
+  return (
+    <div className={styles.palettes} role="group" aria-label={"Bộ màu " + name}>
+      {palettes.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          aria-pressed={current === p}
+          onClick={() => onPick(p.id)}
+        >
+          <span aria-hidden="true">
+            {Object.values({ ...defaults, ...p.colors })
+              .slice(0, 4)
+              .map((hex, i) => (
+                <i key={i} style={{ background: hex }} />
+              ))}
+          </span>
+          {p.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function WardrobeLab() {
   const [clip, setClip] = useState(
     CLIP_OPTIONS.find((option) => option.value === q.get("clip"))?.value ??
@@ -379,21 +199,44 @@ export default function WardrobeLab() {
   const [light, setLight] = useState<string>(
     q.get("light") === "game" ? "Nắng trưa" : "Material Preview",
   );
-  const [outfit, setOutfit] = useState<Outfit>(() => ({
-    top: initialItem("top"),
-    bottom: initialItem("bottom"),
-    shoes: initialItem("shoes"),
-    hair: initialItem("hair"),
-  }));
   const [dye, setDye] = useState("");
   const [body, setBody] = useState<string>(
     q.get("body") === "nu" ? "Nữ" : "Nam",
   );
-  const [female, setFemale] = useState<FemaleOutfit>(() => femaleOutfit(q));
-  const [paletteId, setPaletteId] = useState(q.get("palette") ?? "");
-  const girl = body === "Nữ";
-  const palettes = PALETTES[female.dress] ?? [];
-  const palette = palettes.find((p) => p.id === paletteId) ?? palettes[0];
+  const [outfits, setOutfits] = useState<Record<string, Outfit>>(() =>
+    Object.fromEntries(
+      Object.entries(CATALOG).map(([name, c]) => [name, initialOutfit(c, q)]),
+    ),
+  );
+  // Bộ màu nhớ theo từng món, nên đổi qua lại không mất lựa chọn.
+  const [picked, setPicked] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      (q.get("palette") ?? "")
+        .split(",")
+        .filter(Boolean)
+        .map((pair) => pair.split(":")),
+    ),
+  );
+  const catalog = CATALOG[body]!;
+  const outfit = outfits[body]!;
+  const files = useMemo(() => wornFiles(catalog, outfit), [catalog, outfit]);
+  const colors = useMemo(() => {
+    const all: Record<string, string> = dye ? { "03 Màu tóc": dye } : {};
+    // Đầm đứng trước để hài đi theo màu đầm, trừ khi hài được chọn màu riêng.
+    for (const file of [...files].sort(
+      (a, b) => Number(b === outfit.dress) - Number(a === outfit.dress),
+    ))
+      Object.assign(all, paletteOf(file, picked[file])?.colors);
+    return all;
+  }, [files, picked, dye, outfit.dress]);
+  const wear = (slot: SlotName, value: string) =>
+    startTransition(() =>
+      setOutfits((old) => ({
+        ...old,
+        [body]: { ...old[body]!, [slot]: value },
+      })),
+    );
+  const accessories = outfit.accessory.split(",").filter(Boolean);
   const [loading, startTransition] = useTransition();
   const downloading = useProgress((state) => state.active);
 
@@ -438,21 +281,14 @@ export default function WardrobeLab() {
           <Framing view={view} clip={clip} />
           <Suspense fallback={null}>
             <Lighting preview={light === "Material Preview"} />
-            {girl ? (
-              <FemaleAvatar
-                outfit={female}
-                clip={clip}
-                colors={palette?.colors}
-                hairDye={dye}
-              />
-            ) : (
-              <Avatar
-                outfit={outfit}
-                clip={clip}
-                dye={dye}
-                close={view === "Cận mặt"}
-              />
-            )}
+            <Avatar
+              key={body}
+              catalog={catalog}
+              files={files}
+              clip={clip}
+              colors={colors}
+              close={view === "Cận mặt"}
+            />
           </Suspense>
         </Canvas>
         {downloading && (
@@ -495,11 +331,12 @@ export default function WardrobeLab() {
             onValueChange={setClip}
           />
         </div>
-        {girl &&
-          FEMALE_WARDROBE.filter(
+        {catalog.slots
+          .filter(
             ({ slot }) =>
-              !female.dress || (slot !== "top" && slot !== "bottom"),
-          ).map(({ slot, label, options }) => (
+              !outfit.dress || (slot !== "top" && slot !== "bottom"),
+          )
+          .map(({ slot, label, options }) => (
             <div
               key={slot}
               className={styles.slot}
@@ -508,75 +345,59 @@ export default function WardrobeLab() {
             >
               <strong>{label}</strong>
               <div className={styles.choices}>
-                {Object.entries(options).map(([value, name]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={female[slot] === value}
-                    onClick={() =>
-                      startTransition(() =>
-                        setFemale((old) => ({ ...old, [slot]: value })),
-                      )
-                    }
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-              {slot === "hair" && hairDyes}
-              {slot === "dress" && palettes.length > 0 && (
-                <div
-                  className={styles.palettes}
-                  role="group"
-                  aria-label="Bộ màu"
-                >
-                  {palettes.map((p) => (
+                {Object.entries(options).map(([value, name]) => {
+                  const extra = slot === "accessory";
+                  const usable =
+                    !extra ||
+                    fits(
+                      catalog,
+                      files.filter((f) => f !== value),
+                      value,
+                    );
+                  const on = extra
+                    ? files.includes(value)
+                    : outfit[slot] === value;
+                  return (
                     <button
-                      key={p.id}
+                      key={value}
                       type="button"
-                      aria-pressed={palette === p}
-                      onClick={() => setPaletteId(p.id)}
+                      aria-pressed={on}
+                      disabled={!usable}
+                      title={usable ? undefined : NEEDS[value]}
+                      onClick={() =>
+                        wear(
+                          slot,
+                          !extra
+                            ? value
+                            : (accessories.includes(value)
+                                ? accessories.filter((a) => a !== value)
+                                : [...accessories, value]
+                              ).join(","),
+                        )
+                      }
                     >
-                      <span aria-hidden="true">
-                        {Object.values(p.colors)
-                          .slice(0, 4)
-                          .map((hex) => (
-                            <i key={hex} style={{ background: hex }} />
-                          ))}
-                      </span>
-                      {p.name}
+                      {name}
                     </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        {!girl &&
-          (Object.keys(SLOTS) as Slot[]).map((slot) => (
-            <div
-              key={slot}
-              className={styles.slot}
-              role="group"
-              aria-label={SLOTS[slot].label}
-            >
-              <strong>{SLOTS[slot].label}</strong>
-              <div className={styles.choices}>
-                {Object.entries(SLOTS[slot].options).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={outfit[slot] === value}
-                    onClick={() =>
-                      startTransition(() =>
-                        setOutfit((old) => ({ ...old, [slot]: value })),
-                      )
-                    }
-                  >
-                    {label}
-                  </button>
-                ))}
+                  );
+                })}
               </div>
               {slot === "hair" && outfit.hair && hairDyes}
+              {slot !== "hair" &&
+                outfit[slot]
+                  .split(",")
+                  .filter((file) => files.includes(file))
+                  .map((file) => (
+                    <PaletteRow
+                      key={file}
+                      name={options[file]!}
+                      file={file}
+                      defaults={catalog.rules.dyes[file] ?? {}}
+                      picked={picked[file]}
+                      onPick={(id) =>
+                        setPicked((old) => ({ ...old, [file]: id }))
+                      }
+                    />
+                  ))}
             </div>
           ))}
         <p role="status">

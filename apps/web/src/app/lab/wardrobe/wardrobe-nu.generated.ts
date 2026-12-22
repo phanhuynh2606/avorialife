@@ -1,0 +1,764 @@
+// Sinh bởi scripts/export-wardrobe.py, không sửa tay.
+import type { WardrobeRules } from "./rules";
+
+export const rules: WardrobeRules = {
+  items: {
+    "sneaker-runner": { "06 Giày dép": 1 },
+    "sneaker-court": { "06 Giày dép": 10 },
+    sneakers: { "06 Giày dép": 6 },
+    "sneaker-high": { "06 Giày dép": 8 },
+    oxford: { "06 Giày dép": 7 },
+    cargo: { "05 Quần": 2 },
+    joggers: { "05 Quần": 5 },
+    trousers: { "05 Quần": 6 },
+    "dress-galaxy": { "04 Đầm · Ngân Hà": 1 },
+    "sneaker-slipon": { "06 Giày dép": 9 },
+    "hair-wolf": { "01 Tóc": 7 },
+    "trousers-silk": { "05 Quần": 4 },
+    sandals: { "06 Giày dép": 4 },
+    "hair-waves": { "01 Tóc": 2 },
+    "hair-bob": { "01 Tóc": 1 },
+    shorts: { "05 Quần": 1 },
+    "hair-bun": { "01 Tóc": 3 },
+    polo: { "04 Áo": 2 },
+    cardigan: { "04 Áo": 6 },
+    "hair-space-buns": { "01 Tóc": 8 },
+    "hair-braids": { "01 Tóc": 6 },
+    bomber: { "04 Áo": 5 },
+    blazer: { "04 Áo": 4 },
+    "hair-ponytail": { "01 Tóc": 5 },
+    "aodai-mai": { "04 Áo": 7 },
+    "hair-straight": { "01 Tóc": 4 },
+    "skirt-pleated": { "05 Quần": 3 },
+    "sandals-flipflop": { "06 Giày dép": 5 },
+    hoodie: { "04 Áo": 9 },
+    sweatshirt: { "04 Áo": 8 },
+    "shoes-celeste": { "06 Giày dép": 3 },
+    "tiara-astra": { "01 Miện · Tinh Tú": 1 },
+    "tee-base": { "04 Áo": 3 },
+    "shoes-stardust": { "06 Giày dép": 2 },
+    "headpiece-mai": { "01 Mấn · Mai Xuân": 1 },
+    tee: { "04 Áo": 1 },
+    "glasses-luna": { "01 Kính · Viên Nguyệt": 1 },
+    "earrings-dew": { "01 Hoa tai · Giọt Sương": 1 },
+  },
+  needs: {
+    "tiara-astra": (s) =>
+      !(!s("01 Miện · Tinh Tú") || s("01 Tóc") !== 3 || s("01 Mấn · Mai Xuân")),
+    "headpiece-mai": (s) => !(s("01 Tóc") !== 3 || !s("01 Mấn · Mai Xuân")),
+  },
+  // Thứ tự trùng số bit trong thuộc tính _hide của base.glb
+  hide: [
+    (s) => s("04 Áo") === 2 && !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới Polo
+    (s) =>
+      (s("05 Quần") === 2 || (4 <= s("05 Quần") && s("05 Quần") <= 6)) &&
+      !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới Cargo
+    (s) => s("04 Áo") === 1 && !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới Tee
+    (s) => s("04 Áo") === 3 && !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới Base
+    (s) => s("05 Quần") === 1 && !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới Kaki
+    (s) =>
+      ((4 <= s("04 Áo") && s("04 Áo") <= 5) ||
+        (7 <= s("04 Áo") && s("04 Áo") <= 8)) &&
+      !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới áo khoác
+    (s) => s("04 Áo") === 9 && !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới Hoodie
+    (s) => s("05 Quần") === 3 && !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới váy
+    (s) => s("04 Áo") === 6 && !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới Cardigan
+    (s) =>
+      ((s("05 Quần") === 3 && s("04 Áo") > 0) ||
+        (s("04 Áo") === 6 && s("05 Quần") > 0)) &&
+      !s("04 Đầm · Ngân Hà"), // Base_Female Ẩn eo khi phối váy hoặc Cardigan
+    (s) => s("04 Đầm · Ngân Hà"), // Base_Female Ẩn dưới đầm
+  ],
+  dyes: {
+    "sneaker-runner": { "20 Giày · Runner": "#191b21" },
+    "sneaker-court": { "22 Giày · Court": "#f7f6f3" },
+    sneakers: { "17 Giày · Sneaker": "#21605c" },
+    "sneaker-high": { "19 Giày · High-top": "#b43638" },
+    oxford: { "18 Giày · Oxford": "#291815" },
+    cargo: { "13 Quần · Cargo": "#365371" },
+    joggers: { "12 Quần · Jogger": "#294c52" },
+    trousers: { "14 Quần · Quần tây": "#172338" },
+    "dress-galaxy": {
+      "42 Đầm · Satin": "#19295e",
+      "43 Đầm · Tà phủ": "#7563bc",
+      "44 Đầm · Lụa": "#bcdafe",
+      "45 Đầm · Thêu": "#ffcf74",
+      "46 Đầm · Đá": "#138cba",
+    },
+    "sneaker-slipon": { "21 Giày · Slip-on": "#41486c" },
+    "hair-wolf": { "03 Màu tóc": "#4e2d21" },
+    "trousers-silk": { "53 Quần · Lụa": "#ffefd2" },
+    sandals: { "15 Giày · Sục": "#e8a434" },
+    "hair-waves": { "03 Màu tóc": "#4e2d21" },
+    "hair-bob": { "03 Màu tóc": "#4e2d21" },
+    shorts: { "11 Quần · Kaki": "#a67942" },
+    "hair-bun": { "03 Màu tóc": "#4e2d21" },
+    polo: {
+      "07 Polo · Thân": "#f6ead2",
+      "08 Polo · Cổ": "#124b48",
+      "09 Polo · Bo tay": "#124b48",
+      "10 Polo · Viền": "#e9a749",
+    },
+    cardigan: {
+      "38 Cardigan · Len": "#c97773",
+      "39 Cardigan · Bo": "#ad5559",
+      "40 Cardigan · Áo trong": "#ffefda",
+      "41 Cardigan · Nhụy": "#e7a448",
+    },
+    "hair-space-buns": { "03 Màu tóc": "#4e2d21" },
+    "hair-braids": { "03 Màu tóc": "#4e2d21" },
+    bomber: {
+      "26 Bomber · Thân": "#0c454c",
+      "27 Bomber · Tay": "#eddbbf",
+      "28 Bomber · Bo": "#104347",
+      "29 Bomber · Viền": "#ee793c",
+      "30 Bomber · Hoa": "#e86c2f",
+    },
+    blazer: {
+      "31 Blazer · Thân": "#152642",
+      "32 Blazer · Ve": "#15233e",
+      "33 Blazer · Sơ mi": "#fff7e5",
+      "34 Blazer · Cà vạt": "#7e0e27",
+      "35 Blazer · Khăn": "#ffedcf",
+    },
+    "hair-ponytail": { "03 Màu tóc": "#4e2d21" },
+    "aodai-mai": {
+      "49 Áo dài · Thân": "#b70924",
+      "50 Áo dài · Tà": "#710731",
+      "51 Áo dài · Chỉ kim": "#ffbf32",
+      "52 Áo dài · Chỉ tơ": "#fff6d9",
+    },
+    "hair-straight": { "03 Màu tóc": "#4e2d21" },
+    "skirt-pleated": { "36 Váy · Vải": "#35465d", "37 Váy · Viền": "#f0d6b3" },
+    "sandals-flipflop": { "16 Giày · Xỏ ngón": "#e36947" },
+    hoodie: { "68 Hoodie · Nỉ": "#5b1222" },
+    sweatshirt: {
+      "65 Thể thao · Thân": "#15524d",
+      "66 Thể thao · Tay": "#e7d8b5",
+      "67 Thể thao · Sọc": "#c88c17",
+    },
+    "shoes-celeste": {
+      "63 Dạ Tinh · Satin": "#293b78",
+      "64 Dạ Tinh · Đá": "#5fc5fd",
+    },
+    "tiara-astra": { "60 Miện · Đá": "#387bcd" },
+    "tee-base": { "25 Base · Vải": "#ede5d4" },
+    "shoes-stardust": { "47 Hài · Satin": "#990e29", "48 Hài · Nơ": "#ffdf9b" },
+    "headpiece-mai": {
+      "49 Áo dài · Thân": "#b70924",
+      "50 Áo dài · Tà": "#710731",
+      "51 Áo dài · Chỉ kim": "#ffbf32",
+      "52 Áo dài · Chỉ tơ": "#fff6d9",
+    },
+    tee: { "24 Tee · Vải": "#ed8826" },
+    "glasses-luna": { "59 Kính · Gọng": "#b27b43" },
+    "earrings-dew": { "61 Hoa tai · Đá": "#c52332" },
+  },
+  lift: (s) =>
+    s("06 Giày dép") === 10
+      ? 0.022
+      : s("06 Giày dép") === 9
+        ? 0.022
+        : s("06 Giày dép") === 8
+          ? 0.022
+          : s("06 Giày dép") === 7
+            ? 0.022
+            : s("06 Giày dép") === 6
+              ? 0.022
+              : s("06 Giày dép") === 5
+                ? 0.0144
+                : s("06 Giày dép") === 4
+                  ? 0.014
+                  : s("06 Giày dép") === 3
+                    ? 0.047
+                    : s("06 Giày dép") === 2
+                      ? 0.047
+                      : s("06 Giày dép") === 1
+                        ? 0.022
+                        : 0,
+  morphs: {
+    base: {
+      "Guốc · Dốc bàn chân": (_, s) =>
+        s("06 Giày dép") === 2 || s("06 Giày dép") === 3,
+    },
+    "dress-galaxy": {
+      "Gấu · Bước": (p) =>
+        Math.min(1, Math.max(0, (0.865 - p.head("mixamorigHips", 2)) * 13.6)),
+      "Đùi · Left": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            Math.max(
+              (p.head("mixamorigLeftUpLeg", 1) -
+                p.head("mixamorigLeftLeg", 1) -
+                0.064) *
+                3.65,
+              (p.head("mixamorigLeftLeg", 2) -
+                p.head("mixamorigLeftUpLeg", 2) +
+                0.27) *
+                3.7,
+            ),
+          ),
+        ),
+      "Đuôi · Left": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (p.head("mixamorigLeftFoot", 1) -
+              p.head("mixamorigLeftUpLeg", 1) -
+              0.118) *
+              2.54,
+          ),
+        ),
+      "Sườn · Left": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (1 *
+              (p.head("mixamorigLeftFoot", 0) -
+                p.head("mixamorigLeftUpLeg", 0)) -
+              0.187) *
+              4.9,
+          ),
+        ),
+      "Bước · Left": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (p.head("mixamorigLeftUpLeg", 1) -
+              p.head("mixamorigLeftFoot", 1) -
+              0.102) *
+              4.9,
+          ),
+        ),
+      "Drapé · Left": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            Math.min(
+              (0.413 -
+                1 *
+                  (p.head("mixamorigLeftHandPinky3", 0) -
+                    p.head("mixamorigHips", 0))) *
+                9.2,
+              (0.305 -
+                Math.abs(
+                  p.head("mixamorigLeftHandPinky3", 1) -
+                    p.head("mixamorigHips", 1),
+                )) *
+                8,
+              (1.02 - p.head("mixamorigLeftHandPinky3", 2)) * 6,
+            ),
+          ),
+        ),
+      "Đùi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            Math.max(
+              (p.head("mixamorigRightUpLeg", 1) -
+                p.head("mixamorigRightLeg", 1) -
+                0.064) *
+                3.65,
+              (p.head("mixamorigRightLeg", 2) -
+                p.head("mixamorigRightUpLeg", 2) +
+                0.27) *
+                3.7,
+            ),
+          ),
+        ),
+      "Đuôi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (p.head("mixamorigRightFoot", 1) -
+              p.head("mixamorigRightUpLeg", 1) -
+              0.118) *
+              2.54,
+          ),
+        ),
+      "Sườn · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (-1 *
+              (p.head("mixamorigRightFoot", 0) -
+                p.head("mixamorigRightUpLeg", 0)) -
+              0.187) *
+              4.9,
+          ),
+        ),
+      "Bước · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (p.head("mixamorigRightUpLeg", 1) -
+              p.head("mixamorigRightFoot", 1) -
+              0.102) *
+              4.9,
+          ),
+        ),
+      "Drapé · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            Math.min(
+              (0.413 -
+                -1 *
+                  (p.head("mixamorigRightHandPinky3", 0) -
+                    p.head("mixamorigHips", 0))) *
+                9.2,
+              (0.305 -
+                Math.abs(
+                  p.head("mixamorigRightHandPinky3", 1) -
+                    p.head("mixamorigHips", 1),
+                )) *
+                8,
+              (1.02 - p.head("mixamorigRightHandPinky3", 2)) * 6,
+            ),
+          ),
+        ),
+    },
+    shorts: {
+      "Ngồi · Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.59) / 0.96)),
+      "Ngồi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.59) / 0.96),
+        ),
+    },
+    polo: {
+      "Váy · Đùi Left": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Váy · Đùi Right": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Ngồi · Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.35) / 0.95)),
+      "Ngồi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.35) / 0.95),
+        ),
+    },
+    cardigan: {
+      "Ngồi · Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.59) / 0.96)),
+      "Cargo · Left": (p, s) =>
+        s("05 Quần") === 2
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.59) / 0.96),
+            )
+          : 0,
+      "Ngồi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.59) / 0.96),
+        ),
+      "Cargo · Right": (p, s) =>
+        s("05 Quần") === 2
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.59) / 0.96),
+            )
+          : 0,
+      "Váy · Đùi Left": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Váy · Đùi Right": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+    },
+    bomber: {
+      "Ngồi · Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.59) / 0.96)),
+      "Cargo · Left": (p, s) =>
+        s("05 Quần") === 2
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.59) / 0.96),
+            )
+          : 0,
+      "Ngồi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.59) / 0.96),
+        ),
+      "Cargo · Right": (p, s) =>
+        s("05 Quần") === 2
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.59) / 0.96),
+            )
+          : 0,
+      "Váy · Đùi Left": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Váy · Đùi Right": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+    },
+    blazer: {
+      "Ngồi · Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.59) / 0.96)),
+      "Cargo · Left": (p, s) =>
+        s("05 Quần") === 2
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.59) / 0.96),
+            )
+          : 0,
+      "Ngồi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.59) / 0.96),
+        ),
+      "Cargo · Right": (p, s) =>
+        s("05 Quần") === 2
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.59) / 0.96),
+            )
+          : 0,
+      "Váy · Đùi Left": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Váy · Đùi Right": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+    },
+    "aodai-mai": {
+      "Tà trước · Bước": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            Math.max(
+              Math.atan2(
+                p.head("mixamorigLeftUpLeg", 1) - p.head("mixamorigLeftLeg", 1),
+                p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+              ),
+              Math.atan2(
+                p.head("mixamorigRightUpLeg", 1) -
+                  p.head("mixamorigRightLeg", 1),
+                p.head("mixamorigRightUpLeg", 2) -
+                  p.head("mixamorigRightLeg", 2),
+              ),
+            ) / 0.747,
+          ),
+        ),
+      "Tà trước · Ngồi": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (Math.max(
+              Math.atan2(
+                p.head("mixamorigLeftUpLeg", 1) - p.head("mixamorigLeftLeg", 1),
+                p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+              ),
+              Math.atan2(
+                p.head("mixamorigRightUpLeg", 1) -
+                  p.head("mixamorigRightLeg", 1),
+                p.head("mixamorigRightUpLeg", 2) -
+                  p.head("mixamorigRightLeg", 2),
+              ),
+            ) -
+              0.747) /
+              0.824,
+          ),
+        ),
+      "Tà trước · Vươn chân": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            Math.max(
+              p.head("mixamorigLeftLeg", 1) - p.head("mixamorigLeftFoot", 1),
+              p.head("mixamorigRightLeg", 1) - p.head("mixamorigRightFoot", 1),
+            ) * 3.2,
+          ),
+        ),
+      "Tà sau · Bước": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            Math.max(
+              p.head("mixamorigLeftLeg", 1) - p.head("mixamorigLeftUpLeg", 1),
+              p.head("mixamorigRightLeg", 1) - p.head("mixamorigRightUpLeg", 1),
+            ) * 6.4,
+          ),
+        ),
+      "Tà sau · Gót": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            Math.min(
+              1,
+              Math.max(
+                0,
+                (Math.max(
+                  p.head("mixamorigLeftFoot", 1) -
+                    p.head("mixamorigLeftUpLeg", 1),
+                  p.head("mixamorigRightFoot", 1) -
+                    p.head("mixamorigRightUpLeg", 1),
+                ) -
+                  0.051) *
+                  2.8,
+              ),
+            ) *
+              (1 -
+                Math.min(
+                  1,
+                  Math.max(
+                    0,
+                    Math.min(
+                      (0.525 -
+                        p.head("mixamorigLeftUpLeg", 2) +
+                        p.head("mixamorigLeftFoot", 2)) *
+                        3.74,
+                      (p.head("mixamorigLeftFoot", 1) -
+                        p.head("mixamorigLeftUpLeg", 1) -
+                        0.07) *
+                        5,
+                    ),
+                    Math.min(
+                      (0.525 -
+                        p.head("mixamorigRightUpLeg", 2) +
+                        p.head("mixamorigRightFoot", 2)) *
+                        3.74,
+                      (p.head("mixamorigRightFoot", 1) -
+                        p.head("mixamorigRightUpLeg", 1) -
+                        0.07) *
+                        5,
+                    ),
+                  ),
+                )),
+          ),
+        ),
+      "Tà sau · Chạy": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            Math.min(
+              1,
+              Math.max(
+                0,
+                Math.min(
+                  (0.525 -
+                    p.head("mixamorigLeftUpLeg", 2) +
+                    p.head("mixamorigLeftFoot", 2)) *
+                    3.74,
+                  (p.head("mixamorigLeftFoot", 1) -
+                    p.head("mixamorigLeftUpLeg", 1) -
+                    0.07) *
+                    5,
+                ),
+                Math.min(
+                  (0.525 -
+                    p.head("mixamorigRightUpLeg", 2) +
+                    p.head("mixamorigRightFoot", 2)) *
+                    3.74,
+                  (p.head("mixamorigRightFoot", 1) -
+                    p.head("mixamorigRightUpLeg", 1) -
+                    0.07) *
+                    5,
+                ),
+              ),
+            ),
+          ),
+        ),
+      "Xẻ · Left": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (1 *
+              (p.head("mixamorigLeftFoot", 0) -
+                p.head("mixamorigLeftUpLeg", 0)) -
+              0.092) *
+              8.1,
+          ),
+        ),
+      "Xẻ · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (-1 *
+              (p.head("mixamorigRightFoot", 0) -
+                p.head("mixamorigRightUpLeg", 0)) -
+              0.092) *
+              8.1,
+          ),
+        ),
+    },
+    "skirt-pleated": {
+      "Váy · Đùi Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.53) / 1.01)),
+      "Váy · Gối Left": (p) =>
+        Math.min(1, Math.max(0, (p.rotX("mixamorigLeftLeg") - 0.35) / 1.19)),
+      "Váy · Đùi Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.53) / 1.01),
+        ),
+      "Váy · Gối Right": (p) =>
+        Math.min(1, Math.max(0, (p.rotX("mixamorigRightLeg") - 0.35) / 1.19)),
+    },
+    hoodie: {
+      "Váy · Đùi Left": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Váy · Đùi Right": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Ngồi · Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.35) / 0.95)),
+      "Ngồi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.35) / 0.95),
+        ),
+    },
+    sweatshirt: {
+      "Ngồi · Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.59) / 0.96)),
+      "Cargo · Left": (p, s) =>
+        s("05 Quần") === 2
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.59) / 0.96),
+            )
+          : 0,
+      "Ngồi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.59) / 0.96),
+        ),
+      "Cargo · Right": (p, s) =>
+        s("05 Quần") === 2
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.59) / 0.96),
+            )
+          : 0,
+      "Váy · Đùi Left": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Váy · Đùi Right": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+    },
+    "tee-base": {
+      "Váy · Đùi Left": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Váy · Đùi Right": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Ngồi · Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.35) / 0.95)),
+      "Ngồi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.35) / 0.95),
+        ),
+    },
+    tee: {
+      "Váy · Đùi Left": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Váy · Đùi Right": (p, s) =>
+        s("05 Quần") === 3
+          ? Math.min(
+              1,
+              Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.39) / 1.15),
+            )
+          : 0,
+      "Ngồi · Left": (p) =>
+        Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.35) / 0.95)),
+      "Ngồi · Right": (p) =>
+        Math.min(
+          1,
+          Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.35) / 0.95),
+        ),
+    },
+  },
+};

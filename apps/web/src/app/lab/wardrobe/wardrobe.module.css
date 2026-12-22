@@ -192,3 +192,7 @@
   width: 8px;
   height: 20px;
 }
+.slot button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
