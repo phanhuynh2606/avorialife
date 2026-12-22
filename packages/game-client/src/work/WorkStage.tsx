@@ -115,11 +115,14 @@ export function Prop({ position, label, labelAt = [0, 0, 0], hotkey, disabled, t
     if (!hotkey) return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== hotkey || e.repeat) return;
+      // Phím cách không được bấm kèm nút đang focus.
+      if (hotkey === " ") e.preventDefault();
       if (release.current) latestHold.current(e.key);
       else latest.current();
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    // Nghe ở document vì WorkFrame chặn phím tại đây, không cho xuống phố.
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
   }, [hotkey]);
   useFrame((_, dt) => {
     if (!body.current) return;
@@ -157,7 +160,7 @@ export function Prop({ position, label, labelAt = [0, 0, 0], hotkey, disabled, t
             if (!e.repeat && (e.key === " " || e.key === "Enter")) hold(e.key);
           })}
           onContextMenu={onRelease && ((e) => e.preventDefault())}>
-          {hotkey && <kbd>{hotkey}</kbd>}
+          {hotkey && <kbd>{hotkey === " " ? "Cách" : hotkey}</kbd>}
           {label}
         </button>
       </Html>

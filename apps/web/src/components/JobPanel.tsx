@@ -19,6 +19,7 @@ import { AlertDialog } from "./ui";
 import { WardShift, WorkResult } from "./work/WardShift";
 import { StallShift } from "./work/FoodShift";
 import { TeaShift } from "./work/DrinkShift";
+import { RepairShift, SnipShift } from "./work/CraftShift";
 
 type Rt = ReturnType<typeof createRealtimeClient> | null;
 
@@ -172,7 +173,7 @@ export function JobTracker({ rt }: { rt: Rt }) {
   const [held, setHeld] = useState<number>();
   const [plain, setPlain] = useState(false);
   // Quầy 3D tự vẽ mực nước; chỉ bảng 2D mới cần nhịp 16 ms.
-  const moving = !!s?.challenge?.sweepMs && (s.job !== "pour" || plain);
+  const moving = !!s?.challenge?.sweepMs && plain;
   useEffect(() => {
     if (st?.serverNow !== undefined) setClockOffset(st.serverNow - Date.now());
   }, [st]);
@@ -191,8 +192,8 @@ export function JobTracker({ rt }: { rt: Rt }) {
   }, [s]);
   if (!s && finished?.reason === "done" && finished !== closed && ended?.stall)
     return <WorkResult name={J.stall.name} done={ended.stall.completed} goal={ended.stall.targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
-  if (!s && finished?.reason === "done" && finished !== closed && ended?.challenge && (ended.job === "papers" || ended.job === "pour"))
-    return <WorkResult name={J[ended.job].name} done={ended.challenge.completed} goal={J[ended.job].targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
+  if (!s && finished?.reason === "done" && finished !== closed && ended?.challenge && "sweepMs" in J[ended.job])
+    return <WorkResult name={J[ended.job].name} done={ended.challenge.completed} goal={J.papers.targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
   if (!s) return st?.career && rt ? <Barista view={st.career} send={rt.careerAct} serverNow={st.serverNow??Date.now()}/> : null;
   const serverNow = now + clockOffset;
   const left = Math.max(0, Math.ceil((s.endsAt - Math.max(serverNow, s.startedAt)) / 1000));
@@ -221,6 +222,19 @@ export function JobTracker({ rt }: { rt: Rt }) {
         onFailed={() => setPlain(true)}
       />
     );
+  if (c && (s.job === "repair" || s.job === "snip") && !plain) {
+    const Shift = s.job === "repair" ? RepairShift : SnipShift;
+    return (
+      <Shift
+        challenge={c}
+        left={left}
+        serverNow={() => Date.now() + clockOffset}
+        onAct={(round, action) => rt?.actJob({ round, action })}
+        onQuit={() => rt?.quitJob()}
+        onFailed={() => setPlain(true)}
+      />
+    );
+  }
   if (c && "sweepMs" in rule) {
     const pour = s.job === "pour";
     const elapsed = pour ? (held === undefined ? 0 : now - held) : serverNow - c.startedAt;

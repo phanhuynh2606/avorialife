@@ -38,6 +38,14 @@
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
     },
+    "./bike-stand": {
+      "types": "./dist/work/BikeStand.d.ts",
+      "default": "./dist/work/BikeStand.js"
+    },
+    "./salon-mirror": {
+      "types": "./dist/work/SalonMirror.d.ts",
+      "default": "./dist/work/SalonMirror.js"
+    },
     "./drink-bar": {
       "types": "./dist/work/DrinkBar.d.ts",
       "default": "./dist/work/DrinkBar.js"

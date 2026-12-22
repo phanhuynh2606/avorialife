@@ -19,6 +19,12 @@ interface WorkFrameProps {
 /** Khung toàn màn hình của một ca ở quầy 3D: cảnh, thanh tiến độ và lời nhắc. Phố phía sau tạm dừng vẽ. */
 export function WorkFrame({ name, progress, left, tone, stage, tools, compact, onQuit, onMinimize, children }: WorkFrameProps) {
   useEffect(() => holdPause3d(), []);
+  // Phố nghe phím ở window: chặn tại document để E, M, WASD không mở bảng hay đẩy nhân vật rời quầy.
+  useEffect(() => {
+    const block = (e: KeyboardEvent) => e.stopPropagation();
+    document.addEventListener("keydown", block);
+    return () => document.removeEventListener("keydown", block);
+  }, []);
   return (
     <section className={`${styles.shift} ${compact ? styles.compact : ""}`} aria-label={name}>
       <div className={styles.stage}>{stage}</div>
