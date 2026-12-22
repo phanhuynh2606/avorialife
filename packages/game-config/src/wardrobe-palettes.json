@@ -1,0 +1,56 @@
+{
+  "dress-galaxy": [
+    {
+      "id": "ngan-ha",
+      "name": "Ngân Hà",
+      "colors": {
+        "42 Đầm · Satin": "#19295e",
+        "43 Đầm · Tà phủ": "#7563bc",
+        "44 Đầm · Lụa": "#bcdafe",
+        "45 Đầm · Thêu": "#ffcf74",
+        "46 Đầm · Đá": "#148cba",
+        "47 Hài · Satin": "#334587",
+        "48 Hài · Nơ": "#ffdf9b"
+      }
+    },
+    {
+      "id": "do-luu",
+      "name": "Đỏ lựu",
+      "colors": {
+        "42 Đầm · Satin": "#8f1736",
+        "43 Đầm · Tà phủ": "#d24b65",
+        "44 Đầm · Lụa": "#ffd9bf",
+        "45 Đầm · Thêu": "#ffce75",
+        "46 Đầm · Đá": "#45c7ad",
+        "47 Hài · Satin": "#9f2037",
+        "48 Hài · Nơ": "#fff2cf"
+      }
+    },
+    {
+      "id": "ngoc-bich",
+      "name": "Ngọc bích",
+      "colors": {
+        "42 Đầm · Satin": "#147064",
+        "43 Đầm · Tà phủ": "#39b1a1",
+        "44 Đầm · Lụa": "#d0fbef",
+        "45 Đầm · Thêu": "#ffcf76",
+        "46 Đầm · Đá": "#e97ca3",
+        "47 Hài · Satin": "#1a837d",
+        "48 Hài · Nơ": "#fffaf1"
+      }
+    },
+    {
+      "id": "hong-phan",
+      "name": "Hồng phấn",
+      "colors": {
+        "42 Đầm · Satin": "#eee0ce",
+        "43 Đầm · Tà phủ": "#dda2b4",
+        "44 Đầm · Lụa": "#fff4e5",
+        "45 Đầm · Thêu": "#bf8233",
+        "46 Đầm · Đá": "#a12f60",
+        "47 Hài · Satin": "#f7dbc4",
+        "48 Hài · Nơ": "#9f587a"
+      }
+    }
+  ]
+}

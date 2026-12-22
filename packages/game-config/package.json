@@ -6,7 +6,8 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": "./dist/index.js",
-    "./driving-theory": "./dist/driving-theory.js"
+    "./driving-theory": "./dist/driving-theory.js",
+    "./wardrobe-palettes.json": "./src/wardrobe-palettes.json"
   },
   "typesVersions": {
     "*": {

@@ -170,3 +170,25 @@
     display: none;
   }
 }
+.palettes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+.palettes button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.palettes span {
+  display: flex;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.palettes i {
+  width: 8px;
+  height: 20px;
+}

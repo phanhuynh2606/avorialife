@@ -1,8 +1,26 @@
 "use client";
 
-import { Canvas, extend, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { OrbitControls, useAnimations, useGLTF, useProgress } from "@react-three/drei";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useState, useTransition } from "react";
+import {
+  Canvas,
+  extend,
+  useFrame,
+  useLoader,
+  useThree,
+} from "@react-three/fiber";
+import {
+  OrbitControls,
+  useAnimations,
+  useGLTF,
+  useProgress,
+} from "@react-three/drei";
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
 import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { color, luminance, texture } from "three/tsl";
@@ -10,6 +28,13 @@ import * as THREE from "three/webgpu";
 import { lightAt } from "@avoria/game-client/environment";
 import { GameSelect } from "../../../components/GameSelect";
 import { Segmented } from "../../../components/Segmented";
+import FemaleAvatar, {
+  FEMALE_WARDROBE,
+  PALETTES,
+  femaleOutfit,
+  type FemaleOutfit,
+} from "./FemaleAvatar";
+import { retarget } from "./retarget";
 import styles from "./wardrobe.module.css";
 
 extend(THREE as never);
@@ -18,8 +43,6 @@ const DIR = "/models/characters/wardrobe/";
 const MALE01 = "/models/characters/male_01.glb";
 const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";
 const q = new URLSearchParams(window.location.search);
-const swing = Number(q.get("foot") ?? 0.5);
-const FOOT_SWING = Number.isFinite(swing) ? THREE.MathUtils.clamp(swing, 0, 1) : 0.5;
 const asset = (name: string) => DIR + name + ".glb?v=20261220-seam";
 const CLIPS = {
   rest: "Dáng gốc",
@@ -39,7 +62,10 @@ const CLIPS = {
   hai_khe: "Hái khế",
   nho_co: "Nhổ cỏ",
 };
-const CLIP_OPTIONS = Object.entries(CLIPS).map(([value, label]) => ({ value, label }));
+const CLIP_OPTIONS = Object.entries(CLIPS).map(([value, label]) => ({
+  value,
+  label,
+}));
 const SLOTS = {
   hair: {
     label: "Kiểu tóc",
@@ -70,6 +96,7 @@ const SLOTS = {
     initial: "cargo",
     options: {
       cargo: "Túi hộp",
+      "cargo-canvas": "Túi hộp vải mới",
       shorts: "Quần đùi",
       joggers: "Jogger",
       trousers: "Quần tây",
@@ -90,7 +117,15 @@ const SLOTS = {
 } as const;
 type Slot = keyof typeof SLOTS;
 type Outfit = Record<Slot, string>;
-const DYES = ["#281e22", "#784329", "#bc6136", "#ebbd80", "#bb5577", "#695697", "#306e73"];
+const DYES = [
+  "#281e22",
+  "#784329",
+  "#bc6136",
+  "#ebbd80",
+  "#bb5577",
+  "#695697",
+  "#306e73",
+];
 const DYE_GAIN: Record<string, number> = {
   "hair-original": 26,
   "hair-bun": 20,
@@ -100,9 +135,15 @@ const DYE_GAIN: Record<string, number> = {
 };
 
 function initialItem(slot: Slot) {
-  if ((slot === "top" && q.get("tee") === "0") || (slot === "bottom" && q.get("shorts") === "0")) return "";
+  if (
+    (slot === "top" && q.get("tee") === "0") ||
+    (slot === "bottom" && q.get("shorts") === "0")
+  )
+    return "";
   const value = q.get(slot);
-  return value !== null && Object.hasOwn(SLOTS[slot].options, value) ? value : SLOTS[slot].initial;
+  return value !== null && Object.hasOwn(SLOTS[slot].options, value)
+    ? value
+    : SLOTS[slot].initial;
 }
 
 const isSkinned = (o: THREE.Object3D | undefined): o is THREE.SkinnedMesh =>
@@ -132,7 +173,11 @@ function Item({ body, file, dye }: ItemProps) {
       m.name = file;
       m.bind(skeleton, o.bindMatrix);
       m.frustumCulled = false;
-      if (dye && o.material instanceof THREE.MeshStandardMaterial && o.material.map) {
+      if (
+        dye &&
+        o.material instanceof THREE.MeshStandardMaterial &&
+        o.material.map
+      ) {
         dyed = new THREE.MeshStandardNodeMaterial();
         dyed.roughness = o.material.roughness;
         dyed.metalness = o.material.metalness;
@@ -163,69 +208,10 @@ function Avatar({ outfit, clip, dye, close }: AvatarProps) {
   const { animations } = useGLTF(ANIMS);
   const ref = useGLTF(MALE01, true).scene;
   const model = useMemo(() => clone(scene), [scene]);
-  // anims.glb ghi vị trí khớp theo tỉ lệ male_01: giữ riêng Hips.position, xương khác chỉ xoay để không kéo méo thân base mới
-  const clips = useMemo(() => {
-    // Xương bàn chân base giữ phẳng (male_01 nghiêng theo đế giày): bù lệch tư thế nghỉ C = Wm⁻¹·Wo,
-    // local mới = C(cha)⁻¹ · q · C(xương), nếu không cổ chân bị vặn khi đi.
-    const fix = new Map<string, { parent: THREE.Quaternion; self: THREE.Quaternion }>();
-    model.updateMatrixWorld(true);
-    ref.updateMatrixWorld(true);
-    const offset = (name: string) => {
-      const o = model.getObjectByName(name),
-        m = ref.getObjectByName(name);
-      if (!o || !m) return new THREE.Quaternion();
-      return m
-        .getWorldQuaternion(new THREE.Quaternion())
-        .invert()
-        .multiply(o.getWorldQuaternion(new THREE.Quaternion()));
-    };
-    model.traverse((b) => {
-      if (!(b as THREE.Bone).isBone || !b.parent) return;
-      const self = offset(b.name),
-        parent = offset(b.parent.name);
-      if (self.angleTo(new THREE.Quaternion()) > 0.01 || parent.angleTo(new THREE.Quaternion()) > 0.01)
-        fix.set(b.name, { parent: parent.invert(), self });
-    });
-    const rotation = new THREE.Quaternion();
-    return animations.map((a) => {
-      const c = a.clone();
-      c.tracks = c.tracks.filter(
-        (t) =>
-          (!t.name.endsWith(".position") || t.name.endsWith("Hips.position")) &&
-          !/Toe(Base|_End)\.quaternion$/.test(t.name) &&
-          // như PresetAvatar: bỏ kênh ngón tay, ngón giữ tư thế thả lỏng
-          (q.has("fingers") || !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name)),
-      );
-      for (const t of c.tracks) {
-        // Giữ nhân vật trong khung hình vì clip vault gốc di chuyển gần 5 m.
-        if (t.name.endsWith("Hips.position") && (a.name === "vault" || a.name === "sit")) {
-          for (let i = 0; i < t.values.length; i += 3) {
-            t.values[i] = 0;
-            t.values[i + 2] = 0;
-          }
-        }
-        const f = t.name.endsWith(".quaternion") && fix.get(t.name.slice(0, -".quaternion".length));
-        if (!f) continue;
-        for (let i = 0; i < t.values.length; i += 4) {
-          rotation.fromArray(t.values, i).premultiply(f.parent).multiply(f.self).toArray(t.values, i);
-        }
-      }
-      // Clip làm cho giày đế dày: chân nhấc lên chúc mũi rất sâu, chân trần/dép lộ cổ chân gập -> giảm còn FOOT_SWING biên độ quanh tư thế nghỉ
-      if (a.name === "walk" || a.name === "run") {
-        for (const t of c.tracks) {
-          const bone =
-            /(Left|Right)Foot\.quaternion$/.test(t.name) &&
-            model.getObjectByName(t.name.slice(0, -".quaternion".length));
-          if (!bone) continue;
-          for (let i = 0; i < t.values.length; i += 4) {
-            rotation.fromArray(t.values, i);
-            rotation.slerp(bone.quaternion, 1 - FOOT_SWING).toArray(t.values, i);
-          }
-        }
-      }
-      return c;
-    });
-  }, [animations, model, ref]);
+  const clips = useMemo(
+    () => retarget(animations, model, ref),
+    [animations, model, ref],
+  );
   const { actions } = useAnimations(clips, model);
   useEffect(() => {
     const a = actions[clip];
@@ -263,11 +249,15 @@ function Avatar({ outfit, clip, dye, close }: AvatarProps) {
     const head = model.getObjectByName("Body_Head");
     if (isSkinned(head) && head.morphTargetInfluences) {
       const neck = head.morphTargetDictionary?.BomberNeck;
-      if (neck !== undefined) head.morphTargetInfluences[neck] = Number(top === "bomber");
+      if (neck !== undefined)
+        head.morphTargetInfluences[neck] = Number(top === "bomber");
     }
   }, [model, top, bottom]);
   const lift = !shoes ? 0 : shoes.startsWith("sandals") ? 0.014 : 0.022;
-  const headBone = useMemo(() => model.getObjectByName("mixamorigHead"), [model]);
+  const headBone = useMemo(
+    () => model.getObjectByName("mixamorigHead"),
+    [model],
+  );
   const center = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
     model.position.set(0, lift, 0);
@@ -282,7 +272,12 @@ function Avatar({ outfit, clip, dye, close }: AvatarProps) {
       {Object.values(outfit)
         .filter(Boolean)
         .map((file) => (
-          <Item key={file} body={model} file={file} dye={file === hair ? dye : ""} />
+          <Item
+            key={file}
+            body={model}
+            file={file}
+            dye={file === hair ? dye : ""}
+          />
         ))}
     </primitive>
   );
@@ -309,12 +304,17 @@ function Lighting({ preview }: LightingProps) {
   return preview ? null : (
     <>
       <hemisphereLight args={[noon.hemiSky, "#6f7f52", noon.hemi]} />
-      <directionalLight position={noon.sun} intensity={noon.intensity} color={noon.color} />
+      <directionalLight
+        position={noon.sun}
+        intensity={noon.intensity}
+        color={noon.color}
+      />
     </>
   );
 }
 
 const VIEWS = ["Toàn thân", "Cận mặt", "Sau lưng"] as const;
+const BODIES = ["Nam", "Nữ"] as const;
 const LIGHTS = ["Material Preview", "Nắng trưa"] as const;
 interface FramingProps {
   view: string;
@@ -324,29 +324,61 @@ interface FramingProps {
 function Framing({ view, clip }: FramingProps) {
   const { camera, size } = useThree();
   const face = view === "Cận mặt";
-  const targetY = face ? 1.52 : clip === "vault" ? 1.15 : clip === "waving" ? 1.04 : 0.92;
-  const height = face ? 0.72 : clip === "rest" ? 1.98 : clip === "vault" || clip === "jumping" ? 2.72 : 2.24;
+  const targetY = face
+    ? 1.52
+    : clip === "vault"
+      ? 1.15
+      : clip === "waving"
+        ? 1.04
+        : 0.92;
+  const height = face
+    ? 0.72
+    : clip === "rest"
+      ? 1.98
+      : clip === "vault" || clip === "jumping"
+        ? 2.72
+        : 2.24;
   const width = face ? 0.61 : clip === "rest" ? 1.27 : 1.98;
   const target = useMemo(() => new THREE.Vector3(0, targetY, 0), [targetY]);
   useLayoutEffect(() => {
     const point = q.get("cam")?.split(",").map(Number);
     const aim = q.get("tgt")?.split(",").map(Number);
     if (aim?.length === 3 && aim.every(Number.isFinite)) target.fromArray(aim);
-    camera.position.set(0, targetY + (face ? 0.08 : 0.38), view === "Sau lưng" ? -4 : 4);
-    if (point?.length === 3 && point.every(Number.isFinite)) camera.position.fromArray(point);
+    camera.position.set(
+      0,
+      targetY + (face ? 0.08 : 0.38),
+      view === "Sau lưng" ? -4 : 4,
+    );
+    if (point?.length === 3 && point.every(Number.isFinite))
+      camera.position.fromArray(point);
     camera.zoom = Math.min(size.height / height, size.width / width);
     camera.lookAt(target);
     camera.updateProjectionMatrix();
-  }, [view, face, target, targetY, camera, size.width, size.height, height, width]);
+  }, [
+    view,
+    face,
+    target,
+    targetY,
+    camera,
+    size.width,
+    size.height,
+    height,
+    width,
+  ]);
   return <OrbitControls target={target} makeDefault />;
 }
 
 export default function WardrobeLab() {
   const [clip, setClip] = useState(
-    CLIP_OPTIONS.find((option) => option.value === q.get("clip"))?.value ?? "rest",
+    CLIP_OPTIONS.find((option) => option.value === q.get("clip"))?.value ??
+      "rest",
   );
-  const [view, setView] = useState<string>(q.get("view") === "face" ? "Cận mặt" : "Toàn thân");
-  const [light, setLight] = useState<string>(q.get("light") === "game" ? "Nắng trưa" : "Material Preview");
+  const [view, setView] = useState<string>(
+    q.get("view") === "face" ? "Cận mặt" : "Toàn thân",
+  );
+  const [light, setLight] = useState<string>(
+    q.get("light") === "game" ? "Nắng trưa" : "Material Preview",
+  );
   const [outfit, setOutfit] = useState<Outfit>(() => ({
     top: initialItem("top"),
     bottom: initialItem("bottom"),
@@ -354,8 +386,37 @@ export default function WardrobeLab() {
     hair: initialItem("hair"),
   }));
   const [dye, setDye] = useState("");
+  const [body, setBody] = useState<string>(
+    q.get("body") === "nu" ? "Nữ" : "Nam",
+  );
+  const [female, setFemale] = useState<FemaleOutfit>(() => femaleOutfit(q));
+  const [paletteId, setPaletteId] = useState(q.get("palette") ?? "");
+  const girl = body === "Nữ";
+  const palettes = PALETTES[female.dress] ?? [];
+  const palette = palettes.find((p) => p.id === paletteId) ?? palettes[0];
   const [loading, startTransition] = useTransition();
   const downloading = useProgress((state) => state.active);
+
+  const hairDyes = (
+    <div className={styles.dyes} role="group" aria-label="Nhuộm tóc">
+      <button type="button" aria-pressed={!dye} onClick={() => setDye("")}>
+        Gốc
+      </button>
+      {DYES.map((hex) => (
+        <button
+          key={hex}
+          type="button"
+          aria-label={"Màu tóc " + hex}
+          aria-pressed={dye === hex}
+          onClick={() => setDye(hex)}
+        >
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="13" fill={hex} />
+          </svg>
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <main className={styles.lab}>
@@ -377,7 +438,21 @@ export default function WardrobeLab() {
           <Framing view={view} clip={clip} />
           <Suspense fallback={null}>
             <Lighting preview={light === "Material Preview"} />
-            <Avatar outfit={outfit} clip={clip} dye={dye} close={view === "Cận mặt"} />
+            {girl ? (
+              <FemaleAvatar
+                outfit={female}
+                clip={clip}
+                colors={palette?.colors}
+                hairDye={dye}
+              />
+            ) : (
+              <Avatar
+                outfit={outfit}
+                clip={clip}
+                dye={dye}
+                close={view === "Cận mặt"}
+              />
+            )}
           </Suspense>
         </Canvas>
         {downloading && (
@@ -386,7 +461,12 @@ export default function WardrobeLab() {
           </span>
         )}
         <div className={styles.views}>
-          <Segmented label="Góc nhìn" value={view} options={VIEWS} onChange={setView} />
+          <Segmented
+            label="Góc nhìn"
+            value={view}
+            options={VIEWS}
+            onChange={setView}
+          />
         </div>
       </section>
       <aside className={styles.panel} aria-label="Tùy chỉnh nhân vật">
@@ -394,49 +474,116 @@ export default function WardrobeLab() {
           <small>AVORIA LAB</small>
           <h1>Phòng thử đồ</h1>
         </header>
-        <Segmented label="Ánh sáng" options={LIGHTS} value={light} onChange={setLight} />
+        <Segmented
+          label="Nhân vật"
+          options={BODIES}
+          value={body}
+          onChange={setBody}
+        />
+        <Segmented
+          label="Ánh sáng"
+          options={LIGHTS}
+          value={light}
+          onChange={setLight}
+        />
         <div className={styles.motion}>
           <strong>Động tác</strong>
-          <GameSelect label="Động tác" value={clip} options={CLIP_OPTIONS} onValueChange={setClip} />
+          <GameSelect
+            label="Động tác"
+            value={clip}
+            options={CLIP_OPTIONS}
+            onValueChange={setClip}
+          />
         </div>
-        {(Object.keys(SLOTS) as Slot[]).map((slot) => (
-          <div key={slot} className={styles.slot} role="group" aria-label={SLOTS[slot].label}>
-            <strong>{SLOTS[slot].label}</strong>
-            <div className={styles.choices}>
-              {Object.entries(SLOTS[slot].options).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={outfit[slot] === value}
-                  onClick={() => startTransition(() => setOutfit((old) => ({ ...old, [slot]: value })))}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {slot === "hair" && outfit.hair && (
-              <div className={styles.dyes} role="group" aria-label="Nhuộm tóc">
-                <button type="button" aria-pressed={!dye} onClick={() => setDye("")}>
-                  Gốc
-                </button>
-                {DYES.map((hex) => (
+        {girl &&
+          FEMALE_WARDROBE.filter(
+            ({ slot }) =>
+              !female.dress || (slot !== "top" && slot !== "bottom"),
+          ).map(({ slot, label, options }) => (
+            <div
+              key={slot}
+              className={styles.slot}
+              role="group"
+              aria-label={label}
+            >
+              <strong>{label}</strong>
+              <div className={styles.choices}>
+                {Object.entries(options).map(([value, name]) => (
                   <button
-                    key={hex}
+                    key={value}
                     type="button"
-                    aria-label={"Màu tóc " + hex}
-                    aria-pressed={dye === hex}
-                    onClick={() => setDye(hex)}
+                    aria-pressed={female[slot] === value}
+                    onClick={() =>
+                      startTransition(() =>
+                        setFemale((old) => ({ ...old, [slot]: value })),
+                      )
+                    }
                   >
-                    <svg viewBox="0 0 32 32" aria-hidden="true">
-                      <circle cx="16" cy="16" r="13" fill={hex} />
-                    </svg>
+                    {name}
                   </button>
                 ))}
               </div>
-            )}
-          </div>
-        ))}
-        <p role="status">{loading ? "Đang thay đồ…" : "Kéo để xoay · Cuộn hoặc chụm để thu phóng"}</p>
+              {slot === "hair" && hairDyes}
+              {slot === "dress" && palettes.length > 0 && (
+                <div
+                  className={styles.palettes}
+                  role="group"
+                  aria-label="Bộ màu"
+                >
+                  {palettes.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={palette === p}
+                      onClick={() => setPaletteId(p.id)}
+                    >
+                      <span aria-hidden="true">
+                        {Object.values(p.colors)
+                          .slice(0, 4)
+                          .map((hex) => (
+                            <i key={hex} style={{ background: hex }} />
+                          ))}
+                      </span>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        {!girl &&
+          (Object.keys(SLOTS) as Slot[]).map((slot) => (
+            <div
+              key={slot}
+              className={styles.slot}
+              role="group"
+              aria-label={SLOTS[slot].label}
+            >
+              <strong>{SLOTS[slot].label}</strong>
+              <div className={styles.choices}>
+                {Object.entries(SLOTS[slot].options).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={outfit[slot] === value}
+                    onClick={() =>
+                      startTransition(() =>
+                        setOutfit((old) => ({ ...old, [slot]: value })),
+                      )
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {slot === "hair" && outfit.hair && hairDyes}
+            </div>
+          ))}
+        <p role="status">
+          {loading
+            ? "Đang thay đồ…"
+            : "Kéo để xoay · Cuộn hoặc chụm để thu phóng"}
+        </p>
       </aside>
     </main>
   );
