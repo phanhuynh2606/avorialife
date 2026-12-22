@@ -167,7 +167,8 @@ const labPlot = (i: number) => {
   } as const;
 };
 const LAB_PLOTS = Array.from({ length: LAB_UNLOCKED }, (_, i) => labPlot(i));
-const FULL_FARM_PLOTS = FARM.plots.map((_, i) => labPlot(i));
+// &o=6: xem ruộng khi mới mở ít ô
+const FULL_FARM_PLOTS = FARM.plots.slice(0, Number(new URLSearchParams(window.location.search).get("o")) || undefined).map((_, i) => labPlot(i));
 
 function FullFarmLab({ empty, forceWebGL }: { empty: boolean; forceWebGL: boolean }) {
   const output = React.useRef<HTMLOutputElement>(null);

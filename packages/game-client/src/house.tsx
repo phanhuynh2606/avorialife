@@ -4,7 +4,7 @@
 import { useMemo } from "react";
 import { useDispose } from "./hooks/use-dispose";
 import * as THREE from "three/webgpu";
-import { houseSize } from "./farm/layout";
+import { YARD_LAMP, houseSize } from "./farm/layout";
 import { E, makeKit, slopeFrame, v } from "./kit";
 import { Tree } from "./trees";
 
@@ -277,8 +277,8 @@ function build(level: HouseLevel) {
     for (const s of [-1, 1]) railBox(s * rx, f2 + 0.1, s * rx, rail);
     // Đôi đèn sân trước thềm
     for (const s of [-1, 1]) {
-      const x = s * 3.4,
-        z = front + 0.55;
+      const x = s * YARD_LAMP.x,
+        z = front + YARD_LAMP.out;
       add("stone", box(0.3, 0.2, 0.3), [x, 0.1, z], E(0, 0, 0), 0.04);
       add("dark", new THREE.CylinderGeometry(0.045, 0.06, 1.7, 8), [x, 1, z]);
       add("lamp", new THREE.SphereGeometry(0.17, 10, 8), [x, 1.98, z], E(0, 0, 0), 0);

@@ -19,7 +19,7 @@ import {
   type VaultPlan,
   type VehicleCode,
 } from "@avoria/game-config";
-import { BAMBOO_SPOTS, CLOTHESLINE, FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, HOUSE_TREES, courtyard, innerFences, insidePond, pondEdge, potLine } from "./farm/layout";
+import { BAMBOO_SPOTS, CLOTHESLINE, FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, HOUSE_TREES, YARD_LAMP, courtyard, houseSize, innerFences, insidePond, pondEdge, potLine, yardJars } from "./farm/layout";
 import { farmPropFeet } from "./farm-props";
 import { coopHalfSize } from "./coop";
 import { CITY_GATE, GARDEN_BENCH_SEATS, LANE } from "./surroundings";
@@ -124,7 +124,7 @@ export function farmYardObstacles(houseLevel = 1, unlocked?: number): readonly F
   const cached = yardCache.get(key);
   if (cached) return cached;
   const yard = courtyard(houseLevel);
-  const [hx] = FARM.house;
+  const [hx, , hz] = FARM.house;
   const [tx, , tz] = FARM.tree;
   const seatX = tx + 1.9, seatZ = tz + 2.6;
   const [px, , pz] = FARM.pond;
@@ -136,8 +136,7 @@ export function farmYardObstacles(houseLevel = 1, unlocked?: number): readonly F
     yardRect([seatX - 0.7, seatZ - 0.99, seatX + 0.7, seatZ - 0.56], 0.95),
     yardRect([seatX - 0.7, seatZ + 0.51, seatX + 0.7, seatZ + 0.89], 0.48),
     // 2 chum men nâu góc sân + 1 chum bên bờ ao
-    yardCircle(yard.x0 + 0.6, yard.z0 + 0.6, 0.44, 0.8),
-    yardCircle(yard.x0 + 1.55, yard.z0 + 0.75, 0.44, 0.8),
+    ...yardJars(houseLevel).map(([x, z]) => yardCircle(x, z, 0.44, 0.8)),
     yardCircle(px + pjx, pz + pjz, 0.38, 0.7),
     // Dây phơi quần áo cao 1,8 m (2 cột + hàng áo)
     yardRect([CLOTHESLINE.x - 0.12, CLOTHESLINE.z0 - 0.08, CLOTHESLINE.x + 0.12, CLOTHESLINE.z1 + 0.08], 1.8),
@@ -150,6 +149,10 @@ export function farmYardObstacles(houseLevel = 1, unlocked?: number): readonly F
     yardCircle(hx + 1.9, front, 0.35, 1.3),
     ...([-1, 1] as const).map((s) => yardCircle(hx + s * (yard.walkW / 2 + 0.5), -FARM_BOUNDS.PATH - 0.6, 0.38, 1.8)),
   ];
+  if (houseLevel === 3) {
+    const { D, porch } = houseSize(3);
+    for (const s of [-1, 1]) items.push(yardCircle(hx + s * YARD_LAMP.x, hz + D / 2 + porch + YARD_LAMP.out, 0.15, 2.2));
+  }
   // 2 luống hoa viền gạch dọc rào trong
   for (const [x0, x1] of [
     [-HW + 1, hx - yard.walkW / 2 - 1.2],

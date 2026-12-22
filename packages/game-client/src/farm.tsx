@@ -100,15 +100,61 @@ function groundMix(x: number, z: number) {
   return { dirt, hay, n };
 }
 
-const WET_MUD = new THREE.Color("#5e4a32"),
-  POND_BED = new THREE.Color("#3b3a24");
+const BANK = new THREE.Color("#b98a55"),
+  WET_MUD = new THREE.Color("#7a5c3a"),
+  POND_BED = new THREE.Color("#4a5a3a");
 const GRASS = new THREE.Color("#7db33d"),
   GRASS_DRY = new THREE.Color("#a7bf55"),
   HAY = new THREE.Color("#cdb46a"),
   DIRT = new THREE.Color("#d8a163"),
   DAMP = new THREE.Color("#a97a4c"),
   RUT = new THREE.Color("#a5764a"),
-  LITTER = new THREE.Color("#a8935a");
+  LITTER = new THREE.Color("#a8935a"),
+  FIELD = new THREE.Color("#9c6f45");
+
+/** Tỉ lệ đất ruộng tại (x, z): phủ các ô đã mở, mép nhiễu tan vào cỏ như lối đất. */
+function fieldMix(x: number, z: number, unlocked: number) {
+  const half = (PLOT.size + PLOT.gap) / 2;
+  if (Math.abs(x - PLOT.cx) > PLOT.cols * half + 1 || Math.abs(z - PLOT.cz) > PLOT.rows * half + 1) return 0;
+  let near = Infinity;
+  for (const [cx, cz] of plotCenters.slice(0, unlocked)) near = Math.min(near, Math.hypot(Math.max(Math.abs(x - cx) - half, 0), Math.max(Math.abs(z - cz) - half, 0)));
+  return 1 - smooth(0.1, 0.75, near + 0.12 * wobble(x, z));
+}
+
+/** Vành bờ ao lưới dày (nền chung ô ~1 m làm nhòe mép): gờ cỏ → đất bờ → bùn ướt → đáy. `uv` khớp mặt cỏ cạnh `size`. */
+function pondBank(size: number) {
+  const N = 112, rings = [1.5, 0.95, 0.72, 0.6, 0.48, 0.3, 0.1, -0.12, -0.5, -1.2, -2.2, -4];
+  const [px, , pz] = FARM.pond;
+  const pos: number[] = [], uv: number[] = [], col: number[] = [], index: number[] = [];
+  const c = new THREE.Color();
+  rings.forEach((extra, k) => {
+    for (let i = 0; i <= N; i++) {
+      const a = ((i % N) / N) * Math.PI * 2;
+      const [ex, ez] = pondEdge(a, extra);
+      const x = px + ex, z = pz + ez, floor = pondFloor(x, z);
+      // mép cỏ gồ nhẹ 5 cm rồi sụt xuống nước, nên bờ đọc được từ xa
+      pos.push(x, k === 0 ? -0.01 : floor + 0.004 + 0.05 * smooth(1.3, 0.75, extra) * smooth(0.1, 0.5, extra), z);
+      uv.push((x + size / 2) / size, 1 - (z + size / 2) / size);
+      groundColor(x, z, c);
+      const jag = 0.1 * Math.sin(a * 17) + 0.06 * Math.sin(a * 41 + 1);
+      c.lerp(BANK, smooth(0.78, 0.56, extra + jag));
+      c.lerp(WET_MUD, smooth(-0.02, -0.12, floor));
+      c.lerp(POND_BED, smooth(-0.15, -0.55, floor));
+      c.toArray(col, col.length);
+      if (k && i < N) {
+        const p = (k - 1) * (N + 1) + i, q = k * (N + 1) + i;
+        index.push(p, q, p + 1, p + 1, q, q + 1);
+      }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
 
 /** Màu đất tại (x, z): cỏ loang xanh/vàng → cỏ khô → đất; dải chuyển giữa đất và cỏ sẫm hơn như đất ẩm mép lối. */
 function groundColor(x: number, z: number, out: THREE.Color) {
@@ -226,28 +272,53 @@ function bare(x: number, z: number, houseLevel: number) {
   return Math.abs(x - FARM.house[0]) < y.walkW / 2 && z > y.z1 - 0.1 && z < -PATH;
 }
 
-/** Búi cỏ 3 lá vẽ instancing (1 lần vẽ); mật độ giảm theo mức đồ họa để nhẹ máy yếu. */
+/** Khóm cỏ thấp + hoa dại (2 lần vẽ instancing); mọc thành đám, màu lấy từ nền ngay dưới gốc; số khóm theo mức đồ họa. */
 function GrassTufts({ houseLevel, count }: { houseLevel: number; count: number }) {
-  const mesh = useMemo(() => {
-    if (count <= 0) return null;
-    const blade = (yaw: number) =>
-      new THREE.BufferGeometry()
-        .setAttribute("position", new THREE.Float32BufferAttribute([-0.035, 0, 0, 0.035, 0, 0, 0.01, 0.28, 0.05], 3))
-        .rotateY(yaw);
-    const geo = mergeGeometries([blade(0), blade(2.1), blade(4.2)])!;
-    geo.computeVertexNormals();
+  const meshes = useMemo(() => {
+    if (count <= 0) return [];
     const r = seeded(97);
+    // Pháp tuyến hướng lên như mặt cỏ nên khóm không bị tối thành gai; ngọn sáng hơn gốc
+    const finish = (pos: number[], col: number[]) => new THREE.BufferGeometry()
+      .setAttribute("position", new THREE.Float32BufferAttribute(pos, 3))
+      .setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+      .setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    const pos: number[] = [], col: number[] = [];
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + r(), d = 0.02 + r() * 0.07, h = 0.1 + r() * 0.09, w = 0.014;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d, sx = -Math.sin(a) * w, sz = Math.cos(a) * w;
+      const p = [x - sx, 0, z - sz], n = [x + sx, 0, z + sz], tip = [x + Math.cos(a) * h * 0.5, h, z + Math.sin(a) * h * 0.5];
+      const root = [0.85, 0.85, 0.85], top = [1.4, 1.4, 1.2];
+      // dựng cả hai mặt: để DoubleSide thì mặt sau lật pháp tuyến xuống đất, lá thành gai đen
+      pos.push(...p, ...n, ...tip, ...n, ...p, ...tip);
+      col.push(...root, ...root, ...top, ...root, ...root, ...top);
+    }
+    const tuft = finish(pos, col);
+    const fp: number[] = [], fc: number[] = [];
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2, p = (o: number, d: number, y: number) => [Math.cos(a + o) * d, y, Math.sin(a + o) * d];
+      fp.push(...p(0, 0, 0.17), ...p(0.5, 0.05, 0.185), ...p(-0.5, 0.05, 0.185));
+      fc.push(1, 0.75, 0.2, 1, 1, 1, 1, 1, 1);
+    }
+    fp.push(-0.006, 0, 0, 0.006, 0, 0, 0, 0.17, 0, 0.006, 0, 0, -0.006, 0, 0, 0, 0.17, 0);
+    for (let k = 0; k < 6; k++) fc.push(0.25, 0.5, 0.15);
+    const flower = finish(fp, fc);
+
     const spots: [number, number][] = [];
     const tryAdd = (x: number, z: number) => {
       if (Math.abs(x) < HW - 0.1 && Math.abs(z) < HD - 0.1 && !bare(x, z, houseLevel)) spots.push([x, z]);
     };
-    const fieldCount = Math.round(count * 0.62);
-    const edgeCount = count - fieldCount;
-    for (let i = 0; i < fieldCount; i++) tryAdd((r() - 0.5) * 2 * HW, (r() - 0.5) * 2 * HD);
-    // Chân rào ngoài và mép lối đất: cỏ mọc dày nơi ít bị giẫm
-    for (let i = 0; i < edgeCount; i++) {
+    // 6 phần 10 mọc thành đám 9 khóm giữa bãi, còn lại dày ở chân rào và mép lối nơi ít bị giẫm
+    const patches = Math.round((count * 0.6) / 9);
+    for (let i = 0; i < patches; i++) {
+      const cx = (r() - 0.5) * 2 * HW, cz = (r() - 0.5) * 2 * HD, spread = 0.35 + r() * 0.6;
+      for (let k = 0; k < 9; k++) {
+        const a = r() * 6.3, d = spread * Math.sqrt(r());
+        tryAdd(cx + Math.cos(a) * d, cz + Math.sin(a) * d);
+      }
+    }
+    for (let i = 0; i < count - patches * 9; i++) {
       const t = r(),
-        o = r() * 0.7;
+        o = r() * r() * 0.8;
       const [x, z] = [
         [(t - 0.5) * 2 * HW, -HD + 0.15 + o],
         [(t - 0.5) * 2 * HW, HD - 0.15 - o],
@@ -258,26 +329,33 @@ function GrassTufts({ houseLevel, count }: { houseLevel: number; count: number }
       ][i % 6] as [number, number];
       tryAdd(x, z);
     }
-    const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), spots.length);
     const mat = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
-      c = new THREE.Color();
-    const tones = ["#6f9f36", "#86b843", "#9cc94f", "#a8b84a", "#5f8f30"];
-    spots.forEach(([x, z], i) => {
-      const s = 0.7 + r() * 0.8;
-      mat.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.3), new THREE.Vector3(s, s * (0.8 + r() * 0.6), s));
-      m.setMatrixAt(i, mat);
-      m.setColorAt(i, c.set(tones[i % tones.length]!));
-    });
-    m.receiveShadow = true;
-    return m;
+      c = new THREE.Color(),
+      up = new THREE.Vector3(0, 1, 0);
+    const place = (geo: THREE.BufferGeometry, at: [number, number][], paint: (x: number, z: number) => void) => {
+      const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), at.length);
+      at.forEach(([x, z], i) => {
+        const s = 0.8 + r() * 0.7;
+        m.setMatrixAt(i, mat.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, r() * 6.3), new THREE.Vector3(s, s * (0.8 + r() * 0.5), s)));
+        paint(x, z);
+        m.setColorAt(i, c);
+      });
+      m.receiveShadow = true;
+      return m;
+    };
+    const petals = ["#ffffff", "#ffe066", "#f6b3d0", "#c9b8f2"];
+    return [
+      place(tuft, spots, (x, z) => groundColor(x, z, c).multiplyScalar(0.88 + r() * 0.24)),
+      // hoa dại cùng đám với cỏ, mỗi đám một màu
+      place(flower, spots.slice(0, patches * 9).filter((_, i) => i % 27 < 5), (x, z) => c.set(petals[Math.floor(Math.abs(Math.sin(Math.round(x / 2) * 7 + Math.round(z / 2) * 13)) * 4) % 4]!)),
+    ];
   }, [houseLevel, count]);
-  useDispose(mesh, (m) => {
-    if (!m) return;
+  useDispose(meshes, (ms) => ms.forEach((m) => {
     m.geometry.dispose();
     (m.material as THREE.Material).dispose();
-  });
-  return mesh ? <primitive object={mesh} /> : null;
+  }));
+  return <>{meshes.map((m, i) => <primitive key={i} object={m} />)}</>;
 }
 
 // Lá + hoa sen nhấp nhô theo sóng ao: cùng pha theo vị trí nên lá và hoa trên nó lên xuống cùng nhau
@@ -356,31 +434,33 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
     // Một mặt đất 120 m, mật độ lưới theo mức đồ họa (96–140 thay vì 240) để nhẹ CPU/GPU lúc vào vườn
     const size = 120;
     const segs = q.groundSegs;
-    const geo = new THREE.PlaneGeometry(size, size, segs, segs).rotateX(-Math.PI / 2);
-    const pos = geo.getAttribute("position");
+    const plane = new THREE.PlaneGeometry(size, size, segs, segs).rotateX(-Math.PI / 2);
+    const pos = plane.getAttribute("position");
     const col = new Float32Array(pos.count * 3);
     const c = new THREE.Color();
     const [px, , pz] = FARM.pond;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i),
         z = pos.getZ(i);
-      groundColor(x, z, c);
+      groundColor(x, z, c).lerp(FIELD, fieldMix(x, z, unlocked));
       if (Math.hypot(x - px, z - pz) < 8) {
-        // bờ: cỏ → đất ẩm sẫm sát mép nước → bùn đáy ô liu sẫm dần theo độ sâu
-        const y = pondFloor(x, z),
-          t = pondInset(x, z);
-        pos.setY(i, y);
-        c.lerp(WET_MUD, smooth(-0.35, 0.2, t));
-        c.lerp(POND_BED, smooth(0.15, 0.6, -y));
+        // lòng ao hạ sâu hơn để nằm dưới vành bờ lưới dày (pondBank)
+        const t = pondInset(x, z);
+        pos.setY(i, t > -1 ? pondFloor(x, z) - 0.6 * smooth(-1, 0.6, t) : 0);
       }
       c.toArray(col, i * 3);
     }
-    geo.computeVertexNormals();
-    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    plane.computeVertexNormals();
+    plane.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    // gộp chung mặt cỏ để không thêm lần vẽ
+    const bank = pondBank(size);
+    const geo = mergeGeometries([plane, bank])!;
+    plane.dispose();
+    bank.dispose();
     const tex = detailTexture();
     tex.repeat.set(size / 2, size / 2);
     return { geo, tex };
-  }, [q.groundSegs]);
+  }, [q.groundSegs, unlocked]);
   useDispose(lawn, (l) => {
     l.geo.dispose();
     l.tex.dispose();

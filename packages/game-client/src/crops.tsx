@@ -9,7 +9,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { color, saturation, texture, vec4 } from "three/tsl";
+import { color, luminance, texture, vec4 } from "three/tsl";
 import { CONTEXT_ACTION, type FarmPlotView, type GameBridge } from "./bridge";
 import { FARM } from "./farm";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -94,14 +94,14 @@ function soilEdgeMask() {
     for (let x = 0; x < size; x++) {
       const u = (x + 0.5) / size - 0.5;
       const v = (y + 0.5) / size - 0.5;
-      const radius = 0.14;
+      const radius = 0.2;
       const qx = Math.abs(u) - (0.47 - radius);
       const qy = Math.abs(v) - (0.47 - radius);
       const roundedEdge = Math.hypot(Math.max(qx, 0), Math.max(qy, 0))
         + Math.min(Math.max(qx, qy), 0) - radius;
-      const waviness = 0.014 * Math.sin(u * 31 + v * 9)
-        * Math.cos(v * 27 - u * 7)
-        + 0.006 * Math.sin(u * 83 + v * 61);
+      const waviness = 0.026 * Math.sin(u * 23 + v * 9)
+        * Math.cos(v * 19 - u * 7)
+        + 0.012 * Math.sin(u * 71 + v * 53);
       const fade = THREE.MathUtils.smoothstep(roundedEdge + waviness, -0.045, 0.005);
       const value = Math.round((1 - fade) * 255);
       const i = (y * size + x) * 4;
@@ -125,8 +125,9 @@ function soilKind(p: FarmPlotView, s: number): SoilKind {
 // Đất chỉ gồ nhẹ vài mm, tách khỏi nền để không chớp nhưng không che chân nhân vật.
 // Xoay 90° theo ô cho đỡ lặp.
 const TILE_LIFT = 0.003;
+const FURROW_TILT = 0.75; // độ nghiêng sườn luống khi tính sáng
 const SOIL_GEO = (() => {
-  const a = PS - 0.12,
+  const a = PS + 0.12,
     g = new THREE.PlaneGeometry(a, a, 28, 28).rotateX(-Math.PI / 2),
     pos = g.attributes.position!;
   const bump = (x: number, z: number) => Math.sin(x * 23 + Math.sin(z * 17) * 1.7) * Math.cos(z * 19 + Math.sin(x * 13)) * 0.5 + 0.5;
@@ -136,7 +137,16 @@ const SOIL_GEO = (() => {
     const dome = 1 - e ** 3;
     pos.setY(i, -0.002 + 0.006 * dome + bump(x, z) * 0.002 * dome);
   }
-  g.computeVertexNormals();
+  // Luống cày chỉ nằm ở pháp tuyến (4 rãnh dọc): ăn sáng như đất gồ mà mặt vẫn phẳng, không che chân
+  const normal = new THREE.Vector3(), normals = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const edge = 1 - (Math.max(Math.abs(x), Math.abs(z)) / (a / 2)) ** 6;
+    // sườn luống dốc ra ngoài ở bốn mép: nhìn như vồng đất vun
+    const slope = (t: number) => Math.sign(t) * THREE.MathUtils.smoothstep(Math.abs(t) / (a / 2), 0.68, 0.95) * 1.1;
+    normal.set(FURROW_TILT * Math.sin((x / a) * Math.PI * 8) * edge + slope(x), 1, 0.25 * (bump(x, z) - 0.5) * edge + slope(z)).normalize().toArray(normals, i * 3);
+  }
+  g.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
   return g;
 })();
 function SoilLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }) {
@@ -256,7 +266,8 @@ const withered = (m: THREE.MeshStandardMaterial) => {
     THREE.MeshStandardMaterial.prototype.copy.call(w, m);
     const baseColor = vec4(color(m.color), 1);
     const base = m.map ? baseColor.mul(texture(m.map)) : baseColor;
-    w.colorNode = vec4(saturation(base.rgb, 0).mul(0.45), base.a);
+    // giữ sáng tối của lá, đổi sang nâu vàng rơm: nhìn ra cây khô chứ không thành cục than
+    w.colorNode = vec4(color("#d9a35c").mul(luminance(base.rgb).mul(1.1).add(0.16)), base.a);
     WITHER.set(m, w);
   }
   return WITHER.get(m)!;
@@ -523,6 +534,8 @@ function needOf(p: FarmPlotView, s: number): [Need, string] | null {
   if (!p.hasWater && p.status === "GROWING") return ["dry", NEED_IMG.dry];
   return null;
 }
+const BUBBLE_SIZE = 0.42;
+const BUBBLE_RANGE = 11; // m từ camera, đủ thấy các ô quanh người chơi
 const bubbleTex = new Map<string, THREE.CanvasTexture>();
 function bubbleMaterial(src: string) {
   let t = bubbleTex.get(src);
@@ -571,9 +584,14 @@ function bubbleMaterial(src: string) {
 function Bubbles({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }) {
   const group = useRef<THREE.Group>(null);
   // nhún lên xuống lệch pha theo ô, bong bóng "Chín" nhún mạnh hơn cho nổi bật
-  useFrame(({ clock }) => {
+  // xa ruộng chỉ còn bong bóng "Chín" để không che kín cây; lại gần mới hiện đủ việc
+  useFrame(({ clock, camera }) => {
     group.current?.children.forEach((o, i) => {
       const ready = o.userData.need === "ready";
+      const distance = Math.hypot(camera.position.x - o.position.x, camera.position.z - o.position.z);
+      o.visible = ready || distance < BUBBLE_RANGE;
+      // đứng sát thì thu nhỏ, không để một bong bóng choán màn hình
+      o.scale.setScalar(BUBBLE_SIZE * THREE.MathUtils.clamp(distance / 6, 0.45, 1));
       o.position.y = o.userData.y + Math.sin(clock.elapsedTime * (ready ? 4 : 2.2) + i) * (ready ? 0.08 : 0.04);
     });
   });
@@ -585,7 +603,7 @@ function Bubbles({ plots, stages }: { plots: FarmPlotView[]; stages: number[] })
         if (!n || !at) return null;
         const y = n[0] === "sow" ? 0.75 : 1.35; // túi hạt nằm thấp sát ô trống
         return (
-          <sprite key={p.plotIndex} position={[at[0], y, at[1]]} scale={[0.55, 0.55, 1]} userData={{ y, need: n[0] }} renderOrder={5}>
+          <sprite key={p.plotIndex} position={[at[0], y, at[1]]} userData={{ y, need: n[0] }} renderOrder={5}>
             <spriteMaterial map={bubbleMaterial(n[1])} transparent depthWrite={false} />
           </sprite>
         );

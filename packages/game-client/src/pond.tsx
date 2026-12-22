@@ -42,9 +42,9 @@ const WAVES: [number, number, number, number][] = [
   [-1.1, 2.3, 0.014, 1.9],
   [3.7, -2.9, 0.006, 2.7],
 ];
-// màu tuyến tính (≈ sRGB #6f6449 / #2c4539)
-const SHALLOW = vec3(0.16, 0.13, 0.07), // bùn vàng nhìn qua lớp nước mỏng
-  DEEP = vec3(0.025, 0.06, 0.045); // xanh rêu sẫm khi nước dày
+// màu tuyến tính (≈ sRGB #7fa88a / #1f6a68)
+const SHALLOW = vec3(0.21, 0.39, 0.25), // xanh nhạt nhìn qua lớp nước mỏng ven bờ
+  DEEP = vec3(0.014, 0.145, 0.138); // xanh ngọc sẫm khi nước dày
 
 function geometry() {
   const g = new THREE.PlaneGeometry(SPAN, SPAN, 52, 52).rotateX(-Math.PI / 2);
@@ -109,7 +109,7 @@ export function PondWater({ reflect, night, bridge, previewFish = 0 }: PondWater
     m.normalNode = transformNormalToView(N);
     m.emissiveNode = refl.mul(R);
     // mép nước mờ dần trên dốc bờ thay vì cắt cứng
-    m.opacityNode = smoothstep(0, 0.1, depth).mul(mix(float(0.82), float(1), R));
+    m.opacityNode = smoothstep(0, 0.035, depth).mul(mix(float(0.78), float(1), R));
     return { mat: m, mirror };
   }, [reflect, sky]);
   // đổi mức đồ họa tạo gương mới: giải phóng render target + vật liệu cũ

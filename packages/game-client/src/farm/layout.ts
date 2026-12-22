@@ -31,6 +31,10 @@ export const potLine = (level: number) => {
   const { D, porch } = houseSize(level);
   return FARM.house[2] + D / 2 + porch + 0.65;
 };
+/** Hai chum nước [x, z] hông trái nhà, sau lưng rương để không chặn lối tới rương. */
+export const yardJars = (level: number) => [0, 1].map((k) => [courtyard(level).x0 + 0.6 + k * 0.95, FARM.chest[2] - 1.35 + k * 0.15] as const);
+/** Đôi đèn sân nhà cấp 3: lệch tâm nhà theo x, cách mép hiên ra sân. */
+export const YARD_LAMP = { x: 3.4, out: 0.55 };
 // Chuối sau nhà, đu đủ hông trái: đứng ngoài chân nhà mọi cấp, không che chái bếp
 export const HOUSE_TREES = { banana: [[-4.7, -17.1], [-2.7, -17]], papaya: [[-17.3, -15.3], [-19.3, -13.6]] } as const;
 /** Dây phơi quần áo: x và hai đầu z, ở góc trái sau cây khế. */
@@ -134,7 +138,7 @@ export const FARM = {
   bath: [-19.7, 0, -5.3] as [number, number, number],
   // rương Nhà kho hông trái nhà; bếp lò trước chái bếp nhà cấp 3 (chái chiếm x −5…−2,6, z tới −9,5);
   // bảng Nhật ký vườn mép phải sân, giữa chái và giếng
-  chest: [-16.3, 0, -12] as [number, number, number],
+  chest: [-16.3, 0, -9.8] as [number, number, number],
   stove: [-3.9, 0, -8.4] as [number, number, number],
   logBoard: [-2.7, 0, -6.7] as [number, number, number],
   // xuất hiện giữa lối đất, cách cổng 7 m: camera sau lưng (5,5 m) vẫn nằm trong sân, không lọt vào mái cổng
