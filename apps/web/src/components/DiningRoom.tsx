@@ -153,7 +153,7 @@ export function DiningRoom({
         <>
           <b>Khay · {tray.length}/2</b>
           {!tray.length && (
-            <div>Nhận hai phiếu trước khi lấy món để bưng cùng lượt.</div>
+            <div>Lấy món, giao đúng bàn rồi dọn bàn để tính một lượt.</div>
           )}
           {tables.map(
             (t, i) =>

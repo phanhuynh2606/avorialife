@@ -269,7 +269,9 @@ export function Barista({ view: v, serverNow, send }: Props) {
                 </p>
               )}
               <p>
-                +{result.paid} Xu · +{result.xp} XP · {card.points} điểm nghề
+                {result.practice && !result.paid && !result.xp
+                  ? "Ca thử để học nghề. Nhận ca chính thức để kiếm Xu và XP."
+                  : `+${result.paid} Xu · +${result.xp} XP · ${card.points} điểm nghề`}
               </p>
               <button className="gpn-btn" onClick={() => hide(result.id)}>
                 Đóng

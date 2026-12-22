@@ -50,6 +50,13 @@ it.skipIf(!url)(
             },
           });
           const { cooking, inventory } = DEFAULT_GAMEPLAY_CONFIG;
+          const { names } = await kitchen.getKitchen(playerId);
+          for (const recipe of Object.values(cooking.recipes)) {
+            for (const code of recipe.ingredients.flatMap((ingredient) => ingredient.codes)) {
+              expect(names[code], code).toBeTruthy();
+              expect(names[code]).not.toBe(code);
+            }
+          }
           const dish = Object.values(cooking.recipes)[0]!;
           const ingredient = dish.ingredients[0]!;
           const key = { playerId, itemCode: dish.code };
