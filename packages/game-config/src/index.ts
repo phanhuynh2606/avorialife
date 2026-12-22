@@ -1,3 +1,4 @@
+import { WARDROBE_CONFIG } from "./wardrobe/config";
 import { ACHIEVEMENTS, ACHIEVEMENT_DEFAULTS } from "./achievements";
 export * from "./achievements";
 import { SPIN_DEFAULT, GOLDEN_HAND } from "./lucky-spin";
@@ -731,6 +732,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     ],
   },
   chat: parseConfigPayload("chat", CHAT_CONFIG),
+  wardrobe: WARDROBE_CONFIG,
   characters: CHARACTERS_CONFIG,
   minigame: MINIGAME_CONFIG,
   // bản sao: client ghi đè VEHICLES bằng bản publish, mặc định seed phải giữ số gốc
@@ -850,3 +852,4 @@ export function titleDefinitions(titles: { code: string; name: string }[]) {
     ...SHIPPER_TIER_STYLES.map(({ title }) => title)];
   return [...titles, ...builtins.filter(t => !titles.some(entry => entry.code === t.code))];
 }
+export * from "./wardrobe";

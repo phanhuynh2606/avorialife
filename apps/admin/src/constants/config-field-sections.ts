@@ -594,6 +594,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       ],
     },
   ],
+  wardrobe: [
+    { label: "Món lẻ", desc: "Giá Xu, cấp mở và trạng thái bán.", keys: ["items"] },
+    { label: "Bộ trang phục", desc: "Giá Xu và cấp mở từng bộ.", keys: ["presets"] },
+    { label: "Bộ màu", desc: "Giá Xu theo nhóm màu.", keys: ["palettePriceXu", "specialPaletteItems"] },
+  ],
   characters: [
     {
       label: "Danh mục & nhân vật mặc định",

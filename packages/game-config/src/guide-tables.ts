@@ -24,6 +24,7 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
   care: "wiki",
   inventory: "wiki",
   shop: "wiki",
+  wardrobe: "wiki",
   characters: "wiki",
   minigame: "wiki",
   weather: "wiki",
@@ -411,6 +412,20 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         meal.priceXu,
         meal.energy,
       ]),
+    },
+    {
+      label: "Tủ đồ",
+      columns: ["Món hoặc bộ", "Cấp mở", "Giá (Xu)"],
+      rows: [
+        ...Object.values(config.wardrobe.items)
+          .filter((i) => i.enabled && !i.presetOnly)
+          .map((i) => [i.name, i.unlockLevel, i.priceXu]),
+        ...Object.values(config.wardrobe.presets)
+          .filter((p) => p.enabled)
+          .map((p) => [p.name, p.unlockLevel, p.priceXu]),
+        ["Bộ màu thường", "—", config.wardrobe.palettePriceXu.normal],
+        ["Bộ màu đặc biệt", "—", config.wardrobe.palettePriceXu.special],
+      ],
     },
     {
       label: "Trang phục Tiệm May",

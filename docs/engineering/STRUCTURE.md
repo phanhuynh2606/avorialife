@@ -541,3 +541,7 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 `apps/realtime/src/jobs/business.ts` phân lô theo tuần, quản lý quán, giữ tiền và quyết toán trong giao dịch ca nghề. Kiểm tra với `apps/realtime/test/business.db.spec.ts`.
 
 `apps/web/src/components/play/BusinessPanel.tsx` dùng chung cho Trung tâm và điểm nhận ca. `packages/game-client/src/job-markers.tsx` nhận trạng thái biển quán từ Web. Ảnh kiểm tra và đặc tả ở [NGHE-09 · Chủ quán và nhân viên](../handoff/gameplay/nghe-09.md)
+
+### Tủ đồ nhân vật
+
+`packages/game-config/src/wardrobe/` chứa danh mục, quy tắc Blender, màu và cách suy ra trang phục cũ dùng chung cho Lab, API và realtime. Chạy `scripts/export-wardrobe.py` để sinh lại quy tắc. `apps/api/src/modules/character/` quản lý quyền sở hữu và ghi sổ. Migration `20261223180000_wardrobe` thêm JSONB nullable và bảng quyền sở hữu, không backfill. Triển khai migration trước ứng dụng. Khi quay lại bản cũ, giữ nguyên bảng và cột mới để bảo toàn giao dịch.

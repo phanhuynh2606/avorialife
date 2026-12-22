@@ -161,6 +161,13 @@ export const CONFIG_DOMAINS_META: DomainMeta[] = [
     icon: Gift,
   },
   {
+    id: "wardrobe",
+    label: "Tủ đồ",
+    desc: "Giá Xu, cấp mở và trạng thái bán từng món, bộ đồ và màu",
+    group: "world",
+    icon: User,
+  },
+  {
     id: "characters",
     label: "Nhân vật & Tiệm May",
     desc: "Nhân vật chọn sẵn, trang phục, giá mở khóa và luật đổi",

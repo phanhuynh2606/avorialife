@@ -1,4 +1,12 @@
 {
+  "hair": [
+    { "id": "hat-de", "name": "Nâu hạt dẻ", "colors": { "hair": "#56372c" } },
+    { "id": "den", "name": "Đen", "colors": { "hair": "#211d20" } },
+    { "id": "nau-sang", "name": "Nâu sáng", "colors": { "hair": "#a16b46" } },
+    { "id": "vang-mat", "name": "Vàng mật", "colors": { "hair": "#d59b4c" } },
+    { "id": "do-ruou", "name": "Đỏ rượu", "colors": { "hair": "#752638" } },
+    { "id": "xam-khoi", "name": "Xám khói", "colors": { "hair": "#88828e" } }
+  ],
   "dress-galaxy": [
     {
       "id": "ngan-ha",

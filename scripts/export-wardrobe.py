@@ -400,4 +400,4 @@ lines = ["// Sinh bởi scripts/export-wardrobe.py, không sửa tay.", 'import 
          "  dyes: {", *[f"    {q(n)}: {q({s: swatch[s] for s in sorted(set(v))})}," for n, v in slots_used.items()], "  },",
          f"  lift: (s) => {lift},", "  morphs: {"]
 for f, d in morphs.items(): lines += [f"    {q(f)}: {{", *[f"      {q(k)}: ({'p' if 'p.' in e else '_'}{', s' if 's("' in e else ''}) => {e}," for k, e in d.items()], "    },"]
-(Path(args[0]) if args else root / "apps/web/src/app/lab/wardrobe").joinpath(f"wardrobe-{who}.generated.ts").write_text("\n".join(lines + ["  },", "};", ""]), encoding="utf-8", newline="\n")
+(Path(args[0]) if args else root / "packages/game-config/src/wardrobe").joinpath(f"wardrobe-{who}.generated.ts").write_text("\n".join(lines + ["  },", "};", ""]), encoding="utf-8", newline="\n")

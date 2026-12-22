@@ -8,7 +8,7 @@ import {
   fits,
   wornFiles,
   withoutArea,
-} from "../src/app/lab/wardrobe/catalog";
+} from "@avoria/game-config/wardrobe";
 
 const PUBLIC = join(__dirname, "../public");
 

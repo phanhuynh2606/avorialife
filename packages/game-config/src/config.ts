@@ -1,3 +1,4 @@
+import { WardrobeSchema } from "./wardrobe/config";
 // =============================================================
 // Config gameplay có version (ADR-026): số trong file này chỉ là bản mặc định để seed v1.
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
@@ -767,6 +768,7 @@ export const CONFIG_SCHEMAS = {
   market: MarketSchema,
   guild: GuildConfigSchema,
   chat: ChatSchema,
+  wardrobe: WardrobeSchema,
   characters: CharactersSchema,
   minigame: MinigameSchema,
   events: EventsSchema,

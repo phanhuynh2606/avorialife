@@ -51,6 +51,7 @@ export interface SocketData {
   cityVisit?: string;
   shipperMeters?: number;
   vehicleYaw?: number;
+  lookVersion?: number;
   look?: RealtimeLook | null;
   marriage?: RealtimeMarriage | null;
   lastMoveAt: number;

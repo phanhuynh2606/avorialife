@@ -6,8 +6,30 @@ import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest, recordHanoiDiscovery, recoverInterruptedNpcRides } from "@avoria/database";
 import { petLooks } from "@avoria/domain";
-import { titleDefinitions, readVehiclePaint, readVehicleUpgrades, formatPlate, CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
-import { ANALYTICS_EVENT, MINIGAME_PLAYED_TIMED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, PET_REACTION_EVENT, PetReactionSchema, type RealtimeLook } from "@avoria/contracts";
+import {
+  titleDefinitions,
+  readVehiclePaint,
+  readVehicleUpgrades,
+  formatPlate,
+  legacyOutfit,
+  resolveOutfit,
+  CharacterColorsSchema,
+  EVENT_QUEST_METRIC,
+  MARRIAGE_CONFIG,
+  isPetSpecies,
+  parseConfigPayload,
+} from "@avoria/game-config";
+import {
+  ANALYTICS_EVENT,
+  MINIGAME_PLAYED_TIMED_QUEUE,
+  MARRIAGE_ZONE_CHANNEL,
+  MarriageZoneSignalSchema,
+  OutfitSchema,
+  OUTFIT_CHANGED_CHANNEL,
+  PET_CHANGED_CHANNEL,
+  PET_REACTION_EVENT,
+  PetReactionSchema,
+} from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createConfigSource, createMinigameConfigSource } from "./minigame/config-source";
@@ -63,6 +85,8 @@ const db = getDatabaseClient();
 const chatStore = createPrismaChatStore(db, redis);
 const rateLimiter = createRedisChatRateLimiter(redis);
 const minigameConfig = createMinigameConfigSource(db, redis);
+const wardrobeConfig = createConfigSource("wardrobe", db, redis);
+const characters = createConfigSource("characters", db, redis);
 const vehicleConfig = createConfigSource("vehicles", db, redis);
 const retention = createConfigSource("retention", db, redis);
 const shipperConfig = createConfigSource("shipper", db, redis);
@@ -188,13 +212,18 @@ const rt = createRealtimeServer(server, {
     load: async (playerId) => {
       const c = await db.character.findUnique({
         where: { playerId },
-        select: { preset: true, colors: true },
+        select: { preset: true, colors: true, outfit: true },
       });
       if (!c) return null;
-      // ponytail: màu mặc định lấy từ config trong code, không đọc bản Admin đã publish; chỉ lệch khi Admin sửa defaultColors
-      const def = CHARACTERS_CONFIG.presets[c.preset] ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!;
-      const colors = (c.colors as Record<string, RealtimeLook["colors"]> | null)?.[c.preset] ?? def.defaultColors;
-      return { preset: c.preset, colors };
+      const [chars, cfg] = await Promise.all([characters.get(), wardrobeConfig.get()]);
+      const def = chars.presets[c.preset] ?? chars.presets[chars.defaultPreset]!;
+      const parsed = CharacterColorsSchema.safeParse(
+        (c.colors as Record<string, unknown> | null)?.[c.preset],
+      );
+      const colors = parsed.success && def.recolor ? parsed.data : def.defaultColors;
+      const saved = OutfitSchema.safeParse(c.outfit);
+      const outfit = saved.success ? resolveOutfit(saved.data, cfg) : legacyOutfit(c.preset, colors, cfg);
+      return { preset: c.preset, colors, outfit };
     },
   },
   pets: {
@@ -235,7 +264,14 @@ const rt = createRealtimeServer(server, {
 
 // Lắng nghe sự kiện BAN để đá socket đang nối và đồng bộ thay đổi phương tiện.
 subscriber
-  .subscribe("moderation:events", "vehicle:changed", MARRIAGE_ZONE_CHANNEL, PET_CHANGED_CHANNEL, PET_REACTION_EVENT)
+  .subscribe(
+    "moderation:events",
+    "vehicle:changed",
+    MARRIAGE_ZONE_CHANNEL,
+    OUTFIT_CHANGED_CHANNEL,
+    PET_CHANGED_CHANNEL,
+    PET_REACTION_EVENT,
+  )
   .catch((err) => {
     console.error("[Avoria Realtime] Redis subscribe failed:", err);
   });
@@ -250,6 +286,10 @@ subscriber.on("message", (channel, message) => {
     } catch {
       /* ignore malformed pubsub message */
     }
+    return;
+  }
+  if (channel === OUTFIT_CHANGED_CHANNEL) {
+    void rt.reloadOutfit(message).catch(() => undefined);
     return;
   }
   if (channel === PET_CHANGED_CHANNEL) {
