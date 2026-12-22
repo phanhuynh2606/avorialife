@@ -75,9 +75,10 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   scene.traverse((object) => {
     if (!isAmbientModelMesh(object)) return;
     const source = object.material;
-    if (map && source.map !== map)
+    const glass = source.name === "Glass" && !source.map;
+    if (!glass && map && source.map !== map)
       throw new Error("NPC vehicle must use one shared texture");
-    map = source.map;
+    if (!glass) map = source.map;
     const geometry = object.geometry.clone();
     // Quantized GLBs and the procedural rider need matching Float32 attributes to merge.
     for (const name of Object.keys(geometry.attributes)) {
@@ -109,14 +110,24 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
     const surface = new Float32Array(vertices * 3);
     const bright = source.name === "Bright" ? 1.8 : 0;
     const positions = geometry.getAttribute("position");
+    const colors = new THREE.BufferAttribute(
+      new Float32Array(vertices * 3).fill(1),
+      3,
+    );
     for (let i = 0; i < vertices; i++) {
+      if (glass)
+        colors.setXYZ(i, source.color.r, source.color.g, source.color.b);
       if (bright && positions.getZ(i) < 0) hasRearLight = true;
       joints.set(
         [joint.y, joint.z, wheel ? 1 / (bicycle ? 0.2856 : 0.271) : 0, joint.x],
         i * 4,
       );
       surface.set(
-        [0, bright, "roughness" in source ? source.roughness : 0.9],
+        [
+          glass ? -1 : 0,
+          bright,
+          "roughness" in source ? source.roughness : 0.9,
+        ],
         i * 3,
       );
     }
@@ -139,10 +150,7 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
       "ambientSurface",
       new THREE.BufferAttribute(surface, 3),
     );
-    geometry.setAttribute(
-      "color",
-      new THREE.BufferAttribute(new Float32Array(vertices * 3).fill(1), 3),
-    );
+    geometry.setAttribute("color", colors);
     parts.push(geometry);
   });
   const twoWheeler = !!scene.getObjectByName("wheel_rear");
@@ -196,10 +204,11 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
       ).setUsage(THREE.DynamicDrawUsage)
     : undefined;
   if (paint) geometry.setAttribute("ambientPaint", paint);
+  // Kính dùng màu đỉnh (-1) để giữ chung một draw với atlas (0) và sơn (1).
   material.colorNode = mix(
-    color,
+    surface.x.lessThan(0).select(vertexColor().rgb, color),
     paint ? attribute<"vec3">("ambientPaint", "vec3") : vertexColor().rgb,
-    surface.x,
+    surface.x.max(0),
   );
   material.roughnessNode = surface.z;
   const braking = attribute<"vec3">("ambientMotion", "vec3").z;

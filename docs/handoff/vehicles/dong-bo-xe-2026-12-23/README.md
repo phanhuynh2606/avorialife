@@ -1,0 +1,77 @@
+﻿# Đồng bộ xe · 23/12/2026
+
+Commit triển khai `57d8c0c8`. Phạm vi gồm 16 xe chơi được và 9 GLB nền. Crab dùng chung `npc/ebike.glb` theo `NpcRideDrivers.tsx`. Giữ Falco ở `supercar_ev`, Strale ở `muscle`. Các mẫu thử trong `lab/imported`, bản lưu thiết kế cũ, mâm và cabin rời không phải xe mới trong danh mục.
+
+## Chuẩn và hai vòng chỉnh
+
+Chọn Strale vì có mảng sơn gọn và phân lớp kính rõ, Cub cổ vì yên và khung tròn, màu dịu. Giữ tỉ lệ mét, tiếp đất, bán kính bo sẵn có, vị trí bánh, ghế, biển số và bóng gầm của game. Không tăng subdivision. Hệ số roughness/metalness mục tiêu cho sơn 0,39/0,18, kính xanh khói 0,25/0,14, chrome 0,30/0,68, nhựa 0,55/0,09, lốp 0,81/0, mâm 0,34/0,58, đèn 0,26/0,06. Giữ nguồn sáng đèn, màu đỉnh và alpha mask sơn. Atlas chung nhiều vật liệu dùng thông số trung gian. Xe đã sơn tiếp tục dùng `paintMaterial` và bảng màu hiện hành.
+
+- Vòng 1 bỏ tự phát sáng ở vỏ, lốp và kính, nhất là sedan điện (0,5) và coupe (0,1). SUV cỡ lớn trước quá lì. Kính NPC trước gần như kim loại 0,95. Dùng màu đỉnh cho kính khi gộp NPC để không tăng draw call. Hai Cub vượt 30 nghìn tam giác được giảm lưới bằng Meshoptimizer có trọng số UV và normal.
+- Vòng 2 thay xanh neon và vàng chói trên xe phượt bằng xanh trầm, đồng và kem qua Blender. Xe đạp bỏ unlit để nhận ánh sáng phố. Tăng độ sáng nền kính sport và supercar vì còn nhân màu đỉnh.
+- So sáu mẫu Strale, Falco, Jeep, Cub, xe phượt, NPC LP4 cho thấy kính và độ bóng gần nhau hơn. LP4 vẫn góc cạnh, xe đạp ít chi tiết và coupe còn nhiều nét vẽ trên atlas. Chưa đạt đồng nhất tuyệt đối về hình khối. Chưa dựng lại thân xe hoặc cabin.
+
+## Kiểm kê
+
+Kích thước rộng × cao × dài theo Box3 chính xác của scene ngoài. Thay đổi tối đa 1,58 mm ở Cub cổ, các số đo làm tròn dùng chung. Cột mật độ là tam giác sau chia chiều dài. VL/ảnh là số material và ảnh nhúng. Dấu * chỉ hệ số nhân map, xe đạp cũ unlit không dùng hệ số. Không có mũi tên nghĩa là giữ nguyên.
+
+| GLB | m | Tam giác | Byte | VL/ảnh | Nhám/kim loại thân | Tam giác/m | Kiểu |
+|---|---|---:|---:|---:|---|---:|---|
+| adventure | 0.98 × 1.48 × 2.20 | 11185 | 172236 → 177232 | 1/1 | 0.82/0.00 → 0.57/0.06 | 5084 | B |
+| bicycle | 0.47 × 0.84 × 1.44 | 1230 | 21104 → 21044 | 1/1 | 0.90/0.00 → 0.57/0.06 | 854 | B |
+| car_hatchback | 1.99 × 1.62 × 4.01 | 8083 | 92548 → 92088 | 14/2 | 0.36/0.18 → 0.39/0.18 | 2016 | A |
+| classic | 1.45 × 1.29 × 3.88 | 3826 | 110696 → 110020 | 7/1 | 0.36/0.18 → 0.39/0.18 | 987 | A |
+| coupe | 1.91 × 1.27 × 4.60 | 3155 | 104260 → 103584 | 7/1 | 0.36/0.18 → 0.39/0.18 | 686 | A |
+| ebike | 0.65 × 1.25 × 1.75 | 30545 → 14089 | 310712 → 88280 | 1/1 | 0.80/0.00 → 0.57/0.06 | 8051 | B |
+| fullsize-suv | 2.07 × 1.73 × 4.61 | 10265 | 534864 → 534876 | 8/4 | 0.72/0.16 → 0.39/0.18 | 2226 | T |
+| jeep | 2.19 × 1.95 × 4.27 | 10800 | 115824 → 115476 | 14/2 | 0.36/0.18 → 0.39/0.18 | 2531 | A |
+| moto_classic | 0.82 × 1.23 × 1.90 | 30147 → 14167 | 835844 → 705224 | 1/3 | 1.00/1.00* → 0.86/0.65* | 7444 | B |
+| muscle | 2.14 × 1.27 × 4.46 | 11528 | 217676 → 217692 | 8/0 | 0.36/0.18 → 0.39/0.18 | 2585 | V |
+| npc/bicycle | 0.47 × 0.84 × 1.44 | 1230 | 35704 → 35644 | 1/1 | 0.90/0.00 → 0.57/0.06 | 854 | B |
+| npc/ebike | 0.65 × 1.01 × 1.75 | 2139 | 46276 | 1/1 | 0.80/0.00 → 0.57/0.06 | 1222 | B |
+| npc/npc_lp10 | 2.22 × 1.63 × 5.57 | 2365 | 66168 → 66064 | 3/1 | 0.64/1.00 → 0.45/0.14 | 424 | N |
+| npc/npc_lp2 | 2.07 × 1.33 × 4.62 | 1924 | 64764 → 64660 | 3/1 | 0.64/1.00 → 0.45/0.14 | 417 | N |
+| npc/npc_lp3 | 1.97 × 1.38 × 4.79 | 2264 | 62888 → 62880 | 2/1 | 0.64/1.00 → 0.45/0.14 | 473 | N3 |
+| npc/npc_lp4 | 2.43 × 1.93 × 5.05 | 2461 | 64828 → 64724 | 3/1 | 0.64/1.00 → 0.45/0.14 | 487 | N |
+| npc/npc_lp7 | 2.22 × 1.30 × 4.88 | 2188 | 60220 → 60116 | 3/1 | 0.64/1.00 → 0.45/0.14 | 449 | N |
+| npc/npc_lp8 | 2.50 × 1.34 × 5.24 | 2254 | 63396 → 63292 | 3/1 | 0.64/1.00 → 0.45/0.14 | 431 | N |
+| npc/npc_lp9 | 2.35 × 1.74 × 5.14 | 2304 | 66068 → 65964 | 3/1 | 0.64/1.00 → 0.45/0.14 | 448 | N |
+| scooter_ev | 0.71 × 1.23 × 1.97 | 13137 | 559996 → 559956 | 8/3 | 1.00/1.00* → 0.86/0.65* | 6675 | S |
+| sedan_ev | 2.20 × 1.43 × 5.00 | 2926 | 106776 → 106340 | 7/1 | 0.36/0.18 → 0.39/0.18 | 585 | A |
+| sport | 1.99 × 1.17 × 4.40 | 11368 | 107848 → 107772 | 7/1 | 0.36/0.18 → 0.39/0.18 | 2582 | A |
+| supercar | 2.00 × 1.10 × 4.50 | 8583 | 79416 → 79340 | 7/1 | 0.36/0.18 → 0.39/0.18 | 1907 | A |
+| supercar_ev | 2.24 × 1.27 × 4.68 | 10001 | 189416 → 189436 | 7/0 | 0.36/0.18 → 0.39/0.18 | 2137 | V |
+| suv | 2.07 × 1.96 × 4.69 | 3369 | 109524 → 108940 | 7/1 | 0.36/0.18 → 0.39/0.18 | 719 | A |
+
+- A có cửa hình khối, cabin rời, kính tối, đèn và lốp tách material, chi tiết nhỏ trên texture hoặc màu vật liệu. T có kính trong pha khói. V dùng màu đỉnh thay atlas. Các loại này đều có nội thất ở góc lái. Khe nhỏ không được phân loại tới từng pixel.
+- B gộp khung, đèn và lốp trong một atlas, S có lốp và mâm riêng. Cả hai không có cửa hay cabin.
+- N dùng atlas cho bánh và thân, kính và đèn tách riêng, không có cửa động hay cabin lái. N3 không có material kính riêng. Xe nền giữ bản nhẹ và instancing.
+- Tổng GLB cả cây thư mục giảm từ 11.077.192 xuống 10.725.060 byte (−3,18%). Ngân sách tam giác tính cho xe ngoài. Cabin rời Corsa 39.700, Falco 42.654, Strale 42.152 và Classic 14.072 không đổi. Nếu cộng cả cabin thì nhiều xe vượt 25k.
+
+## Ảnh kiểm tra
+
+Chrome headless qua Playwright, Three.js WebGL cùng HDR showroom 0,68, hemisphere 1,2 và directional 2,5. Camera trực giao rộng 6 m cho mọi xe. Mỗi hàng gồm 3/4 trước, hông và 3/4 sau. Đây là GLB trực tiếp, chưa áp màu ngẫu nhiên và người lái của batch NPC.
+
+| Nhóm | Trước | Sau |
+|---|---|---|
+| Xe phượt đến Cub điện | [Ảnh](before-0.webp) | [Ảnh](after-0.webp) |
+| SUV lớn đến Crab | [Ảnh](before-1.webp) | [Ảnh](after-1.webp) |
+| LP10 đến LP8 | [Ảnh](before-2.webp) | [Ảnh](after-2.webp) |
+| LP9 đến Falco | [Ảnh](before-3.webp) | [Ảnh](after-3.webp) |
+| SUV vuông | [Ảnh](before-4.webp) | [Ảnh](after-4.webp) |
+
+- [16 xe ở phố](ride.webp) theo thứ tự nút ở /lab/city. Người ngồi hiện rõ trên năm xe hai bánh. [11 góc ghế lái](cabin.webp) theo thứ tự danh sách xe đường thử, ô cuối là Strale ban đêm. Không xác nhận được tư thế toàn thân sau kính tối hay chỗ ngồi khách.
+- [Sơn và đèn](paint.webp) ở `/lab/vehicles?strada=1&drive=1&id=muscle&paint=1`. Thử lần lượt 1, 4, 5 và 0 kèm `night=1`, bấm V rồi giữ W, đạt 33–34 km/h. Đèn hậu và quầng sáng phía trước hiện trong cảnh tối. Chưa thử giao dịch mua sơn, garage 360°, drift, phanh nâng cấp, lửa pô hay gọi Crab qua mạng.
+
+## Công cụ và đối chiếu
+
+Blender Agent Skills (blender-core), Blender 5.3 headless riêng, hai luồng, dùng để chỉnh atlas xe phượt và nhập lại 25 GLB đã giải nén thành nguồn .blend có đóng gói. Không nối phiên 9876. Bản gốc ở `D:/Project/game/Assest/xe-goc-20261223/`. Nguồn và hàm chuẩn hóa offline `finish.py` ở `D:/Project/game/Assest/xe-dong-bo-20261223/`. Xuất hệ số trực tiếp vào GLB để dùng chung trong garage và phố. Browser chạy trên cổng 3220. Codegraph báo worktree chưa có index, đã kiểm tra caller bằng rg.
+
+`pnpm install --frozen-lockfile`, `pnpm --filter @avoria/database prisma:generate` rồi `pnpm --filter './packages/**' --workspace-concurrency=2 run build` thành công. Build lại game-client sau khi đổi cách gộp kính để Next đọc đúng dist. `pnpm --filter @avoria/game-client --filter @avoria/web --workspace-concurrency=1 run typecheck` thành công. Từ gốc, `pnpm exec vitest run --maxWorkers=2 packages/game-client/test/ambient-vehicles.spec.ts packages/game-client/test/vehicle-paint.spec.ts packages/game-client/test/driver-door.spec.ts packages/game-client/test/car-details.spec.ts packages/game-client/test/vehicle-motion.spec.ts packages/game-config/test/vehicles.spec.ts` qua 62/62. Script kiểm kê đối chiếu tên node, kích thước, số material và trần tam giác. Chưa build production, chưa đo mobile. Không đổi gameplay hoặc dữ liệu lưu.
+
+## Đo WebGPU
+
+Chrome 1280 × 720, Next dev, mức Thấp, DPR 0,872. Ở cổng vào, 3 lượt × 120 khoảng rAF sau 6 khung bỏ đầu. Trung bình từng lượt trước 17,51 / 17,43 / 17,50 ms, sau 17,48 / 17,50 / 17,40 ms. P95 trước 19,3 / 18,8 / 20,3 ms, sau 20,0 / 21,0 / 20,6 ms. Đây là cảnh động, không khóa GPU.
+
+[Tràng Tiền, trước ở trên và sau ở dưới](dense.webp). Dừng callback cập nhật R3F, đặt 18 instance thành hàng thử ở phố (2 cho mỗi GLB nền, kể cả xe nằm sau xe khác). Cố định camera, DPR, màu thân và đèn. So sánh thuộc tính bề mặt cũ với mới trong cùng shader bằng cách khôi phục UV kính và nhám gốc ở lượt A. Đây là phép đo riêng vật liệu, không đo lại chi phí biên dịch shader hay tải GLB. Dùng callback render priority 1, làm nóng mỗi bên 15 khung, 16 cặp AB/BA, bỏ 4 khung sau mỗi lần đổi, đo 20 khung đến khi GPUQueue.onSubmittedWorkDone hoàn thành. Trung vị 1,990 → 2,083 ms/khung. Trung vị chênh lệch theo cặp +0,043 ms, 9/16 cặp chậm hơn. Không kết luận nhanh hơn. Script pair.js, pair.py và log xe-pair4.log đi cùng thư mục nguồn ngoài repo.
+
+**Có gì mới đề xuất** — Xe của bạn và xe trên phố có lớp sơn, kính và mâm đồng điệu hơn. Xe phượt khoác bộ màu kem, xanh trầm và đồng.
