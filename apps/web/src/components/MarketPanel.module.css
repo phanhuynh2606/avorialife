@@ -1,0 +1,57 @@
+.filters,
+.actions,
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.filters > * {
+  flex: 1 1 115px;
+  min-width: 0;
+}
+.filters > input,
+.filters > small {
+  flex-basis: 100%;
+}
+.filters label,
+.filters small {
+  color: #f3e6cc;
+  font-size: 13px;
+}
+.filters input,
+.actions input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #c9a050;
+  border-radius: 9px;
+  background: #20170f;
+  color: #fff4dc;
+  padding: 6px 9px;
+  font-size: 16px;
+}
+.filters input::placeholder {
+  color: #cbb894;
+}
+.actions {
+  margin-left: auto;
+}
+.actions input {
+  width: 68px;
+}
+.actions button {
+  min-height: 40px;
+}
+.card :global(.gpn-finfo) {
+  flex: 1 1 135px;
+}
+.sign {
+  max-width: 150px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.deal {
+  font-size: 12px;
+  color: #ffd45a;
+}

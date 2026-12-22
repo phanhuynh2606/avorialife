@@ -9,7 +9,7 @@ import {
   POI_SERVICE,
   type NpcShopDef,
 } from "@avoria/game-config";
-import { CONTEXT_ACTION, type GameBridge } from "../bridge";
+import { CONTEXT_ACTION, type GameCommand, type GameBridge } from "../bridge";
 import { useContextInteraction } from "../hooks/use-context-interaction";
 import { HomePets } from "../PetCompanion";
 import { TailorDecor } from "./TailorDecor";
@@ -96,6 +96,27 @@ export function NpcShopRoom({
 }: NpcShopRoomProps) {
   const player = useRoomDoor(bridge, code);
   const [nearCounter, setNearCounter] = useState(false);
+  const [market, setMarket] = useState<Extract<GameCommand, { type: "marketStalls" }>>();
+  const [nearStall, setNearStall] = useState(-1);
+  useLayoutEffect(() => {
+    if (def.service !== POI_SERVICE.MARKET) return;
+    return bridge.onCommand((cmd) => {
+      if (cmd.type === "marketStalls") setMarket(cmd);
+    });
+  }, [bridge, def.service]);
+  const stalls = useMemo(() => def.fixtures
+    .filter((f) => f.kind === NPC_SHOP_FIXTURE.MARKET_STALL)
+    .map((f) => ({ x: f.x < def.w / 2 ? f.x + f.w : f.x, z: f.y + f.h / 2 })), [def]);
+  const distance = (s: { x: number; z: number }) => Math.hypot(player.x - s.x, player.z - s.z);
+  const closest = () => {
+    let index = -1;
+    let range = COUNTER_RANGE;
+    stalls.forEach((stall, i) => {
+      const d = distance(stall);
+      if (d < range) { range = d; index = i; }
+    });
+    return index;
+  };
   const style = SHOP_STYLE[def.service];
   const furnishings = useMemo(() => buildFurnishings(def), [def]);
   const playground = def.fixtures.find(
@@ -106,15 +127,29 @@ export function NpcShopRoom({
     Math.hypot(player.x - def.counter.x, player.z - def.counter.y) <=
       COUNTER_RANGE;
   const openService = () => {
-    if (isNearCounter()) bridge.emit({ type: "openCityPoi", code: def.poi });
+    const i = closest();
+    if (i >= 0 && market) {
+      bridge.emit({ type: "openCityPoi", code: def.poi, marketTarget: market.stalls[i]?.id ?? "mine" });
+    } else if (isNearCounter()) {
+      bridge.emit({ type: "openCityPoi", code: def.poi, marketTarget: def.service === POI_SERVICE.MARKET ? "npc" : undefined });
+    }
   };
   useKeyE(openService);
+  useContextInteraction(bridge, () => {
+    const i = closest();
+    return market && i >= 0 ? {
+      id: `stall:${i}`, kind: CONTEXT_ACTION.TALK,
+      distance: distance(stalls[i]!), activate: openService,
+    } : null;
+  });
   useContextInteraction(bridge, () => isNearCounter() ? {
     id: `counter:${code}`, kind: CONTEXT_ACTION.TALK,
     distance: Math.hypot(player.x - def.counter.x, player.z - def.counter.y),
     activate: openService,
   } : null);
   useFrame(() => {
+    const i = closest();
+    if (i !== nearStall) setNearStall(i);
     const near = isNearCounter();
     if (near !== nearCounter) setNearCounter(near);
   });
@@ -180,6 +215,18 @@ export function NpcShopRoom({
             </group>
           );
         })}
+      {market && stalls.map(({ x, z }, i) => (
+        <Html key={i} center position={[x, 1.52, z]} distanceFactor={8} zIndexRange={[15, 0]}
+          style={{ pointerEvents: "none", width: "max-content" }}>
+          <button type="button" className="sr-prompt" disabled={i !== nearStall}
+            style={{ animation: "none", pointerEvents: i === nearStall ? "auto" : "none" }} onClick={openService}>
+            {i === nearStall && <kbd>E</kbd>}
+            {market.stalls[i]?.label ?? "Treo bán ở đây"}
+          </button>
+        </Html>
+      ))}
+      {market && <Html center position={[def.counter.x, 1.1, def.counter.y]} distanceFactor={5}
+        style={{ pointerEvents: "none", width: "max-content" }} zIndexRange={[14, 0]}>{market.counter}</Html>}
       {nearCounter && (
         <Html
           center

@@ -100,6 +100,7 @@ export default function PlayPage() {
   // Tab mở sẵn khi bấm rương/bảng nhật ký ngoài vườn; đóng panel thì về mặc định
   const [propTab, setPropTab] = useState<string | undefined>();
   const [marketOpen, setMarketOpen] = useState(false);
+  const [marketTarget, setMarketTarget] = useState<string>();
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [shipperOpen, setShipperOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
@@ -312,6 +313,13 @@ export default function PlayPage() {
     return () => window.removeEventListener("keydown", leave, true);
   }, [driver, realtimeRef]);
   const [riding, setRiding] = useState(false);
+  useEffect(() => {
+    if (!interior || INTERIORS[interior]?.poi !== "cho_troi" || guest || marketOpen) return;
+    const controller = new AbortController();
+    void import("../../components/MarketPanel").then(({ watchMarket }) =>
+      watchMarket(bridge, controller.signal));
+    return () => controller.abort();
+  }, [bridge, interior, guest, marketOpen]);
   const outdoors = place === "city" && !interior && !cityReconnecting;
   useEffect(() => {
     if (!outdoors || guest || phoneOpen) return;
@@ -510,7 +518,7 @@ export default function PlayPage() {
       const only = services.length === 1 ? services[0] : undefined;
       if (only === POI_SERVICE.SEED_SHOP) { setNpc("sau"); return; }
       if (only === POI_SERVICE.BUY_PRODUCE) { setNpc("tin"); return; }
-      if (only === POI_SERVICE.MARKET) { setMarketOpen(true); return; }
+      if (only === POI_SERVICE.MARKET) { setMarketTarget(event.marketTarget); setMarketOpen(true); return; }
       if (only === POI_SERVICE.VET) { setVetOpen("clinic"); return; }
       if ((only === POI_SERVICE.MINIGAME || event.minigame || event.slot !== undefined || event.game) && isMinigameVenue(event.code)) {
         setMgGame(event.game);
@@ -773,6 +781,7 @@ export default function PlayPage() {
     ),
   };
 
+        target={embedded ? undefined : marketTarget}
   const renderPhone = (chatApp: React.ReactNode, chatBadge: boolean) => phoneOpen && createPortal(
     <PlayPhone
       weather={weather}
@@ -1025,7 +1034,7 @@ export default function PlayPage() {
             ops.markRead(ops.unread.map((a) => a.id));
           }}
           onKitchen={() => { closeModals(); setKitchenOpen(true); }}
-          onMarket={() => { closeModals(); setMarketOpen(true); }}
+          onMarket={() => { closeModals(); setMarketTarget(undefined); setMarketOpen(true); }}
           onPhone={() => openPhone()}
           trackedQuest={trackedQuest}
           onMobileQuests={() => openPhone(PHONE_APP.QUESTS)}
