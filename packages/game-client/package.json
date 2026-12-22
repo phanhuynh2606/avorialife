@@ -38,6 +38,10 @@
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
     },
+    "./ward-desk": {
+      "types": "./dist/work/WardDesk.d.ts",
+      "default": "./dist/work/WardDesk.js"
+    },
     "./vehicles": {
       "types": "./dist/vehicles.d.ts",
       "default": "./dist/vehicles.js"

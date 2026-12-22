@@ -327,7 +327,7 @@ it.each(["pour", "snip", "repair", "papers"] as const)(
     for (let i = 1; i <= rule.targetOrders * rule.hits; i++) {
       const id = s.challenge!.round;
       if (job === "pour") actChallenge(s, { round: id, action: "hold" }, now, rng);
-      now += rule.sweepMs * 0.25 + 100;
+      now += job === "papers" ? 2600 : rule.sweepMs * 0.25 + 100;
       expect(actChallenge(s, { round: id, action }, now, rng)).toBe(true);
       if (i === rule.hits) expect(sessionXu(s, now)).toBe(40);
       if (i === rule.hits * 5) expect(sessionXu(s, now)).toBe(58);

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Duyệt hồ sơ phường thành quầy 3D: hàng xóm mang giấy tờ tới, bạn soi đơn, căn cước và khuôn mặt rồi tự tay đóng dấu. Càng làm giỏi, chỗ sai càng khó thấy. Cuối ca được chấm sao.",
       "Chợ trời có sạp hàng người chơi và món hời của Bác Ba mỗi ngày. Tìm món, mua nhiều cùng lúc, xem tiền sau phí và nhận thư khi bán được hàng.",
       "Thi sa hình có 100 điểm: mỗi lỗi trừ 5 điểm rồi chạy tiếp, chỉ trượt khi còn dưới 80 điểm hoặc hết giờ.",
       "Thi sa hình: ôm cua sát phía trong mà vẫn đúng làn thì không còn bị báo ra ngoài vạch. Mạng chậm hay máy khựng cũng không làm bạn trượt.",

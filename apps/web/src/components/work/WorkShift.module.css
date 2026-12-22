@@ -1,0 +1,116 @@
+.shift {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  grid-template-rows: 1fr;
+  background: #f2e2b8;
+  color: #fff6e5;
+  pointer-events: auto;
+}
+.stage {
+  position: absolute;
+  inset: 0;
+  touch-action: manipulation;
+}
+.bar {
+  position: relative;
+  z-index: 30;
+  align-self: start;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: max(10px, env(safe-area-inset-top)) 10px 0;
+  padding: 8px 8px 8px 14px;
+  border: 1.5px solid rgba(255, 230, 180, 0.35);
+  border-radius: 16px;
+  background: rgba(38, 26, 14, 0.88);
+  font-weight: 700;
+}
+.time {
+  min-width: 3.4em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(242, 196, 84, 0.2);
+  color: #ffd45a;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.urgent {
+  background: #b3372b;
+  color: #fff;
+}
+.note {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(max(10px, env(safe-area-inset-top)) + 66px);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(38, 26, 14, 0.88);
+  text-align: center;
+  font-size: 15px;
+}
+.good {
+  background: #2e7d46;
+}
+.bad {
+  background: #a93226;
+}
+.result {
+  z-index: 30;
+  place-self: center;
+  display: grid;
+  gap: 10px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 22px;
+  border: 2px solid #c9a24a;
+  border-radius: 20px;
+  background: #2c2013;
+  text-align: center;
+}
+.stars {
+  font-size: 40px;
+  letter-spacing: 6px;
+  color: #ffce4a;
+}
+.shift :global(.work-prop) {
+  min-width: 84px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 12px;
+  background: #3a2a1a;
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.shift :global(.work-prop[data-tone="good"]) {
+  background: #b3372b;
+}
+.shift :global(.work-prop[data-tone="bad"]) {
+  background: #2c5aa0;
+}
+.shift :global(.work-prop:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+.shift :global(.work-prop kbd) {
+  margin-inline-end: 6px;
+  opacity: 0.75;
+}
+.shift :global(.work-mood) {
+  font-size: 34px;
+}
+@media (hover: none) {
+  .shift :global(.work-prop kbd) {
+    display: none;
+  }
+}

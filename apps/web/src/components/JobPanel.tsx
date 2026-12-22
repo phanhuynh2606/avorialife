@@ -8,6 +8,7 @@ import {
   jobAt, jobGauge,
   STALL_INGREDIENTS,
   STALL_RECIPES,
+  WARD_RESIDENTS,
   type JobCode,
 } from "@avoria/game-config";
 import type { createRealtimeClient } from "../lib/realtime";
@@ -15,6 +16,7 @@ import { useJobState } from "../lib/job-state";
 import { Barista } from "./Barista";
 import { InviteButton } from "./play/VoiceDock";
 import { AlertDialog } from "./ui";
+import { WardShift, WorkResult } from "./work/WardShift";
 
 type Rt = ReturnType<typeof createRealtimeClient> | null;
 
@@ -35,7 +37,7 @@ const HOW: Record<JobCode, string> = {
   pour: "Giữ để rót, thả khi mực trà vào vùng xanh.",
   snip: "Bấm khi kim vào vùng xanh. Đủ "+J.snip.hits+" nhịp đúng để phục vụ một khách.",
   repair: "Chọn dụng cụ phù hợp với chỗ hỏng trên xe.",
-  papers: "Chỉ duyệt khi có cả đơn và căn cước.",
+  papers: "So đơn với căn cước và người trước quầy. Khớp hết thì duyệt, có chỗ sai thì trả lại.",
   cleanup: `Đi ngang qua túi rác để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
   paper: `Đi qua cột sáng vàng để giao báo. Cột tiếp theo hiện sau mỗi lần giao, tổng cộng ${J.paper.stops} điểm. Giao càng nhanh, thưởng càng cao (${J.paper.xuMin}–${J.paper.xuMax} Xu và ${J.ticketPerShift} Phiếu).`,
   stall: `Bấm nguyên liệu theo thứ tự món khách gọi. Món sau có ít thời gian hơn. Bấm sai vừa mất thời gian vừa quay về bước đầu. Hết ${J.stall.timeLimitSec} giây với ít nhất một món đúng, bạn nhận ${J.stall.xuMin}–${J.stall.xuMax} Xu và ${J.ticketPerShift} Phiếu.`,
@@ -176,6 +178,16 @@ export function JobTracker({ rt }: { rt: Rt }) {
     const t = setInterval(() => setNow(Date.now()), moving ? 16 : 250);
     return () => clearInterval(t);
   }, [endsAt, moving]);
+  const [plain, setPlain] = useState(false);
+  const last = useRef<typeof s>(undefined);
+  const [closed, setClosed] = useState<typeof finished>();
+  const finished = st?.finished;
+  const ended = last.current;
+  useEffect(() => {
+    if (s) last.current = s;
+  }, [s]);
+  if (!s && finished?.reason === "done" && finished !== closed && ended?.challenge?.dossier)
+    return <WorkResult name={J[ended.job].name} done={ended.challenge.completed} goal={J.papers.targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
   if (!s) return st?.career && rt ? <Barista view={st.career} send={rt.careerAct} serverNow={st.serverNow??Date.now()}/> : null;
   const serverNow = now + clockOffset;
   const left = Math.max(0, Math.ceil((s.endsAt - Math.max(serverNow, s.startedAt)) / 1000));
@@ -183,6 +195,17 @@ export function JobTracker({ rt }: { rt: Rt }) {
 
   const c = s.challenge;
   const rule = J[s.job];
+  if (c?.dossier && !plain)
+    return (
+      <WardShift
+        challenge={c}
+        left={left}
+        serverNow={() => Date.now() + clockOffset}
+        onAct={(round, action) => rt?.actJob({ round, action })}
+        onQuit={() => rt?.quitJob()}
+        onFailed={() => setPlain(true)}
+      />
+    );
   if (c && "sweepMs" in rule) {
     const pour = s.job === "pour";
     const elapsed = pour ? (held === undefined ? 0 : now - held) : serverNow - c.startedAt;
@@ -275,6 +298,17 @@ export function JobTracker({ rt }: { rt: Rt }) {
           ) : (
             <>
               <strong aria-live="polite">{c.prompt}</strong>
+              {c.dossier && (
+                <p>
+                  Người tới: {WARD_RESIDENTS.find((r) => r.npc === c.dossier!.person)?.name}.{" "}
+                  {c.dossier.form
+                    ? `Đơn: ${c.dossier.form.name}, sinh ${c.dossier.form.born}, ${c.dossier.form.signed ? "đã ký" : "chưa ký"}.`
+                    : "Không có đơn."}{" "}
+                  {c.dossier.card
+                    ? `Căn cước: ${c.dossier.card.name}, sinh ${c.dossier.card.born}, ảnh ${WARD_RESIDENTS.find((r) => r.npc === c.dossier!.card!.photo)?.name}, hạn hết năm ${c.dossier.card.expires}.`
+                    : "Không có căn cước."}
+                </p>
+              )}
               <div className="gpn-row-wrap">
                 {choices.map(([action, label]) => (
                   <button

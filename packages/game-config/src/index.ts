@@ -850,3 +850,4 @@ export function titleDefinitions(titles: { code: string; name: string }[]) {
     ...SHIPPER_TIER_STYLES.map(({ title }) => title)];
   return [...titles, ...builtins.filter(t => !titles.some(entry => entry.code === t.code))];
 }
+export * from "./ward-papers";

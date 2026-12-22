@@ -12,6 +12,7 @@ import {
   type JobCode,
   type JobsConfig,
 } from "@avoria/game-config";
+import { dealDossier } from "./papers";
 
 type Point = { x: number; y: number };
 
@@ -34,6 +35,7 @@ export interface JobSession {
   stall?: StallState;
   challenge?: NonNullable<JobStateEvent["session"]>["challenge"];
   answer?: string;
+  fault?: string;
   startedAt: number;
   endsAt: number;
   /** Phát báo: giờ chuẩn (ms) theo độ dài tuyến. */
@@ -103,19 +105,18 @@ function nextRecipeIndex(prev: number, rng: () => number): number {
 
 type CounterJob = Exclude<JobCode, "paper" | "cleanup" | "stall">;
 
-function deal(job: CounterJob, now: number, rng: () => number) {
+// Đủ để xem con dấu và lý do sai; cũng chặn bấm bừa liên tục.
+const PAPERS_PAUSE_MS = { correct: 900, wrong: 2500 };
+
+function deal(job: CounterJob, now: number, rng: () => number, completed = 0, previous?: string) {
+  const papers = job === "papers" ? dealDossier(completed, now, rng, previous) : undefined;
   const choices =
-    job === "repair"
-      ? ([
+    papers
+      ? ([[papers.dossier.purpose, papers.fault ? "return" : "approve"]] as const)
+      : ([
           ["Lốp non hơi", "pump"],
           ["Xích khô", "oil"],
           ["Ốc phanh lỏng", "key"],
-        ] as const)
-      : ([
-          ["Có đơn và căn cước", "approve"],
-          ["Có căn cước và đơn", "approve"],
-          ["Chỉ có đơn", "return"],
-          ["Chỉ có căn cước", "return"],
         ] as const);
   const timed = J[job].sweepMs > 0;
   const [prompt, answer] = timed
@@ -123,7 +124,9 @@ function deal(job: CounterJob, now: number, rng: () => number) {
     : choices[Math.floor(rng() * choices.length)]!;
   return {
     answer,
+    fault: papers?.fault,
     challenge: {
+      ...(papers && { dossier: papers.dossier }),
       round: randomUUID(),
       prompt,
       startedAt: now,
@@ -165,12 +168,19 @@ export function actChallenge(s: JobSession, intent: JobActIntent, now: number, r
   } else if (!(job === "repair" ? ["pump", "oil", "key"] : ["approve", "return"]).includes(action))
     return false;
   const hits = c.hits + Number(correct);
-  const next = deal(job, now, rng);
+  // Việc chọn đáp án: sai thì mất một lượt đạt, để đoán mò không có lời.
+  const completed = c.sweepMs ? c.completed + Number(hits === rule.hits) : Math.max(0, c.completed + (correct ? 1 : -1));
+  const next = deal(job, now, rng, completed, c.dossier?.person);
+  const pause = job === "papers" ? PAPERS_PAUSE_MS[correct ? "correct" : "wrong"] : 0;
+  const lastFault = s.fault;
   s.answer = next.answer;
+  s.fault = next.fault;
   s.challenge = {
     ...next.challenge,
+    startedAt: now + pause,
+    ...(lastFault && { lastFault }),
     correct,
-    completed: c.completed + Number(hits === rule.hits),
+    completed,
     hits: hits % rule.hits,
   };
   return true;
