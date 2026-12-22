@@ -270,6 +270,20 @@ function Stove({ tables, now, partner, act }: Restaurant) {
     <>
       <Box at={[0, 0.36, 0.28]} size={[8, 0.72, 2.92]} color={teal} />
       <Box at={[0, 0.76, 0.28]} size={[8, 0.12, 2.96]} color={wood} />
+      <Box at={[0, 0.85, 1.12]} size={[0.82, 0.06, 0.56]} color="#e2b06c" />
+      <group position={[-0.17, 0.88, 1.1]}>
+        <Ingredient code="rau" />
+      </group>
+      <group position={[0.22, 0.9, 1.12]} rotation-y={0.35}>
+        <Box at={[0, 0, 0.05]} size={[0.09, 0.015, 0.28]} color="#dfe6e4" />
+        <Box at={[0, 0.005, -0.17]} size={[0.045, 0.035, 0.17]} color={dark} />
+      </group>
+      {([["cha", -1.62], ["nuoc_cham", 1.62]] as const).map(([code, x]) => (
+        <group key={code} position={[x, 0.85, 0.95]}>
+          <Plate size={0.5} />
+          <Ingredient code={code} />
+        </group>
+      ))}
       {tables.map((t, i) => {
         const name = i ? "B" : "A";
         const prep = t.state === "preparing";
@@ -314,9 +328,11 @@ function Stove({ tables, now, partner, act }: Restaurant) {
               <Disc at={[0, 0, 0]} radius={0.49} height={0.13} color="#242634" />
               <Box at={[0, 0.01, 0.61]} size={[0.11, 0.09, 0.44]} color={dark} />
               {(prep || cook) && (
-                <Suspense fallback={null}>
-                  <Picture icon={t.icon} size={0.55} />
-                </Suspense>
+                <group position={[0, 0.1, 0]}>
+                  <Suspense fallback={null}>
+                    <Picture icon={t.icon} size={0.55} />
+                  </Suspense>
+                </group>
               )}
               {cook && <Heat />}
               {cook && seconds > 0 && <Heat fire />}

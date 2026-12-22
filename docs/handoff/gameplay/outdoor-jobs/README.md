@@ -1,6 +1,6 @@
 # Chơi thử Dọn rác và Phát báo ngoài phố
 
-Ảnh trước và sau được chụp bằng Playwright ở 1366×768 và 375×812 trong bản build tĩnh `out-outdoor1`, với API và realtime cục bộ trên dữ liệu thử nghiệm.
+Ảnh chụp bằng Playwright trên bản build tĩnh, API và realtime local.
 
 ## Những gì đã thay đổi
 
@@ -12,8 +12,11 @@
 ## Ảnh
 
 - Trước: [1366×768](before-1366.jpg) và [375×812](before-375.jpg).
-- Sau: [1366×768](after-1366.jpg) và [375×812](after-375.jpg).
+- Sau: [bảng kết ca, 1366×800](after-1366.jpg) và [375×812](after-375.jpg).
 
 ## Kiểm tra
 
-Typecheck Web và game-client đạt. 43 test map, route và realtime đạt. Test tập trung InventoryPanel và JobTracker đạt 5 test. Một test riêng về đồng hồ Phụ quán thất bại khi ghép chạy với bộ này, còn các test của nó do người phụ trách ca tự rà soát. Build production đạt. Máy thử là GTX 1650 Ti, nên chưa đo Intel UHD.
+- Chơi trọn một ca Dọn rác trên server và PostgreSQL local, máy GTX 1650 Ti: nhặt 6/6 món trong 58 giây, 3 sao, +40 Xu, +10 Phiếu, +1 Phố Sạch.
+- Phát báo: nhận ca, bảng ca và chỉ đường hiện đúng. Kịch bản tự đi bộ bị kẹt vào tường nên chưa giao hết 8 điểm.
+- Ở 1366×800 và 375×812, nút Bật nghe không che Quà, Nhiệm vụ hay bảng ca.
+- `job-panel.spec.tsx` 10/10, `inventory-food.spec.tsx` 1/1, 43 test bản đồ, chỉ đường và realtime đạt. Chưa đo trên Intel UHD.

@@ -11,11 +11,12 @@
   line-height: 1.25;
   box-shadow: 0 3px 6px #36180836;
 }
+/* Cùng màu với nút Có hành (đỏ) và Không hành (xanh) ở bếp. */
 .food :global(.food-ticket strong) {
-  color: #176741;
+  color: #a82c25;
 }
 .food :global(.food-ticket[data-plain="true"] strong) {
-  color: #a32820;
+  color: #1f4f9c;
 }
 .food :global(.gpn-btn) {
   min-height: 44px;
