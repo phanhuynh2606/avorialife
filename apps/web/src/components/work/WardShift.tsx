@@ -6,7 +6,7 @@ import type { JobStateEvent } from "@avoria/contracts";
 import { playSound } from "@avoria/game-client/audio";
 import type { WardAction } from "@avoria/game-client/ward-desk";
 import { JOBS_CONFIG as J, WARD_FAULT_TEXT, type WardFault } from "@avoria/game-config";
-import { holdPause3d } from "../../lib/pause-3d";
+import { WorkFrame } from "./WorkFrame";
 import styles from "./WorkShift.module.css";
 
 const WardDesk = dynamic(() => import("@avoria/game-client/ward-desk"), { ssr: false });
@@ -29,7 +29,6 @@ export function WardShift({ challenge, left, serverNow, onAct, onQuit, onFailed 
   const [stamped, setStamped] = useState<WardAction>();
   const now = useRef(serverNow);
   now.current = serverNow;
-  useEffect(() => holdPause3d(), []);
   useEffect(() => {
     if (challenge.round === shown.round) return;
     if (challenge.correct !== undefined) playSound(challenge.correct ? "ui_reward" : "ui_error");
@@ -42,8 +41,13 @@ export function WardShift({ challenge, left, serverNow, onAct, onQuit, onFailed 
   const judged = challenge.round !== shown.round ? challenge : undefined;
   const goal = J.papers.targetOrders;
   return (
-    <section className={styles.shift} aria-label={J.papers.name}>
-      <div className={styles.stage}>
+    <WorkFrame
+      name={J.papers.name}
+      progress={`Hồ sơ đạt ${challenge.completed}/${goal}`}
+      left={left}
+      tone={judged && (judged.correct ? "good" : "bad")}
+      onQuit={onQuit}
+      stage={
         <WardDesk
           round={shown.round}
           dossier={shown.dossier!}
@@ -57,13 +61,8 @@ export function WardShift({ challenge, left, serverNow, onAct, onQuit, onFailed 
           }}
           onFailed={onFailed}
         />
-      </div>
-      <div className={styles.bar}>
-        <span aria-live="polite">Hồ sơ đạt {challenge.completed}/{goal}</span>
-        <span className={`${styles.time} ${left <= 10 ? styles.urgent : ""}`}>{left}s</span>
-        <button type="button" className="gpn-btn sm alt" onClick={onQuit}>Bỏ ca</button>
-      </div>
-      <p className={`${styles.note} ${judged ? (judged.correct ? styles.good : styles.bad) : ""}`} role="status">
+      }
+    >
         {!judged
           ? shown.completed === 0
             ? "So đơn với căn cước và người đứng trước quầy. Khớp hết thì duyệt."
@@ -71,8 +70,7 @@ export function WardShift({ challenge, left, serverNow, onAct, onQuit, onFailed 
           : judged.correct
             ? judged.lastFault ? `Tinh mắt! ${WARD_FAULT_TEXT[judged.lastFault as WardFault]}` : "Hồ sơ hợp lệ, xong một việc!"
             : `Trừ một hồ sơ. ${judged.lastFault ? WARD_FAULT_TEXT[judged.lastFault as WardFault] : "Bộ này đủ và khớp, đáng lẽ được duyệt."}`}
-      </p>
-    </section>
+    </WorkFrame>
   );
 }
 

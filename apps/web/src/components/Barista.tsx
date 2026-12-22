@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { CareerIntent, CareerView } from "@avoria/contracts";
 import { DiningRoom } from "./DiningRoom";
 import { Checkout } from "./Checkout";
+import { BaristaShift } from "./work/DrinkShift";
+import { ShopShift } from "./work/ShopShift";
 import styles from "./Barista.module.css";
 
 type Props = {
@@ -17,6 +19,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
   const [confirmQuit, confirm] = useState(false);
   const [minimized, minimize] = useState(false);
   const [hidden, hide] = useState("");
+  const [plain, setPlain] = useState(false);
   const [now, setNow] = useState(serverNow);
   const released = useRef(false);
   useEffect(() => {
@@ -106,6 +109,38 @@ export function Barista({ view: v, serverNow, send }: Props) {
   const card = dining ? v.restaurant : retail ? v.retail : v;
   const unit = dining ? "phiếu" : retail ? "giỏ" : "ly";
   const total = c?.endsAt ? v.cups : 1;
+  if (c?.register && !plain && !c.replaced && c.completed < total)
+    return (
+      <ShopShift
+        shift={c}
+        register={c.register}
+        total={total}
+        left={Math.max(0, Math.ceil((c.deadline - now) / 1000))}
+        now={now}
+        send={send}
+        onMinimize={() => minimize(true)}
+        onFailed={() => setPlain(true)}
+      />
+    );
+  if (c && t && !dining && !retail && !plain && !c.replaced && c.completed < total)
+    return (
+      <BaristaShift
+        view={v}
+        shift={c}
+        total={total}
+        serverNow={serverNow}
+        left={Math.max(0, Math.ceil((c.deadline - now) / 1000))}
+        onAct={(action) => {
+          released.current = false;
+          send({ id: c.id, version: c.version, action });
+        }}
+        onStop={stop}
+        onMinimize={() => minimize(true)}
+        onFailed={() => setPlain(true)}
+      />
+    );
+  const share = (result?.completed ?? 0) / v.cups;
+  const stars = share >= 1 ? 3 : share >= 0.6 ? 2 : share > 0 ? 1 : 0;
   const topping = (a: string) => (a === "pearls" ? "Trân châu" : "Pudding");
   return (
     <div className={styles.backdrop} onKeyDown={(e) => e.stopPropagation()}>
@@ -252,6 +287,12 @@ export function Barista({ view: v, serverNow, send }: Props) {
         ) : (
           result && (
             <>
+              {!result.quit && !result.practice && (
+                <p className={styles.stars} role="img" aria-label={`${stars} trên 3 sao`}>
+                  {"★".repeat(stars)}
+                  {"☆".repeat(3 - stars)}
+                </p>
+              )}
               <p>
                 {result.quit
                   ? "Đã bỏ ca"

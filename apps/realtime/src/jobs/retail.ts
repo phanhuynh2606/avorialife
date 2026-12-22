@@ -51,14 +51,16 @@ export function sell(
     return;
   }
   const i = "index" in intent ? intent.index : -1;
-  if (!s.counter) {
-    if (a === "stock" && i < s.goods.length && s.shelf[i]! < 3) {
+  // Quầy 3D có thùng hàng ngay bên cạnh, nên đứng ở quầy vẫn xếp kệ được.
+  if (a === "stock") {
+    if (i < s.goods.length && s.shelf[i]! < 3) {
       s.shelf[i] = s.shelf[i]! + 1;
       s.stocked = true;
-      c.message = "Đã xếp hàng. Có thể sang quầy.";
+      c.message = s.counter ? "Đã xếp hàng." : "Đã xếp hàng. Có thể sang quầy.";
     }
     return;
   }
+  if (!s.counter) return;
   const product = s.basket[i];
   if (a === "scan" && product !== undefined) {
     if (i === s.cancelled && s.returned) return;

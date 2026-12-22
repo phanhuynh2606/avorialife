@@ -71,13 +71,17 @@ interface PropProps {
   labelAt?: Vec3;
   hotkey?: string;
   disabled?: boolean;
-  tone?: "good" | "bad";
+  tone?: "good" | "bad" | "go";
+  /** Đã chọn/đã thêm, để nhãn sáng lên. */
+  active?: boolean;
   onPress(): void;
+  /** Có thì đồ vật là loại giữ: nhấn để bắt đầu, nhả ở đâu cũng dừng. */
+  onRelease?(): void;
   children: ReactNode;
 }
 
 /** Đồ vật trên quầy: bấm thẳng vào mẫu 3D hoặc nhãn (nút thật nên dùng được bàn phím và trình đọc màn hình). */
-export function Prop({ position, label, labelAt = [0, 0, 0], hotkey, disabled, tone, onPress, children }: PropProps) {
+export function Prop({ position, label, labelAt = [0, 0, 0], hotkey, disabled, tone, active, onPress, onRelease, children }: PropProps) {
   const body = useRef<THREE.Group>(null);
   const [hover, setHover] = useState(false);
   const press = useRef(0);
@@ -88,10 +92,31 @@ export function Prop({ position, label, labelAt = [0, 0, 0], hotkey, disabled, t
   };
   const latest = useRef(act);
   latest.current = act;
+  const release = useRef(onRelease);
+  release.current = onRelease;
+  const holding = useRef<() => void>(undefined);
+  useEffect(() => () => holding.current?.(), []);
+  // Nghe ở window: nhả tay ngoài đồ vật, chuyển tab hay nút bị khoá giữa chừng vẫn dừng.
+  const hold = (key?: string) => {
+    if (holding.current || disabled) return;
+    const end = (e?: Event) => {
+      if (e?.type === "keyup" && (e as KeyboardEvent).key !== key) return;
+      for (const type of ["pointerup", "pointercancel", "blur", "keyup"]) window.removeEventListener(type, end);
+      holding.current = undefined;
+      release.current?.();
+    };
+    holding.current = end;
+    for (const type of ["pointerup", "pointercancel", "blur", "keyup"]) window.addEventListener(type, end);
+    act();
+  };
+  const latestHold = useRef(hold);
+  latestHold.current = hold;
   useEffect(() => {
     if (!hotkey) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === hotkey && !e.repeat) latest.current();
+      if (e.key !== hotkey || e.repeat) return;
+      if (release.current) latestHold.current(e.key);
+      else latest.current();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -109,7 +134,12 @@ export function Prop({ position, label, labelAt = [0, 0, 0], hotkey, disabled, t
         ref={body}
         onClick={(e) => {
           e.stopPropagation();
-          act();
+          if (!onRelease) act();
+        }}
+        onPointerDown={(e) => {
+          if (!onRelease) return;
+          e.stopPropagation();
+          hold();
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -120,7 +150,13 @@ export function Prop({ position, label, labelAt = [0, 0, 0], hotkey, disabled, t
         {children}
       </group>
       <Html center position={labelAt} zIndexRange={[20, 0]}>
-        <button type="button" className="work-prop" data-tone={tone} disabled={disabled} onClick={act}>
+        <button type="button" className="work-prop" data-tone={tone} data-active={active} aria-pressed={active} disabled={disabled}
+          onClick={onRelease ? undefined : act}
+          onPointerDown={onRelease && (() => hold())}
+          onKeyDown={onRelease && ((e) => {
+            if (!e.repeat && (e.key === " " || e.key === "Enter")) hold(e.key);
+          })}
+          onContextMenu={onRelease && ((e) => e.preventDefault())}>
           {hotkey && <kbd>{hotkey}</kbd>}
           {label}
         </button>

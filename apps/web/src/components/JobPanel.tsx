@@ -17,6 +17,7 @@ import { Barista } from "./Barista";
 import { InviteButton } from "./play/VoiceDock";
 import { AlertDialog } from "./ui";
 import { WardShift, WorkResult } from "./work/WardShift";
+import { TeaShift } from "./work/DrinkShift";
 
 type Rt = ReturnType<typeof createRealtimeClient> | null;
 
@@ -167,8 +168,10 @@ export function JobTracker({ rt }: { rt: Rt }) {
   const [clockOffset, setClockOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const endsAt = s?.endsAt;
-  const moving = !!s?.challenge?.sweepMs;
   const [held, setHeld] = useState<number>();
+  const [plain, setPlain] = useState(false);
+  // Quầy 3D tự vẽ mực nước; chỉ bảng 2D mới cần nhịp 16 ms.
+  const moving = !!s?.challenge?.sweepMs && (s.job !== "pour" || plain);
   useEffect(() => {
     if (st?.serverNow !== undefined) setClockOffset(st.serverNow - Date.now());
   }, [st]);
@@ -178,7 +181,6 @@ export function JobTracker({ rt }: { rt: Rt }) {
     const t = setInterval(() => setNow(Date.now()), moving ? 16 : 250);
     return () => clearInterval(t);
   }, [endsAt, moving]);
-  const [plain, setPlain] = useState(false);
   const last = useRef<typeof s>(undefined);
   const [closed, setClosed] = useState<typeof finished>();
   const finished = st?.finished;
@@ -186,8 +188,8 @@ export function JobTracker({ rt }: { rt: Rt }) {
   useEffect(() => {
     if (s) last.current = s;
   }, [s]);
-  if (!s && finished?.reason === "done" && finished !== closed && ended?.challenge?.dossier)
-    return <WorkResult name={J[ended.job].name} done={ended.challenge.completed} goal={J.papers.targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
+  if (!s && finished?.reason === "done" && finished !== closed && ended?.challenge && (ended.job === "papers" || ended.job === "pour"))
+    return <WorkResult name={J[ended.job].name} done={ended.challenge.completed} goal={J[ended.job].targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
   if (!s) return st?.career && rt ? <Barista view={st.career} send={rt.careerAct} serverNow={st.serverNow??Date.now()}/> : null;
   const serverNow = now + clockOffset;
   const left = Math.max(0, Math.ceil((s.endsAt - Math.max(serverNow, s.startedAt)) / 1000));
@@ -201,6 +203,16 @@ export function JobTracker({ rt }: { rt: Rt }) {
         challenge={c}
         left={left}
         serverNow={() => Date.now() + clockOffset}
+        onAct={(round, action) => rt?.actJob({ round, action })}
+        onQuit={() => rt?.quitJob()}
+        onFailed={() => setPlain(true)}
+      />
+    );
+  if (c && s.job === "pour" && !plain)
+    return (
+      <TeaShift
+        challenge={c}
+        left={left}
         onAct={(round, action) => rt?.actJob({ round, action })}
         onQuit={() => rt?.quitJob()}
         onFailed={() => setPlain(true)}

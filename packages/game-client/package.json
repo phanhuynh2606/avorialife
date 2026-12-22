@@ -38,6 +38,14 @@
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
     },
+    "./drink-bar": {
+      "types": "./dist/work/DrinkBar.d.ts",
+      "default": "./dist/work/DrinkBar.js"
+    },
+    "./shop-counter": {
+      "types": "./dist/work/ShopCounter.d.ts",
+      "default": "./dist/work/ShopCounter.js"
+    },
     "./ward-desk": {
       "types": "./dist/work/WardDesk.d.ts",
       "default": "./dist/work/WardDesk.js"

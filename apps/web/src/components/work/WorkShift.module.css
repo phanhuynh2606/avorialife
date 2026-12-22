@@ -98,6 +98,40 @@
 .shift :global(.work-prop[data-tone="bad"]) {
   background: #2c5aa0;
 }
+.shift :global(.work-prop[data-tone="go"]) {
+  background: #2e7d46;
+}
+.shift :global(.work-prop[data-active="true"]) {
+  border-color: #ffd45a;
+  background: #2e7d46;
+}
+.compact :global(.work-prop) {
+  min-width: 70px;
+  padding: 4px 6px;
+  font-size: 14px;
+  touch-action: none;
+}
+.ticket {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+}
+.ticket strong {
+  flex-basis: 100%;
+}
+.done {
+  color: #8fe3a4;
+}
+.tools {
+  position: absolute;
+  z-index: 30;
+  inset-inline: 0;
+  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
 .shift :global(.work-prop:disabled) {
   opacity: 0.45;
   cursor: default;
@@ -108,6 +142,12 @@
 }
 .shift :global(.work-mood) {
   font-size: 34px;
+}
+@media (min-width: 900px) {
+  .tools {
+    justify-content: flex-end;
+    padding-inline-end: 24px;
+  }
 }
 @media (hover: none) {
   .shift :global(.work-prop kbd) {
