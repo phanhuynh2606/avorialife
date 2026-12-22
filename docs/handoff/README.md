@@ -84,4 +84,3 @@
 [NGHE-06 · Ca đôi tại Quán Dì Út](gameplay/nghe-06/README.md)
 
 [NGHE-09 · Chủ quán và nhân viên](gameplay/nghe-09.md)
-- [Dọn rác và Phát báo](gameplay/outdoor-jobs/README.md)

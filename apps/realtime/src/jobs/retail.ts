@@ -99,7 +99,8 @@ export function sell(
       s.bag.length === s.basket.length - Number(s.returned)
     )
       s.transferAt = now + r.transferSeconds * 1000;
-    c.fixes++;
+    // Hủy món khách đổi ý là làm đúng việc, không phải sửa lỗi.
+    if (id !== s.cancelled || s.scanned.includes(id)) c.fixes++;
     c.message = "Đã hủy một dòng.";
     return;
   }
@@ -111,7 +112,6 @@ export function sell(
     s.returned = true;
     if (s.transferAt !== null && s.bag.length === s.basket.length - 1)
       s.transferAt = now + r.transferSeconds * 1000;
-    c.fixes++;
     c.message = "Đã trả món lên kệ.";
     return;
   }

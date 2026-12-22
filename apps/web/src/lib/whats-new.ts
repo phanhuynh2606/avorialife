@@ -1,12 +1,12 @@
-﻿/** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
+/** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
+      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo có âm thanh, lời nhắn; hết ca có bảng sao tính theo thời gian còn lại.",
+      "Nút Bật nghe không còn che nút Quà và Nhiệm vụ. Nút Việc làm trên bản đồ nhỏ hiện dấu chọn khi bật.",
+      "Bánh mì và các món đã nấu dùng được ngay trong Túi, có ghi số Thể lực hồi.",
       "Nhà hàng và Phụ quán có quầy 3D. Chạm bàn ghi món, nấu theo phiếu, bưng khay và xếp nguyên liệu cho khách.",
       "Pha chế, Bán hàng và Nhà hàng: xong đủ phiếu là nhận công ngay, không phải ngồi chờ hết giờ.",
       "Sửa lỗi không nhận được ca Gội đầu. Việc ở quầy đủ 10 lượt đạt là được về sớm, nhận đủ công.",
@@ -25,9 +25,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.22",
     date: "22/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Từ lần thứ hai trong một phiên chơi, về vườn và ra phố nhanh hơn trên trình duyệt hỗ trợ WebGPU.",
       "Nút Bật nghe ngoài phố cũng ẩn khi đang tải khu hoặc mở các bảng dùng chung.",
     ],
@@ -36,9 +33,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.21",
     date: "21/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Crab hiển thị riêng cấp mở đơn xe máy và ô tô. Thư mời của Cô Hòa theo mốc mở đơn xe máy.",
       "Nếu máy chủ Crab khởi động lại giữa chuyến, hệ thống hoàn lại lượt miễn phí hoặc cước Xu. Khi bạn mất kết nối, cước vẫn tính theo quãng đường đã đi.",
       "Nút Bật nghe ngoài phố tạm ẩn khi mở bảng thao tác để bạn nhìn rõ quầy và phần cài đặt.",
@@ -103,9 +97,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.20",
     date: "20/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Khi trời mưa, vũng nước trên mặt đường Hà Nội phản chiếu màu trời và tối dần về đêm.",
       "Tán cây có chiều sâu hơn, cửa sổ phố cổ có thêm rèm và vệt mưa dưới bậu.",
       "Bóng đổ ổn định hơn khi di chuyển, bầu trời và sương mù chuyển màu mượt hơn.",
@@ -141,9 +132,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.19",
     date: "19/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Cổng Trung tâm sát hạch trên phố Hai Bà Trưng có thêm cửa kính, đèn và vạch dẫn xe vào sân.",
       "Đề thi lý thuyết mở toàn màn hình, giúp bạn phóng to hình và xem lại các câu chưa trả lời.",
       "Giảm khựng khi lái xe qua các công trình ở Hà Nội, nhất là trên điện thoại ở mức Thấp.",
@@ -178,9 +166,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.18",
     date: "18/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Xe của bạn không còn lao xuyên vào xe trên phố khi hai thân xe đã chạm nhau. Va chéo sẽ mất ít tốc độ hơn đâm thẳng.",
       "Trò chơi giảm tải khi vẽ bóng cây dọc đường phố Hà Nội.",
       "Điện thoại xoay ngang giữ nguyên khung ngang khi bạn mở ứng dụng. Thẻ thời tiết ghi rõ thời tiết còn bao nhiêu phút.",
@@ -241,9 +226,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.17",
     date: "17/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Từ ghế lái, bạn có thể thấy nắp ca-pô và hai gương ngoài riêng của từng xe trên 9 mẫu ô tô.",
       "Nhấn 360° tại cửa hàng xe hoặc Lán Xe để xoay, phóng to xe, mở cửa ô tô và xem từ ghế lái.",
       "Sport và Siêu xe cam có khoang lái Falco, Coupe bạc dùng khoang Strale. Mỗi mẫu ô tô có màu da, ốp và đường chỉ riêng.",
@@ -269,9 +251,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.16",
     date: "16/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Sửa lỗi Quán Trà Đá Bà Tư, chậu hoa trước quán và Cung Giải Trí lơ lửng trên mặt đất.",
       "Áo mưa có mũ trùm và tay áo khi đi bộ, vạt trước phủ tay lái khi đi xe. Tài xế Crab vẫn đội mũ bảo hiểm.",
       "Phố Hà Nội đông xe và người đi bộ hơn vào giờ cao điểm, thưa dần về đêm trên mức đồ họa Trung và Cao.",
@@ -285,9 +264,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.15",
     date: "15/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Sửa lỗi khi bấm Về vườn từ phố.",
       "Bạn có thể chỉnh riêng âm lượng báo tin nhắn khu vực trong Cài đặt → Âm thanh.",
       "Nút đóng bảng ô đất và cây ăn quả lớn hơn, dễ chạm hơn trên điện thoại.",
@@ -311,9 +287,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.14",
     date: "14/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Giảm nhấp nháy ở tay vịn và khung cửa trên cả ba tầng Cung Giải Trí, kể cả khi máy đã lưu cảnh cũ.",
       "Rút ngắn thời gian chờ khi ra phố từ vườn, showroom và các khu trong nhà trên thiết bị dùng WebGPU.",
       "Giảm khựng hình khi bước từ cửa hàng ra phố trên thiết bị dùng WebGL2.",
@@ -337,9 +310,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.13",
     date: "13/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Dạo Tràng Tiền ngắm phố lên đèn, nhìn qua Hồ Gươm thấy những tòa nhà sau hàng cây và tìm Kem Tràng Tiền ở 18 Hàng Bài trong Sổ khám phá.",
       "Sổ khám phá Hà Nội có 28 điểm, từ phố Tràng Tiền tới các đình, đền và tượng đài. Ghé đủ 6 điểm trong nhóm Hồ Gươm để nhận danh hiệu Nhà Thám Hiểm Hà Nội.",
       "Thử bộ lọc Nắng Hà Nội và Phim xưa trong Cài đặt → Đồ họa & Chơi.",
@@ -359,9 +329,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.11",
     date: "11/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Sửa lỗi kẹt ở màn chờ 26% khi vào game sau bản cập nhật.",
       "Khi dùng WebGL, game chuẩn bị đồ hoạ của cảnh theo một lượt chung trước khi kết thúc màn chờ.",
       "Mô hình tải muộn được chuẩn bị đầy đủ trước khi hiện lên.",
@@ -382,9 +349,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.10",
     date: "10/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Màn chờ chuyển khu đợi cảnh sẵn sàng; showroom dùng ảnh phản chiếu có sẵn trong game.",
       "Tiệm May Chị Lan có không gian sáng ấm, áo dài trưng bày, đèn thả và góc đồ nghề mới.",
       "Sửa lỗi bóng đổ khi quay ra phố.",
@@ -404,9 +368,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.09",
     date: "09/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Ghế đá trước cổng vườn ngồi được: bấm vào ghế (hoặc nút Ngồi ghế trên điện thoại), nhân vật đi tới và ngồi xuống.",
       "Radio trên xe: bấm O hoặc nút Radio để nghe Sáng Hà Nội và Phố Đêm; xuống xe hoặc vào nhà sẽ tự tắt.",
       "Gọi xe Crab hiện đếm ngược tới lúc tài xế đến; xe dừng cạnh bạn một nhịp cho bạn lên rồi mới chạy.",
@@ -452,9 +413,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.08",
     date: "08/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Vào ca Crab, bạn có mũ bảo hiểm lưỡi trai có quai cài và thùng giữ nhiệt có dây chằng, viền phản quang và logo cua. Mũ và thùng đổi màu theo bậc nghề.",
       "Khi trời mưa, nhân vật mặc áo mưa vàng chanh dáng mỏng, có mũ ôm đầu và vành che trán. Khi đi xe hai bánh, áo cánh dơi rủ xuống tay lái và yên.",
       "Bãi sát hạch có sa hình mới với bốn bài xe máy, chín bài ô tô và biển chỉ dẫn ở từng bài.",
@@ -486,9 +444,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Sửa lỗi không vào được bãi sát hạch: đổi được sang xe đúng hạng khi đang chờ thi, bài thi không còn bị hủy ngay lúc vào bãi, và thông báo nói rõ cần làm gì.",
       "Thẻ sa hình trên HUD gọn và rõ hơn: có icon Trung tâm sát hạch, hiện 3 bước thi, đồng hồ đếm ngược và thanh tiến độ cọc.",
       "Trung tâm sát hạch có biển tên đọc được ngay trong vòm, và trình duyệt tải đúng bản mới thay vì bản cũ trong bộ nhớ đệm.",
@@ -526,9 +481,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Thi bằng A1 hoặc B tại Trung Tâm Sát Hạch Lái Xe mới trên phố Hai Bà Trưng. Đi theo vạch xanh trước vòm bên phải để vào thi.",
       "Chọn số lượng bán ngay trong túi, xác nhận trước khi mua món đắt và chỉnh riêng tiếng động cơ, âm báo, trường nhìn cùng hiệu ứng tiết kiệm pin.",
       "App Điện thoại hiện chấm báo mới ở Sự kiện và Vườn nhà; App Ví lọc được giao dịch Vào/Ra; bấm cây ở vườn bạn mở bảng có nút Vặt quả; thú cưng chạy khớp bước hơn khi đi bộ và lái xe.",
@@ -574,9 +526,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.05",
     date: "05/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Hộp thư có 3 tab lọc: Tất cả, Có quà (chưa nhận), Hệ thống (thông báo từ hệ thống và quản trị viên).",
       "Shipper kiểm tra cả lúc xe vừa chạy lại khi bạn bấm xác nhận. Bảng Đơn hàng yêu cầu tải lại thẻ cũ, và xe đồng bộ đúng trạng thái khi đổi, sạc hoặc kết nối lại.",
       "Thăm vườn bạn sẽ thấy đúng cây ăn quả và lứa đang có. Thử gửi lại quà sau khi mất mạng không gửi thêm một phần, và thú đang đi dạo vẫn hiện khi máy chủ tạm lỗi tải thông tin.",
@@ -611,9 +560,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.04",
     date: "04/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Bản đồ nhỏ và bản đồ lớn xoay theo hướng đi (tắt được trong Cài đặt), có la bàn; tên đường đang đi hiện to giữa trên màn hình; khoảng cách tính bằng km",
       "Thăm vườn bạn: ô chín và cây có quả có nút Vặt trộm (chó canh có thể bắt và phạt Xu)",
       "Bạn bè: hiện độ thân mật với từng bạn (đủ mốc mới cầu hôn được), nút Thả tim giữ trạng thái trong ngày, hỏi lại trước khi huỷ kết bạn, huỷ được lời mời đã gửi",
@@ -663,9 +609,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.03",
     date: "03/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Động tác nhảy, chống tay nhảy qua rào, lên xuống xe đạp",
       "Cứu hộ khi xe cạn xăng/pin giữa phố, áo mưa khi trời mưa, đèn pha ban đêm",
       "Lái xe bằng cảm ứng trên điện thoại, âm thanh xe và phố, NPC nói chuyện bên đường",
@@ -677,9 +620,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.02",
     date: "02/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Nhà NPC có nội thất bước vào được",
       "Phố Hà Nội: cổng chào, cờ trên cột đèn, dải phân cách vẽ, đường hai chiều quanh Hồ",
       "Ki-ốt Trà Đá Bà Tư làm mới; thú cưng Shiba có mô hình mới",
@@ -691,9 +631,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.01",
     date: "01/12/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Nghề Shipper: nhận đơn giao hàng khắp phố",
       "Thời tiết thay đổi và cây trồng theo mùa",
       "Kết hôn và trồng trọt chung với bạn đời",
@@ -706,9 +643,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.11.30",
     date: "30/11/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Sự kiện khai trương với vé đổi quà",
       "Thông báo trong game và thông báo đẩy trên trình duyệt",
       "Trò chơi Đập Chuột chơi một mình",
@@ -719,9 +653,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.11.29",
     date: "29/11/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Trang chủ mới, Cẩm nang người chơi và hướng dẫn đồ họa",
       "Nhà để xe chuyển ra ngoài hàng rào trái; hiện sẵn lô chuồng và cũi chó chưa xây",
     ],
@@ -730,9 +661,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.11.28",
     date: "28/11/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "21 công trình check-in quanh Hồ Gươm (Bưu điện, Tràng Tiền Plaza, Nhà hát Lớn…)",
       "Hơn 290 cây công viên theo vị trí thật, kè đá quanh Hồ",
       "Mặt tiền phố có cửa, mái hiên, bậc thềm, đèn tường",
@@ -742,9 +670,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.11.26",
     date: "26/11/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Bản đồ Hoàn Kiếm 3D: ngõ ngách có tên, đường một chiều, biển tên phố",
       "Nhà để xe trong vườn và ứng dụng xe trên điện thoại",
       "Tiệm May áo dài, quầy vé, việc làm thêm ở sạp chợ",
@@ -755,9 +680,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.11.25",
     date: "25/11/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "13 mẫu xe chia 5 hạng, mua bằng Xu hoặc Kim cương",
       "Showroom Ô Tô Anh Khoa bước vào được, xem xe 4 khu",
       "Cung Giải Trí 3 tầng thay Khu Trò Chơi, bàn chơi 3D thật",
@@ -769,9 +691,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.11.24",
     date: "24/11/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Chuồng vật nuôi và cũi chó giữ nhà, chó sủa khi có khách thăm vườn",
       "Bàn chơi 3D cho Cờ Tướng, Cờ Vua, Cờ Thú, Cá Ngựa; thêm Tá Lả và Sâm Lốc",
     ],
@@ -780,9 +699,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.11.23",
     date: "23/11/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Khu Trò Chơi: 10+ trò (Tiến Lên, Cờ Tướng, Cờ Vua, Caro, Cờ Thú, Bắn Tàu, Ô Ăn Quan, Cờ Tỷ Phú, Cá Ngựa, Bầu Cua) chơi với người hoặc bot, bàn vui hoặc bàn Xu",
       "Nhân vật chọn sẵn (Nam 1, Nữ 1, Nữ 2…) đổi màu được, động tác tự nhiên hơn",
       "Người chơi khác hiện đúng ngoại hình; Tiệm Xe Chú Bảy vào nhà ống",
@@ -792,9 +708,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.11.22",
     date: "22/11/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       "Bản đồ: bấm ghim mở thẻ có nút Chỉ đường; danh sách địa điểm bên phải, ghim gom nhóm khi thu nhỏ",
       "Bản đồ đánh dấu nơi có việc, có cốt truyện hoặc có phần thưởng chờ nhận",
       "Hướng dẫn đầu game: bước 2 đổi thành gieo kín 3 ô (lúa mì chín nhanh, không cần tưới)",
@@ -806,9 +719,6 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.11.21",
     date: "21/11/2026",
     items: [
-      "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo được xác nhận có âm thanh, lời nhắn và bảng kết ca theo thời gian còn lại.",
-      "Nút Bật nghe chuyển khỏi cột Quà và Nhiệm vụ. Bộ lọc Việc làm hiện dấu chọn khi bật.",
-      "Dùng Bánh Mì Nướng và món đã nấu trong Túi, kèm số Thể lực hồi theo cấu hình.",
       'Chương 2 "Sổ tay ông Hai": 4 NPC mỗi người 3 bước, gom đủ 4 trang sổ',
       "Đặt đồ trang trí tự do trong vườn theo lưới 1 m",
       "Độ thân NPC và nhiệm vụ riêng của từng NPC",
@@ -818,4 +728,3 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   },
 ];
 export const LATEST_NEWS = WHATS_NEW[0]!.version;
-

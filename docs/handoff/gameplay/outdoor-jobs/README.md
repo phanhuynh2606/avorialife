@@ -1,4 +1,4 @@
-﻿# Chơi thử Dọn rác và Phát báo ngoài phố
+# Chơi thử Dọn rác và Phát báo ngoài phố
 
 Ảnh trước và sau được chụp bằng Playwright ở 1366×768 và 375×812 trong bản build tĩnh `out-outdoor1`, với API và realtime cục bộ trên dữ liệu thử nghiệm.
 
