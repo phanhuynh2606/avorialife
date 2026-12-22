@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { JobStateEvent } from "@avoria/contracts";
 import { playSound } from "@avoria/game-client/audio";
 import type { WardAction } from "@avoria/game-client/ward-desk";
@@ -87,8 +88,8 @@ export function WorkResult({ name, done, goal, finished, onClose }: WorkResultPr
   const stars = done >= goal ? 3 : done >= goal * 0.6 ? 2 : done > 0 ? 1 : 0;
   const next = stars === 3 ? 0 : Math.ceil(stars === 2 ? goal : stars === 1 ? goal * 0.6 : 1) - done;
   useEffect(() => playSound(stars ? "ui_quest_done" : "ui_close"), [stars]);
-  return (
-    <section className={styles.shift} role="dialog" aria-label="Kết ca">
+  return createPortal(
+    <section className={`${styles.shift} ${styles.ended}`} role="dialog" aria-label="Kết ca">
       <div className={styles.result}>
         <strong>Kết ca {name}</strong>
         <div className={styles.stars} role="img" aria-label={`${stars} trên 3 sao`}>
@@ -98,6 +99,7 @@ export function WorkResult({ name, done, goal, finished, onClose }: WorkResultPr
         <div>{next > 0 ? `Thêm ${next} lượt đạt là lên ${stars + 1} sao.` : "Ca hoàn hảo, bà con khen nức nở!"}</div>
         <button type="button" className="gpn-btn" autoFocus onClick={onClose}>Xong</button>
       </div>
-    </section>
+    </section>,
+    document.body,
   );
 }

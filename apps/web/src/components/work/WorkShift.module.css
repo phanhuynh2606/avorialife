@@ -8,6 +8,10 @@
   color: #fff6e5;
   pointer-events: auto;
 }
+/* Kết ca: thấy lại chỗ làm phía sau thay vì nền trơn. */
+.ended {
+  background: rgba(30, 20, 10, 0.5);
+}
 .stage {
   position: absolute;
   inset: 0;

@@ -17,6 +17,7 @@ export type DrinkTool = "base" | "milk" | "sugar" | "ice" | "pearls" | "pudding"
 export interface DrinkToolProps {
   kind: DrinkTool;
   label: string;
+  hotkey?: string;
   active?: boolean;
   disabled?: boolean;
   onPress(): void;

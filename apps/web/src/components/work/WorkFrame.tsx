@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { holdPause3d } from "../../lib/pause-3d";
 import styles from "./WorkShift.module.css";
 
@@ -25,8 +26,9 @@ export function WorkFrame({ name, progress, left, tone, stage, tools, compact, o
     document.addEventListener("keydown", block);
     return () => document.removeEventListener("keydown", block);
   }, []);
-  return (
-    <section className={`${styles.shift} ${compact ? styles.compact : ""}`} aria-label={name}>
+  // Gắn vào body: nằm trong lớp HUD thì nút thoại và thư của Bà Tư nổi đè lên quầy.
+  return createPortal(
+    <section className={`${styles.shift} ${compact ? styles.compact : ""}`} role="dialog" aria-label={name}>
       <div className={styles.stage}>{stage}</div>
       <div className={styles.bar}>
         <span aria-live="polite">{progress}</span>
@@ -36,6 +38,7 @@ export function WorkFrame({ name, progress, left, tone, stage, tools, compact, o
       </div>
       <div className={`${styles.note} ${tone ? styles[tone] : ""}`} role="status">{children}</div>
       {tools && <div className={styles.tools}>{tools}</div>}
-    </section>
+    </section>,
+    document.body,
   );
 }

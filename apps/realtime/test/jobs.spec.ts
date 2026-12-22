@@ -333,6 +333,7 @@ it.each(["pour", "snip", "repair", "papers"] as const)(
       if (i === rule.hits * 5) expect(sessionXu(s, now)).toBe(58);
     }
     expect(sessionXu(s, now)).toBe(80);
+    expect(sessionComplete(s)).toBe(true);
     expect(actChallenge(s, { round: s.challenge!.round, action }, s.endsAt, rng)).toBe(false);
   },
 );
@@ -368,6 +369,66 @@ it("Chặn ngoài ca, sai vị trí, đoán đề và quá 10 thao tác mỗi gi
     for (let i = 0; i < 15; i++) act(id());
     expect(states).toHaveLength(11);
     expect(pay).not.toHaveBeenCalled();
+  } finally {
+    handlers.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("Gội đầu nhận và làm được ở quầy trong tiệm, Dọn rác thì phải ra phố", async () => {
+  vi.useFakeTimers();
+  const room = { pos: { x: 3, y: 9 }, zoneId: "interior:tiem_goi_dau:0", interior: { door: at(J.snip.poi) } };
+  const raw = Object.assign(new EventEmitter(), { data: { playerId: "player", ...room } });
+  const states: JobStateEvent[] = [];
+  raw.on(RealtimeEvents.JOB_STATE, (state) => states.push(state));
+  const fail = vi.fn();
+  const handlers = registerJobHandlers(raw as unknown as Parameters<typeof registerJobHandlers>[0], {
+    store: { level: async () => 10, today: async () => ({ shifts: 0, xu: 0, tickets: 0 }), pay: vi.fn() },
+    fail,
+  });
+  try {
+    raw.emit(RealtimeEvents.JOB_START, { job: "cleanup", area: J.cleanup.areas[0] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fail).toHaveBeenCalledWith(raw, "NOT_IN_ZONE", expect.any(String));
+    raw.emit(RealtimeEvents.JOB_START, { job: "snip" });
+    await vi.advanceTimersByTimeAsync(0);
+    const first = states.at(-1)!.session!.challenge!.round;
+    raw.emit(RealtimeEvents.JOB_ACT, { round: first, action: "hit" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)!.session!.challenge!.round).not.toBe(first);
+    expect(fail).toHaveBeenCalledTimes(1);
+  } finally {
+    handlers.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("Đủ chỉ tiêu là kết ca sớm và trả đủ công một lần", async () => {
+  vi.useFakeTimers();
+  const raw = Object.assign(new EventEmitter(), { data: { playerId: "player", pos: at(J.repair.poi), zoneId: "city" } });
+  const states: JobStateEvent[] = [];
+  raw.on(RealtimeEvents.JOB_STATE, (state) => states.push(state));
+  const today = { shifts: 0, xu: 0, tickets: 0 };
+  const pay = vi.fn(async (..._args: Parameters<JobStore["pay"]>) => ({ paid: J.repair.xuMax, tickets: 10, cleanStreetAdded: 0, today }));
+  const handlers = registerJobHandlers(raw as unknown as Parameters<typeof registerJobHandlers>[0], {
+    store: { level: async () => 10, today: async () => today, pay },
+    fail: vi.fn(),
+  });
+  const tools: Record<string, string> = { "Lốp non hơi": "pump", "Xích khô": "oil", "Ốc phanh lỏng": "key" };
+  try {
+    raw.emit(RealtimeEvents.JOB_START, { job: "repair" });
+    await vi.advanceTimersByTimeAsync(0);
+    for (let i = 0; i < J.repair.targetOrders; i++) {
+      expect(pay).not.toHaveBeenCalled();
+      const { round, prompt } = states.at(-1)!.session!.challenge!;
+      raw.emit(RealtimeEvents.JOB_ACT, { round, action: tools[prompt] });
+      await vi.advanceTimersByTimeAsync(200);
+    }
+    expect(states.at(-2)!.session!.challenge!.completed).toBe(J.repair.targetOrders);
+    expect(states.at(-1)).toMatchObject({ session: null, finished: { reason: "done", xu: J.repair.xuMax } });
+    await vi.advanceTimersByTimeAsync(J.repair.timeLimitSec * 1000);
+    expect(pay).toHaveBeenCalledTimes(1);
+    expect(pay.mock.calls[0]![2]).toBe(J.repair.xuMax);
   } finally {
     handlers.dispose();
     vi.useRealTimers();

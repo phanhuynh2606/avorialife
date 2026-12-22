@@ -193,6 +193,7 @@ export function TeaShift({ challenge: c, left, onAct, onQuit, onFailed }: TeaShi
           tools={[{
             kind: "base",
             label: pouring ? "Nhả đúng vạch" : "Giữ để rót",
+            hotkey: " ",
             onPress: () => {
               since.current = Date.now();
               setPouring(true);

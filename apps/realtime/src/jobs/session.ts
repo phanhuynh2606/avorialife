@@ -296,7 +296,11 @@ export function actStallSession(s: JobSession, ingredient: string, rng: () => nu
   return true;
 }
 
-export const sessionComplete = (s: JobSession) => s.points.length > 0 && s.done.every(Boolean);
+/** Nhặt hoặc giao hết điểm; việc ở quầy thì đủ chỉ tiêu, vì Xu đã kịch trần nên không bắt ngồi chờ hết giờ. */
+export function sessionComplete(s: JobSession) {
+  if (s.job === "cleanup" || s.job === "paper") return s.points.length > 0 && s.done.every(Boolean);
+  return (s.challenge ?? s.stall)!.completed >= J[s.job].targetOrders;
+}
 
 /** Xu của ca đã xong: Dọn rác cố định; Phát báo theo giờ; Phụ quán nội suy 40–80 Xu theo số đơn đúng. */
 export function sessionXu(s: JobSession, now: number): number {

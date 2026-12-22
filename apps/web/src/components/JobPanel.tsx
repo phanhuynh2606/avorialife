@@ -38,8 +38,8 @@ export function paperNavTarget(session: JobStateEvent["session"] | undefined): s
 
 const HOW: Record<JobCode, string> = {
   pour: "Giữ để rót, thả khi mực trà vào vùng xanh.",
-  snip: "Bấm khi kim vào vùng xanh. Đủ "+J.snip.hits+" nhịp đúng để phục vụ một khách.",
-  repair: "Chọn dụng cụ phù hợp với chỗ hỏng trên xe.",
+  snip: "Bấm khi kéo lướt vào vùng xanh. Đủ "+J.snip.hits+" nhịp đúng để phục vụ một khách.",
+  repair: "Nhìn vòng vàng trên xe xem hỏng gì rồi lấy đúng đồ nghề. Lấy sai bị trừ một xe.",
   papers: "So đơn với căn cước và người trước quầy. Khớp hết thì duyệt, có chỗ sai thì trả lại.",
   cleanup: `Đi ngang qua túi rác để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
   paper: `Đi qua cột sáng vàng để giao báo. Cột tiếp theo hiện sau mỗi lần giao, tổng cộng ${J.paper.stops} điểm. Giao càng nhanh, thưởng càng cao (${J.paper.xuMin}–${J.paper.xuMax} Xu và ${J.ticketPerShift} Phiếu).`,
@@ -139,7 +139,7 @@ export function JobPanel({
         <b>Làm thêm · {rule.name}</b>
       </p>
       <p>{HOW[job]}</p>
-      {"sweepMs" in rule && <p>Ca {rule.timeLimitSec} giây · Đạt từ 1 đến {rule.targetOrders} lượt nhận {rule.xuMin}–{rule.xuMax} Xu và {J.ticketPerShift} Phiếu.</p>}
+      {"sweepMs" in rule && <p>Ca {rule.timeLimitSec} giây · Đạt từ 1 đến {rule.targetOrders} lượt nhận {rule.xuMin}–{rule.xuMax} Xu và {J.ticketPerShift} Phiếu. Đủ {rule.targetOrders} lượt thì được về sớm.</p>}
       {job === "cleanup" && !full && !st?.session && st?.cleanupBagsNext !== undefined && <p>Ca tiếp theo có {st.cleanupBagsNext} túi rác.</p>}
       {job === "paper" && <p>{PAPER_BIKE_TIP}.{paperMeters !== undefined && ` Tuyến phát báo dài ${paperMeters} m.`}</p>}
       <p>Không tốn Thể lực. {today
@@ -420,9 +420,9 @@ export function JobTracker({ rt }: { rt: Rt }) {
     <div className="job-tracker" role="region" aria-label="Ca làm thêm">
       <span>
         <span aria-live="polite">{J[s.job].name}: {n}/{s.points.length}</span> · {timerText}
-        <small>{s.job === "cleanup" ? "Đi ngang qua túi rác để nhặt." : "Đi qua cột sáng vàng để giao báo."}</small>
+        <small>{s.job === "cleanup" ? "Nhặt chai và hộp dưới dấu vàng." : "Đi qua cột sáng vàng để giao báo."}</small>
         {nextStop && <small>Điểm giao kế tiếp: <b>{nextStop}</b></small>}
-        {s.job === "paper" && <small>{PAPER_BIKE_TIP}.{s.routeMeters !== undefined && ` Tuyến phát báo dài ${s.routeMeters} m.`}</small>}
+        {s.job === "paper" && <small className="job-bike-tip">{PAPER_BIKE_TIP}.{s.routeMeters !== undefined && ` Tuyến phát báo dài ${s.routeMeters} m.`}</small>}
       </span>
       <button type="button" className="gpn-btn sm alt" onClick={() => rt?.quitJob()}>
         Bỏ ca
