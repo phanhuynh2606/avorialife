@@ -4,7 +4,9 @@
 // Mã Mây: https://vnanet.vn/en/anh/vna-photos-1027/hanoi-ancient-house-at-87-ma-may-street-5054544.html
 // Tạ Hiện: https://commons.wikimedia.org/wiki/File:Ta-hien-street-3559133.jpg
 
+import * as THREE from "three/webgpu";
 import type { FacadeAdd, FacadeOptions } from "./facade-french";
+import { kit } from "./landmark-kit";
 import { OPEN_SHOP } from "./hanoi-houses";
 
 const TUBE_FACADE = {
@@ -35,6 +37,52 @@ const TUBE_FACADE = {
     colors: ["#743e31", "#92513e", "#aa6250"],
   },
 } as const;
+
+// Cùng mô-đun 4 m cho các nhà ngõ dùng cửa sổ shader, co ngang theo chiều rộng lô.
+export function alleyFront(variant: number) {
+  const k = kit();
+  const iron = "#303b38", cream = "#eacf9d";
+  const door = variant === 0 ? "#6f422b" : variant === 1 ? "#687a70" : "#365a4a";
+  k.box(2.32, 2.42, 0.08, 0, 0, 0.04, "#342c25");
+  for (const side of [-1, 1]) {
+    k.box(0.14, 2.52, 0.17, side * 1.16, 0, 0.08, cream);
+    if (variant !== 1) {
+      k.box(1.06, 2.18, 0.07, side * 0.55, 0.08, 0.102, door);
+      for (const y of [0.22, 1.2])
+        k.box(0.82, 0.83, 0.045, side * 0.55, y, 0.15, "#30271d");
+      for (let j = 0; j < 4; j++)
+        k.box(0.18, 1.76, 0.04, side * (0.24 + j * 0.21), 0.24, 0.18, door);
+    }
+  }
+  if (variant === 1) {
+    k.box(2.16, 2.25, 0.04, 0, 0.08, 0.095, "#393d35");
+    for (let i = 0; i < 15; i++)
+      k.box(2.16, 0.144, 0.06, 0, 0.08 + i * 0.15, 0.12, door);
+  }
+  k.box(2.44, 0.14, 0.31, 0, 0.04, 0.15, "#8d8171");
+  k.box(2.57, 0.18, 0.26, 0, 2.36, 0.13, cream);
+  k.cyl(0.053, 0.053, 5.45, 6, 1.78, 0.12, 0.09, "#7e7661");
+  k.box(3.94, 0.14, 0.21, 0, 2.96, 0.1, cream);
+  if (variant === 0) {
+    k.add(new THREE.BoxGeometry(3.55, 0.11, 0.84).rotateX(0.37).translate(0, 2.75, 0.36), "#98412c");
+    for (let i = -9; i <= 9; i++)
+      k.add(new THREE.CylinderGeometry(0.066, 0.066, 0.85, 6).rotateX(1.94).translate(i * 0.185, 2.81, 0.36), "#bc643e");
+  } else {
+    k.box(3.56, 0.17, 0.72, 0, 3.04, 0.35, "#b8a58b");
+    k.rail(3.46, 0.85, 0, 3.2, 0.69, iron, 0.345);
+    for (const x of [-1.72, 1.72]) k.box(0.06, 0.085, 0.7, x, 3.96, 0.35, iron);
+    for (let i = -5; i < 5; i++)
+      k.add(new THREE.TorusGeometry(0.15, 0.019, 3, 8).translate((i + 0.5) * 0.345, 3.62, 0.69), iron);
+    k.box(0.98, 0.28, 0.26, -0.88, 3.21, 0.48, "#ac5935");
+    for (let i = 0; i < 5; i++)
+      k.add(new THREE.IcosahedronGeometry(0.23).translate(-1.26 + i * 0.19, 3.55 + 0.09 * (i % 2), 0.49), i % 2 ? "#849740" : "#427337");
+    if (variant === 1) {
+      k.box(0.82, 0.5, 0.34, 1.1, 3.26, 0.16, "#cfc8b9");
+      k.add(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 10).rotateX(Math.PI / 2).translate(1.1, 3.51, 0.35), "#53534c");
+    }
+  }
+  return k.done();
+}
 
 export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
   const T = TUBE_FACADE;

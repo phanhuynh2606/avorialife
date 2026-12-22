@@ -109,13 +109,21 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   const shade = oneMinus(smoothstep(0, 0.28, fract(below))).mul(balcony).mul(0.64);
   const wall = texture(maps.map).rgb.mul(vertexColor()).mul(mix(float(1), plaster.mul(oneMinus(shade)), front));
   // Ẩm/rêu nhẹ chân tường (0..0.95 m) + mảng cũ theo vị trí thế giới để dãy phố hết bị trắng phẳng
-  const damp = oneMinus(smoothstep(0.15, 0.95, positionWorld.y)).mul(0.18);
+  const damp = oneMinus(smoothstep(0.15, 1.16, positionWorld.y)).mul(0.58);
   let color = mix(wall, wall.mul(vec3(0.72, 0.76, 0.62)), damp);
   // Runoff starts below the sill corners and fades before the next storey.
   const corner = fu.sub(0.5).abs().sub(opening).abs();
   const streak = oneMinus(smoothstep(0, 0.035, corner)).mul(smoothstep(hash.mul(0.1), 0.17, fv))
     .mul(step(fv, 0.17)).mul(ok).mul(near).mul(windowOnly);
-  color = color.mul(oneMinus(streak.mul(0.16)));
+  // Mạch gạch lộ ở các mảng vôi bong trên tường hông. Tái dùng vân tường đã có mipmap.
+  const course = positionWorld.y.mul(8);
+  const mortar = step(0.91, fract(course)).max(step(0.95, fract(f.x.mul(3.7).add(floor(course).mul(0.5)))));
+  const wear = texture(maps.map, vec2(f.x.mul(0.26), positionWorld.y.mul(0.17))).r;
+  const exposed = step(1, L).mul(oneMinus(simple)).mul(near);
+  const patch = oneMinus(smoothstep(0.765, 0.815, wear)).mul(exposed)
+    .mul(oneMinus(smoothstep(12, 28, positionWorld.distance(cameraPosition))));
+  color = mix(color, mix(vec3(0.42, 0.17, 0.084), vec3(0.55, 0.48, 0.36), mortar), patch.mul(0.68));
+  color = color.mul(oneMinus(streak.mul(0.4)));
   color = mix(color, color.mul(1.16), sill);
   color = mix(color, vec3(0.9, 0.88, 0.82), frame.sub(glass).max(0));
   color = mix(color, mix(vec3(0.2, 0.26, 0.3), vec3(0.95, 0.82, 0.58), lit.mul(glow)), glass);

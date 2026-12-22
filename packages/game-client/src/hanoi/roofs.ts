@@ -151,6 +151,16 @@ export function alleyParapet(house: Polygon, height: number, trim: string) {
   return parts;
 }
 
+// Mái phụ theo khung chữ nhật nên chỉ lắp khi đủ chỗ trên lô ngõ bị cắt góc.
+export function fitsRoofTerrace({ outline, front }: Polygon) {
+  if (outline.length !== 5 || front === undefined) return false;
+  return outline.slice(1).every((b, i) => {
+    const a = outline[i]!, c = outline[(i + 2) % 4]!;
+    return Math.hypot(a.x - b.x, a.y - b.y) >= 4 &&
+      Math.abs((a.x - b.x) * (c.x - b.x) + (a.y - b.y) * (c.y - b.y)) < 0.1;
+  });
+}
+
 /** Sân thượng mặt phố có lan can, bồn nước và mái tôn che sân phơi. */
 export function rooftop(house: Polygon, height: number, wall: string, covered?: (edge: number, top: number) => boolean) {
   const out: THREE.BufferGeometry[] = [];
@@ -183,13 +193,17 @@ export function rooftop(house: Polygon, height: number, wall: string, covered?: 
     put(new THREE.BoxGeometry(1.2, 0.5, 0.9).translate(-W / 4, 0.25, -D / 4), "#8d8a82");
     put(new THREE.CylinderGeometry(0.42, 0.42, 1.5, 14).rotateZ(Math.PI / 2).translate(-W / 4, 0.95, -D / 4), "#d5dadf");
   }
-  if (r > 0.35 && r < 0.75) {
+  if (r > 0.35 && r < 0.75 && D >= 4.4) {
     // mái tôn nghiêng che sân phơi trên 4 cột sắt
-    for (const [x, z] of [[-W / 2 + 0.4, -D / 2 + 0.4], [W / 2 - 0.4, -D / 2 + 0.4], [-W / 2 + 0.4, -D / 2 + 4], [W / 2 - 0.4, -D / 2 + 4]] as const)
-      put(new THREE.BoxGeometry(0.08, 2.4, 0.08).translate(x, 1.2, z), "#555a5e");
-    put(new THREE.BoxGeometry(W - 0.4, 0.06, 4.2).rotateX(0.12).translate(0, 2.45, -D / 2 + 2.2), "#8f9aa0");
+    const pitch = 0.12, center = -D / 2 + 2.2;
+    for (const dz of [-1.8, 1.8]) {
+      const h = 2.45 - dz * Math.tan(pitch);
+      for (const x of [-W / 2 + 0.4, W / 2 - 0.4])
+        put(new THREE.BoxGeometry(0.1, h, 0.1).translate(x, h / 2, center + dz), "#555a5e");
+    }
+    put(new THREE.BoxGeometry(W - 0.4, 0.08, 4.2).rotateX(pitch).translate(0, 2.45, center), "#8f9aa0");
   }
-  if (r > 0.55) {
+  if (r >= 0.75 && D >= 5 && W >= 5) {
     // quán cà phê sân thượng: 2 dù đỏ trên cột
     for (const x of [-W / 4, W / 4]) {
       put(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 5).translate(x, 1.1, D / 4), "#d9d6cf");

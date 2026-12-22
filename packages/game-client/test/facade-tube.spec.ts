@@ -1,6 +1,19 @@
 import { expect, it } from "vitest";
-import { tubeHouseFacade } from "../src/hanoi/facade-tube";
+import { alleyFront, tubeHouseFacade } from "../src/hanoi/facade-tube";
 import type { FacadeAdd } from "../src/hanoi/facade-french";
+
+it("keeps alley thresholds inside the wall clearance and projecting roofs above pedestrians", () => {
+  for (const variant of [0, 1, 2]) {
+    const geometry = alleyFront(variant);
+    const p = geometry.getAttribute("position");
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox!.max.z).toBeLessThanOrEqual(0.8);
+    let depth = 0;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 2.3) depth = Math.max(depth, p.getZ(i));
+    expect(depth).toBeLessThan(0.36);
+    geometry.dispose();
+  }
+});
 
 function collect(
   width: number,

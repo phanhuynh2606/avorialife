@@ -55,7 +55,8 @@ export const KIT_SIGNS = [
   { text: "CÀ PHÊ", y: 2.6, z: 0.11, w: 3.3, h: 0.5 },
 ] as const;
 export interface KitLot { kind: number; x: number; y: number; nx: number; ny: number; sx: number; sz: number }
-import { frontFrame, hasSimpleFacade, houseHash, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
+import { facadeIsExposed, frontFrame, hasSimpleFacade, houseHash, indexFacadeNeighbors, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
+import { alleyFront } from "./facade-tube";
 
 const PROP_DISTANCE = 90;
 // nhà đinh: ngoài tầm này đã gần chìm trong sương (fog far 380 m)
@@ -81,6 +82,8 @@ function planPropLots() {
   const kit: THREE.Matrix4[][] = KIT_HOUSES.map(() => []);
   let narrowNo = 0;
   const kitLots: KitLot[] = [];
+  const alleyFronts: THREE.Matrix4[][] = [[], [], []];
+  const neighborsAt = indexFacadeNeighbors(HANOI_MAP.buildings);
   const alleyNames = new Set(HANOI_MAP.roads.flatMap(({ kind, name }) =>
     name && (kind === "ngo" || kind === "ngach") ? [name] : []));
   const props: Record<StreetPropId, THREE.Matrix4[]> = { [STONE_BENCH]: [], "ganh-hang": [], "xe-dap-hoa": [], "xe-banh-mi": [] };
@@ -89,11 +92,20 @@ function planPropLots() {
   const streetProps: PropBox[] = [];
   for (const h of HANOI_MAP.buildings) {
     // nhà ẩn để mở ngõ (hidden3d): miệng ngõ để trống
-    if (h.front === undefined || h.hidden3d || hasSimpleFacade(h, alleyNames)) continue;
+    if (h.front === undefined || h.hidden3d) continue;
     const f = frontFrame(h);
     const mx = (f.a.x + f.b.x) / 2,
       my = (f.a.y + f.b.y) / 2;
     const yaw = Math.atan2(f.nx, f.ny);
+    if (hasSimpleFacade(h, alleyNames)) {
+      // Phần nhô chỉ bắt đầu từ ô văng trên đầu người, không thu hẹp ngõ đi bộ.
+      if (h.glb || h.mappedFacade || h.minHeight || f.len < 2.5 || f.len > 8 || (h.height ?? 0) < 5.8) continue;
+      const neighbors = neighborsAt(f.a, f.b, 0.8);
+      if (!facadeIsExposed(h, h.front, neighbors, 0.8)) continue;
+      const variant = Math.floor(houseHash(h, 82) * alleyFronts.length);
+      alleyFronts[variant]!.push(pose(mx, 0, my, yaw, Math.min(1.42, (f.len - 0.16) / 4)));
+      continue;
+    }
     if (isNhaOngLot(h)) {
       // co giãn ngang/sâu theo lô, giữ nguyên chiều cao để tỉ lệ tầng không méo
       const depth = Math.max(...h.outline.map((p) => -((p.x - mx) * f.nx + (p.y - my) * f.ny)));
@@ -138,7 +150,7 @@ function planPropLots() {
       x: p.x + HANOI_OFFSET.x, z: p.y + HANOI_OFFSET.y, yaw, halfL: length / 2, halfD: depth / 2, height: PROP_HEIGHT[kind],
     });
   }
-  return { nhaOng, props, salon, kit, kitLots, streetSpots, vendors, streetProps };
+  return { nhaOng, props, salon, kit, kitLots, alleyFronts, streetSpots, vendors, streetProps };
 }
 
 /** Đồ rong trước nhà buôn: mỗi món dựng lại một model của đồ vỉa hè (sidewalk-plan). */
@@ -310,6 +322,11 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ plan, onBuilt }: 
   useDispose(solidMat, (mat) => mat.dispose());
   const batches = useMemo(() => {
     const result: Batch[] = [];
+    if (!overview) plan.alleyFronts.forEach((poses, i) => {
+      result.push({ poses, distance: 38, build: () => [
+        { geometry: alleyFront(i), material: propSolidMat, ownsGeometry: true, shadow: true },
+      ] });
+    });
     for (const v of Object.keys(plan.nhaOng) as NhaOngVariant[]) {
       const poses = plan.nhaOng[v];
       if (!poses.length) continue;

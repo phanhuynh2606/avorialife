@@ -8,7 +8,7 @@ import { surfaceUV } from "./hanoi-surfaces";
 import { merge, paintGeometry } from "./geo-utils";
 import { frontageGeometry } from "./frontage";
 import { buildLakeShoreDetails } from "./lake";
-import { alleyParapet, buildRoof, roofClutter, rooftop, stripQuad } from "./roofs";
+import { alleyParapet, buildRoof, fitsRoofTerrace, roofClutter, rooftop, stripQuad } from "./roofs";
 import { createRoadMeshCut } from "./road-cut";
 
 const GROUND_CELL_SIZE = 32;
@@ -252,7 +252,7 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
       block(house, OPEN_SHOP.groundHeight, height, wall, top, height, cameraTop);
     } else block(house, base, height, wall, top, height, cameraTop);
     if (house.mappedFacade) buildings.push(...alleyParapet(house, height, styles.get(house.id)!.trim));
-    else if (flat && !simple) buildings.push(...rooftop(house, height, wall, roofSideCovered));
+    else if (flat && (!simple || fitsRoofTerrace(house))) buildings.push(...rooftop(house, height, wall, roofSideCovered));
     else if (flat && simple) buildings.push(...alleyParapet(house, height, styles.get(house.id)!.trim));
     else if (pitched) buildings.push(pitched);
     else if (!minHeight && !simple) buildings.push(...roofClutter(house, height, wall));
