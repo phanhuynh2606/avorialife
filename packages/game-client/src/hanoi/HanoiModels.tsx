@@ -269,7 +269,7 @@ export const HanoiModels = memo(function HanoiModels({ night }: { night: number 
         />
       ))}
       <Landmark
-        name="thap_rua"
+        name="thap_rua" night={night}
         position={[TURTLE_TOWER.x, 0.33, TURTLE_TOWER.y]}
         size={[5.7, 6.5, 6.7]}
       />

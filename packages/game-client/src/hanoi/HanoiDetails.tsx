@@ -239,6 +239,20 @@ function buildDetails() {
     new THREE.CylinderGeometry(7.1, 7.7, 0.48, 20).translate(0, 0.09, 0),
     "#688252",
   );
+  // Viền đá thấp phá đường tròn đều, giữ nguyên mặt gò dưới chân tháp.
+  for (let i = 0; i < 36; i++) {
+    const angle = i * Math.PI / 18;
+    const h = 0.28 + 0.12 * Math.sin(i * 4);
+    add(
+      new THREE.BoxGeometry(1.22, h, 0.43).translate(0, h / 2 - 0.05, 7.45).rotateY(angle),
+      i % 3 ? "#766e58" : "#595c45",
+    );
+    if (i % 3 === 0)
+      add(
+        new THREE.SphereGeometry(1, 6, 4).scale(0.93, h, 0.64).translate(0, 0.31, 6.58).rotateY(angle),
+        i % 2 ? "#647d31" : "#455f2e",
+      );
+  }
 
   const merged = mergeGeometries(parts);
   parts.forEach((part) => part.dispose());

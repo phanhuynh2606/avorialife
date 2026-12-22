@@ -1,6 +1,6 @@
 import * as THREE from "three/webgpu";
 import { cameraPosition, color, cos, dot, float, length, max, mix, mx_noise_float, normalize, oneMinus, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from "three/tsl";
-import { HANOI_MAP, HANOI_SURFACE, lakeBoardwalkHeight, LAKE_BOARDWALK_ENTRY, LAKE_BOARDWALK_PANELS, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
+import { HANOI_MAP, HANOI_SURFACE, lakeBoardwalkHeight, LAKE_BOARDWALK_ENTRY, LAKE_BOARDWALK_PANELS, THE_HUC, TURTLE_TOWER, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
 import { merge, paintGeometry } from "./geo-utils";
 
 export function fountainWaterMaterial() {
@@ -27,10 +27,35 @@ export function hanoiWaterMaterial() {
   const cross = cos(positionWorld.z.mul(2.9).sub(positionWorld.x.mul(0.85)).add(time.mul(1.4))).mul(0.026);
   const surfaceNormal = normalize(vec3(swell.sub(cross.mul(0.29)), 1, swell.mul(0.38).add(cross)));
   const fresnel = pow(oneMinus(max(dot(surfaceNormal, viewDir), 0)), 3.2);
-  const jade = mix(vec3(0.12, 0.33, 0.28), vec3(0.07, 0.16, 0.18), nightU)
+  const jade = mix(vec3(0.055, 0.24, 0.155), vec3(0.024, 0.08, 0.085), nightU)
     .mul(float(0.93).add(ripple.mul(0.22)).add(swell.mul(0.28)));
   const skyRef = mix(vec3(0.6, 0.74, 0.85), vec3(0.08, 0.13, 0.22), nightU);
-  m.colorNode = mix(jade, skyRef, fresnel.mul(0.55));
+  // Chiếu bóng tháp và nhịp cầu theo hướng nhìn để tránh render lại cả phố vào texture.
+  const horizontal = max(length(viewDir.xz), 0.001);
+  const ray = viewDir.xz.negate().div(horizontal);
+  const slope = viewDir.y.div(horizontal);
+  const tower = vec2(TURTLE_TOWER.x, TURTLE_TOWER.y).sub(positionWorld.xz);
+  const along = dot(tower, ray);
+  const elevation = along.mul(slope).add(ripple.mul(0.8));
+  const width = float(3.4).sub(smoothstep(2, 7, elevation).mul(1.9));
+  const offset = dot(tower, vec2(ray.y, ray.x.negate())).add(ripple.mul(2.8));
+  const silhouette = oneMinus(smoothstep(width, width.add(0.6), offset.abs()))
+    .mul(smoothstep(0, 0.6, elevation)).mul(oneMinus(smoothstep(6.3, 7, elevation)));
+  const { island, shore } = THE_HUC;
+  const span = vec2(shore.x - island.x, shore.y - island.y);
+  const normal = normalize(vec2(span.y, span.x.negate()));
+  const start = vec2(island.x, island.y).sub(positionWorld.xz);
+  const facing = dot(ray, normal);
+  const distance = dot(start, normal).mul(facing).div(max(facing.mul(facing), 0.001));
+  const t = dot(ray.mul(distance).sub(start), span).div(dot(span, span));
+  const deck = sin(t.mul(Math.PI)).mul(1.2).add(0.24);
+  const bridge = oneMinus(smoothstep(0.35, 0.9, distance.mul(slope).sub(deck).add(ripple).abs()))
+    .mul(smoothstep(0, 2, distance)).mul(smoothstep(0, 0.04, t)).mul(oneMinus(smoothstep(0.96, 1, t)));
+  const water = mix(jade, skyRef, fresnel.mul(0.34));
+  const glimmer = ripple.mul(0.56).add(swell.mul(2)).add(0.5).clamp();
+  m.colorNode = mix(mix(water, vec3(0.16, 0.12, 0.065), silhouette.mul(glimmer)), vec3(0.45, 0.045, 0.018), bridge.mul(glimmer));
+  m.emissiveNode = vec3(1, 0.48, 0.12).mul(silhouette).add(vec3(0.85, 0.055, 0.012).mul(bridge))
+    .mul(nightU).mul(glimmer).mul(0.48);
   return { material: m, night: nightU };
 }
 
