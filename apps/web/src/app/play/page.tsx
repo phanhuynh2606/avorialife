@@ -1104,6 +1104,7 @@ export default function PlayPage() {
           shipperStop={shipper.arrival}
           shipperParcelPoint={shipper.parcelPoint}
           npcRideRoute={npcRide?.route}
+          indoorPoi={interior ? INTERIORS[interior]?.poi : undefined}
         />
       )}
       {place === "city" && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (

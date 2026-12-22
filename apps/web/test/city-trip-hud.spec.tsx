@@ -56,3 +56,13 @@ it("chưa có đích thì không vẽ thẻ lộ trình; ở vườn cũng khôn
   expect(routeCard(null, ["tra_da_ba_tu", "cho_troi"])).not.toContain("cm-route-card");
   expect(routeCard("tra_da_ba_tu", ["tra_da_ba_tu"], false)).not.toContain("cm-route-card");
 });
+
+it("ở trong tiệm thì bản đồ nhỏ đứng ở cửa tiệm, không lấy toạ độ trong phòng", () => {
+  const html = renderToStaticMarkup(
+    createElement(CityPoiNav, {
+      bridge, inCity: true, level: 18, initialPos: { x: 0, y: 0 }, indoorPoi: "tiem_may",
+      mapOpen: false, onMapOpenChange: () => {}, onReturnFarm: () => {},
+    }),
+  );
+  expect(html).toContain("<small>Tiệm May Chị Lan</small>");
+});
