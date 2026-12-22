@@ -56,7 +56,8 @@ export function hanoiWaterMaterial() {
   const horizontal = max(length(viewDir.xz), 0.001);
   const ray = viewDir.xz.negate().div(horizontal);
   const slope = viewDir.y.div(horizontal);
-  const tower = vec2(TURTLE_TOWER.x, TURTLE_TOWER.y).sub(positionWorld.xz);
+  // Cả thành phố nằm trong nhóm bị dời gốc, nên so với toạ độ bản đồ phải dùng vị trí cục bộ.
+  const tower = vec2(TURTLE_TOWER.x, TURTLE_TOWER.y).sub(positionLocal.xz);
   const along = dot(tower, ray);
   const elevation = along.mul(slope).add(ripple.mul(0.8)).div(TOWER_SCALE);
   const width = float(3.4).sub(smoothstep(2, 7, elevation).mul(1.9));
@@ -66,7 +67,7 @@ export function hanoiWaterMaterial() {
   const { island, shore } = THE_HUC;
   const span = vec2(shore.x - island.x, shore.y - island.y);
   const normal = normalize(vec2(span.y, span.x.negate()));
-  const start = vec2(island.x, island.y).sub(positionWorld.xz);
+  const start = vec2(island.x, island.y).sub(positionLocal.xz);
   const facing = dot(ray, normal);
   const distance = dot(start, normal).mul(facing).div(max(facing.mul(facing), 0.001));
   const t = dot(ray.mul(distance).sub(start), span).div(dot(span, span));
@@ -82,6 +83,28 @@ export function hanoiWaterMaterial() {
   m.emissiveNode = vec3(1, 0.48, 0.12).mul(silhouette).add(vec3(0.85, 0.055, 0.012).mul(bridge))
     .mul(nightU).mul(glimmer).mul(0.48);
   return { material: m, night: nightU };
+}
+
+/** Đá Tháp Rùa: vữa xám loang rêu mốc theo mưa chảy; ban đêm đèn hắt từ chân mỗi tầng lên, mái chìm vào tối. */
+export function turtleTowerMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.94, side: THREE.DoubleSide });
+  const night = uniform(0);
+  const p = positionWorld;
+  const height = p.y.sub(0.33).div(TOWER_SCALE);
+  const blotch = mx_noise_float(p.mul(0.9)).mul(0.5).add(mx_noise_float(p.mul(3.1)).mul(0.3)).add(0.5);
+  // Vệt mốc kéo dọc: nhiễu nén theo chiều cao
+  const streak = smoothstep(0.05, 0.5, mx_noise_float(p.mul(vec3(2.6, 0.32, 2.6))));
+  const foot = oneMinus(smoothstep(0, 1.1, height));
+  const stone = mix(vec3(0.36, 0.35, 0.29), vec3(0.6, 0.58, 0.49), blotch.clamp());
+  const mould = mix(stone, vec3(0.13, 0.14, 0.11), streak.mul(0.55));
+  const aged = mix(mould, vec3(0.17, 0.23, 0.11), foot.mul(blotch).clamp().mul(0.75));
+  m.colorNode = aged.mul(vertexColor().rgb.div(0.62).clamp(0.35, 1.25));
+  const storey = (base: number, reach: number) => smoothstep(base - 0.15, base + 0.1, height).mul(oneMinus(smoothstep(base, base + reach, height)));
+  const wash = storey(0, 2.9).add(storey(2.7, 2)).add(storey(4.5, 1.3).mul(0.7));
+  m.emissiveNode = aged.mul(vec3(1, 0.62, 0.28)).mul(wash.mul(0.95).add(0.05)).mul(night)
+    // Ban ngày mặt khuất nắng vẫn nhận ánh trời và nước hắt lên
+    .add(aged.mul(vec3(0.9, 1, 0.98)).mul(0.2).mul(oneMinus(night)));
+  return { material: m, night };
 }
 
 /** Dải đèn phản chiếu mặt hồ ban đêm (từ /lab/phocohen): ánh vàng ấm lấp lánh nhẹ theo sóng nước. */

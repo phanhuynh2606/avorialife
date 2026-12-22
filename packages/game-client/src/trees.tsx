@@ -19,7 +19,7 @@ import {
 export { card, curveTube, foliage } from "./tree-geometry";
 
 // ─────────────────────────────── TRE ───────────────────────────────
-// Bụi tre: 9 thân có đốt mọc từ ụ đất, xoè nhẹ, ngọn cong; nửa trên thân mọc cành ngắn mang chùm lá nhọn (ảnh lá nhọn).
+// Bụi tre: 15 thân có đốt mọc từ ụ đất, xoè nhẹ, ngọn cong; nửa trên thân mọc cành ngắn mang chùm lá nhọn (ảnh lá nhọn).
 const BAMBOO_COLORS = {
   culm: "#9fb53c",
   node: "#7d8a2a",
@@ -45,7 +45,7 @@ function buildBamboo() {
     const a = (i / 4) * Math.PI * 2 + rnd();
     add("sheath", new THREE.ConeGeometry(0.06, 0.28 + rnd() * 0.15, 6), v(Math.sin(a) * 0.8, 0.12, Math.cos(a) * 0.8), new THREE.Quaternion(), 0.1);
   }
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 15; i++) {
     const base = v(rnd() * 1.1, 0, rnd() * 1.1);
     const out = base.clone().setY(0);
     if (out.lengthSq() < 0.01) out.set(rnd(), 0, rnd());
@@ -55,11 +55,11 @@ function buildBamboo() {
     const mid = base.clone().addScaledVector(out, h * 0.05).setY(h * 0.55);
     add("culm", curveTube(base, mid, top, 0.065, 0.035, 10, 6), v(0, 0, 0), new THREE.Quaternion(), 0.06);
     const curve = new THREE.QuadraticBezierCurve3(base, mid, top);
-    for (let k = 1; k < 10; k++) add("node", new THREE.TorusGeometry(0.06 - k * 0.002, 0.012, 4, 8).rotateX(Math.PI / 2), curve.getPoint(k / 10), new THREE.Quaternion(), 0.04);
+    for (let k = 1; k < 10; k++) add("node", new THREE.TorusGeometry(0.06 - k * 0.002, 0.012, 3, 6).rotateX(Math.PI / 2), curve.getPoint(k / 10), new THREE.Quaternion(), 0.04);
     if (r01() > 0.5) add("sheath", new THREE.CylinderGeometry(0.075, 0.07, 0.5, 6, 1, true, 0, 2.2), base.clone().setY(0.35), new THREE.Quaternion().setFromAxisAngle(UP, rnd() * 6), 0.1);
     // Cành ngắn dọc nửa trên, đầu cành là chùm 6 lá lưỡi mác xoè quạt, rủ dần (đặc trưng lá tre)
-    for (let k = 0; k < 8; k++) {
-      const p = curve.getPoint(0.4 + k * 0.075);
+    for (let k = 0; k < 10; k++) {
+      const p = curve.getPoint(0.34 + k * 0.07);
       const yaw = (rnd() + 0.5) * Math.PI * 2;
       const tip = p.clone().add(v(Math.sin(yaw) * 0.5, 0.15, Math.cos(yaw) * 0.5));
       add("culm", curveTube(p, p.clone().lerp(tip, 0.5).add(v(0, 0.05, 0)), tip, 0.012, 0.008, 2, 4), v(0, 0, 0), new THREE.Quaternion(), 0.04);
@@ -68,7 +68,7 @@ function buildBamboo() {
         const q = new THREE.Quaternion()
           .setFromAxisAngle(UP, yaw + fan)
           .multiply(new THREE.Quaternion().setFromAxisAngle(v(1, 0, 0), Math.PI / 2 + 0.35 + Math.abs(fan) * 0.35 + rnd() * 0.25));
-        add(f % 3 ? "leaf" : "leafDark", BAMBOO_LEAF.clone().scale(1 + rnd() * 0.3, 1 + rnd() * 0.3, 1), tip, q, 0.12);
+        add(f % 3 ? "leaf" : "leafDark", BAMBOO_LEAF.clone().scale(1.5 + rnd() * 0.4, 1.3 + rnd() * 0.4, 1), tip, q, 0.12);
       }
     }
   }
@@ -636,7 +636,7 @@ const FLOWER_GEO = new THREE.SphereGeometry(0.022, 6, 4);
 let fruitTex: THREE.Texture | undefined, greenTex: THREE.Texture | undefined;
 const loadTex = (url: string) => new THREE.TextureLoader().load(url, (t) => (t.colorSpace = THREE.SRGBColorSpace));
 const FRUIT_CROSS = (() => {
-  const a = new THREE.PlaneGeometry(0.45 * (138 / 256), 0.45).translate(0, -0.225, 0);
+  const a = new THREE.PlaneGeometry(0.25 * (138 / 256), 0.25).translate(0, -0.125, 0);
   return twoSided(mergeGeometries([a, a.clone().rotateY(Math.PI / 2)])!);
 })();
 const PINK = new THREE.Color("#e6a0c4");

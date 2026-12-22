@@ -242,11 +242,14 @@ function buildDetails() {
     box(0, 0.18, 0, w * 2 - 0.12, 0.34, d * 2 - 0.12, "#985942");
     box(0, 0.37, 0, w * 2, 0.09, d * 2, "#d8bf93");
     box(0, 0.42, 0, w * 2 - 0.28, 0.06, d * 2 - 0.28, "#596e31");
-    for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5;
-      const px = Math.cos(a) * (w - 0.54), pz = Math.sin(a) * (d - 0.42);
-      add(new THREE.SphereGeometry(0.42, 5, 3).scale(1.24, 0.68, 1).translate(px, 0.55, pz), i % 2 ? "#73933a" : "#48632c");
-      add(new THREE.SphereGeometry(0.18, 4, 3).translate(px, 0.78, pz), (x + i) % 3 ? "#e24d40" : "#ffbf33");
+    // Bụi thấp phủ kín bồn, hoa nhỏ rải theo góc vàng để không xếp thành hàng
+    for (let i = 0; i < 12; i++) {
+      const a = i * 2.4, r = Math.sqrt((i + 0.5) / 12);
+      add(new THREE.SphereGeometry(0.3, 5, 3).scale(1.3, 0.72, 1.15).rotateY(a).translate(Math.cos(a) * r * (w - 0.42), 0.5, Math.sin(a) * r * (d - 0.38)), i % 2 ? "#6b8a38" : "#4c692f");
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4 + 0.7, r = Math.sqrt((i + 0.5) / 26);
+      add(new THREE.SphereGeometry(0.075, 4, 2).scale(1, 0.6, 1).translate(Math.cos(a) * r * (w - 0.3), 0.7 + 0.05 * Math.sin(i * 3), Math.sin(a) * r * (d - 0.28)), ["#d9574a", "#f0b73c", "#f3e6cf"][(i + Math.abs(Math.round(x))) % 3]!);
     }
   }
   matrix.makeScale(TOWER_SCALE, 1, TOWER_SCALE).setPosition(TURTLE_TOWER.x, 0, TURTLE_TOWER.y);
@@ -270,6 +273,8 @@ function buildDetails() {
   }
 
   const merged = mergeGeometries(parts);
+  // Trộn hình có index với không index thì three trả null và cả lớp chi tiết phố biến mất không báo lỗi.
+  if (!merged) throw new Error("Không gộp được chi tiết phố");
   parts.forEach((part) => part.dispose());
   return merged;
 }

@@ -8,7 +8,8 @@ import {
 } from "@avoria/game-config";
 import { useGLTF } from "@react-three/drei";
 import { attachKtx2 } from "../gltf-ktx2";
-import { TOWER_SCALE } from "./lake";
+import { TOWER_SCALE, turtleTowerMaterial } from "./lake";
+import { Tree } from "../trees";
 import { useDispose } from "../hooks/use-dispose";
 import { useDisposeMeshes } from "../hooks/use-dispose-meshes";
 import { disposeModelObjects } from "../dispose-model-objects";
@@ -79,10 +80,8 @@ function LandmarkModel({
     return { model: clone, lamps };
   }, [scene, sourceRotationX, lit, groundNode]);
   useLayoutEffect(() => {
-    // Mặt tháp ngược nắng khi nhìn từ bờ Tây, bù sáng nhẹ để còn thấy phào đá.
-    const intensity = name === "thap_rua" ? 0.14 + (night ?? 0) * 0.41 : (night ?? 0) * (groundNode ? 0.42 : 0.55);
-    lamps.forEach((lamp) => lamp.emissiveIntensity = intensity);
-  }, [lamps, night, groundNode, name]);
+    lamps.forEach((lamp) => lamp.emissiveIntensity = (night ?? 0) * (groundNode ? 0.42 : 0.55));
+  }, [lamps, night, groundNode]);
   useDispose(lamps, (copies) => copies.forEach((lamp) => lamp.dispose()));
   useDispose(model, disposeModelObjects);
   const bounds = useMemo(() => new THREE.Box3().setFromObject(model), [model]);
@@ -258,6 +257,44 @@ const PolyforkCityAccents = memo(function PolyforkCityAccents() {
   );
 });
 
+/** Tháp Rùa có vật liệu đá riêng, kèm vài cây nhỏ trên gò như ngoài đời. */
+function TurtleTower({ night }: { night: number }) {
+  const { scene } = useGLTF(HANOI_MODELS.thap_rua, false, true, attachKtx2);
+  const stone = useMemo(turtleTowerMaterial, []);
+  useDispose(stone, ({ material }) => material.dispose());
+  stone.night.value = night;
+  const { model, fit, base } = useMemo(() => {
+    const model = scene.clone(true);
+    model.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.material = stone.material;
+      o.castShadow = o.receiveShadow = true;
+      o.userData.camBlock = true;
+    });
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3()), center = bounds.getCenter(new THREE.Vector3());
+    return {
+      model,
+      fit: [5.7 * TOWER_SCALE / size.x, 6.5 * TOWER_SCALE / size.y, 6.7 * TOWER_SCALE / size.z] as const,
+      base: [-center.x, -bounds.min.y, -center.z] as const,
+    };
+  }, [scene, stone]);
+  return (
+    <group name="hanoi:thap_rua" position={[TURTLE_TOWER.x, 0.33, TURTLE_TOWER.y]}>
+      <group scale={fit}><group position={base}><primitive object={model} dispose={null} /></group></group>
+      {ISLET_TREES.map(([kind, x, z, scale]) => (
+        <Tree key={`${x}`} kind={kind} position={[x, -0.05, z]} rotationY={x * 2} scale={scale} />
+      ))}
+    </group>
+  );
+}
+// Cây đứng lệch hai góc gò, chừa mặt tháp nhìn từ bờ Tây và bờ Đông.
+const ISLET_TREES = [
+  ["locvung", 6.6, -7.4, 0.62],
+  ["sau", -7.2, 6.9, 0.55],
+  ["longan", 8.2, 5.4, 0.42],
+] as const;
+
 /** Model trang trí tải độc lập, tránh trì hoãn các lớp dựng bằng code. */
 export const HanoiModels = memo(function HanoiModels({ night }: { night: number }) {
   return (
@@ -271,11 +308,7 @@ export const HanoiModels = memo(function HanoiModels({ night }: { night: number 
           rotationY={prop.rotationY}
         />
       ))}
-      <Landmark
-        name="thap_rua" night={night}
-        position={[TURTLE_TOWER.x, 0.33, TURTLE_TOWER.y]}
-        size={[5.7 * TOWER_SCALE, 6.5 * TOWER_SCALE, 6.7 * TOWER_SCALE]}
-      />
+      <Suspense fallback={null}><TurtleTower night={night} /></Suspense>
       <Landmark
         name="den_ngoc_son" night={night}
         position={[NGOC_SON.x, 0.055, NGOC_SON.y]}

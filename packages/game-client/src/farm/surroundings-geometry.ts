@@ -116,6 +116,8 @@ export function buildSurroundingsGeometry() {
   hedge(-31.5, 6.5, -31.5, HD - 0.5);
   hedge(HW + 1.2, -HD - 1.2, HW + 1.2, HD - 0.5);
 
+  // Chi tiết nhà dựng sau cùng: add() tiêu số ngẫu nhiên nên chen vào giữa sẽ xáo vị trí cây và nhà phía sau
+  const trims: (() => void)[] = [];
   /** Nhà cấp 4 hàng xóm: thân vôi vàng, mái ngói 2 mái. */
   const cottage = (x: number, z: number, yaw: number) => {
     const w = 6 + r01() * 2,
@@ -160,10 +162,19 @@ export function buildSurroundingsGeometry() {
     }
     const front = new THREE.Vector3(0, 0, d / 2 + 0.02).applyEuler(R);
     add("post", box(1.1, 2.1, 0.06), [x + front.x, 1.05, z + front.z], R, 0.05); // cửa gỗ
-    for (const s of [-1, 1]) {
-      const wv = new THREE.Vector3(s * w * 0.3, 0, d / 2 + 0.02).applyEuler(R);
-      add("gate", box(0.9, 0.9, 0.05), [x + wv.x, 1.6, z + wv.z], R, 0.05); // cửa sổ
-    }
+    trims.push(() => {
+      // Cửa sổ cả hai mặt: từ vườn nhìn sang chủ yếu thấy lưng nhà
+      for (const face of [-1, 1])
+        for (const s of face > 0 ? [-1, 1] : [-1, 0, 1]) {
+          const at = (out: number) => new THREE.Vector3(s * w * 0.3, 0, face * (d / 2 + out)).applyEuler(R);
+          const glass = at(0.02), sill = at(0.08);
+          add("gate", box(0.9, 0.9, 0.05), [x + glass.x, 1.6, z + glass.z], R, 0);
+          add("post", box(0.06, 0.9, 0.08), [x + glass.x, 1.6, z + glass.z], R, 0);
+          for (const y of [1.12, 2.08]) add("post", box(1.1, 0.08, 0.14), [x + sill.x, y, z + sill.z], R, 0);
+        }
+      add("post", box(w + 0.08, 0.35, d + 0.08), [x, 0.17, z], R, 0); // chân tường
+      add(roof, box(w + 0.6, 0.16, 0.3), [x, h + 1.44, z], R, 0); // bờ nóc
+    });
   };
 
   const bamboo = (x: number, z: number) =>
@@ -373,5 +384,6 @@ export function buildSurroundingsGeometry() {
     if (Math.abs(x - BANYAN.x) > 9)
       around(x + rnd() * 2, LANE.z1 + 5 + r01() * 16);
 
+  for (const trim of trims) trim();
   return { geos: finish(), plants };
 }

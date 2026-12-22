@@ -188,8 +188,8 @@ export default function GuidePage() {
             <h2>Trang phục và túi đồ</h2>
             <ul className={styles.bulletList}>
               <li>
-                Thay đồ trong tủ đồ ở nhà. Ghé Tiệm May Chị Lan để xem trang
-                phục và điều kiện mua.
+                Thay đồ trong Tủ đồ hoặc ở Tiệm May Chị Lan. Bấm món nào thử món
+                đó, mua từng món hay cả bộ phối sẵn. Đổi màu tóc miễn phí.
               </li>
               <li>
                 Dùng túi để mang theo vật phẩm. Khi túi đầy, bán bớt hoặc cất

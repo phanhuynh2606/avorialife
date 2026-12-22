@@ -14,6 +14,12 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Bấm vào cây khế khi chưa đủ cấp sẽ báo cấp được hái quả, không còn nhắc mua cây giống.",
       "Ban ngày cổng chuồng gà mở, gà vịt ra ngoài đi dạo rồi tối tự về ngủ. Bò và lợn cũng đi lại trong sân.",
       "Chuồng gà, chuồng lợn có mái rơm mới. Quanh vườn có rặng cây xa thay cho dãy nhà cao tầng xám.",
+      "Nhân vật mới mặc từng món rời: tóc, áo, quần, giày dép và phụ kiện. Tạo nhân vật xong có sẵn áo thun, quần thun, dép và được chọn màu.",
+      "Tủ đồ và Tiệm May Chị Lan bán từng món có ảnh, thử thoải mái trước khi mua. Có thêm bốn bộ phối sẵn, và đổi màu tóc miễn phí.",
+      "Tiệm Chú Sáu có 20 món trang trí vườn mới như chõng tre, giếng, hòn non bộ, chậu mai, chậu đào. Sưu tầm đủ bốn bộ để thêm điểm.",
+      "Tháp Rùa có đá phủ rêu, cây trên gò, đèn hắt ban đêm và soi bóng xuống Hồ Gươm. Phố Đinh Tiên Hoàng có thêm nhà ống, hàng quán và tán cây.",
+      "Xe của bạn và xe trên phố cùng một kiểu dáng, màu sơn dịu hơn. Hatchback có mui dài hơn, xe thể thao có cánh gió chắc chắn hơn.",
+      "Vườn đổi đèn pha cao thành trụ đèn gỗ, khóm tre dày hơn, quả khế vừa cỡ và mái ngói đỏ đất.",
     ],
   },
   {

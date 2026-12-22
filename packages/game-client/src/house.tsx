@@ -12,8 +12,8 @@ import { Tree } from "./trees";
 const COLORS = {
   wall: "#f6c24e",
   stone: "#8c8a86",
-  tile: "#e2533a",
-  ridge: "#c8422c",
+  tile: "#b9542f",
+  ridge: "#9a4427",
   wood: "#8a5230",
   door: "#6e3f22",
   dark: "#2e2620",

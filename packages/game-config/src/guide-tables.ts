@@ -98,7 +98,6 @@ const shipperWindow = ({ startMinute, endMinute, fareBonusPct }: {
 export function guideTables(config: GameplayConfig): GuideTableData[] {
   const {
     care,
-    characters,
     cooking,
     energy,
     food,
@@ -147,12 +146,6 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ]
       : [],
   );
-  const outfitRows = Object.values(characters.presets).flatMap((preset) => {
-    const base = preset.basePreset && characters.presets[preset.basePreset];
-    return preset.enabled && base
-      ? [[preset.name, base.name, preset.unlockLevel, preset.priceXu]]
-      : [];
-  });
   const tables: GuideTableData[] = [
     {
       id: "moi-ban",
@@ -426,11 +419,6 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Bộ màu thường", "—", config.wardrobe.palettePriceXu.normal],
         ["Bộ màu đặc biệt", "—", config.wardrobe.palettePriceXu.special],
       ],
-    },
-    {
-      label: "Trang phục Tiệm May",
-      columns: ["Bộ đồ", "Nhân vật gốc", "Cấp mở", "Giá mua (Xu)"],
-      rows: outfitRows,
     },
     {
       label: "Thành tựu",
