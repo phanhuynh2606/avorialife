@@ -19,6 +19,7 @@ export const rules: WardrobeRules = {
     bomber: { "04 Áo": 5 },
     blazer: { "04 Áo": 4 },
     "aodai-hac": { "04 Áo": 8 },
+    "hat-cap": { "01 Mũ lưỡi trai": 1 },
     "sandals-flipflop": { "06 Giày dép": 2 },
     hoodie: { "04 Áo": 3 },
     sweatshirt: { "04 Áo": 2 },
@@ -27,11 +28,10 @@ export const rules: WardrobeRules = {
     "hat-khandong": { "01 Khăn đóng": 1 },
     headphones: { "01 Tai nghe": 1 },
     "hair-original": { "01 Tóc": 5 },
+    "hat-nonla": { "01 Nón lá": 1 },
     "hair-bun": { "01 Tóc": 4 },
     "bag-backpack": { "01 Ba lô": 1 },
     tee: { "04 Áo": 1 },
-    "hat-cap": { "01 Mũ lưỡi trai": 1 },
-    "hat-nonla": { "01 Nón lá": 1 },
     "hair-fluffy": { "01 Tóc": 1 },
     "hair-curly": { "01 Tóc": 2 },
     "hair-wolf": { "01 Tóc": 3 },
@@ -53,22 +53,6 @@ export const rules: WardrobeRules = {
           s("04 Áo") !== 6 &&
           s("04 Áo") !== 7)
       ),
-    "hat-khandong": (s) =>
-      !(
-        !s("01 Khăn đóng") ||
-        (s("01 Tóc") !== 5 &&
-          s("01 Tóc") !== 0 &&
-          s("01 Tóc") !== 1 &&
-          s("01 Tóc") !== 2)
-      ),
-    headphones: (s) =>
-      !(
-        !s("01 Tai nghe") ||
-        (s("01 Tóc") !== 1 &&
-          s("01 Tóc") !== 0 &&
-          s("01 Tóc") !== 2 &&
-          s("01 Tóc") !== 4)
-      ),
     "bag-backpack": (s) =>
       !(
         !s("01 Ba lô") ||
@@ -79,24 +63,6 @@ export const rules: WardrobeRules = {
           s("04 Áo") !== 5 &&
           s("04 Áo") !== 6 &&
           s("04 Áo") !== 7)
-      ),
-    "hat-cap": (s) =>
-      !(
-        !s("01 Mũ lưỡi trai") ||
-        (s("01 Tóc") !== 1 &&
-          s("01 Tóc") !== 0 &&
-          s("01 Tóc") !== 2 &&
-          s("01 Tóc") !== 3 &&
-          s("01 Tóc") !== 5)
-      ),
-    "hat-nonla": (s) =>
-      !(
-        !s("01 Nón lá") ||
-        (s("01 Tóc") !== 0 &&
-          s("01 Tóc") !== 1 &&
-          s("01 Tóc") !== 2 &&
-          s("01 Tóc") !== 3 &&
-          s("01 Tóc") !== 5)
       ),
     "bag-tote": (s) =>
       !(
@@ -126,16 +92,6 @@ export const rules: WardrobeRules = {
           s("04 Áo") !== 3 &&
           s("04 Áo") !== 6 &&
           s("04 Áo") !== 7)
-      ),
-    "glasses-sun": (s) =>
-      !(
-        !s("01 Kính râm") ||
-        (s("01 Tóc") !== 0 &&
-          s("01 Tóc") !== 1 &&
-          s("01 Tóc") !== 2 &&
-          s("01 Tóc") !== 3 &&
-          s("01 Tóc") !== 4 &&
-          s("01 Tóc") !== 5)
       ),
     "pin-polaris": (s) => !(!s("01 Ghim · Bắc Đẩu") || s("04 Áo") !== 9),
   },
@@ -196,6 +152,7 @@ export const rules: WardrobeRules = {
       "51 Áo dài · Chỉ kim": "#f7ca64",
       "52 Áo dài · Chỉ tơ": "#fff6d9",
     },
+    "hat-cap": { "70 Mũ lưỡi trai · Vải": "#246e68" },
     "sandals-flipflop": { "16 Giày · Xỏ ngón": "#e36947" },
     hoodie: { "68 Hoodie · Nỉ": "#5b1222" },
     sweatshirt: {
@@ -208,18 +165,17 @@ export const rules: WardrobeRules = {
     "hat-khandong": { "71 Khăn đóng · Vải": "#183957" },
     headphones: { "74 Tai nghe · Vỏ": "#6189a2" },
     "hair-original": { "03 Màu tóc": "#914832" },
+    "hat-nonla": { "69 Nón lá · Quai": "#cd475f" },
     "hair-bun": { "03 Màu tóc": "#914832" },
     "bag-backpack": { "76 Ba lô · Vải": "#468782" },
     tee: { "24 Tee · Vải": "#ed8826" },
-    "hat-cap": { "70 Mũ lưỡi trai · Vải": "#246e68" },
-    "hat-nonla": { "69 Nón lá · Quai": "#cd475f" },
     "hair-fluffy": { "03 Màu tóc": "#914832" },
     "hair-curly": { "03 Màu tóc": "#914832" },
     "hair-wolf": { "03 Màu tóc": "#914832" },
     "bag-tote": { "77 Túi chéo · Vải": "#d89045" },
     "watch-classic": { "79 Đồng hồ · Dây": "#703928" },
     "bracelet-jade": { "80 Vòng tay · Ngọc": "#39b88d" },
-    "glasses-sun": { "73 Kính râm · Gọng": "#713332" },
+    "glasses-sun": { "73 Kính râm · Gọng": "#4a2a20" },
     "glasses-luna": { "59 Kính · Gọng": "#b27b43" },
     "pin-polaris": { "62 Ghim · Đá": "#4d9ce6" },
   },
@@ -449,149 +405,6 @@ export const rules: WardrobeRules = {
           : 0,
     },
     "aodai-hac": {
-      "Tà trước · Bước": (p) =>
-        Math.min(
-          1,
-          Math.max(
-            0,
-            Math.max(
-              Math.atan2(
-                p.head("mixamorigLeftUpLeg", 1) - p.head("mixamorigLeftLeg", 1),
-                p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
-              ),
-              Math.atan2(
-                p.head("mixamorigRightUpLeg", 1) -
-                  p.head("mixamorigRightLeg", 1),
-                p.head("mixamorigRightUpLeg", 2) -
-                  p.head("mixamorigRightLeg", 2),
-              ),
-            ) / 0.747,
-          ),
-        ),
-      "Tà trước · Ngồi": (p) =>
-        Math.min(
-          1,
-          Math.max(
-            0,
-            (Math.max(
-              Math.atan2(
-                p.head("mixamorigLeftUpLeg", 1) - p.head("mixamorigLeftLeg", 1),
-                p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
-              ),
-              Math.atan2(
-                p.head("mixamorigRightUpLeg", 1) -
-                  p.head("mixamorigRightLeg", 1),
-                p.head("mixamorigRightUpLeg", 2) -
-                  p.head("mixamorigRightLeg", 2),
-              ),
-            ) -
-              0.747) /
-              0.824,
-          ),
-        ),
-      "Tà trước · Vươn chân": (p) =>
-        Math.min(
-          1,
-          Math.max(
-            0,
-            Math.max(
-              p.head("mixamorigLeftLeg", 1) - p.head("mixamorigLeftFoot", 1),
-              p.head("mixamorigRightLeg", 1) - p.head("mixamorigRightFoot", 1),
-            ) * 3.2,
-          ),
-        ),
-      "Tà sau · Bước": (p) =>
-        Math.min(
-          1,
-          Math.max(
-            0,
-            Math.max(
-              p.head("mixamorigLeftLeg", 1) - p.head("mixamorigLeftUpLeg", 1),
-              p.head("mixamorigRightLeg", 1) - p.head("mixamorigRightUpLeg", 1),
-            ) * 6.4,
-          ),
-        ),
-      "Tà sau · Gót": (p) =>
-        Math.min(
-          1,
-          Math.max(
-            0,
-            Math.min(
-              1,
-              Math.max(
-                0,
-                (Math.max(
-                  p.head("mixamorigLeftFoot", 1) -
-                    p.head("mixamorigLeftUpLeg", 1),
-                  p.head("mixamorigRightFoot", 1) -
-                    p.head("mixamorigRightUpLeg", 1),
-                ) -
-                  0.051) *
-                  2.8,
-              ),
-            ) *
-              (1 -
-                Math.min(
-                  1,
-                  Math.max(
-                    0,
-                    Math.min(
-                      (0.525 -
-                        p.head("mixamorigLeftUpLeg", 2) +
-                        p.head("mixamorigLeftFoot", 2)) *
-                        3.74,
-                      (p.head("mixamorigLeftFoot", 1) -
-                        p.head("mixamorigLeftUpLeg", 1) -
-                        0.07) *
-                        5,
-                    ),
-                    Math.min(
-                      (0.525 -
-                        p.head("mixamorigRightUpLeg", 2) +
-                        p.head("mixamorigRightFoot", 2)) *
-                        3.74,
-                      (p.head("mixamorigRightFoot", 1) -
-                        p.head("mixamorigRightUpLeg", 1) -
-                        0.07) *
-                        5,
-                    ),
-                  ),
-                )),
-          ),
-        ),
-      "Tà sau · Chạy": (p) =>
-        Math.min(
-          1,
-          Math.max(
-            0,
-            Math.min(
-              1,
-              Math.max(
-                0,
-                Math.min(
-                  (0.525 -
-                    p.head("mixamorigLeftUpLeg", 2) +
-                    p.head("mixamorigLeftFoot", 2)) *
-                    3.74,
-                  (p.head("mixamorigLeftFoot", 1) -
-                    p.head("mixamorigLeftUpLeg", 1) -
-                    0.07) *
-                    5,
-                ),
-                Math.min(
-                  (0.525 -
-                    p.head("mixamorigRightUpLeg", 2) +
-                    p.head("mixamorigRightFoot", 2)) *
-                    3.74,
-                  (p.head("mixamorigRightFoot", 1) -
-                    p.head("mixamorigRightUpLeg", 1) -
-                    0.07) *
-                    5,
-                ),
-              ),
-            ),
-          ),
-        ),
       "Chừa tay · Left": (p) =>
         Math.min(
           1,
@@ -658,6 +471,530 @@ export const rules: WardrobeRules = {
               8.1,
           ),
         ),
+      "Tà trước · Đùi · Left · sin": (p) =>
+        Math.sin(
+          Math.max(
+            0,
+            Math.atan2(
+              p.head("mixamorigLeftUpLeg", 1) - p.head("mixamorigLeftLeg", 1),
+              p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+            ) - 0.05,
+            0.6 *
+              Math.atan2(
+                p.head("mixamorigRightUpLeg", 1) -
+                  p.head("mixamorigRightLeg", 1),
+                p.head("mixamorigRightUpLeg", 2) -
+                  p.head("mixamorigRightLeg", 2),
+              ) -
+              0.05,
+          ) +
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà trước · Đùi · Left · cos": (p) =>
+        1 -
+        Math.cos(
+          Math.max(
+            0,
+            Math.atan2(
+              p.head("mixamorigLeftUpLeg", 1) - p.head("mixamorigLeftLeg", 1),
+              p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+            ) - 0.05,
+            0.6 *
+              Math.atan2(
+                p.head("mixamorigRightUpLeg", 1) -
+                  p.head("mixamorigRightLeg", 1),
+                p.head("mixamorigRightUpLeg", 2) -
+                  p.head("mixamorigRightLeg", 2),
+              ) -
+              0.05,
+          ) +
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà trước · Ống · Left · sin": (p) =>
+        Math.sin(
+          Math.max(
+            0,
+            Math.atan2(
+              Math.max(
+                0,
+                Math.min(
+                  p.head("mixamorigLeftUpLeg", 1),
+                  p.head("mixamorigLeftLeg", 1),
+                ) - p.head("mixamorigLeftFoot", 1),
+              ),
+              Math.max(
+                0.02,
+                p.head("mixamorigLeftLeg", 2) - p.head("mixamorigLeftFoot", 2),
+              ),
+            ) - 0.12,
+            0.6 *
+              Math.atan2(
+                Math.max(
+                  0,
+                  Math.min(
+                    p.head("mixamorigRightUpLeg", 1),
+                    p.head("mixamorigRightLeg", 1),
+                  ) - p.head("mixamorigRightFoot", 1),
+                ),
+                Math.max(
+                  0.02,
+                  p.head("mixamorigRightLeg", 2) -
+                    p.head("mixamorigRightFoot", 2),
+                ),
+              ) -
+              0.12,
+          ) +
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà trước · Ống · Left · cos": (p) =>
+        1 -
+        Math.cos(
+          Math.max(
+            0,
+            Math.atan2(
+              Math.max(
+                0,
+                Math.min(
+                  p.head("mixamorigLeftUpLeg", 1),
+                  p.head("mixamorigLeftLeg", 1),
+                ) - p.head("mixamorigLeftFoot", 1),
+              ),
+              Math.max(
+                0.02,
+                p.head("mixamorigLeftLeg", 2) - p.head("mixamorigLeftFoot", 2),
+              ),
+            ) - 0.12,
+            0.6 *
+              Math.atan2(
+                Math.max(
+                  0,
+                  Math.min(
+                    p.head("mixamorigRightUpLeg", 1),
+                    p.head("mixamorigRightLeg", 1),
+                  ) - p.head("mixamorigRightFoot", 1),
+                ),
+                Math.max(
+                  0.02,
+                  p.head("mixamorigRightLeg", 2) -
+                    p.head("mixamorigRightFoot", 2),
+                ),
+              ) -
+              0.12,
+          ) +
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà trước · Đùi · Right · sin": (p) =>
+        Math.sin(
+          Math.max(
+            0,
+            Math.atan2(
+              p.head("mixamorigRightUpLeg", 1) - p.head("mixamorigRightLeg", 1),
+              p.head("mixamorigRightUpLeg", 2) - p.head("mixamorigRightLeg", 2),
+            ) - 0.05,
+            0.6 *
+              Math.atan2(
+                p.head("mixamorigLeftUpLeg", 1) - p.head("mixamorigLeftLeg", 1),
+                p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+              ) -
+              0.05,
+          ) +
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà trước · Đùi · Right · cos": (p) =>
+        1 -
+        Math.cos(
+          Math.max(
+            0,
+            Math.atan2(
+              p.head("mixamorigRightUpLeg", 1) - p.head("mixamorigRightLeg", 1),
+              p.head("mixamorigRightUpLeg", 2) - p.head("mixamorigRightLeg", 2),
+            ) - 0.05,
+            0.6 *
+              Math.atan2(
+                p.head("mixamorigLeftUpLeg", 1) - p.head("mixamorigLeftLeg", 1),
+                p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+              ) -
+              0.05,
+          ) +
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà trước · Ống · Right · sin": (p) =>
+        Math.sin(
+          Math.max(
+            0,
+            Math.atan2(
+              Math.max(
+                0,
+                Math.min(
+                  p.head("mixamorigRightUpLeg", 1),
+                  p.head("mixamorigRightLeg", 1),
+                ) - p.head("mixamorigRightFoot", 1),
+              ),
+              Math.max(
+                0.02,
+                p.head("mixamorigRightLeg", 2) -
+                  p.head("mixamorigRightFoot", 2),
+              ),
+            ) - 0.12,
+            0.6 *
+              Math.atan2(
+                Math.max(
+                  0,
+                  Math.min(
+                    p.head("mixamorigLeftUpLeg", 1),
+                    p.head("mixamorigLeftLeg", 1),
+                  ) - p.head("mixamorigLeftFoot", 1),
+                ),
+                Math.max(
+                  0.02,
+                  p.head("mixamorigLeftLeg", 2) -
+                    p.head("mixamorigLeftFoot", 2),
+                ),
+              ) -
+              0.12,
+          ) +
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà trước · Ống · Right · cos": (p) =>
+        1 -
+        Math.cos(
+          Math.max(
+            0,
+            Math.atan2(
+              Math.max(
+                0,
+                Math.min(
+                  p.head("mixamorigRightUpLeg", 1),
+                  p.head("mixamorigRightLeg", 1),
+                ) - p.head("mixamorigRightFoot", 1),
+              ),
+              Math.max(
+                0.02,
+                p.head("mixamorigRightLeg", 2) -
+                  p.head("mixamorigRightFoot", 2),
+              ),
+            ) - 0.12,
+            0.6 *
+              Math.atan2(
+                Math.max(
+                  0,
+                  Math.min(
+                    p.head("mixamorigLeftUpLeg", 1),
+                    p.head("mixamorigLeftLeg", 1),
+                  ) - p.head("mixamorigLeftFoot", 1),
+                ),
+                Math.max(
+                  0.02,
+                  p.head("mixamorigLeftLeg", 2) -
+                    p.head("mixamorigLeftFoot", 2),
+                ),
+              ) -
+              0.12,
+          ) +
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà sau · Đùi · Left · sin": (p) =>
+        Math.sin(
+          Math.max(
+            0,
+            Math.atan2(
+              p.head("mixamorigLeftLeg", 1) - p.head("mixamorigLeftUpLeg", 1),
+              p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+            ) - 0.05,
+            0.6 *
+              Math.atan2(
+                p.head("mixamorigRightLeg", 1) -
+                  p.head("mixamorigRightUpLeg", 1),
+                p.head("mixamorigRightUpLeg", 2) -
+                  p.head("mixamorigRightLeg", 2),
+              ) -
+              0.05,
+          ) -
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà sau · Đùi · Left · cos": (p) =>
+        1 -
+        Math.cos(
+          Math.max(
+            0,
+            Math.atan2(
+              p.head("mixamorigLeftLeg", 1) - p.head("mixamorigLeftUpLeg", 1),
+              p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+            ) - 0.05,
+            0.6 *
+              Math.atan2(
+                p.head("mixamorigRightLeg", 1) -
+                  p.head("mixamorigRightUpLeg", 1),
+                p.head("mixamorigRightUpLeg", 2) -
+                  p.head("mixamorigRightLeg", 2),
+              ) -
+              0.05,
+          ) -
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà sau · Ống · Left · sin": (p) =>
+        Math.sin(
+          Math.max(
+            0,
+            Math.atan2(
+              Math.max(
+                0,
+                p.head("mixamorigLeftFoot", 1) -
+                  Math.max(
+                    p.head("mixamorigLeftUpLeg", 1),
+                    p.head("mixamorigLeftLeg", 1),
+                  ) -
+                  0.008,
+              ),
+              Math.max(
+                0.02,
+                p.head("mixamorigLeftLeg", 2) - p.head("mixamorigLeftFoot", 2),
+              ),
+            ) + 0.03,
+            0.6 *
+              Math.atan2(
+                Math.max(
+                  0,
+                  p.head("mixamorigRightFoot", 1) -
+                    Math.max(
+                      p.head("mixamorigRightUpLeg", 1),
+                      p.head("mixamorigRightLeg", 1),
+                    ) -
+                    0.008,
+                ),
+                Math.max(
+                  0.02,
+                  p.head("mixamorigRightLeg", 2) -
+                    p.head("mixamorigRightFoot", 2),
+                ),
+              ) +
+              0.03,
+          ) -
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà sau · Ống · Left · cos": (p) =>
+        1 -
+        Math.cos(
+          Math.max(
+            0,
+            Math.atan2(
+              Math.max(
+                0,
+                p.head("mixamorigLeftFoot", 1) -
+                  Math.max(
+                    p.head("mixamorigLeftUpLeg", 1),
+                    p.head("mixamorigLeftLeg", 1),
+                  ) -
+                  0.008,
+              ),
+              Math.max(
+                0.02,
+                p.head("mixamorigLeftLeg", 2) - p.head("mixamorigLeftFoot", 2),
+              ),
+            ) + 0.03,
+            0.6 *
+              Math.atan2(
+                Math.max(
+                  0,
+                  p.head("mixamorigRightFoot", 1) -
+                    Math.max(
+                      p.head("mixamorigRightUpLeg", 1),
+                      p.head("mixamorigRightLeg", 1),
+                    ) -
+                    0.008,
+                ),
+                Math.max(
+                  0.02,
+                  p.head("mixamorigRightLeg", 2) -
+                    p.head("mixamorigRightFoot", 2),
+                ),
+              ) +
+              0.03,
+          ) -
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà sau · Đùi · Right · sin": (p) =>
+        Math.sin(
+          Math.max(
+            0,
+            Math.atan2(
+              p.head("mixamorigRightLeg", 1) - p.head("mixamorigRightUpLeg", 1),
+              p.head("mixamorigRightUpLeg", 2) - p.head("mixamorigRightLeg", 2),
+            ) - 0.05,
+            0.6 *
+              Math.atan2(
+                p.head("mixamorigLeftLeg", 1) - p.head("mixamorigLeftUpLeg", 1),
+                p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+              ) -
+              0.05,
+          ) -
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà sau · Đùi · Right · cos": (p) =>
+        1 -
+        Math.cos(
+          Math.max(
+            0,
+            Math.atan2(
+              p.head("mixamorigRightLeg", 1) - p.head("mixamorigRightUpLeg", 1),
+              p.head("mixamorigRightUpLeg", 2) - p.head("mixamorigRightLeg", 2),
+            ) - 0.05,
+            0.6 *
+              Math.atan2(
+                p.head("mixamorigLeftLeg", 1) - p.head("mixamorigLeftUpLeg", 1),
+                p.head("mixamorigLeftUpLeg", 2) - p.head("mixamorigLeftLeg", 2),
+              ) -
+              0.05,
+          ) -
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà sau · Ống · Right · sin": (p) =>
+        Math.sin(
+          Math.max(
+            0,
+            Math.atan2(
+              Math.max(
+                0,
+                p.head("mixamorigRightFoot", 1) -
+                  Math.max(
+                    p.head("mixamorigRightUpLeg", 1),
+                    p.head("mixamorigRightLeg", 1),
+                  ) -
+                  0.008,
+              ),
+              Math.max(
+                0.02,
+                p.head("mixamorigRightLeg", 2) -
+                  p.head("mixamorigRightFoot", 2),
+              ),
+            ) + 0.03,
+            0.6 *
+              Math.atan2(
+                Math.max(
+                  0,
+                  p.head("mixamorigLeftFoot", 1) -
+                    Math.max(
+                      p.head("mixamorigLeftUpLeg", 1),
+                      p.head("mixamorigLeftLeg", 1),
+                    ) -
+                    0.008,
+                ),
+                Math.max(
+                  0.02,
+                  p.head("mixamorigLeftLeg", 2) -
+                    p.head("mixamorigLeftFoot", 2),
+                ),
+              ) +
+              0.03,
+          ) -
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
+      "Tà sau · Ống · Right · cos": (p) =>
+        1 -
+        Math.cos(
+          Math.max(
+            0,
+            Math.atan2(
+              Math.max(
+                0,
+                p.head("mixamorigRightFoot", 1) -
+                  Math.max(
+                    p.head("mixamorigRightUpLeg", 1),
+                    p.head("mixamorigRightLeg", 1),
+                  ) -
+                  0.008,
+              ),
+              Math.max(
+                0.02,
+                p.head("mixamorigRightLeg", 2) -
+                  p.head("mixamorigRightFoot", 2),
+              ),
+            ) + 0.03,
+            0.6 *
+              Math.atan2(
+                Math.max(
+                  0,
+                  p.head("mixamorigLeftFoot", 1) -
+                    Math.max(
+                      p.head("mixamorigLeftUpLeg", 1),
+                      p.head("mixamorigLeftLeg", 1),
+                    ) -
+                    0.008,
+                ),
+                Math.max(
+                  0.02,
+                  p.head("mixamorigLeftLeg", 2) -
+                    p.head("mixamorigLeftFoot", 2),
+                ),
+              ) +
+              0.03,
+          ) -
+            (Math.atan2(
+              p.head("mixamorigHips", 1) - p.head("mixamorigSpine", 1),
+              p.head("mixamorigSpine", 2) - p.head("mixamorigHips", 2),
+            ) -
+              0.049),
+        ),
     },
     hoodie: {
       "Ngồi · Left": (p) =>
@@ -700,15 +1037,17 @@ export const rules: WardrobeRules = {
       Scarf_Knit_Polo: (_, s) => s("04 Áo") === 6,
       Scarf_Knit_Tee_Base: (_, s) => s("04 Áo") === 7,
     },
-    "hat-khandong": {
-      Hat_KhanDong_Hair0: (_, s) => s("01 Tóc") === 0,
-      Hat_KhanDong_Hair1: (_, s) => s("01 Tóc") === 1,
-      Hat_KhanDong_Hair2: (_, s) => s("01 Tóc") === 2,
+    "hair-original": {
+      "Ép · Nón lá": (_, s) => s("01 Nón lá"),
+      "Ép · Mũ lưỡi trai": (_, s) => s("01 Mũ lưỡi trai"),
+      "Ép · Tai nghe": (_, s) => s("01 Tai nghe"),
+      "Ép · Khăn đóng": (_, s) => s("01 Khăn đóng"),
     },
-    headphones: {
-      Headphones_Hair0: (_, s) => s("01 Tóc") === 0,
-      Headphones_Hair2: (_, s) => s("01 Tóc") === 2,
-      Headphones_Hair4: (_, s) => s("01 Tóc") === 4,
+    "hair-bun": {
+      "Ép · Nón lá": (_, s) => s("01 Nón lá"),
+      "Ép · Mũ lưỡi trai": (_, s) => s("01 Mũ lưỡi trai"),
+      "Ép · Tai nghe": (_, s) => s("01 Tai nghe"),
+      "Ép · Khăn đóng": (_, s) => s("01 Khăn đóng"),
     },
     "bag-backpack": {
       Bag_Backpack_Sweatshirt: (_, s) => s("04 Áo") === 2,
@@ -727,14 +1066,23 @@ export const rules: WardrobeRules = {
           Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.35) / 0.95),
         ),
     },
-    "hat-cap": {
-      Hat_Cap_Hair0: (_, s) => s("01 Tóc") === 0,
-      Hat_Cap_Hair2: (_, s) => s("01 Tóc") === 2,
-      Hat_Cap_Hair3: (_, s) => s("01 Tóc") === 3,
-      Hat_Cap_Hair5: (_, s) => s("01 Tóc") === 5,
+    "hair-fluffy": {
+      "Ép · Nón lá": (_, s) => s("01 Nón lá"),
+      "Ép · Mũ lưỡi trai": (_, s) => s("01 Mũ lưỡi trai"),
+      "Ép · Tai nghe": (_, s) => s("01 Tai nghe"),
+      "Ép · Khăn đóng": (_, s) => s("01 Khăn đóng"),
     },
-    "hat-nonla": {
-      Hat_NonLa_Bald: (_, s) => s("01 Tóc") === 0,
+    "hair-curly": {
+      "Ép · Nón lá": (_, s) => s("01 Nón lá"),
+      "Ép · Mũ lưỡi trai": (_, s) => s("01 Mũ lưỡi trai"),
+      "Ép · Tai nghe": (_, s) => s("01 Tai nghe"),
+      "Ép · Khăn đóng": (_, s) => s("01 Khăn đóng"),
+    },
+    "hair-wolf": {
+      "Ép · Nón lá": (_, s) => s("01 Nón lá"),
+      "Ép · Mũ lưỡi trai": (_, s) => s("01 Mũ lưỡi trai"),
+      "Ép · Tai nghe": (_, s) => s("01 Tai nghe"),
+      "Ép · Khăn đóng": (_, s) => s("01 Khăn đóng"),
     },
     "bag-tote": {
       Bag_Tote_Sweatshirt: (_, s) => s("04 Áo") === 2,

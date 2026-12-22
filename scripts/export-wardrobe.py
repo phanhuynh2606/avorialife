@@ -48,7 +48,7 @@ def js(expr, names):
         if isinstance(n, ast.Compare):
             terms = [n.left, *n.comparators]
             return "(" + " && ".join(f"{go(a)} {ops[type(o)]} {go(b)}" for a, o, b in zip(terms, n.ops, terms[1:])) + ")"
-        if isinstance(n, ast.Call) and n.func.id in ("min", "max", "abs", "atan2"): return f"Math.{n.func.id}({', '.join(map(go, n.args))})"
+        if isinstance(n, ast.Call) and n.func.id in ("min", "max", "abs", "atan2", "sin", "cos"): return f"Math.{n.func.id}({', '.join(map(go, n.args))})"
         raise SystemExit(f"Chưa dịch được driver: {expr}")
     return go(ast.parse(expr.strip(), mode="eval").body)
 

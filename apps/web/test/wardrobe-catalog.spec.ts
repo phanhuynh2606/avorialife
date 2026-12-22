@@ -93,3 +93,17 @@ it("mỗi vị trí chỉ đeo một phụ kiện", () => {
   expect(rest).toEqual(["hair-bun", "earrings-dew"]);
   expect(fits(nu, rest, "tiara-astra")).toBe(true);
 });
+
+it("món đội đầu và kính râm dùng được với mọi kiểu tóc", () => {
+  for (const catalog of Object.values(CATALOG)) {
+    const options = (slot: string) =>
+      Object.keys(catalog.slots.find((s) => s.slot === slot)!.options);
+    const any = options("accessory").filter((file) =>
+      /^(hat-|headphones|bow-ribbon|glasses-sun)/.test(file),
+    );
+    expect(any.length).toBeGreaterThan(4);
+    for (const hair of options("hair").filter(Boolean))
+      for (const file of any)
+        expect(fits(catalog, [hair], file), hair + file).toBe(true);
+  }
+});
