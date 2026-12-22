@@ -64,6 +64,8 @@ function ShipperGearModel({ url, color }: ShipperGearModelProps) {
 interface ShipperUniformProps {
   avatar: Object3D;
   careerTier?: number;
+  /** Nâng, lùi và cỡ mũ theo khuôn đầu. */
+  fit?: readonly [number, number, number];
 }
 
 function followBone(group: Group | null, joint: Object3D | undefined, inverse: Quaternion | undefined, position: Vector3, rotation: Quaternion) {
@@ -77,7 +79,7 @@ function followBone(group: Group | null, joint: Object3D | undefined, inverse: Q
   }
 }
 
-export function ShipperUniform({ avatar, careerTier = 0 }: ShipperUniformProps) {
+export function ShipperUniform({ avatar, careerTier = 0, fit = [0, 0, 1] }: ShipperUniformProps) {
   const color = SHIPPER_TIER_STYLES[careerTier - 1]?.color;
   const helmet = useRef<Group>(null);
   const marker = useMemo(() => new Vector3(), []);
@@ -105,9 +107,11 @@ export function ShipperUniform({ avatar, careerTier = 0 }: ShipperUniformProps) 
   if (!head) return null;
   return (
     <group ref={helmet} visible={false}>
-      <Suspense fallback={null}>
-        <ShipperGearModel url={SHIPPER_HELMET_MODEL} color={color ?? CRAB_RED} />
-      </Suspense>
+      <group position={[0, fit[0], fit[1]]} scale={fit[2]}>
+        <Suspense fallback={null}>
+          <ShipperGearModel url={SHIPPER_HELMET_MODEL} color={color ?? CRAB_RED} />
+        </Suspense>
+      </group>
     </group>
   );
 }

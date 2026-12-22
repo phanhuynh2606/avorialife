@@ -18,7 +18,7 @@ import { usePlayerPos, usePlayerVehicle } from "./hooks/use-player-pos";
 import { bicycleClipShift, useBicycleTransition } from "./hooks/use-bicycle-transition";
 import { useRideRequest } from "./hooks/use-ride-request";
 import { useFootAnimation, VAULT_PLAYBACK_RATE } from "./hooks/use-foot-animation";
-import { RIDE_PHASE, type CharacterLook } from "@avoria/contracts";
+import { RIDE_PHASE, type RealtimeLook } from "@avoria/contracts";
 import { NPC_RIDE_SEAT } from "./hanoi/NpcRideDrivers";
 import { CONTEXT_ACTION, type GameBridge } from "./bridge";
 import { useContextInteraction } from "./hooks/use-context-interaction";
@@ -149,7 +149,7 @@ export function PlayerController({
   /** Camera tự do (góc từ trên xuống ở lab): nhân vật không kéo/xoay camera theo mình. */
   freeCam?: boolean;
   /** Nhân vật chọn sẵn + màu (GET /characters/me). */
-  character?: CharacterLook;
+  character?: RealtimeLook;
   onAvatarReady?: () => void;
   night?: number;
   fovDeg?: number;
@@ -1067,7 +1067,7 @@ export function PlayerController({
           <group key={activeCode} visible={riding || !!rideTransition}>
             {driverActive && driverWheel && (
               <Suspense fallback={null}>
-                <LocalDriver wheel={driverWheel} preset={character?.preset ?? CHARACTERS_CONFIG.defaultPreset} steer={steer} />
+                <LocalDriver wheel={driverWheel} preset={character?.preset ?? CHARACTERS_CONFIG.defaultPreset} outfit={character?.outfit} steer={steer} />
               </Suspense>
             )}
             <LocalRide suspensionRef={carCode ? suspension : undefined} customization={vehiclePaint} upgrades={vehicleUpgrades} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
@@ -1083,6 +1083,7 @@ export function PlayerController({
               benchHeight={benchHeight}
               preset={character?.preset}
               colors={character?.colors ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors}
+              outfit={character?.outfit}
               clip={act}
               transitionVehicle={rideTransition?.vehicle}
               nonce={oneShot?.n}

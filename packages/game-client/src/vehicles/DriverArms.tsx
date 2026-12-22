@@ -5,17 +5,34 @@ import * as T from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { PLAYER_HEIGHT, presetModelUrl } from "@avoria/game-config";
 
+import type { Outfit } from "@avoria/contracts";
+import { CATALOG, slotsOf, WARDROBE_CONFIG } from "@avoria/game-config/wardrobe";
+import { dyeable, hiddenSkin, visibleSkin, wardrobeUrl } from "../avatar/OutfitParts";
+import { dyesOf, MALE_REF } from "../avatar/PresetAvatar";
+import { relaxHands } from "../avatar/relax-hands";
+import { clipFitter } from "../avatar/retarget";
 import { VEHICLE_ANIMATIONS_URL } from "../avatar/constants";
 import { useDispose } from "../hooks/use-dispose";
 
 interface DriverArmsProps {
   wheel: T.Object3D;
   preset: string;
+  outfit?: Outfit;
   radius: number;
 }
 
-export function DriverArms({ wheel, preset, radius }: DriverArmsProps) {
-  const { scene } = useGLTF(presetModelUrl(preset));
+const catalogOf = (outfit?: Outfit) => CATALOG[outfit?.body === "nu" ? "Nữ" : "Nam"]!;
+
+export function DriverArms({ wheel, preset, outfit, radius }: DriverArmsProps) {
+  const catalog = catalogOf(outfit);
+  // Chỉ những món có tay áo hoặc đeo ở tay mới lọt vào khung nhìn người lái.
+  const worn = outfit?.items.filter((item) => /^(top|dress)$/.test(WARDROBE_CONFIG.items[item]?.slot ?? "") || /^(watch|bracelet)/.test(item)) ?? [];
+  const scenes = useGLTF(
+    outfit ? [MALE_REF, wardrobeUrl(catalog, "base"), ...worn.map((item) => wardrobeUrl(catalog, item))] : [presetModelUrl(preset)],
+    true,
+  ).map((gltf) => gltf.scene);
+  const scene = scenes[outfit ? 1 : 0]!;
+  const key = JSON.stringify(outfit);
   const { animations } = useGLTF(VEHICLE_ANIMATIONS_URL);
   const driver = useMemo(() => {
     const avatar = clone(scene);
@@ -24,8 +41,32 @@ export function DriverArms({ wheel, preset, radius }: DriverArmsProps) {
       PLAYER_HEIGHT /
         new T.Box3().setFromObject(avatar).getSize(new T.Vector3()).y,
     );
-    const clip = T.AnimationClip.findByName(animations, "car_enter_supercar");
-    if (!clip) throw Error("Thiếu tư thế lái Supercar");
+    const source = T.AnimationClip.findByName(animations, "car_enter_supercar");
+    if (!source) throw Error("Thiếu tư thế lái Supercar");
+    let clip = source;
+    const dyed: T.Material[] = [];
+    if (outfit) {
+      relaxHands(avatar, scenes[0]!);
+      clip = clipFitter(avatar, scenes[0]!)(source);
+      const body = avatar.getObjectByProperty("isSkinnedMesh", true) as T.SkinnedMesh;
+      const hidden = hiddenSkin(catalog, slotsOf(catalog, outfit.items));
+      avatar.traverse((o) => {
+        if (!(o instanceof T.SkinnedMesh)) return;
+        const kept = visibleSkin(o.geometry, hidden);
+        o.geometry = o.geometry.clone().setIndex(kept);
+      });
+      const dyes = dyesOf(outfit);
+      for (const part of scenes.slice(2))
+        part.traverse((o) => {
+          if (!(o instanceof T.SkinnedMesh)) return;
+          const { material, paint } = dyeable(o.material);
+          paint?.(dyes);
+          if (material !== o.material) dyed.push(material);
+          const mesh = new T.SkinnedMesh(o.geometry, material);
+          mesh.bind(body.skeleton, o.bindMatrix);
+          body.parent!.add(mesh);
+        });
+    }
     const mixer = new T.AnimationMixer(avatar);
     const action = mixer.clipAction(clip);
     action.clampWhenFinished = true;
@@ -157,8 +198,9 @@ export function DriverArms({ wheel, preset, radius }: DriverArmsProps) {
         b: pos(lower).distanceTo(pos(hand)),
       };
     });
-    return { avatar, arms };
-  }, [scene, animations]);
+    return { avatar, arms, dyed };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` đại diện cho cả bộ đồ và các tệp đã tải
+  }, [scene, animations, key]);
   const scratch = useMemo(
     () => ({
       start: new T.Vector3(),
@@ -232,6 +274,7 @@ export function DriverArms({ wheel, preset, radius }: DriverArmsProps) {
         .multiply(gripRotation);
     }
   });
+  useDispose(driver.dyed, (materials) => materials.forEach((material) => material.dispose()));
   useDispose(driver.avatar, (avatar) =>
     avatar.traverse((o) => {
       if (o instanceof T.SkinnedMesh) {
@@ -252,10 +295,11 @@ export interface DriverWheel {
 interface LocalDriverProps {
   wheel: DriverWheel;
   preset: string;
+  outfit?: Outfit;
   steer: React.RefObject<number>;
 }
 
-export function LocalDriver({ wheel, preset, steer }: LocalDriverProps) {
+export function LocalDriver({ wheel, preset, outfit, steer }: LocalDriverProps) {
   const rim = useMemo(() => new T.Object3D(), []);
   useFrame(() => {
     rim.rotation.z = steer.current * 0.82;
@@ -269,7 +313,7 @@ export function LocalDriver({ wheel, preset, steer }: LocalDriverProps) {
         position={[-0.345, 0.805, -0.296]}
         rotation-x={-wheel.tilt}
       />
-      <DriverArms wheel={rim} preset={preset} radius={wheel.radius} />
+      <DriverArms wheel={rim} preset={preset} outfit={outfit} radius={wheel.radius} />
     </group>
   );
 }

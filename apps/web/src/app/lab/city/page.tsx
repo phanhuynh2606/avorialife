@@ -25,8 +25,7 @@ import { floorArrival,
   WORLD_CONFIG,
   type PoiDef,
   type Point,
-  type VehicleCode,
-} from "@avoria/game-config";
+  type VehicleCode, CHARACTERS_CONFIG, starterOutfit } from "@avoria/game-config";
 import { CityMap2D } from "../../../components/CityPoiNav";
 import styles from "./city-lab.module.css";
 
@@ -34,6 +33,14 @@ const GameCanvas = dynamic(
   () => import("@avoria/game-client").then((module) => module.GameCanvas),
   { ssr: false },
 );
+// ?o=nam|nu&items=a,b: người chơi mặc đồ rời, bỏ trống là nhân vật cũ
+const labQuery = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
+const labBody = labQuery?.get("o") === "nu" ? "nu" : labQuery?.get("o") === "nam" ? "nam" : undefined;
+const outfitLook = labBody && {
+  preset: CHARACTERS_CONFIG.defaultPreset,
+  colors: CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors,
+  outfit: { ...starterOutfit(labBody), ...(labQuery!.get("items") && { items: labQuery!.get("items")!.split(",") }) },
+};
 const entrances = HANOI_GATES.map((g) => ({
   id: g.id,
   name: g.name,
@@ -260,6 +267,23 @@ export default function CityLab() {
     bridge.send({ type: "setNavRoute", points });
   }, [bridge, target, vehicle]);
 
+  // &crowd=20: đứng cạnh chừng ấy người để đo độ nặng, cùng kiểu nhân vật với người chơi
+  useEffect(() => {
+    const count = Number(labQuery?.get("crowd"));
+    if (!count) return;
+    const timer = setInterval(() => {
+      const { x, y } = lastPosition.current;
+      bridge.send({
+        type: "remotes",
+        players: Array.from({ length: count }, (_, i) => ({
+          playerId: `crowd-${i}`, username: `Người ${i + 1}`,
+          x: x + (i % 5) * 1.3 - 2.6, y: y - 3 - Math.floor(i / 5) * 1.4,
+          look: outfitLook ? { ...outfitLook, outfit: starterOutfit(i % 2 ? "nu" : "nam") } : { preset: i % 2 ? "female_01" : "male_01", colors: CHARACTERS_CONFIG.presets.male_01!.defaultColors },
+        })),
+      });
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [bridge]);
   return (
     <main className={styles.scene}>
       <GameCanvas
@@ -275,6 +299,7 @@ export default function CityLab() {
         autoRide
         interior={room}
         selfPlayerId="me"
+        character={outfitLook}
         interiorRoom={floor}
         citySpawn={place === "interior" ? INTERIORS[room]!.spawn : hangHanhReturn.current ?? cluster.spawn}
       />

@@ -1,6 +1,6 @@
 // Nhân vật mẫu Meshy (xương Mixamo): 1 mesh + 1 material, đổi màu áo/quần/tóc bằng mask (R áo, G quần, B tóc) thay cho đồ rời.
 // Động tác dùng chung mọi nhân vật trong anims.glb (scripts/build-anim-library.py), nhân vật chỉ chứa mesh + xương.
-import { Suspense, use, useEffect, useLayoutEffect, useMemo, type RefObject } from "react";
+import { Suspense, use, useDeferredValue, useEffect, useLayoutEffect, useMemo, type RefObject } from "react";
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { useLoader } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -17,6 +17,12 @@ import { Raincoat, type RaincoatFit } from "../raincoat";
 import { ShipperUniform } from "../ShipperGear";
 import { trackAvatarFiles, trackAvatarLoader } from "./asset-progress";
 import { alignGaitHead } from "./gait-posture";
+import type { Outfit } from "@avoria/contracts";
+import { CATALOG, palettesFor, slotsOf, starterOutfit } from "@avoria/game-config/wardrobe";
+import { OutfitParts, wardrobeUrl } from "./OutfitParts";
+import { mergedBody } from "./merge-parts";
+import { relaxHands } from "./relax-hands";
+import { clipFitter, posedClips } from "./retarget";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = PLAYER_HEIGHT;
@@ -88,24 +94,211 @@ interface Play {
   shipperCareerTier?: number;
 }
 
-export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
+export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset, outfit?: Outfit) {
   // Khởi động các request trước khi từng Suspense phải chờ asset trước đó.
-  const files = [presetModelUrl(preset), ANIMATIONS_URL, IDLE_FEET_URL, BICYCLE_ANIMATIONS_URL, VEHICLE_ANIMATIONS_URL];
+  const catalog = outfit && CATALOG[outfit.body === "nu" ? "Nữ" : "Nam"]!;
+  const files = [...(catalog ? [MALE_REF, wardrobeUrl(catalog, "base"), ...outfit!.items.map((item) => wardrobeUrl(catalog, item))] : [presetModelUrl(preset)]), ANIMATIONS_URL, IDLE_FEET_URL, BICYCLE_ANIMATIONS_URL, VEHICLE_ANIMATIONS_URL];
   trackAvatarFiles(files);
   for (const url of files) useGLTF.preload(url, true, true, trackAvatarLoader);
-  if (CHARACTERS_CONFIG.presets[preset]?.recolor) useLoader.preload(THREE.TextureLoader, maskUrl(preset), trackAvatarLoader);
+  if (!outfit && CHARACTERS_CONFIG.presets[preset]?.recolor) useLoader.preload(THREE.TextureLoader, maskUrl(preset), trackAvatarLoader);
+}
+
+interface Library {
+  animations: THREE.AnimationClip[];
+  bicycleAnimations: THREE.AnimationClip[];
+  carAnimations: THREE.AnimationClip[];
+}
+
+// Gắn động tác thẳng: nhân vật Meshy cùng mẫu xương Mixamo có trục xương gần nhau. Đã thử bù theo tư thế gốc từng xương
+// nhưng trục ngón/cổ tay lệch làm bàn tay vặn — gắn thẳng đẹp hơn (đã render kiểm Nam 2, Nữ 2)
+async function prepareClips(
+  model: THREE.Object3D,
+  { animations, bicycleAnimations, carAnimations }: Library,
+  idleFeet?: THREE.AnimationClip,
+  fit?: (clip: THREE.AnimationClip) => THREE.AnimationClip,
+) {
+  const result: THREE.AnimationClip[] = [];
+  for (const a of [...animations, ...bicycleAnimations, ...carAnimations]) {
+    const bicycle = isMountClip(a.name);
+    const running = a.name === "run";
+    const grounded = running || GROUNDED_CLIPS.has(a.name);
+    const airborne = a.name === FOOT_CLIP.JUMP || a.name === FOOT_CLIP.VAULT;
+    if (grounded || airborne) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const c = fit ? fit(a) : a.clone();
+    if (a.name === "idle" && idleFeet) {
+      for (const correction of idleFeet.tracks) {
+        const index = c.tracks.findIndex((track) => track.name === correction.name);
+        if (index >= 0) c.tracks[index] = correction.clone();
+      }
+    }
+    // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng
+    // Giày của mọi preset bị kéo méo khi clip dùng chung ghi đè offset xương bàn chân hoặc bẻ mũi giày.
+    c.tracks = c.tracks.filter((t) =>
+      !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name) &&
+      !SHOE_OFFSETS.test(t.name) &&
+      !TOE_ROTATION.test(t.name),
+    );
+    for (const t of c.tracks) {
+      if (!t.name.endsWith("Hips.position")) continue;
+      const v = t.values;
+      // Giữ cùng khoảng bước cạnh xe trên mọi preset đã chuẩn hóa chiều cao.
+      const stepScale = HEIGHT / (BICYCLE_AUTHOR_HEIGHT * model.scale.x);
+      for (let i = 0; i < v.length; i += 3) {
+        // Locomotion keeps the authored lateral weight transfer, centered around the origin.
+        const gait = a.name === "walk";
+        v[i] = bicycle ? v[i]! * stepScale : gait ? v[i]! : v[0]!;
+        v[i + 2] = bicycle ? v[i + 2]! * stepScale : v[2]!;
+      }
+    }
+    alignGaitHead(c, model, animations.find(clip => clip.name === "walk"), animations.find(clip => clip.name === "run"));
+    if (running || a.name === "walk" || a.name === FOOT_CLIP.SLOW) {
+      if (running || a.name === FOOT_CLIP.SLOW) {
+        relaxRunningHands(c, model);
+      }
+      plantMovingShoes(c, model);
+      if (running) calibrateRunStride(c, model);
+    } else if (grounded) {
+      groundClipShoes(c, model);
+    } else if (airborne) {
+      groundTakeoff(c, model);
+    }
+    result.push(c);
+  }
+  const jump = result.find((clip) => clip.name === FOOT_CLIP.JUMP);
+  // Giữ đoạn đạp chân đến chạm đất trong clip gốc, bỏ nhún và đứng dậy tại chỗ.
+  if (jump) result.push(THREE.AnimationUtils.subclip(jump, FOOT_CLIP.RUN_JUMP, 9, 25));
+  return result;
+}
+
+/** Động tác đã khớp với thân này; mọi người dùng chung một thân chỉ tính một lần. */
+function useBaseClips(
+  scene: THREE.Object3D,
+  model: THREE.Object3D,
+  idleFeet?: THREE.AnimationClip,
+  fit?: (clip: THREE.AnimationClip) => THREE.AnimationClip,
+) {
+  const { animations } = useGLTF(ANIMATIONS_URL);
+  const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);
+  const { animations: carAnimations } = useGLTF(VEHICLE_ANIMATIONS_URL);
+  // Chia việc đo đế giày giữa các tác vụ, giữ cùng promise qua các lần Suspense thử lại.
+  const sources = [animations, idleFeet, bicycleAnimations, carAnimations];
+  let batch = preparedClips.get(scene);
+  if (!batch || sources.some((source, i) => source !== batch!.sources[i])) {
+    batch = { sources, ready: prepareClips(model, { animations, bicycleAnimations, carAnimations }, idleFeet, fit) };
+    preparedClips.set(scene, batch);
+  }
+  return use(batch.ready);
+}
+
+/** Phóng theo chiều cao bbox để khớp chuẩn HEIGHT bất kể đơn vị gốc. */
+function fitHeight(model: THREE.Object3D) {
+  model.scale.setScalar(1);
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const h = box.max.y - box.min.y;
+  if (h > 0.1) model.scale.setScalar(HEIGHT / h);
+}
+
+function useAvatarMotion(
+  model: THREE.Object3D,
+  clips: THREE.AnimationClip[],
+  { transitionVehicle, clip = "idle", nonce, timeScale, progress, onFinished, onFootstep, onReady }: Play,
+) {
+  const { actions, mixer } = useAnimations(clips, model);
+  // Gaits are matched to controller speeds; the old city-only 0.9 slowdown adds foot sliding.
+  const playbackRate = clip === "walk" || clip === "run" || clip === FOOT_CLIP.SLOW ? 1 : timeScale;
+  const fitted = transitionVehicle && `${clip}_${transitionVehicle}`;
+  const playbackClip = fitted && clips.some((a) => a.name === fitted) ? fitted : clip;
+  useClipPlayback(model, actions, mixer, playbackClip, nonce, onFinished, playbackRate, progress, onFootstep);
+  useLayoutEffect(() => onReady?.(), [model, onReady]);
 }
 
 export function PresetAvatar({
   preset = CHARACTERS_CONFIG.defaultPreset,
   colors,
+  outfit,
   ...play
-}: { preset?: string; colors: PresetColors } & Play) {
+}: { preset?: string; colors: PresetColors; outfit?: Outfit } & Play) {
+  if (outfit) return <OutfitAvatar key={outfit.body} outfit={outfit} {...play} />;
   // có mask (<code>_mask.png) mới đổi màu được: theo cờ recolor của nhân vật (đi kèm file, không chỉnh ở Admin)
   return CHARACTERS_CONFIG.presets[preset]?.recolor ? (
     <MaskedPreset preset={preset} colors={colors} {...play} />
   ) : (
     <Preset preset={preset} {...play} />
+  );
+}
+
+export const MALE_REF = presetModelUrl("male_01");
+// Đầu thân mới cao hơn xương Head so với nhân vật cũ nên mũ phải nâng lên mới trùm hết tóc: [cao, sau, cỡ].
+const HELMET_FIT = { nam: [0.05, 0, 1.03], nu: [0.05, 0, 1.08] } as const;
+const HAIR_DYE = "03 Màu tóc";
+// Mũ bảo hiểm và mũ áo mưa chiếm chỗ của các món đội đầu.
+const HEADWEAR = /^(hat|headphones|tiara|headpiece|bow)/;
+
+/** Áo mưa ôm sát người: váy xòe, áo dài, cánh và túi được thay bằng đồ gọn cho khỏi thò ra ngoài. */
+function underCoat({ body, items }: Outfit) {
+  const slim = /^(hair|glasses|joggers|trousers$|shorts|cargo|sneaker|oxford|sandals|shoes)/;
+  const kept = items.filter((item) => slim.test(item));
+  const plain = starterOutfit(body).items;
+  return [...kept, plain[1]!, ...(items.some((item) => /^(joggers|trousers$|shorts|cargo)/.test(item)) ? [] : [plain[2]!])];
+}
+
+export function dyesOf({ items, colors }: Outfit) {
+  const all: Record<string, string> = {};
+  // Đầm đứng trước để hài đi theo màu đầm, trừ khi hài được chọn màu riêng.
+  for (const item of [...items].sort((a, b) => +b.startsWith("dress") - +a.startsWith("dress"))) {
+    const { hair, ...rest } = palettesFor(item).find((p) => p.id === colors[item])?.colors ?? {};
+    Object.assign(all, rest, hair && { [HAIR_DYE]: hair });
+  }
+  return all;
+}
+
+function OutfitAvatar({ outfit: wanted, benchHeight, raincoat, shipperOnDuty, shipperCareerTier, ...play }: { outfit: Outfit } & Play) {
+  // Đổi món: giữ bộ đang mặc cho tới khi món mới tải xong, không để nhân vật biến mất.
+  const outfit = useDeferredValue(wanted);
+  const catalog = CATALOG[outfit.body === "nu" ? "Nữ" : "Nam"]!;
+  const { scene } = useGLTF(wardrobeUrl(catalog, "base"), true, true, trackAvatarLoader);
+  const ref = useGLTF(MALE_REF, true, true, trackAvatarLoader).scene;
+  const { model, fit, seated } = useMemo(() => {
+    const model = clone(mergedBody(scene, clone));
+    fitHeight(model);
+    relaxHands(model, ref);
+    model.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = true)));
+    return { model, fit: clipFitter(model, ref), seated: posedClips(model, true, benchHeight) };
+  }, [scene, ref, benchHeight]);
+  const base = useBaseClips(scene, model, undefined, fit);
+  const clips = useMemo(
+    () => base.concat(seated.filter((c) => c.name === SIT_CLIP || (Object.values(BENCH_CLIP) as string[]).includes(c.name))),
+    [base, seated],
+  );
+  useAvatarMotion(model, clips, play);
+  const covered = !!(shipperOnDuty || raincoat);
+  const files = useMemo(
+    () => (raincoat ? underCoat(outfit) : outfit.items).filter((item) => !covered || !HEADWEAR.test(item)),
+    [outfit, covered, raincoat],
+  );
+  const dyes = useMemo(() => dyesOf(outfit), [outfit]);
+  // Đế giày dày bao nhiêu thì nâng người bấy nhiêu; ngồi xe thì chân đặt theo xe.
+  model.position.y = play.clip === "driving" ? 0 : catalog.rules.lift(slotsOf(catalog, files));
+  useDispose(model, (copy) =>
+    copy.traverse((object) => {
+      const mesh = object as THREE.SkinnedMesh;
+      if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
+    }),
+  );
+  const ready = usePrecompiled(model);
+  return (
+    <group visible={ready}>
+      <primitive object={model} dispose={null}>
+        <OutfitParts catalog={catalog} model={model} files={files} colors={dyes} covered={covered} castShadow />
+        {raincoat && (
+          <Suspense fallback={null}>
+            <Raincoat avatar={model} fit={raincoat} helmet={shipperOnDuty} />
+          </Suspense>
+        )}
+      </primitive>
+      {shipperOnDuty && <ShipperUniform avatar={model} careerTier={shipperCareerTier} fit={HELMET_FIT[outfit.body]} />}
+    </group>
   );
 }
 
@@ -120,100 +313,20 @@ function MaskedPreset({
 
 function Preset({
   preset,
-  transitionVehicle,
   benchHeight,
-  clip = "idle",
-  nonce,
-  timeScale,
-  progress,
-  onFinished,
-  onFootstep,
-  onReady,
   raincoat,
   shipperOnDuty,
   shipperCareerTier,
   mask,
   colors,
+  ...play
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
   const { scene } = useGLTF(presetModelUrl(preset), true, true, trackAvatarLoader);
-  const { animations } = useGLTF(ANIMATIONS_URL);
   const idleFeet = useGLTF(IDLE_FEET_URL).animations.find((a) => a.name === preset);
-  const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);
-  const { animations: carAnimations } = useGLTF(VEHICLE_ANIMATIONS_URL);
   const model = useMemo(() => clone(scene), [scene]);
-  useMemo(() => {
-    // phóng theo chiều cao bbox để khớp chuẩn HEIGHT bất kể đơn vị gốc từ Meshy
-    model.scale.setScalar(1);
-    model.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model);
-    const h = box.max.y - box.min.y;
-    if (h > 0.1) model.scale.setScalar(HEIGHT / h);
-  }, [model]);
+  useMemo(() => fitHeight(model), [model]);
 
-  // Gắn động tác thẳng: nhân vật Meshy cùng mẫu xương Mixamo có trục xương gần nhau. Đã thử bù theo tư thế gốc từng xương
-  // nhưng trục ngón/cổ tay lệch làm bàn tay vặn — gắn thẳng đẹp hơn (đã render kiểm Nam 2, Nữ 2)
-  async function prepareClips() {
-    const result: THREE.AnimationClip[] = [];
-    for (const a of [...animations, ...bicycleAnimations, ...carAnimations]) {
-      const bicycle = isMountClip(a.name);
-      const running = a.name === "run";
-      const grounded = running || GROUNDED_CLIPS.has(a.name);
-      const airborne = a.name === FOOT_CLIP.JUMP || a.name === FOOT_CLIP.VAULT;
-      if (grounded || airborne) await new Promise<void>((resolve) => setTimeout(resolve, 0));
-      const c = a.clone();
-      if (a.name === "idle" && idleFeet) {
-        for (const correction of idleFeet.tracks) {
-          const index = c.tracks.findIndex((track) => track.name === correction.name);
-          if (index >= 0) c.tracks[index] = correction.clone();
-        }
-      }
-      // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng
-      // Giày của mọi preset bị kéo méo khi clip dùng chung ghi đè offset xương bàn chân hoặc bẻ mũi giày.
-      c.tracks = c.tracks.filter((t) =>
-        !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name) &&
-        !SHOE_OFFSETS.test(t.name) &&
-        !TOE_ROTATION.test(t.name),
-      );
-      for (const t of c.tracks) {
-        if (!t.name.endsWith("Hips.position")) continue;
-        const v = t.values;
-        // Giữ cùng khoảng bước cạnh xe trên mọi preset đã chuẩn hóa chiều cao.
-        const stepScale = HEIGHT / (BICYCLE_AUTHOR_HEIGHT * model.scale.x);
-        for (let i = 0; i < v.length; i += 3) {
-          // Locomotion keeps the authored lateral weight transfer, centered around the origin.
-          const gait = a.name === "walk";
-          v[i] = bicycle ? v[i]! * stepScale : gait ? v[i]! : v[0]!;
-          v[i + 2] = bicycle ? v[i + 2]! * stepScale : v[2]!;
-        }
-      }
-      alignGaitHead(c, model, animations.find(clip => clip.name === "walk"), animations.find(clip => clip.name === "run"));
-      if (running || a.name === "walk" || a.name === FOOT_CLIP.SLOW) {
-        if (running || a.name === FOOT_CLIP.SLOW) {
-          relaxRunningHands(c, model);
-        }
-        plantMovingShoes(c, model);
-        if (running) calibrateRunStride(c, model);
-      } else if (grounded) {
-        groundClipShoes(c, model);
-      } else if (airborne) {
-        groundTakeoff(c, model);
-      }
-      result.push(c);
-    }
-    const jump = result.find((clip) => clip.name === FOOT_CLIP.JUMP);
-    // Giữ đoạn đạp chân đến chạm đất trong clip gốc, bỏ nhún và đứng dậy tại chỗ.
-    if (jump) result.push(THREE.AnimationUtils.subclip(jump, FOOT_CLIP.RUN_JUMP, 9, 25));
-    return result;
-  }
-
-  // Chia việc đo đế giày giữa các tác vụ, giữ cùng promise qua các lần Suspense thử lại.
-  const sources = [animations, idleFeet, bicycleAnimations, carAnimations];
-  let batch = preparedClips.get(scene);
-  if (!batch || sources.some((source, i) => source !== batch!.sources[i])) {
-    batch = { sources, ready: prepareClips() };
-    preparedClips.set(scene, batch);
-  }
-  const baseClips = use(batch.ready);
+  const baseClips = useBaseClips(scene, model, idleFeet);
   const u = useMemo(
     () => ({
       top: uniform(new THREE.Color()),
@@ -290,12 +403,7 @@ function Preset({
   );
 
   const clips = useMemo(() => baseClips.concat(sitClip), [baseClips, sitClip]);
-  const { actions, mixer } = useAnimations(clips, model);
-  // Gaits are matched to controller speeds; the old city-only 0.9 slowdown adds foot sliding.
-  const playbackRate = clip === "walk" || clip === "run" || clip === FOOT_CLIP.SLOW ? 1 : timeScale;
-  const fitted = transitionVehicle && `${clip}_${transitionVehicle}`;
-  const playbackClip = fitted && carAnimations.some(a => a.name === fitted) ? fitted : clip;
-  useClipPlayback(model, actions, mixer, playbackClip, nonce, onFinished, playbackRate, progress, onFootstep);
+  useAvatarMotion(model, clips, play);
   const compressHair = !!(shipperOnDuty || raincoat);
   useLayoutEffect(() => {
     model.traverse((object) => {
@@ -306,8 +414,6 @@ function Preset({
       }
     });
   }, [model, compressHair]);
-  useLayoutEffect(() => onReady?.(), [model, onReady]);
-
   const ready = usePrecompiled(model);
 
   return (
@@ -361,13 +467,22 @@ export function relaxRunningHands(clip: THREE.AnimationClip, model: THREE.Object
   }
 }
 
+/** Thân đồ rời chia thành nhiều mảnh, phải đo đúng mảnh có bàn chân. */
+function footMesh(model: THREE.Object3D) {
+  const meshes = model.getObjectsByProperty("isSkinnedMesh", true) as THREE.SkinnedMesh[];
+  return meshes.find(({ geometry, skeleton: { bones } }) => {
+    const index = (end: string) => bones.findIndex((bone) => bone.name.endsWith(end));
+    return shoeCandidates(geometry, index("LeftFoot"), index("LeftToeBase")).length > 3;
+  }) ?? meshes[0];
+}
+
 type GroundSetup = ReturnType<typeof prepareGroundSetup>;
 
 function prepareGroundSetup(clip: THREE.AnimationClip, model: THREE.Object3D, fps: number, requireTrack: boolean, loop = true) {
   // Dựng trước track tiếp đất từ chính đế giày của preset, không chạy phép đo trong mỗi khung hình.
   const pose = clone(model);
   pose.updateMatrixWorld(true);
-  const mesh = pose.getObjectByProperty("isSkinnedMesh", true) as THREE.SkinnedMesh | undefined;
+  const mesh = footMesh(pose);
   const hipsTrack = clip.tracks.find((track) => track.name.endsWith("Hips.position"));
   const hips = hipsTrack && pose.getObjectByName(hipsTrack.name.replace(/\.position$/, ""));
   if (!mesh || !hipsTrack || !hips?.parent || clip.duration <= 0) return null;
@@ -567,7 +682,7 @@ export function plantMovingShoes(clip: THREE.AnimationClip, model: THREE.Object3
 export function calibrateRunStride(clip: THREE.AnimationClip, model: THREE.Object3D) {
   const setup = prepareGroundSetup(clip, model, 30, true);
   if (!setup || setup.soles.length !== 2) return;
-  const mesh = setup.pose.getObjectByProperty("isSkinnedMesh", true) as THREE.SkinnedMesh;
+  const mesh = footMesh(setup.pose)!;
   const center = (side: number, phase: number) => {
     setup.mixer.setTime(phase * clip.duration);
     setup.pose.updateMatrixWorld(true);

@@ -1,6 +1,6 @@
 "use client";
 
-import { PLAY_PULSE_LIMIT_MS, ApiRoutes, type CharacterLook, type PetsView } from "@avoria/contracts";
+import { PLAY_PULSE_LIMIT_MS, ApiRoutes, type RealtimeLook, type PetsView } from "@avoria/contracts";
 import { playSfx } from "@avoria/game-client/audio";
 import {
   applyFarmConfig, applyVehiclesConfig, VEHICLE_UPGRADES_CONFIG, type VehicleUpgradesConfig,
@@ -33,7 +33,7 @@ interface Me {
   };
   wallet: { gold: string; gems: number; tickets?: number } | null;
   character:
-    | (CharacterLook & { appearanceSetAt: string | null; owned: string[] })
+    | (RealtimeLook & { appearanceSetAt: string | null; owned: string[] })
     | null;
   home: { houseLevel: number } | null;
 }
@@ -68,7 +68,7 @@ export function usePlayProfile(onPetGrowth: (message: string) => void) {
     });
     if (notices.length) onPetGrowth(notices.join(" "));
   }, [pets, onPetGrowth]);
-  const [look, setLook] = useState<CharacterLook | null>(null);
+  const [look, setLook] = useState<RealtimeLook | null>(null);
   const [houseLevel, setHouseLevel] = useState<1 | 2 | 3>(1);
   const serverInCityRef = useRef(false);
   const profileLoaded = useRef(false);
@@ -93,7 +93,7 @@ export function usePlayProfile(onPetGrowth: (message: string) => void) {
       const play = navigator.onLine && !document.hidden && pulse.current ? `?play=${pulse.current.id}` : "";
       const me = await api<Me>(`v1/characters/me${play}`);
       if (!me.character?.appearanceSetAt) return router.replace("/create");
-      const next = { preset: me.character.preset, colors: me.character.colors };
+      const next = { preset: me.character.preset, colors: me.character.colors, outfit: me.character.outfit };
       // Giữ tham chiếu khi ngoại hình chưa đổi để cảnh không dựng lại mỗi phút.
       setLook((prev) =>
         JSON.stringify(prev) === JSON.stringify(next) ? prev : next,

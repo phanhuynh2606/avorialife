@@ -291,6 +291,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
           <PresetAvatar
             preset={r.look?.preset}
             colors={r.look?.colors ?? DEFAULT_COLORS}
+            outfit={r.look?.outfit}
             clip={transitionClip || benchClip || (npcPassenger ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle")}
             nonce={transition?.startedAt}
             transitionVehicle={transition?.vehicle}

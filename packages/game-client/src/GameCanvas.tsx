@@ -26,7 +26,7 @@ import { Flies, Well } from "./well";
 import { Bathhouse } from "./bathhouse";
 import { GarageShed } from "./garage-shed";
 import { DRIVING_GROUND, INTERIORS, HANG_HANH, HANG_HANH_ORIGIN, WEATHER, type VehicleCode } from "@avoria/game-config";
-import type { CharacterLook, WorldWeather } from "@avoria/contracts";
+import type { RealtimeLook, WorldWeather } from "@avoria/contracts";
 import {
   memo,
   useCallback,
@@ -260,7 +260,7 @@ export const GameCanvas = memo(function GameCanvas({
   forceWebGL?: boolean;
   weather?: Pick<WorldWeather, "season" | "weather" | "rainbowEndsAt"> & Partial<Pick<WorldWeather, "serverNow">>;
   labHour?: number;
-  character?: CharacterLook;
+  character?: RealtimeLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
   inscription?: string | null;
@@ -345,7 +345,7 @@ export const GameCanvas = memo(function GameCanvas({
     (!gameHall || readyHallKey === rendered.key) &&
     (place !== "interior" || interiorDef?.kind !== "showroom" || readyShowroomKey === rendered.key) &&
     (interior !== HANG_HANH || place !== "interior" || readyDistrictKey === rendered.key);
-  useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
+  useEffect(() => preloadPresetAvatar(character?.preset, character?.outfit), [character?.preset, character?.outfit]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
   const [sceneProgress] = useState(createSceneProgress);

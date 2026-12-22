@@ -54,6 +54,10 @@
       "types": "./dist/prepare-environment.d.ts",
       "default": "./dist/prepare-environment.js"
     },
+    "./outfit": {
+      "types": "./dist/avatar/outfit.d.ts",
+      "default": "./dist/avatar/outfit.js"
+    },
     "./npc-animation": {
       "types": "./dist/npc-animation.d.ts",
       "default": "./dist/npc-animation.js"
