@@ -93,21 +93,24 @@ export function buildSkyline(groups: TreeGroups) {
       scale,
       rotationY,
     } of instances) {
-      const radius = (kind === "banyan" ? 6 : tall ? 2.7 : 3.6) * scale;
+      const spread = Math.sin(x * 1.23 + z * 0.71);
+      const radius = (kind === "banyan" ? 6 : tall ? 2.7 : 3.6) * scale * (1 + 0.18 * spread);
       const height = y + (tall ? 5.8 : 4.5) * scale;
+      // Thân mảnh nối tán xuống đất khi LOD gần đã ẩn.
+      trees.cyl(0.09 * scale, 0.2 * scale, height - y, 4, x, y + 0.01, z, "#554235");
       trees.add(
-        new THREE.IcosahedronGeometry(1)
+        new THREE.SphereGeometry(1, 6, 4)
           .rotateY(rotationY)
-          .scale(radius, 1.65 * scale, radius)
+          .scale(radius, (1.8 - spread * 0.46) * scale, radius)
           .translate(x, height, z),
-        Math.sin(x) > 0 ? "#546c50" : "#495e41",
+        kind === "flamboyant" ? "#985733" : spread > 0 ? "#476442" : "#345238",
       );
       trees.add(
         new THREE.IcosahedronGeometry(1)
           .rotateY(-rotationY)
-          .scale(radius * 0.8, 1.45 * scale, radius * 0.75)
-          .translate(x + 0.3 * radius, height + scale, z),
-        Math.sin(z) > 0 ? "#76935b" : "#668361",
+          .scale(radius * 0.79, (1.55 + spread * 0.47) * scale, radius * 0.75)
+          .translate(x + spread * 0.46 * radius, height + scale, z + 0.26 * radius),
+        kind === "bang" ? "#a28f47" : Math.sin(z) > 0 ? "#839747" : "#5d803f",
       );
     }
   }

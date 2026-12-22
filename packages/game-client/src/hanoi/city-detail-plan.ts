@@ -164,13 +164,13 @@ const toTrees = (
   );
 
 /** Cây đúng phong cảnh Hà Nội & Hồ Gươm: Liễu rủ ven hồ, Phượng vĩ đỏ, Bằng lăng tím, Đa cổ thụ, Hoa giấy phố cổ. */
-/** Lộc vừng mỗi 70 m dọc bờ Hồ Gươm, sát mép nước 1,6 m (cây nghiêng ra hồ như ảnh quen thuộc). */
+/** Hướng cành vươn ra hồ, chừa lối dạo phía đất liền. */
 function lakeLocVung() {
   const lake = [...HANOI_MAP.water].sort((a, b) => b.outline.length - a.outline.length)[0];
   if (!lake) return [];
   const ring = lake.outline;
   const c = ring.reduce((s, p) => ({ x: s.x + p.x / ring.length, y: s.y + p.y / ring.length }), { x: 0, y: 0 });
-  const out: [number, number][] = [];
+  const out: StreetTreeInstance[] = [];
   let walked = 0,
     next = 30;
   for (let i = 1; i < ring.length; i++) {
@@ -181,12 +181,15 @@ function lakeLocVung() {
       const t = (next - walked) / len;
       const m = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
       const d = Math.hypot(m.x - c.x, m.y - c.y) || 1;
-      out.push([m.x + ((m.x - c.x) / d) * 1.6, m.y + ((m.y - c.y) / d) * 1.6]);
-      next += 70;
+      const x = m.x + ((m.x - c.x) / d) * 1.6, z = m.y + ((m.y - c.y) / d) * 1.6;
+      if (hanoiSurfaceAt({ x, y: z }) === "ground" &&
+          !OSM_PARK_TREES.some(row => row.points.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 5)))
+        out.push({ position: [x, HANOI_SURFACE.greenery, z], scale: 1.05 + 0.12 * Math.sin(next), rotationY: Math.atan2(c.x - x, c.y - z) });
+      next += 32;
     }
     walked += len;
   }
-  return out;
+  return clearTrees(out);
 }
 
 /** Gom cây theo loài để mỗi loài là một lớp instanced. */
@@ -218,12 +221,18 @@ const planDecorTrees = () => mergeTreeGroups([
       position: [x, 0.36, y], scale: 0.95 + ((i + index) % 3) * 0.17, rotationY: x * 1.3,
     })),
   })),
-  { kind: "locvung", instances: toTrees(lakeLocVung(), HANOI_SURFACE.greenery, 1.08, 0.09) },
+  { kind: "locvung", instances: lakeLocVung() },
   // 297 gốc cây thật lọc từ 742 node natural=tree trên OSM quanh Hồ Gươm & Vườn hoa Lý Thái Tổ
-  ...OSM_PARK_TREES.map(({ kind, points }) => ({
-    kind,
-    instances: toTrees(points, HANOI_SURFACE.greenery, kind === "banyan" ? 0.85 : 1.1, 0.07),
-  })),
+  ...OSM_PARK_TREES.map(({ kind, points }) => {
+    const instances = toTrees(points, HANOI_SURFACE.greenery, kind === "banyan" ? 0.85 : 1.1, 0.07);
+    if (kind === "locvung" || kind === "willow") {
+      for (const tree of instances) {
+        const [x, , z] = tree.position;
+        tree.rotationY = Math.atan2(144 - x, -54 - z);
+      }
+    }
+    return { kind, instances };
+  }),
   // cây đường phố đúng loài từng phố (street-trees-plan.ts) thay cho bàng/hoa sữa xen đều mọi phố
   ...districtTreeGroups(),
   {

@@ -7,6 +7,8 @@ import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
 import { HanoiSkyline } from "./HanoiSkyline";
 import { HanoiModels } from "./HanoiModels";
+import { floweringBranch, TOWER_SCALE } from "./lake";
+import { useNearbyInstances } from "../hooks/use-nearby-instances";
 import { ALLEY_BENCHES } from "./city-prop-placements";
 import { GameHall } from "./GameHall";
 import { StreetTrees } from "../trees";
@@ -247,7 +249,7 @@ function buildDetails() {
       add(new THREE.SphereGeometry(0.18, 4, 3).translate(px, 0.78, pz), (x + i) % 3 ? "#e24d40" : "#ffbf33");
     }
   }
-  matrix.makeTranslation(TURTLE_TOWER.x, 0, TURTLE_TOWER.y);
+  matrix.makeScale(TOWER_SCALE, 1, TOWER_SCALE).setPosition(TURTLE_TOWER.x, 0, TURTLE_TOWER.y);
   add(
     new THREE.CylinderGeometry(7.1, 7.7, 0.48, 20).translate(0, 0.09, 0),
     "#688252",
@@ -360,11 +362,26 @@ function FallingLeaves({ groups }: { groups: ReturnType<typeof buildCityDetailPl
 }
 
 function NearbyStreetTrees({ groups, onReady }: { groups: ReturnType<typeof buildCityDetailPlan>["treeGroups"]; onReady: () => void }) {
+  const branches = useMemo(() => {
+    const roots = groups.flatMap(({ kind, instances }) => kind === "locvung" ? instances : []);
+    const mesh = new THREE.InstancedMesh(floweringBranch(), new THREE.MeshStandardMaterial({ vertexColors: true }), roots.length);
+    const matrix = new THREE.Matrix4();
+    roots.forEach(({ position: [x, y, z], rotationY, scale }, i) =>
+      mesh.setMatrixAt(i, matrix.makeRotationY(rotationY).scale(new THREE.Vector3(scale, scale, scale)).setPosition(x, y, z)));
+    return [mesh];
+  }, [groups]);
+  useNearbyInstances(branches, 75);
+  useDispose(branches, list => list.forEach(mesh => {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    mesh.dispose();
+  }));
   useEffect(onReady, [onReady]);
   return (
     <group name="trees" userData={{ hanoiLayer: "trees" }}>
+        <primitive object={branches[0]!} dispose={null} />
       {groups.map(({ kind, instances }, i) =>
-        instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} maxDistance={250} occludeCanopy />,
+          instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} maxDistance={155} occludeCanopy />,
       )}
     </group>
   );
