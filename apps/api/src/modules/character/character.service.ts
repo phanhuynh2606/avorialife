@@ -7,6 +7,11 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  OutfitSchema,
+  OUTFIT_CHANGED_CHANNEL,
+  type Outfit,
+  type BuyWardrobe,
+  type Wardrobe,
   CharacterLookSchema,
   type CharacterLook,
   type ProfileVisibility,
@@ -16,9 +21,22 @@ import { settleBuildJobs } from "../../common/build-jobs";
 import { playPulse } from "../analytics/playtime";
 import { z } from "zod";
 import { GameConfigService } from "../game-config/game-config.service";
+import { RedisTokenService } from "../auth/services/redis-token.service";
+import { withIdempotency } from "../../common/idempotency";
 import { QuestService } from "../quest/quest.service";
 import {
-  formatPlate, paintPrice, readVehiclePaint, vehicleUpgradeView,
+  formatPlate,
+  paintPrice,
+  readVehiclePaint,
+  vehicleUpgradeView,
+  LEGACY_BUNDLES,
+  starterOutfit,
+  legacyBundle,
+  legacyOutfit,
+  resolveOutfit,
+  outfitError,
+  palettesFor,
+  type WardrobeConfig,
   DEFAULT_GAMEPLAY_CONFIG,
   basePresetOf,
   getGameDayStart,
@@ -48,12 +66,58 @@ export function lookOf(c: { preset: string; colors: Prisma.JsonValue }, cfg: Cha
   return { preset, colors: savedColors(c.colors, cfg)[preset] ?? cfg.presets[preset]!.defaultColors };
 }
 
+function wardrobeOf(
+  body: Outfit["body"],
+  rows: { kind: string; code: string }[],
+  old: { preset: string }[],
+  cfg: WardrobeConfig,
+): Wardrobe {
+  const items = new Set(starterOutfit(body).items);
+  const palettes = new Set<string>();
+  const presets = new Set<string>();
+  for (const row of rows) {
+    if (row.kind === "item") items.add(row.code);
+    if (row.kind === "palette") palettes.add(row.code);
+    if (row.kind === "preset") presets.add(row.code);
+  }
+  for (const row of old) {
+    const code = legacyBundle(row.preset);
+    if (code) presets.add(code);
+  }
+  for (const code of presets) {
+    const preset = cfg.presets[code];
+    if (!preset) continue;
+    for (const item of preset.items) items.add(item);
+    for (const [item, id] of Object.entries(preset.colors)) palettes.add(item + ":" + id);
+  }
+  for (const code of items)
+    for (const [i, p] of palettesFor(code).entries()) {
+      if (!i || cfg.items[code]?.starter) palettes.add(code + ":" + p.id);
+    }
+  return { items: [...items], palettes: [...palettes], presets: [...presets] };
+}
+
+async function ownedWardrobe(
+  tx: Prisma.TransactionClient,
+  playerId: string,
+  body: Outfit["body"],
+  cfg: WardrobeConfig,
+) {
+  return wardrobeOf(
+    body,
+    await tx.playerWardrobe.findMany({ where: { playerId } }),
+    await tx.playerPreset.findMany({ where: { playerId } }),
+    cfg,
+  );
+}
+
 @Injectable()
 export class CharacterService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     @Optional() private readonly quest?: QuestService,
+    @Optional() private readonly redis?: RedisTokenService,
   ) {}
 
   /**
@@ -68,6 +132,7 @@ export class CharacterService {
       where: { id: playerId },
       include: {
         character: true,
+        wardrobe: true,
         wallet: true,
         home: true,
         pets: { where: { role: PET_ROLE.GUARD }, select: { id: true } },
@@ -89,6 +154,7 @@ export class CharacterService {
       this.config.get("vehicles"),
       this.config.get("vehicleUpgrades"),
     ]);
+    const cfg = (await this.config.get("wardrobe")).data;
     const chars = (await this.config.get("characters")).data;
     const activeTitleName = player.activeTitle
       ? ((await this.config.get("retention")).data.titles.find((title) => title.code === player.activeTitle)?.name
@@ -97,6 +163,15 @@ export class CharacterService {
       : null;
     const owned = await this.prisma.playerPreset.findMany({ where: { playerId }, select: { preset: true } });
 
+    const c = player.character;
+    const saved = OutfitSchema.safeParse(c?.outfit);
+    const outfit: Outfit = saved.success
+      ? resolveOutfit(saved.data, cfg)
+      : legacyOutfit(
+          c?.preset ?? chars.defaultPreset,
+          c ? lookOf(c, chars).colors : chars.presets[chars.defaultPreset]!.defaultColors,
+          cfg,
+        );
     if (play && z.string().uuid().safeParse(play).success && player.character?.appearanceSetAt)
       void playPulse(this.prisma, playerId, player.level, play).catch(() => undefined);
 
@@ -147,6 +222,8 @@ export class CharacterService {
       character: player.character
         ? {
             ...lookOf(player.character, chars),
+            outfit,
+            wardrobe: wardrobeOf(outfit.body, player.wardrobe, owned, cfg),
             savedColors: savedColors(player.character.colors, chars),
             // null = chưa qua màn chọn nhân vật
             appearanceSetAt: player.character.appearanceSetAt,
@@ -162,6 +239,87 @@ export class CharacterService {
         : null,
       home: player.home,
     };
+  }
+
+  async setOutfit(playerId: string, outfit: Outfit) {
+    const cfg = (await this.config.get("wardrobe")).data;
+    const error = outfitError(outfit, cfg);
+    if (error) throw new BadRequestException(error);
+    await this.prisma.$transaction(async (tx) => {
+      await lockPlayer(tx, playerId);
+      const c = await tx.character.findUniqueOrThrow({ where: { playerId } });
+      const preset = outfit.body === "nu" ? "female_01" : "male_01";
+      if (c.appearanceSetAt) {
+        if ((c.preset.startsWith("female_") ? "nu" : "nam") !== outfit.body)
+          throw new BadRequestException("Không thể đổi giới tính");
+      }
+      const owned = c.appearanceSetAt
+        ? await ownedWardrobe(tx, playerId, outfit.body, cfg)
+        : wardrobeOf(outfit.body, [], [], cfg);
+      if (
+        outfit.items.some((code) => !owned.items.includes(code)) ||
+        Object.entries(outfit.colors).some(([code, id]) => !owned.palettes.includes(code + ":" + id))
+      )
+        throw new BadRequestException("Bạn chưa sở hữu món hoặc màu này");
+      await tx.character.update({
+        where: { playerId },
+        data: { outfit, ...(!c.appearanceSetAt && { appearanceSetAt: new Date(), preset }) },
+      });
+      if (c.appearanceSetAt) await this.quest?.track(playerId, "fashion_buy", 1, undefined, tx);
+    });
+    await this.redis?.publish(OUTFIT_CHANGED_CHANNEL, playerId).catch(() => undefined);
+    return outfit;
+  }
+
+  async buyWardrobe(playerId: string, request: BuyWardrobe, key: string) {
+    const cfg = (await this.config.get("wardrobe")).data;
+    const { kind, code } = request;
+    return withIdempotency(this.redis, "wardrobe", playerId, key, (ledgerKey) =>
+      this.prisma.$transaction(async (tx) => {
+        const player = await lockPlayer(tx, playerId);
+        const c = await tx.character.findUniqueOrThrow({ where: { playerId } });
+        if (!c.appearanceSetAt) throw new BadRequestException("Hãy chọn nhân vật trước");
+        const body = c.preset.startsWith("female_") ? "nu" : "nam";
+        const owned = await ownedWardrobe(tx, playerId, body, cfg);
+        const sale = kind === "preset" ? cfg.presets[code] : cfg.items[code];
+        if (!sale?.enabled || ("body" in sale ? sale.body !== body : !sale.bodies.includes(body)))
+          throw new BadRequestException("Không bán cho nhân vật này");
+        const target = request.kind === "palette" ? code + ":" + request.palette : code;
+        const already = kind === "preset" ? owned.presets : kind === "item" ? owned.items : owned.palettes;
+        if (already.includes(target)) throw new ConflictException("Đã sở hữu");
+        if (kind === "item" && "presetOnly" in sale && sale.presetOnly)
+          throw new BadRequestException("Chỉ bán theo bộ");
+        if (
+          request.kind === "palette" &&
+          (!owned.items.includes(code) || !palettesFor(code).some((p) => p.id === request.palette))
+        )
+          throw new BadRequestException("Chưa có món hoặc màu không hợp lệ");
+        if (player.level < sale.unlockLevel) throw new BadRequestException("Chưa đủ cấp");
+        const price =
+          kind === "palette"
+            ? cfg.palettePriceXu[cfg.specialPaletteItems.includes(code) ? "special" : "normal"]
+            : sale.priceXu;
+        const wallet = await applyLedger(
+          tx,
+          playerId,
+          [{ currency: "GOLD", delta: -BigInt(price) }],
+          "SHOP_BUY",
+          { type: "wardrobe", id: target },
+          ledgerKey,
+        );
+        const grants = [{ playerId, kind, code: target }];
+        if ("items" in sale) {
+          const legacy = Object.keys(LEGACY_BUNDLES).find((p) => LEGACY_BUNDLES[p] === code);
+          if (legacy) await tx.playerPreset.create({ data: { playerId, preset: legacy } });
+          for (const item of sale.items) grants.push({ playerId, kind: "item", code: item });
+          for (const [item, id] of Object.entries(sale.colors))
+            grants.push({ playerId, kind: "palette", code: item + ":" + id });
+        }
+        await tx.playerWardrobe.createMany({ data: grants, skipDuplicates: true });
+        await this.quest?.track(playerId, "fashion_buy", 1, undefined, tx);
+        return { remainingGold: Number(wallet.gold), wardrobe: await ownedWardrobe(tx, playerId, body, cfg) };
+      }),
+    );
   }
 
   /**
@@ -209,7 +367,18 @@ export class CharacterService {
   /** Mua nhân vật tính phí 1 lần; khoá sổ tiền theo người chơi + nhân vật nên bấm lại không trừ 2 lần. */
   public async buyPreset(playerId: string, preset: string) {
     const cfg = (await this.config.get("characters")).data;
-    const def = cfg.presets[preset];
+    const legacy = legacyBundle(preset);
+    const bundle = legacy ? (await this.config.get("wardrobe")).data.presets[legacy] : undefined;
+    const original = cfg.presets[preset];
+    const def =
+      original && bundle
+        ? {
+            ...original,
+            priceXu: bundle.priceXu,
+            unlockLevel: bundle.unlockLevel,
+            enabled: bundle.enabled && original.enabled,
+          }
+        : original;
     if (!def || !def.enabled) throw new BadRequestException("Không có nhân vật này");
     if (def.priceXu <= 0) throw new BadRequestException(`${def.name} miễn phí, chọn luôn được`);
     return this.prisma.$transaction(async (tx) => {

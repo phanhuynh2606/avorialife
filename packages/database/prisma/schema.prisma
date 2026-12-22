@@ -185,6 +185,7 @@ model Player {
   // Ownership Invariants: Player owns Character, Wallet, Inventory, Home
   character          Character?
   presets            PlayerPreset[]
+  wardrobe           PlayerWardrobe[]
   wallet             Wallet?
   inventoryItems     InventoryItem[]
   home               Home?
@@ -277,6 +278,7 @@ model Character {
   preset    String   @default("male_01") @db.VarChar(32)
   // Màu áo/quần/tóc nhớ riêng từng nhân vật: { "<preset>": { top, bottom, hair } }
   colors    Json     @default("{}")
+  outfit    Json?
   appearanceSetAt DateTime? @map("appearance_set_at") @db.Timestamptz(3)
   // Lần đổi nhân vật gần nhất, để tính thời gian chờ đổi (config change.cooldownSec)
   presetChangedAt DateTime? @map("preset_changed_at") @db.Timestamptz(3)
@@ -284,6 +286,16 @@ model Character {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("characters")
+}
+
+model PlayerWardrobe {
+  playerId String @map("player_id")
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  kind     String
+  code     String
+
+  @@id([playerId, kind, code])
+  @@map("player_wardrobe")
 }
 
 // Nhân vật tính phí đã mua (nhân vật miễn phí không cần dòng ở đây)

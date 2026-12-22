@@ -1,4 +1,4 @@
-import palettes from "@avoria/game-config/wardrobe-palettes.json";
+import palettes from "../wardrobe-palettes.json";
 import type { Slots, WardrobeRules } from "./rules";
 import { rules as nam } from "./wardrobe-nam.generated";
 import { rules as nu } from "./wardrobe-nu.generated";
@@ -256,7 +256,7 @@ export const PRESETS: Record<string, Preset[]> = {
 /** Mỗi ô một món, riêng phụ kiện là danh sách cách nhau bởi dấu phẩy. */
 export type Outfit = Record<SlotName, string>;
 
-export function initialOutfit({ slots }: Catalog, q: URLSearchParams): Outfit {
+export function initialOutfit({ slots }: Catalog, q: {get(key:string):string|null}): Outfit {
   const outfit: Outfit = {
     dress: "",
     hair: "",
@@ -291,7 +291,7 @@ export function fits(catalog: Catalog, files: string[], file: string) {
 }
 
 /** Mỗi vị trí chỉ đeo một món; phụ kiện không có ở đây thì đeo cùng món nào cũng được. */
-const AREA: Record<string, string> = {
+export const AREA: Record<string, string> = {
   "glasses-luna": "mắt",
   "glasses-sun": "mắt",
   "tiara-astra": "đầu",

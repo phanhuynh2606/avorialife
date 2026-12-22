@@ -342,7 +342,7 @@ export function createRealtimeServer(
       vehicleUpgrades: d.riding && !d.interior?.exam ? d.vehicleUpgrades : undefined,
       vehiclePlate: d.riding && !d.interior?.exam ? d.vehiclePlate : undefined,
       guildTag: d.guildTag, guildBadge: d.guildBadge,
-      ...(d.look ? { look: d.look } : {}),
+      ...(d.look ? { look: { preset: d.look.preset, colors: d.look.colors }, outfit: d.look.outfit } : {}),
       ...(d.marriage ? d.marriage : {}),
       petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
       petName: d.interior ? null : d.walkingPet?.name ?? null,
@@ -590,6 +590,7 @@ export function createRealtimeServer(
           syncVehicleConfig().catch((e) => console.error("[Realtime] Không tải được cấu hình xe:", e)),
         ]);
         // Đọc lại mỗi lần ra phố: đổi đồ ở nhà xong ra phố là người khác thấy đồ mới
+        const lookVersion = socket.data.lookVersion;
         const [look, marriage, guilds] = await Promise.all([
           opts.looks?.load(playerId).catch(() => null),
           opts.loadMarriage?.(playerId).catch(() => null),
@@ -597,7 +598,7 @@ export function createRealtimeServer(
         ]);
         if (!isCurrent(socket, lifecycle)) return;
         const guild = guilds?.get(playerId);
-        socket.data.look = look;
+        if (socket.data.lookVersion === lookVersion) socket.data.look = look;
         socket.data.marriage = marriage;
         socket.data.activeTitleName = guild?.activeTitleName ?? null;
         socket.data.guildTag = guild?.tag ?? null;
@@ -763,6 +764,18 @@ export function createRealtimeServer(
 
   return {
     io,
+    async reloadOutfit(playerId: string) {
+      const socket = online.get(playerId);
+      if (!socket || !opts.looks) return;
+      const version = (socket.data.lookVersion = (socket.data.lookVersion ?? 0) + 1);
+      const look = await opts.looks.load(playerId);
+      if (!look || online.get(playerId) !== socket || socket.data.lookVersion !== version) return;
+      socket.data.look = look;
+      if (socket.data.zoneId && socket.data.pos)
+        socket
+          .to(nearbyRooms(socket.data.zoneId, socket.data.pos))
+          .emit(RealtimeEvents.PLAYER_SPAWN, stateOf(socket.data));
+    },
     async reloadMarriage(playerId: string) {
       const socket = online.get(playerId);
       if (!socket || !opts.loadMarriage) return;

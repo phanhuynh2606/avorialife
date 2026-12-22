@@ -8,10 +8,12 @@
     ".": "./dist/index.js",
     "./arcade-quiz": "./dist/arcade-quiz.js",
     "./driving-theory": "./dist/driving-theory.js",
+    "./wardrobe": "./dist/wardrobe.js",
     "./wardrobe-palettes.json": "./src/wardrobe-palettes.json"
   },
   "typesVersions": {
     "*": {
+      "wardrobe": ["dist/wardrobe.d.ts"],
       "arcade-quiz": ["dist/arcade-quiz.d.ts"],
       "driving-theory": [
         "dist/driving-theory.d.ts"

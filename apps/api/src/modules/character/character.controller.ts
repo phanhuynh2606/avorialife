@@ -1,5 +1,18 @@
-import { Controller, Get, Query, Post, Put, Body, UseGuards } from "@nestjs/common";
 import {
+  Controller,
+  Headers,
+  Get,
+  Query,
+  Post,
+  Put,
+  Body,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  Outfit,
+  OutfitSchema,
+  BuyWardrobe,
+  BuyWardrobeSchema,
   CharacterLook,
   CharacterLookSchema,
   BuyPreset,
@@ -10,6 +23,7 @@ import {
   ProfilePrivacy,
   ProfilePrivacySchema,
 } from "@avoria/contracts";
+import { requireIdempotencyKey } from "../../common/idempotency";
 import { CharacterService } from "./character.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -22,8 +36,32 @@ export class CharacterController {
   constructor(private readonly characterService: CharacterService) {}
 
   @Get(ApiRoutes.CHARACTERS.ME)
-  public async getMyCharacter(@CurrentUser() user: JwtPayload, @Query("play") play?: string) {
+  public async getMyCharacter(
+    @CurrentUser() user: JwtPayload,
+    @Query("play") play?: string,
+  ) {
     return await this.characterService.getMyProfile(user.playerId, play);
+  }
+
+  @Put(ApiRoutes.CHARACTERS.ME_OUTFIT)
+  setOutfit(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(OutfitSchema)) body: Outfit,
+  ) {
+    return this.characterService.setOutfit(user.playerId, body);
+  }
+
+  @Post(ApiRoutes.CHARACTERS.ME_WARDROBE_BUY)
+  buyWardrobe(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(BuyWardrobeSchema)) body: BuyWardrobe,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.characterService.buyWardrobe(
+      user.playerId,
+      body,
+      requireIdempotencyKey(key),
+    );
   }
 
   @Put(ApiRoutes.CHARACTERS.ME_LOOK)
@@ -60,6 +98,9 @@ export class CharacterController {
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(ProfilePrivacySchema)) body: ProfilePrivacy,
   ) {
-    return this.characterService.setProfileVisibility(user.playerId, body.profileVisibility);
+    return this.characterService.setProfileVisibility(
+      user.playerId,
+      body.profileVisibility,
+    );
   }
 }

@@ -17,7 +17,7 @@ import { Segmented } from "../../../components/Segmented";
 import Avatar from "./Avatar";
 import {
   CATALOG,
-  PALETTES,
+  palettesFor,
   PRESETS,
   fits,
   initialOutfit,
@@ -26,7 +26,7 @@ import {
   type Outfit,
   type Preset,
   type SlotName,
-} from "./catalog";
+} from "@avoria/game-config/wardrobe";
 import styles from "./wardrobe.module.css";
 
 extend(THREE as never);
@@ -155,7 +155,7 @@ function Framing({ view, clip }: FramingProps) {
 }
 
 const paletteOf = (file: string, id?: string) =>
-  PALETTES[file]?.find((p) => p.id === id) ?? PALETTES[file]?.[0];
+  palettesFor(file)?.find((p) => p.id === id) ?? palettesFor(file)?.[0];
 
 interface PaletteRowProps {
   name: string;
@@ -166,7 +166,7 @@ interface PaletteRowProps {
 }
 
 function PaletteRow({ name, file, defaults, picked, onPick }: PaletteRowProps) {
-  const palettes = PALETTES[file] ?? [];
+  const palettes = palettesFor(file) ?? [];
   const current = paletteOf(file, picked);
   return (
     <div className={styles.palettes} role="group" aria-label={"Bộ màu " + name}>

@@ -18,10 +18,10 @@ import {
   vertexColor,
 } from "three/tsl";
 import * as THREE from "three/webgpu";
-import { slotsOf, type Catalog } from "./catalog";
+import { slotsOf, type Catalog } from "@avoria/game-config/wardrobe";
 import { relaxHands } from "./hands";
 import { retarget } from "./retarget";
-import type { Pose, Slots, WardrobeRules } from "./rules";
+import type { Pose, Slots, WardrobeRules } from "@avoria/game-config/wardrobe";
 
 const MALE01 = "/models/characters/male_01.glb";
 const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";

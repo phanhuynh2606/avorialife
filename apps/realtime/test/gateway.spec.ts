@@ -100,6 +100,7 @@ let rtHandle: ReturnType<typeof createRealtimeServer>;
 let selectedRide = "bicycle";
 const sockets: Socket[] = [];
 const onZoneJoin = vi.fn();
+const looks = new Map<string, import("@avoria/contracts").RealtimeLook>();
 const marriages = new Map<string, RealtimeMarriage>();
 const sessions = new Map<string, string | null>([
   ["a-pd", "A"],
@@ -124,6 +125,7 @@ beforeAll(async () => {
     onZoneJoin,
     areFriends: async (_, id) => id !== "stranger-guest",
     minigameInviteBlocked: async (_, id) => id === "blocked-guest",
+    looks: { load: async (id) => looks.get(id) ?? null },
     loadMarriage: async (id) => marriages.get(id) ?? null,
     rateLimiter: createMemoryChatRateLimiter(),
     pets: { load: walkingPetLoad },
@@ -643,6 +645,31 @@ describe("Zone Gateway (task 21)", () => {
     expect((await gone).playerId).toBe("pb");
     await sleep(50);
     expect(store.has(presenceKey("pb"))).toBe(false);
+  });
+
+  it("đổi đồ cập nhật người bên cạnh và snapshot người vào sau", async () => {
+    const a = client({ token: token("viewer") });
+    await join(a);
+    const b = client({ token: token("wearer") });
+    const initial = once(a, RealtimeEvents.PLAYER_SPAWN);
+    await join(b);
+    await initial;
+    const outfit = (await import("@avoria/game-config")).starterOutfit("nu");
+    looks.set("wearer", {
+      preset: "female_01",
+      colors: { top: "#123456", bottom: "#123456", hair: "#123456" },
+      outfit,
+    });
+    const changed = once<RealtimePlayerState>(a, RealtimeEvents.PLAYER_SPAWN);
+    await rtHandle.reloadOutfit("wearer");
+    expect((await changed).outfit).toEqual(outfit);
+    const late = client({ token: token("late") });
+    expect((await join(late)).players).toContainEqual(
+      expect.objectContaining({ playerId: "wearer", outfit }),
+    );
+    a.close();
+    b.close();
+    late.close();
   });
 
   it("sends spouse metadata on spawn and change, and keeps it off movement ticks", async () => {

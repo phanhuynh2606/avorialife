@@ -19,7 +19,7 @@ function setup(cfg: CharactersConfig, character: object, level = 1) {
     wallet: { findUniqueOrThrow: vi.fn().mockResolvedValue({ gold: 1000n }) },
   };
   const prisma = { $transaction: vi.fn((cb) => cb(tx)) };
-  const config = { get: vi.fn().mockResolvedValue({ data: cfg }) };
+  const config = { get: async (domain: string) => ({ data: domain === "wardrobe" ? DEFAULT_GAMEPLAY_CONFIG.wardrobe : cfg }) };
   const quest = { track: vi.fn() };
   return { tx, quest, svc: new CharacterService(prisma as never, config as never, quest as never) };
 }
@@ -31,7 +31,7 @@ describe("chọn nhân vật", () => {
       id: "p", level: 10, currentXp: 0n, energy: 100, maxEnergy: 100,
       energyUpdatedAt: new Date(), activeTitle: "ky_thu_pho", pets: [],
       vehicles: [{ kind: "ebike", fuelM: 200, upgrades: {engine: 1, tires: 3}, customization: {paint: 2, rim: 1, finish: 0, stripe: 0}, platePrefix: "29-MĐ1", plateNumber: "00345", registeredAt: new Date(0) }],
-      character: { preset: "male_01", colors: { male_01: red, [outfit]: red, missing: red } },
+      wardrobe: [], character: { preset: "male_01", colors: { male_01: red, [outfit]: red, missing: red } },
     };
     const prisma = {
       $transaction: (callback: (tx: object) => unknown) => callback({ buildJob: { findMany: async () => [] } }),
@@ -99,7 +99,7 @@ describe("chọn nhân vật", () => {
 
   it("mua đúng giá và gửi lại vẫn thành công mà không trừ Xu hay tạo quyền sở hữu lần nữa", async () => {
     const cfg = structuredClone(CHARACTERS_CONFIG);
-    cfg.presets.female_01_aodai!.priceXu = 5000;
+    // Giá áo dài lấy theo tủ đồ để không mua rẻ hơn qua API cũ.
     const { tx, svc } = setup(cfg, { preset: "female_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 6);
     vi.mocked(applyLedger).mockClear();
     tx.playerPreset.findUnique.mockResolvedValueOnce(null).mockResolvedValue({ playerId: "p", preset: "female_01_aodai" });
@@ -111,7 +111,7 @@ describe("chọn nhân vật", () => {
       data: { playerId: "p", preset: "female_01_aodai" },
     });
     const call = vi.mocked(applyLedger).mock.calls[0]!;
-    expect(call[2]).toEqual([{ currency: "GOLD", delta: -5000n }]);
+    expect(call[2]).toEqual([{ currency: "GOLD", delta: -3800n }]);
     expect(call[5]).toBe("preset:p:female_01_aodai");
   });
 });
