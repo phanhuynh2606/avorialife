@@ -25,7 +25,7 @@ import type { Pose, Slots, WardrobeRules } from "./rules";
 
 const MALE01 = "/models/characters/male_01.glb";
 const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";
-const VERSION = ".glb?v=20261222-19";
+const VERSION = ".glb?v=20261222-20";
 const pinned = Number(
   new URLSearchParams(window.location.search).get("t") ?? NaN,
 );
