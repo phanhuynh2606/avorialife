@@ -18,6 +18,16 @@ interface StageView {
 }
 
 const FOV = 38;
+/** Nửa bề ngang nhãn dài nhất (px): nhãn sát mép màn dọc được đẩy vào cho khỏi cụt chữ. */
+const LABEL_HALF = 58;
+
+function labelPosition(el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) {
+  const at = new THREE.Vector3().setFromMatrixPosition(el.matrixWorld).project(camera);
+  return [
+    THREE.MathUtils.clamp((at.x * 0.5 + 0.5) * size.width, LABEL_HALF, size.width - LABEL_HALF),
+    (0.5 - at.y * 0.5) * size.height,
+  ];
+}
 
 function FitCamera({ target, from, width, distance }: StageView) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -27,6 +37,9 @@ function FitCamera({ target, from, width, distance }: StageView) {
     const far = Math.max(distance, width / 2 / (half * (w / h)));
     camera.position.set(...from).normalize().multiplyScalar(far).add(new THREE.Vector3(...target));
     camera.lookAt(...target);
+    // Màn dọc: hạ cả quầy xuống gần ngón tay, chừa phần trên cho thanh tiến độ và lời nhắc.
+    if (h > w) camera.setViewOffset(w, h, 0, -0.08 * h, w, h);
+    else camera.clearViewOffset();
   }, [camera, w, h, target, from, width, distance]);
   return null;
 }
@@ -152,7 +165,7 @@ export function Prop({ position, label, labelAt = [0, 0, 0], hotkey, disabled, t
       >
         {children}
       </group>
-      <Html center position={labelAt} zIndexRange={[20, 0]}>
+      <Html center position={labelAt} zIndexRange={[20, 0]} calculatePosition={labelPosition}>
         <button type="button" className="work-prop" data-tone={tone} data-active={active} aria-pressed={active} disabled={disabled}
           onClick={onRelease ? undefined : act}
           onPointerDown={onRelease && (() => hold())}

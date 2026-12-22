@@ -31,6 +31,7 @@
   border-radius: 16px;
   background: rgba(38, 26, 14, 0.88);
   font-weight: 700;
+  white-space: nowrap;
 }
 .time {
   min-width: 3.4em;
@@ -153,7 +154,7 @@
     padding-inline-end: 24px;
   }
 }
-@media (hover: none) {
+@media (hover: none), (max-width: 600px) {
   .shift :global(.work-prop kbd) {
     display: none;
   }

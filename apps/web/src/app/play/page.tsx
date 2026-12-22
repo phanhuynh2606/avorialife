@@ -467,7 +467,12 @@ export default function PlayPage() {
       sendMove(event.x, event.y, event.riding, event.vehicleYaw, event.vault);
       return;
     }
-    if (event.type === "returnFarm") { leaveCity(); return; }
+    if (event.type === "returnFarm") {
+      // Tuyến phát báo đi sát cổng; đang làm ca thì chạm cổng không cắt ngang, muốn về bấm nút Về vườn.
+      if (getJobState()?.session) setToast("Đang làm ca. Muốn về vườn thì bấm nút Về vườn nhé");
+      else leaveCity();
+      return;
+    }
     if (event.type === "leaveInterior") {
       closeModals();
       const room = interior ? INTERIORS[interior] : undefined;
@@ -543,7 +548,7 @@ export default function PlayPage() {
       if (visitingRef.current) return setToast("Giếng nhà bạn bè, về vườn mình rồi tắm nhé");
       const spot = event.spot ?? "well";
       void api("v1/characters/me/wash", { method: "POST", body: JSON.stringify({ spot }) })
-        .then(() => { setToast(spot === "bath" ? "Dội mấy gáo nước chum mát lạnh, khoan khoái hẳn!" : "Múc gầu nước giếng mát rượi, sạch sẽ thơm tho rồi!"); return refreshAll(); })
+        .then(() => { setToast(spot === "bath" ? "✓ Dội mấy gáo nước chum mát lạnh, khoan khoái hẳn!" : "✓ Múc gầu nước giếng mát rượi, sạch sẽ thơm tho rồi!"); return refreshAll(); })
         .catch((e: unknown) => setToast(e instanceof Error ? e.message : "Chưa tắm được, thử lại nhé"));
       return;
     }
@@ -578,7 +583,7 @@ export default function PlayPage() {
         void idempotentApi<Partial<Pick<PetView, "id" | "fedUntil">>>(`${ApiRoutes.PETS}/${event.petId}/${action}`, { method: "POST" })
           .then((pet) => {
             if (pet.id && pet.fedUntil !== undefined) reactToPet(pet.id, pet.fedUntil);
-            if (action === "street-care") setToast("Hai bé vừa giao lưu và thêm thân mật!");
+            if (action === "street-care") setToast("✓ Hai bé vừa giao lưu và thêm thân mật!");
             void refreshAll().catch(() => undefined);
           })
           .catch((error: unknown) => setToast(error instanceof Error ? error.message : "Chưa vuốt ve được thú cưng."))

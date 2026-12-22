@@ -195,8 +195,8 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
     if (receipt.success) {
       const { rewardXu, stars, dailyXpMilestone } = receipt.data;
       if (stars !== undefined) setDelivery(receipt.data);
-      else onToast(`Đã giao đơn · +${rewardXu.toLocaleString("vi-VN")} Xu`);
-      if (dailyXpMilestone) onToast(`Đạt mốc ${dailyXpMilestone.orders} đơn hôm nay · +${dailyXpMilestone.xp} XP`);
+      else onToast(`✓ Đã giao đơn · +${rewardXu.toLocaleString("vi-VN")} Xu`);
+      if (dailyXpMilestone) onToast(`✓ Đạt mốc ${dailyXpMilestone.orders} đơn hôm nay · +${dailyXpMilestone.xp} XP`);
     }
     const incidentReceipt = ShipperIncidentReceiptSchema.safeParse(result);
     if (incidentReceipt.success) {

@@ -41,9 +41,9 @@ const HOW: Record<JobCode, string> = {
   snip: "Bấm khi kéo lướt vào vùng xanh. Đủ "+J.snip.hits+" nhịp đúng để phục vụ một khách.",
   repair: "Nhìn vòng vàng trên xe xem hỏng gì rồi lấy đúng đồ nghề. Lấy sai bị trừ một xe.",
   papers: "So đơn với căn cước và người trước quầy. Khớp hết thì duyệt, có chỗ sai thì trả lại.",
-  cleanup: `Đi ngang qua túi rác để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
+  cleanup: `Đi ngang qua chai lọ, thùng giấy để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
   paper: `Đi qua cột sáng vàng để giao báo. Cột tiếp theo hiện sau mỗi lần giao, tổng cộng ${J.paper.stops} điểm. Giao càng nhanh, thưởng càng cao (${J.paper.xuMin}–${J.paper.xuMax} Xu và ${J.ticketPerShift} Phiếu).`,
-  stall: `Bấm nguyên liệu theo thứ tự món khách gọi. Món sau có ít thời gian hơn. Bấm sai vừa mất thời gian vừa quay về bước đầu. Hết ${J.stall.timeLimitSec} giây với ít nhất một món đúng, bạn nhận ${J.stall.xuMin}–${J.stall.xuMax} Xu và ${J.ticketPerShift} Phiếu.`,
+  stall: `Bấm nguyên liệu theo thứ tự món khách gọi. Món sau có ít thời gian hơn. Bấm sai vừa mất thời gian vừa quay về bước đầu. Đủ ${J.stall.targetOrders} món là nhận công ngay, hết ${J.stall.timeLimitSec} giây thì cần ít nhất một món đúng. Thưởng ${J.stall.xuMin}–${J.stall.xuMax} Xu và ${J.ticketPerShift} Phiếu.`,
 };
 
 const PAPER_BIKE_TIP = "Đi xe đạp sẽ nhanh hơn";
@@ -100,8 +100,8 @@ export function JobPanel({
   const role=dining?{restaurant:true as const,...(chef?{chef:true as const}:{})}:retail?{retail:true as const}:{};
   const enrollment=view&&v&&(dining||retail||job==="pour")&&<>
     <b>Nghề {title} · {v.trained?v.title:"Chưa học"} · {v.points} điểm</b>
-    <p>{view.cups} {unit} trong {view.seconds}s · {v.pay} Xu gốc và {view.cupXp} XP/{unit}. Công giảm dần theo tổng phiếu dịch vụ trong ngày. {v.next}</p>
-    {dining&&v.applied&&!view.invitation&&<div role="group" aria-label="Vị trí trong ca">
+    <p>Mỗi ca {view.cups} {unit}, tối đa {Math.round(view.seconds/60)} phút. Mỗi {unit} {v.pay} Xu và {view.cupXp} XP, làm càng nhiều trong ngày thì công mỗi {unit} giảm dần. {v.next}</p>
+    {dining&&v.applied&&!view.invitation&&<div className="job-roles" role="group" aria-label="Vị trí trong ca">
       <button className={chef?"gpn-btn alt":"gpn-btn"} aria-pressed={!chef} onClick={()=>setChef(false)}>Phục vụ bàn</button>
       <button className={chef?"gpn-btn":"gpn-btn alt"} aria-pressed={chef} onClick={()=>setChef(true)}>Đứng bếp</button>
       <p>{chef?"Nhận phiếu, đợi sơ chế rồi chọn nấu có hành hoặc không hành. Ra món khi chuông reo.":"Gọi món ở hai bàn trước để bưng chung khay. Nếu khách đổi ý, xem lại phiếu và chờ bếp làm lại."} Hai vị trí dùng chung thẻ và điểm Nhà hàng.</p>

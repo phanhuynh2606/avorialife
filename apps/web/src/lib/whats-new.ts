@@ -4,6 +4,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Đang làm ca mà đi ngang Cổng Xóm Vườn thì không còn bị hỏi rời phố. Muốn về vườn, bấm nút Về vườn.",
+      "Tin vui như giao đơn xong, khám phá địa danh, khách cảm ơn hiện dấu tích xanh thay cho dấu cảnh báo.",
+      "Trên điện thoại, quầy làm việc 3D nằm gần ngón tay hơn, nhãn đồ vật không còn bị cắt hay đè nhau.",
       "Khi đi xe trên điện thoại màn hình dọc, nút Bật nghe không còn che tốc độ.",
       "Từ vườn nhà, mở Điện thoại → Lán Xe để ra phố tìm cửa hàng Chú Bảy. Bếp hiện tên nguyên liệu chưa từng thu được. Chợ trời cho thử lại khi thiếu dữ liệu.",
       "Trên máy tính đủ bộ nhớ, bạn có thể rời tiệm gội và chợ trời mà không phải chờ tải lại phố.",

@@ -233,8 +233,8 @@ export function useCity(input: Input) {
         const stop = HANOI_DISCOVERIES.find((item) => item.code === code);
         if (!stop) return;
         cb.current.onToast(completed
-          ? `Đã khám phá ${stop.name}! Mở danh hiệu ${HANOI_EXPLORER_TITLE.name}.`
-          : `Đã ghi dấu ${stop.name} vào Sổ khám phá Hà Nội.`);
+          ? `✓ Đã khám phá ${stop.name}! Mở danh hiệu ${HANOI_EXPLORER_TITLE.name}.`
+          : `✓ Đã ghi dấu ${stop.name} vào Sổ khám phá Hà Nội.`);
         window.dispatchEvent(new Event(RealtimeEvents.LANDMARK_DISCOVERED));
       },
       onJobState: (e) => {
@@ -247,8 +247,8 @@ export function useCity(input: Input) {
           playSfx("bell");
           const count = current.done.filter(Boolean).length;
           cb.current.onToast(current.job === "cleanup"
-            ? `♻ Đã nhặt ${count}/${current.points.length} · Còn ${current.points.length - count} món nữa!`
-            : ["Cảm ơn nhé, đang đợi báo đây!", "Có báo rồi, cảm ơn bạn!", "Mai lại ghé nhé!"][(count - 1) % 3]!);
+            ? `✓ Đã nhặt ${count}/${current.points.length} · Còn ${current.points.length - count} món nữa!`
+            : ["✓ Cảm ơn nhé, đang đợi báo đây!", "✓ Có báo rồi, cảm ơn bạn!", "✓ Mai lại ghé nhé!"][(count - 1) % 3]!);
         }
         if (e.career?.result?.paid || e.career?.business || (e.career?.shift?.slot && !e.career.shift.version)) cb.current.onJobFinished?.();
         if (jobConnectionLost && lost && !e.session && !e.finished)
@@ -314,7 +314,7 @@ export function useCity(input: Input) {
         if (celebrations.includes(event.marriageId)) return;
         celebrations.push(event.marriageId);
         if (celebrations.length > 32) celebrations.shift();
-        cb.current.onToast(`Chúc mừng ${event.nameA} và ${event.nameB} vừa kết hôn tại Công viên!`);
+        cb.current.onToast(`✓ Chúc mừng ${event.nameA} và ${event.nameB} vừa kết hôn tại Công viên!`);
       },
       onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
       onVehicleTransition: (transition) => bridge.send({ type: "remoteVehicleTransition", transition }),
