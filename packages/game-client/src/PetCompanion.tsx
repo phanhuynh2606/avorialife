@@ -349,6 +349,8 @@ interface HomePetsProps {
 }
 
 const HOME_PET_SPACE = 0.95;
+// Bát ăn trước chậu cây bên phải thềm, ngoài chân nhà mọi cấp
+const PET_BOWLS: [number, number, number] = [FARM.house[0] + 1.8, 0, FARM.house[2] + 7.3];
 
 export function HomePets({ pets, ownerName, bridge, reaction, clockOffset = 0, renderBowl }: HomePetsProps) {
   const [now, setNow] = useState(Date.now);
@@ -361,7 +363,7 @@ export function HomePets({ pets, ownerName, bridge, reaction, clockOffset = 0, r
   // Đăng ký vị trí thú cưng ở sân nhà (thấp 0,55 m: chặn đi xuyên nhưng nhảy/lộn qua được)
   useEffect(() => {
     if (!renderBowl) return;
-    const baseX = FARM.house[0] + 1.8, baseZ = FARM.house[2] + 5.5;
+    const [baseX, , baseZ] = PET_BOWLS;
     setDynamicGroup(
       "home-pets",
       pets.flatMap((pet, i) =>
@@ -373,7 +375,7 @@ export function HomePets({ pets, ownerName, bridge, reaction, clockOffset = 0, r
     return () => setDynamicGroup("home-pets", []);
   }, [pets, renderBowl]);
   return (
-    <group position={renderBowl ? [FARM.house[0] + 1.8, 0, FARM.house[2] + 5.5] : undefined}>
+    <group position={renderBowl ? PET_BOWLS : undefined}>
       {pets.map((pet, i) => {
         if (!isPetSpecies(pet.species)) return null;
         const fed = !!pet.fedUntil && Date.parse(pet.fedUntil) > now + clockOffset;

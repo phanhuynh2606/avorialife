@@ -15,13 +15,13 @@ import { QUALITY, type Quality } from "./world";
 // ── Mặt đất một lớp duy nhất: cỏ, cỏ khô, đất pha nhau bằng màu đỉnh (lưới 0,5 m) với mép nhiễu và vùng chuyển ~1 m,
 // không cắt mảng có viền (cách cũ trông như giấy dán). Texture chỉ là vân xám (nét lá + hạt), màu do đỉnh quyết định.
 // Luật dựng cảnh 29: không dùng ảnh chụp thật.
-import { BAMBOO_SPOTS, FARM, HD, HW, PATH, PLOT, courtyard, pondFloor, plotCenters, pondEdge, pondInset, smooth } from "./farm/layout";
+import { BAMBOO_SPOTS, FARM, HD, HOUSE_TREES, HW, PATH, PLOT, courtyard, houseSize, potLine, pondFloor, plotCenters, pondEdge, pondInset, smooth } from "./farm/layout";
 import { buildYardGeometry } from "./farm/yard-geometry";
 import { restoreGeometry } from "./geometry-transfer";
 import type { FarmGeometryResponse } from "./farm/farm-geometry";
 import { keepYardWorkerForCity } from "./hanoi/geometry-resource";
 
-export { FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, POND_LEVEL, houseFootprint, innerFences, insidePond, pondFloor } from "./farm/layout";
+export { FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, POND_LEVEL, houseFootprint, houseSize, innerFences, insidePond, pondFloor } from "./farm/layout";
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -222,7 +222,7 @@ function bare(x: number, z: number, houseLevel: number) {
   const span = (n: number) => (n * (PLOT.size + PLOT.gap)) / 2 + 0.2;
   if (Math.abs(x - PLOT.cx) < span(PLOT.cols) && Math.abs(z - PLOT.cz) < span(PLOT.rows)) return true;
   const y = courtyard(houseLevel);
-  if (x > y.x0 && x < y.x1 && z > y.z0 - 5.5 && z < y.z1) return true;
+  if (x > y.x0 && x < y.x1 && z > y.z0 - houseSize(houseLevel).D - 0.3 && z < y.z1) return true;
   return Math.abs(x - FARM.house[0]) < y.walkW / 2 && z > y.z1 - 0.1 && z < -PATH;
 }
 
@@ -406,24 +406,22 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
       {BAMBOO_SPOTS.map(([x, z], i) => (
         <Tree key={`bamboo${i}`} kind="bamboo" position={[x, 0, z]} rotationY={i * 1.7} scale={1.1} />
       ))}
-      {/* Chuối sau hông phải nhà, đu đủ sau hông trái (theo ảnh mẫu khu nhà) */}
+      {/* Chuối sau nhà, đu đủ hông trái (theo ảnh mẫu khu nhà) */}
       {(() => {
         const y = courtyard(houseLevel);
-        const [, , hz] = FARM.house;
         return (
           <>
-            <Tree kind="banana" position={[y.x1 - 0.2, 0, hz - 1.4]} rotationY={0.6} />
-            <Tree kind="banana" position={[y.x1 + 1.2, 0, hz + 0.6]} rotationY={2.2} scale={0.85} />
-            <Tree kind="papaya" position={[y.x0 + 0.6, 0, hz - 1.6]} rotationY={1.1} />
-            <Tree kind="papaya" position={[y.x0 - 1.4, 0, hz - 0.2]} rotationY={-0.4} scale={0.9} />
+            {(["banana", "papaya"] as const).flatMap((kind) => HOUSE_TREES[kind].map(([x, z], i) => (
+              <Tree key={kind + i} kind={kind} position={[x, 0, z]} rotationY={0.6 + i * 1.6} scale={1 - i * 0.12} />
+            )))}
             {/* Chậu đào thế + chậu quất hai bên bậc thềm, sát chân bệ đá hiên (bệ nhô D/2 + hiên + 0,2 m) */}
             {(() => {
-              const front = hz + (houseLevel === 1 ? 2 + 0.5 : 2.25 + 1.4) + 0.2 + 0.45;
+              const front = potLine(houseLevel);
               const [hx] = FARM.house;
               return (
                 <>
-                  <Tree kind="peach" position={[hx - 1.6, 0, front]} rotationY={0.4} />
-                  <Tree kind="kumquat" position={[hx + 1.6, 0, front]} rotationY={1.3} />
+                  <Tree kind="peach" position={[hx - 1.9, 0, front]} rotationY={0.4} />
+                  <Tree kind="kumquat" position={[hx + 1.9, 0, front]} rotationY={1.3} />
                   {/* 2 chậu hoa giấy như trụ cổng ở đầu ngõ gạch, sát khe rào */}
                   {[-1, 1].map((s) => (
                     <Tree key={`bg${s}`} kind="bougainvillea" position={[hx + s * (y.walkW / 2 + 0.5), 0, -PATH - 0.6]} rotationY={s * 1.1} />
@@ -438,7 +436,8 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
       {bricks.map(({ x, z, w, d, tex }, i) => (
         <mesh key={`b${i}`} rotation-x={-Math.PI / 2} position={[x, 0.003 + i * 0.001, z]} receiveShadow>
           <planeGeometry args={[w, d]} />
-          <meshStandardMaterial map={tex} roughness={0.9} />
+          {/* nhà tranh cấp 1: sân đất nện, từ cấp 2 mới lát gạch */}
+          {houseLevel === 1 ? <meshStandardMaterial color="#b58a5e" roughness={1} /> : <meshStandardMaterial map={tex} roughness={0.9} />}
         </mesh>
       ))}
       {geos.map(([p, g], index) =>

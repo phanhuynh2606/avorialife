@@ -6,7 +6,7 @@ import { CONTEXT_ACTION, type FarmProp, type GameBridge } from "./bridge";
 import { useContextInteraction } from "./hooks/use-context-interaction";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { useDispose } from "./hooks/use-dispose";
-import { FARM, houseFootprint } from "./farm";
+import { FARM, houseFootprint, houseSize } from "./farm";
 import { useFarmHover } from "./farm/FarmLabels";
 import type { BenchSeat } from "./hanoi/hanoi-benches";
 import { GARDEN_BENCH_SEATS } from "./surroundings";
@@ -90,20 +90,20 @@ export function farmPropFeet(houseLevel: number): Rect[] {
 const WOOD = "#8a5a2b";
 const BAMBOO = "#b89a55";
 
-/** Giàn giáo tre quanh nhà khi đang nâng cấp: cột 4 góc + 3 tầng thanh ngang, chung 1 geometry/material. */
-export function HouseScaffold({ position, width, depth }: { position: [number, number, number]; width: number; depth: number }) {
+/** Giàn giáo tre quanh nhà khi đang nâng cấp: cột 4 góc + thanh ngang mỗi 1,3 m, chung 1 geometry/material. */
+export function HouseScaffold({ position, size }: { position: [number, number, number]; size: ReturnType<typeof houseSize> }) {
   const [geo, mat] = useMemo(
     () => [new THREE.CylinderGeometry(0.05, 0.05, 1, 6), new THREE.MeshStandardNodeMaterial({ color: BAMBOO, roughness: 0.8 })],
     [],
   );
   useDispose(geo, (g) => g.dispose());
   useDispose(mat, (m) => m.dispose());
-  const H = 4.2;
-  const hw = width / 2 + 0.4;
-  const hd = depth / 2 + 0.4;
+  const H = size.height;
+  const hw = size.W / 2 + 0.4;
+  const hd = size.D / 2 + 0.4;
   const poles: { p: [number, number, number]; r: [number, number, number]; s: [number, number, number] }[] = [];
   for (const x of [-hw, 0, hw]) for (const z of [-hd, hd]) poles.push({ p: [x, H / 2, z], r: [0, 0, 0], s: [1, H, 1] });
-  for (const y of [1.3, 2.6, 3.9]) {
+  for (let y = 1.3; y < H; y += 1.3) {
     for (const z of [-hd, hd]) poles.push({ p: [0, y, z], r: [0, 0, Math.PI / 2], s: [1, hw * 2, 1] });
     for (const x of [-hw, hw]) poles.push({ p: [x, y, 0], r: [Math.PI / 2, 0, 0], s: [1, hd * 2, 1] });
   }

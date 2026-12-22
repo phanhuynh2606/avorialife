@@ -19,7 +19,7 @@ import {
   type VaultPlan,
   type VehicleCode,
 } from "@avoria/game-config";
-import { BAMBOO_SPOTS, FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, courtyard, innerFences, insidePond, pondEdge } from "./farm/layout";
+import { BAMBOO_SPOTS, CLOTHESLINE, FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, HOUSE_TREES, courtyard, innerFences, insidePond, pondEdge, potLine } from "./farm/layout";
 import { farmPropFeet } from "./farm-props";
 import { coopHalfSize } from "./coop";
 import { CITY_GATE, GARDEN_BENCH_SEATS, LANE } from "./surroundings";
@@ -124,33 +124,30 @@ export function farmYardObstacles(houseLevel = 1, unlocked?: number): readonly F
   const cached = yardCache.get(key);
   if (cached) return cached;
   const yard = courtyard(houseLevel);
-  const [hx, , hz] = FARM.house;
+  const [hx] = FARM.house;
   const [tx, , tz] = FARM.tree;
   const seatX = tx + 1.9, seatZ = tz + 2.6;
   const [px, , pz] = FARM.pond;
   const [pjx, pjz] = pondEdge(2.6, 1.3);
-  const front = hz + (houseLevel === 1 ? 2 + 0.5 : 2.25 + 1.4) + 0.2 + 0.45;
+  const front = potLine(houseLevel);
   const items: FarmYardItem[] = [
     // Bàn trà + ghế tựa + ghế đẩu dưới gốc khế (yard-geometry.ts)
     yardRect([seatX - 0.6, seatZ - 0.35, seatX + 0.6, seatZ + 0.35], 0.75),
     yardRect([seatX - 0.7, seatZ - 0.99, seatX + 0.7, seatZ - 0.56], 0.95),
     yardRect([seatX - 0.7, seatZ + 0.51, seatX + 0.7, seatZ + 0.89], 0.48),
     // 2 chum men nâu góc sân + 1 chum bên bờ ao
-    yardCircle(yard.x1 - 0.6, yard.z0 + 0.6, 0.44, 0.8),
-    yardCircle(yard.x1 - 1.55, yard.z0 + 0.75, 0.44, 0.8),
+    yardCircle(yard.x0 + 0.6, yard.z0 + 0.6, 0.44, 0.8),
+    yardCircle(yard.x0 + 1.55, yard.z0 + 0.75, 0.44, 0.8),
     yardCircle(px + pjx, pz + pjz, 0.38, 0.7),
     // Dây phơi quần áo cao 1,8 m (2 cột + hàng áo)
-    yardRect([yard.x1 - 0.72, yard.z0 + 1.52, yard.x1 - 0.48, yard.z0 + 4.68], 1.8),
+    yardRect([CLOTHESLINE.x - 0.12, CLOTHESLINE.z0 - 0.08, CLOTHESLINE.x + 0.12, CLOTHESLINE.z1 + 0.08], 1.8),
     // 3 kiện rơm khu gà
     yardRect([5.45, 11.67, 7.7, 12.43], 1.0),
     // 4 bụi tre góc vườn, 2 cây chuối + 2 cây đu đủ quanh nhà, chậu đào/quất và 2 chậu hoa giấy đầu ngõ
     ...BAMBOO_SPOTS.map(([bx, bz]) => yardCircle(bx, bz, 0.55, 4.5)),
-    yardCircle(yard.x1 - 0.2, hz - 1.4, 0.35, 3.5),
-    yardCircle(yard.x1 + 1.2, hz + 0.6, 0.35, 3.5),
-    yardCircle(yard.x0 + 0.6, hz - 1.6, 0.35, 3.5),
-    yardCircle(yard.x0 - 1.4, hz - 0.2, 0.35, 3.5),
-    yardCircle(hx - 1.6, front, 0.35, 1.7),
-    yardCircle(hx + 1.6, front, 0.35, 1.3),
+    ...[...HOUSE_TREES.banana, ...HOUSE_TREES.papaya].map(([x, z]) => yardCircle(x, z, 0.35, 3.5)),
+    yardCircle(hx - 1.9, front, 0.35, 1.7),
+    yardCircle(hx + 1.9, front, 0.35, 1.3),
     ...([-1, 1] as const).map((s) => yardCircle(hx + s * (yard.walkW / 2 + 0.5), -FARM_BOUNDS.PATH - 0.6, 0.38, 1.8)),
   ];
   // 2 luống hoa viền gạch dọc rào trong

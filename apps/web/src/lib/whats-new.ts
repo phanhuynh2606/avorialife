@@ -4,6 +4,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.22",
     date: "22/12/2026",
     items: [
+      "Nhà trong vườn có dáng mới, to hơn và mỗi cấp khác hẳn nhau: cấp 1 là nhà tranh vách đất, cấp 2 là nhà ngói ba gian có hiên, cấp 3 là nhà hai tầng có ban công và chái bếp.",
+      "Nhà tắm, giếng, bếp củi, rương, bảng nhật ký và dây phơi trong vườn được xếp lại chỗ cho khớp nhà mới.",
       "Bấm vào cây khế khi chưa đủ cấp sẽ báo cấp được hái quả, không còn nhắc mua cây giống.",
     ],
   },

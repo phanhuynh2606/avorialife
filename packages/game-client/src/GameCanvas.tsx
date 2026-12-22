@@ -9,7 +9,7 @@ import { FarmKennel, PetBowls } from "./kennel";
 import { FarmChest, FarmClick, FarmLogBoard, GardenBenches, FarmStove, HOUSE_UNLOCK, HouseScaffold } from "./farm-props";
 import { Highlight } from "./highlight";
 import { House } from "./house";
-import { FARM } from "./farm";
+import { FARM, houseSize } from "./farm";
 import { FarmCountdown, FarmHoverLabels } from "./farm/FarmLabels";
 import { FarmLayer } from "./farm/FarmLayer";
 import { FarmMount } from "./farm/FarmMount";
@@ -667,11 +667,11 @@ export const GameCanvas = memo(function GameCanvas({
               <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn" homeLevel={visiting ? undefined : houseLevel}>
                 <MHouse position={FARM.house} level={houseLevel} />
               </FarmClick>
-              {/* giàn giáo luôn bao khung nhà cấp 2-3 (7,2 × 4,5 m) vì nâng cấp chỉ đi lên */}
+              {/* giàn giáo bao khung nhà của cấp sắp xây */}
               {!visiting && houseBuildAt !== null && (
                 <>
-                  <HouseScaffold position={FARM.house} width={7.2} depth={4.5} />
-                  <FarmCountdown position={[FARM.house[0], FARM.house[1] + 4.65, FARM.house[2]]} entries={[{ label: "Đang xây", finishAt: houseBuildAt }]} />
+                  <HouseScaffold position={FARM.house} size={houseSize(houseLevel + 1)} />
+                  <FarmCountdown position={[FARM.house[0], FARM.house[1] + houseSize(houseLevel + 1).height + 0.4, FARM.house[2]]} entries={[{ label: "Đang xây", finishAt: houseBuildAt }]} />
                 </>
               )}
               {houseLevel >= HOUSE_UNLOCK.chest && (

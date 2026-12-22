@@ -19,11 +19,27 @@ export function pondEdge(a: number, extra = 0): [number, number] {
   return [Math.cos(a) * r * 1.15, Math.sin(a) * r];
 }
 
+/** Số đo nhà theo cấp (m): thân rộng × sâu, hiên trước, chái bếp bên phải, cao tới nóc. Mọi nơi cần kích thước nhà đọc ở đây. */
+const HOUSE_SIZES = [
+  { W: 6, D: 4.5, porch: 0.6, wing: 0, height: 4.3 },
+  { W: 9, D: 5.5, porch: 1.6, wing: 0, height: 4.9 },
+  { W: 10, D: 6, porch: 1.6, wing: 2.2, height: 7.4 },
+] as const;
+export const houseSize = (level: number) => HOUSE_SIZES[Math.min(3, Math.max(1, level)) - 1]!;
+/** Chậu cây hai bên bậc thềm: sát chân bệ đá hiên. */
+export const potLine = (level: number) => {
+  const { D, porch } = houseSize(level);
+  return FARM.house[2] + D / 2 + porch + 0.65;
+};
+// Chuối sau nhà, đu đủ hông trái: đứng ngoài chân nhà mọi cấp, không che chái bếp
+export const HOUSE_TREES = { banana: [[-4.7, -17.1], [-2.7, -17]], papaya: [[-17.3, -15.3], [-19.3, -13.6]] } as const;
+/** Dây phơi quần áo: x và hai đầu z, ở góc trái sau cây khế. */
+export const CLOTHESLINE = { x: -20.7, z0: -12.9, z1: -9.9 };
+
 /** Sân gạch trước nhà rộng hơn thân nhà 2,5 m mỗi bên, từ chân tường tới cách rào trong 2,8 m; ngõ gạch rộng 2,2 m. */
 export function courtyard(houseLevel: number) {
   const [hx, , hz] = FARM.house;
-  const W = houseLevel === 1 ? 5 : 7.2,
-    D = houseLevel === 1 ? 4 : 4.5;
+  const { W, D } = houseSize(houseLevel);
   return { x0: hx - W / 2 - 2.5, x1: hx + W / 2 + 2.5, z0: hz + D / 2, z1: -PATH - 2.8, walkW: 2.2 };
 }
 
@@ -47,13 +63,11 @@ export function innerFences(houseLevel: number): FenceSeg[] {
 /** Chân nhà theo cấp (thân + hiên + bệ đá; cấp 3 thêm chái bếp riêng), các hình chữ nhật [x0, z0, x1, z1]; khớp house.tsx. */
 export function houseFootprint(level: number): [number, number, number, number][] {
   const [hx, , hz] = FARM.house;
-  const W = level === 1 ? 5 : 7.2,
-    D = level === 1 ? 4 : 4.5,
-    porch = level === 1 ? 0.5 : 1.4;
+  const { W, D, porch, wing } = houseSize(level);
   const main: [number, number, number, number] = [hx - W / 2 - 0.2, hz - D / 2 - 0.2, hx + W / 2 + 0.2, hz + D / 2 + porch + 0.2];
-  // chái bếp cấp 3: rộng 2 m bên phải, chỉ sâu tới D/2 + 0,3 (không chặn khoảng sân trước chái)
-  if (level !== 3) return [main];
-  return [main, [hx + W / 2, hz - D / 2 - 0.2, hx + W / 2 + 2.2, hz + D / 2 + 0.5]];
+  // chái bếp chỉ sâu tới D/2 + 0,3 (không chặn khoảng sân trước chái)
+  if (!wing) return [main];
+  return [main, [hx + W / 2, hz - D / 2 - 0.2, hx + W / 2 + wing + 0.2, hz + D / 2 + 0.5]];
 }
 
 /** Kích thước vườn dùng chung cho dựng hình và va chạm: nửa rộng/nửa sâu rào ngoài, nửa bề rộng lối, khe cổng chính & cửa hông trái. */
@@ -104,7 +118,7 @@ export const BAMBOO_SPOTS: readonly (readonly [number, number])[] = [
 
 /** Vị trí đặt công trình theo khu; trang chơi và trang thử dùng chung để khỏi lệch nhau. */
 export const FARM = {
-  house: [-10, 0, -12] as [number, number, number],
+  house: [-10, 0, -13] as [number, number, number],
   tree: [-18.3, 0, -8.6] as [number, number, number],
   // cây táo/cam mua ở bảng Nhà & Vườn: dãy trái vườn, tránh bụi tre và ao
   orchard: { tree_apple: [-18.8, 0, -1.5], tree_orange: [-19.3, 0, 9.5] } as Record<string, [number, number, number]>,
@@ -114,15 +128,15 @@ export const FARM = {
   // chuồng lợn cạnh lối vào, trái chuồng gà
   cowBarn: [14, 0, 15.3] as [number, number, number],
   pigSty: [7, 0, 6] as [number, number, number],
-  // giếng góc sân trước nhà, ngoài chân nhà mọi cấp và cách rào lối giữa > 2 m
-  well: [-4.4, 0, -5.4] as [number, number, number],
-  // nhà tắm 2×2 m ở sân gạch trước-trái nhà, cửa quay ra lối giữa (+z)
-  bath: [-15, 0, -6.2] as [number, number, number],
-  // rương Nhà kho hông trái nhà; bếp lò trước chái bếp nhà cấp 3 (chái chiếm x −6,4…−4,2, z tới −9,25);
-  // bảng Nhật ký vườn mép phải sân gạch, giữa chái và giếng
-  chest: [-14.4, 0, -11] as [number, number, number],
-  stove: [-5.3, 0, -8.5] as [number, number, number],
-  logBoard: [-3.6, 0, -8.4] as [number, number, number],
+  // giếng góc phải trước sân, ngoài chân nhà mọi cấp
+  well: [-4.2, 0, -4.9] as [number, number, number],
+  // nhà tắm 2×2 m sát rào trái, sau bàn trà, cửa quay ra lối giữa (+z); không che mặt tiền nhà
+  bath: [-19.7, 0, -5.3] as [number, number, number],
+  // rương Nhà kho hông trái nhà; bếp lò trước chái bếp nhà cấp 3 (chái chiếm x −5…−2,6, z tới −9,5);
+  // bảng Nhật ký vườn mép phải sân, giữa chái và giếng
+  chest: [-16.3, 0, -12] as [number, number, number],
+  stove: [-3.9, 0, -8.4] as [number, number, number],
+  logBoard: [-2.7, 0, -6.7] as [number, number, number],
   // xuất hiện giữa lối đất, cách cổng 7 m: camera sau lưng (5,5 m) vẫn nằm trong sân, không lọt vào mái cổng
   spawn: [0, 0, 11] as [number, number, number],
   /** Tâm 48 ô đất theo thứ tự mở khóa (ô 0 sát lối đi). */

@@ -1,7 +1,7 @@
 import * as THREE from "three/webgpu";
 import { E, makeKit, v } from "../kit";
 import { curveTube } from "../trees";
-import { FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, HD, HW, PATH, PLOT, POND_LEVEL, courtyard, innerFences, plotCenters, pondEdge, pondFloor } from "./layout";
+import { CLOTHESLINE, FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, HD, HW, PATH, PLOT, POND_LEVEL, courtyard, houseSize, innerFences, plotCenters, pondEdge, pondFloor } from "./layout";
 
 const COLORS = {
   wood: "#d97f2e",
@@ -187,23 +187,23 @@ export function buildYardGeometry(unlocked: number, houseLevel: number) {
   for (const k of [0, 1, 2]) add("porcelain", new THREE.CylinderGeometry(0.04, 0.03, 0.05, 8), [seatX + 0.15 + k * 0.12, 0.78, seatZ + 0.1]);
 
 
-  // 2 chum men nâu góc phải-sau sân, sát tường
-  for (const k of [0, 1]) jar(yard.x1 - 0.6 - k * 0.95, yard.z0 + 0.6 + k * 0.15, 1.15);
+  // 2 chum men nâu góc trái-sau sân (góc phải là chái bếp cấp 3)
+  for (const k of [0, 1]) jar(yard.x0 + 0.6 + k * 0.95, yard.z0 + 0.6 + k * 0.15, 1.15);
 
-  // Dấu người ở: 2 đôi dép tổ ong trước bậc cửa, cuốc dựng tường, rổ rau mới hái, dây phơi quần áo bên phải sân
+  // Dấu người ở: 2 đôi dép tổ ong trước bậc cửa, cuốc dựng tường, rổ rau mới hái, dây phơi quần áo góc trái vườn
+  const { W: houseW, porch } = houseSize(houseLevel);
+  const stepZ = yard.z0 + porch + 0.75; // mép ngoài bậc thềm
   for (const [dx, part] of [[-0.35, "slipper"], [0.25, "slipperRed"]] as const)
-    for (const k of [0, 1]) add(part, box(0.1, 0.03, 0.25), [hx + dx + k * 0.13, 0.03, yard.z0 + 1.05 + k * 0.03], E(0, (k - 0.5) * 0.25 + dx, 0), 0.05);
-  const wallX = hx + (yard.x1 - yard.x0) / 2 - 2.5 - 0.5;
+    for (const k of [0, 1]) add(part, box(0.1, 0.03, 0.25), [hx + dx + k * 0.13, 0.03, stepZ + 0.2 + k * 0.03], E(0, (k - 0.5) * 0.25 + dx, 0), 0.05);
+  const wallX = hx + houseW / 2 - 0.5;
   add("wood", box(0.04, 1.5, 0.04), [wallX, 0.72, yard.z0 + 0.25], E(-0.22, 0, 0), 0.05);
   add("bolt", box(0.22, 0.2, 0.025), [wallX, 0.08, yard.z0 + 0.42], E(-0.22, 0, 0), 0.05);
-  add("basket", new THREE.CylinderGeometry(0.26, 0.2, 0.18, 12, 1, true), [hx - 1.6, 0.09, yard.z0 + 1.6], E(0, 0, 0), 0.06);
+  add("basket", new THREE.CylinderGeometry(0.26, 0.2, 0.18, 12, 1, true), [hx - 2.6, 0.09, stepZ + 0.1], E(0, 0, 0), 0.06);
   for (let i = 0; i < 7; i++)
-    add("veg", new THREE.IcosahedronGeometry(0.09, 0).scale(1, 0.6, 1.4), [hx - 1.6 + rnd() * 0.3, 0.17, yard.z0 + 1.6 + rnd() * 0.3], E(0, rnd() * 3, 0), 0.12);
+    add("veg", new THREE.IcosahedronGeometry(0.09, 0).scale(1, 0.6, 1.4), [hx - 2.6 + rnd() * 0.3, 0.17, stepZ + 0.1 + rnd() * 0.3], E(0, rnd() * 3, 0), 0.12);
   {
-    // dây chạy dọc mép phải sân (song song hướng nhìn ra cổng), không che mặt tiền nhà
-    const x = yard.x1 - 0.6,
-      za = yard.z0 + 1.6,
-      zb = yard.z0 + 4.6;
+    // dây chạy dọc rào trái, không che mặt tiền nhà
+    const { x, z0: za, z1: zb } = CLOTHESLINE;
     for (const z of [za, zb]) add("wood", box(0.07, 1.8, 0.07), [x, 0.9, z], E(0, 0, 0), 0.06);
     add("rope", box(0.012, 0.012, zb - za), [x, 1.72, (za + zb) / 2], E(0, 0, 0), 0.02);
     const clothes = ["cloth", "clothBlue", "clothFlower", "cloth"] as const;
