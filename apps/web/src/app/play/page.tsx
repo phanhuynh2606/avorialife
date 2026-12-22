@@ -767,6 +767,7 @@ export default function PlayPage() {
     ),
     [PHONE_APP.MARKET]: (embedded = false) => (
       <MarketPanel onClose={embedded ? closePhone : () => setMarketOpen(false)}
+        target={embedded ? undefined : marketTarget}
         onChanged={onPhoneChanged} embedded={embedded} />
     ),
     [PHONE_APP.NOTIFICATIONS]: (embedded = false) => (
@@ -781,7 +782,6 @@ export default function PlayPage() {
     ),
   };
 
-        target={embedded ? undefined : marketTarget}
   const renderPhone = (chatApp: React.ReactNode, chatBadge: boolean) => phoneOpen && createPortal(
     <PlayPhone
       weather={weather}
