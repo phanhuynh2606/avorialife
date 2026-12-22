@@ -41,6 +41,7 @@ import {
   YARD_BENCHES,
   INTERIORS,
   drivingGroundWalkable,
+  DRIVING_YARDS,
   findInteriorVault,
   sweepHanoiVehicle,
   vehicleYawDelta,
@@ -97,7 +98,7 @@ import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-
 import { bodyLean, LEVEL_BODY } from "./vehicles/body-lean";
 import { createDrivePadReader, drivingPreferences } from "./hanoi/drive-controls";
 import { applyDrift, leavesDriftMarks } from "./hanoi/drift";
-import { driveInput, moveCityVehicle, moveDrivingGroundVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
+import { driveInput, keepOnRamp, moveCityVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
 import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
 import { cameraShake, signalImpact } from "./hanoi/ambient-effects";
 import { frameImpact } from "./hanoi/impact-camera";
@@ -791,9 +792,7 @@ export function PlayerController({
       const want = driving ? yaw.current : oldYaw + Math.max(-maxTurn, Math.min(maxTurn, turn));
       const curb = driving && !onRaised && Math.abs(rideV.current) > RIDE_HANDLING.curbClimbSpeed;
       const to = { x: pos.x + dir.x * stepNow, y: pos.z + dir.z * stepNow, yaw: want };
-      const motion = drivingGround
-        ? moveDrivingGroundVehicle(from, to, mountedCode.current, interior ?? undefined)
-        : moveCityVehicle(from, to, mountedCode.current, curb);
+      const motion = moveCityVehicle(from, to, mountedCode.current, curb);
       pos.set(motion.pose.x, 0, motion.pose.y);
       yaw.current = motion.pose.yaw;
       const speedBefore = Math.abs(rideV.current);
@@ -836,6 +835,8 @@ export function PlayerController({
           break;
         }
       }
+      if (ridingRef.current && interior === DRIVING_YARDS.B.code)
+        pos.z = keepOnRamp({ x: px, y: pz }, { x: pos.x, y: pos.z, yaw: yaw.current }, activeCode).y;
       // Đi bộ hoặc đi tự động theo điểm bấm thì quay mặt theo hướng di chuyển; lái xe phím đã tự xoay bằng A/D
       if (!driving) {
         const want = Math.atan2(dir.x, dir.z);
@@ -961,6 +962,7 @@ export function PlayerController({
       cameraTarget.set(renderPosition.x, surfaceHeight + vaultLift + 0.95, renderPosition.z);
       framePhoto(camera, cameraTarget, yaw.current, photo, ridingRef.current && activeVehicle === "car");
     } else updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, outdoor, riding: ridingRef.current, activeVehicle,
+      course: drivingGround && activeVehicle !== "car",
       shake,
       carCode, riderSeat, carZoom: carZoom.current, windshield: windshield.current, look: gamepad?.rear ? { side: 0, rear: true } : driverLook.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,

@@ -341,3 +341,34 @@ it.each([
     ).result,
   ).toBe(result);
 });
+
+it("ôm cua sát phía trong mà không ra vạch thì vẫn tính đã qua vòng ở góc", () => {
+  const { checkpoints, checkpointRadiusM, laneRadiusM } = EXAM.courses.B;
+  // Tâm xe lệch 1,55 m về phía trong ở cả hai làn: thân xe vừa sát góc bó vỉa, ngoài vòng 1,8 m.
+  for (const [before, corner, after] of [
+    [4, 5, 6],
+    [6, 7, 8],
+    [8, 9, 10],
+    [19, 20, 21],
+    [26, 27, 28],
+  ].map((ids) => ids.map((i) => checkpoints[i]!) as [Point, Point, Point])) {
+    const inX = Math.sign(after.x - corner.x || before.x - corner.x);
+    const inY = Math.sign(after.y - corner.y || before.y - corner.y);
+    const apex = { x: corner.x + inX * 1.55, y: corner.y + inY * 1.55 };
+    const samples = [before, apex, after].flatMap((to, i, all) => {
+      const from = all[i - 1] ?? to;
+      return Array.from({ length: 40 }, (_, k) => ({
+        x: from.x + ((to.x - from.x) * (k + 1)) / 40,
+        y: from.y + ((to.y - from.y) * (k + 1)) / 40,
+        at: (i * 40 + k) * 100,
+        cityVisit: VISIT,
+        correctVehicle: true,
+        trail: [],
+      }));
+    });
+    const course = { checkpoints: [before, corner, after], checkpointRadiusM, laneRadiusM };
+    expect(
+      gradeDrivingPractice(samples, { course, start: 0, deadline: 1e6, cityVisit: VISIT }, 20_000),
+    ).toEqual({ result: "passed", next: 3 });
+  }
+});

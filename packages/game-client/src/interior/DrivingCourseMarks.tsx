@@ -1,8 +1,13 @@
-import { paintBike, paintCar, paintCarCurbs } from "./driving-course-lines";
+import { bikeLaneQuads, paintBike, paintCar, paintCarCurbs } from "./driving-course-lines";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import type { MeshBasicMaterial } from "three/webgpu";
+import {
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  type MeshBasicMaterial,
+} from "three/webgpu";
 import { DRIVING_GROUND_ASSETS } from "@avoria/assets-manifest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
@@ -85,7 +90,6 @@ export function DrivingCourseMarks({
         ? DRIVING_FORMER_B_COURSE
         : DEFAULT_COURSES[yard]
       : undefined;
-  const checkpoint = marks?.checkpoint ?? 0;
   const roads = useMemo(() => (course ? [course] : []), [course]);
   const revised = !!course?.layout;
   return (
@@ -107,7 +111,7 @@ export function DrivingCourseMarks({
       {course && (
         <CoursePaint
           course={course}
-          checkpoint={active ? checkpoint : undefined}
+          checkpoint={active ? marks?.checkpoint : undefined}
           signalEpoch={active ? marks?.signalEpoch : undefined}
         />
       )}
@@ -125,8 +129,15 @@ function CoursePaint({ course, checkpoint, signalEpoch }: CoursePaintProps) {
   const layout = useMemo(() => buildCoursePaint(course), [course]);
   const target =
     checkpoint === undefined ? undefined : course.checkpoints[checkpoint];
+  const bikeLane =
+    course.layout === DRIVING_COURSE_LAYOUT.QCVN &&
+    course.stages?.[0]?.kind !== S.START;
   return (
     <>
+      {bikeLane && <BikeLane />}
+      {bikeLane && target && (
+        <RouteArrows course={course} checkpoint={checkpoint!} />
+      )}
       <DrivingGroundBatch parts={layout.paint} paint />
       <DrivingGroundBatch parts={layout.props} />
       <DrivingGroundBatch parts={layout.cones} shape="cone" />
@@ -163,6 +174,48 @@ function CoursePaint({ course, checkpoint, signalEpoch }: CoursePaintProps) {
   );
 }
 
+/** Mặt đường nhựa A1, tách làn khỏi nền bê tông để người lái thấy rõ đường chạy. */
+function BikeLane() {
+  const geometry = useMemo(() => {
+    const at: number[] = [];
+    for (const [a, b, c, d] of bikeLaneQuads())
+      for (const p of [a, b, c, b, d, c]) at.push(p.x, 0, p.y);
+    const lane = new BufferGeometry();
+    lane.setAttribute("position", new Float32BufferAttribute(at, 3));
+    lane.setAttribute(
+      "normal",
+      new Float32BufferAttribute(at.map((_, i) => Number(i % 3 === 1)), 3),
+    );
+    return lane;
+  }, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry} position-y={0.012}>
+      <meshStandardMaterial color="#565d61" roughness={0.94} side={DoubleSide} />
+    </mesh>
+  );
+}
+
+const ARROWS_AHEAD = 4;
+/** Mũi tên chỉ các đoạn sắp tới; vòng số 8 tự cắt nhau nên chỉ một vòng đích là chưa đủ. */
+function RouteArrows({ course, checkpoint }: { course: DrivingCourse; checkpoint: number }) {
+  const from = Math.max(1, checkpoint);
+  return course.checkpoints.slice(from, from + ARROWS_AHEAD).map((to, i) => {
+    const start = course.checkpoints[from + i - 1]!;
+    return (
+      <mesh
+        key={from + i}
+        position={[(start.x + to.x) / 2, 0.05, (start.y + to.y) / 2]}
+        rotation={[-Math.PI / 2, 0, Math.atan2(start.y - to.y, to.x - start.x)]}
+        scale={[0.62, 0.4, 1]}
+      >
+        <circleGeometry args={[1, 3]} />
+        <meshBasicMaterial color="#ffdc49" />
+      </mesh>
+    );
+  });
+}
+
 interface Fixture {
   at: [number, number, number];
   yaw: number;
@@ -183,7 +236,10 @@ function buildCoursePaint(course: DrivingCourse) {
   const revised = !!layout;
   const qcvn = layout === DRIVING_COURSE_LAYOUT.QCVN;
   const a1 = revised && !carCourse;
-  const edge = (from: Point, to: Point, color = a1 ? "#435d67" : WHITE) => {
+  // Vạch ngang chỉ kéo tới vạch mép làn; laneRadiusM là giới hạn chấm, rộng hơn làn sơn.
+  const lineWidth = qcvn ? (carCourse ? 3.5 : 1.5) : laneRadiusM * 2;
+  const wideLine = qcvn ? 4.4 : laneRadiusM * 2;
+  const edge = (from: Point, to: Point, color = a1 && !qcvn ? "#435d67" : WHITE) => {
     paint.push({
       at: [(from.x + to.x) / 2, 0.022, (from.y + to.y) / 2],
       size: [
@@ -427,16 +483,19 @@ function buildCoursePaint(course: DrivingCourse) {
       arrow(1.07, -3.62, 0.58, -Math.PI / 4);
     }
     if (stage.kind === S.CROSSWALK) {
-      slab(0, stopLine, laneRadiusM * 2, 0.2);
-      for (let i = 0; i < 8; i++)
-        slab(((i - 3.5) * laneRadiusM) / 4.2, 0, 0.37, 2.25);
+      slab(0, stopLine, lineWidth, 0.2);
+      if (qcvn)
+        for (let i = 0; i < 6; i++) slab((i - 2.5) * 0.8, 0, 0.4, 2.25);
+      else
+        for (let i = 0; i < 8; i++)
+          slab(((i - 3.5) * laneRadiusM) / 4.2, 0, 0.37, 2.25);
     }
     if (stage.kind === S.SLOPE) {
-      slab(0, stopLine, laneRadiusM * 2, 0.2, qcvn ? WHITE : YELLOW);
+      slab(0, stopLine, lineWidth, 0.2, qcvn ? WHITE : YELLOW);
       slab(
         0,
         qcvn ? DRIVING_B_RAMP.x - DRIVING_B_RAMP.length / 2 - p.x : -13.5,
-        laneRadiusM * 2,
+        lineWidth,
         0.24,
       );
     }
@@ -459,11 +518,11 @@ function buildCoursePaint(course: DrivingCourse) {
     }
     if (stage.kind === S.SIGNAL) {
       if (qcvn) {
-        slab(0, -stopLine, laneRadiusM * 2, 0.2);
+        slab(0, -stopLine, wideLine, 0.2);
         for (const side of [-1, 1])
-          slab(side * stopLine, 0, 0.2, laneRadiusM * 2);
+          slab(side * stopLine, 0, 0.2, wideLine);
       }
-      slab(0, revised ? stopLine : -2.4, laneRadiusM * 2, 0.2);
+      slab(0, revised ? stopLine : -2.4, wideLine, 0.2);
       for (const along of [-2, 2]) {
         for (const side of [-1, 1])
           slab(side * (laneRadiusM + 2), along, 4.5, 0.12);
@@ -516,7 +575,7 @@ function buildCoursePaint(course: DrivingCourse) {
         slab(width / 2, 2.7 + (end * length) / 2, width, 0.13);
     }
     if (stage.kind === S.RAILWAY) {
-      slab(0, stopLine, laneRadiusM * 2, 0.2);
+      slab(0, stopLine, wideLine, 0.2);
       for (let i = -8; i <= 8; i++) {
         props.push({
           at: at(i * 0.41, 0.013, 0.12),
@@ -549,7 +608,7 @@ function buildCoursePaint(course: DrivingCourse) {
           p.x - barrier.x,
           laneRadiusM + barrierOverCenter,
           barrierDepth,
-          "#435d67",
+          qcvn ? YELLOW : "#435d67",
         );
     }
     if (stage.kind === S.SLALOM && !a1) {
@@ -597,7 +656,7 @@ function buildCoursePaint(course: DrivingCourse) {
       stage.kind === S.START ||
       stage.kind === S.FIGURE_EIGHT
     )
-      slab(0, 0, laneRadiusM * 2, 0.2, a1 ? "#d9a52e" : WHITE);
+      slab(0, 0, lineWidth, 0.2, a1 ? "#d9a52e" : WHITE);
     if (
       stage.kind === S.START ||
       stage.kind === S.FIGURE_EIGHT ||

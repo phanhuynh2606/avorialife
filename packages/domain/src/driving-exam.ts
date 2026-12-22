@@ -61,6 +61,19 @@ function segmentDistance(p: Point, a: Point, b: Point) {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
+/** Xe ôm góc vuông sát phía trong đi ngoài vòng đích nhưng đã nằm trong làn kế tiếp: vẫn tính là qua góc. */
+function turnedCorner(p: Point, from: Point, corner: Point, after: Point | undefined, lane: number) {
+  if (!after) return false;
+  const [ax, ay] = [corner.x - from.x, corner.y - from.y];
+  const [bx, by] = [after.x - corner.x, after.y - corner.y];
+  const cos = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by));
+  return (
+    Math.abs(cos) < 0.5 &&
+    (p.x - corner.x) * bx + (p.y - corner.y) * by > 0 &&
+    segmentDistance(p, corner, after) <= lane
+  );
+}
+
 export function gradeDrivingPractice(
   samples: readonly DrivingTraceSample[],
   exam: {
@@ -241,7 +254,10 @@ export function gradeDrivingPractice(
           speedFrom = point;
         }
       }
-      if (distance(point, target) <= checkpointRadiusM) {
+      if (
+        distance(point, target) <= checkpointRadiusM ||
+        turnedCorner(point, from, target, checkpoints[next + 1], laneRadiusM)
+      ) {
         next++;
         const missing = unfinished();
         if (missing) return { result: missing, next } as const;

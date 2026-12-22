@@ -23,6 +23,28 @@ export const DRIVING_EXAM_ACTION = {
   ABANDON: "abandon",
 } as const;
 
+export const DRIVING_PRACTICE_RESULT = { RUNNING: "running", PASSED: "passed" } as const;
+const DrivingPracticeReportSchema = z
+  .object({
+    result: z.enum([
+      DRIVING_PRACTICE_RESULT.PASSED,
+      "interrupted",
+      "rollback",
+      "wheel_track",
+      "update_required",
+      "off_course",
+      "no_stop",
+      "red_light",
+      "no_reverse",
+      "no_park",
+      "too_slow",
+      "timeout",
+    ]),
+    next: z.number().int().nonnegative(),
+  })
+  .strict();
+export type DrivingPracticeReport = z.infer<typeof DrivingPracticeReportSchema>;
+
 const attempt = { attemptId: z.string().uuid() };
 export const DrivingExamCommandSchema = z.discriminatedUnion("action", [
   z
@@ -42,7 +64,12 @@ export const DrivingExamCommandSchema = z.discriminatedUnion("action", [
     .object({ action: z.literal(DRIVING_EXAM_ACTION.SAFETY), ...attempt })
     .strict(),
   z
-    .object({ action: z.literal(DRIVING_EXAM_ACTION.JUDGE), ...attempt })
+    .object({
+      action: z.literal(DRIVING_EXAM_ACTION.JUDGE),
+      ...attempt,
+      /** Kết quả client tự chấm. Bỏ trống thì máy chủ chấm theo đường xe đã ghi. */
+      report: DrivingPracticeReportSchema.optional(),
+    })
     .strict(),
   z
     .object({ action: z.literal(DRIVING_EXAM_ACTION.ABANDON), ...attempt })

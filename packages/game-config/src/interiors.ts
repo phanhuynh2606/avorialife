@@ -1,7 +1,7 @@
 // Cảnh trong nhà (showroom…): toạ độ riêng của phòng, gốc góc trong-trái, x sang phải, y hướng ra cửa (= +z trong 3D).
 // Realtime coi mỗi phòng là 1 vùng "in:<mã>"; presence vẫn ghi chỗ cửa ngoài phố để API kiểm "đứng gần" như cũ.
 import type { MinigameCode } from "./minigame";
-import { DRIVING_GROUND, DRIVING_LICENSE, DRIVING_LOBBY_WALLS, DRIVING_CHECK_IN, DRIVING_PRECINCTS, DRIVING_YARDS, DRIVING_LEGACY, drivingBIslandBlocks, DRIVING_FORMER_B, DRIVING_FORMER_B_ISLANDS, drivingCoursePrecinct, drivingFences, LICENSE_CENTER_POI } from "./driving-exam";
+import { DRIVING_GROUND, DRIVING_LICENSE, DRIVING_LOBBY_WALLS, DRIVING_CHECK_IN, DRIVING_PRECINCTS, DRIVING_YARDS, DRIVING_LEGACY, drivingBIslandBlocks, drivingRampBlocks, DRIVING_FORMER_B, DRIVING_FORMER_B_ISLANDS, drivingCoursePrecinct, drivingFences, LICENSE_CENTER_POI } from "./driving-exam";
 import { HANOI_VEHICLE_FOOTPRINTS } from "./hanoi-vehicle-collision";
 import { DRIVING_LOBBY_FURNITURE, waitingBenchSolid, YARD_BENCHES } from "./driving-ground-layout";
 import { HANG_HANH, HANG_HANH_NAME, HANG_HANH_SIZE, hangHanhPoint, hangHanhSolids } from "./hang-hanh";
@@ -543,7 +543,9 @@ export function interiorWalkable(code: string, p: Point, r = 0.3, room = 1): boo
 export function drivingGroundWalkable(p: Point, vehicle: VehicleCode, code?: string): boolean {
   const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[vehicle]!;
   const yard = drivingCoursePrecinct(p);
-  return interiorWalkable(code ?? (yard ? DRIVING_YARDS[yard].code : DRIVING_LEGACY.code), p, Math.hypot(half, Math.max(rear, front)));
+  const room = code ?? (yard ? DRIVING_YARDS[yard].code : DRIVING_LEGACY.code);
+  const r = Math.hypot(half, Math.max(rear, front));
+  return !(room === DRIVING_YARDS.B.code && drivingRampBlocks(p, r)) && interiorWalkable(room, p, r);
 }
 
 function showroomWalkable(def: ShowroomDef, p: Point, r: number): boolean {

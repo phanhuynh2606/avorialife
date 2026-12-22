@@ -44,6 +44,8 @@ const RIDE_VIEWS = [
     eyeZ: -0.13,
   },
 ] as const;
+/** Sa hình xe máy: camera cao và chúc xuống để thấy bánh xe so với hai vạch và khúc cua kế tiếp. */
+const COURSE_VIEW = { dist: 9.5, polar: 0.88, height: 0.6, ahead: 2.2 };
 /** Màn hình dọc (điện thoại cầm đứng): góc ngang hẹp nên mở FOV dọc và lùi camera xe để vẫn thấy hai bên đường. */
 const PORTRAIT = { fovAdd: 16, rideDist: 1.2 };
 
@@ -107,6 +109,8 @@ interface PlayerCameraFrame {
   outdoor?: boolean;
   riding: boolean;
   activeVehicle: VehicleKind;
+  /** Đang lái xe máy trong sân sa hình. */
+  course?: boolean;
   carCode?: VehicleCode;
   riderSeat?: ReturnType<typeof vehicleRiderSeat>;
   carZoom?: number;
@@ -140,6 +144,7 @@ export function updatePlayerCamera({
   outdoor = city,
   riding,
   activeVehicle,
+  course = false,
   carCode,
   riderSeat,
   carZoom = 1,
@@ -188,7 +193,7 @@ export function updatePlayerCamera({
       : viewBlend.current +
         ((targetFirst ? 1 : 0) - viewBlend.current) * (1 - Math.exp(-8 * dt));
   const u = viewBlend.current;
-  const v3 = RIDE_VIEWS[0];
+  const v3 = course ? COURSE_VIEW : RIDE_VIEWS[0];
   const v1 = RIDE_VIEWS[1];
   firstPersonRef.current = !!ride && u > 0.55;
   // Ô tô nhìn qua kính chắn gió; xe hai bánh chúc xuống để thấy tay lái.
@@ -196,7 +201,7 @@ export function updatePlayerCamera({
   const fpDrop1 = v1.dist * Math.cos(firstPolar);
   const riderOffset = VEHICLE_RIDER[activeVehicle];
   const seat = activeVehicle !== "car" && riderSeat ? riderSeat : riderOffset;
-  const ahead3 = v3.ahead + sp * 0.5;
+  const ahead3 = v3.ahead + (course ? 0 : sp * 0.5);
   const ahead1 = v1.dist * Math.sin(firstPolar);
   const ahead = ride
     ? (v1.eyeZ + seat.z + ahead1) * u + (riderOffset.z + ahead3) * (1 - u)
@@ -222,7 +227,7 @@ export function updatePlayerCamera({
     2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2) / (16 / 9)),
   );
   const driverFov = activeVehicle !== "car" ? v1.bikeFov : windshield ? 76 : v1.fov;
-  const wantFov = (ride ? v3.fov + (driverFov - v3.fov) * u : walkFov) + (portrait ? PORTRAIT.fovAdd : 0);
+  const wantFov = (ride ? RIDE_VIEWS[0].fov + (driverFov - RIDE_VIEWS[0].fov) * u : walkFov) + (portrait ? PORTRAIT.fovAdd : 0);
   const wantNear = ride && u > 0.12 ? 0.05 : 0.35;
   if (
     Math.abs(persp.fov - wantFov) > 0.05 ||

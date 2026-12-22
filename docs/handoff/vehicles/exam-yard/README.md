@@ -14,3 +14,11 @@ Xem [số đo, các điều chỉnh cho game và kết quả kiểm tra](../../.
 [Ô tô ở đường chữ S, 1366 × 768](drill-b.jpg) · [Xe máy ở vòng số 8, 375 × 812](drill-a1.jpg)
 
 Chrome chạy trực tiếp màn luyện trên sân thật qua trang kiểm tra tạm. Dùng W chạy thẳng ra ngoài đường cong để kiểm lỗi rồi nhấn Thử lại. Xe về cọc đầu và đồng hồ đặt lại. Ảnh di động dùng mô phỏng cảm ứng. Chưa kiểm luồng từ tài khoản đăng nhập.
+
+## Sửa ngày 23/12/2026
+
+![Sân A1, 1366 px và 375 px](a1-lan-moi.jpg)
+
+![Vạch sang đường sân B](b-loi-sang-duong.jpg)
+
+Edge, WebGPU, bản build production qua trang thử tạm.

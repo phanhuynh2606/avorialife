@@ -331,6 +331,17 @@ export function drivingRampHeight(x: number, y: number) {
   return Math.max(0, Math.min(ramp.climb, run)) * ramp.grade;
 }
 
+/** Đoạn dốc đủ cao để có thành bên; chân dốc thấp hơn mức này xe vẫn lăn qua được. */
+export const drivingRampWalled = (x: number) =>
+  drivingRampHeight(x, DRIVING_B_RAMP.y) > 0.15;
+
+/** Tâm xe nằm trong thân dốc nhìn từ bên hông: ngoài mặt dốc nhưng chưa cách thành một bán kính xe. */
+export function drivingRampBlocks({ x, y }: Point, r: number) {
+  const { y: middle, halfWidth } = DRIVING_B_RAMP;
+  const off = Math.abs(y - middle);
+  return drivingRampWalled(x) && off >= halfWidth && off < halfWidth + r;
+}
+
 const FENCE_DEPTH = 0.24;
 export function drivingFences(
   room: (typeof DRIVING_PRECINCTS)[keyof typeof DRIVING_PRECINCTS],

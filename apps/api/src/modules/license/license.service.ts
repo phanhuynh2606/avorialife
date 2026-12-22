@@ -95,6 +95,17 @@ function view(
   };
 }
 
+// PO chọn để client chấm sa hình (23/12/2026); máy chủ chỉ loại lượt đậu nhanh hơn xe chạy hết đường.
+const MAX_COURSE_MPS = 20;
+const minPracticeMs = ({ checkpoints }: Snapshot["course"]) =>
+  (checkpoints.reduce(
+    (sum, p, i) =>
+      i ? sum + Math.hypot(p.x - checkpoints[i - 1]!.x, p.y - checkpoints[i - 1]!.y) : 0,
+    0,
+  ) /
+    MAX_COURSE_MPS) *
+  1000;
+
 @Injectable()
 export class LicenseService {
   constructor(
@@ -338,6 +349,17 @@ export class LicenseService {
         attempt.deadlineAt &&
         attempt.cityVisit
       ) {
+        if (command.report) {
+          const { result } = command.report;
+          const fastest =
+            attempt.startedAt.getTime() + minPracticeMs(snapshot.course);
+          if (result !== "passed" || now.getTime() < fastest)
+            return fail(
+              result === "passed" ? "interrupted" : result,
+              result === "timeout" ? attempt.deadlineAt : now,
+            );
+          return save(await this.pass(tx, player, attempt.license));
+        }
         const samples = (await this.redis.readList(drivingPathKey(attempt.id)))
           .reverse()
           .map((raw) => DrivingTraceSampleSchema.parse(JSON.parse(raw)));
@@ -362,15 +384,23 @@ export class LicenseService {
           return view(attempt, next);
         if (result !== "passed")
           return fail(result, result === "timeout" ? attempt.deadlineAt : now);
-        if (!player.drivingLicenses.includes(attempt.license))
-          await tx.player.update({
-            where: { id: playerId },
-            data: { drivingLicenses: { push: attempt.license } },
-          });
-        return save({ phase: PASSED, result });
+        return save(await this.pass(tx, player, attempt.license));
       }
       return view(attempt);
     });
+  }
+
+  private async pass(
+    tx: Prisma.TransactionClient,
+    player: { id: string; drivingLicenses: string[] },
+    license: string,
+  ) {
+    if (!player.drivingLicenses.includes(license))
+      await tx.player.update({
+        where: { id: player.id },
+        data: { drivingLicenses: { push: license } },
+      });
+    return { phase: PASSED, result: "passed" };
   }
 
   private async assertLobbyStation(

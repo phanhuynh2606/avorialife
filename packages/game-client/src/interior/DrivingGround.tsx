@@ -156,8 +156,9 @@ export function DrivingGround({
           />
         </>
       )}
+      {/* Treo thấp: camera nhìn từ trên xuống, treo cao thì mũi chỉ lệch hẳn khỏi vòng đích. */}
       {target && (
-        <mesh position={[target.x, theoryX === undefined ? 2.45 : 1.7, target.y]} scale={theoryX === undefined ? 1 : 0.6} rotation-x={Math.PI} renderOrder={100}>
+        <mesh position={[target.x, theoryX === undefined ? 0.9 : 1.7, target.y]} scale={theoryX === undefined ? 1 : 0.6} rotation-x={Math.PI} renderOrder={100}>
           <coneGeometry args={[0.35, 0.75, 8]} />
           <meshBasicMaterial color="#ffca36" depthTest={false} depthWrite={false} transparent />
         </mesh>

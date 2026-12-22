@@ -190,7 +190,8 @@ export type GameCommand =
       course?: DrivingCourse;
       theoryX?: number;
       target?: { x: number; y: number };
-      checkpoint: number;
+      /** Cọc kế tiếp; bỏ trống khi không còn bài để không vẽ vòng đích cũ. */
+      checkpoint?: number;
       // Mốc chu kỳ đèn theo giờ máy người chơi (hạn thi đã trừ lệch giờ server).
       signalEpoch?: number;
     }

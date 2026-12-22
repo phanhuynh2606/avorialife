@@ -27,51 +27,95 @@ function arc(
   }
 }
 
+type Lane = readonly (readonly [x: number, y: number, half: number])[];
+const LOOP = { left: 112, right: 121, y: 48, inner: 3.75, outer: 5.25 } as const;
+const turn = (x: number, y: number, from: number, to: number, a: number, b: number): Lane =>
+  Array.from({ length: 25 }, (_, i) => {
+    const t = i / 24;
+    const angle = from + (to - from) * t;
+    return [x + 4.5 * Math.cos(angle), y + 4.5 * Math.sin(angle), a + (b - a) * t];
+  });
+// Hai làn nối vào vòng số 8 bám đúng cọc chấm 0→17 và 19→21.
+const BIKE_ENTRY: Lane = [[110, 41, 0.75], [115.18, 44.82, 0.75]];
+const BIKE_EXIT: Lane = [
+  [117.82, 51.18, 0.75],
+  [121, 55, 0.75],
+  [128, 56, 0.6],
+  ...turn(146, 60.5, -Math.PI / 2, Math.PI / 2, 0.6, 1.5),
+  ...turn(128, 69.5, -Math.PI / 2, -1.5 * Math.PI, 1.5, 0.75),
+  [143, 74, 0.75],
+];
+
+/** Hai mép của làn, nối góc nhọn để không hở ở chỗ đổi hướng. */
+function laneEdges(lane: Lane): [Point, Point][] {
+  return lane.map(([x, y, half], i) => {
+    const [px, py] = lane[i - 1] ?? [x, y];
+    const [nx, ny] = lane[i + 1] ?? [x, y];
+    const a = Math.atan2(y - py, x - px);
+    const b = Math.atan2(ny - y, nx - x);
+    const before = i === 0 ? b : a;
+    const bend = i === lane.length - 1 ? 0 : Math.atan2(Math.sin(b - before), Math.cos(b - before)) / 2;
+    const angle = before + bend + Math.PI / 2;
+    const r = half / Math.cos(bend);
+    const dx = r * Math.cos(angle);
+    const dy = r * Math.sin(angle);
+    return [{ x: x - dx, y: y - dy }, { x: x + dx, y: y + dy }];
+  });
+}
+
+function laneDistance(p: Point, lane: Lane) {
+  const [[ax, ay], [bx, by]] = [lane[0]!, lane[1]!];
+  const t = ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2);
+  const k = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - ax - k * (bx - ax), p.y - ay - k * (by - ay));
+}
+
 export function paintBike(edge: Edge) {
-  for (const x of [112, 121]) {
-    arc(edge, x, 48, 3.75, 0, 2 * Math.PI);
+  const { left, right, y, inner, outer } = LOOP;
+  for (const [x, other, lane] of [[left, right, BIKE_ENTRY], [right, left, BIKE_EXIT]] as const) {
+    arc(edge, x, y, inner, 0, 2 * Math.PI);
+    // Mép ngoài chỉ hở ở chỗ hai vòng giao nhau và ở miệng làn vào, làn ra.
     arc(
-      edge,
-      x,
-      48,
-      5.25,
-      0,
-      2 * Math.PI,
-      (p) =>
-        Math.abs(p.x - 116.5) < 0.84 ||
-        (x === 112 && p.y < 45 && p.x > 111 && p.x < 114) ||
-        (x === 121 && p.y > 51 && p.x > 118 && p.x < 121),
+      edge, x, y, outer, 0, 2 * Math.PI,
+      (p) => Math.hypot(p.x - other, p.y - y) < outer || laneDistance(p, lane) < 0.75,
+      360,
     );
+    const edges = laneEdges(lane);
+    for (const side of [0, 1] as const)
+      for (let i = 1; i < edges.length; i++) {
+        const from = edges[i - 1]![side];
+        const to = edges[i]![side];
+        // Phần làn nằm trong vòng tròn không kẻ vạch, tránh cắt ngang đường chạy.
+        const steps = Math.hypot(from.x - x, from.y - y) < outer || Math.hypot(to.x - x, to.y - y) < outer ? 60 : 1;
+        const at = (k: number) => ({ x: from.x + ((to.x - from.x) * k) / steps, y: from.y + ((to.y - from.y) * k) / steps });
+        let start: Point | undefined;
+        for (let k = 0; k < steps; k++) {
+          const m = at(k + 0.5);
+          if (steps > 1 && Math.hypot(m.x - x, m.y - y) < outer) {
+            if (start) edge(start, at(k));
+            start = undefined;
+          } else start ??= at(k);
+        }
+        if (start) edge(start, to);
+      }
   }
-  for (const side of [-1, 1]) {
-    edge(
-      { x: 110 + side * 0.6, y: 41 - side * 0.6 },
-      { x: 112.5 + side * 0.6, y: 43.5 - side * 0.6 },
+}
+
+/** Các mảnh mặt đường A1, dùng chung tuyến với vạch sơn. */
+export function bikeLaneQuads(): [Point, Point, Point, Point][] {
+  const { left, right, y, inner, outer } = LOOP;
+  const strips = [BIKE_ENTRY, BIKE_EXIT].map(laneEdges);
+  for (const x of [left, right])
+    strips.push(
+      Array.from({ length: 65 }, (_, i) => {
+        const a = (i / 64) * 2 * Math.PI;
+        const at = (r: number) => ({ x: x + r * Math.cos(a), y: y + r * Math.sin(a) });
+        return [at(outer), at(inner)];
+      }),
     );
-    edge({ x: 120, y: 54.5 + side * 0.75 }, { x: 128, y: 56 + side * 0.6 });
-    for (const [y, width, end] of [
-      [56, 0.6, 146],
-      [65, 1.5, 146],
-      [74, 0.75, 143],
-    ] as const)
-      edge({ x: 128, y: y + side * width }, { x: end, y: y + side * width });
-    arc(
-      edge,
-      146,
-      60.5,
-      (t) => 4.5 + side * (0.6 + 0.9 * t),
-      -Math.PI / 2,
-      Math.PI / 2,
-    );
-    arc(
-      edge,
-      128,
-      69.5,
-      (t) => 4.5 + side * (0.75 + 0.75 * t),
-      Math.PI / 2,
-      1.5 * Math.PI,
-    );
-  }
+  return strips.flatMap((strip) =>
+    strip.slice(1).map((pair, i): [Point, Point, Point, Point] => [...strip[i]!, ...pair]),
+  );
 }
 function polyline(edge: Edge) {
   return (...path: [number, number][]) =>
@@ -86,7 +130,9 @@ export function paintCar(edge: Edge) {
   const line = polyline(edge);
   for (const side of [-1, 1]) {
     const w = side * 1.75;
-    line([187, 98 + w], [206, 98 + w]);
+    // Vạch mép ngắt ở lối sang đường, từ vạch dừng tới hết các sọc.
+    line([187, 98 + w], [196.6, 98 + w]);
+    line([200.7, 98 + w], [206, 98 + w]);
     line(
       [246, 98 + w],
       [251 + w * 0.4, 98 + w],

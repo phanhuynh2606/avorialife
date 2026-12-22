@@ -1,6 +1,15 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.23",
+    date: "23/12/2026",
+    items: [
+      "Thi sa hình: ôm cua sát phía trong mà vẫn đúng làn thì không còn bị báo ra ngoài vạch. Mạng chậm hay máy khựng cũng không làm bạn trượt.",
+      "Sân A1 có góc nhìn cao hơn, làn đường rõ màu và mũi tên chỉ hướng vòng số 8.",
+      "Sân B sửa vạch sang đường, vạch dừng. Xe không còn lọt qua bó vỉa trên dốc.",
+    ],
+  },
+  {
     version: "2026.12.22",
     date: "22/12/2026",
     items: [

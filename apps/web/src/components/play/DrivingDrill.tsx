@@ -62,6 +62,9 @@ export function DrivingDrill({
       const now = Date.now();
       if (!start) start = now;
       const deadline = start + drill.seconds * 1000;
+      // Máy khựng thì bù mẫu tại chỗ cũ, không coi là mất dấu xe.
+      for (let at = (samples.at(-1)?.at ?? now) + 300; at < now; at += 300)
+        samples.push({ ...samples.at(-1)!, at });
       samples.push({
         ...pose,
         at: now,
