@@ -6,6 +6,7 @@ import { useDispose } from "./hooks/use-dispose";
 import * as THREE from "three/webgpu";
 import { houseSize } from "./farm/layout";
 import { E, makeKit, slopeFrame, v } from "./kit";
+import { Tree } from "./trees";
 
 // Bảng màu lấy từ ô màu của bản vẽ
 const COLORS = {
@@ -29,9 +30,7 @@ const COLORS = {
   bamboo: "#b89a55",
   trim: "#f7ecd0",
   shutter: "#3f8268",
-  green: "#5f9a3c",
   lamp: "#ffe3a6",
-  pink: "#e2568f",
 } as const;
 type Part = keyof typeof COLORS;
 
@@ -41,6 +40,10 @@ type Opening = { x: number; w: number; y0: number; h: number; door?: boolean };
 const PITCH = (32 * Math.PI) / 180;
 // Mái hiên gãy dốc thoải hơn mái chính để mép mái nằm trên đầu cột, không che kín tường như mái thẳng một dốc
 const PORCH_PITCH = (16 * Math.PI) / 180;
+const GROUND_H3 = 2.7;
+const BALCONY_Y = 0.4 + GROUND_H3 + 0.22; // mặt sàn ban công cấp 3
+// Chậu hoa giấy sát lan can ban công: x, góc xoay, cỡ
+const BALCONY_POTS = [[-4.45, 0.4, 1.05], [-3.5, 2.3, 0.9], [3.5, 1.2, 0.9], [4.45, 3.1, 1.05]] as const;
 const T = 0.2; // dày tường
 const BASE = 0.55; // chân tường đá
 
@@ -49,7 +52,7 @@ function build(level: HouseLevel) {
   const { W, D, porch, wing } = houseSize(level),
     front = D / 2 + porch,
     P = level === 1 ? 0.22 : 0.4, // cao nền
-    H = level === 1 ? 2.3 : level === 2 ? 2.5 : 2.7, // cao tường trệt trên nền
+    H = level === 1 ? 2.3 : level === 2 ? 2.5 : GROUND_H3, // cao tường trệt trên nền
     WALL: Part = level === 1 ? "mud" : "wall",
     FOOT: Part = level === 1 ? "mudBase" : "stone";
   const top = P + H,
@@ -244,7 +247,7 @@ function build(level: HouseLevel) {
       H2 = 2.35,
       cz2 = -D / 2 + D2 / 2,
       f2 = cz2 + D2 / 2,
-      floor = top + 0.22,
+      floor = BALCONY_Y,
       rail = D / 2 - 0.05;
     add("trim", box(W + 0.3, 0.22, D + 0.2), [0, top + 0.11, 0], E(0, 0, 0), 0.02);
     const up = (o: Opening): Opening => ({ ...o, h: o.door ? 1.95 : 1 });
@@ -272,13 +275,6 @@ function build(level: HouseLevel) {
     const rx = W / 2 - 0.1;
     railBox(-rx, rail, rx, rail);
     for (const s of [-1, 1]) railBox(s * rx, f2 + 0.1, s * rx, rail);
-    // Hoa giấy rủ từ hai đầu ban công xuống mái hiên
-    for (const s of [-1, 1])
-      for (let k = 0; k < 44; k++) {
-        const t = k / 44,
-          r = 0.09 + Math.abs(rnd()) * 0.1;
-        add(k % 3 === 0 ? "green" : "pink", new THREE.IcosahedronGeometry(r, 0), [s * (rx - t * 2.1 + rnd() * 0.3), floor + 0.95 + rnd() * 0.35 - (k % 4) * 0.2, rail + 0.1 + (k % 4) * 0.1 + rnd() * 0.12], E(rnd() * 3, rnd() * 3, 0), 0.14);
-      }
     // Đôi đèn sân trước thềm
     for (const s of [-1, 1]) {
       const x = s * 3.4,
@@ -342,7 +338,7 @@ export function House(props: { position?: [number, number, number]; rotationY?: 
           <meshStandardMaterial
             vertexColors
             roughness={p === "jar" ? 0.4 : 0.85}
-            flatShading={p === "tile" || p === "smoke" || p === "pink" || p === "green" || p === "straw" || p === "strawDark"}
+            flatShading={p === "tile" || p === "smoke" || p === "straw" || p === "strawDark"}
             side={p === "tile" ? THREE.DoubleSide : THREE.FrontSide}
             emissive={GLOW[p] ? COLORS[p] : "#000000"}
             emissiveIntensity={GLOW[p] ?? 0}
@@ -350,6 +346,9 @@ export function House(props: { position?: [number, number, number]; rotationY?: 
             opacity={p === "smoke" ? 0.75 : 1}
           />
         </mesh>
+      ))}
+      {level === 3 && BALCONY_POTS.map(([x, yaw, scale]) => (
+        <Tree key={x} kind="bougainvillea" position={[x, BALCONY_Y, houseSize(3).D / 2 - 0.4]} rotationY={yaw} scale={scale} />
       ))}
     </group>
   );
