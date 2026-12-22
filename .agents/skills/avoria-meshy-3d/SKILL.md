@@ -27,6 +27,8 @@ Generate stylized Vietnamese 3D game assets matching Avoria Life's Art Bible (so
 
 ## Mode 1 — Character Outfits (Keep Exact Original Face)
 
+Với đồ rời trong `/lab/wardrobe`, dùng [avoria-meshy-wardrobe](../avoria-meshy-wardrobe/SKILL.md) để giữ rig của base. Mode 1 áp dụng cho preset nguyên người.
+
 **Mandatory:** Always attach the base character's reference image from `design/presets/` before generating an outfit image or 3D model. Never generate a face from text alone.
 
 | Base Character | Reference Image (attach this) | Style Notes |

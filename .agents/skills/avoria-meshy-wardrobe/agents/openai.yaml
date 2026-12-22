@@ -1,0 +1,4 @@
+interface:
+  display_name: "Avoria · Trang phục Blender và Meshy"
+  short_description: "Dựng đồ rời thủ công hoặc bằng Meshy, duyệt trong Blender"
+  default_prompt: "Dùng $avoria-meshy-wardrobe dựng thủ công một áo trên base hiện có, tách vùng đổi màu và mở trong Blender để tôi duyệt."

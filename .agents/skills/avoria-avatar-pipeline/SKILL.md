@@ -5,6 +5,8 @@ description: Use when adding, replacing, or fixing player characters (preset Mes
 
 # Avoria Character Pipeline (nhân vật chọn sẵn)
 
+Với tóc, áo, quần hoặc giày dép thay riêng trong `/lab/wardrobe`, dùng [avoria-meshy-wardrobe](../avoria-meshy-wardrobe/SKILL.md). Các quy tắc dưới đây áp dụng cho preset nguyên người.
+
 Người chơi **chọn 1 nhân vật dựng sẵn** (không còn tóc/áo/quần rời). Mỗi nhân vật là 1 mesh + 1 material, xương chuẩn Mixamo; động tác dùng chung 1 file. Đổi màu áo/quần/tóc bằng mask (nếu nhân vật có mask).
 
 **Nguyên tắc số 1: AI không sửa hình học hay weight của mô hình.** AI chỉ đóng gói bằng script, kiểm tra, khai báo config và sửa code game. Lỗi lưới/weight thì báo user sửa trong Blender hoặc làm lại ở Meshy.
