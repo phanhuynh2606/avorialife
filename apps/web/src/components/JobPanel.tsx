@@ -17,6 +17,7 @@ import { Barista } from "./Barista";
 import { InviteButton } from "./play/VoiceDock";
 import { AlertDialog } from "./ui";
 import { WardShift, WorkResult } from "./work/WardShift";
+import { StallShift } from "./work/FoodShift";
 import { TeaShift } from "./work/DrinkShift";
 
 type Rt = ReturnType<typeof createRealtimeClient> | null;
@@ -188,6 +189,8 @@ export function JobTracker({ rt }: { rt: Rt }) {
   useEffect(() => {
     if (s) last.current = s;
   }, [s]);
+  if (!s && finished?.reason === "done" && finished !== closed && ended?.stall)
+    return <WorkResult name={J.stall.name} done={ended.stall.completed} goal={ended.stall.targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
   if (!s && finished?.reason === "done" && finished !== closed && ended?.challenge && (ended.job === "papers" || ended.job === "pour"))
     return <WorkResult name={J[ended.job].name} done={ended.challenge.completed} goal={J[ended.job].targetOrders} finished={finished} onClose={() => setClosed(finished)} />;
   if (!s) return st?.career && rt ? <Barista view={st.career} send={rt.careerAct} serverNow={st.serverNow??Date.now()}/> : null;
@@ -342,6 +345,8 @@ export function JobTracker({ rt }: { rt: Rt }) {
 
   if (s.job === "stall" && s.stall) {
     const stall = s.stall;
+    if (!plain) return <StallShift stall={stall} now={serverNow} left={left} onAct={(code) => rt?.actJob(code)}
+      onQuit={() => rt?.quitJob()} onFailed={() => setPlain(true)} />;
     const recipe = STALL_RECIPES.find((r) => r.code === stall.orderCode) ?? STALL_RECIPES[0]!;
     const orderRemaining = Math.max(0, stall.orderEndsAt - Math.max(serverNow, stall.orderStartedAt));
     return (

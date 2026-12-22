@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CareerIntent, CareerView } from "@avoria/contracts";
 import { DiningRoom } from "./DiningRoom";
+import { DiningShift } from "./work/FoodShift";
 import { Checkout } from "./Checkout";
 import { BaristaShift } from "./work/DrinkShift";
 import { ShopShift } from "./work/ShopShift";
@@ -109,6 +110,9 @@ export function Barista({ view: v, serverNow, send }: Props) {
   const card = dining ? v.restaurant : retail ? v.retail : v;
   const unit = dining ? "phiếu" : retail ? "giỏ" : "ly";
   const total = c?.endsAt ? v.cups : 1;
+  if (c?.dining && !plain && !c.replaced && c.completed < total)
+    return <DiningShift key={c.id} shift={c} tables={c.dining} now={now} total={total} send={send}
+      onMinimize={() => minimize(true)} onFailed={() => setPlain(true)} />;
   if (c?.register && !plain && !c.replaced && c.completed < total)
     return (
       <ShopShift

@@ -42,6 +42,10 @@
       "types": "./dist/work/DrinkBar.d.ts",
       "default": "./dist/work/DrinkBar.js"
     },
+    "./food-counter": {
+      "types": "./dist/work/FoodCounter.d.ts",
+      "default": "./dist/work/FoodCounter.js"
+    },
     "./shop-counter": {
       "types": "./dist/work/ShopCounter.d.ts",
       "default": "./dist/work/ShopCounter.js"
