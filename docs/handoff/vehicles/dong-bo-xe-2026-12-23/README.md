@@ -1,5 +1,58 @@
 ﻿# Đồng bộ xe · 23/12/2026
 
+## Vòng 2 · Đồng bộ hình khối xe phố
+
+Mốc so sánh là `f9fcb15c` sau khi merge main cục bộ. Commit `73bcec0b` sửa sáu xe chơi được, `97193715` thay bảy xe nền.
+
+[Cả 25 xe cùng khung hình](v2-lineup.webp) · [Ba góc của sáu xe đã sửa](v2-player.webp) · [Bảy xe nền cạnh hatchback trắng](v2-street.webp)
+
+![Đội xe trên phố Tràng Tiền](v2-street.webp)
+
+**Tự đánh giá.** Ở khoảng cách chơi, xe nền và xe người chơi có cùng dáng mái, kính và hốc bánh. Nhìn gần vẫn phân biệt được qua mâm bốn chấu dùng chung, lưới tản nhiệt đơn giản, ít đường ghép cửa và kính kín. Coupe còn nhiều chi tiết vẽ trên texture hơn sedan. Tài xế Crab dạng khối vẫn khác avatar.
+
+| GLB nền | Nguồn thân | Tam giác trước → sau | Rộng × cao × dài sau (m) | Byte trước → sau |
+|---|---|---:|---|---:|
+| npc_lp2 | Coupe | 1.924 → 2.696 | 2,067 × 1,329 × 4,619 | 64.660 → 100.668 |
+| npc_lp3 | Hatchback | 2.264 → 2.959 | 1,966 × 1,436 × 4,790 | 62.880 → 47.244 |
+| npc_lp4 | Jeep | 2.461 → 2.961 | 2,435 × 2,005 × 5,052 | 64.724 → 52.116 |
+| npc_lp7 | Sedan điện | 2.188 → 2.600 | 2,223 × 1,352 × 4,885 | 60.116 → 39.068 |
+| npc_lp8 | Strale | 2.254 → 2.961 | 2,502 × 1,399 × 5,236 | 63.292 → 44.064 |
+| npc_lp9 | SUV cỡ lớn | 2.304 → 2.959 | 2,351 × 1,812 × 5,137 | 65.964 → 43.960 |
+| npc_lp10 | Sedan cảnh sát hai màu, đèn nóc | 2.365 → 2.648 | 2,218 × 1,662 × 5,582 | 66.064 → 39.544 |
+
+Blender 5.3 headless dùng nguồn vòng 1, bỏ nội thất, giảm lưới bằng Decimate, giữ biên normal và dựng bánh theo tâm, bán kính, bề rộng bánh gốc. Mỗi xe có một atlas 200 × 144, riêng coupe 400 × 288 để giữ biên kính. Màu gạch, rêu, ngà, xanh trầm, đen và xám nằm trong atlas. `ambient-vehicles.ts` nhân màu sơn với sắc độ từng instance để màu phố không phủ mất màu gốc. Giữ đường dẫn, tên node, trục +Z, cơ chế quay bánh và một instanced draw mỗi mẫu. Chênh lệch tuyệt đối lớn nhất so với GLB nền cũ là 0,36% chiều rộng, 0,16% chiều dài và 4,02% chiều cao. Bảy GLB giảm từ 447.700 xuống 366.664 byte.
+
+| Xe chơi được | Thay đổi | Tam giác trước → sau |
+|---|---|---:|
+| car_hatchback | Nâng chân kính, kéo dài mui, dựng cột giữa, đuôi đứng hơn | 8.083 → 8.299 |
+| jeep | Bo góc thân và mép mui | 10.800 → 10.800 |
+| suv | Bo góc thân và mép mui | 3.369 → 3.369 |
+| sport | Cánh gió dày 94 mm, hai trụ và hai đầu bo | 11.368 → 11.908 |
+| supercar | Cùng tiết diện, điều chỉnh bề rộng và vị trí trụ | 8.583 → 9.123 |
+| supercar_ev | Falco giữ trục cửa, dùng cùng kiểu cánh gió | 10.001 → 10.541 |
+
+Script kiểm tra số scene, tên node và extras của material trên 13 GLB. Sáu xe chơi được giữ nguyên translation, rotation và scale của node có tên. Đã bỏ bước quantize vị trí Falco vì nó thay đổi transform cửa. Tổng GLB từ 10.725.060 xuống 10.612.500 byte (−1,05%). Bản sao vòng 1, 13 file Blender và script ở `D:/Project/game/Assest/xe-dong-bo-20261223/v2/`. Không dùng Meshy hay phiên Blender cổng 9876.
+
+### QA vòng 2
+
+Chrome headless qua Playwright trên cổng 3220. Ảnh cả dàn dùng camera trực giao và HDR showroom. Ảnh phố dùng WebGPU ở `/lab/city?rainbow`, 15 giờ trong game. Dàn bảy instance theo hàng với xe người chơi, dịch đội hình dọc đường và cập nhật quãng đường bánh để đối chiếu tỷ lệ. Cảnh này không kiểm tra AI giao thông.
+
+- [Garage 360°](v2-garage.webp) dùng component VehicleScene của garage trong route lab tạm đã gỡ. 18 lần ArrowRight xoay tổng cộng khoảng 451° theo tọa độ camera. Ảnh lưu bốn góc. Chưa thử mua nâng cấp.
+- [Drift](v2-drift.webp) ở `/lab/vehicles?strada=1&drive=1&id=sport`. Chuyển góc V, tăng tốc W, vào cua D và giữ Space. HUD hiện Drift ở 51 km/h và có vệt lốp.
+- [Ghế khách và Crab](v2-seats.webp) dùng sự kiện npcRide, npcRideDriver và remotes giả lập qua GameBridge. Ảnh trên có người chơi ngồi sau tài xế Crab, ảnh dưới có khách ngồi sau Cub giao hàng. Chưa kiểm tra đặt chuyến qua server, ghế phụ trong cabin kín hay hoạt ảnh lên xuống của khách.
+
+**Hiệu năng.** Next dev, Chrome WebGPU 1280 × 720, mức Thấp, DPR 0,872. Cố định camera ở Tràng Tiền với 18 instance nền (hai chiếc mỗi GLB) và một hatchback người chơi. Dừng cập nhật R3F, gọi callback render priority 1, chờ GPUQueue.onSubmittedWorkDone. Làm nóng hai lượt 15 khung, đo 32 lượt × 20 khung, bỏ bốn khung đầu mỗi lượt. Trung vị tăng từ **1,700 lên 1,953 ms/khung**, trung bình từ 1,785 lên 2,054 và p95 của các lượt từ 2,580 lên 3,110. Hai lần tải trang độc lập, không khóa xung hay cô lập tải máy. Đây là thời gian render tĩnh, chưa thể quy toàn bộ mức tăng cho GLB hoặc suy ra FPS khi lái. Log v2-old và v2-final đi kèm script v2bench ngoài repo.
+
+Từ gốc repo, install frozen, Prisma generate và build packages qua như vòng 1. Typecheck game-client và web qua. `pnpm exec prettier --check packages/game-client/src/hanoi/ambient-vehicles.ts` và `git diff --check` qua. Vitest qua 95/95, có cảnh báo deprecation Three.js CJS. Chưa đo mobile hoặc build production.
+
+```sh
+pnpm exec vitest run --maxWorkers=2 packages/game-client/test/ambient-vehicles.spec.ts packages/game-client/test/ambient-traffic.spec.ts packages/game-client/test/vehicle-paint.spec.ts packages/game-client/test/driver-door.spec.ts packages/game-client/test/car-details.spec.ts packages/game-client/test/vehicle-motion.spec.ts packages/game-client/test/remote-vehicle-transition.spec.ts packages/game-config/test/vehicles.spec.ts
+```
+
+**Có gì mới đề xuất** — Xe trên phố nay cùng kiểu dáng với xe bạn lái. Hatchback có mui dài hơn, xe gầm cao bo góc mềm hơn và xe thể thao có cánh gió chắc chắn hơn.
+
+## Vòng 1 · Đồng bộ vật liệu
+
 Commit triển khai `57d8c0c8`. Phạm vi gồm 16 xe chơi được và 9 GLB nền. Crab dùng chung `npc/ebike.glb` theo `NpcRideDrivers.tsx`. Giữ Falco ở `supercar_ev`, Strale ở `muscle`. Các mẫu thử trong `lab/imported`, bản lưu thiết kế cũ, mâm và cabin rời không phải xe mới trong danh mục.
 
 ## Chuẩn và hai vòng chỉnh
