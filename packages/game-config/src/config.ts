@@ -1,3 +1,4 @@
+import { DECOR_OFFERS } from "./decor";
 import { WardrobeSchema, WARDROBE_CONFIG } from "./wardrobe/config";
 // =============================================================
 // Config gameplay có version (ADR-026): số trong file này chỉ là bản mặc định để seed v1.
@@ -130,6 +131,7 @@ const ShopSchema = z.object({
     }),
   ),
   mealsDailyLimit: int,
+  decorCatalogVersion: z.literal(1).default(1),
   // Suất bán thêm ngoài giá Xu của hạt/phân (ADR-030): đồ Lượng, đồ sự kiện có hạn, giới hạn lượt
   offers: z
     .record(
@@ -790,6 +792,11 @@ export type MinigameConfig = GameplayConfig["minigame"];
 
 /** Đọc được cả snapshot cũ. Admin gửi đủ các trường hiện hành khi publish. */
 export function parseStoredConfigPayload<D extends ConfigDomain>(domain: D, payload: unknown) {
+  // Bổ sung cho snapshot cũ một lần, không khôi phục suất Admin đã xoá ở bản mới.
+  if (domain === "shop" && payload && typeof payload === "object" && !("decorCatalogVersion" in payload)) {
+    const shop = parseConfigPayload("shop", payload);
+    return parseConfigPayload(domain, { ...shop, offers: { ...DECOR_OFFERS, ...shop.offers } });
+  }
   if (domain === "shipper" && payload && typeof payload === "object" && "dailyXuCaps" in payload) {
     const { dailyXuCaps: _retired, ...shipper } = payload;
     return parseConfigPayload(domain, shipper);

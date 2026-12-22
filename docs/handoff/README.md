@@ -12,6 +12,7 @@
 | `city/`     | Phố, địa điểm, cửa hàng, NPC và chỉ đường                |
 | `client/`   | Hoạt ảnh, âm thanh, đồ họa, giao diện chung và hiệu năng |
 | `gameplay/` | Nghề nghiệp, nông trại, thú cưng và mô phỏng kinh tế     |
+| `garden/` | [Trang trí vườn, danh mục và kiểm tra 30 món](garden/trang-tri-2026-12-23/README.md) |
 | `mobile/`   | HUD, cảm ứng và điện thoại trong game                    |
 | `admin/`    | Biểu mẫu và thao tác quản trị nội bộ |
 | `qa/`       | Kiểm thử liên tính năng, Admin, phiên đăng nhập và audit |

@@ -1,3 +1,4 @@
+import { DECOR_OFFERS } from "./decor";
 import { WARDROBE_CONFIG } from "./wardrobe/config";
 import { ACHIEVEMENTS, ACHIEVEMENT_DEFAULTS } from "./achievements";
 export * from "./achievements";
@@ -525,7 +526,8 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   shop: {
     meals: SHOP_MEALS,
     mealsDailyLimit: SHOP_MEALS_DAILY_LIMIT,
-    offers: {},
+    decorCatalogVersion: 1,
+    offers: DECOR_OFFERS,
   },
   // Parse để điền mặc định (minLevel, enabled, deliver…) cho bản seed
   quest: parseConfigPayload("quest", {

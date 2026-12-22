@@ -4,6 +4,7 @@ import { PlaqueRequestSchema } from "@avoria/contracts";
 import { getDatabaseClient } from "@avoria/database";
 import {
   DECOR_CONFIG,
+  DECOR_OFFERS,
   DEFAULT_BANNED_WORDS,
   DEFAULT_GAMEPLAY_CONFIG,
   testConfigReader,
@@ -11,6 +12,36 @@ import {
 } from "@avoria/game-config";
 import type { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { DecorService } from "../src/modules/home/decor.service";
+import { ShopService } from "../src/modules/shop/shop.service";
+
+it.skipIf(!process.env.RUN_DB_TESTS)("mua, đặt, xoay và cất đồ giữ đúng số Xu, số món và điểm", async () => {
+  const db = getDatabaseClient();
+  const config = testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as unknown as GameConfigService;
+  const shop = new ShopService(db, config);
+  const decor = new DecorService(db, config);
+  const offer = Object.values(DECOR_OFFERS)[0]!;
+  const tag = randomUUID().slice(0, 10);
+  const { id } = await db.player.create({
+    data: {
+      account: { create: { email: tag + "@garden.test", passwordHash: "test" } },
+      username: "cay" + tag, displayName: "Cây " + tag, level: offer.unlockLevel,
+      energyUpdatedAt: new Date(), wallet: { create: { gold: BigInt(offer.price) } },
+    },
+  });
+  const request = { offerId: offer.id, quantity: 1 };
+  const place = { itemCode: offer.itemCode, x: 2, z: -9, rot: 0 };
+  await expect(decor.place(id, place)).rejects.toThrow("Trong túi không có");
+  expect(await shop.buyItem(id, request, "first")).toMatchObject({ remainingGold: 0 });
+  await expect(shop.buyItem(id, request, "first")).rejects.toThrow();
+  await expect(decor.place(id, { ...place, x: -10, z: -9 })).rejects.toThrow("Chỗ này");
+  const [placed] = await decor.place(id, place);
+  expect(await decor.place(id, { ...place, id: placed!.id, rot: 1 })).toMatchObject([{ rot: 1 }]);
+  expect((await decor.collection(id)).points).toBe(DECOR_CONFIG.pointsPerItem);
+  expect(await decor.remove(id, placed!.id)).toEqual([]);
+  expect((await decor.collection(id)).points).toBe(DECOR_CONFIG.pointsPerItem);
+  expect(await db.inventoryItem.aggregate({ where: { playerId: id }, _sum: { quantity: true } }))
+    .toMatchObject({ _sum: { quantity: 1 } });
+});
 
 it("chỉ nhận chữ khắc hợp lệ và nội dung cũ", () => {
   const request = { inscription: "Vườn An Nhiên", previous: null };
@@ -50,7 +81,7 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
       },
     });
     const partial = await service.collection(id);
-    expect(partial.points).toBe(110);
+    expect(partial.points).toBe(390);
     expect(partial.sets.flatMap((s) => s.missing)).toEqual([
       DECOR_CONFIG.items[codes[0]!]!.name,
     ]);
@@ -75,8 +106,8 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
       });
     }
     expect(await service.collection(id)).toMatchObject({
-      points: 140,
-      maxPoints: 140,
+      points: 420,
+      maxPoints: 420,
       costXu: 500,
     });
     const buy = { inscription: "An Nhiên", previous: null };

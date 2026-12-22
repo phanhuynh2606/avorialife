@@ -5,7 +5,7 @@ import {
   ShopBuyRequestSchema,
   type BuyFeedRequest,
 } from "@avoria/contracts";
-import { isFishingCatch, POIS, POI_SERVICE } from "@avoria/game-config";
+import { DECOR_OFFERS, isFishingCatch, POIS, POI_SERVICE } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SEASON_NAMES, type SeasonCode } from "@avoria/game-config";
 import { GiMeal, GiPlantSeed, GiSparkles } from "./icons";
@@ -71,7 +71,7 @@ interface NpcShopPanelProps {
   initialCategory?: "seed" | "fert";
 }
 
-type Category = "seed" | "fert" | "feed";
+type Category = "decor" | "seed" | "fert" | "feed";
 type Selection =
   | { kind: "item"; item: ShopOffer }
   | { kind: "feed"; item: FeedOffer }
@@ -82,6 +82,7 @@ const canSell = (item: CropItem) =>
 
 const feedCode = (f: FeedOffer) => f.code || `feed_${f.type.toLowerCase()}`;
 const offerCode = (o: ShopOffer) => o.code || o.id;
+const isDecorOffer = (o: ShopOffer) => Object.hasOwn(DECOR_OFFERS, offerCode(o));
 const isSeedOffer = (o: ShopOffer) => o.type === "SEED" || offerCode(o).startsWith("seed_");
 
 /** Cửa hàng Chú Sáu & Sạp Anh Tín dùng khung GamePanel: giá, cấp mở và số lượng lấy từ API. */
@@ -159,15 +160,22 @@ export function NpcShopPanel({
   const sortedOffers = useMemo(() => [...offers].sort((a, b) => a.unlockLevel - b.unlockLevel), [offers]);
   const sortedFeed = useMemo(() => [...feed].sort((a, b) => a.unlockLevel - b.unlockLevel), [feed]);
   const seeds = useMemo(() => sortedOffers.filter(isSeedOffer), [sortedOffers]);
-  const ferts = useMemo(() => sortedOffers.filter((o) => !isSeedOffer(o)), [sortedOffers]);
+  const decor = useMemo(() => sortedOffers.filter(isDecorOffer), [sortedOffers]);
+  const ferts = useMemo(() => sortedOffers.filter((o) => !isSeedOffer(o) && !isDecorOffer(o)), [sortedOffers]);
   const categories = useMemo(
     () =>
       [
         { id: "seed" as const, label: "Hạt giống", icon: <GiPlantSeed />, count: seeds.length },
         { id: "fert" as const, label: "Phân bón", icon: <GiSparkles />, count: ferts.length },
         { id: "feed" as const, label: "Thức ăn", icon: <GiMeal />, count: feed.length },
+        {
+          id: "decor" as const,
+          label: "Trang trí",
+          icon: decor[0] && <ItemIcon code={offerCode(decor[0])} size={20} />,
+          count: decor.length,
+        },
       ].filter((c) => c.count > 0),
-    [seeds.length, ferts.length, feed.length],
+    [seeds.length, ferts.length, feed.length, decor],
   );
 
   // Tự chuyển về danh mục đầu tiên nếu danh mục đang chọn trống
@@ -279,7 +287,7 @@ export function NpcShopPanel({
   const unlockLv = selection && selection.kind !== "crop" ? selection.item.unlockLevel : 1;
   const isLocked = selection !== null && selection.kind !== "crop" && level < unlockLv;
 
-  const currentItems = cat === "seed" ? seeds : cat === "fert" ? ferts : [];
+  const currentItems = cat === "seed" ? seeds : cat === "fert" ? ferts : cat === "decor" ? decor : [];
   const itemLimit = useProgressiveList(
     npc !== "sau" ? crops.length : cat === "feed" ? sortedFeed.length : currentItems.length,
     npc !== "sau" ? npc : cat,

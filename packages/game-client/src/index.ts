@@ -1,4 +1,5 @@
 export { ChickenCoop, type CoopTier } from "./coop";
+export { DecorLayer } from "./decor";
 export { House, type HouseLevel } from "./house";
 export { FARM, Yard } from "./farm";
 export { Surroundings } from "./surroundings";

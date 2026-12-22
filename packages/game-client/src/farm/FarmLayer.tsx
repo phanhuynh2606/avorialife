@@ -110,7 +110,7 @@ export const FarmLayer = memo(function FarmLayer({
           showLabels={cropLabels && !visiting}
         />
       )}
-      <DecorLayer bridge={bridge} castShadow={castShadow} night={night} />
+      <DecorLayer bridge={bridge} animate={quality !== "Thấp"} castShadow={castShadow} night={night} />
       {/* bấm cây khế → bảng hái quả; quả lớn dần theo lứa từ server (chưa có dữ liệu thì vẽ quả chín) */}
       <group onClick={openTree}>
         <Tree

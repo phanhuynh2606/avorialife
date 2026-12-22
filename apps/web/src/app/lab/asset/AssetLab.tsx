@@ -22,6 +22,7 @@ import { MailPanel, type MailView } from "../../../components/MailPanel";
 import { addAfterEffect, Canvas, extend, useThree } from "@react-three/fiber";
 import { CameraControls, useGLTF } from "@react-three/drei";
 import styles from "./npc-preview.module.css";
+import { DecorLab } from "./DecorLab";
 
 extend(THREE as never);
 
@@ -242,6 +243,7 @@ export default function AssetLab() {
     ? { pos: (q.get("v") === "far" ? [0, 10, 20] : [0, 5, 11]) as [number, number, number], fov: 45 }
     : { pos: base.pos.map((c) => c * k) as [number, number, number], fov: base.fov };
   if (q.get("m") === "loading") return <LoadingScreen />;
+  if (q.get("m") === "decor") return <DecorLab query={q} />;
   if (q.get("m") === "farm-full") {
     return <FullFarmLab empty={q.get("empty") === "1"} forceWebGL={q.get("gl") === "webgl"} />;
   }

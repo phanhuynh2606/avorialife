@@ -145,6 +145,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   silverTimePct: "Giảm thời gian nấu bậc Bạc (%)",
   goldTimePct: "Giảm thời gian nấu bậc Vàng (%)",
   cookSeconds: "Thời gian nấu (giây)",
+  decorCatalogVersion: "Phiên bản danh mục trang trí",
   mealsDailyLimit: "Số bữa tối đa mỗi ngày",
   stovesByHouseTier: "Số lò theo cấp nhà",
   motorbikeUnlockLevel: "Cấp mở đơn Xe máy",

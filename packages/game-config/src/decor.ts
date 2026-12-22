@@ -5,21 +5,12 @@ import { EVENT_DECOR } from "./events";
 // Chỉ đặt trong các vùng cỏ trống bên dưới (né ruộng, nhà, ao, chuồng, lối đi); server kiểm trong vùng + không chồng.
 // =============================================================
 
-export type DecorVisual =
-  | { kind: "glb"; path: string; rotY?: number; post?: boolean }
-  | { kind: "tree"; tree: "kumquat" }
-  | { kind: "stool" }
-  | { kind: "teaSet" };
-
 export interface DecorItem {
   name: string;
-  /** Số ô chiếm theo trục x, z khi chưa xoay. */
   w: number;
   d: number;
-  /** Màu khung xem trước khi đang chọn chỗ đặt. */
-  color: string;
-  /** Nguồn dựng hình 3D trong vườn. */
-  visual?: DecorVisual;
+  priceXu?: number;
+  unlockLevel?: number;
 }
 
 export const DECOR_CONFIG = {
@@ -40,65 +31,54 @@ export const DECOR_CONFIG = {
     { name: "Trà chiều", codes: ["decor_ghe_cau_go", "decor_bo_am_tra", "decor_chau_bo_ket"] },
     { name: "Sân nhà", codes: ["decor_xe_phuong_hoang", "decor_den_long_giay", "decor_nha_go_cho"] },
     { name: "Khai trương", codes: [EVENT_DECOR.BANNER.code, EVENT_DECOR.GATE.code] },
+    { name: "Góc nghỉ trưa", codes: ["decor_chong_tre", "decor_vong", "decor_ban_da", "decor_xich_du", "decor_ghe_bang"] },
+    { name: "Nước và đá", codes: ["decor_chum_sung", "decor_non_bo", "decor_gieng", "decor_dai_phun"] },
+    { name: "Sắc vườn", codes: ["decor_mai", "decor_dao", "decor_hoa_giay", "decor_gian_bau", "decor_bon_hoa", "decor_sanh"] },
+    { name: "Sân quê", codes: ["decor_bu_nhin", "decor_coi_gio", "decor_chuong_chim", "decor_den_da", "decor_xe_hoa"] },
   ],
   items: {
-    // shortcut: dùng hình dự phòng, thay khi có model trang trí chính thức của sự kiện.
-    [EVENT_DECOR.BANNER.code]: {
-      name: EVENT_DECOR.BANNER.name,
-      w: 2,
-      d: 1,
-      color: "#b14b3c",
-    },
-    [EVENT_DECOR.GATE.code]: {
-      name: EVENT_DECOR.GATE.name,
-      w: 3,
-      d: 1,
-      color: "#af7546",
-    },
-    decor_xe_phuong_hoang: {
-      name: "Xe Đạp Phượng Hoàng",
-      w: 2,
-      d: 1,
-      color: "#2f5d8a",
-      visual: { kind: "glb", path: "/models/vehicles/bicycle.glb", rotY: Math.PI / 2 },
-    },
-    decor_chau_bo_ket: {
-      name: "Chậu Bồ Kết",
-      w: 1,
-      d: 1,
-      color: "#5c8a3a",
-      visual: { kind: "tree", tree: "kumquat" },
-    },
-    decor_ghe_cau_go: {
-      name: "Ghế Câu Gỗ",
-      w: 1,
-      d: 1,
-      color: "#8a5a32",
-      visual: { kind: "stool" },
-    },
-    decor_bo_am_tra: {
-      name: "Bộ Ấm Trà Đất",
-      w: 1,
-      d: 1,
-      color: "#a0522d",
-      visual: { kind: "teaSet" },
-    },
-    decor_den_long_giay: {
-      name: "Đèn Lồng Giấy",
-      w: 1,
-      d: 1,
-      color: "#d64541",
-      visual: { kind: "glb", path: "/models/polyfork/paper-lantern.glb", post: true },
-    },
-    decor_nha_go_cho: {
-      name: "Nhà Gỗ Cho Chó",
-      w: 2,
-      d: 1,
-      color: "#9c6b3c",
-      visual: { kind: "glb", path: "/models/polyfork/backyard-doghouse.glb" },
-    },
+    decor_chong_tre: { name: "Chõng tre", w: 2, d: 1, priceXu: 1100, unlockLevel: 5 },
+    decor_vong: { name: "Võng mắc hai cọc", w: 3, d: 1, priceXu: 1600, unlockLevel: 9 },
+    decor_ban_da: { name: "Bộ bàn ghế đá mài", w: 2, d: 1, priceXu: 3800, unlockLevel: 16 },
+    decor_xich_du: { name: "Xích đu gỗ", w: 2, d: 2, priceXu: 4400, unlockLevel: 19 },
+    decor_ghe_bang: { name: "Ghế băng công viên", w: 2, d: 1, priceXu: 1200, unlockLevel: 6 },
+    decor_chum_sung: { name: "Chum sành hoa súng", w: 1, d: 1, priceXu: 550, unlockLevel: 3 },
+    decor_non_bo: { name: "Hòn non bộ", w: 2, d: 1, priceXu: 5200, unlockLevel: 22 },
+    decor_gieng: { name: "Giếng nhỏ có gàu", w: 2, d: 2, priceXu: 2300, unlockLevel: 13 },
+    decor_dai_phun: { name: "Đài phun nước", w: 2, d: 2, priceXu: 6000, unlockLevel: 25 },
+    decor_mai: { name: "Chậu mai vàng", w: 1, d: 1, priceXu: 800, unlockLevel: 8 },
+    decor_dao: { name: "Chậu đào", w: 1, d: 1, priceXu: 800, unlockLevel: 7 },
+    decor_hoa_giay: { name: "Chậu hoa giấy", w: 1, d: 1, priceXu: 650, unlockLevel: 4 },
+    decor_gian_bau: { name: "Giàn bầu", w: 2, d: 2, priceXu: 3200, unlockLevel: 15 },
+    decor_bon_hoa: { name: "Bồn hoa gạch", w: 2, d: 1, priceXu: 1400, unlockLevel: 10 },
+    decor_sanh: { name: "Chậu bonsai sanh", w: 1, d: 1, priceXu: 2400, unlockLevel: 18 },
+    decor_bu_nhin: { name: "Bù nhìn rơm", w: 2, d: 1, priceXu: 450, unlockLevel: 2 },
+    decor_coi_gio: { name: "Cối xay gió", w: 2, d: 1, priceXu: 2100, unlockLevel: 14 },
+    decor_chuong_chim: { name: "Chuồng bồ câu", w: 1, d: 1, priceXu: 1500, unlockLevel: 11 },
+    decor_den_da: { name: "Đèn đá sân vườn", w: 1, d: 1, priceXu: 750, unlockLevel: 6 },
+    decor_xe_hoa: { name: "Xe bò chở hoa", w: 2, d: 1, priceXu: 4600, unlockLevel: 21 },
+    [EVENT_DECOR.BANNER.code]: { name: EVENT_DECOR.BANNER.name, w: 2, d: 1 },
+    [EVENT_DECOR.GATE.code]: { name: EVENT_DECOR.GATE.name, w: 3, d: 1 },
+    decor_xe_phuong_hoang: { name: "Xe Đạp Phượng Hoàng", w: 2, d: 1 },
+    decor_chau_bo_ket: { name: "Chậu Bồ Kết", w: 1, d: 1 },
+    decor_ghe_cau_go: { name: "Ghế Câu Gỗ", w: 1, d: 1 },
+    decor_bo_am_tra: { name: "Bộ Ấm Trà Đất", w: 1, d: 1 },
+    decor_den_long_giay: { name: "Đèn Lồng Giấy", w: 1, d: 1 },
+    decor_nha_go_cho: { name: "Nhà Gỗ Cho Chó", w: 2, d: 1 },
   } as Record<string, DecorItem>,
 };
+
+// Món nhiệm vụ và sự kiện vẫn chỉ nhận qua nguồn thưởng cũ.
+export const DECOR_OFFERS = Object.fromEntries(
+  Object.entries(DECOR_CONFIG.items).flatMap(([code, item]) =>
+    item.priceXu && item.unlockLevel
+      ? [[code, {
+          id: code, itemCode: code, name: item.name, itemType: "MATERIAL" as const,
+          currency: "GOLD" as const, price: item.priceXu, unlockLevel: item.unlockLevel, isActive: true,
+        }] as const]
+      : [],
+  ),
+);
 
 export type DecorRect = [number, number, number, number];
 
