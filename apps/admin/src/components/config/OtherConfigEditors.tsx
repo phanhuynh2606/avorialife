@@ -41,14 +41,14 @@ export function OtherConfigEditors() {
         <Card>
           <CardHeader className="border-b border-border py-4">
             <CardTitle>
-              Thông số Túi đồ &amp; Mở rộng (INVENTORY_CONFIG)
+              Thông số Túi đồ &amp; Mở rộng
             </CardTitle>
           </CardHeader>
           <CardContent className="p-5 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="rounded-xl border border-border/80 bg-muted/35 p-4 space-y-1.5">
                 <Label className="text-xs text-muted-foreground">
-                  Sức chứa mỗi ô đồ (MAX_STACK)
+                  Sức chứa mỗi ô đồ
                 </Label>
                 <Input
                   type="number"
@@ -63,7 +63,7 @@ export function OtherConfigEditors() {
               </div>
               <div className="rounded-xl border border-border/80 bg-muted/35 p-4 space-y-1.5">
                 <Label className="text-xs text-muted-foreground">
-                  Số ô cơ bản ban đầu (BASE_SLOTS)
+                  Số ô cơ bản ban đầu
                 </Label>
                 <Input
                   type="number"
@@ -172,7 +172,7 @@ export function OtherConfigEditors() {
         <Card>
           <CardHeader className="border-b border-border py-4">
             <CardTitle>
-              Quy tắc Thể lực &amp; Hồi phục (ENERGY_CONFIG)
+              Quy tắc Thể lực &amp; Hồi phục
             </CardTitle>
           </CardHeader>
           <CardContent className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -289,7 +289,7 @@ export function OtherConfigEditors() {
         <Card className="overflow-hidden">
           <CardHeader className="border-b border-border py-4">
             <CardTitle>
-              Bậc nhà chính &amp; Mở khóa tiện ích (HOME_CONFIG)
+              Bậc nhà chính &amp; Mở khóa tiện ích
             </CardTitle>
           </CardHeader>
           <Table className="text-[13px]">

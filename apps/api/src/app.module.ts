@@ -30,6 +30,7 @@ import { ChatModule } from "./modules/chat/chat.module";
 import { EventsModule } from "./modules/events/events.module";
 import { MarriageModule } from "./modules/marriage/marriage.module";
 import { WalletModule } from "./modules/wallet/wallet.module";
+import { LeaderboardModule } from "./modules/leaderboard/leaderboard.module";
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { WalletModule } from "./modules/wallet/wallet.module";
     EventsModule,
     MarriageModule,
     WalletModule,
+    LeaderboardModule,
   ],
   controllers: [HealthController, WorldWeatherController],
 })

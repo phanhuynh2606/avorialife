@@ -120,7 +120,8 @@
 }
 
 .hudFrame :global(.ph-area-chat input),
-.hudFrame :global(.ph-area-chat .hd2-chat-tgl) {
+.hudFrame :global(.ph-area-chat .hd2-chat-tgl),
+.hudFrame :global(.ph-area-chat .hd2-chat-mic) {
   min-height: 44px;
   color: var(--phone-ink);
   background: var(--phone-paper);
@@ -129,6 +130,15 @@
 
 .hudFrame :global(.ph-area-chat .hd2-chat-tgl) {
   width: 44px;
+}
+
+.hudFrame :global(.ph-area-chat .hd2-chat-mic) {
+  width: 44px;
+}
+
+.hudFrame :global(.ph-area-chat .hd2-chat-mic[aria-pressed="true"]) {
+  color: #fff;
+  background: #bf2924;
 }
 
 .hudFrame :global(.ph-area-chat .hd2-chat-send) {

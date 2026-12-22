@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Vector3 } from "three/webgpu";
 import {
+  VEHICLES,
   HANOI_VEHICLE_FOOTPRINTS,
   PLAYER_COLLISION_RADIUS,
   isPathWalkable,
@@ -24,10 +25,12 @@ export function bicycleClipShift(
   mount: boolean,
   seconds: number,
 ) {
-  const t = Math.min(1, seconds / BICYCLE_CLIP_SECONDS);
+  const motorbike = VEHICLES[vehicle]?.kind === "motorbike";
+  const t = Math.min(1, seconds / (motorbike ? 1.5 : BICYCLE_CLIP_SECONDS));
   const seated = mount ? t : 1 - t;
+  if (seated === 1) return 0;
   return (
-    (bicycleStandX(vehicle) - BICYCLE_CLIP_X) *
+    (bicycleStandX(vehicle) - (motorbike ? 0.908 : BICYCLE_CLIP_X)) *
     (1 - seated * seated * (3 - 2 * seated))
   );
 }

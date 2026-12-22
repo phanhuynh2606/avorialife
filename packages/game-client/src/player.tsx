@@ -8,7 +8,7 @@ import { FishingRig } from "./hanoi/FishingRig";
 import { garageFoot } from "./garage-shed";
 import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BENCH_CLIP, BICYCLE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
+import { BENCH_CLIP, BICYCLE_CLIP, MOTORBIKE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
 import { benchFront, hitsBench, nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
 import { approachBench, stepBench, type BenchMove } from "./bench-transition";
 import { GARDEN_BENCH_SEATS } from "./surroundings";
@@ -41,6 +41,7 @@ import {
   YARD_BENCHES,
   INTERIORS,
   drivingGroundWalkable,
+  DRIVING_YARDS,
   findInteriorVault,
   sweepHanoiVehicle,
   vehicleYawDelta,
@@ -94,8 +95,10 @@ import { farmPropFeet } from "./farm-props";
 import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
 import { MOVEMENT_KEYS, useHeldMovementKeys, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
-import { createDrivePadReader } from "./hanoi/drive-controls";
-import { driveInput, moveCityVehicle, moveDrivingGroundVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
+import { bodyLean, LEVEL_BODY } from "./vehicles/body-lean";
+import { createDrivePadReader, drivingPreferences } from "./hanoi/drive-controls";
+import { applyDrift, leavesDriftMarks } from "./hanoi/drift";
+import { driveInput, keepOnRamp, moveCityVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
 import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
 import { cameraShake, signalImpact } from "./hanoi/ambient-effects";
 import { frameImpact } from "./hanoi/impact-camera";
@@ -354,6 +357,7 @@ export function PlayerController({
   useLayoutEffect(() => {
     // Cổng đọc vị trí trước frame đầu, tránh tự mở lại cửa khi vừa quay về phố.
     playerPos.copy(pos);
+    playerPos.moved = false;
   }, [playerPos, pos]);
   const target = useRef<THREE.Vector3 | null>(null);
   const walkRoute = useRef<THREE.Vector3[]>([]); // các điểm rẽ còn lại khi bấm đất ngoài phố
@@ -390,8 +394,11 @@ export function PlayerController({
   const driverLook = useDriverLook(bridge, driverActive, ride.requestRide);
   const windshieldPosition = vehicleWindshield(activeCode);
   const closedCar = activeVehicle === "car" && !vehicleRiderSeat(activeCode).visible;
+  const drift = useRef({ handbrake: 0, slip: 0 });
   // tay lái: tiến dần tới hướng bấm A/D thay vì bẻ ngoặt ngay
   const steer = useRef(0);
+  const suspension = useRef<THREE.Group>(null);
+  const leanState = useRef(LEVEL_BODY);
   const lean = useRef(0);
   const wantLean = useRef(0);
   const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
@@ -491,8 +498,13 @@ export function PlayerController({
   const tires = useTireTrails(body, riding && !rideTransition ? carCode : undefined);
   const carZoom = usePlayerCameraControls({ carCode, controls, bridge, city, outdoor, riding, freeCam, walkView, rideView, cameraReset, cameraSurfaceHeight, pos, yaw });
   const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
-  const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag);
-  usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding);
+  const { walkPad, drivePad: pad } = useMobilePlayerInput(bridge, controls, riding, outdoor, !drivingGround && !freeCam, sinceDrag, !!carCode);
+  usePlayerMovementKeys(held, run, target, walkRoute, foot.requested, riding, outdoor && !!carCode, () => {
+    if (!freeCam && !bridge?.photo && !fishingView && !npcRideRef.current && !rideTransition &&
+        !seatRef.current && !theorySeat && !benchMove.current) {
+      bridge?.emit({ type: "movementIme" });
+    }
+  });
 
   const restorePhoto = useRef<(() => void) | null>(null);
   useLayoutEffect(() => () => {
@@ -501,8 +513,8 @@ export function PlayerController({
   }, []);
   useFrame(({ camera, scene, clock }, dt) => {
     let photo = bridge?.photo;
-    if (photo && (!outdoor || target.current || fishingView || npcRideRef.current || rideTransition || Math.abs(rideV.current) > 0.05)) {
-      photo.cancel("Hãy dừng hẳn ở ngoài phố trước khi chụp ảnh.");
+    if (photo && (indoor || target.current || fishingView || npcRideRef.current || rideTransition || Math.abs(rideV.current) > 0.05)) {
+      photo.cancel("Hãy dừng hẳn ở vườn hoặc ngoài phố trước khi chụp ảnh.");
       photo = null;
     }
     if (!photo && restorePhoto.current) {
@@ -516,6 +528,7 @@ export function PlayerController({
       walkPad.current = null;
       foot.requested.current = false;
     }
+    playerPos.moved = false;
     playerVehicle.code = null;
     scene.userData.streetCanopyTarget = undefined;
     if (fishingView && !npcRideRef.current) {
@@ -553,10 +566,11 @@ export function PlayerController({
         body.current.rotation.set(0, yaw.current, 0);
       }
       avatarGroup.current?.position.set(0, npcPassenger ? NPC_RIDE_SEAT.y : 0, npcPassenger ? NPC_RIDE_SEAT.z : 0);
-      if (avatarGroup.current) avatarGroup.current.visible = true;
+      const passengerKind = VEHICLES[npcRide.passengerVehicle ?? ""]?.kind ?? "motorbike";
+      if (avatarGroup.current) avatarGroup.current.visible = passengerKind !== "car";
       if (controls && !freeCamRef.current) updatePlayerCamera({
         controls, camera, pos, surfaceHeight, cameraSurfaceHeight, city, outdoor,
-        riding: npcPassenger, activeVehicle: "motorbike", windshield: null, yaw: yaw.current, speed: 0, cameraRideSpeed,
+        riding: npcPassenger, activeVehicle: passengerKind, windshield: null, yaw: yaw.current, speed: 0, cameraRideSpeed,
         moved: !!npcRide.pose, held: held.current, rideView, viewBlend, firstPersonRef,
         syncCam, sinceDrag, forwardFor, fovDeg, walkView, dt,
       });
@@ -602,6 +616,7 @@ export function PlayerController({
     // đang quay lưng vào ghế / ngồi xuống / đứng dậy: khoá đi bộ tại chỗ
     const benchLock = !!benchMove.current && benchMove.current.stage !== "walk";
     const oldYaw = yaw.current;
+    const oldSpeed = rideV.current;
     const mount = foot.action ? null : ride.takeReadyRequest();
     if (mount?.instant) setRiding(true);
     else if (mount) bicycle.toggle(ridingRef.current, true);
@@ -697,6 +712,8 @@ export function PlayerController({
     const drivePad = pad.current ?? (gamepad?.turn || gamepad?.throttle ? gamepad : undefined);
     const driving =
       !transition && !inAir && city && ridingRef.current && (held.current.size > 0 || !!drivePad || Math.abs(rideV.current) > 0.05);
+    const canDrift = driving && outdoor && !!carCode && !brakeKeys;
+    if (!canDrift) drift.current.handbrake = drift.current.slip = 0;
     if (transition || inAir) {
       rideV.current = 0;
       steer.current = 0;
@@ -706,6 +723,9 @@ export function PlayerController({
     } else if (driving) {
       const keys = brakeKeys ?? held.current;
       const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : drivePad, tune);
+      const travel = canDrift
+        ? applyDrift(drift.current, input, oldSpeed, keys.has("Space") || !!pad.current?.drift, dt)
+        : input.yaw;
       braking = input.brakeDeceleration;
       if (braking > 0) {
         const now = performance.now();
@@ -721,7 +741,7 @@ export function PlayerController({
       steer.current = input.steering;
       wantLean.current = input.lean;
       if (input.distance > 0) {
-        dir.set(Math.sin(input.yaw) * Math.sign(input.velocity), 0, Math.cos(input.yaw) * Math.sign(input.velocity));
+        dir.set(Math.sin(travel) * Math.sign(input.velocity), 0, Math.cos(travel) * Math.sign(input.velocity));
         stepNow = input.distance;
       }
     } else {
@@ -730,6 +750,7 @@ export function PlayerController({
       wantLean.current = 0;
       if (!benchLock)
         for (const k of held.current) {
+          if (k === "Space") continue;
           const [x, z] = MOVEMENT_KEYS[k]!;
           dir.x += x;
           dir.z += z;
@@ -771,9 +792,7 @@ export function PlayerController({
       const want = driving ? yaw.current : oldYaw + Math.max(-maxTurn, Math.min(maxTurn, turn));
       const curb = driving && !onRaised && Math.abs(rideV.current) > RIDE_HANDLING.curbClimbSpeed;
       const to = { x: pos.x + dir.x * stepNow, y: pos.z + dir.z * stepNow, yaw: want };
-      const motion = drivingGround
-        ? moveDrivingGroundVehicle(from, to, mountedCode.current, interior ?? undefined)
-        : moveCityVehicle(from, to, mountedCode.current, curb);
+      const motion = moveCityVehicle(from, to, mountedCode.current, curb);
       pos.set(motion.pose.x, 0, motion.pose.y);
       yaw.current = motion.pose.yaw;
       const speedBefore = Math.abs(rideV.current);
@@ -816,6 +835,8 @@ export function PlayerController({
           break;
         }
       }
+      if (ridingRef.current && interior === DRIVING_YARDS.B.code)
+        pos.z = keepOnRamp({ x: px, y: pz }, { x: pos.x, y: pos.z, yaw: yaw.current }, activeCode).y;
       // Đi bộ hoặc đi tự động theo điểm bấm thì quay mặt theo hướng di chuyển; lái xe phím đã tự xoay bằng A/D
       if (!driving) {
         const want = Math.atan2(dir.x, dir.z);
@@ -908,13 +929,23 @@ export function PlayerController({
     shadowGround.current = body.current?.position.y ?? surfaceHeight;
     if (body.current) body.current.position.y += vaultLift;
     playerPos.copy(pos);
+    playerPos.moved = go && (pos.x !== px || pos.z !== pz);
     playerVehicle.code = mountedCode.current;
     playerVehicle.yaw = yaw.current;
     playerVehicle.speed = contactSpeed ?? rideV.current;
+    if (suspension.current) {
+      const step = Math.min(dt, 0.05);
+      const accel = driving && step > 0 ? (rideV.current - oldSpeed) / step : 0;
+      const lateral = driving && step > 0 ? rideV.current * vehicleYawDelta(oldYaw, yaw.current) / step : 0;
+      leanState.current = bodyLean(accel, lateral, dt, leanState.current, drivingPreferences().reduceMotion || !!transition);
+      suspension.current.rotation.set(leanState.current.pitch, 0, leanState.current.roll);
+    } else {
+      leanState.current = LEVEL_BODY;
+    }
     // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
-    tires?.(dt, rideV.current, braking, steer.current);
+    tires?.(dt, rideV.current, braking, steer.current, leavesDriftMarks(drift.current.slip, rideV.current));
     if (avatarGroup.current) avatarGroup.current.visible = showAvatar;
     if (!controls || freeCamRef.current || photo || !ridingRef.current || transition || drivingGround)
       playerVehicle.shotStart = -Infinity;
@@ -931,6 +962,7 @@ export function PlayerController({
       cameraTarget.set(renderPosition.x, surfaceHeight + vaultLift + 0.95, renderPosition.z);
       framePhoto(camera, cameraTarget, yaw.current, photo, ridingRef.current && activeVehicle === "car");
     } else updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, outdoor, riding: ridingRef.current, activeVehicle,
+      course: drivingGround && activeVehicle !== "car",
       shake,
       carCode, riderSeat, carZoom: carZoom.current, windshield: windshield.current, look: gamepad?.rear ? { side: 0, rear: true } : driverLook.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
@@ -957,6 +989,8 @@ export function PlayerController({
     const ready = !photo && !cutaway && !!driverWheel && ridingRef.current && viewBlend.current >= DRIVER_VIEW_READY;
     if (ready !== inCabin) setInCabin(ready);
     hideBody.current = firstPersonRef.current && closedCar && viewBlend.current < DRIVER_VIEW_READY;
+    // Gọi mỗi khung cho gọn: engine tự bỏ qua khi giá trị chưa đổi và tự bắt kịp khi mới tạo lại sau khi đổi xe.
+    engine.current?.setCabin(firstPersonRef.current);
   });
 
   function notifyBlockedExit() {
@@ -987,11 +1021,12 @@ export function PlayerController({
       playSound(selectFootstepSound(mode, { x: pos.x, y: pos.z }), { volume: AUDIO_CONFIG.footstepGain });
     }
   };
+  const bikeClip = activeVehicle === "motorbike" ? MOTORBIKE_CLIP : BICYCLE_CLIP;
   const act: AvatarClip = fishingView ? "idle" : npcRideRef.current ? (npcPassenger ? SIT_CLIP : "idle")
     : rideTransition
     ? carDoor
       ? (rideTransition.mount ? CAR_CLIP.ENTER : CAR_CLIP.EXIT)
-      : (rideTransition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT)
+      : (rideTransition.mount ? bikeClip.MOUNT : bikeClip.DISMOUNT)
     : riding || seat
     ? "driving"
     : theorySeat
@@ -1032,7 +1067,7 @@ export function PlayerController({
                 <LocalDriver wheel={driverWheel} preset={character?.preset ?? CHARACTERS_CONFIG.defaultPreset} steer={steer} />
               </Suspense>
             )}
-            <LocalRide customization={vehiclePaint} upgrades={vehicleUpgrades} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
+            <LocalRide suspensionRef={carCode ? suspension : undefined} customization={vehiclePaint} upgrades={vehicleUpgrades} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
           </group>
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
@@ -1068,7 +1103,7 @@ export function PlayerController({
             />
           </Suspense>
         </group>
-        {fishingView && <FishingRig view={fishingView} controls={controls} />}
+        {fishingView && <FishingRig yaw={yaw} view={fishingView} controls={controls} />}
         {city && <OverheadBubble chat={chatBubble} emote={emote} baseY={2.2} />}
       </group>
     </>

@@ -13,6 +13,7 @@ export async function startAnalyticsRetention(
     QUEUE,
     async () => {
       await db.$executeRaw`SELECT ensure_analytics_partitions()`;
+      await db.$executeRaw`DELETE FROM analytics_fishing WHERE occurred_at < now() - interval '13 months'`;
     },
     { connection, concurrency: 1 },
   );

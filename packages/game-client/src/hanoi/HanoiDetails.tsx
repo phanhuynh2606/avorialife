@@ -26,6 +26,7 @@ import {
   LANDMARK_MOUNT_R,
   LANDMARK_SHADOW_R,
 } from "./HanoiLandmarks";
+import { WalkingGates } from "./WalkingGates";
 import { HanoiSigns } from "./HanoiSigns";
 import type { GameBridge } from "../bridge";
 import { ChunkedMesh } from "./ChunkedMesh";
@@ -38,7 +39,7 @@ import {
   GATE_Z,
   HANOI_GATES,
   HANOI_MAP,
-  HANOI_SERVICES,
+  JOB_CENTER, HANOI_SERVICES,
   SERVICE_BUILDINGS,
   HANOI_STALLS,
   HANOI_SURFACE,
@@ -159,7 +160,7 @@ function buildDetails() {
 
   matrix.identity();
   // lô có công trình img2threejs / GLB riêng không dựng quầy gỗ hộp chung
-  const NO_STALL = new Set<string>(["cong_vien", "quang_truong", "van_phong_phuong", ...SERVICE_BUILDINGS.map((b) => b.code)]);
+  const NO_STALL = new Set<string>([JOB_CENTER, "cong_vien", "quang_truong", "van_phong_phuong", ...SERVICE_BUILDINGS.map((b) => b.code)]);
   for (const { code, x, y } of HANOI_SERVICES) {
     if (NO_STALL.has(code) || code in FUEL_STATIONS) continue;
     box(x, 0.08, y, 4.6, 0.04, 3.8, "#cbb27e");
@@ -443,6 +444,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       />)}
       <ServiceBuildings />
       <GameHall />
+      <WalkingGates night={night} bridge={bridge} />
       <HanoiSigns districtSigns={details.districtSigns} night={night} hideNamHuongPlaque onReady={onSignsReady} />
       {layer(3, <HanoiFlags prepared={details.flags} night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />)}
       {layer(4, <SidewalkLife placements={details.sidewalk} showVignettes={lampLights !== 0} />)}

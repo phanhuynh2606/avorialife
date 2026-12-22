@@ -8,6 +8,7 @@ export interface LedgerEntryInput {
 }
 
 export interface LedgerReference {
+  itemCode?: string;
   type: string;
   id: string;
 }
@@ -52,6 +53,7 @@ export async function applyLedger(
         reason,
         referenceType: reference?.type,
         referenceId: reference?.id,
+        itemCode: reference?.itemCode,
         ...(occurredAt ? { createdAt: occurredAt } : {}),
       },
     })

@@ -3,16 +3,19 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DECOR_CONFIG } from "@avoria/game-config";
 import type { DecorView, GameBridge } from "@avoria/game-client";
-import { api, ApiError } from "../lib/api";
+import type { GardenCollection } from "@avoria/contracts";
+import { GamePanel } from "./ui";
+import { api, ApiError, idempotentApi } from "../lib/api";
 import { GiPlantSeed } from "./icons";
 import type { FarmItem } from "./PlotPanel";
 
 type Edit = { itemCode: string; rot: number; id?: string } | null;
 
 /** Chế độ trang trí vườn (PD-41): chọn món trong túi → bấm ô lưới để đặt; bấm món đã đặt → dời/xoay/cất. */
-export function DecorBar({ bridge, items, onChanged, onToast }: {
+export function DecorBar({ bridge, items, onInscription, onChanged, onToast }: {
   bridge: GameBridge;
   items: FarmItem[];
+  onInscription: (text: string | null) => void;
   onChanged: () => Promise<void>;
   onToast: (s: string) => void;
 }) {
@@ -20,6 +23,10 @@ export function DecorBar({ bridge, items, onChanged, onToast }: {
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<Edit>(null);
   const [picked, setPicked] = useState<DecorView | null>(null);
+  const [garden, setGarden] = useState<GardenCollection | null>(null);
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const busy = useRef(false);
 
   const show = useCallback((list: DecorView[], e: Edit) => bridge.send({ type: "setDecor", items: list, edit: e }), [bridge]);
@@ -57,6 +64,41 @@ export function DecorBar({ bridge, items, onChanged, onToast }: {
     [bridge, open, edit, placed, onChanged],
   );
 
+  useEffect(() => {
+    let active = true;
+    api<GardenCollection>("v1/home/decor/collection").then(data => {
+      if (active) onInscription(data.inscription);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [onInscription]);
+
+  async function collection() {
+    try {
+      const data = await api<GardenCollection>("v1/home/decor/collection");
+      onInscription(data.inscription);
+      setText(data.inscription ?? "");
+      setError("");
+      setGarden(data);
+    } catch (e) { fail(e); }
+  }
+
+  async function engrave(previous: string | null) {
+    setSaving(true);
+    setError("");
+    try {
+      const result = await idempotentApi<{ inscription: string }>("v1/home/decor/plaque", {
+        method: "POST",
+        body: JSON.stringify({ previous, inscription: text.trim().normalize("NFC") }),
+      });
+      onInscription(result.inscription);
+      setGarden(null);
+      onToast("Đã khắc Hoành Phi trước nhà");
+      await onChanged().catch(() => onToast("Đã khắc chữ. Hãy tải lại để cập nhật số dư."));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Chưa khắc được, hãy thử lại.");
+    } finally { setSaving(false); }
+  }
+
   const stash = async (id: string) => {
     try {
       setPlaced(await api<DecorView[]>("v1/home/decor/remove", { method: "POST", body: JSON.stringify({ id }) }));
@@ -69,6 +111,7 @@ export function DecorBar({ bridge, items, onChanged, onToast }: {
   const close = () => { setOpen(false); setEdit(null); setPicked(null); };
 
   return (
+    <>
     <div className="bb" style={{ left: "calc(var(--safe-left) + 72px)" }}>
       <button type="button" className={`bb-main${open ? " on" : ""}`} onClick={() => (open ? close() : setOpen(true))}>
         <span className="bb-ic"><GiPlantSeed /></span>
@@ -90,6 +133,7 @@ export function DecorBar({ bridge, items, onChanged, onToast }: {
               <button type="button" className="bb-btn" onClick={() => void stash(picked.id)}>Cất vào túi</button>
             </>
           )}
+          {!edit && !picked && <button type="button" className="bb-btn" onClick={collection}>Bộ sưu tập & Hoành Phi</button>}
           {!edit && !picked && (bag.length ? bag.map((i) => (
             <button key={i.code} type="button" className="bb-btn" onClick={() => setEdit({ itemCode: i.code, rot: 0 })}>
               {DECOR_CONFIG.items[i.code]!.name} ×{i.quantity}
@@ -98,5 +142,29 @@ export function DecorBar({ bridge, items, onChanged, onToast }: {
         </div>
       )}
     </div>
+    {garden && (
+      <GamePanel title="Bộ sưu tập vườn" size="sm" icon={<GiPlantSeed />} onClose={() => !saving && setGarden(null)}>
+        <div style={{ padding: 16, display: "grid", gap: 12 }}>
+          <strong style={{ color: "#ffd45a" }}>Điểm Vườn · {garden.points}/{garden.maxPoints}</strong>
+          <small>Mỗi món khác nhau +{DECOR_CONFIG.pointsPerItem} điểm, đủ bộ +{DECOR_CONFIG.pointsPerSet}. Tính cả đồ trong kho và đã đặt.</small>
+          {garden.sets.map(set => (
+            <div key={set.name}>
+              <b>{set.name}</b>
+              <div>{set.missing.length ? "Còn thiếu " + set.missing.join(", ") : "Đã đủ bộ"}</div>
+            </div>
+          ))}
+          <form style={{ display: "grid", gap: 10 }} onSubmit={e => { e.preventDefault(); void engrave(garden.inscription); }}>
+            <label htmlFor="plaque">Hoành Phi trước nhà · 3–16 ký tự</label>
+            <input id="plaque" type="text" value={text} placeholder="Vườn An Nhiên" required minLength={3} maxLength={16}
+              disabled={saving} onChange={e => setText(e.target.value)} />
+            {error && <span role="alert">{error}</span>}
+            <button className="gpn-btn" type="submit" disabled={saving || text.trim().length < 3 || text.trim() === garden.inscription}>
+              {garden.inscription ? "Đổi chữ" : "Mua và khắc"} · {garden.costXu} Xu
+            </button>
+          </form>
+        </div>
+      </GamePanel>
+    )}
+    </>
   );
 }

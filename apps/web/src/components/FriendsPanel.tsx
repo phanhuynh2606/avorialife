@@ -13,6 +13,7 @@ import { FarmSocial } from "./FarmSocial";
 import { MarriagePanel } from "./MarriagePanel";
 import { ReferralPanel } from "./ReferralPanel";
 import type { TreeView } from "./PlotPanel";
+import styles from "./FriendsPanel.module.css";
 
 export type FriendPlayer = {
   id: string;
@@ -22,6 +23,9 @@ export type FriendPlayer = {
   /** Chỉ có ở danh sách bạn: độ thân mật (mốc cầu hôn MARRIAGE_CONFIG.minIntimacy) và đã thả tim hôm nay. */
   intimacy?: number;
   heartedToday?: boolean;
+  /** Tai tiếng (UPG-06): điểm và bậc lấy từ config Published, hiện trên thẻ bạn. */
+  notoriety?: number;
+  notorietyTier?: { index: number; name: string };
 };
 
 export type FriendsData = {
@@ -33,6 +37,8 @@ export type FriendsData = {
 export type VisitFarmData = {
   owner: { username: string; displayName: string; level: number };
   houseLevel: number;
+  inscription?: string | null;
+  canRescueTrees?: boolean;
   canCarePets?: boolean;
   plots: FarmPlotView[];
   trees?: TreeView[];
@@ -321,6 +327,15 @@ export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarr
                     <div className="gpn-qtitle">
                       <strong>{f.displayName}</strong>
                       <span className="gpn-qbadge lock num">Lv {f.level}</span>
+                      {f.notorietyTier && (
+                        <span
+                          className={`gpn-qbadge ${styles.tier}`}
+                          data-tier={f.notorietyTier.index}
+                          title={`Tai tiếng: ${f.notoriety ?? 0} điểm`}
+                        >
+                          {f.notorietyTier.name}
+                        </span>
+                      )}
                     </div>
                     <small className="num">ID: {f.username}</small>
                     <div

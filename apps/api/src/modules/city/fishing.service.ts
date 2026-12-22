@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { FISHING_CONFIG as F, FISHING_FIGHT, fishTrophy, rollCast, simulateFishingFight, type CastResult } from "@avoria/game-config";
-import { FISHING_RESULT as RESULT, type FishingCastResponse, type FishingHookResponse, type FishingLogResponse, type FishingReelRequest, type FishingReelResponse } from "@avoria/contracts";
-import { withAnalyticsTransaction } from "../analytics/record-event";
+import { FISHING_CONFIG as F, FISHING_SPECIES, FISHING_FIGHT, fishTrophy, rollCast, simulateFishingFight, type CastResult } from "@avoria/game-config";
+import { ANALYTICS_EVENT, FISHING_RESULT as RESULT, type FishingCastResponse, type FishingHookResponse, type FishingLogResponse, type FishingReelRequest, type FishingReelResponse } from "@avoria/contracts";
+import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { QuestService } from "../quest/quest.service";
@@ -24,7 +24,6 @@ const key = (playerId: string) => `fishing:${playerId}`;
 const hookKey = (playerId: string, castId: string) => `fishing-hook:${playerId}:${castId}`;
 const FISHING_POIS = [F.poi, F.eastPoi] as const;
 const hourVN = (now: Date) => (now.getUTCHours() + 7) % 24;
-const FISHING_SPECIES = [...F.common, ...F.rare, F.rareDefault];
 
 @Injectable()
 export class FishingService {
@@ -50,7 +49,13 @@ export class FishingService {
   }
 
   /** Quăng câu: trừ Thể lực + 1 mồi, trả giờ cắn. Lượt cũ chưa kéo thì bị thay. */
-  public async cast(playerId: string, now = new Date()): Promise<FishingCastResponse> {
+  public async cast(playerId: string, idempotencyKey: string, now = new Date()): Promise<FishingCastResponse> {
+    return withIdempotency(this.redis, "fishing-cast", playerId, idempotencyKey, () =>
+      this.startCast(playerId, now),
+    );
+  }
+
+  private async startCast(playerId: string, now: Date): Promise<FishingCastResponse> {
     await assertNearPoi(this.redis, playerId, FISHING_POIS, { outdoorsOnly: true });
     const [{ data: energy }, { data: fishing }] = await Promise.all([
       this.config.get("energy"),
@@ -58,7 +63,10 @@ export class FishingService {
     ]);
     const castId = randomUUID();
     const { bait, level } = await this.prisma.$transaction(async (tx: Tx) => {
-      const { level } = await this.requireLevel(tx, playerId);
+      const { level, inventoryCapacity } = await this.requireLevel(tx, playerId);
+      const occupied = await tx.inventoryItem.count({ where: { playerId, storageType: "INVENTORY" } });
+      if (occupied >= inventoryCapacity)
+        throw new BadRequestException({ code: "INVENTORY_FULL", message: "Hãy để trống một ô túi đồ trước khi câu cá" });
       if ((await countInventoryItem(tx, playerId, F.bait.code)) < 1)
         throw new BadRequestException({ code: "NO_BAIT", message: "Hết mồi rồi, mua thêm mồi giun nhé" });
       await removeInventoryItem(tx, playerId, F.bait.code, 1);
@@ -70,7 +78,11 @@ export class FishingService {
     // Mã gửi cho client không dùng làm seed rút cá.
     const { biteMs, fish } = rollCast(randomUUID(), hourVN(castAt), F, level);
     const cast: Cast = { castId, biteAt: +castAt + biteMs, fish: fish && { ...fish, trophy: fishTrophy(fish, fishing).name } };
-    const ttl = Math.ceil((biteMs + F.reelWindowMs + F.fight.durationMs + 2 * F.latencyGraceMs) / 1000) + 5;
+    const ttl = Math.ceil((biteMs + F.reelWindowMs + F.fight.durationMs + 2 * F.networkGraceMs) / 1000) + 5;
+    recordEvent(this.prisma, playerId, {
+      name: ANALYTICS_EVENT.FISHING_CAST,
+      payload: { castId, deadlineMs: cast.biteAt + F.reelWindowMs + F.fight.durationMs + 2 * F.networkGraceMs },
+    }, castAt);
     await this.redis.set(key(playerId), JSON.stringify(cast), ttl);
     const replyAt = Date.now();
     return {
@@ -85,13 +97,20 @@ export class FishingService {
     await assertNearPoi(this.redis, playerId, FISHING_POIS, { outdoorsOnly: true });
     return withIdempotency(this.redis, "fishing-hook", playerId, castId, async (): Promise<FishingHookResponse> => {
       const { cast, raw } = await this.requireCast(playerId, castId);
-      if (+now >= cast.biteAt && +now <= cast.biteAt + F.reelWindowMs + F.latencyGraceMs) {
-        const ttl = Math.ceil((F.fight.durationMs + F.latencyGraceMs) / 1000) + 5;
+      if (+now >= cast.biteAt && +now <= cast.biteAt + F.reelWindowMs + F.networkGraceMs) {
+        const ttl = Math.ceil((F.fight.durationMs + F.networkGraceMs) / 1000) + 5;
         await this.redis.set(hookKey(playerId, castId), String(+now), ttl);
+        recordEvent(this.prisma, playerId, {
+          name: ANALYTICS_EVENT.FISHING_HOOK, payload: { castId, result: RESULT.HOOKED },
+        }, now);
         return { result: RESULT.HOOKED };
       }
       await this.redis.replaceCacheValue(key(playerId), raw, "null", 1).catch(() => undefined);
-      return { result: +now < cast.biteAt ? RESULT.EARLY : RESULT.LATE };
+      const result = +now < cast.biteAt ? RESULT.EARLY : RESULT.LATE;
+      recordEvent(this.prisma, playerId, {
+        name: ANALYTICS_EVENT.FISHING_HOOK, payload: { castId, result },
+      }, now);
+      return { result };
     });
   }
 
@@ -104,15 +123,26 @@ export class FishingService {
 
       const realElapsed = +now - Number(hookedAt);
       const { elapsedMs, switchesMs } = body;
-      if (realElapsed > F.fight.durationMs + F.latencyGraceMs) return { result: RESULT.ESCAPED };
-      if (elapsedMs > F.fight.durationMs || Math.abs(realElapsed - elapsedMs) > F.latencyGraceMs)
+      const report = (result: FishingReelResponse["result"]) => {
+        const caught = result === RESULT.CATCH ? cast.fish : null;
+        recordEvent(this.prisma, playerId, {
+          name: ANALYTICS_EVENT.FISHING_REEL,
+          payload: { castId: cast.castId, result, fish: caught?.code ?? null, valueXu: caught?.sellXu ?? 0 },
+        }, now);
+      };
+      if (realElapsed > F.fight.durationMs + F.networkGraceMs) {
+        report(RESULT.ESCAPED);
+        return { result: RESULT.ESCAPED };
+      }
+      if (elapsedMs > F.fight.durationMs || realElapsed < elapsedMs - F.latencyGraceMs)
         throw new BadRequestException("Thời gian giằng co không hợp lệ");
 
       const { status } = simulateFishingFight(elapsedMs, switchesMs);
       if (status === FISHING_FIGHT.ACTIVE) throw new BadRequestException("Lượt giằng co chưa kết thúc");
-      const result = status === FISHING_FIGHT.LANDED
+      const result: FishingReelResponse = status === FISHING_FIGHT.LANDED
         ? await this.rewardCatch(playerId, cast.fish, now)
         : { result: status === FISHING_FIGHT.SNAPPED ? RESULT.SNAPPED : RESULT.ESCAPED };
+      report(result.result);
       // Chỉ kết thúc lượt đã kéo. Nếu Redis lỗi sau commit, để key tự hết hạn và giữ biên nhận.
       await this.redis.replaceCacheValue(key(playerId), raw, "null", 1).catch(() => undefined);
       return result;

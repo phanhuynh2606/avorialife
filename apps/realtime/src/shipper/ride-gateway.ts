@@ -85,6 +85,7 @@ export function registerRideHandlers(
   let timer: ReturnType<typeof setInterval> | undefined;
   let pending = false;
   let updating = false;
+  let shuttingDown = false;
   let lastQuoteAt = 0;
   let driverPose: RidePose | undefined;
   let settlement: Promise<void> | undefined;
@@ -99,7 +100,7 @@ export function registerRideHandlers(
   function checkAvailable() {
     if (!socket.connected || !d.zoneId || !d.pos || d.interior || d.joining)
       throw new NpcRideBlocked("Chỉ gọi xe khi đang ở ngoài phố.");
-    if (d.riding || active || settlement)
+    if (d.passengerVehicle || d.riding || active || settlement)
       throw new NpcRideBlocked(
         "Hãy xuống xe hoặc kết thúc chuyến Crab hiện tại.",
       );
@@ -276,7 +277,9 @@ export function registerRideHandlers(
               departAt: Date.now() + pickupMs + boardMs,
               meters: 0,
             };
-            if (!stillHere) await finish(true);
+            if (!stillHere || shuttingDown) {
+              if (!shuttingDown) await finish(true);
+            }
             else {
               state({
                 id: chosen.view.id,
@@ -307,21 +310,26 @@ export function registerRideHandlers(
       }),
   );
 
-  function finish(cancelled: boolean) {
+  function finish(cancelled: boolean, involuntary = false) {
     if (settlement) return settlement;
     const ride = active;
     if (!ride) return Promise.resolve();
     const { quote: chosen, pose, meters } = ride;
     const id = chosen.view.id;
     const now = new Date();
-    const finalXu = cancelled
+    const finalXu = involuntary ? 0 : cancelled
       ? pose
         ? npcRideFare(meters, chosen.config)
         : 0
       : chosen.view.driverXu;
-    const cooldownAt = cancelled
+    const cooldownAt = cancelled && !involuntary
       ? new Date(+now + chosen.config.rideCancelCooldownSeconds * 1000)
       : null;
+    const freeTrip = chosen.view.driverXu === 0 && chosen.view.freeRemaining > 0;
+    const refund = involuntary
+      ? freeTrip ? { freeTrip: true as const }
+        : chosen.view.driverXu > 0 ? { xu: chosen.view.driverXu } : undefined
+      : undefined;
     clearInterval(timer);
     publishDriver(id, null);
     active = undefined;
@@ -342,6 +350,7 @@ export function registerRideHandlers(
             now,
             finalXu,
             cooldownAt,
+            involuntary,
           );
           break;
         } catch (error) {
@@ -354,6 +363,7 @@ export function registerRideHandlers(
         pose,
         home: !cancelled && chosen.home,
         balanceXu,
+        refund: balanceXu === undefined ? undefined : refund,
       });
     })().finally(() => {
       settlement = undefined;
@@ -390,7 +400,7 @@ export function registerRideHandlers(
       if (ride.meters >= chosen.view.meters) await finish(false);
     } catch (error) {
       console.error("[Realtime] Lỗi cập nhật chuyến Crab:", error);
-      await finish(true);
+      if (!shuttingDown) await finish(true, true);
     } finally {
       updating = false;
     }
@@ -399,5 +409,10 @@ export function registerRideHandlers(
   return {
     busy: () => pending || !!active || !!settlement,
     leave: () => void finish(true),
+    shutdown: () => {
+      shuttingDown = true;
+      clearInterval(timer);
+      active = undefined;
+    },
   };
 }

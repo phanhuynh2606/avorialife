@@ -1,7 +1,11 @@
 import { THE_HUC } from "./hanoi-bridge";
 import { HANOI_PARK_LANDMARKS, NGOC_SON } from "./hanoi-landmark-layout";
 import { THAP_BUT, TURTLE_TOWER } from "./hanoi-layout";
-import { KEM_ENTRANCE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT } from "./hanoi-planning";
+import {
+  KEM_ENTRANCE,
+  NAM_HUONG_VISITOR_ENTRY,
+  VUA_LE_VISIT,
+} from "./hanoi-planning";
 import { HANOI_LAKE } from "./hanoi-walk";
 import {
   CITY_MAP_POIS,
@@ -251,8 +255,37 @@ export const HANOI_DISCOVERIES = HANOI_DISCOVERY_GROUPS.flatMap(
   ({ stops }) => stops,
 );
 
+export const RING_STALL = {
+  ...stop(
+    "walking",
+    "Phố đi bộ",
+    { x: 46.5, y: -4.5 },
+    "Quầy Ném vòng tại điểm ngắm Tháp Rùa bên bờ Tây Hồ Gươm",
+  ),
+  code: "walking_street",
+};
+export const WALKING_STOPS = [
+  { ...RING_STALL, name: TURTLE_TOWER.name },
+  ...LAKE_STOPS.filter(({ code }) =>
+    [
+      "discovery_hanoi_bridge",
+      "discovery_hanoi_le",
+      "discovery_hanoi_hoa_phong",
+    ].includes(code),
+  ),
+];
+export function walkingStopAt(point: Point) {
+  return WALKING_STOPS.find(
+    ({ at }) => Math.hypot(point.x - at.x, point.y - at.y) <= 15,
+  );
+}
+export function ringPower(ms: number, sweepMs: number) {
+  return 100 - Math.abs(100 - (((Math.max(0, ms) / sweepMs) * 100) % 200));
+}
+
 // Điểm khám phá có thể nằm trên đảo, không dùng làm điểm trả khách Crab.
 export const CITY_NAVIGATION_POIS: readonly PoiDef[] = [
   ...CITY_MAP_POIS,
+  RING_STALL,
   ...HANOI_DISCOVERIES,
 ];

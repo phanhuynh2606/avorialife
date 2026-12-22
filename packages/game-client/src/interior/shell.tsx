@@ -56,7 +56,8 @@ export function useKeyE(fn: () => void) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
-      if (e.code !== "KeyE" || e.repeat || (el && /INPUT|TEXTAREA|SELECT/.test(el.tagName))) return;
+      if (e.code !== "KeyE" || e.repeat || e.defaultPrevented || el?.isContentEditable ||
+          (el && /INPUT|TEXTAREA|SELECT/.test(el.tagName)) || document.querySelector('[aria-modal="true"]')) return;
       ref.current();
     };
     window.addEventListener("keydown", key);

@@ -16,7 +16,8 @@ import {
   moodXp,
 } from "@avoria/game-config";
 
-import { recordEvent } from "../modules/analytics/record-event";
+import { onlineSeconds } from "../modules/analytics/playtime";
+import { afterAnalyticsCommit, recordEvent } from "../modules/analytics/record-event";
 
 type Tx = Prisma.TransactionClient;
 
@@ -68,13 +69,19 @@ export function xpAfterGrant(
 
 export function recordLevelUps(
   tx: Tx,
-  current: { id: string; level: number; createdAt: Date },
+  current: { id: string; level: number },
   nextLevel: number,
   now = new Date(),
 ) {
-  const playtime = Math.max(0, Math.floor((now.getTime() - current.createdAt.getTime()) / 1_000));
-  for (let level = current.level + 1; level <= nextLevel; level++)
-    recordEvent(tx, current.id, { name: ANALYTICS_EVENT.LEVEL_UP, payload: { level, playtime } }, now);
+  if (nextLevel <= current.level) return;
+  const { id, level: previous } = current;
+  afterAnalyticsCommit(tx, db => {
+    void onlineSeconds(db, id, now).then(seconds => {
+      for (let level = previous + 1; level <= nextLevel; level++)
+        recordEvent(db, id, { name: ANALYTICS_EVENT.LEVEL_UP,
+          payload: { level, playtime: seconds ?? 0, clock: seconds === null ? "missing" : "online" } }, now);
+    }).catch(() => undefined);
+  });
 }
 
 /** Đọc phần nhu cầu trên dòng người chơi (mood_gains là JSON). */

@@ -9,6 +9,7 @@ import {
 import { lockPlayer } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import {
+  convertLegacyFunTickets,
   countInventoryItem,
   removeInventoryItem,
 } from "../../common/inventory";
@@ -83,6 +84,8 @@ export class InventoryService {
   public async list(playerId: string, now = new Date()) {
     const { data: home } = await this.config.get("home");
     return this.prisma.$transaction(async (tx: Tx) => {
+      // /play tải túi lúc vào game và mỗi 30 giây: đây là chỗ chắc chắn đổi Phiếu Giải Trí cũ sang ví
+      await convertLegacyFunTickets(tx, playerId);
       await settleBuildJobs(tx, playerId, now);
       const cap = await this.capacities(tx, playerId, home);
       const items = await tx.inventoryItem.findMany({

@@ -4,6 +4,8 @@ import {
   HANOI_ROAD_CLOSURES,
   roadClosureClearance,
 } from "./hanoi-road-closures";
+import { HANOI_SIGNALS } from "./hanoi-signals";
+import { toHanoiWorld } from "./hanoi-world";
 import { buildRoadGraph } from "./hanoi-road-graph";
 import { hanoiCarriagewayWidth, hanoiOneway, roadWidth } from "./hanoi-roads";
 import {
@@ -25,7 +27,32 @@ function step(a: Point, b: Point) {
   };
 }
 
-type Step = ReturnType<typeof step> & { crossing?: boolean };
+type Step = ReturnType<typeof step> & {
+  crossing?: boolean;
+  signal?: { axis: number; offset: number };
+};
+
+// Include short connectors between trimmed lanes. This runs once in the geometry worker.
+function indexStopLine(leg: Step) {
+  const start = toHanoiWorld(leg.a);
+  const dx = leg.b.x - leg.a.x,
+    dy = leg.b.y - leg.a.y;
+  for (const line of HANOI_SIGNALS) {
+    const x = start.x - line.x,
+      y = start.y - line.y;
+    const before = x * line.ux + y * line.uy;
+    const approach = -(dx * line.ux + dy * line.uy);
+    if (before < 0 || before >= approach) continue;
+    const t = before / approach;
+    if (
+      Math.abs((x + dx * t) * line.uy - (y + dy * t) * line.ux) <=
+      line.halfWidth
+    ) {
+      leg.signal = { axis: line.axis, offset: t * leg.length };
+      return;
+    }
+  }
+}
 type Link = { to: number; turn?: Step };
 export type HanoiAmbientTrack = Step & {
   links: Link[];
@@ -258,6 +285,10 @@ export function planHanoiAmbientPaths(map: HanoiMap) {
       path.links = path.links.filter(({ to }) => to !== dead);
       if (!path.links.length) deadEnds.push(from);
     }
+  }
+  for (const lane of vehicles) {
+    indexStopLine(lane);
+    for (const link of lane.links) if (link.turn) indexStopLine(link.turn);
   }
   return { vehicles, walkers };
 }

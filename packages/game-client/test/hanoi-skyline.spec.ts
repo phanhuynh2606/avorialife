@@ -1,5 +1,6 @@
 import {
   HANOI_MAP,
+  perimeterWalls,
   fromHanoiWorld,
   HANOI_VEHICLE_FOOTPRINTS,
   toHanoiWorld,
@@ -20,14 +21,22 @@ import { HANOI_SKYLINE, LOW_ROOFS } from "../src/hanoi/skyline.generated";
 import { LANDMARK_TRIM } from "../src/hanoi/landmark-lighting";
 import { retailFront } from "../src/hanoi/facade-retail";
 
-it("keeps the far buildings off the lake and their geometry finite", () => {
+it("keeps the far buildings outside the perimeter wall and their geometry finite", () => {
+  const centers = perimeterWalls(HANOI_MAP.bounds).map((w) => w.center);
+  const [west, east] = [Math.min(...centers.map((c) => c.x)), Math.max(...centers.map((c) => c.x))];
+  const [north, south] = [Math.min(...centers.map((c) => c.y)), Math.max(...centers.map((c) => c.y))];
+  const outside = (x: number, z: number) => x < west || x > east || z < north || z > south;
   for (const ring of LOW_ROOFS) {
     expect(ring.length).toBeGreaterThanOrEqual(3);
-    for (const [x, z] of ring)
-      expect(x >= 518 || x <= -228 || z >= 438 || z <= -540).toBe(true);
+    for (const [x, z] of ring) expect(outside(x, z), `${x},${z}`).toBe(true);
   }
-  for (const [x, z] of HANOI_SKYLINE)
-    expect(x > 510 || x < -228 || z > 438 || z < -540).toBe(true);
+  // Góc thật của khối tháp sau khi xoay, khớp kit.at(yaw) trong skyline.ts.
+  for (const [x, z, w, d, , yaw] of HANOI_SKYLINE) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    for (const [u, v] of [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]] as const)
+      expect(outside(x + c * u + s * v, z - s * u + c * v), `${x},${z}`).toBe(true);
+  }
   const { treeGroups } = buildCityDetailPlan();
   const { shell, lights, trees } = restoreSkyline(structuredClone(packSkyline(treeGroups)));
   const windows = lights.attributes.position!;

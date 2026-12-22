@@ -1,3 +1,4 @@
+import { cropMastery, rotationBonus } from "@avoria/game-config";
 import {
   ConfigReader,
   calculatePlotUnlockCost,
@@ -25,6 +26,7 @@ export interface FarmPlotEntity {
   id: string;
   homeId: string;
   plotIndex: number;
+  lastFamily?: string | null;
   cropKey: string | null;
   plantedAt: Date | null;
   harvestDueAt: Date | null;
@@ -57,6 +59,7 @@ export interface FarmingRepository {
   getPlayerWithHomeAndPlots(playerId: string): Promise<{
     player: FarmingPlayerState;
     home: { id: string; houseLevel: number };
+    mastery?: Record<string, number>;
     plots: FarmPlotEntity[];
   } | null>;
 
@@ -68,6 +71,7 @@ export interface FarmingRepository {
     player: FarmingPlayerState;
     plot: FarmPlotEntity;
     hasItemInInventory: (seedCode: string) => boolean;
+    mastery?: Record<string, number>;
     petPestReduction?: number;
   } | null>;
 
@@ -110,6 +114,9 @@ export interface FarmingRepository {
   harvestCrop(params: {
     playerId: string;
     plotIndex: number;
+    cropKey: string;
+    family: string;
+    masteryGold: number;
     productCode: string;
     productName: string;
     sellXuPerUnit: number;
@@ -242,7 +249,7 @@ export class PlantCropUseCase {
 
     // Gieo xong đất ẩm; giờ chín tính sẵn cho trường hợp khô lại mà không tưới; sâu/cỏ quyết định ngay lúc gieo
     const { dueAt: harvestDueAt } = resolvePlotGrowth(
-      now, crop.growSeconds, care, weather.data,
+      now, crop.growSeconds * cropMastery(data.mastery?.[crop.code] ?? 0, care).multiplier, care, weather.data,
     );
     const issues = rollPlotIssues(plot.id, now, crop.growSeconds, petIssueChances(care, data.petPestReduction ?? 0));
 
@@ -453,7 +460,12 @@ export class HarvestCropUseCase {
       care,
     );
 
+    const family = crop.family;
+    const xpGained = crop.xpReward + Math.floor(crop.xpReward * rotationBonus(plot.lastFamily, family, care));
     const result = await this.repo.harvestCrop({
+      cropKey: crop.code,
+      family,
+      masteryGold: care.masteryGold,
       playerId: input.playerId,
       plotIndex: input.plotIndex,
       productCode,
@@ -467,7 +479,7 @@ export class HarvestCropUseCase {
       expectedHasBug: data.plot.hasBug,
       expectedHasWeed: data.plot.hasWeed,
       energyCost: energy.HARVEST_COST,
-      xpGained: crop.xpReward,
+      xpGained,
       now,
     });
 
@@ -476,7 +488,7 @@ export class HarvestCropUseCase {
         code: productCode,
         quantity,
       },
-      xpGained: crop.xpReward + (result.guildXpBonus ?? 0),
+      xpGained: xpGained + (result.guildXpBonus ?? 0),
       guildXpBonus: result.guildXpBonus ?? 0,
       newLevel: result.level,
       newXp: result.currentXp,
@@ -522,6 +534,7 @@ export class GetHomePlotsUseCase {
     return {
       player: data.player,
       home: data.home,
+      mastery: data.mastery ?? {},
       plots: resolvedPlots,
     };
   }

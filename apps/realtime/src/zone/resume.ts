@@ -1,7 +1,7 @@
 import { INTERIORS } from "@avoria/game-config";
 import type { SocketData } from "../socket-auth";
 
-const RESUME_WINDOW_MS = 6 * 60_000;
+export const RESUME_WINDOW_MS = 6 * 60_000;
 
 type ResumeState = Pick<
   SocketData,

@@ -59,9 +59,7 @@ export function FishingCastButton({ view, cast }: FishingCastButtonProps) {
       onPointerCancel={(e) => {
         if (charge.current?.id === e.pointerId) release();
       }}
-      onLostPointerCapture={(e) => {
-        if (charge.current?.id === e.pointerId) release();
-      }}
+      // Không hủy khi mất capture: trên cảm ứng lostpointercapture có thể đến trước pointerup và nuốt lượt quăng.
       onKeyDown={(e) => {
         if (e.key === " " || e.key === "Enter") {
           e.preventDefault();

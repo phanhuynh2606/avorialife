@@ -170,6 +170,7 @@
   height: 44px;
   font-size: 13px;
 }
+.drift::before,
 .look .btn::before {
   content: attr(aria-label);
   height: auto;

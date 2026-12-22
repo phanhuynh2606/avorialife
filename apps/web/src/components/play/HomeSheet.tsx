@@ -14,7 +14,7 @@ type House = {
   next: { level: number; unlockLevel: number; costXu: number; buildMinutes: number; unlocks: string[] } | null;
   building: { toLevel: number; finishAt: string } | null;
 };
-type Tree = { code: string; name: string; source: string; unlockLevel: number; saplingXu?: number; owned: boolean; ripe: boolean; readyAt: string | null };
+type Tree = { wilted?: boolean; ancient?: boolean; reviveXu: number; code: string; name: string; source: string; unlockLevel: number; saplingXu?: number; owned: boolean; ripe: boolean; readyAt: string | null };
 
 const UNLOCK_LABEL: Record<string, string> = { chest: "Nhà kho", kitchen: "Lò nấu thứ hai" };
 const HOUSE_IMG = (lv: number) => `/icons/home/house_${lv}.webp`;
@@ -89,6 +89,9 @@ export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
     if (!t.owned)
       return <DetailBar icon={icon} name={t.name} meta="Mua cây giống, trồng ở góc trái vườn" actionLabel={level < t.unlockLevel ? `Cần Cấp ${t.unlockLevel}` : `Trồng · ${fmt(t.saplingXu ?? 0)} Xu`}
         actionDisabled={busy || level < t.unlockLevel} onAction={() => void run("v1/trees/plant", { treeCode: t.code }, "farm_dig")} />;
+    if (t.wilted) return <DetailBar icon={icon} name={t.name} meta="Đang héo · Nhờ bạn cứu miễn phí hoặc tự hồi"
+      actionLabel={"Tự hồi · " + t.reviveXu + " Xu"} actionDisabled={busy}
+      onAction={() => void run("v1/trees/revive", { treeCode: t.code, readyAt: t.readyAt })} />;
     return <DetailBar icon={icon} name={t.name} meta={t.ripe ? "Quả chín rồi!" : `Chín sau ${remaining(t.readyAt, offset, now)}`}
       actionLabel="Hái quả" actionDisabled={busy || !t.ripe} onAction={() => void run("v1/trees/harvest", { treeCode: t.code }, "farm_pick")} />;
   }
@@ -110,8 +113,8 @@ export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
                 selected={pick === String(l.level)} onClick={() => setPick(String(l.level))} />
             ))
             : trees.map((t) => (
-              <ItemCard key={t.code} icon={<Img src={TREE_IMG[t.code] ?? ""} />} name={t.name}
-                sub={!t.owned ? <><Icon.coin /> {fmt(t.saplingXu ?? 0)}</> : t.ripe ? "Chín rồi!" : <><StatusIcon.hourglass /> {remaining(t.readyAt, offset, now)}</>}
+              <ItemCard key={t.code} icon={<Img src={TREE_IMG[t.code] ?? ""} />} name={t.ancient ? t.name + " · Cổ thụ" : t.name}
+                sub={!t.owned ? <><Icon.coin /> {fmt(t.saplingXu ?? 0)}</> : t.wilted ? "Đang héo" : t.ripe ? "Chín rồi!" : <><StatusIcon.hourglass /> {remaining(t.readyAt, offset, now)}</>}
                 lockedLevel={!t.owned && level < t.unlockLevel ? t.unlockLevel : undefined}
                 selected={pick === t.code} onClick={() => setPick(t.code)} />
             ))}

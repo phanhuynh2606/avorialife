@@ -1,5 +1,5 @@
 import {
-  POIS as LEGACY_POIS,
+  POIS as LEGACY_POIS, POI_SERVICE,
   PARK_POI_CODE,
   WORLD_CONFIG as LEGACY_WORLD_CONFIG,
   distance,
@@ -12,7 +12,7 @@ import {
 import { HANOI_MAP } from "./hanoi-map";
 import { hanoiPerimeterBounds } from "./hanoi-perimeter";
 import {
-  HANOI_GATES,
+  HANOI_GATES, frontage,
   createHanoiMapWalk,
   CONVENIENCE_STORES,
   HANOI_FISHING_ACCESS,
@@ -46,6 +46,8 @@ export const toHanoiWorld = (p: Point): Point => ({
   x: p.x + HANOI_OFFSET.x,
   y: p.y + HANOI_OFFSET.y,
 });
+/** Điểm ngắm cầu vồng ở bờ Hồ Gươm, theo toạ độ thế giới như vị trí người chơi gửi lên. */
+export const LAKE_RAINBOW_SPOT = toHanoiWorld(LAKE_BOARDWALK_APPROACH);
 export const fromHanoiWorld = (p: Point): Point => ({
   x: p.x - HANOI_OFFSET.x,
   y: p.y - HANOI_OFFSET.y,
@@ -376,6 +378,22 @@ export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
     : p.code === FISHING_CONFIG.eastPoi ? HANOI_EAST_FISHING_ACCESS.range
     : p.radius;
   return { ...p, at, radius, zoneId: at.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen" };
+});
+
+// Stable slot order is saved on weekly leases. Append new sites only.
+export const SHOP_SITES = [
+  696, 751, 2140, 700, 1145, 1150, 705, 1767, 723, 702, 758, 1117,
+  713, 1875, 1121, 716, 768, 1942, 720, 2151, 711, 1050, 733, 1759,
+  739, 1775, 714, 1887, 1045, 2150, 1714, 747, 1043, 3244, 1743, 2152
+].map((id, index) => {
+  const slot = index + 1;
+  const { front, yaw } = frontage(id, 0, 1.6);
+  const at = toHanoiWorld(front);
+  const street = HANOI_MAP.buildings.find(b => b.id === id)!.street;
+  const code = "player_shop_" + slot;
+  const name = "Lô " + slot + " · " + street;
+  POIS.push({ code, name, zoneId: at.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen", at, radius: 2, minLevel: 1, services: [POI_SERVICE.PLAYER_SHOP] });
+  return { code, name, slot, at, yaw };
 });
 
 const pavilion = HANOI_PARK_LANDMARKS.nha_bat_giac;

@@ -1,3 +1,5 @@
+import { ACHIEVEMENTS } from "./achievements";
+import { SPIN_ITEM, spinLabels } from "./lucky-spin";
 import { formatDistance } from "./distance-format";
 import { calculatePlotUnlockCost } from "./care";
 import type { ConfigDomain, GameplayConfig } from "./config";
@@ -36,7 +38,7 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
   mail: "internal",
   social: "internal",
   referral: "wiki",
-  retention: "internal",
+  retention: "wiki",
   steal: "internal",
   market: "internal",
   chat: "internal",
@@ -115,6 +117,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
   const ride = shipper.npcRide;
   const cropRows = Object.values(config.crops).map((crop) => [
     crop.name,
+    crop.family,
     crop.season ? SEASON_NAMES[crop.season] : "Quanh năm",
     crop.unlockLevel,
     crop.seedCostXu,
@@ -175,7 +178,21 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       rows: [
         ["Dọn rác", `Số túi theo ca: ${Array.from({ length: JOBS_CONFIG.shiftsPerDay }, (_, i) => cleanupBagsForShift(i, config.jobs)).join(" / ")}. Bản đồ hiện tối đa ${config.jobs.cleanupMapHints} túi gần nhất.`],
         ["Phát báo", `Hạn giờ tính theo tuyến đi bộ (${config.jobs.paperDeadline.walkSpeed} m/s), thêm ${config.jobs.paperDeadline.perStopSeconds} giây mỗi điểm, rồi nhân ${config.jobs.paperDeadline.slack}.`],
+        ["Đăng ký kinh doanh", `Đạt bậc ${config.jobs.career.business.ownerRank} rồi tới Trung tâm Việc làm. Thuê ${config.jobs.career.business.shopRent} Xu đến đầu thứ Hai. Mỗi ${config.jobs.career.business.playersPerShop} người hoạt động mở một lô, giới hạn ${config.jobs.career.business.minShops}–${config.jobs.career.business.maxShops}. Đăng ký gia hạn và bán đủ ${config.jobs.career.business.renewalHours} giờ để được ưu tiên.`],
+        ["Quầy của cư dân", `Nhập số phần, đặt giờ và mở tuyển hoặc tự đứng. Chủ ký quỹ lương và nguyên liệu trước ca. Theo công sau giảm của người làm, doanh thu tối đa ${config.jobs.career.business.salesPct}%, nguyên liệu ${config.jobs.career.business.supplyPct}%, lương ${config.jobs.career.business.payrollPct}%. Thuế ${config.jobs.career.business.salesTaxPct}% doanh thu. Đổi người làm không đặt lại mức giảm lãi của quán trong ngày.`],
+        ["Nhà hàng · Ca cùng bạn", `Mời bạn đã học nghề ở Quán Dì Út. Mỗi người chỉ có một lời mời chờ, hết hạn sau ${config.jobs.career.diningInviteSeconds}s, mời lại sau ${config.jobs.career.diningCooldownSeconds}s. Phục vụ ghi món, bếp ra món, phục vụ giao rồi dọn. Ai làm phần nào nhận công phần đó. Bỏ ca mất công. Mất kết nối quá ${config.jobs.career.diningGraceSeconds}s thì Dì Út thay, cuối ca vẫn nhận công đã làm. Không tính công cho phần Dì Út làm.`],
+        ["Nhà hàng · Quán Dì Út", `Dùng chung thẻ và điểm. Đứng bếp sơ chế ${config.jobs.career.kitchenPrepSeconds}s, chọn đúng yêu cầu hành, nấu ${config.jobs.career.kitchenSeconds}s rồi ra món. Phục vụ bưng tối đa hai món, dọn bàn để tính phiếu. Từ bậc ${config.jobs.career.changeOrderRank}, khách có thể đổi ý khi lấy món.`],
+        ["Pha chế, Bán hàng và Nhà hàng", `Học thử ${config.jobs.career.practiceSeconds} giây · ${config.jobs.career.cups} phiếu trong ${config.jobs.career.shiftSeconds} giây · ${config.jobs.career.careerRanks.map(r => r.pay).join("/")} Xu gốc theo bậc · ${config.jobs.career.cupXp} XP/phiếu.`],
+        ["Tổng phiếu trong ngày của ba nghề", [
+          ...config.jobs.career.careerRates.map(r => `Từ phiếu ${r.from} nhận ${r.percent}% công gốc`),
+          ...config.jobs.career.careerBonuses.map(b => `Phiếu ${b.count} thưởng thêm ${b.xp} XP`),
+          "Mỗi phiếu có lương cộng một điểm cho nghề đang làm. Shipper tính riêng.",
+        ].join(" · ")],
         ["Phụ quán", `Món đầu ${config.jobs.stallDifficulty.orderSecondsStart} giây, giảm ${config.jobs.stallDifficulty.stepDown} giây mỗi món, tối thiểu ${config.jobs.stallDifficulty.orderSecondsMin} giây. Bấm sai trừ ${config.jobs.stallDifficulty.wrongPenaltySeconds} giây.`],
+        ...[JOBS_CONFIG.pour, JOBS_CONFIG.snip, JOBS_CONFIG.repair, JOBS_CONFIG.papers].map((job) => [
+          job.name,
+          `Cấp ${job.unlockLevel} · ${job.timeLimitSec} giây. Đạt 1 lượt nhận ${job.xuMin} Xu, từ ${job.targetOrders} lượt nhận ${job.xuMax} Xu.`,
+        ]),
       ],
     },
     {
@@ -188,6 +205,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       label: "Cây trồng",
       columns: [
         "Cây",
+        "Họ cây",
         "Mùa",
         "Cấp mở",
         "Giá hạt (Xu)",
@@ -197,6 +215,11 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         "XP",
       ],
       rows: cropRows,
+    },
+    {
+      label: "Luân canh và tinh thông",
+      columns: ["Thưởng EXP khác họ", "Đồng", "Bạc", "Vàng", "Giảm thời gian mỗi bậc"],
+      rows: [[Math.round(care.rotationXpBonus*100)+"%",care.masteryBronze,care.masterySilver,care.masteryGold, Math.round(care.masteryReduction*100)+"%"]],
     },
     {
       label: "Vật nuôi",
@@ -232,6 +255,15 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       ]),
     },
     {
+      label: "Tinh thông từng món",
+      columns: ["Bậc", "Lượt nhận cùng món", "Giảm thời gian nấu"],
+      rows: [
+        ["Đồng", cooking.dishBronze, cooking.bronzeTimePct + "%"],
+        ["Bạc", cooking.dishSilver, cooking.silverTimePct + "%"],
+        ["Vàng", cooking.dishGold, cooking.goldTimePct + "%"],
+      ],
+    },
+    {
       label: "Mở bếp củi",
       columns: ["Bậc nhà", "Cấp người chơi tối thiểu", "Số lò"],
       rows: Object.entries(cooking.stovesByHouseTier).map(([tier, stoves]) => [
@@ -246,6 +278,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Gieo hạt", `−${energy.PLANT_SEED_COST} Thể lực`],
         ["Tưới, bắt sâu hoặc nhổ cỏ", `−${energy.CARE_PLOT_COST} Thể lực`],
         ["Thu hoạch theo vụ", `−${energy.HARVEST_COST} Thể lực`],
+        ["Khế, Táo, Cam", `Héo sau lứa ${trees.wiltAt}, thành Cổ thụ sau lứa ${trees.ancientAt}`],
+        ["Cứu cây", `Tự hồi ${trees.reviveXu} Xu, giúp bạn tối đa ${trees.dailyLuck} Lộc/ngày`],
         ["Thu hái cây ăn quả", `−${trees.harvestEnergy} Thể lực`],
         [
           "Hồi tự nhiên 1 Thể lực",
@@ -287,6 +321,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         "Cấp mở",
         "Giá (Xu)",
         "Giá (Kim cương)",
+        "Số chỗ (cả lái xe)",
         "Tốc độ (km/h)",
         "Tầm khi đầy xăng/pin",
         "Thời gian sạc",
@@ -296,6 +331,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         vehicle.unlockLevel,
         vehicle.priceXu,
         vehicle.priceGems ?? "—",
+        vehicle.seats,
         Math.round(vehicle.speed * 3.6),
         vehicle.energy === "none" ? "—" : formatDistance(vehicle.rangeM),
         vehicle.chargeSeconds === undefined
@@ -380,6 +416,20 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       label: "Trang phục Tiệm May",
       columns: ["Bộ đồ", "Nhân vật gốc", "Cấp mở", "Giá mua (Xu)"],
       rows: outfitRows,
+    },
+    {
+      label: "Thành tựu",
+      columns: ["Hoạt động", "Mốc", "Xu", "Danh hiệu"],
+      rows: ACHIEVEMENTS.map(({ code, name, title }) => {
+        const { target, rewardXu } = config.retention.achievements[code];
+        return [name, target, rewardXu, title?.name ?? "—"];
+      }),
+    },
+    {
+      label: `Vòng quay may mắn từ cấp ${config.retention.luckySpin.unlockLevel} (mỗi ngày một lượt)`,
+      columns: ["Phần thưởng", "Tỉ lệ"],
+      rows: spinLabels(config.retention.luckySpin, config.care.fertilizers[SPIN_ITEM]!.name)
+        .map(({ label, percent }) => [label, percent + "%"]),
     },
     {
       label: "Phiếu Giải Trí",
@@ -474,7 +524,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Chờ lời mời sau chuyến", `Thường ${shipper.offerWaitSeconds} giây · Cao điểm ${shipper.peakOfferWaitSeconds} giây`],
         [
           "Phí nâng hạng hồ sơ",
-          `Từ cấp ${shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO)} · Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
+          `Từ cấp ${shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO)} · Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Từ cấp ${shipperUnlockLevel(shipper, SHIPPER_CLASS.CAR)} · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
         ],
         ["Điều kiện mở đơn VIP", `${shipper.vipReputation} Uy tín và ${number.format(shipper.vipMinRating)} sao trung bình · ×${shipper.vip.multiplier} cước`],
         [
@@ -551,6 +601,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           guild.createCostXu,
           `Góp tối đa ${number.format(guild.donationLimitXu)} Xu/ngày · Chăm vườn tối đa ${guild.careLimit} lượt/ngày · Cooldown rời ${guild.leaveCooldownHours} giờ`,
         ],
+        ["Ki-ốt phố đi bộ / tuần", guild.kiosk.rentXu, `${guild.kiosk.guestsPerHour} khách/giờ · Giá ${guild.kiosk.kioskPricePercent}% · Thuế ${guild.kiosk.taxPercent}% · Trần ${number.format(guild.kiosk.capXu)} Xu · Khác nhóm +${guild.kiosk.neighborPercent}% (tối đa ${guild.kiosk.bonusCapPercent}%) · Cùng nhóm chia cho 1 + ${guild.kiosk.competitionPercent}% × số quầy cạnh tranh`],
         ...guild.levels.map((lv, idx) => [
           `Cấp ${idx + 1}`,
           lv.upgradeCostXu,

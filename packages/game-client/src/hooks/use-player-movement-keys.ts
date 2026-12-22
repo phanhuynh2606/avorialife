@@ -1,5 +1,5 @@
 import { useThree } from "@react-three/fiber";
-import { useEffect, type RefObject } from "react";
+import { useEffect, useEffectEvent, type RefObject } from "react";
 import type { Vector3 } from "three/webgpu";
 import { driveKey } from "../hanoi/drive-controls";
 
@@ -14,6 +14,14 @@ export const MOVEMENT_KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
+export function isMovementIme(code: string, e: Pick<KeyboardEvent,
+  "key" | "keyCode" | "isComposing" | "ctrlKey" | "altKey" | "metaKey" | "defaultPrevented"
+>) {
+  if (!/^Key[WASD]$/.test(code) || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return false;
+  return e.isComposing || e.key === "Process" || e.keyCode === 229 ||
+    /^[aeiouy][\u0300-\u036f]+$|^đ$/i.test(e.key.normalize("NFD"));
+}
+
 export function useHeldMovementKeys() {
   const scene = useThree((state) => state.scene);
   return (scene.userData.heldMovementKeys ??= { current: new Set<string>() }) as RefObject<Set<string>>;
@@ -26,7 +34,10 @@ export function usePlayerMovementKeys(
   walkRoute: RefObject<Vector3[]>,
   jumpRequested: RefObject<boolean>,
   riding: boolean,
+  car: boolean,
+  onIme: () => void,
 ) {
+  const reportIme = useEffectEvent(onIme);
   useEffect(() => {
     const activationControls = "button, a[href], [role=button]";
     let pointerControl: Element | null = null;
@@ -51,11 +62,13 @@ export function usePlayerMovementKeys(
             !typing() && !focused?.closest("[role=dialog]") &&
             (!control || control === pointerControl)) {
           e.preventDefault();
-          jumpRequested.current = true;
+          if (!riding) jumpRequested.current = true;
+          else if (car) held.current.add(code);
         }
         return;
       }
       if (!MOVEMENT_KEYS[code] || typing()) return;
+      if (isMovementIme(code, e) && !document.activeElement?.closest('[role="dialog"], dialog')) reportIme();
       held.current.add(code);
       target.current = null; // phím thắng lệnh bấm-để-đi
       walkRoute.current = [];
@@ -90,5 +103,5 @@ export function usePlayerMovementKeys(
       window.removeEventListener("focusin", focus);
       window.removeEventListener("pointerdown", pointerDown, true);
     };
-  }, [held, run, target, walkRoute, jumpRequested, riding]);
+  }, [held, run, target, walkRoute, jumpRequested, riding, car]);
 }

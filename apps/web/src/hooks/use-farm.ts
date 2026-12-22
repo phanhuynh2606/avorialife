@@ -2,6 +2,7 @@
 
 import { LIVESTOCK_CONFIG } from "@avoria/game-config";
 import { useCallback, useRef, useState } from "react";
+import { playSound } from "@avoria/game-client/audio";
 import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
 import type { BarnView } from "../components/BarnPanel";
 import { api } from "../lib/api";
@@ -9,7 +10,7 @@ import type { FarmItem, TreeView } from "../components/PlotPanel";
 import type { VisitFarmData } from "../components/FriendsPanel";
 import { loadPlayBag } from "../lib/play-inventory";
 
-export type FarmState = { plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number };
+export type FarmState = { mastery?: Record<string,number>; plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number };
 type Bridge = ReturnType<typeof createGameBridge>;
 
 /** Vườn nhà + vườn bạn đang thăm, đồng bộ sang cảnh 3D. Ref giữ bản mới nhất cho callback/sự kiện cảnh đọc không bị cũ. */
@@ -30,9 +31,15 @@ export function useFarm(bridge: Bridge) {
   }, [bridge]);
 
   const commitFarm = useCallback((next: FarmState) => {
+    const previous = farmRef.current;
+    if (!visitingRef.current && previous && next.plots.some((plot) =>
+      plot.status === "READY" && previous.plots.some((old) =>
+        old.plotIndex === plot.plotIndex && old.plantedAt === plot.plantedAt && old.status === "GROWING"
+      )
+    )) playSound("farm_ripe");
     farmRef.current = next;
     setFarm(next);
-    sendFarm(next);
+    if (!visitingRef.current) sendFarm(next);
   }, [sendFarm]);
 
   const commitVisit = useCallback((next: VisitFarmData | null) => {
@@ -57,17 +64,14 @@ export function useFarm(bridge: Bridge) {
   const refreshFarm = useCallback(async (bag = loadPlayBag()) => {
     let serverDate: string | null = null;
     const [plots, trees, items] = await Promise.all([
-      api<{ plots: FarmPlotView[] }>("v1/farming/plots", undefined, (date) => { serverDate = date; }),
+      api<{ mastery?: Record<string,number>; plots: FarmPlotView[] }>("v1/farming/plots", undefined, (date) => { serverDate = date; }),
       api<{ trees: TreeView[] }>("v1/trees"),
       bag,
     ]);
     const parsed = serverDate ? Date.parse(serverDate) : NaN;
-    const value = { plots: plots.plots, trees: trees.trees, items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
-    farmRef.current = value;
-    setFarm(value);
-    // đang thăm vườn bạn thì cảnh vẫn hiện vườn bạn, chỉ cập nhật dữ liệu nhà
-    if (!visitingRef.current) sendFarm(value);
-  }, [sendFarm]);
+    const value = { mastery: plots.mastery, plots: plots.plots, trees: trees.trees, items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
+    commitFarm(value);
+  }, [commitFarm]);
 
   // Tải lại vườn bạn đang thăm; bỏ kết quả nếu người chơi đã sang vườn khác trong lúc chờ
   const refreshVisit = useCallback(async () => {

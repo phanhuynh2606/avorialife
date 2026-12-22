@@ -9,6 +9,7 @@ type Leg = Omit<HanoiAmbientTrack, "links">;
 const SPEED = { car: 9, motorbike: 10, walker: 1.35 };
 const LENGTH = { car: 2.8, motorbike: 1.05, walker: 0.3 };
 const WIDTH = { car: 1.12, motorbike: 0.38, walker: 0.3 };
+const NEARBY_RADIUS = 25;
 const HEADWAY_SECONDS = 0.85;
 const LEAD_SPEED_WEIGHT = 0.3;
 const BRAKE = 6;
@@ -258,7 +259,7 @@ function desiredSpeed(
     if (a === b) continue;
     const dx = b.x - a.x,
       dz = b.z - a.z;
-    if (dx * dx + dz * dz > 625) continue;
+    if (dx * dx + dz * dz > NEARBY_RADIUS ** 2) continue;
     const bx = Math.sin(b.leg.yaw),
       bz = Math.cos(b.leg.yaw);
     const dot = fx * bx + fz * bz;
@@ -361,6 +362,33 @@ function place(a: RoadUser) {
   a.z = a.leg.a.y + (a.leg.b.y - a.leg.a.y) * t;
 }
 
+// Look through the chosen connector so a short approach can brake on the preceding lane.
+function stopDistance(
+  a: RoadUser,
+  tracks: HanoiAmbientTrack[],
+  stopped: readonly boolean[],
+) {
+  let start = -a.offset - a.halfLength;
+  const here = a.leg.signal;
+  if (here && stopped[here.axis] && start + here.offset >= 0)
+    return start + here.offset;
+  start += a.leg.length;
+  const turn = a.leg === a.track ? a.next.turn : undefined;
+  if (turn) {
+    if (
+      turn.signal &&
+      stopped[turn.signal.axis] &&
+      start + turn.signal.offset >= 0
+    )
+      return start + turn.signal.offset;
+    start += turn.length;
+  }
+  const next = tracks[a.next.to]!.signal;
+  return next && stopped[next.axis] && start + next.offset >= 0
+    ? start + next.offset
+    : Infinity;
+}
+
 export function stepRoadUser(
   a: RoadUser,
   tracks: HanoiAmbientTrack[],
@@ -368,6 +396,7 @@ export function stepRoadUser(
   player: Body,
   dt: number,
   blocked: Obstacle,
+  stopped?: readonly boolean[],
 ) {
   const walking = a.kind === "walker";
   a.honk = false;
@@ -406,10 +435,15 @@ export function stepRoadUser(
   const [target, emergency, playerUrgent] = desiredSpeed(a, tracks, traffic, player);
   a.skidding = !walking && emergency;
   if (!walking && a.speed >= HORN_SPEED && playerUrgent) a.honk = true;
-  const speed = Math.max(
+  let speed = Math.max(
     walking ? 0 : a.speed - (emergency ? EMERGENCY_BRAKE : BRAKE) * dt,
     Math.min(target, a.speed + dt * (walking ? 2 : 3.5)),
   );
+  const line = !walking && stopped ? stopDistance(a, tracks, stopped) : Infinity;
+  if (line < Infinity) {
+    const gap = Math.max(0, line - 0.5);
+    speed = Math.min(speed, Math.sqrt(2 * BRAKE * gap), gap / Math.max(dt, 1e-6));
+  }
   // Reject an obstructed connector before leaving the sidewalk. This
   // includes street furniture registered after the worker planned the path.
   if (
@@ -484,7 +518,7 @@ export function stepRoadUser(
   a.steering +=
     (Math.max(-0.52, Math.min(0.52, steer)) - a.steering) *
     (1 - Math.exp(-dt * 12));
-  a.waiting = a.speed < 0.05 ? a.waiting + dt : 0;
+  a.waiting = a.speed < 0.05 && line > NEARBY_RADIUS ? a.waiting + dt : 0;
   // Keep the tie-break through acceleration, without bypassing occupied footprints.
   if (!walking && a.waiting >= MAX_YIELD_SECONDS)
     a.priorityUntil = a.traveled + 2 * (a.halfLength + JUNCTION_BUFFER);

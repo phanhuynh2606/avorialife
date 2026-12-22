@@ -1,4 +1,4 @@
-import { ANALYTICS_EVENT } from "@avoria/contracts";
+import { ANALYTICS_EVENT, STEAL_RESPONSE, type FarmStealResponse } from "@avoria/contracts";
 import {
   BadRequestException,
   ConflictException,
@@ -10,6 +10,7 @@ import {
 import { resolvePlotStatus, resolveStoredPlotWeather } from "@avoria/domain";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  DAY_MS,
   GameplayConfig,
   getGameDayStart,
   hashUnit,
@@ -18,6 +19,7 @@ import {
 } from "@avoria/game-config";
 import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
+import { withIdempotency } from "../../common/idempotency";
 import {
   changeEnergy,
   grantXp,
@@ -26,6 +28,8 @@ import {
 } from "../../common/player-state";
 import { addInventoryItem } from "../../common/inventory";
 import { QuestService } from "../quest/quest.service";
+import { sendMail } from "../mail/mail.service";
+import type { RedisTokenService } from "../auth/services/redis-token.service";
 
 type Tx = Prisma.TransactionClient;
 type StealTarget = { plotIndex: number } | { treeCode: string };
@@ -36,6 +40,7 @@ export class StealService {
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     @Optional() private readonly quest?: QuestService,
+    @Optional() private readonly redis?: RedisTokenService,
   ) {}
 
   private steal() {
@@ -159,6 +164,11 @@ export class StealService {
           },
         },
       });
+      // Trộm thành công thì lên Tai tiếng (UPG-06)
+      await tx.player.update({
+        where: { id: meId },
+        data: { notoriety: { increment: cfg.notorietyPerSteal } },
+      });
       return { caught: false, itemCode: t.product.code, quantity: 1 };
     });
     recordEvent(this.prisma, meId, { name: ANALYTICS_EVENT.STEAL, payload: {} });
@@ -180,7 +190,7 @@ export class StealService {
           playerId_treeCode: { playerId: ownerId, treeCode: target.treeCode },
         },
       });
-      if (!tree || !slot || slot.readyAt > now)
+      if (!tree || !slot || slot.wilted || slot.readyAt > now)
         throw new BadRequestException("Cây này chưa có quả");
       if (!tree.stealable)
         throw new BadRequestException(`${tree.name} không vặt được`);
@@ -201,6 +211,7 @@ export class StealService {
             await tx.treeSlot.updateMany({
               where: {
                 id: slot.id,
+                wilted: false,
                 readyAt: slot.readyAt,
                 stolenCount: slot.stolenCount,
               },
@@ -263,7 +274,8 @@ export class StealService {
     });
   }
 
-  // Bị chó bắt: phạt min(base + perLevel × cấp, trần, Xu hiện có); chủ vườn nhận phần chia + XP (có trần/ngày)
+  // Bị chó bắt: phạt min(base + perLevel × cấp, trần, Xu hiện có); chủ vườn nhận phần chia + XP (có trần/ngày).
+  // Chủ vườn đang Trả đũa thì phạt × hệ số, chỉ với đúng người trộm này (UPG-06).
   private async caught(
     tx: Tx,
     me: { id: string; level: number },
@@ -276,9 +288,20 @@ export class StealService {
     const wallet = await tx.wallet.findUniqueOrThrow({
       where: { playerId: me.id },
     });
-    const fine = BigInt(
-      Math.min(cfg.fineBase + cfg.finePerLevel * me.level, cfg.fineMax),
-    );
+    const retaliated = await tx.farmInteraction.findFirst({
+      where: {
+        ownerId,
+        actorId: me.id,
+        kind: "STEAL",
+        response: STEAL_RESPONSE.RETALIATE,
+        respondedAt: { gt: new Date(now.getTime() - cfg.responseDays * DAY_MS) },
+      },
+      select: { id: true },
+    });
+    const multiplier = retaliated ? cfg.retaliateFineMultiplier : 1;
+    const fine =
+      BigInt(Math.min(cfg.fineBase + cfg.finePerLevel * me.level, cfg.fineMax)) *
+      BigInt(multiplier);
     const total = fine < wallet.gold ? fine : wallet.gold;
     // Giữ tỉ lệ Published, chỉ làm tròn xuống khi đã tính phần Xu của chủ vườn.
     const toOwner = BigInt(new Prisma.Decimal(cfg.fineToOwnerRatio)
@@ -297,7 +320,12 @@ export class StealService {
         actorId: me.id,
         kind: "STEAL_CAUGHT",
         createdAt: now,
-        detail: { spot, cycle, fine: Number(total) },
+        detail: {
+          spot,
+          cycle,
+          fine: Number(total),
+          ...(multiplier > 1 && { retaliated: multiplier }),
+        },
       },
     });
     const ref = { type: "steal", id: row.id };
@@ -333,10 +361,76 @@ export class StealService {
     return { caught: true, fine: Number(total) };
   }
 
-  /** Nhật ký vườn: ai thăm/giúp/thả tim/tặng/trộm/bị bắt, mới nhất trước. */
-  public async log(meId: string) {
+  /**
+   * Chủ vườn chọn Tha thứ (mình +XP, kẻ trộm nhận thư) hoặc Trả đũa (kẻ đó bị chó bắt trong responseDays thì phạt × hệ số)
+   * cho 1 dòng trộm, đúng 1 lần và trong responseDays kể từ vụ trộm (UPG-06).
+   */
+  public async respond(
+    meId: string,
+    logId: string,
+    response: FarmStealResponse["response"],
+    key: string,
+    now = new Date(),
+  ) {
+    const [{ data: cfg }, { data: mail }] = await Promise.all([
+      this.config.get("steal"),
+      this.config.get("mail"),
+    ]);
+    return withIdempotency(this.redis, "steal-respond", meId, key, () =>
+      this.prisma.$transaction(async (tx) => {
+        const row = await tx.farmInteraction.findUnique({ where: { id: logId } });
+        // Không phải chủ vườn (hoặc không phải dòng trộm) thì coi như không có, khỏi lộ nhật ký người khác
+        if (!row || row.ownerId !== meId || row.kind !== "STEAL")
+          throw new NotFoundException("Không tìm thấy vụ trộm");
+        if (row.response) throw new ConflictException("Bạn đã chọn rồi");
+        const since = new Date(now.getTime() - cfg.responseDays * DAY_MS);
+        if (row.createdAt <= since)
+          throw new ConflictException({
+            message: `Đã quá ${cfg.responseDays} ngày để chọn Tha thứ hoặc Trả đũa`,
+            code: "STEAL_RESPONSE_EXPIRED",
+          });
+        // Ghi có điều kiện: 2 lần bấm (hoặc 2 request song song) chỉ 1 lần được tính
+        const chosen = await tx.farmInteraction.updateMany({
+          where: { id: logId, ownerId: meId, kind: "STEAL", response: null, createdAt: { gt: since } },
+          data: { response, respondedAt: now },
+        });
+        if (!chosen.count) throw new ConflictException("Bạn đã chọn rồi");
+        if (response === STEAL_RESPONSE.RETALIATE)
+          return {
+            response,
+            respondedAt: now.toISOString(),
+            // Trả đũa giữ hiệu lực responseDays kể từ lúc chọn
+            retaliateUntil: new Date(now.getTime() + cfg.responseDays * DAY_MS).toISOString(),
+          };
+        const me = await lockPlayer(tx, meId);
+        // Nguồn XP ghi lại ngay trên dòng trộm để đối soát được
+        await tx.farmInteraction.update({
+          where: { id: logId },
+          data: { detail: { ...((row.detail ?? {}) as Prisma.JsonObject), forgiveXp: cfg.forgiveXp } },
+        });
+        const { xp } = await grantXp(tx, meId, cfg.forgiveXp);
+        await sendMail(
+          tx,
+          row.actorId,
+          {
+            kind: "SYSTEM",
+            title: `${me.displayName} đã tha thứ cho bạn`,
+            body: `Bạn từng vặt trộm vườn ${me.displayName}. Lần này ${me.displayName} đã tha thứ cho bạn.`,
+            dedupeKey: `steal-forgive:${logId}`,
+          },
+          mail,
+          now,
+        );
+        return { response, respondedAt: now.toISOString(), xpGained: xp };
+      }),
+    );
+  }
+
+  /** Nhật ký vườn: ai thăm/giúp/thả tim/tặng/trộm/bị bắt, mới nhất trước; dòng trộm còn hạn kèm mốc chọn Tha thứ/Trả đũa. */
+  public async log(meId: string, now = new Date()) {
     // Mở nhật ký vườn là mục tiêu nhiệm vụ S11 "Ai hái trộm khế?"
     await this.quest?.track(meId, "journal_open");
+    const { data: cfg } = await this.config.get("steal");
     const rows = await this.prisma.farmInteraction.findMany({
       where: { ownerId: meId },
       orderBy: { createdAt: "desc" },
@@ -345,12 +439,26 @@ export class StealService {
         actor: { select: { id: true, username: true, displayName: true } },
       },
     });
-    return rows.map((r) => ({
-      kind: r.kind,
-      actor: r.actor,
-      detail: r.detail as Record<string, unknown> | null,
-      at: r.createdAt,
-    }));
+    return rows.map((r) => {
+      const until = r.createdAt.getTime() + cfg.responseDays * DAY_MS;
+      return {
+        kind: r.kind,
+        actor: r.actor,
+        detail: r.detail as Record<string, unknown> | null,
+        at: r.createdAt,
+        id: r.id,
+        response: r.response,
+        respondedAt: r.respondedAt,
+        respond:
+          r.kind === "STEAL" && !r.response && until > now.getTime()
+            ? {
+                until: new Date(until).toISOString(),
+                forgiveXp: cfg.forgiveXp,
+                retaliateFineMultiplier: cfg.retaliateFineMultiplier,
+              }
+            : null,
+      };
+    });
   }
 
 }

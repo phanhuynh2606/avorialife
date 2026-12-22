@@ -34,7 +34,7 @@ export type DailyQuestResponse = {
     npc: string;
     level: number;
     status: "LOCKED" | "AVAILABLE" | "ACTIVE" | "CLAIMABLE";
-    objectives: { event: string; target: number; progress: number; label?: string }[];
+    objectives: { event: string; target: number; progress: number; filter?: string; distinct?: boolean; label?: string }[];
     deliver: { itemCode: string; quantity: number }[];
     rewardXu: number;
     rewardXp: number;

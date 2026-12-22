@@ -1,3 +1,4 @@
+import { cropMastery, rotationBonus, CARE_CONFIG as rules } from "@avoria/game-config";
 import { describe, it, expect, vi } from "vitest";
 import {
   PlantCropUseCase,
@@ -104,6 +105,7 @@ describe("weather and seasonal farming", () => {
 function createMockFarmingRepo(initialOverrides?: {
   player?: Partial<FarmingPlayerState>;
   plot?: Partial<FarmPlotEntity>;
+  mastery?: Record<string, number>;
   hasSeed?: boolean;
 }) {
   const player: FarmingPlayerState = {
@@ -152,6 +154,7 @@ function createMockFarmingRepo(initialOverrides?: {
       return {
         player,
         plot,
+        mastery: initialOverrides?.mastery,
         hasItemInInventory: () => hasSeed,
       };
     },
@@ -280,6 +283,15 @@ function createMockFarmingRepo(initialOverrides?: {
 }
 
 describe("Domain: PlantCropUseCase", () => {
+  it("locks the gold duration at planting", async () => {
+    const {repo} = createMockFarmingRepo({mastery: {seed_wheat: 600}});
+    const now = new Date("2026-11-11T12:00:00Z");
+    const {plot} = await new PlantCropUseCase(repo, cfg).execute(
+      {playerId:"p_123", plotIndex:0, cropKey:"seed_wheat"}, now,
+    );
+    expect(plot.harvestDueAt?.getTime()).toBe(now.getTime() + 102000);
+  });
+
   it("should plant seed successfully and calculate harvest timestamp correctly", async () => {
     const { repo } = createMockFarmingRepo();
     const useCase = new PlantCropUseCase(repo, cfg);
@@ -474,9 +486,10 @@ describe("Domain: HarvestCropUseCase (Server-Authoritative Anti-Cheat)", () => {
     ).rejects.toThrow(/Cây trồng chưa chín, vui lòng đợi thêm 60 giây/);
   });
 
-  it("should successfully harvest mature crop, yield products and grant XP", async () => {
+  it.each([[null,10], ["Ngũ cốc",10], ["Rau củ",11]] as const)("harvests wheat after %s with rounded XP", async (lastFamily, expected) => {
     const { repo } = createMockFarmingRepo({
       plot: {
+        lastFamily,
         status: "GROWING",
         cropKey: "seed_wheat",
         plantedAt: plantedTime,
@@ -495,7 +508,7 @@ describe("Domain: HarvestCropUseCase (Server-Authoritative Anti-Cheat)", () => {
 
     expect(result.harvestedCrop.code).toBe("crop_wheat");
     expect(result.harvestedCrop.quantity).toBe(2);
-    expect(result.xpGained).toBe(10);
+    expect(result.xpGained).toBe(expected);
     expect(result.remainingEnergy).toBe(98); // 100 - 2
     expect(result.plot.status).toBe("EMPTY");
     expect(result.plot.cropKey).toBeNull();
@@ -915,4 +928,9 @@ describe("BatchFarmUseCase (PD-21)", () => {
     expect(r2.results[0]?.ok).toBe(false);
     expect(r2.stopped).toContain("thể lực");
   });
+});
+
+it("rewards a family change and caps mastery at gold", () => {
+  expect([null, "A", "B"].map(f => rotationBonus(f,"A",rules))).toEqual([0,0,0.12]);
+  expect([49,50,199,200,599,600,900].map(n=>cropMastery(n,rules).multiplier)).toEqual([1,.95,.95,.9,.9,.85,.85]);
 });

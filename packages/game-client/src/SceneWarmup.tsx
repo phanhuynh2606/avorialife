@@ -290,6 +290,11 @@ export function SceneWarmup({
   );
 }
 
+// Suspense loaders can start while a sibling renders. Notify React after that render.
+function subscribeLoading(listener: () => void) {
+  return useProgress.subscribe(() => queueMicrotask(listener));
+}
+
 function AssetProgress({
   sceneKey,
   enabled,
@@ -299,9 +304,11 @@ function AssetProgress({
   enabled: boolean;
   onProgress: (key: number, percent: number, description: string) => void;
 }) {
-  const loaded = useProgress((state) => state.loaded);
-  const total = useProgress((state) => state.total);
-  const active = useProgress((state) => state.active);
+  const { loaded, total, active } = useSyncExternalStore(
+    subscribeLoading,
+    useProgress.getState,
+    useProgress.getState,
+  );
   const bytes = useSyncExternalStore(
     subscribeAvatarLoadProgress,
     avatarLoadProgress,

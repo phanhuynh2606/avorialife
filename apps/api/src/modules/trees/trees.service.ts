@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
+import type { TreeRevive } from "@avoria/contracts";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import { DIG_CONFIG, DIG_QUEST, QuestEvents } from "@avoria/game-config";
 import { withAnalyticsTransaction } from "../analytics/record-event";
@@ -76,7 +77,13 @@ export class TreesService {
           ...t,
           owned: !!slot,
           readyAt: slot?.readyAt ?? null,
-          ripe: !!slot && slot.readyAt <= now,
+          ripe: !!slot && !slot.wilted && slot.readyAt <= now,
+          harvests: slot?.harvests ?? 0,
+          ancient: slot?.ancient ?? false,
+          wilted: slot?.wilted ?? false,
+          reviveXu: data.reviveXu,
+          ancientAt: data.ancientAt,
+          wiltAt: data.wiltAt,
           stolenCount: slot?.stolenCount ?? 0,
         };
       }),
@@ -119,6 +126,22 @@ export class TreesService {
     );
   }
 
+  public async revive(playerId: string, request: TreeRevive, key: string) {
+    const { cfg, tree } = await this.tree(request.treeCode);
+    return withIdempotency(this.redis, "tree-revive", playerId, key, ledgerKey =>
+      this.prisma.$transaction(async tx => {
+        await lockPlayer(tx, playerId);
+        await reviveTree(tx, playerId, request);
+        await applyLedger(tx, playerId, [{ currency: "GOLD", delta: -BigInt(cfg.reviveXu) }],
+          "TREE_BUY", { type: "tree-revive", id: request.treeCode }, ledgerKey);
+        await tx.farmInteraction.create({
+          data: { actorId: playerId, ownerId: playerId, kind: "TREE_REVIVE", detail: { name: tree.name } },
+        });
+        return { costXu: cfg.reviveXu };
+      }),
+    );
+  }
+
   /** Hái quả: tốn Thể lực, sản lượng trừ phần bị trộm (tối thiểu 1); lứa sau tính từ lúc hái. */
   public async harvest(playerId: string, treeCode: string, now = new Date()) {
     const [{ cfg, tree }, { data: energy }, { data: inv }] = await Promise.all([
@@ -133,17 +156,28 @@ export class TreesService {
         where: { playerId_treeCode: { playerId, treeCode } },
       });
       if (!slot) throw new NotFoundException("Chưa có cây này");
+      if (slot.wilted) throw new BadRequestException("Cây đang héo, cần cứu trước khi hái");
+      const harvests = slot.harvests + 1;
+      const ages = tree.source !== "story";
+      const ancient = slot.ancient || (ages && harvests >= cfg.ancientAt);
+      const wilted = ages && !ancient && harvests === cfg.wiltAt;
       if (slot.readyAt > now) throw new BadRequestException("Quả chưa chín");
       const quantity = Math.max(1, tree.yield - slot.stolenCount);
       // Ghi có điều kiện: 2 lần hái song song chỉ 1 lần được
       const { count } = await tx.treeSlot.updateMany({
-        where: { id: slot.id, readyAt: slot.readyAt },
+        where: { id: slot.id, readyAt: slot.readyAt, wilted: false },
         data: {
           readyAt: new Date(now.getTime() + tree.cycleSeconds * 1000),
           stolenCount: 0,
+          harvests, ancient, wilted,
         },
       });
       if (count === 0) throw new ConflictException("Vừa hái rồi");
+      if (wilted) {
+        await tx.farmInteraction.create({
+          data: { actorId: playerId, ownerId: playerId, kind: "TREE_WILT", createdAt: now, detail: { name: tree.name } },
+        });
+      }
       const remainingEnergy = await changeEnergy(
         tx,
         playerId,
@@ -215,4 +249,13 @@ export class TreesService {
       return { rewardXu: DIG_CONFIG.rewardXu, remainingGold: Number(wallet.gold), remainingEnergy };
     });
   }
+}
+
+// Khóa theo lứa để yêu cầu cũ không cứu nhầm lứa mới.
+export async function reviveTree(tx: Tx, playerId: string, { treeCode, readyAt }: TreeRevive) {
+  const result = await tx.treeSlot.updateMany({
+    where: { playerId, treeCode, readyAt: new Date(readyAt), wilted: true },
+    data: { wilted: false },
+  });
+  if (!result.count) throw new ConflictException("Cây không còn cần cứu ở lứa này");
 }

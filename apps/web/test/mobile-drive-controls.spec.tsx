@@ -338,6 +338,12 @@ describe("MobileWalkControls", () => {
     const ring = container.querySelector('[aria-hidden="true"]')!;
 
     await emit({ type: "rideControls", riding: true });
+    expect(container.querySelector('[aria-label="Drift"]')).toBeNull();
+    await emit({ type: "rideControls", riding: true, car: true });
+    await pointer(button("Drift"), "pointerdown", 100, 300);
+    expect(last("drivePad")).toMatchObject({ drift: true });
+    await pointer(button("Drift"), "pointercancel", 100, 300);
+    expect(last("drivePad")).toMatchObject({ drift: false });
     expect(container.contains(ring)).toBe(false);
     expect(button("Phanh")).toBeTruthy();
     expect(

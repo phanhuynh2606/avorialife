@@ -1,3 +1,4 @@
+import { applyDrift, leavesDriftMarks } from "@avoria/game-client";
 import { Track, SkidMarks } from "./DriveTrack";
 import { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import {
@@ -233,30 +234,11 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
       gamepad,
     );
     const brake = c.held.has("Space");
-    const gripLoss = T.MathUtils.smoothstep(m.v, 4, 12);
+    const travel = applyDrift(m, step, m.v, brake, t);
     throttle.current = step.throttle;
     m.turn = step.steering;
-    m.handbrake = T.MathUtils.damp(
-      m.handbrake,
-      Number(brake),
-      brake ? 10 : 7,
-      t,
-    );
-    const slide = m.handbrake * gripLoss * m.turn;
-    // The body yaws ahead of the direction of travel until rear grip returns.
-    m.v = T.MathUtils.lerp(
-      step.velocity,
-      T.MathUtils.damp(
-        m.v,
-        0,
-        T.MathUtils.lerp(4, 0.48, Math.min(1, Math.abs(m.turn) * 3)),
-        t,
-      ),
-      m.handbrake,
-    );
-    m.slip = T.MathUtils.damp(m.slip, 0.72 * slide, brake ? 5 : 3.8, t);
-    m.yaw = step.yaw + slide * 0.82 * t;
-    const travel = m.yaw - m.slip;
+    m.v = step.velocity;
+    m.yaw = step.yaw;
     const dist = m.v * t;
     group.position.x -= Math.sin(travel) * dist;
     group.position.z -= Math.cos(travel) * dist;
@@ -298,7 +280,7 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
       camera.near = 0.038;
       camera.updateProjectionMatrix();
     }
-    sliding.current = Math.abs(m.slip) > 0.12 && m.v > 3;
+    sliding.current = leavesDriftMarks(m.slip, m.v);
     const label =
       (m.v < -0.1 ? "R · " : "") +
       Math.round(Math.abs(m.v) * 3.6) +

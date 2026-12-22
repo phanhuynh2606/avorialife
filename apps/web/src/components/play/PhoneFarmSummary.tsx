@@ -16,7 +16,7 @@ export const isHungry = (animal: BarnView["animals"][number]) => !animal.old && 
 interface FarmSummary {
   plots: FarmPlotView[];
   barns: BarnView[];
-  trees: { code: string; name: string; owned: boolean; ripe: boolean; readyAt: string | null }[];
+  trees: { wilted?: boolean; code: string; name: string; owned: boolean; ripe: boolean; readyAt: string | null }[];
 }
 
 export function usePhoneFarmSummary() {

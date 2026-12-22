@@ -8,6 +8,7 @@ import {
   type DrivingExamBoard,
   type DrivingExamCommand,
   type DrivingExamView,
+  type DrivingPracticeReport,
 } from "@avoria/contracts";
 import {
   SHIPPER_CLASS,
@@ -29,6 +30,7 @@ import {
 } from "@avoria/game-config";
 import type { GameBridge, GameEvent } from "@avoria/game-client/bridge";
 import { api, ApiError, idempotentApi } from "../lib/api";
+import { judgeDrivingPractice } from "../lib/driving-judge";
 
 const path = ApiRoutes.DRIVING_EXAM.BASE;
 const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
@@ -208,11 +210,12 @@ export function useDrivingExam(
         (phase === SAFETY || phase === PRACTICE || precinct || completed)
           ? shownCourse
           : undefined,
-      checkpoint,
+      checkpoint: active ? checkpoint : undefined,
       signalEpoch: deadlineAt ? Date.parse(deadlineAt) - offset : undefined,
     });
   }, [
     bridge,
+    active,
     checkpoint,
     theoryStation,
     targetX,
@@ -227,7 +230,7 @@ export function useDrivingExam(
     offset,
   ]);
   useEffect(
-    () => () => bridge.send({ type: "drivingCourse", checkpoint: 0 }),
+    () => () => bridge.send({ type: "drivingCourse" }),
     [bridge],
   );
 
@@ -323,8 +326,36 @@ export function useDrivingExam(
     theoryStation,
   ]);
 
+  // Chỉ tự chấm lượt đã theo dõi từ vạch xuất phát; tải lại trang giữa bài thì máy chủ chấm tiếp.
+  const watched = useRef<string | undefined>(undefined);
+  const [report, setReport] = useState<{ attemptId: string } & DrivingPracticeReport>();
+  const local = phase === PRACTICE && watched.current === attemptId;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const offsetRef = useRef(offset);
+  offsetRef.current = offset;
   useEffect(() => {
-    if (!inCity || phase !== PRACTICE || !attemptId) return;
+    if (phase === SAFETY) watched.current = attemptId;
+  }, [phase, attemptId]);
+  useEffect(() => {
+    const attempt = activeRef.current;
+    if (!local || !attemptId || !attempt?.deadlineAt) return;
+    return judgeDrivingPractice(
+      bridge,
+      attempt.course,
+      Date.parse(attempt.deadlineAt) - offsetRef.current,
+      lastMove.current,
+      (next) => {
+        const current = activeRef.current;
+        if (current?.id === attemptId) apply({ ...current, next });
+      },
+      (graded) => setReport({ attemptId, ...graded }),
+    );
+  }, [apply, attemptId, bridge, local]);
+  const graded = report?.attemptId === attemptId ? report : undefined;
+
+  useEffect(() => {
+    if (!inCity || phase !== PRACTICE || !attemptId || (local && !graded)) return;
     let current = true;
     let timer: ReturnType<typeof setTimeout>;
     const judge = async () => {
@@ -336,6 +367,7 @@ export function useDrivingExam(
             body: JSON.stringify({
               action: DRIVING_EXAM_ACTION.JUDGE,
               attemptId,
+              report: graded && { result: graded.result, next: graded.next },
             }),
           }),
         );
@@ -354,12 +386,12 @@ export function useDrivingExam(
       }
       if (current) timer = setTimeout(judge, STATUS_INTERVAL_MS);
     };
-    timer = setTimeout(judge, STATUS_INTERVAL_MS);
+    timer = setTimeout(judge, graded ? 0 : STATUS_INTERVAL_MS);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [apply, attemptId, inCity, inGround, onChanged, phase]);
+  }, [apply, attemptId, graded, inCity, inGround, local, onChanged, phase]);
 
   const run = useCallback(
     async (command: Exclude<DrivingExamCommand, { action: "judge" }>) => {

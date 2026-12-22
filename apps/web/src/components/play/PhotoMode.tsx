@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { GameBridge, PhotoSession } from "@avoria/game-client/bridge";
+import { framePhoto } from "../../lib/frame-photo";
 import styles from "./PhotoMode.module.css";
 
 const PHOTO_VIEWS = [
@@ -34,19 +35,16 @@ export function PhotoMode({ bridge }: PhotoModeProps) {
     setPhoto(session);
   }
 
-  function download(blob: Blob | null) {
+  async function download(blob: Blob | null) {
     if (bridge.photo !== photo) return;
-    setBusy(false);
-    if (!blob) {
+    try {
+      await framePhoto(blob);
+      setStatus("Đã tạo ảnh PNG");
+    } catch {
       setStatus("Không lưu được ảnh. Hãy thử lại.");
-      return;
+    } finally {
+      setBusy(false);
     }
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `Avoria-${Date.now()}.png`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    setStatus("Đã tạo ảnh PNG");
   }
 
   useEffect(() => {

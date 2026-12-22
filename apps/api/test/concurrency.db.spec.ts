@@ -559,7 +559,8 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       cfg,
     );
     const res = await mail.claimAll(playerId);
-    expect(res.mails.map((m) => m.xu)).toEqual([1, 2]);
+    // Người chơi test đã đủ cấp nhận thư mời Shipper (0 Xu, mở từ Lv10) nên chỉ xét thư có Xu.
+    expect(res.mails.map((m) => m.xu).filter(Boolean)).toEqual([1, 2]);
     expect(res.mails.every((m) => m.complete)).toBe(true);
     expect(await price()).toBe(before);
     await expect(

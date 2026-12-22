@@ -1,5 +1,11 @@
-import { SHIPPER_DRIVING_FAULT, type ShipperDrivingFault } from "@avoria/contracts";
 import {
+  SHIPPER_DRIVING_FAULT,
+  type ShipperDrivingFault,
+} from "@avoria/contracts";
+import {
+  HANOI_SIGNALS,
+  SIGNAL_PHASE,
+  signalPhase,
   HANOI_VEHICLE_FOOTPRINTS,
   hanoiSurfaceAt,
   sweepHanoiVehicle,
@@ -9,8 +15,12 @@ import {
 } from "@avoria/game-config";
 import type { ShipperPathSample } from "./shipper";
 
-const { CRASH, SIDEWALK, BRAKE, ROUGH, SPEEDING } = SHIPPER_DRIVING_FAULT;
-export { SHIPPER_DRIVING_FAULT, type ShipperDrivingFault } from "@avoria/contracts";
+const { RED_LIGHT, CRASH, SIDEWALK, BRAKE, ROUGH, SPEEDING } =
+  SHIPPER_DRIVING_FAULT;
+export {
+  SHIPPER_DRIVING_FAULT,
+  type ShipperDrivingFault,
+} from "@avoria/contracts";
 
 export interface ShipperDrivingSample extends ShipperPathSample {
   vehicle: string | null;
@@ -21,7 +31,10 @@ export const shipperRatingKey = (orderId: string) =>
 
 export function shipperDrivingFaults(
   samples: readonly ShipperDrivingSample[],
-  cfg: Pick<ShipperConfig, "arrivalSampleMs" | "ratingRules">,
+  cfg: Pick<
+    ShipperConfig,
+    "arrivalSampleMs" | "ratingRules" | "trafficSignals"
+  >,
 ): ShipperDrivingFault[] {
   const [current, previous, earlier] = samples;
   if (!current || !previous) return [];
@@ -36,12 +49,33 @@ export function shipperDrivingFaults(
       : 0;
   const rules = cfg.ratingRules;
   const faults: ShipperDrivingFault[] = [];
+  if (speed > cfg.trafficSignals.redLightSpeedMps) {
+    for (const line of HANOI_SIGNALS) {
+      const before =
+        (previous.x - line.x) * line.ux + (previous.y - line.y) * line.uy;
+      const after =
+        (current.x - line.x) * line.ux + (current.y - line.y) * line.uy;
+      // Half-open interval counts an exact stop on the line only on departure.
+      if (before < 0 || after >= 0) continue;
+      const t = before / (before - after);
+      const dx = previous.x + t * (current.x - previous.x) - line.x;
+      const dy = previous.y + t * (current.y - previous.y) - line.y;
+      if (Math.abs(dx * line.uy - dy * line.ux) > line.halfWidth) continue;
+      const at = previous.at + t * (current.at - previous.at);
+      if (signalPhase(at, line.axis, cfg.trafficSignals) === SIGNAL_PHASE.RED)
+        faults.push(RED_LIGHT);
+    }
+  }
   if (speed > rules.sidewalkSpeedMps && hanoiSurfaceAt(current) === "sidewalk")
     faults.push(SIDEWALK);
   if (speed > rules.speedLimitMps) faults.push(SPEEDING);
   if (Math.abs(acceleration) > rules.roughMps2) faults.push(ROUGH);
   if (acceleration < -rules.brakeMps2)
-    faults.push(speed < rules.crashStopMps && earlier && blockedAhead(earlier, current) ? CRASH : BRAKE);
+    faults.push(
+      speed < rules.crashStopMps && earlier && blockedAhead(earlier, current)
+        ? CRASH
+        : BRAKE,
+    );
   return faults;
 }
 
@@ -62,7 +96,11 @@ function blockedAhead(from: ShipperDrivingSample, to: ShipperDrivingSample) {
     y: to.y + (dy / length) * CRASH_PROBE_M,
     yaw,
   };
-  return sweepHanoiVehicle({ x: to.x, y: to.y, yaw }, probe, vehicle as keyof typeof HANOI_VEHICLE_FOOTPRINTS).hit;
+  return sweepHanoiVehicle(
+    { x: to.x, y: to.y, yaw },
+    probe,
+    vehicle as keyof typeof HANOI_VEHICLE_FOOTPRINTS,
+  ).hit;
 }
 
 function speedBetween(
@@ -113,7 +151,10 @@ export function rateShipperDelivery(
 ) {
   const loss = (fault: ShipperDrivingFault) =>
     Math.min(1, (faults[fault] ?? 0) * cfg.ratingPenalties[fault]);
-  const safetyLoss = Math.min(1, loss(CRASH) + loss(SIDEWALK) + loss(BRAKE));
+  const safetyLoss = Math.min(
+    1,
+    loss(RED_LIGHT) + loss(CRASH) + loss(SIDEWALK) + loss(BRAKE),
+  );
   const comfortLoss = Math.min(1, loss(ROUGH) + loss(SPEEDING));
   const { safety, punctuality, comfort, courtesy } = cfg.ratingWeights;
   const pinLoss = conduct?.wrongPinShare ?? 0;
@@ -133,6 +174,7 @@ export function rateShipperDelivery(
       ).length,
   );
   const reasons: { key: ShipperReviewKey; loss: number }[] = [
+    { key: "redLight", loss: loss(RED_LIGHT) * safety },
     { key: "crash", loss: loss(CRASH) * safety },
     { key: "sidewalk", loss: loss(SIDEWALK) * safety },
     { key: "rough", loss: loss(BRAKE) * safety + loss(ROUGH) * comfort },

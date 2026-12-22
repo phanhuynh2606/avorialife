@@ -35,6 +35,7 @@ import {
   refuseLateShipperOrder,
   withdrawShipperOffers,
   findLiveNpcRide,
+  hasLiveCareerShift,
   ShipperEndReason,
   trackStoryQuest,
   PrismaClient,
@@ -138,8 +139,10 @@ export class ShipperService {
     const [{ data: cfg }, { data: vehicles }] = await this.settings();
     return this.prisma.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
-      const open = await tx.shipperShift.findFirst({ where: { playerId, endedAt: null } });
       const now = new Date();
+      if (receiving && await hasLiveCareerShift(tx, playerId, now))
+        throw new ConflictException("Hãy kết thúc ca nghề trước.");
+      const open = await tx.shipperShift.findFirst({ where: { playerId, endedAt: null } });
       if (!receiving) return shiftView(open && await closeShipperShift(tx, open, now));
 
       const visit = await getCityVisit(this.redis, playerId);
@@ -192,15 +195,15 @@ export class ShipperService {
       const hasVehicle = owned.some(({ kind }) =>
         Object.hasOwn(vehicles, kind),
       );
+      const requiredClass = requiredShipperClass(owned, player.activeVehicle, vehicles);
       const canCarryPassenger =
-        player.level >= shipperUnlockLevel(cfg, SHIPPER_CLASS.MOTO) &&
+        player.level >= shipperUnlockLevel(cfg, requiredClass) &&
         owned.some(
           ({ kind }) =>
             kind === player.activeVehicle &&
             shipperVehicleAllowed(SHIPPER_VEHICLE_TIER.MOTORBIKE, vehicles[kind]),
         );
       const unlocked = player.level >= cfg.unlockLevel && hasVehicle;
-      const requiredClass = requiredShipperClass(owned, player.activeVehicle, vehicles);
       let active = await tx.shipperOrder.findFirst({
         where: { playerId, status: running },
       });
@@ -406,6 +409,8 @@ export class ShipperService {
             return { orderId };
           }
           if (action === ACCEPT) {
+            if (await hasLiveCareerShift(tx, playerId, now))
+              throw new ConflictException("Hãy kết thúc ca nghề trước.");
             if (await findLiveNpcRide(tx, playerId, now))
               throw new ConflictException("Hãy kết thúc chuyến Crab trước khi nhận đơn.");
             const active = await tx.shipperOrder.findFirst({

@@ -33,7 +33,91 @@ model Account {
 // -------------------------------------------------------------
 // 2. Player — Profile & Canonical Owner of Economy
 // -------------------------------------------------------------
+// Ai được xem hồ sơ và vườn (UPG-13b): PUBLIC ai cũng xem, FRIENDS bạn ACCEPTED hoặc đang kết hôn, PRIVATE chỉ chính mình
+enum ProfileVisibility {
+  PUBLIC
+  FRIENDS
+  PRIVATE
+}
+
+model CareerProgress {
+  trained Boolean @default(true)
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  career String
+  points Int @default(0)
+  @@id([playerId, career])
+  @@map("career_progress")
+}
+
+model ShopWeek {
+  week DateTime @id
+  slots Int
+  rent Int
+  requiredSeconds Int @map("required_seconds")
+  leases ShopLease[]
+  @@map("shop_weeks")
+}
+
+model ShopLease {
+  id String @id @default(uuid())
+  week DateTime
+  period ShopWeek @relation(fields: [week], references: [week])
+  ownerId String @map("owner_id")
+  owner Player @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  career String
+  slot Int?
+  requestedAt DateTime @default(now()) @map("requested_at")
+  queuedAt DateTime? @map("queued_at")
+  openHour Int @default(0) @map("open_hour")
+  closeHour Int @default(24) @map("close_hour")
+  hiring Boolean @default(false)
+  stock Int @default(0)
+  version Int @default(0)
+  workedSeconds Int @default(0) @map("worked_seconds")
+  salesDay DateTime? @map("sales_day")
+  sold Int @default(0)
+  gross BigInt @default(0)
+  costs BigInt @default(0)
+  taxes BigInt @default(0)
+  wages BigInt @default(0)
+  fractions Json @default("{}")
+  shifts CareerShift[]
+  @@unique([week, ownerId])
+  @@unique([week, slot])
+  @@map("shop_leases")
+}
+
+model CareerShift {
+  leaseId String? @map("lease_id")
+  lease ShopLease? @relation(fields: [leaseId], references: [id])
+  deposit Int @default(0)
+  @@index([leaseId, closedAt])
+  id String @id @default(uuid())
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  career String
+  startedAt DateTime @default(now()) @map("started_at")
+  endsAt DateTime? @map("ends_at")
+  closedAt DateTime? @map("closed_at")
+  snapshot Json
+  paid Int @default(0)
+  @@index([playerId, closedAt])
+  @@map("career_shifts")
+}
+
 model Player {
+  shops ShopLease[]
+  analyticsWindows AnalyticsPlayWindow[]
+  analyticsFishing AnalyticsFishing[]
+  analyticsExclusion AnalyticsExclusion?
+  gardenPlaque GardenPlaque?
+  careerProgress CareerProgress[]
+  careerShifts CareerShift[]
+  kioskLots KioskLot[]
+  lakeDay DateTime? @map("lake_day")
+  lakeStops String[] @default([]) @map("lake_stops")
+  cropMastery CropMastery[]
   id          String  @id @default(uuid())
   accountId   String  @unique @map("account_id")
   account     Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
@@ -61,6 +145,10 @@ model Player {
   moodDropToday     Float     @default(0) @map("mood_drop_today")
   moodGains         Json      @default("{}") @map("mood_gains")
   reputation        Int       @default(0)
+  // Tai tiếng (UPG-06): +1 mỗi lần vặt trộm thành công, −1 mỗi lần giúp bạn, không âm; bậc đọc từ config steal.notorietyTiers
+  notoriety         Int       @default(0)
+  // Không chặn vặt trộm và giúp đỡ (tránh ẩn vườn để né trộm); kiểm ở SocialService khi thăm vườn và thả tim
+  profileVisibility ProfileVisibility @default(PUBLIC) @map("profile_visibility")
   // Bằng lái đã đậu (A1, B): bắt buộc để chạy đơn Shipper bằng xe máy/ô tô
   drivingLicenses   String[]  @default([]) @map("driving_licenses")
 
@@ -81,6 +169,9 @@ model Player {
   lastActiveAt   DateTime  @default(now()) @map("last_active_at")
   // Quà hồi hương tối đa 1 lần/14 ngày (PD-27)
   lastComebackAt DateTime? @map("last_comeback_at")
+  lastRainbowStart DateTime? @map("last_rainbow_start") @db.Timestamptz(3)
+  // Ngày game (giờ VN) gần nhất nhận lời chúc Đền Ngọc Sơn; 1 lần/ngày (UPG-09)
+  lastTempleBlessingDay DateTime? @map("last_temple_blessing_day") @db.Date
   activeTitle    String?   @map("active_title")
   guildLeftAt    DateTime? @map("guild_left_at")
   /// Biểu cảm đặc biệt đã mở khoá (ví dụ "triumph" từ Quầy Đổi Quà, task 62)
@@ -132,6 +223,7 @@ model Player {
   shipperOrders      ShipperOrder[]
   shipperRegulars    ShipperRegular[]
   shipperShifts      ShipperShift[]
+  weeklyScores       WeeklyScore[]
   npcRides           NpcRide[]
   drivingExamAttempts DrivingExamAttempt[]
   minigameMatches    MinigameMatchPlayer[]
@@ -247,6 +339,10 @@ model PlayerReferralClaim {
 
 // Sổ cái append-only (ADR-024): mọi thay đổi Xu/Gem đi qua applyLedger; wallets là số dư cache.
 enum LedgerReason {
+  SHOP_RENT
+  SHOP_DEPOSIT
+  SHOP_SETTLEMENT
+  SHOP_WAGE
   MARRIAGE_FEE
   MARRIAGE_REWARD
   OPENING_BALANCE
@@ -266,6 +362,7 @@ enum LedgerReason {
   MARKET_BUY
   ADMIN_ADJUST
   MAIL_CLAIM
+  LUCKY_SPIN
   LOGIN_REWARD
   COMEBACK
   THIEF_FINE_IN
@@ -318,6 +415,7 @@ enum LedgerDirection {
 }
 
 model LedgerTransaction {
+  itemCode String? @map("item_code")
   id             String        @id @default(uuid())
   playerId       String        @map("player_id")
   player         Player        @relation(fields: [playerId], references: [id], onDelete: Restrict)
@@ -351,6 +449,7 @@ model NpcRide {
   playerId    String    @map("player_id")
   player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
   free        Boolean
+  freeRefunded Boolean   @default(false) @map("free_refunded")
   chargedXu   Int       @map("charged_xu")
   refundedXu  Int       @default(0) @map("refunded_xu")
   startedAt   DateTime  @map("started_at")
@@ -364,6 +463,39 @@ model NpcRide {
 }
 
 // RANGE partitions and event-name constraint are maintained by migration M23.
+model AnalyticsPlayWindow {
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  windowId String @db.Uuid @map("window_id")
+  startedAt DateTime @map("started_at") @db.Timestamptz(6)
+  endedAt DateTime @map("ended_at") @db.Timestamptz(6)
+  startLevel Int @map("start_level")
+
+  @@id([playerId, windowId])
+  @@index([endedAt], map: "analytics_play_windows_end_idx")
+  @@map("analytics_play_windows")
+}
+
+model AnalyticsFishing {
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  castId String @db.Uuid @map("cast_id")
+  eventName String @map("event_name")
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(6)
+  payload Json
+
+  @@id([castId, eventName])
+  @@index([occurredAt], map: "analytics_fishing_time_idx")
+  @@map("analytics_fishing")
+}
+
+model AnalyticsExclusion {
+  playerId String @id @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@map("analytics_exclusions")
+}
+
 model AnalyticsEvent {
   id         String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   eventName  String   @map("event_name")
@@ -462,7 +594,18 @@ model Home {
   @@map("homes")
 }
 
+model CropMastery {
+  playerId String @map("player_id")
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  cropKey String @map("crop_key")
+  harvests Int @default(0)
+
+  @@id([playerId, cropKey])
+  @@map("crop_mastery")
+}
+
 model FarmPlot {
+  lastFamily String? @map("last_family")
   id            String     @id @default(uuid())
   homeId        String     @map("home_id")
   home          Home       @relation(fields: [homeId], references: [id], onDelete: Cascade)
@@ -525,6 +668,14 @@ model NpcAffinity {
 }
 
 // Đồ trang trí đã đặt trong vườn (PD-41 lưới 1 m): đặt thì trừ 1 món trong túi, cất thì trả lại túi
+model GardenPlaque {
+  playerId String @id @map("player_id")
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  inscription String
+
+  @@map("garden_plaques")
+}
+
 model DecorPlacement {
   id        String   @id @default(uuid())
   playerId  String   @map("player_id")
@@ -1103,6 +1254,9 @@ model FarmInteraction {
   kind      String
   detail    Json?
   createdAt DateTime @default(now()) @map("created_at")
+  // Chủ vườn chọn 1 lần với dòng STEAL trong 3 ngày (UPG-06): FORGIVE | RETALIATE
+  response    String?   @db.VarChar(16)
+  respondedAt DateTime? @map("responded_at")
 
   @@index([actorId, kind, createdAt])
   @@index([ownerId, createdAt(sort: Desc)])
@@ -1158,6 +1312,9 @@ model MarketTrade {
 
 // Vườn cây ăn quả (PD-10): mỗi loại 1 cây, ngoài 48 ô đất; quả để trên cây tối đa 1 lứa
 model TreeSlot {
+  harvests    Int      @default(0)
+  wilted      Boolean  @default(false)
+  ancient     Boolean  @default(false)
   id          String   @id @default(uuid())
   playerId    String   @map("player_id")
   player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
@@ -1360,6 +1517,31 @@ model ShipperWeeklyRanking {
   winners   Json
 
   @@map("shipper_weekly_rankings")
+}
+
+// Điểm BXH tuần cá nhân (UPG-04): cộng ngay trong transaction thu hoạch hoặc tất toán ván, mỗi người một dòng mỗi bảng mỗi tuần
+model WeeklyScore {
+  playerId  String   @map("player_id")
+  board     String   @db.VarChar(16)
+  weekStart DateTime @map("week_start")
+  score     Int      @default(0)
+  // Lúc đạt số điểm hiện tại: hoà điểm thì ai đạt trước xếp trên
+  reachedAt DateTime @map("reached_at")
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, board, weekStart])
+  @@index([board, weekStart, score(sort: Desc)])
+  @@map("weekly_scores")
+}
+
+// Top 10 đã chốt của mỗi BXH tuần (UPG-04), chốt một lần khi sang tuần game mới
+model WeeklyRanking {
+  board     String   @db.VarChar(16)
+  weekStart DateTime @map("week_start")
+  winners   Json
+
+  @@id([board, weekStart])
+  @@map("weekly_rankings")
 }
 
 model ShipperProfile {
@@ -1671,7 +1853,52 @@ enum GuildPeriod {
   monthly
 }
 
+model KioskLease {
+  guild Guild @relation(fields:[guildId], references:[id], onDelete:Restrict,onUpdate:NoAction)
+  id String @id @default(uuid())
+  week DateTime
+  slot Int
+  guildId String @map("guild_id")
+  cursor DateTime
+  progress Float @default(0)
+  gross Int @default(0)
+  paid Int @default(0)
+  closed Boolean @default(false)
+  lots KioskLot[]
+  entries KioskEntry[]
+  @@unique([week, slot])
+  @@unique([week, guildId])
+  @@index([closed, week])
+  @@map("kiosk_leases")
+}
+
+model KioskLot {
+  player Player @relation(fields:[playerId], references:[id], onDelete:Restrict,onUpdate:NoAction)
+  id Int @id @default(autoincrement())
+  leaseId String @map("lease_id")
+  lease KioskLease @relation(fields:[leaseId], references:[id])
+  playerId String @map("player_id")
+  code String
+  category String
+  price Int
+  quantity Int
+  @@index([leaseId,id])
+  @@map("kiosk_lots")
+}
+
+model KioskEntry {
+  id String @id
+  leaseId String @map("lease_id")
+  lease KioskLease @relation(fields:[leaseId], references:[id])
+  actor String?
+  delta Int
+  createdAt DateTime @default(now()) @map("created_at")
+  @@index([leaseId])
+  @@map("kiosk_entries")
+}
+
 model Guild {
+  kiosks KioskLease[]
   id            String @id @default(uuid())
   name          String @db.VarChar(24)
   nameKey       String @unique @map("name_key") @db.VarChar(72)

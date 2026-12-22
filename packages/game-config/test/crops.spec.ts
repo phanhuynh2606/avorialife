@@ -132,3 +132,13 @@ describe("Túi và rương (task 36)", () => {
     ).toThrow(/level phải tăng dần/);
   });
 });
+
+it("restores families and mastery settings on legacy payloads", () => {
+  const old = Object.fromEntries(crops.map(c => [c.code, {...c, family: undefined}]));
+  const parsed = parseConfigPayload("crops",old);
+  expect(parsed).toEqual(CROPS_CONFIG);
+  expect(new Set(Object.values(parsed).map(c=>c.family)).size).toBe(6);
+  const care = {...DEFAULT_GAMEPLAY_CONFIG.care, rotationXpBonus: undefined, masteryGold: undefined};
+  expect(parseConfigPayload("care",care)).toEqual(DEFAULT_GAMEPLAY_CONFIG.care);
+  expect(()=>parseConfigPayload("care",{...care, masteryGold: 100})).toThrow();
+});

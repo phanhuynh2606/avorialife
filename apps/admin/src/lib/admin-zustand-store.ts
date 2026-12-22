@@ -33,6 +33,7 @@ export interface AdminState {
   players: PlayerData[];
   /** Từ khoá đang tìm: loadAll tải lại theo từ khoá này để danh sách không nhảy về 50 người mới nhất. */
   playerQuery: string;
+  playerSearchError: string;
   playersHasMore: boolean;
   /** Tìm phía server (email/username/tên/id); append = trang tiếp theo. */
   searchPlayers: (q: string, append?: boolean) => Promise<void>;
@@ -47,6 +48,7 @@ export interface AdminState {
   /** loadAll đang chạy, và tên các nguồn lỗi ở lần tải gần nhất (AdminShell báo + nút thử lại). */
   loading: boolean;
   loadErrors: string[];
+  accessDenied: string[];
   cropsConfig: Record<string, CropConfigItem>;
   livestockMap: Record<string, LivestockConfigItem>;
   inventoryConfig: InventoryDomainConfig;
@@ -67,7 +69,7 @@ export interface AdminState {
     playerId: string,
     amount: number,
     reason: string,
-  ) => Promise<boolean>;
+  ) => Promise<string | null>;
   rawConfig: Record<string, unknown>;
   /** Bản Published lúc tải (không sửa) để tô ô đã đổi và hoàn tác từng ô. */
   publishedConfig: Record<string, unknown>;
@@ -99,6 +101,7 @@ export interface AdminState {
     reason: string,
     totpCode: string,
   ) => Promise<AdminPublishResponse | null>;
+  loadDraft: (domain: ConfigDomain, data: unknown) => void;
   rollbackDomainConfig: (
     domain: ConfigDomain,
     version: number,
@@ -109,7 +112,7 @@ export interface AdminState {
   ) => Promise<{ changes: { path: string; from: unknown; to: unknown }[] }>;
   /** startsOn/endsOn dạng yyyy-mm-dd (ô chọn ngày), tính theo giờ Việt Nam; trả true khi tạo xong. */
   createGiftcode: (
-    item: GiftcodeItem & { startsOn: string; endsOn: string },
+    item: GiftcodeItem & { startsOn: string; endsOn: string; reason: string },
   ) => Promise<boolean>;
   /** Tắt mã, hoặc bật lại mã lỡ tắt nhầm (bắt buộc lý do, có audit). */
   setGiftcodeEnabled: (
@@ -133,7 +136,7 @@ const DOMAIN_FIELD: Record<string, keyof AdminState> = {
   care: "careConfig",
   home: "homeConfig",
 };
-const draftPayload = (s: AdminState, domain: string) =>
+export const draftPayload = (s: AdminState, domain: string) =>
   DOMAIN_FIELD[domain] ? s[DOMAIN_FIELD[domain]!] : s.rawConfig[domain];
 
 let ledgerFor = "";
@@ -157,6 +160,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   pendingAdjustToken: null,
   players: [],
   playerQuery: "",
+  playerSearchError: "",
   playersHasMore: false,
   ledger: [],
   auditLogs: [],
@@ -167,6 +171,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   configError: null,
   loading: false,
   loadErrors: [],
+  accessDenied: [],
   cropsConfig: {},
   livestockMap: {},
   inventoryConfig: {} as InventoryDomainConfig,
@@ -198,10 +203,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         isAuthenticated: true,
         user: toAdminUser(res.admin),
       });
-      get().showNotification(
-        `Đăng nhập thành công (${res.admin.role})`,
-        "success",
-      );
+      get().showNotification("Đăng nhập thành công", "success");
       await get().loadAll();
       return true;
     } catch (e) {
@@ -233,6 +235,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     set({
       loading: false,
       // 403 = vai trò không có quyền mục đó (vd. Support xem Giftcode), không phải lỗi tải
+      accessDenied: [players, audit, giftcodes, cfg, rbac].flatMap((r, i) =>
+        r.status === "rejected" && (r.reason as {status?:number}).status === 403 ? [labels[i]!] : []),
       loadErrors: [players, audit, giftcodes, cfg, rbac].flatMap((r, i) =>
         r.status === "rejected" &&
         (r.reason as { status?: number }).status !== 403
@@ -259,6 +263,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         toAdminUser({ id: claims.sub, email: claims.email, role: claims.role }),
       // Ghép theo id: trang 1 cập nhật số mới, các dòng đã "Tải thêm" vẫn giữ để Admin không bị đổi người đang chọn
       ...(players.status === "fulfilled" && {
+        playerSearchError: "",
         players: mergePlayers(players.value.map(toPlayer), get().players),
         playersHasMore:
           players.value.length === PLAYER_PAGE || get().playersHasMore,
@@ -321,10 +326,14 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       const next = rows.map(toPlayer);
       set({
         playerQuery: q,
+        loadErrors: get().loadErrors.filter((label) => label !== "Người chơi"),
+        playerSearchError: "",
         players: append ? [...get().players, ...next] : next,
         playersHasMore: rows.length === PLAYER_PAGE,
       });
     } catch (e) {
+      if (seq !== searchSeq) return;
+      if (!append) set({ playerSearchError: (e as Error).message });
       get().showNotification((e as Error).message, "error");
     }
   },
@@ -341,8 +350,13 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   logout: () => {
+    searchSeq++;
     adminToken.clear();
     set({
+      playerSearchError: "",
+      playerQuery: "",
+      accessDenied: [],
+      loadErrors: [],
       user: null,
       isAuthenticated: false,
       players: [],
@@ -382,18 +396,24 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   prepareAdminAdjust: async (playerId, amount, reason) => {
+    set({ pendingAdjustToken: null });
     try {
-      const res = await adminApi<{ confirmToken: string }>(
+      const res = await adminApi<{
+        confirmToken: string;
+        preview: { goldBefore: string };
+      }>(
         `players/${playerId}/adjust`,
         {
           body: { xu: amount, reason },
         },
       );
+      if (!res.confirmToken || !/^\d+$/.test(res.preview?.goldBefore))
+        throw new Error("Không thể xác minh số dư trước điều chỉnh.");
       set({ pendingAdjustToken: res.confirmToken });
-      return true;
+      return res.preview.goldBefore;
     } catch (e) {
       get().showNotification((e as Error).message, "error");
-      return false;
+      return null;
     }
   },
 
@@ -504,7 +524,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       ));
       await get().loadAll();
       get().showNotification(
-        `Đã xuất bản ${domain}@v${res.version}. ${res.effectiveNote}`,
+        `Đã phát hành phiên bản ${res.version}. ${res.effectiveNote}`,
         "success",
       );
       return res;
@@ -514,21 +534,23 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }
   },
 
-  // Nạp payload bản trước vào bản nháp; Admin xem lại rồi publish (cần TOTP) để hoàn tất rollback
+  loadDraft: (domain, data) => {
+    const field = DOMAIN_FIELD[domain];
+    set(
+      field
+        ? ({ [field]: data } as Partial<AdminState>)
+        : { rawConfig: { ...get().rawConfig, [domain]: data } },
+    );
+  },
   // Nạp payload phiên bản Admin chọn vào bản nháp; xem khác biệt rồi publish (cần TOTP) để hoàn tất rollback
   rollbackDomainConfig: async (domain, version) => {
     try {
       const prev = await adminApi<{ data: unknown }>(
         `config/${domain}/versions/${version}`,
       );
-      const field = DOMAIN_FIELD[domain];
-      set(
-        field
-          ? ({ [field]: prev.data } as Partial<AdminState>)
-          : { rawConfig: { ...get().rawConfig, [domain]: prev.data } },
-      );
+      get().loadDraft(domain, prev.data);
       get().showNotification(
-        `Đã nạp ${domain}@v${version} vào bản nháp, kiểm tra rồi publish để áp dụng`,
+        `Đã nạp phiên bản ${version} vào bản nháp, kiểm tra rồi phát hành để áp dụng`,
         "info",
       );
     } catch (e) {
@@ -557,7 +579,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           maxUses: item.maxUses > 0 ? item.maxUses : null,
           startsAt: vnDate(item.startsOn, 0, 0, 0),
           endsAt: vnDate(item.endsOn, 23, 59, 59),
-          reason: `Tạo mã ${item.kindLabel}`,
+          reason: item.reason,
         },
       });
       await get().loadAll();
@@ -583,10 +605,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         "success",
       );
     } catch (e) {
+
       get().showNotification((e as Error).message, "error");
     }
   },
-
 }));
 
 /** Ẩn nút theo quyền thật của server thay vì để Admin bấm rồi nhận 403. */

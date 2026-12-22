@@ -1,22 +1,41 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import type { JobStateEvent } from "@avoria/contracts";
 import {
-  JOBS_CONFIG as J,
-  jobAt,
+  RETAIL_POI, JOB_CENTER, JOBS_CONFIG as J,
+  POIS,
+  jobAt, jobGauge,
   STALL_INGREDIENTS,
   STALL_RECIPES,
   type JobCode,
 } from "@avoria/game-config";
 import type { createRealtimeClient } from "../lib/realtime";
 import { useJobState } from "../lib/job-state";
+import { Barista } from "./Barista";
+import { InviteButton } from "./play/VoiceDock";
 import { AlertDialog } from "./ui";
 
 type Rt = ReturnType<typeof createRealtimeClient> | null;
 
 export { jobAt } from "@avoria/game-config";
 
+/** POI đứng ở điểm giao của tuyến Phát báo (tuyến lấy đúng toạ độ POI.at); lệch toạ độ thì không có. */
+const paperStop = (point: { x: number; y: number }) => POIS.find((p) => p.at.x === point.x && p.at.y === point.y);
+const paperStopName = (point: { x: number; y: number }) => paperStop(point)?.name;
+
+/** Mã POI làm đích chỉ đường: điểm giao kế tiếp của ca Phát báo; ca khác hoặc giao hết thì không có. */
+export function paperNavTarget(session: JobStateEvent["session"] | undefined): string | null {
+  if (session?.job !== "paper") return null;
+  const next = session.points[session.done.indexOf(false)];
+  return (next && paperStop(next)?.code) ?? null;
+}
+
 const HOW: Record<JobCode, string> = {
+  pour: "Giữ để rót, thả khi mực trà vào vùng xanh.",
+  snip: "Bấm khi kim vào vùng xanh. Đủ "+J.snip.hits+" nhịp đúng để phục vụ một khách.",
+  repair: "Chọn dụng cụ phù hợp với chỗ hỏng trên xe.",
+  papers: "Chỉ duyệt khi có cả đơn và căn cước.",
   cleanup: `Đi ngang qua túi rác để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
   paper: `Đi qua cột sáng vàng để giao báo. Cột tiếp theo hiện sau mỗi lần giao, tổng cộng ${J.paper.stops} điểm. Giao càng nhanh, thưởng càng cao (${J.paper.xuMin}–${J.paper.xuMax} Xu và ${J.ticketPerShift} Phiếu).`,
   stall: `Bấm nguyên liệu theo thứ tự món khách gọi. Món sau có ít thời gian hơn. Bấm sai vừa mất thời gian vừa quay về bước đầu. Hết ${J.stall.timeLimitSec} giây với ít nhất một món đúng, bạn nhận ${J.stall.xuMin}–${J.stall.xuMax} Xu và ${J.ticketPerShift} Phiếu.`,
@@ -28,6 +47,7 @@ const stallIcon = (code: string) => `/icons/food/stall_${code}.webp`;
 
 /** Nút nhận ca trong bảng điểm ngoài phố. */
 export function JobPanel({
+  onNavigate,
   poi,
   level,
   rt,
@@ -36,32 +56,85 @@ export function JobPanel({
   poi: string;
   level: number | undefined;
   rt: Rt;
+  onNavigate?: (code:string)=>void;
   onStarted?: () => void;
 }) {
+  const retail=poi===RETAIL_POI;
   const job = jobAt(poi);
   const st = useJobState();
   const requested = useRef(false);
+  const [rest,setRest]=useState(0);
+  const nextAt=st?.career?.nextAt;
+  useEffect(()=>{
+    if(!nextAt||!st?.serverNow){setRest(0);return;}
+    const until=Date.now()+nextAt-st.serverNow;
+    const tick=()=>setRest(Math.max(0,Math.ceil((until-Date.now())/1000)));
+    tick();
+    const timer=setInterval(tick,1000);
+    return ()=>clearInterval(timer);
+  },[nextAt,st?.serverNow]);
   const [connectionError, setConnectionError] = useState(false);
   useEffect(() => {
-    if (job) rt?.jobInfo(job === "paper");
-  }, [job, rt]);
+    if (job||retail) rt?.jobInfo(job === "paper");
+  }, [job, rt,retail]);
   useEffect(() => {
     if (!requested.current || !st?.session || st.session.job !== job) return;
     if (job === "cleanup" && st.session.area !== poi) return;
     requested.current = false;
     onStarted?.();
   }, [job, onStarted, poi, st?.session]);
-  if (!job) return null;
+  useEffect(()=>{
+    if(st?.career?.shift) onStarted?.();
+  },[st?.career?.shift,onStarted]);
+  const view=st?.career;
+  const [chef,setChef]=useState(false);
+  const dining=job==="stall";
+  const v=dining?view?.restaurant:retail?view?.retail:view;
+  const unit=dining ? "phiếu" : retail ? "giỏ":"ly";
+  const title=dining ? "Nhà hàng" : retail ? "Bán hàng":"Pha chế";
+  const role=dining?{restaurant:true as const,...(chef?{chef:true as const}:{})}:retail?{retail:true as const}:{};
+  const enrollment=view&&v&&(dining||retail||job==="pour")&&<>
+    <b>Nghề {title} · {v.trained?v.title:"Chưa học"} · {v.points} điểm</b>
+    <p>{view.cups} {unit} trong {view.seconds}s · {v.pay} Xu gốc và {view.cupXp} XP/{unit}. Công giảm dần theo tổng phiếu dịch vụ trong ngày. {v.next}</p>
+    {dining&&v.applied&&!view.invitation&&<div role="group" aria-label="Vị trí trong ca">
+      <button className={chef?"gpn-btn alt":"gpn-btn"} aria-pressed={!chef} onClick={()=>setChef(false)}>Phục vụ bàn</button>
+      <button className={chef?"gpn-btn":"gpn-btn alt"} aria-pressed={chef} onClick={()=>setChef(true)}>Đứng bếp</button>
+      <p>{chef?"Nhận phiếu, đợi sơ chế rồi chọn nấu có hành hoặc không hành. Ra món khi chuông reo.":"Gọi món ở hai bàn trước để bưng chung khay. Nếu khách đổi ý, xem lại phiếu và chờ bếp làm lại."} Hai vị trí dùng chung thẻ và điểm Nhà hàng.</p>
+    </div>}
+    {dining&&v.trained&&!rest&&<div aria-live="polite">
+      {view.invitation ? <>
+        <p>{view.invitation.incoming?view.invitation.name+" mời bạn":"Đang chờ "+view.invitation.name} · Bạn {view.invitation.chef?"đứng bếp":"phục vụ"}</p>
+        {view.invitation.incoming&&<>
+          <button className="gpn-btn" onClick={()=>rt?.careerAct({action:"accept",invite:view.invitation!.id})}>Nhận ca cùng bạn</button>
+          <button className="gpn-btn alt" onClick={()=>rt?.careerAct({action:"decline",invite:view.invitation!.id})}>Từ chối</button>
+        </>}
+      </>:<>
+        <button className="gpn-btn alt" onClick={()=>rt?.careerAct({action:"friends"})}>Tìm bạn cùng ca tại quán</button>
+        {view.friends?.length===0&&<p>Chưa có bạn rảnh ở quán.</p>}
+        {view.friends?.map(f=><button className="gpn-btn" key={f.id} onClick={()=>rt?.careerAct({action:"invite",friend:f.id,chef})}>Mời {f.displayName} {chef?"phục vụ":"đứng bếp"}</button>)}
+      </>}
+    </div>}
+    {!(dining&&view.invitation)&&<>
+    {v.applied?<button className="gpn-btn alt" onClick={()=>rt?.careerAct({...role,action:"learn",request:crypto.randomUUID()})}>{v.trained?"Luyện lại":"Ca thử"} · {dining?chef?"nấu một món":"phục vụ một bàn":retail?"xếp kệ và tính tiền":"pha một ly theo phiếu"}</button>:
+    <button className="gpn-btn alt" onClick={()=>onNavigate?.(JOB_CENTER)}>Tới Trung tâm để ứng tuyển</button>}
+    {v.trained&&<button disabled={rest>0||!!st?.session} className="gpn-btn" onClick={()=>rt?.careerAct({...role,action:"start",request:crypto.randomUUID()})}>{rest>0?`Nghỉ giữa ca · ${rest}s`:"Nhận ca "+title}</button>}
+    </>}
+  </>;
+  if(!job)return retail?<div className="gpn-qlist">{enrollment}</div>:null;
   const today = st?.today;
-  const locked = (level ?? 0) < J[job].unlockLevel;
+  const rule = J[job];
+  const locked = (level ?? 0) < rule.unlockLevel;
   const full = today && today.shifts >= J.shiftsPerDay;
   const paperMeters = st?.session?.routeMeters ?? st?.paperPreviewMeters;
   return (
     <div className="gpn-qlist">
+      {enrollment}
+      <InviteButton />
       <p>
-        <b>Làm thêm · {J[job].name}</b>
+        <b>Làm thêm · {rule.name}</b>
       </p>
       <p>{HOW[job]}</p>
+      {"sweepMs" in rule && <p>Ca {rule.timeLimitSec} giây · Đạt từ 1 đến {rule.targetOrders} lượt nhận {rule.xuMin}–{rule.xuMax} Xu và {J.ticketPerShift} Phiếu.</p>}
       {job === "cleanup" && !full && !st?.session && st?.cleanupBagsNext !== undefined && <p>Ca tiếp theo có {st.cleanupBagsNext} túi rác.</p>}
       {job === "paper" && <p>{PAPER_BIKE_TIP}.{paperMeters !== undefined && ` Tuyến phát báo dài ${paperMeters} m.`}</p>}
       <p>Không tốn Thể lực. {today
@@ -77,7 +150,7 @@ export function JobPanel({
           setConnectionError(!sent);
         }}
       >
-        {locked ? `Mở ở Cấp ${J[job].unlockLevel}` : full ? "Hôm nay đã đủ ca" : st?.session ? "Đang làm dở một ca" : `Nhận việc ${J[job].name}`}
+        {locked ? `Mở ở Cấp ${rule.unlockLevel}` : full ? "Hôm nay đã đủ ca" : st?.session ? "Đang làm dở một ca" : `Nhận việc ${rule.name}`}
       </button>
       {connectionError && <p className="gpn-err" role="alert">Mất kết nối với phố. Hãy thử lại khi đã kết nối.</p>}
     </div>
@@ -88,21 +161,143 @@ export function JobPanel({
 export function JobTracker({ rt }: { rt: Rt }) {
   const st = useJobState();
   const s = st?.session;
+  // Thời điểm trong ca là giờ server; đồng hồ máy có thể lệch nên hiệu chỉnh theo serverNow của gói job:state vừa nhận.
+  const [clockOffset, setClockOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const endsAt = s?.endsAt;
+  const moving = !!s?.challenge?.sweepMs;
+  const [held, setHeld] = useState<number>();
   useEffect(() => {
+    if (st?.serverNow !== undefined) setClockOffset(st.serverNow - Date.now());
+  }, [st]);
+  useEffect(() => {
+    setHeld(undefined);
     if (endsAt === undefined) return;
-    const t = setInterval(() => setNow(Date.now()), 250);
+    const t = setInterval(() => setNow(Date.now()), moving ? 16 : 250);
     return () => clearInterval(t);
-  }, [endsAt]);
-  if (!s) return null;
-  const left = Math.max(0, Math.ceil((s.endsAt - Math.max(now, s.startedAt)) / 1000));
+  }, [endsAt, moving]);
+  if (!s) return st?.career && rt ? <Barista view={st.career} send={rt.careerAct} serverNow={st.serverNow??Date.now()}/> : null;
+  const serverNow = now + clockOffset;
+  const left = Math.max(0, Math.ceil((s.endsAt - Math.max(serverNow, s.startedAt)) / 1000));
   const timerText = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+
+  const c = s.challenge;
+  const rule = J[s.job];
+  if (c && "sweepMs" in rule) {
+    const pour = s.job === "pour";
+    const elapsed = pour ? (held === undefined ? 0 : now - held) : serverNow - c.startedAt;
+    const position = moving ? Math.min(1, jobGauge(elapsed, c.sweepMs, !pour)) : 0;
+    const choices =
+      s.job === "repair"
+        ? ([
+            ["pump", "Bơm"],
+            ["oil", "Dầu xích"],
+            ["key", "Cờ lê"],
+          ] as const)
+        : ([
+            ["approve", "Duyệt"],
+            ["return", "Trả lại"],
+          ] as const);
+    function hold() {
+      if (held !== undefined || !c) return;
+      setHeld(Date.now());
+      rt?.actJob({ round: c.round, action: "hold" });
+    }
+    function release() {
+      if (!c) return;
+      setHeld(undefined);
+      rt?.actJob({ round: c.round, action: "release" });
+    }
+    return (
+      <div className="stall-panel" role="region" aria-label={rule.name}>
+        <div className="stall-head">
+          <img src={"/icons/actions/job_" + s.job + ".webp"} alt="" width={44} height={44} />
+          <span>
+            {rule.name} · {timerText}
+          </span>
+          <button
+            type="button"
+            className="gpn-btn sm alt"
+            onClick={() => {
+              setHeld(undefined);
+              rt?.quitJob();
+            }}
+          >
+            Bỏ ca
+          </button>
+        </div>
+        <div className="stall-order">
+          <span>{HOW[s.job]}</span>
+          <b aria-live="polite">
+            {c.completed} lượt đạt {s.job === "snip" && " · " + c.hits + "/" + rule.hits + " nhịp"}{" "}
+            {c.correct === undefined ? "" : c.correct ? " · Đúng!" : " · Chưa đúng"}
+          </b>
+          {moving ? (
+            <>
+              <div className="job-gauge">
+                {pour && <i style={{ width: position * 100 + "%" }} />}
+                <i style={{ left: (c.target - rule.margin) * 100 + "%", width: rule.margin * 200 + "%" }} />
+                <b style={{ left: position * 100 + "%" }} />
+              </div>
+              {pour ? (
+                <button
+                  type="button"
+                  className="gpn-btn job-hold"
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    hold();
+                  }}
+                  onPointerUp={release}
+                  onPointerCancel={release}
+                  onBlur={() => {
+                    if (held !== undefined) release();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") hold();
+                  }}
+                  onKeyUp={(e) => {
+                    if (e.key === " " || e.key === "Enter") release();
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                >
+                  {held === undefined ? "Giữ để rót" : "Thả để dừng"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="gpn-btn"
+                  onClick={() => rt?.actJob({ round: c.round, action: "hit" })}
+                >
+                  Bắt nhịp
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <strong aria-live="polite">{c.prompt}</strong>
+              <div className="gpn-row-wrap">
+                {choices.map(([action, label]) => (
+                  <button
+                    type="button"
+                    className="gpn-btn"
+                    key={action}
+                    onClick={() => rt?.actJob({ round: c.round, action })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (s.job === "stall" && s.stall) {
     const stall = s.stall;
     const recipe = STALL_RECIPES.find((r) => r.code === stall.orderCode) ?? STALL_RECIPES[0]!;
-    const orderRemaining = Math.max(0, stall.orderEndsAt - Math.max(now, stall.orderStartedAt));
+    const orderRemaining = Math.max(0, stall.orderEndsAt - Math.max(serverNow, stall.orderStartedAt));
     return (
       <div className="stall-panel" role="region" aria-label="Phụ quán Dì Út">
         <div className="stall-head">
@@ -154,11 +349,14 @@ export function JobTracker({ rt }: { rt: Rt }) {
   }
 
   const n = s.done.filter(Boolean).length;
+  const next = s.job === "paper" ? s.points[s.done.indexOf(false)] : undefined;
+  const nextStop = next && paperStopName(next);
   return (
     <div className="job-tracker" role="region" aria-label="Ca làm thêm">
       <span>
         <span aria-live="polite">{J[s.job].name}: {n}/{s.points.length}</span> · {timerText}
         <small>{s.job === "cleanup" ? "Đi ngang qua túi rác để nhặt." : "Đi qua cột sáng vàng để giao báo."}</small>
+        {nextStop && <small>Điểm giao kế tiếp: <b>{nextStop}</b></small>}
         {s.job === "paper" && <small>{PAPER_BIKE_TIP}.{s.routeMeters !== undefined && ` Tuyến phát báo dài ${s.routeMeters} m.`}</small>}
       </span>
       <button type="button" className="gpn-btn sm alt" onClick={() => rt?.quitJob()}>
@@ -175,7 +373,7 @@ interface JobLeaveDialogProps {
 
 export function JobLeaveDialog({ onCancel, onAction }: JobLeaveDialogProps) {
   const session = useJobState()?.session;
-  const progress = session?.stall
+  const progress = session?.challenge ? session.challenge.completed+" lượt đạt" : session?.stall
     ? `${session.stall.completed}/${session.stall.targetOrders}`
     : session && `${session.done.filter(Boolean).length}/${session.points.length}`;
   return (
@@ -189,4 +387,21 @@ export function JobLeaveDialog({ onCancel, onAction }: JobLeaveDialogProps) {
       onAction={onAction}
     />
   );
+}
+
+/**
+ * Đang làm ca Phát báo thì dẫn đường tới điểm giao kế tiếp, giao xong thì chuyển sang điểm sau.
+ * Hết ca hoặc bỏ ca chỉ bỏ đích khi đích đó là của ca (như đơn Crab), giữ đích người chơi tự chọn.
+ * Component rỗng: chỉ nó render lại theo job:state, không kéo cả trang chơi render lại.
+ */
+export function JobNavigation({ setNavTarget }: { setNavTarget: Dispatch<SetStateAction<string | null>> }) {
+  const target = paperNavTarget(useJobState()?.session);
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    const old = previous.current;
+    previous.current = target;
+    if (target) setNavTarget(target);
+    else if (old) setNavTarget((current) => (current === old ? null : current));
+  }, [setNavTarget, target]);
+  return null;
 }

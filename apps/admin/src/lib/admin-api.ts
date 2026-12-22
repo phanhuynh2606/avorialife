@@ -4,6 +4,7 @@ import {
   ADMIN_ANALYTICS_OVERVIEW,
   type AdminAnalyticsOverview,
 } from "@avoria/contracts";
+import { currencyLabel } from "../constants/ledger-labels";
 import { formatHumanValue } from "../constants/config-meta";
 import type {
   AdminUser,
@@ -162,7 +163,7 @@ export function toLedger(
     playerName,
     type: tx.reason,
     amount: Number(e.amount) * (e.direction === "DEBIT" ? -1 : 1),
-    currency: e.currency === "GOLD" ? "Xu" : "Lượng",
+    currency: currencyLabel(e.currency),
     balanceAfter: Number(e.balanceAfter),
     reason: tx.reason,
     time: fmt(tx.createdAt),
@@ -189,8 +190,6 @@ export function toAudit(l: {
     module: (l.action.split(".")[0] ?? "").toUpperCase(),
     action: l.action,
     target: [l.targetType, l.targetId].filter(Boolean).join(" "),
-    scope: "Production",
-    ip: "—",
     reason: l.reason ?? "",
     beforeData: l.before,
     afterData: l.after,

@@ -23,7 +23,8 @@ export const FISHING_CONFIG = {
   biteMinMs: 4_000,
   biteMaxMs: 15_000,
   reelWindowMs: 1_500,
-  // bù độ trễ mạng cho lượt kéo
+  networkGraceMs: 1_500,
+  // Sai số tối đa khi client báo thời gian dài hơn máy chủ.
   latencyGraceMs: 400,
   fight: { durationMs: 10_000, initialTension: 0.15, redTension: 0.7, pullPerSecond: 0.28, strainPerSecond: 0.52, relaxPerSecond: 0.95 },
   junkChance: 0.08,
@@ -41,6 +42,12 @@ export const FISHING_CONFIG = {
   ],
   rareDefault: { code: "fish_loc_bong", name: "Cá Lóc Bông", sellXu: 150, kg: [1, 3] },
 };
+export const FISHING_SPECIES = [...FISHING_CONFIG.common, ...FISHING_CONFIG.rare, FISHING_CONFIG.rareDefault];
+
+export function isFishingCatch(code: string) {
+  return FISHING_SPECIES.some((fish) => fish.code === code);
+}
+
 export type FishingConfig = typeof FISHING_CONFIG;
 
 export const FishingPublishedSchema = z.object({

@@ -4,9 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { PrismaClient, Prisma, applyLedger, countToday, trackStoryQuest } from "@avoria/database";
-import { ANALYTICS_EVENT } from "@avoria/contracts";
+import { shipperShiftReport, PrismaClient, Prisma, applyLedger, countToday, trackStoryQuest } from "@avoria/database";
+import { ANALYTICS_EVENT, CareerBoardSchema, CupSchema } from "@avoria/contracts";
 import {
+  RESTAURANT, RETAIL, BARISTA, careerRankIndex, SHIPPER_CLASS, SHIPPER_TIER_STYLES, shipperCareerTier, shipperFarePct,
   ATTENDANCE_FUN_TICKET_CODE,
   DAILY_BONUS_CODE,
   TUTORIAL_QUESTS,
@@ -25,15 +26,8 @@ import {
   getGameWeekKey,
   getPlotMilestones,
   pickDailyQuests,
-  CROPS_CONFIG,
-  COOKING_CONFIG,
+  questItemName,
 } from "@avoria/game-config";
-
-// Báo lỗi bằng tên tiếng Việt thay vì mã thô (crop_wheat → Lúa Mì)
-const itemName = (code: string): string =>
-  Object.values(CROPS_CONFIG).find((c) => c.productCode === code)?.name ??
-  (COOKING_CONFIG.recipes as Record<string, { name: string }>)[code]?.name ??
-  code;
 import { GameConfigService } from "../game-config/game-config.service";
 import { gainMood, grantXp, lockPlayer, lockPlayerRow } from "../../common/player-state";
 import {
@@ -263,11 +257,83 @@ export class QuestService {
     await trackStoryQuest(db, playerId, [...quest.story, ...SIDE_QUESTS], event, amount, detail);
   }
 
+  async careers(playerId: string) {
+    const [{data: cfg}, {data: {career}}, profile, player] = await Promise.all([
+      this.config.get("shipper"),
+      this.config.get("jobs"),
+      this.prisma.shipperProfile.findUnique({where:{playerId},select:{registeredAt:true,vehicleClass:true,completedTotal:true}}),
+      this.prisma.player.findUniqueOrThrow({where:{id:playerId}, select:{
+        level:true, careerProgress:{select:{career:true,trained:true,points:true}},
+      }}),
+    ]);
+    const card=async(code:string)=>{
+      const progress=player.careerProgress.find(row=>row.career===code);
+      if(!progress)return null;
+      const rank=careerRankIndex(career,player.level,progress.points);
+      const current=career.careerRanks[rank]!,next=career.careerRanks[rank+1];
+      const shifts=progress.trained?await this.prisma.careerShift.findMany({
+        where:{playerId,career:code,closedAt:{not:null},endsAt:{not:null}},
+        select:{closedAt:true,paid:true,snapshot:true},orderBy:{closedAt:"desc"},take:10,
+      }):[];
+      return {
+        trained:progress.trained,rank:rank+1,title:code===RESTAURANT?career.restaurantTitles[rank]!:code===RETAIL?career.retailTitles[rank]!:current.title,pay:current.pay,points:progress.points,
+        remaining:next?Math.max(0,next.points-progress.points):null,nextLevel:next?.level??null,
+        history:shifts.map(row=>{
+          const cup=CupSchema.pick({completed:true,quit:true}).parse((row.snapshot as Prisma.JsonObject).cup);
+          return {at:row.closedAt!.toISOString(),completed:cup.completed,net:row.paid,quit:cup.quit};
+        }),
+      };
+    };
+    const [barista,retail,restaurant,trips]=await Promise.all([card(BARISTA),card(RETAIL),card(RESTAURANT),
+      profile?.registeredAt ? this.prisma.shipperShift.findMany({
+        where:{playerId,endedAt:{not:null}},orderBy:{endedAt:"desc"},take:10,
+      }) : [],
+    ]);
+    const tier=shipperCareerTier(profile?.completedTotal??0,cfg.tiers);
+    const nextTrip=cfg.tiers[tier];
+    const vehicle = profile?.vehicleClass ?? SHIPPER_CLASS.BIKE;
+    const bike = vehicle === SHIPPER_CLASS.BIKE;
+    // Cùng giả định 24 đơn đồ ăn trong giờ đầu, không boa hoặc chi phí xe.
+    const fare = bike ? cfg.bikeOrders.maxFeeXu : cfg.rules.FOOD.baseXu + cfg.rules.FOOD.xuPerMeter * 600;
+    let hourly = 0;
+    for(let n=1;n<=24;n++){
+      const gross=Math.round(fare*shipperFarePct(cfg,n));
+      hourly+=gross-Math.round(gross*cfg.platformFeePct);
+    }
+    return CareerBoardSchema.parse({
+      barista,retail,restaurant,
+      driver:profile?.registeredAt ? {
+        rank:tier,title:SHIPPER_TIER_STYLES[tier-1]?.title.name??"Mới đăng ký",points:profile.completedTotal,
+        remaining:nextTrip===undefined?null:nextTrip-profile.completedTotal,nextLevel:null,
+        history:trips.map(row=>({at:row.endedAt!.toISOString(),completed:row.completedOrders,net:shipperShiftReport(row).netXu,quit:false})),
+      }:null,
+      shipper:{registered:!!profile?.registeredAt,
+      className:bike?"Xe đạp":vehicle===SHIPPER_CLASS.CAR?"Ô tô":"Xe máy", hourly,
+      level:cfg.unlockLevel,fee:cfg.registrationFeeXu}});
+  }
+
   // Danh sách: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, cốt truyện đang theo, mốc khai hoang
   public async list(playerId: string, now = new Date()) {
     const quest = await this.questConfig(now);
     return this.prisma.$transaction(async (tx) => {
       const view = await this.dailyView(tx, playerId, now, quest);
+      // Claim rechecks and removes goods atomically. The list only needs one bag snapshot.
+      const deliveries = [view.story, ...view.side].filter(
+        (q) => q?.status === "CLAIMABLE" && q.deliver.length > 0,
+      );
+      if (deliveries.length) {
+        const items = await tx.inventoryItem.findMany({
+          where: { playerId, storageType: "INVENTORY", shipperOrderId: null },
+          select: { quantity: true, itemDefinition: { select: { code: true } } },
+        });
+        const bag = new Map<string, number>();
+        for (const { quantity, itemDefinition: { code } } of items)
+          bag.set(code, (bag.get(code) ?? 0) + quantity);
+        for (const q of deliveries) {
+          if (q && q.deliver.some((d) => (bag.get(d.itemCode) ?? 0) < d.quantity))
+            q.status = "ACTIVE";
+        }
+      }
       const { shifts } = await countToday(tx, playerId, now);
       return { ...view, shiftsToday: shifts };
     });
@@ -566,7 +632,7 @@ export class QuestService {
         for (const d of story.deliver) {
           if ((await countInventoryItem(tx, playerId, d.itemCode)) < d.quantity)
             throw new BadRequestException({
-              message: `Chưa đủ ${d.quantity} ${itemName(d.itemCode)}`,
+              message: `Chưa đủ ${d.quantity} ${questItemName(d.itemCode)}`,
               code: "MISSING_GOODS",
             });
           await removeInventoryItem(tx, playerId, d.itemCode, d.quantity);

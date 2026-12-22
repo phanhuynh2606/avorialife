@@ -1,17 +1,20 @@
 "use client";
 
-import { CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode } from "@avoria/game-config";
+import { cropMastery, rotationBonus, CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode } from "@avoria/game-config";
 import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
 import { playSfx, playSound } from "@avoria/game-client/audio";
 import React, { useEffect, useState } from "react";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, idempotentApi } from "../lib/api";
 import { useEscape } from "../hooks/use-escape";
 import { ItemIcon } from "./ItemIcon";
 import type { VisitFarmData } from "./FriendsPanel";
 
 import { GiPlantSeed, StatusIcon } from "./icons";
 export interface FarmItem { code: string; name: string; type: string; quantity: number }
-export interface TreeView extends FarmTreeView { name: string; ripe: boolean; source: "default" | "buy" | "story"; unlockLevel: number }
+export interface TreeView extends FarmTreeView {
+  name: string; ripe: boolean; harvests?: number; ancientAt?: number; wiltAt?: number; reviveXu?: number;
+  source: "default" | "buy" | "story"; unlockLevel: number;
+}
 
 const LOW_STOCK = 3;
 
@@ -24,13 +27,14 @@ export function remaining(due: string | null, offset: number, now: number) {
 }
 
 interface PlotPanelProps {
+  mastery?: Record<string, number>;
   plot: FarmPlotView;
   season?: SeasonCode;
   /** Toạ độ màn hình phía trên ô (cảnh 3D gửi qua openPlot) để đặt bảng ngay cạnh ô. */
   at: [number, number];
   items: FarmItem[];
   offset: number;
-  visit?: Pick<VisitFarmData, "owner" | "steal"> | null;
+  visit?: Pick<VisitFarmData, "owner" | "steal" | "canRescueTrees"> | null;
   onClose: () => void;
   onChanged: () => Promise<void>;
   /** Vẽ trước kết quả lên ô (lạc quan) trước khi server trả lời. */
@@ -86,7 +90,7 @@ function StealAction({ visit, level, label, target, cycle, onWalk, onClose, onCh
   </button>;
 }
 
-export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onChanged, onPatch, onWalk, onError, onGuildXp, onBuySupplies, level = 0 }: PlotPanelProps) {
+export function PlotPanel({ mastery = {}, plot, season, at, items, offset, visit, onClose, onChanged, onPatch, onWalk, onError, onGuildXp, onBuySupplies, level = 0 }: PlotPanelProps) {
   const visitUsername = visit?.owner.username;
   useEscape(onClose);
   const [now, setNow] = useState(() => Date.now());
@@ -95,6 +99,12 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   // Phản hồi ngay: vẽ trước kết quả dự kiến lên ô và đóng bảng, gửi server chạy nền (DB ở xa, mỗi thao tác ~1 giây);
   // server từ chối thì trang hoàn lại bằng dữ liệu thật và báo lỗi
+  function progress(code: string) {
+    const count = mastery[code] ?? 0;
+    const {tier, target} = cropMastery(count, CARE_CONFIG);
+    return <small>{["Tinh thông", "Đồng", "Bạc", "Vàng"][tier]} {count}/{target}</small>;
+  }
+
   function act(path: string, body: object, patch: Partial<FarmPlotView>) {
     onClose();
     const care = (body as { action?: string }).action;
@@ -127,7 +137,7 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
     act("plant", { seedItemCode: code }, {
       // gieo xong đất ẩm sẵn; giờ chín tính như server (khô lại giữa chừng nếu không tưới)
       status: "GROWING", cropKey: code, plantedAt: nowIso(), hasWater: true, hasBug: false, hasWeed: false, fertilized: false,
-      harvestDueAt: dryHarvestDue(new Date(Date.now() + offset), CROPS_CONFIG[code]?.growSeconds ?? 60, CARE_CONFIG).toISOString(),
+      harvestDueAt: dryHarvestDue(new Date(Date.now() + offset), (CROPS_CONFIG[code]?.growSeconds ?? 60) * cropMastery(mastery[code] ?? 0, CARE_CONFIG).multiplier, CARE_CONFIG).toISOString(),
     });
   const EMPTY: Partial<FarmPlotView> = { status: "EMPTY", cropKey: null, plantedAt: null, harvestDueAt: null, hasWater: false, hasBug: false, hasWeed: false, fertilized: false };
   const seeds = items.filter((i) => i.code.startsWith("seed_") && i.quantity > 0)
@@ -162,6 +172,7 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
         </span>
         <div>
           <div className="gp-name">{crop?.name ?? "Chưa trồng gì"}</div>
+          {!visitUsername && crop && progress(crop.code)}
           {crop?.season && <span className="season-badge">Mùa {SEASON_NAMES[crop.season]}</span>}
           <div className={`gp-status s-${plot.status}`}>{status}</div>
         </div>
@@ -211,6 +222,7 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
           <div className="gp-label">Chọn hạt để gieo</div>
           <div className="gp-seeds">
             {seeds.map((item) => {
+              const bonus = rotationBonus(plot.lastFamily, CROPS_CONFIG[item.code]?.family, CARE_CONFIG);
               const cropSeason = CROPS_CONFIG[item.code]?.season;
               const offSeason = !!season && !!cropSeason && cropSeason !== season;
               return (
@@ -219,6 +231,8 @@ export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onC
                   <span className="ic"><ItemIcon code={item.code} size={40} /></span>
                   <b>{item.quantity}</b>
                   <small>{CROPS_CONFIG[item.code]?.name ?? item.name}</small>
+                  {progress(item.code)}
+                  {bonus > 0 && <small>Luân canh +{Math.round(bonus * 100)}% EXP</small>}
                   {cropSeason && <span className="season-badge">Mùa {SEASON_NAMES[cropSeason]}</span>}
                 </button>
               );
@@ -308,7 +322,23 @@ export function TreePanel({ tree, offset, visit, level = 0, onClose, onChanged, 
       .catch((e) => onError(e instanceof ApiError ? e.message : "Chưa đào được."))
       .finally(() => void onChanged().catch(() => undefined));
   }
-  const ripe = tree.owned && tree.readyAt !== null && Date.parse(tree.readyAt) <= now + offset;
+  async function revive() {
+    onClose();
+    const body = JSON.stringify({ treeCode: tree.code, readyAt: tree.readyAt });
+    try {
+      if (visit) {
+        const result = await api<{ luck: number; dailyLuck: number }>(
+          "v1/farms/" + encodeURIComponent(visit.owner.username) + "/rescue-tree", { method: "POST", body });
+        onError(result.luck ? "Đã cứu cây, +1 Lộc (+1 uy tín)" : "Đã cứu cây. Hôm nay bạn đã đủ " + result.dailyLuck + " Lộc.");
+      } else {
+        await idempotentApi("v1/trees/revive", { method: "POST", body });
+        onError("Đã hồi cây, giữ nguyên giờ quả chín.");
+      }
+    } catch (e) {
+      onError(e instanceof ApiError ? e.message : "Chưa cứu được cây.");
+    } finally { await onChanged().catch(() => undefined); }
+  }
+  const ripe = !tree.wilted && tree.owned && tree.readyAt !== null && Date.parse(tree.readyAt) <= now + offset;
   // cùng kiểu thẻ nổi với ô đất; cây không có toạ độ màn hình nên đặt giữa màn
   const due = tree.readyAt ? Date.parse(tree.readyAt) : 0;
   const pct = tree.owned && due ? Math.min(100, Math.max(0, 100 - ((due - now - offset) / (tree.cycleSeconds * 1000)) * 100)) : 0;
@@ -322,10 +352,22 @@ export function TreePanel({ tree, offset, visit, level = 0, onClose, onChanged, 
         <span className="gp-crop">{product ? <ItemIcon code={product} size={42} /> : <GiPlantSeed />}</span>
         <div>
           <div className="gp-name">{tree.name}</div>
-          <div className={`gp-status s-${ripe ? "READY" : "GROWING"}`}>{!tree.owned ? (tree.source === "buy" ? "Chưa trồng" : "Chưa mở") : ripe ? "Chín rồi!" : "Đang ra quả"}</div>
+          <div className={`gp-status s-${ripe ? "READY" : "GROWING"}`}>{!tree.owned ? (tree.source === "buy" ? "Chưa trồng" : "Chưa mở") : tree.wilted ? "Đang héo" : ripe ? "Chín rồi!" : "Đang ra quả"}</div>
         </div>
       </div>
-      {tree.owned && !ripe && (
+      {tree.owned && tree.source !== "story" && tree.harvests !== undefined && (
+        <div className="gp-empty">{tree.ancient ? "Cổ thụ" : "Đã hái " + tree.harvests + " lứa · Cổ thụ sau " + tree.ancientAt + " lứa"}
+          {tree.wiltAt && tree.harvests < tree.wiltAt ? " · Héo sau lứa " + tree.wiltAt : ""}
+        </div>
+      )}
+      {tree.wilted && <>
+        <div className="gp-empty">{visit ? "Bạn bè và vợ chồng có thể cứu cây." : "Nhờ bạn bè cứu miễn phí hoặc tự hồi."}</div>
+        {(!visit || visit.canRescueTrees) && <button type="button" className="gp-big" onClick={revive}>
+          <img src="/icons/care/water.webp" width={26} height={26} alt="" />
+          {visit ? "Cứu cây" : "Tự hồi · " + tree.reviveXu + " Xu"}
+        </button>}
+      </>}
+      {tree.owned && !tree.wilted && !ripe && (
         <div className="gp-bar"><i style={{ width: `${pct}%` }} /><span><StatusIcon.hourglass /> {remaining(tree.readyAt, offset, now)}</span></div>
       )}
       {/* Khế có sẵn, chỉ chờ đủ cấp; chỉ Táo/Cam mới bán cây giống */}

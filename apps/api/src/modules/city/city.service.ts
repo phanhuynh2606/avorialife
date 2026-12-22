@@ -1,20 +1,29 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import type { TempleBlessingClaim, TempleBlessingStatus } from "@avoria/contracts";
 import {
+  RAINBOW, RAINBOW_CARD, RAINBOW_TITLE, LAKE_RAINBOW_SPOT,
+  NGOC_SON_TEMPLE, NGOC_SON_TEMPLE_AT,
   NPCS,
   npcShiftAt,
   REST_CONFIG,
+  TEA_MENU,
+  type TeaMenuCode,
   affinityTier,
+  getGameDayKey,
   getGameDayStart,
 } from "@avoria/game-config";
+import { rainbowWindowAt, templeBlessingFor } from "@avoria/domain";
+import { addInventoryItem, countInventoryItem } from "../../common/inventory";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
-import { getEffectiveEnergy, lockPlayer } from "../../common/player-state";
-import { assertNearPoi } from "../../common/poi-range";
+import { changeEnergy, getEffectiveEnergy, lockPlayer } from "../../common/player-state";
+import { assertNearPoi, isPresentNearPoi } from "../../common/poi-range";
 import { gainServiceAffinity } from "../../common/affinity";
 
 type Tx = Prisma.TransactionClient;
@@ -28,6 +37,59 @@ export class CityService {
     private readonly redis: RedisTokenService,
     private readonly quest: QuestService,
   ) {}
+
+  async claimRainbow(playerId: string, key: string, now = new Date()) {
+    const window = rainbowWindowAt(now, (await this.config.get("weather")).data);
+    if (!window) throw new BadRequestException("Hiện không có cầu vồng.");
+    await assertNearPoi(this.redis, playerId, { at: LAKE_RAINBOW_SPOT, radius: RAINBOW.radius }, true);
+    const inventory = (await this.config.get("inventory")).data;
+    return withIdempotency(this.redis, "city-rainbow", playerId, key, () =>
+      this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.player.updateMany({
+          where: { id: playerId, OR: [{ lastRainbowStart: null }, { lastRainbowStart: { lt: window.start } }] },
+          data: { lastRainbowStart: window.start },
+        });
+        if (!claimed.count) throw new ConflictException("Bạn đã nhận bưu thiếp lần này.");
+        await addInventoryItem(tx, playerId, RAINBOW_CARD, 1, inventory);
+        const cards = await countInventoryItem(tx, playerId, RAINBOW_CARD.code, true);
+        const unlocked = cards >= RAINBOW.titleCount && (await tx.playerTitle.createMany({
+          data: [{ playerId, titleCode: RAINBOW_TITLE.code }], skipDuplicates: true,
+        })).count > 0;
+        return { cards, unlocked };
+      }),
+    );
+  }
+
+  /** Lời chúc Đền Ngọc Sơn hôm nay; đã nhận thì trả lại đúng câu (tái tạo từ playerId + ngày game). */
+  async templeBlessing(playerId: string, now = new Date()): Promise<TempleBlessingStatus> {
+    const dayKey = getGameDayKey(now);
+    const row = await this.prisma.player.findUnique({
+      where: { id: playerId },
+      select: { lastTempleBlessingDay: true },
+    });
+    // Cột DATE đọc về là 00:00 UTC nên lấy khóa ngày trực tiếp từ chuỗi ISO
+    const claimedToday = row?.lastTempleBlessingDay?.toISOString().slice(0, 10) === dayKey;
+    return { claimedToday, dayKey, blessing: claimedToday ? templeBlessingFor(playerId, dayKey) : null };
+  }
+
+  /** Xin lời chúc ở sân Đền Ngọc Sơn: 1 lần/ngày game (giờ VN), cộng Thể lực không vượt trần; không động đến Xu hay Phiếu. */
+  async claimTempleBlessing(playerId: string, key: string, now = new Date()): Promise<TempleBlessingClaim> {
+    await assertNearPoi(this.redis, playerId, { at: NGOC_SON_TEMPLE_AT, radius: NGOC_SON_TEMPLE.radius }, true);
+    const dayKey = getGameDayKey(now);
+    const today = new Date(`${dayKey}T00:00:00.000Z`);
+    const { data: energyCfg } = await this.config.get("energy");
+    return withIdempotency(this.redis, "city-temple-blessing", playerId, key, () =>
+      this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.player.updateMany({
+          where: { id: playerId, OR: [{ lastTempleBlessingDay: null }, { lastTempleBlessingDay: { lt: today } }] },
+          data: { lastTempleBlessingDay: today },
+        });
+        if (!claimed.count) throw new ConflictException("Bạn đã nhận lời chúc hôm nay.");
+        const energy = await changeEnergy(tx, playerId, NGOC_SON_TEMPLE.blessingEnergy, energyCfg, now);
+        return { blessing: templeBlessingFor(playerId, dayKey), energy, dayKey };
+      }),
+    );
+  }
 
   /** Nói chuyện với NPC đang đứng ở POI (theo lịch giờ VN): ghi npc_talk với mã NPC bỏ tiền tố "npc_". */
   public async talkNpc(playerId: string, poiCode: string, now = new Date()) {
@@ -75,13 +137,21 @@ export class CityService {
     );
   }
 
-  /** Bắt đầu 1 khối nghỉ 10 phút hồi Thể lực ×2 tại Trà Đá Bà Tư (5 Xu) hoặc Công Viên Bến Sen (Lv 13, miễn phí). */
+  /**
+   * Bắt đầu 1 khối nghỉ 10 phút hồi Thể lực ×2 tại Trà Đá Bà Tư (trả giá món trong TEA_MENU) hoặc Công Viên Bến Sen (Lv 13, miễn phí).
+   * Thể lực thưởng của món và bonus ngồi cùng bạn cộng ngay sau khi đã chốt lượt nghỉ, trong cùng transaction.
+   */
   public async startRest(
     playerId: string,
     poiCode: "tra_da_ba_tu" | "cong_vien",
     idempotencyKey: string,
     now = new Date(),
+    item: TeaMenuCode = "tra_da",
   ) {
+    if (poiCode !== "tra_da_ba_tu" && item !== "tra_da") {
+      throw new BadRequestException("Chỉ gọi món được ở quán Trà Đá Bà Tư");
+    }
+    const dish = TEA_MENU[item];
     await assertNearPoi(this.redis, playerId, poiCode);
     const { data: energyCfg } = await this.config.get("energy");
     return withIdempotency(
@@ -118,11 +188,12 @@ export class CityService {
           }
 
           let remainingGold: number | undefined;
+          let companion: { name: string } | null = null;
           if (poiCode === "tra_da_ba_tu") {
             const wallet = await applyLedger(
               tx,
               playerId,
-              [{ currency: "GOLD", delta: -BigInt(REST_CONFIG.teaPriceXu) }],
+              [{ currency: "GOLD", delta: -BigInt(dish.priceXu) }],
               "REST_BUY",
               { type: "rest", id: poiCode },
               ledgerKey,
@@ -130,6 +201,7 @@ export class CityService {
             remainingGold = Number(wallet.gold);
             // Uống trà quán Bà Tư là khách quen của bà
             await gainServiceAffinity(tx, playerId, "npc_ba_tu", now);
+            companion = await this.seatedCompanion(tx, playerId, poiCode, now);
           }
 
           const restUntil = new Date(
@@ -146,6 +218,9 @@ export class CityService {
               restDay: dayStart,
             },
           });
+          // Cộng sau lượt chốt ở trên để changeEnergy không ghi đè energy/energyUpdatedAt của lượt nghỉ
+          const bonus = dish.energy + (companion ? REST_CONFIG.companionEnergy : 0);
+          if (bonus > 0) await changeEnergy(tx, playerId, bonus, energyCfg, now);
           // Ngồi nghỉ là sự kiện seat_sit: tính nhiệm vụ (S13) và cộng Tâm trạng
           await this.quest.track(playerId, "seat_sit", 1, poiCode, tx, now);
           return {
@@ -154,8 +229,31 @@ export class CityService {
             restMinutesToday,
             maxMinutesPerDay: REST_CONFIG.maxMinutesPerDay,
             remainingGold,
+            companion,
           };
         }),
     );
+  }
+
+  /** Bạn bè (đã chấp nhận) hoặc vợ/chồng đang trong lượt nghỉ và đứng trong vùng quán; chỉ đọc, không ghi vào người kia. */
+  private async seatedCompanion(tx: Tx, playerId: string, poiCode: string, now: Date) {
+    const pair = { OR: [{ playerAId: playerId }, { playerBId: playerId }] };
+    const [friends, marriage] = await Promise.all([
+      tx.friendship.findMany({ where: { ...pair, state: "ACCEPTED" }, select: { playerAId: true, playerBId: true } }),
+      tx.marriage.findFirst({ where: { ...pair, divorcedAt: null }, select: { playerAId: true, playerBId: true } }),
+    ]);
+    const other = ({ playerAId, playerBId }: { playerAId: string; playerBId: string }) =>
+      playerAId === playerId ? playerBId : playerAId;
+    const ids = [...new Set([...friends.map(other), ...(marriage ? [other(marriage)] : [])])];
+    if (!ids.length) return null;
+    const resting = await tx.player.findMany({
+      where: { id: { in: ids }, restUntil: { gt: now } },
+      select: { id: true, displayName: true },
+      orderBy: { id: "asc" },
+    });
+    for (const p of resting) {
+      if (await isPresentNearPoi(this.redis, p.id, poiCode)) return { name: p.displayName };
+    }
+    return null;
   }
 }

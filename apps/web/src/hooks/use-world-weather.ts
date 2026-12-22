@@ -11,7 +11,9 @@ import { api } from "../lib/api";
 const REFRESH_MS = 60_000;
 
 export function useWorldWeather() {
-  const [weather, setWeather] = useState<WorldWeather>();
+  const [weather, setWeather] = useState<
+    WorldWeather & { clockOffset: number }
+  >();
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -23,16 +25,23 @@ export function useWorldWeather() {
           await api(`${ApiRoutes.WORLD.BASE}/${ApiRoutes.WORLD.WEATHER}`),
         );
         if (!active) return;
-        setWeather(payload);
+        const roundTrip = Date.now() - started;
+        setWeather({
+          ...payload,
+          clockOffset:
+            Date.parse(payload.serverNow) +
+            roundTrip / 2 -
+            (performance.timeOrigin + performance.now()),
+        });
         const next = Math.min(
-          Date.parse(payload.weather.endsAt),
+          Date.parse(payload.rainbowEndsAt ?? payload.weather.endsAt),
           Date.parse(payload.seasonEndsAt),
         );
         delay = Math.max(
           1000,
           Math.min(
             REFRESH_MS,
-            next - Date.parse(payload.serverNow) - (Date.now() - started),
+            next - Date.parse(payload.serverNow) - roundTrip,
           ),
         );
       } finally {

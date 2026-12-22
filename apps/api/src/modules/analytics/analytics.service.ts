@@ -1,3 +1,4 @@
+import { activityReport } from "./activity-report";
 import { Inject, Injectable } from "@nestjs/common";
 import {
   ANALYTICS_EVENT,
@@ -24,14 +25,15 @@ export class AnalyticsService {
   ): Promise<AdminAnalyticsOverview> {
     const end = getGameDayStart(now);
     const start = new Date(end.getTime() - days * DAY_MS);
-    const [ftue, retention, levels, daily, economy] = await Promise.all([
+    const [ftue, retention, levels, daily, economy, activity] = await Promise.all([
       this.ftue(start, end),
       this.retention(days, end),
       this.levels(start, end),
       this.daily(start, end),
       this.economy(now),
+      activityReport(this.db, now),
     ]);
-    return { days, ftue, retention, levels, daily, economy };
+    return { days, ftue, retention, levels, daily, economy, activity };
   }
 
   private async ftue(
@@ -113,7 +115,7 @@ export class AnalyticsService {
     >`
       WITH reached AS (
         SELECT player_id, (payload->>'level')::int AS level,
-               min((payload->>'playtime')::bigint) AS playtime, min(occurred_at) AS reached_at
+               min((payload->>'playtime')::bigint) FILTER (WHERE payload->>'clock' = 'online') AS playtime, min(occurred_at) AS reached_at
         FROM analytics_events
         WHERE event_name = ${ANALYTICS_EVENT.LEVEL_UP}
           AND occurred_at >= ${start} AND occurred_at < ${end}
@@ -129,7 +131,7 @@ export class AnalyticsService {
         SELECT (e.payload->>'playtime')::bigint AS playtime
         FROM analytics_events e
         WHERE e.player_id = r.player_id AND e.event_name = ${ANALYTICS_EVENT.LEVEL_UP}
-          AND (e.payload->>'level')::int = r.level - 1 AND e.occurred_at <= r.reached_at
+          AND e.payload->>'clock' = 'online' AND (e.payload->>'level')::int = r.level - 1 AND e.occurred_at <= r.reached_at
         ORDER BY e.occurred_at LIMIT 1
       ) previous ON r.level > 2
       GROUP BY r.level ORDER BY r.level

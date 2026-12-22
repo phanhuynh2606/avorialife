@@ -311,7 +311,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: min(560px, calc(100% - 24px));
+  max-width: min(640px, calc(100% - 24px));
   padding: 9px 12px;
   border-radius: 16px;
   background: rgba(34, 25, 14, 0.94);
@@ -359,8 +359,142 @@
   font-size: 12px;
   color: #cbb894;
 }
+/* Thẻ địa điểm: giờ mở, dịch vụ, mẹo, văn hoá; chữ dài thì xuống dòng, không cắt */
+.cm-poi-info {
+  margin: 4px 0 0;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #cbb894;
+}
+.cm-poi-info > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.cm-poi-info dt {
+  color: #ffd86b;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.cm-poi-info dd {
+  margin: 0;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.cm-poi-info dd.away {
+  color: #ff9d8a;
+}
+.cm-poi-hint {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #cbb894;
+}
+/* Chỉ màn hẹp dùng nút mở mẹo và văn hoá */
+.cm-poi-more-btn {
+  display: none;
+}
 .cm-poi-act {
   flex: none;
+  display: grid;
+  gap: 6px;
+}
+/* Lộ trình nhiều chặng: dải nổi phía trên chú thích và nút điều khiển */
+.cm-trip {
+  position: absolute;
+  left: calc((100% - var(--cm-drawer-width, 0px)) / 2);
+  bottom: 60px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - var(--cm-drawer-width, 0px) - 360px);
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: rgba(28, 20, 10, 0.92);
+  border: 1.5px solid #7d5b2d;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  color: #fff4dc;
+  font-size: 12px;
+}
+.cm-trip-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cm-trip-title {
+  color: #ffd86b;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.cm-trip-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.cm-trip-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 4px 3px 5px;
+  border-radius: 999px;
+  border: 1px solid #5a4528;
+  background: #1d160c;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.cm-trip-list li.active {
+  border-color: #59b348;
+  background: #21351c;
+  color: #c9f5cf;
+}
+.cm-trip-list li > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #2456c4;
+  color: #fff;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 900;
+}
+.cm-trip-list li > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.cm-trip-list li > button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.cm-trip-list li > button:hover {
+  background: #c94435;
+}
+.cm-trip .gpn-btn.sm {
+  min-height: 30px;
+  padding: 4px 10px;
 }
 .cm-ctrl-pill {
   position: absolute;
@@ -529,9 +663,12 @@
     border: 1px solid #99713c;
     border-radius: 14px;
   }
-  .cm-poi-meta,
-  .cm-poi-act {
+  .cm-poi-meta {
     display: contents;
+  }
+  /* Để hở dải Lộ trình ở đáy bản đồ */
+  .cm-dialog:has(.cm-trip) .cm-poi-card {
+    max-height: calc(100% - 128px);
   }
   .cm-poi-plaque {
     grid-column: 1 / -1;
@@ -551,24 +688,39 @@
     font-weight: 800;
     white-space: nowrap;
   }
-  .cm-poi-meta .cm-poi-npc {
-    color: #e6d5b6;
-    font-weight: 700;
-    overflow-wrap: anywhere;
+  .cm-poi-info,
+  .cm-poi-hint {
+    grid-column: 1 / -1;
+    padding-bottom: 4px;
   }
-  .cm-poi-meta .cm-poi-npc::before {
-    content: "";
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-right: 6px;
-    border-radius: 50%;
-    background: #e8af52;
-    vertical-align: 2px;
+  .cm-poi-info:not(.open) .cm-poi-note {
+    display: none;
+  }
+  .cm-poi-more-btn {
+    grid-column: 1 / -1;
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    min-height: 36px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: #ffd86b;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  /* Hàng nút ngang, mỗi nút chia đều bề ngang */
+  .cm-poi-act {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 2px 0 8px;
   }
   .cm-poi-act .gpn-btn {
-    grid-column: 2;
-    justify-self: end;
+    flex: 1 1 auto;
     min-height: 44px;
     padding: 0 14px;
     position: relative;
@@ -597,12 +749,70 @@
     border-color: #a64e40;
     background: #73332b;
   }
-  .cm-poi-card:not(:has(.cm-poi-npc)) .gpn-btn {
-    grid-column: 1 / -1;
+  /* Nút phụ (Thêm chặng): viền vàng, nền tối */
+  .cm-poi-act .gpn-btn.alt {
+    color: #f4c46b;
+  }
+  .cm-poi-act .gpn-btn.alt::before {
+    background: #291f13;
+  }
+  .cm-poi-act .gpn-btn:disabled {
+    color: #8d7c62;
+  }
+  .cm-poi-act .gpn-btn:disabled::before {
+    border-color: #5a4528;
+    background: #1d160c;
   }
   .cm-poi-card .gpn-x.sm {
     top: 0;
     right: 0;
+  }
+  /* Dải Lộ trình gọn một hàng: tiêu đề và nút hủy bên trái, ghim cuộn ngang */
+  .cm-trip {
+    left: 8px;
+    right: 8px;
+    bottom: 58px;
+    transform: none;
+    max-width: none;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+  }
+  .cm-trip-head {
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .cm-trip-title {
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .cm-trip-list {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cm-trip-list::-webkit-scrollbar {
+    display: none;
+  }
+  .cm-trip-list li {
+    flex: 0 0 auto;
+    max-width: 62vw;
+  }
+  .cm-trip-list li > button {
+    width: 32px;
+    height: 32px;
+  }
+  .cm-trip .gpn-btn.sm {
+    min-height: 32px;
+    padding: 3px 8px;
+    font-size: 11px;
   }
   .cm-ctrl-pill {
     right: 8px;
@@ -640,8 +850,15 @@
     display: grid;
     grid-column: 1;
   }
-  .cm-poi-card .cm-poi-act .gpn-btn {
+  .cm-poi-card .cm-poi-act {
     grid-column: 2;
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0;
+  }
+  .cm-poi-card .cm-poi-info {
+    grid-column: auto;
   }
   .cm-poi-route {
     padding: 0;
@@ -681,5 +898,41 @@
   }
   .cm-mini {
     height: clamp(48px, calc(100dvh - var(--cm-top) - var(--safe-bottom) - 150px), 102px);
+  }
+  /* Đang dẫn đường thì bản đồ nhỏ nhường chỗ cho thẻ lộ trình */
+  .cm-hud:has(.cm-route-card) .cm-mini {
+    height: clamp(48px, calc(100dvh - var(--cm-top) - var(--safe-bottom) - 225px), 102px);
+  }
+}
+
+/* Màn thấp: dải Lộ trình trên bản đồ lớn gọn còn một hàng */
+@media (max-height: 500px) {
+  .cm-trip {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+  }
+  .cm-trip-head {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+  }
+  .cm-trip-list {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cm-trip-list li {
+    flex: 0 0 auto;
+    max-width: 46vw;
+  }
+  .cm-trip .gpn-btn.sm {
+    min-height: 28px;
+    padding: 2px 8px;
   }
 }

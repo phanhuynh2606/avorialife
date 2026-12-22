@@ -26,6 +26,7 @@ export type VehicleCode = string;
 export interface VehicleDef {
   readonly paintPercent?: number;
   readonly paintFloor?: number;
+  readonly seats: number;
   readonly kind: VehicleKind;
   readonly name: string;
   /** Hạng hiển thị ở cửa hàng. */
@@ -113,6 +114,12 @@ export const TIRE_EFFECTS = {
 
 /** Cảm giác lái (phía client): leo vỉa hè phải chạy chậm, trên vỉa hè bị giới hạn tốc độ, chạy nhanh đánh lái ít đi. */
 export const RIDE_HANDLING = {
+  drift: {
+    startSpeed: 4, fullSpeed: 12, maxSlip: 0.72, yawRate: 0.82,
+    markSlip: 0.12, markSpeed: 3,
+    engage: 10, release: 7, slide: 5, recover: 3.8,
+    straightDrag: 4, turnDrag: 0.48, turnScale: 3,
+  },
   // nhanh hơn 6 km/h thì bó vỉa chặn xe lại như tường
   curbClimbSpeed: 6 / 3.6,
   // tối đa 10 km/h khi đang trên vỉa hè/sân trước cổng
@@ -134,23 +141,24 @@ export const VEHICLE_SHOP_POI = {
 const { CHU_BAY, ANH_KHOA } = VEHICLE_SHOP_POI;
 export const LICENSE_CENTER_CODE = "trung_tam_sat_hach";
 export const VEHICLES: Record<VehicleCode, VehicleDef> = {
-  bicycle: { kind: "bicycle", tier: "basic", name: "Xe đạp", unlockLevel: 5, priceXu: 0, priceGems: null, speed: 5.5, energy: "none", rangeM: 0, soldAt: CHU_BAY },
-  ebike: { kind: "ebike", tier: "mid", name: "Xe cub điện", unlockLevel: 10, priceXu: 5000, priceGems: 5, speed: 11, energy: "electric", rangeM: 3000, chargeSeconds: 90, soldAt: CHU_BAY },
-  motorbike: { kind: "motorbike", tier: "luxury", name: "Xe cub cổ", unlockLevel: 16, priceXu: 20000, priceGems: 20, speed: 12, energy: "petrol", rangeM: 5000, soldAt: CHU_BAY },
-  adventure: { kind: "motorbike", tier: "premium", name: "Xe phượt", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 13, energy: "petrol", rangeM: 5500, soldAt: CHU_BAY },
-  scooter_ev: { kind: "motorbike", tier: "premium", name: "Xe máy điện cao cấp", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 13, energy: "electric", rangeM: 4000, chargeSeconds: 90, soldAt: CHU_BAY },
-  car: { kind: "car", tier: "basic", name: "Ô tô Hatchback", unlockLevel: 25, priceXu: 55000, priceGems: 55, speed: 14, energy: "electric", rangeM: 4500, chargeSeconds: 180, soldAt: ANH_KHOA },
-  jeep: { kind: "car", tier: "mid", name: "Xe Jeep", unlockLevel: 28, priceXu: 130000, priceGems: 130, speed: 14.5, energy: "petrol", rangeM: 6000, soldAt: ANH_KHOA },
-  muscle: { kind: "car", tier: "mid", name: "Xe Muscle", unlockLevel: 30, priceXu: 180000, priceGems: 180, speed: 15, energy: "petrol", rangeM: 6500, soldAt: ANH_KHOA },
-  fullsize_suv: { kind: "car", tier: "mid", name: "SUV cỡ lớn", unlockLevel: 30, priceXu: 230000, priceGems: 230, speed: 15, energy: "petrol", rangeM: 6800, soldAt: ANH_KHOA },
-  sedan_ev: { kind: "car", tier: "luxury", name: "Sedan điện", unlockLevel: 33, priceXu: 300000, priceGems: 300, speed: 15.5, energy: "electric", rangeM: 5000, chargeSeconds: 180, soldAt: ANH_KHOA },
-  suv: { kind: "car", tier: "luxury", name: "SUV vuông", unlockLevel: 35, priceXu: 400000, priceGems: 400, speed: 16, energy: "petrol", rangeM: 7000, soldAt: ANH_KHOA },
-  sport: { kind: "car", tier: "premium", name: "Xe thể thao", unlockLevel: 38, priceXu: 500000, priceGems: 500, speed: 17.5, energy: "petrol", rangeM: 7250, soldAt: ANH_KHOA },
-  supercar: { kind: "car", tier: "premium", name: "Siêu xe", unlockLevel: 40, priceXu: 700000, priceGems: 700, speed: 19.4, energy: "petrol", rangeM: 7500, soldAt: ANH_KHOA },
-  supercar_ev: { kind: "car", tier: "premium", name: "Ô tô điện cao cấp", unlockLevel: 40, priceXu: 700000, priceGems: 700, speed: 19.4, energy: "electric", rangeM: 5300, chargeSeconds: 180, soldAt: ANH_KHOA },
-  coupe: { kind: "car", tier: "premium", name: "Coupe bạc", unlockLevel: 43, priceXu: 1000000, priceGems: 1000, speed: 18, energy: "petrol", rangeM: 7800, soldAt: ANH_KHOA },
+  bicycle: { seats: 1, kind: "bicycle", tier: "basic", name: "Xe đạp", unlockLevel: 5, priceXu: 0, priceGems: null, speed: 6.5, energy: "none", rangeM: 0, soldAt: CHU_BAY },
+  ebike: { seats: 1, kind: "ebike", tier: "mid", name: "Xe cub điện", unlockLevel: 10, priceXu: 5000, priceGems: 5, speed: 7.5, energy: "electric", rangeM: 3000, chargeSeconds: 90, soldAt: CHU_BAY },
+  motorbike: { seats: 2, kind: "motorbike", tier: "luxury", name: "Xe cub cổ", unlockLevel: 12, priceXu: 20000, priceGems: 20, speed: 10, energy: "petrol", rangeM: 5000, soldAt: CHU_BAY },
+  adventure: { seats: 2, kind: "motorbike", tier: "premium", name: "Xe phượt", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 11, energy: "petrol", rangeM: 5500, soldAt: CHU_BAY },
+  scooter_ev: { seats: 2, kind: "motorbike", tier: "premium", name: "Xe máy điện cao cấp", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 13, energy: "electric", rangeM: 4000, chargeSeconds: 90, soldAt: CHU_BAY },
+  // 21/12/2026: đồng bộ theo bảng xe Admin đang chạy (PO thấy ổn); Ô tô điện cao cấp hạ 19,4 → 16 bằng Siêu xe.
+  car: { seats: 4, kind: "car", tier: "basic", name: "Ô tô Hatchback", unlockLevel: 25, priceXu: 60000, priceGems: 60, speed: 13, energy: "electric", rangeM: 4500, chargeSeconds: 180, soldAt: ANH_KHOA },
+  jeep: { seats: 7, kind: "car", tier: "mid", name: "Xe Jeep", unlockLevel: 28, priceXu: 150000, priceGems: 150, speed: 13.5, energy: "petrol", rangeM: 6000, soldAt: ANH_KHOA },
+  muscle: { seats: 2, kind: "car", tier: "mid", name: "Xe Muscle", unlockLevel: 30, priceXu: 200000, priceGems: 200, speed: 14, energy: "petrol", rangeM: 6500, soldAt: ANH_KHOA },
+  fullsize_suv: { seats: 7, kind: "car", tier: "mid", name: "SUV cỡ lớn", unlockLevel: 30, priceXu: 230000, priceGems: 230, speed: 15, energy: "petrol", rangeM: 6800, soldAt: ANH_KHOA },
+  sedan_ev: { seats: 4, kind: "car", tier: "luxury", name: "Sedan điện", unlockLevel: 33, priceXu: 300000, priceGems: 300, speed: 14.5, energy: "electric", rangeM: 5000, chargeSeconds: 180, soldAt: ANH_KHOA },
+  suv: { seats: 7, kind: "car", tier: "luxury", name: "SUV vuông", unlockLevel: 35, priceXu: 400000, priceGems: 400, speed: 15, energy: "petrol", rangeM: 7000, soldAt: ANH_KHOA },
+  sport: { seats: 2, kind: "car", tier: "premium", name: "Xe thể thao", unlockLevel: 38, priceXu: 500000, priceGems: 500, speed: 15.5, energy: "petrol", rangeM: 7250, soldAt: ANH_KHOA },
+  supercar: { seats: 2, kind: "car", tier: "premium", name: "Siêu xe", unlockLevel: 40, priceXu: 700000, priceGems: 700, speed: 16, energy: "petrol", rangeM: 7500, soldAt: ANH_KHOA },
+  supercar_ev: { seats: 2, kind: "car", tier: "premium", name: "Ô tô điện cao cấp", unlockLevel: 40, priceXu: 700000, priceGems: 700, speed: 16, energy: "electric", rangeM: 5300, chargeSeconds: 180, soldAt: ANH_KHOA },
+  coupe: { seats: 4, kind: "car", tier: "premium", name: "Coupe bạc", unlockLevel: 43, priceXu: 1000000, priceGems: 1000, speed: 16.5, energy: "petrol", rangeM: 7800, soldAt: ANH_KHOA },
   // Huyền thoại: chỉ mua bằng Xu, không bán Kim cương
-  classic: { kind: "car", tier: "legend", name: "Xe cổ 1936", unlockLevel: 45, priceXu: 2000000, priceGems: null, speed: 17, energy: "petrol", rangeM: 8000, soldAt: ANH_KHOA },
+  classic: { seats: 2, kind: "car", tier: "legend", name: "Xe cổ 1936", unlockLevel: 45, priceXu: 2000000, priceGems: null, speed: 15, energy: "petrol", rangeM: 8000, soldAt: ANH_KHOA },
 };
 
 /** Danh mục trưng bày theo mẫu xe, độc lập với giá và hạng kinh tế do Admin chỉnh. */
@@ -207,9 +215,11 @@ export const WORLD_CONFIG = {
   width: 600,
   height: 160,
   // Tốc độ m/s (ADR-033); xe đạp tặng ở Lv 5, xe đạp điện/xe máy/ô tô mua tại cửa hàng
+  convoy: { maxVehicles: 4 },
+  pillion: { inviteMs: 30_000, cooldownMs: 2_000, rangeM: 5 },
   walkSpeed: 1.5,
   // Giữ Shift để chạy trong vườn và ngoài phố; realtime kiểm trần runSpeed khi đi bộ.
-  runSpeed: 3.2,
+  runSpeed: 4.2,
   bicycleSpeed: VEHICLES.bicycle!.speed,
   bicycleMinLevel: VEHICLES.bicycle!.unlockLevel,
   // PD-03: điểm dùng hằng ngày ≤ 160 m từ Cổng, mọi POI P1 ≤ 400 m
@@ -281,6 +291,8 @@ export const POI_SERVICE = {
   TAILOR: "tailor",
   TICKET_SHOP: "ticket_shop",
   LICENSE_EXAM: "license_exam",
+  PLAYER_SHOP: "player_shop",
+  JOB_CENTER: "job_center",
   WARD_OFFICE: "ward_office",
 } as const;
 export type PoiService = (typeof POI_SERVICE)[keyof typeof POI_SERVICE];
@@ -289,6 +301,8 @@ export const PARK_POI_CODE = "cong_vien";
 export const SEED_SHOP_POI = "tiem_hat_giong";
 export const TEA_SHOP_POI = "tra_da_ba_tu";
 export const SNACK_SHOP_POI = "quan_an_vat";
+export const JOB_CENTER = "trung_tam_viec_lam";
+const CAREER_OFFICER = "npc_chi_thu";
 export const WARD_CONTACT_NPC = "npc_co_hoa";
 
 export const POIS: PoiDef[] = [
@@ -479,6 +493,16 @@ export const POIS: PoiDef[] = [
     npc: "npc_anh_khoa",
   },
   {
+    code: JOB_CENTER,
+    services: [POI_SERVICE.JOB_CENTER],
+    name: "Trung tâm Giới thiệu Việc làm",
+    npc: CAREER_OFFICER,
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 4,
+    minLevel: 1,
+  },
+  {
     code: "van_phong_phuong",
     services: [POI_SERVICE.WARD_OFFICE],
     name: "Văn phòng Phường",
@@ -505,7 +529,7 @@ export const POIS: PoiDef[] = [
     zoneId: "z2_ben_sen",
     at: { x: 420, y: 85 },
     radius: 10,
-    minLevel: 10,
+    minLevel: 1,
     npc: "npc_anh_phuc",
   },
   {
@@ -567,6 +591,7 @@ export const npcShiftAt = (npc: NpcDef, hour: number) =>
   npc.schedule.find((shift) => hour >= (shift.from ?? 0) && hour < (shift.to ?? 24));
 
 export const NPCS: NpcDef[] = [
+  { code: CAREER_OFFICER, name: "Chị Thu · Cán bộ việc làm", schedule: [{poi: JOB_CENTER}] },
   { code: "npc_ba_tu", name: "Bà Tư", schedule: [{ poi: "tra_da_ba_tu" }] },
   {
     code: "npc_chu_sau",
@@ -586,13 +611,13 @@ export const NPCS: NpcDef[] = [
     ],
   },
   { code: "npc_chi_lan", name: "Chị Lan", schedule: [{ poi: "tiem_may" }] },
-  { code: "npc_chi_ngan", name: "Chị Ngân", schedule: [] },
+  { code: "npc_chi_ngan", name: "Chị Ngân", schedule: [{ poi: "tiem_goi_dau" }] },
   { code: "npc_chu_bay", name: "Chú Bảy", schedule: [{ poi: "tiem_xe_dap" }] },
   { code: "npc_anh_khoa", name: "Anh Khoa", schedule: [{ poi: "showroom_oto" }] },
   {
     code: "npc_ong_nam",
     name: "Ông Năm",
-    schedule: [{ poi: "khu_cau_ca", from: 5, to: 21 }],
+    schedule: [{ poi: "khu_cau_ca", from: 5, to: 24 }],
   },
   {
     code: "npc_anh_phuc",

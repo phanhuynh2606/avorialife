@@ -1,0 +1,118 @@
+import { randomUUID } from "node:crypto";
+import { expect, it } from "vitest";
+import { PlaqueRequestSchema } from "@avoria/contracts";
+import { getDatabaseClient } from "@avoria/database";
+import {
+  DECOR_CONFIG,
+  DEFAULT_BANNED_WORDS,
+  DEFAULT_GAMEPLAY_CONFIG,
+  testConfigReader,
+  type GameplayConfig,
+} from "@avoria/game-config";
+import type { GameConfigService } from "../src/modules/game-config/game-config.service";
+import { DecorService } from "../src/modules/home/decor.service";
+
+it("chỉ nhận chữ khắc hợp lệ và nội dung cũ", () => {
+  const request = { inscription: "Vườn An Nhiên", previous: null };
+  expect(PlaqueRequestSchema.parse(request)).toEqual(request);
+  expect(PlaqueRequestSchema.safeParse({ ...request, costXu: 0 }).success).toBe(
+    false,
+  );
+  expect(
+    PlaqueRequestSchema.safeParse({ ...request, inscription: "<b>" }).success,
+  ).toBe(false);
+});
+
+it.skipIf(!process.env.RUN_DB_TESTS)(
+  "chấm điểm và trừ Xu đúng một lần",
+  async () => {
+    const db = getDatabaseClient();
+    const service = new DecorService(
+      db,
+      testConfigReader(
+        DEFAULT_GAMEPLAY_CONFIG as GameplayConfig,
+      ) as unknown as GameConfigService,
+    );
+    const tag = randomUUID().slice(0, 10);
+    const codes = Object.keys(DECOR_CONFIG.items);
+    const { id } = await db.player.create({
+      data: {
+        account: {
+          create: { email: tag + "@garden.test", passwordHash: "test" },
+        },
+        displayName: "Hoa " + tag,
+        username: "hoa" + tag,
+        energyUpdatedAt: new Date(),
+        wallet: { create: { gold: 600n } },
+        decorPlacements: {
+          create: codes.slice(1).map((itemCode, x) => ({ itemCode, x, z: 2 })),
+        },
+      },
+    });
+    const partial = await service.collection(id);
+    expect(partial.points).toBe(110);
+    expect(partial.sets.flatMap((s) => s.missing)).toEqual([
+      DECOR_CONFIG.items[codes[0]!]!.name,
+    ]);
+    for (const [slotIndex, code] of codes.slice(0, 2).entries()) {
+      await db.inventoryItem.create({
+        data: {
+          player: { connect: { id } },
+          slotIndex,
+          quantity: 2,
+          itemDefinition: {
+            connectOrCreate: {
+              where: { code },
+              create: {
+                code,
+                name: DECOR_CONFIG.items[code]!.name,
+                type: "MATERIAL",
+                isTradeable: false,
+              },
+            },
+          },
+        },
+      });
+    }
+    expect(await service.collection(id)).toMatchObject({
+      points: 140,
+      maxPoints: 140,
+      costXu: 500,
+    });
+    const buy = { inscription: "An Nhiên", previous: null };
+    await expect(
+      service.engrave(
+        id,
+        { ...buy, inscription: DEFAULT_BANNED_WORDS[0]! },
+        "bad",
+      ),
+    ).rejects.toThrow("không phù hợp");
+    const results = await Promise.allSettled([
+      service.engrave(id, buy, "buy"),
+      service.engrave(id, buy, "buy"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await service.collection(id)).toMatchObject({
+      inscription: buy.inscription,
+      costXu: 100,
+    });
+    const rename = { previous: buy.inscription, inscription: "Vườn Mây" };
+    await expect(service.engrave(id, rename, "buy")).rejects.toThrow();
+    await service.engrave(id, rename, "rename");
+    await expect(
+      service.engrave(
+        id,
+        { previous: rename.inscription, inscription: "Hết Xu" },
+        "poor",
+      ),
+    ).rejects.toThrow();
+    expect((await service.collection(id)).inscription).toBe(rename.inscription);
+    expect(
+      (await db.wallet.findUniqueOrThrow({ where: { playerId: id } })).gold,
+    ).toBe(0n);
+    expect(await db.ledgerTransaction.count({ where: { playerId: id } })).toBe(
+      2,
+    );
+  },
+  30000,
+);

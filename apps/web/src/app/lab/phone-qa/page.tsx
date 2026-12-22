@@ -16,7 +16,7 @@ const offer = ShipperOfferSchema.parse({
 const createBoard = () => ShipperBoardSchema.parse({
  serverNow:now, shift:new URLSearchParams(location.search).has("off") ? null : {id:"fixture",startedAt:now,endedAt:null,completedOrders:2,fareXu:500,tipXu:25},
  career:{completed:4,tier:0,tiers:[10,25,50,100,200],regularAfter:5,customers:[{code:"fixture",name:"Khách quen ở Văn phòng Phường",deliveries:4}]},
- unlockLevel:5,advancedUnlockLevel:18,unlocked:true,hasVehicle:true,canCarryPassenger:false,reputation:0,vipReputation:100,
+ unlockLevel:5,motorbikeUnlockLevel:18,carUnlockLevel:18,unlocked:true,hasVehicle:true,canCarryPassenger:false,reputation:0,vipReputation:100,
  averageRating:null,vipMinRating:4.5,rank:"NORMAL",completedToday:0,farePct:1,fareTiers:[],
  registered:true,gearIssued:true,practice:{step:4,holdSeconds:3,maxSpeed:.5},onboarding:{mission:1,streak:0,canDrivePassengerMission:false,cargoBoxSkin:null},
  paused:false,vehicleClass:"BIKE",requiredClass:"BIKE",licenses:[],registrationFeeXu:100,rankUpFeeXu:{MOTO:500,CAR:1200},

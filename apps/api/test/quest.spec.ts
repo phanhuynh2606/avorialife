@@ -21,7 +21,7 @@ it("đếm ca API theo sổ thưởng cùng ngày game, kể cả ca chỉ nhậ
   const start = getGameDayStart(now);
   await expect(service.list("p_1", now)).resolves.toMatchObject({ shiftsToday: 2 });
   expect(db.ledgerTransaction.findMany).toHaveBeenCalledWith(expect.objectContaining({
-    where: { playerId: "p_1", reason: "JOB_REWARD", createdAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) } },
+    where: { playerId: "p_1", reason: "JOB_REWARD", NOT: { idempotencyKey: { startsWith: "career:" } }, createdAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) } },
   }));
 });
 
@@ -146,6 +146,7 @@ function setup(
     farmPlot: { count: async () => opts.plotCount ?? 6 },
     npcAffinity: { upsert: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     inventoryItem: {
+      findMany: async () => Object.entries(bag).map(([code, quantity]) => ({ itemDefinition: { code }, quantity })),
       // countInventoryItem/removeInventoryItem đọc qua aggregate/findMany; giả lập tối thiểu
       aggregate: async ({ where }: any) => ({
         _sum: { quantity: bag[where.itemDefinition?.code] ?? 0 },
@@ -310,6 +311,18 @@ describe("API: QuestService v2", () => {
     );
   });
 
+  it.each([0, 1])("chỉ báo trả việc khi túi đủ đồ (hệ số %i)", async (factor) => {
+    const { service, db } = setup({ level: 15, bag: {
+      dish_banh_mi_nuong: factor, crop_sunflower: 5 * factor,
+    } });
+    for (const questCode of ["S01", "SN1"])
+      await db.questProgress.create({ data: { playerId: "p_1", questCode, periodKey: "once", state: "ACTIVE", steps: [] } });
+    const view = await service.list("p_1", now);
+    const expected = factor ? "CLAIMABLE" : "ACTIVE";
+    expect(view.story?.status).toBe(expected);
+    expect(view.side.find((q) => q.code === "SN1")?.status).toBe(expected);
+  });
+
   it("cốt truyện: khóa theo cấp, phải nhận mới đếm, đủ mục tiêu thì trả được", async () => {
     const low = setup({ level: 1 });
     expect((await low.service.list("p_1", now)).story).toMatchObject({
@@ -318,7 +331,7 @@ describe("API: QuestService v2", () => {
     });
 
     const { service, db } = setup({ level: 3 });
-    // S01 giao 6 Lúa Mì: coi như đã trả xong để đi tới S02 (khai hoang 1 ô)
+    // S01 giao Bánh Mì Nướng: coi như đã trả xong để đi tới S02 (khai hoang 1 ô)
     await db.questProgress.create({
       data: {
         playerId: "p_1",
@@ -425,9 +438,9 @@ describe("API: QuestService v2", () => {
     expect(db.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ eventName: "tutorial_step", payload: { n: 4 } }),
     }));
-    expect(db.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ eventName: "level_up", payload: { level: 2, playtime: expect.any(Number) } }),
-    }));
+    await vi.waitFor(() => expect(db.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ eventName: "level_up", payload: { level: 2, playtime: 0, clock: "missing" } }),
+    })));
   });
 });
 

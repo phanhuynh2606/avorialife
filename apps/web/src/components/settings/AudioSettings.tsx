@@ -8,13 +8,13 @@ import {
   subscribeAudioVolumes,
   type AudioBus,
 } from "@avoria/game-client/audio";
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import type { PlayerSettings } from "../../lib/settings";
 import { Slider, Switch } from "../ui";
 import styles from "./game-settings.module.css";
 
 const CONTROLS: readonly { bus: AudioBus; label: string; desc: string }[] = [
-  { bus: "music", label: "Nhạc nền", desc: "Nhạc theo 4 buổi trong ngày tại vườn và phố." },
+  { bus: "music", label: "Nhạc nền", desc: "Nhạc sáng, chiều, đêm và khi trời mưa." },
   { bus: "sfx", label: "Hiệu ứng", desc: "Tiếng bước chân, còi và thao tác giao diện." },
   { bus: "engine", label: "Động cơ xe", desc: "Tiếng máy khi lái xe." },
   { bus: "chat", label: "Âm lượng chat", desc: "Độ lớn của tiếng báo tin nhắn khu vực." },
@@ -28,6 +28,7 @@ export function AudioSettings({
   prefs?: Pick<PlayerSettings, "gpsSound" | "chatSound" | "chatDot">;
   setPref?: (patch: Partial<PlayerSettings>) => void;
 }) {
+  const previous = useRef({ ...getDefaultAudioVolumes() });
   const volumes = useSyncExternalStore(
     subscribeAudioVolumes,
     getAudioVolumes,
@@ -46,6 +47,16 @@ export function AudioSettings({
               <span className={styles.desc}>{desc}</span>
             </div>
             <div className={styles.ctl}>
+              {(bus === "music" || bus === "sfx") && (
+                <Switch
+                  label={`Bật ${label.toLowerCase()}`}
+                  checked={volumes[bus] > 0}
+                  onChange={(enabled) => {
+                    if (!enabled) previous.current[bus] = volumes[bus];
+                    setAudioVolume(bus, enabled ? previous.current[bus] : 0);
+                  }}
+                />
+              )}
               <div className={styles.sliderWrap}>
                 <Slider
                   label={label}

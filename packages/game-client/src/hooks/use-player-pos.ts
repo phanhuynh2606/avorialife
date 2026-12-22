@@ -33,5 +33,5 @@ export function usePlayerPos() {
   const scene = useThree((s) => s.scene);
   return (scene.userData.playerPos ??= new THREE.Vector3(
     ...FARM.spawn,
-  )) as THREE.Vector3;
+  )) as THREE.Vector3 & { moved?: boolean };
 }

@@ -1,4 +1,4 @@
-import { CITY_MAP_POIS, FISHING_CONFIG, distance, findCityNavigationRoute, FUEL_STATIONS, HANG_HANH, LY_THAI_TO_PARK, PARK_POI_CODE, WORLD_CONFIG, ZONES, jobAt, type PoiDef, type Point } from "@avoria/game-config";
+import { SHOP_SITES, RETAIL_POI, JOB_CENTER, CITY_MAP_POIS, FISHING_CONFIG, distance, findCityNavigationRoute, FUEL_STATIONS, HANG_HANH, LY_THAI_TO_PARK, PARK_POI_CODE, WORLD_CONFIG, ZONES, jobAt, type PoiDef, type Point } from "@avoria/game-config";
 
 const MAP_MOVE_DEAD_ZONE = 0.12;
 const MAP_ANGLE_DEAD_ZONE = 2;
@@ -107,6 +107,8 @@ export function scaleBar(metersPerPx: number, maxPx: number) {
 export type MapFilter = "all" | "shop" | "rest" | "service" | "jobs";
 
 function poiIconCode(code: string) {
+  if (SHOP_SITES.some(s=>s.code===code)) return RETAIL_POI;
+  if (code === JOB_CENTER) return "van_phong_phuong";
   if (code === FISHING_CONFIG.eastPoi) return FISHING_CONFIG.poi;
   if (code === LY_THAI_TO_PARK.code) return PARK_POI_CODE;
   return code;
@@ -145,7 +147,7 @@ export function poiCategory(code: string): Exclude<MapFilter, "all" | "jobs"> {
 }
 
 export function matchesMapFilter(code: string, filter: MapFilter) {
-  return filter === "all" || (filter === "jobs" ? jobAt(code) !== null : poiCategory(code) === filter);
+  return filter === "all" || (filter === "jobs" ? SHOP_SITES.some(s=>s.code===code) || code === JOB_CENTER || code === RETAIL_POI || jobAt(code) !== null : poiCategory(code) === filter);
 }
 
 export function poiPinColor(code: string) {

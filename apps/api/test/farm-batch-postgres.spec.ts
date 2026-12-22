@@ -1,3 +1,4 @@
+import { MASTERY_TITLE } from "@avoria/game-config";
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@avoria/database";
 import { describe, expect, it } from "vitest";
@@ -86,6 +87,10 @@ describe.skipIf(!url)("FARM-07 PostgreSQL", () => {
         const player = account.player!;
         try {
           const homeId = player.home!.id;
+          const before = (await config.get("care")).data.masteryGold - 1;
+          if (action === "HARVEST") {
+            await db.cropMastery.create({data: {playerId: player.id, cropKey: crop.code, harvests: before}});
+          }
           const planting = action === "PLANT" || action === "PARTIAL";
           const seedQuantity = action === "PARTIAL" ? 3 : PLOTS;
           const now = Date.now();
@@ -189,6 +194,11 @@ describe.skipIf(!url)("FARM-07 PostgreSQL", () => {
           );
           expect(bag._sum.quantity ?? 0).toBe(yieldCount);
           if (action === "HARVEST") {
+            expect(await db.cropMastery.findUnique({
+              where: { playerId_cropKey: { playerId: player.id, cropKey: crop.code } },
+            })).toMatchObject({ harvests: before + completed });
+            expect(await db.playerTitle.count({where: {playerId: player.id, titleCode: MASTERY_TITLE.code}})).toBe(1);
+            expect(await db.farmPlot.count({where: {homeId, lastFamily: crop.family}})).toBe(completed);
             const collection = await db.collectionEntry.findMany({
               where: { playerId: player.id },
             });

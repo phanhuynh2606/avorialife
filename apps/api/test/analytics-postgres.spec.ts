@@ -35,7 +35,7 @@ describe.skipIf(!url)("analytics on migrated PostgreSQL", () => {
     const step = (player: string, n: number) =>
       event(player, "tutorial_step", 2, { n });
     const level = (player: string, level: number, playtime: number) =>
-      event(player, "level_up", 2, { level, playtime });
+      event(player, "level_up", 2, { level, playtime, clock: "online" });
     const claim = (player: string, count: number) =>
       event(player, "daily_claim", 2, { count });
     const rollback = new Error("rollback integration fixtures");

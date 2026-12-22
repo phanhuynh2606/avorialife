@@ -1,7 +1,6 @@
 import { perimeterWalls, type HanoiMap } from "@avoria/game-config";
-import { Instance, Instances } from "@react-three/drei";
-import { Suspense, useMemo } from "react";
-import { Path, Shape } from "three/webgpu";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { type InstancedMesh, Matrix4, Path, Shape } from "three/webgpu";
 import { StreetTrees } from "../trees";
 import { perimeterTreeInstances } from "./perimeter-trees";
 export { perimeterTreeInstances } from "./perimeter-trees";
@@ -55,6 +54,16 @@ interface PerimeterSideProps {
 
 function PerimeterSide({ wall }: PerimeterSideProps) {
   const trees = useMemo(() => perimeterTreeInstances(wall.length), [wall.length]);
+  const posts = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = posts.current;
+    if (!mesh) return;
+    // Trụ cố định trong hệ tọa độ của tường, không cần một Object3D cho mỗi trụ.
+    const matrix = new Matrix4();
+    trees.forEach(({ position: [x] }, i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, 1.15, 0)));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [trees]);
 
   return (
     <group position={[wall.center.x, 0, wall.center.y]} rotation-y={wall.yaw}>
@@ -66,13 +75,10 @@ function PerimeterSide({ wall }: PerimeterSideProps) {
         <boxGeometry args={[wall.length, 0.16, wall.width + 0.2]} />
         <meshStandardMaterial color="#6c6559" roughness={0.9} />
       </mesh>
-      <Instances limit={trees.length} frames={1}>
+      {trees.length > 0 && <instancedMesh ref={posts} args={[undefined, undefined, trees.length]}>
         <boxGeometry args={[0.64, 2.32, 0.71]} />
         <meshStandardMaterial color="#95907e" roughness={0.93} />
-        {trees.map(({ position: [x] }) => (
-          <Instance key={x} position={[x, 1.15, 0]} />
-        ))}
-      </Instances>
+      </instancedMesh>}
       <Suspense fallback={null}>
         <StreetTrees instances={trees} occludeCanopy />
       </Suspense>

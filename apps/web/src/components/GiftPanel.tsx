@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { GiCalendar, GiCheckMark, GiPlantSeed, GiTicket } from "./icons";
+import { Achievements } from "./Achievements";
+import { LuckySpin } from "./LuckySpin";
+import { GiStarMedal, GiCalendar, GiCheckMark, GiPlantSeed, GiTicket } from "./icons";
 import { api, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
@@ -35,9 +37,9 @@ type RedeemedInfo = {
   rewards: { xu?: number; items?: { code: string; name?: string; quantity: number }[] };
 };
 
-/** Bảng Quà theo khung GamePanel: Điểm danh 7 ngày (retention) & Đổi Giftcode (giftcode). */
+/** Bảng Quà theo khung GamePanel: Điểm danh 7 ngày, Vòng quay, Thành tựu và Đổi Giftcode. */
 export function GiftPanel({ embedded = false, onClose, onChanged, onBalancePatch, onToast, mockData }: GiftPanelProps) {
-  const [tab, setTab] = useState<"checkin" | "giftcode">("checkin");
+  const [tab, setTab] = useState<"checkin" | "spin" | "achievements" | "giftcode">("checkin");
   const [data, setData] = useState<RetentionData | null>(mockData ?? null);
   const [code, setCode] = useState("");
   const [redeemed, setRedeemed] = useState<RedeemedInfo | null>(null);
@@ -141,11 +143,13 @@ export function GiftPanel({ embedded = false, onClose, onChanged, onBalancePatch
       onClose={onClose}
       tabs={[
         { id: "checkin", label: "Điểm danh", icon: <GiCalendar />, badge: login?.claimable ? 1 : undefined },
+        { id: "spin", label: "Vòng quay", icon: <GiStarMedal /> },
+        { id: "achievements", label: "Thành tựu", icon: <GiCheckMark /> },
         { id: "giftcode", label: "Giftcode", icon: <GiTicket /> },
       ]}
       tab={tab}
       onTab={(t) => {
-        setTab(t as "checkin" | "giftcode");
+        setTab(t as "checkin" | "spin" | "achievements" | "giftcode");
         setError(null);
       }}
       footer={
@@ -172,7 +176,7 @@ export function GiftPanel({ embedded = false, onClose, onChanged, onBalancePatch
         </div>
       )}
 
-      {tab === "checkin" ? (
+      {tab === "achievements" ? <Achievements onChanged={onChanged} /> : tab === "spin" ? <LuckySpin onChanged={onChanged} /> : tab === "checkin" ? (
         loading ? (
           <div className="gpn-empty">Đang kiểm tra quà điểm danh…</div>
         ) : !login ? (

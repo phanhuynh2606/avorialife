@@ -16,6 +16,7 @@ function tapVibrate(enabled: boolean) {
 /** Cụm lái cảm ứng ngoài phố: tự ẩn/hiện theo touchMode; gửi trục analog cho cảnh 3D qua lệnh drivePad. */
 export function MobileDriveControls({
   bridge,
+  car,
   mode,
   leftHand,
   sens,
@@ -26,6 +27,7 @@ export function MobileDriveControls({
   haptic = true,
 }: {
   bridge: GameBridge;
+  car?: boolean;
   mode: DriveMode;
   leftHand: boolean;
   sens: number;
@@ -40,7 +42,7 @@ export function MobileDriveControls({
   useEffect(() => bridge.onEvent(event => {
     if (event.type === "driverView") setDriverView(event.active);
   }), [bridge]);
-  const axes = useRef({ throttle: 0, turn: 0 });
+  const axes = useRef({ throttle: 0, turn: 0, drift: false });
   const braking = useRef(false);
   const send = (patch: Partial<typeof axes.current>) => {
     axes.current = { ...axes.current, ...patch };
@@ -50,9 +52,9 @@ export function MobileDriveControls({
   // rời phố hoặc đổi kiểu lái giữa chừng thì nhả hết, tránh xe tự chạy
   useEffect(() => () => {
     braking.current = false;
-    axes.current = { throttle: 0, turn: 0 };
+    axes.current = { throttle: 0, turn: 0, drift: false };
     bridge.send({ type: "drivePad", ...axes.current });
-  }, [bridge, mode, visible]);
+  }, [bridge, mode, visible, car]);
   useEffect(() => {
     if (!driverView || !visible) return;
     return () => bridge.send({ type: "driverLook", direction: null });
@@ -88,6 +90,7 @@ export function MobileDriveControls({
             bridge.send({ type: "honk" });
           }}
         />
+        {car && <Hold className={styles.drift} label="Drift" haptic={haptic} onChange={drift => send({ drift })} />}
         {mode !== "joystick" && (
           <Hold className={styles.gas} label="Ga" haptic={haptic} onChange={(on) => send({ throttle: on ? 1 : 0 })} />
         )}

@@ -1,4 +1,5 @@
 import {
+  INTERIORS,
   JOB_CODES,
   JOB_LOCATIONS,
   JOBS_CONFIG,
@@ -63,7 +64,7 @@ export function sideQuestPins<T extends SideSummary>(
         : present && quest.status === "CLAIMABLE"
           ? "?"
           : undefined;
-    return [{ quest, poi, mark, present }];
+    return [{ quest, poi, mark, present, streetNpc: INTERIORS[poi.code] ? undefined : npc?.code }];
   });
 }
 

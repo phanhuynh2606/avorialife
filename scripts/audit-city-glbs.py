@@ -16,9 +16,15 @@ def read_document(path):
         return json.loads(stream.read(json_size))
 
 
-def audit(path):
+def audit(path, far=False):
     doc = read_document(path)
-    primitives = [primitive for mesh in doc.get("meshes", []) for primitive in mesh["primitives"]]
+    scenes = doc.get("scenes", [])
+    meshes = doc.get("meshes", [])
+    if len(scenes) > 1 and scenes[1].get("name") == "Far":
+        # Near and far scenes share vertex buffers and are never drawn together.
+        nodes = [doc["nodes"][i] for i in scenes[1 if far else doc.get("scene", 0)]["nodes"]]
+        meshes = [meshes[node["mesh"]] for node in nodes]
+    primitives = [primitive for mesh in meshes for primitive in mesh["primitives"]]
     triangles = 0
     for primitive in primitives:
         mode = primitive.get("mode", 4)
@@ -29,12 +35,14 @@ def audit(path):
         triangles += count // 3 if mode == 4 else max(0, count - 2)
     images = doc.get("images", [])
     ktx2 = sum(image.get("mimeType") == "image/ktx2" for image in images)
-    return path.stat().st_size, triangles, len(primitives), len(doc.get("materials", [])), len(images), ktx2
+    materials = {p["material"] for p in primitives if "material" in p}
+    return path.stat().st_size, triangles, len(primitives), len(materials), len(images), ktx2
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, nargs="?", default=CITY)
+    parser.add_argument("--far", action="store_true", help="Count the Far scene where available")
     args = parser.parse_args()
     files = sorted(args.directory.glob("*.glb"))
     if not files:
@@ -42,7 +50,7 @@ def main():
     print(f"{'file':29} | {'size_kb':>9} | {'tris':>8} | {'primitives':>10} | {'materials':>9} | images(ktx2)")
     totals = [0] * 6
     for path in files:
-        metrics = audit(path)
+        metrics = audit(path, args.far)
         totals = [a + b for a, b in zip(totals, metrics)]
         size, tris, primitives, materials, images, ktx2 = metrics
         print(f"{path.name:29} | {size / 1024:9.1f} | {tris:8} | {primitives:10} | {materials:9} | {images} ({ktx2})")

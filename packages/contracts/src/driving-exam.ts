@@ -1,5 +1,20 @@
 import { z } from "zod";
 
+export const DrivingYawSchema = z.number().finite().min(-Math.PI).max(Math.PI);
+export const DrivingTracePointSchema = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  at: z.number().finite(),
+  cityVisit: z.string(),
+  correctVehicle: z.boolean(),
+  yaw: DrivingYawSchema.optional(),
+});
+export type DrivingTracePoint = z.infer<typeof DrivingTracePointSchema>;
+export const DrivingTraceSampleSchema = DrivingTracePointSchema.extend({
+  trail: z.array(DrivingTracePointSchema),
+  overflow: z.boolean().optional(),
+});
+
 export const DRIVING_EXAM_ACTION = {
   START: "start",
   THEORY: "theory",
@@ -7,6 +22,28 @@ export const DRIVING_EXAM_ACTION = {
   JUDGE: "judge",
   ABANDON: "abandon",
 } as const;
+
+export const DRIVING_PRACTICE_RESULT = { RUNNING: "running", PASSED: "passed" } as const;
+const DrivingPracticeReportSchema = z
+  .object({
+    result: z.enum([
+      DRIVING_PRACTICE_RESULT.PASSED,
+      "interrupted",
+      "rollback",
+      "wheel_track",
+      "update_required",
+      "off_course",
+      "no_stop",
+      "red_light",
+      "no_reverse",
+      "no_park",
+      "too_slow",
+      "timeout",
+    ]),
+    next: z.number().int().nonnegative(),
+  })
+  .strict();
+export type DrivingPracticeReport = z.infer<typeof DrivingPracticeReportSchema>;
 
 const attempt = { attemptId: z.string().uuid() };
 export const DrivingExamCommandSchema = z.discriminatedUnion("action", [
@@ -27,7 +64,12 @@ export const DrivingExamCommandSchema = z.discriminatedUnion("action", [
     .object({ action: z.literal(DRIVING_EXAM_ACTION.SAFETY), ...attempt })
     .strict(),
   z
-    .object({ action: z.literal(DRIVING_EXAM_ACTION.JUDGE), ...attempt })
+    .object({
+      action: z.literal(DRIVING_EXAM_ACTION.JUDGE),
+      ...attempt,
+      /** Kết quả client tự chấm. Bỏ trống thì máy chủ chấm theo đường xe đã ghi. */
+      report: DrivingPracticeReportSchema.optional(),
+    })
     .strict(),
   z
     .object({ action: z.literal(DRIVING_EXAM_ACTION.ABANDON), ...attempt })

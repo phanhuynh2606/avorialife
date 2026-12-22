@@ -32,7 +32,7 @@ const setup = () => {
     now: Date.now,
     setTimer,
     rng: () => 0,
-    emit: (id, view) => tables.set(id, view),
+    emit: (id, view) => view ? tables.set(id, view) : tables.delete(id),
   });
   const received = new Map<string, MinigameInvite | null>();
   const isBlocked = vi.fn(async (_a: string, _b: string) => false);

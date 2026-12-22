@@ -1,0 +1,54 @@
+[
+  {
+    "path": "/_next/static/chunks/1tnb8gs6v-g4x.js",
+    "hash": "a723fb0bd339691a3ce65f0bf1ae8a3775c5b1324035891d69d46bac3ed00b49",
+    "matching": true,
+    "flags": [
+      "audioWorklet",
+      "AudioWorkletNode"
+    ]
+  },
+  {
+    "path": "/_next/static/chunks/2hfbbpn6re_pf.js",
+    "hash": "98ef2771b7f8bb5e0c82eca782c555f4c3d1600d4136ea0f2236cf6b5b0db249",
+    "matching": true,
+    "flags": [
+      "2026.12.21",
+      "2026.12.20",
+      "2026.12.19"
+    ]
+  },
+  {
+    "path": "/_next/static/chunks/3w5vniboxcqnl.js",
+    "hash": "389b66034a056a328ebadacb37bc2ccb5937dbec9ceea0ecaa7bb95ae2342ab3",
+    "matching": true,
+    "flags": [
+      "QCVN"
+    ]
+  },
+  {
+    "path": "/_next/static/chunks/0kuizaykd7ab-.js",
+    "hash": "dd50f0dd7d5094fcbc987d6e55a2cf35e7f8c39451d5678edb572b7459e3493f",
+    "matching": true,
+    "flags": [
+      "rainSeed",
+      "QCVN"
+    ]
+  },
+  {
+    "path": "/_next/static/chunks/42dev2hbcnllg.js",
+    "hash": "6b41575f5fcbc6bb6452bf1c2cf0fa5a4e9d03c10a0166d315d93c0291f5ac62",
+    "matching": true,
+    "flags": [
+      "paintedCurb"
+    ]
+  },
+  {
+    "path": "/_next/static/chunks/2sd7k73n16h52.js",
+    "hash": "b0a9c3358f9951957682aa72e454bd688c881db72a58f7c7d37d741323cf6236",
+    "matching": true,
+    "flags": [
+      "QCVN"
+    ]
+  }
+]

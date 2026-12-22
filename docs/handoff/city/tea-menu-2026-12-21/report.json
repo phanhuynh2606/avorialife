@@ -1,0 +1,767 @@
+{
+ "desktop": {
+  "1-poi": {
+   "viewport": {
+    "w": 1366,
+    "h": 768,
+    "dpr": 1,
+    "coarse": false
+   },
+   "document": {
+    "sw": 1366,
+    "sh": 768
+   },
+   "dialogs": [
+    {
+     "label": "Quán Trà Đá Bà Tư",
+     "mode": "modal",
+     "rect": {
+      "x": 413,
+      "y": 263,
+      "w": 540,
+      "h": 266,
+      "bottom": 529,
+      "right": 953
+     },
+     "scroll": {
+      "sw": 536,
+      "cw": 536,
+      "sh": 233,
+      "ch": 233
+     }
+    }
+   ],
+   "toast": {
+    "rect": null
+   },
+   "menu": []
+  },
+  "2-menu": {
+   "viewport": {
+    "w": 1366,
+    "h": 768,
+    "dpr": 1,
+    "coarse": false
+   },
+   "document": {
+    "sw": 1366,
+    "sh": 768
+   },
+   "dialogs": [
+    {
+     "label": "Quán Trà Đá Bà Tư",
+     "mode": "modal",
+     "rect": {
+      "x": 413,
+      "y": 263,
+      "w": 540,
+      "h": 266,
+      "bottom": 529,
+      "right": 953
+     },
+     "scroll": {
+      "sw": 536,
+      "cw": 536,
+      "sh": 233,
+      "ch": 233
+     }
+    },
+    {
+     "label": "Menu Trà Đá Bà Tư",
+     "mode": "modal",
+     "rect": {
+      "x": 413,
+      "y": 233,
+      "w": 540,
+      "h": 327,
+      "bottom": 560,
+      "right": 953
+     },
+     "scroll": {
+      "sw": 536,
+      "cw": 536,
+      "sh": 294,
+      "ch": 294
+     }
+    }
+   ],
+   "toast": {
+    "rect": null
+   },
+   "menu": [
+    {
+     "item": "tra_da",
+     "text": "Trà đáNghỉ 10 phút, hồi Thể lực ×2Gọi · 5 Xu",
+     "rect": {
+      "x": 433,
+      "y": 334,
+      "w": 500,
+      "h": 62,
+      "bottom": 396,
+      "right": 933
+     },
+     "button": {
+      "text": "Gọi · 5 Xu",
+      "disabled": false,
+      "rect": {
+       "x": 829,
+       "y": 348,
+       "w": 90,
+       "h": 34,
+       "bottom": 382,
+       "right": 919
+      }
+     }
+    },
+    {
+     "item": "tra_chanh",
+     "text": "Trà chanhNghỉ 10 phút, hồi Thể lực ×2 · cộng ngay 3 Thể lựcGọi · 10 Xu",
+     "rect": {
+      "x": 433,
+      "y": 406,
+      "w": 500,
+      "h": 62,
+      "bottom": 468,
+      "right": 933
+     },
+     "button": {
+      "text": "Gọi · 10 Xu",
+      "disabled": false,
+      "rect": {
+       "x": 824,
+       "y": 420,
+       "w": 96,
+       "h": 34,
+       "bottom": 454,
+       "right": 919
+      }
+     }
+    },
+    {
+     "item": "huong_duong",
+     "text": "Trà đá + hướng dươngNghỉ 10 phút, hồi Thể lực ×2 · cộng ngay 6 Thể lựcGọi · 15 Xu",
+     "rect": {
+      "x": 433,
+      "y": 478,
+      "w": 500,
+      "h": 62,
+      "bottom": 540,
+      "right": 933
+     },
+     "button": {
+      "text": "Gọi · 15 Xu",
+      "disabled": false,
+      "rect": {
+       "x": 824,
+       "y": 492,
+       "w": 95,
+       "h": 34,
+       "bottom": 526,
+       "right": 919
+      }
+     }
+    }
+   ]
+  },
+  "3-menu-thieu-xu": {
+   "viewport": {
+    "w": 1366,
+    "h": 768,
+    "dpr": 1,
+    "coarse": false
+   },
+   "document": {
+    "sw": 1366,
+    "sh": 768
+   },
+   "dialogs": [
+    {
+     "label": "Quán Trà Đá Bà Tư",
+     "mode": "modal",
+     "rect": {
+      "x": 413,
+      "y": 263,
+      "w": 540,
+      "h": 266,
+      "bottom": 529,
+      "right": 953
+     },
+     "scroll": {
+      "sw": 536,
+      "cw": 536,
+      "sh": 233,
+      "ch": 233
+     }
+    },
+    {
+     "label": "Menu Trà Đá Bà Tư",
+     "mode": "modal",
+     "rect": {
+      "x": 413,
+      "y": 218,
+      "w": 540,
+      "h": 357,
+      "bottom": 575,
+      "right": 953
+     },
+     "scroll": {
+      "sw": 536,
+      "cw": 536,
+      "sh": 324,
+      "ch": 324
+     }
+    }
+   ],
+   "toast": {
+    "rect": null
+   },
+   "menu": [
+    {
+     "item": "tra_da",
+     "text": "Trà đáNghỉ 10 phút, hồi Thể lực ×2Gọi · 5 Xu",
+     "rect": {
+      "x": 433,
+      "y": 319,
+      "w": 500,
+      "h": 62,
+      "bottom": 381,
+      "right": 933
+     },
+     "button": {
+      "text": "Gọi · 5 Xu",
+      "disabled": false,
+      "rect": {
+       "x": 829,
+       "y": 333,
+       "w": 90,
+       "h": 34,
+       "bottom": 367,
+       "right": 919
+      }
+     }
+    },
+    {
+     "item": "tra_chanh",
+     "text": "Trà chanhNghỉ 10 phút, hồi Thể lực ×2 · cộng ngay 3 Thể lựcGọi · 10 XuCần thêm 3 Xu",
+     "rect": {
+      "x": 433,
+      "y": 391,
+      "w": 500,
+      "h": 77,
+      "bottom": 468,
+      "right": 933
+     },
+     "button": {
+      "text": "Gọi · 10 Xu",
+      "disabled": true,
+      "rect": {
+       "x": 730,
+       "y": 412,
+       "w": 96,
+       "h": 34,
+       "bottom": 446,
+       "right": 826
+      }
+     }
+    },
+    {
+     "item": "huong_duong",
+     "text": "Trà đá + hướng dươngNghỉ 10 phút, hồi Thể lực ×2 · cộng ngay 6 Thể lựcGọi · 15 XuCần thêm 8 Xu",
+     "rect": {
+      "x": 433,
+      "y": 478,
+      "w": 500,
+      "h": 77,
+      "bottom": 555,
+      "right": 933
+     },
+     "button": {
+      "text": "Gọi · 15 Xu",
+      "disabled": true,
+      "rect": {
+       "x": 730,
+       "y": 499,
+       "w": 95,
+       "h": 34,
+       "bottom": 533,
+       "right": 826
+      }
+     }
+    }
+   ]
+  },
+  "4-toast-chao": {
+   "viewport": {
+    "w": 1366,
+    "h": 768,
+    "dpr": 1,
+    "coarse": false
+   },
+   "document": {
+    "sw": 1366,
+    "sh": 768
+   },
+   "dialogs": [],
+   "toast": {
+    "rect": {
+     "x": 473,
+     "y": 58,
+     "w": 420,
+     "h": 52,
+     "bottom": 110,
+     "right": 893
+    },
+    "text": "Bà Tư: \"Bà thưởng hướng dương, nhai cho vui nha!\""
+   },
+   "menu": []
+  },
+  "5-toast-thuong": {
+   "viewport": {
+    "w": 1366,
+    "h": 768,
+    "dpr": 1,
+    "coarse": false
+   },
+   "document": {
+    "sw": 1366,
+    "sh": 768
+   },
+   "dialogs": [],
+   "toast": {
+    "rect": {
+     "x": 473,
+     "y": 58,
+     "w": 420,
+     "h": 58,
+     "bottom": 116,
+     "right": 893
+    },
+    "text": "Trà chanh +3 Thể lực · Ngồi cùng Lan: +3 Thể lực · đã nghỉ 10/60 phút hôm nay"
+   },
+   "menu": []
+  },
+  "6-toast-tra-da": {
+   "viewport": {
+    "w": 1366,
+    "h": 768,
+    "dpr": 1,
+    "coarse": false
+   },
+   "document": {
+    "sw": 1366,
+    "sh": 768
+   },
+   "dialogs": [],
+   "toast": {
+    "rect": {
+     "x": 523,
+     "y": 58,
+     "w": 321,
+     "h": 52,
+     "bottom": 110,
+     "right": 843
+    },
+    "text": "Trà đá · đã nghỉ 10/60 phút hôm nay"
+   },
+   "menu": []
+  },
+  "7-cong-vien": [
+   "✕Esc",
+   "Nhận việc Dọn rác",
+   "Ngồi ghế đá (Miễn phí · 10 phút ×2)"
+  ]
+ },
+ "mobile": {
+  "1-poi": {
+   "viewport": {
+    "w": 375,
+    "h": 667,
+    "dpr": 2,
+    "coarse": true
+   },
+   "document": {
+    "sw": 375,
+    "sh": 667
+   },
+   "dialogs": [
+    {
+     "label": "Quán Trà Đá Bà Tư",
+     "mode": "sheet",
+     "rect": {
+      "x": 0,
+      "y": 316,
+      "w": 375,
+      "h": 352,
+      "bottom": 667,
+      "right": 375
+     },
+     "scroll": {
+      "sw": 371,
+      "cw": 371,
+      "sh": 280,
+      "ch": 280
+     }
+    }
+   ],
+   "toast": {
+    "rect": null
+   },
+   "menu": []
+  },
+  "2-menu": {
+   "viewport": {
+    "w": 375,
+    "h": 667,
+    "dpr": 2,
+    "coarse": true
+   },
+   "document": {
+    "sw": 375,
+    "sh": 667
+   },
+   "dialogs": [
+    {
+     "label": "Quán Trà Đá Bà Tư",
+     "mode": "sheet",
+     "rect": {
+      "x": 0,
+      "y": 316,
+      "w": 375,
+      "h": 352,
+      "bottom": 667,
+      "right": 375
+     },
+     "scroll": {
+      "sw": 371,
+      "cw": 371,
+      "sh": 280,
+      "ch": 280
+     }
+    },
+    {
+     "label": "Menu Trà Đá Bà Tư",
+     "mode": "sheet",
+     "rect": {
+      "x": 0,
+      "y": 148,
+      "w": 375,
+      "h": 519,
+      "bottom": 667,
+      "right": 375
+     },
+     "scroll": {
+      "sw": 371,
+      "cw": 371,
+      "sh": 447,
+      "ch": 447
+     }
+    }
+   ],
+   "toast": {
+    "rect": null
+   },
+   "menu": [
+    {
+     "item": "tra_da",
+     "text": "Trà đáNghỉ 10 phút, hồi Thể lực ×2Gọi · 5 Xu",
+     "rect": {
+      "x": 20,
+      "y": 309,
+      "w": 335,
+      "h": 106,
+      "bottom": 415,
+      "right": 355
+     },
+     "button": {
+      "text": "Gọi · 5 Xu",
+      "disabled": false,
+      "rect": {
+       "x": 34,
+       "y": 369,
+       "w": 90,
+       "h": 34,
+       "bottom": 403,
+       "right": 124
+      }
+     }
+    },
+    {
+     "item": "tra_chanh",
+     "text": "Trà chanhNghỉ 10 phút, hồi Thể lực ×2 · cộng ngay 3 Thể lựcGọi · 10 Xu",
+     "rect": {
+      "x": 20,
+      "y": 425,
+      "w": 335,
+      "h": 106,
+      "bottom": 531,
+      "right": 355
+     },
+     "button": {
+      "text": "Gọi · 10 Xu",
+      "disabled": false,
+      "rect": {
+       "x": 34,
+       "y": 485,
+       "w": 96,
+       "h": 34,
+       "bottom": 519,
+       "right": 130
+      }
+     }
+    },
+    {
+     "item": "huong_duong",
+     "text": "Trà đá + hướng dươngNghỉ 10 phút, hồi Thể lực ×2 · cộng ngay 6 Thể lựcGọi · 15 Xu",
+     "rect": {
+      "x": 20,
+      "y": 541,
+      "w": 335,
+      "h": 106,
+      "bottom": 647,
+      "right": 355
+     },
+     "button": {
+      "text": "Gọi · 15 Xu",
+      "disabled": false,
+      "rect": {
+       "x": 34,
+       "y": 601,
+       "w": 95,
+       "h": 34,
+       "bottom": 635,
+       "right": 129
+      }
+     }
+    }
+   ]
+  },
+  "3-menu-thieu-xu": {
+   "viewport": {
+    "w": 375,
+    "h": 667,
+    "dpr": 2,
+    "coarse": true
+   },
+   "document": {
+    "sw": 375,
+    "sh": 667
+   },
+   "dialogs": [
+    {
+     "label": "Quán Trà Đá Bà Tư",
+     "mode": "sheet",
+     "rect": {
+      "x": 0,
+      "y": 316,
+      "w": 375,
+      "h": 352,
+      "bottom": 667,
+      "right": 375
+     },
+     "scroll": {
+      "sw": 371,
+      "cw": 371,
+      "sh": 280,
+      "ch": 280
+     }
+    },
+    {
+     "label": "Menu Trà Đá Bà Tư",
+     "mode": "sheet",
+     "rect": {
+      "x": 0,
+      "y": 148,
+      "w": 375,
+      "h": 519,
+      "bottom": 667,
+      "right": 375
+     },
+     "scroll": {
+      "sw": 371,
+      "cw": 371,
+      "sh": 447,
+      "ch": 447
+     }
+    }
+   ],
+   "toast": {
+    "rect": null
+   },
+   "menu": [
+    {
+     "item": "tra_da",
+     "text": "Trà đáNghỉ 10 phút, hồi Thể lực ×2Gọi · 5 Xu",
+     "rect": {
+      "x": 20,
+      "y": 309,
+      "w": 335,
+      "h": 106,
+      "bottom": 415,
+      "right": 355
+     },
+     "button": {
+      "text": "Gọi · 5 Xu",
+      "disabled": false,
+      "rect": {
+       "x": 34,
+       "y": 369,
+       "w": 90,
+       "h": 34,
+       "bottom": 403,
+       "right": 124
+      }
+     }
+    },
+    {
+     "item": "tra_chanh",
+     "text": "Trà chanhNghỉ 10 phút, hồi Thể lực ×2 · cộng ngay 3 Thể lựcGọi · 10 XuCần thêm 3 Xu",
+     "rect": {
+      "x": 20,
+      "y": 425,
+      "w": 335,
+      "h": 106,
+      "bottom": 531,
+      "right": 355
+     },
+     "button": {
+      "text": "Gọi · 10 Xu",
+      "disabled": true,
+      "rect": {
+       "x": 34,
+       "y": 485,
+       "w": 96,
+       "h": 34,
+       "bottom": 519,
+       "right": 130
+      }
+     }
+    },
+    {
+     "item": "huong_duong",
+     "text": "Trà đá + hướng dươngNghỉ 10 phút, hồi Thể lực ×2 · cộng ngay 6 Thể lựcGọi · 15 XuCần thêm 8 Xu",
+     "rect": {
+      "x": 20,
+      "y": 541,
+      "w": 335,
+      "h": 106,
+      "bottom": 647,
+      "right": 355
+     },
+     "button": {
+      "text": "Gọi · 15 Xu",
+      "disabled": true,
+      "rect": {
+       "x": 34,
+       "y": 601,
+       "w": 95,
+       "h": 34,
+       "bottom": 635,
+       "right": 129
+      }
+     }
+    }
+   ]
+  },
+  "4-toast-chao": {
+   "viewport": {
+    "w": 375,
+    "h": 667,
+    "dpr": 2,
+    "coarse": true
+   },
+   "document": {
+    "sw": 375,
+    "sh": 667
+   },
+   "dialogs": [],
+   "toast": {
+    "rect": {
+     "x": 94,
+     "y": 18,
+     "w": 188,
+     "h": 76,
+     "bottom": 94,
+     "right": 281
+    },
+    "text": "Bà Tư: \"Ngồi đi cháu, trà mát đây!\""
+   },
+   "menu": []
+  },
+  "5-toast-thuong": {
+   "viewport": {
+    "w": 375,
+    "h": 667,
+    "dpr": 2,
+    "coarse": true
+   },
+   "document": {
+    "sw": 375,
+    "sh": 667
+   },
+   "dialogs": [],
+   "toast": {
+    "rect": {
+     "x": 94,
+     "y": 18,
+     "w": 188,
+     "h": 130,
+     "bottom": 148,
+     "right": 281
+    },
+    "text": "Trà chanh +3 Thể lực · Ngồi cùng Lan: +3 Thể lực · đã nghỉ 10/60 phút hôm nay"
+   },
+   "menu": []
+  },
+  "6-toast-tra-da": {
+   "viewport": {
+    "w": 375,
+    "h": 667,
+    "dpr": 2,
+    "coarse": true
+   },
+   "document": {
+    "sw": 375,
+    "sh": 667
+   },
+   "dialogs": [],
+   "toast": {
+    "rect": {
+     "x": 94,
+     "y": 18,
+     "w": 188,
+     "h": 76,
+     "bottom": 94,
+     "right": 281
+    },
+    "text": "Trà đá · đã nghỉ 10/60 phút hôm nay"
+   },
+   "menu": []
+  },
+  "7-cong-vien": [
+   "✕Esc",
+   "Nhận việc Dọn rác",
+   "Ngồi ghế đá (Miễn phí · 10 phút ×2)"
+  ]
+ },
+ "restCalls": [
+  {
+   "url": "http://localhost:4000/v1/city/rest/start",
+   "method": "POST",
+   "body": {
+    "poiCode": "tra_da_ba_tu",
+    "item": "tra_chanh"
+   },
+   "key": "169b6b65-6876-4613-b516-0f8e2355e6c9"
+  },
+  {
+   "url": "http://localhost:4000/v1/city/rest/start",
+   "method": "POST",
+   "body": {
+    "poiCode": "tra_da_ba_tu",
+    "item": "tra_da"
+   },
+   "key": "1371dfdc-cd73-4e85-b6b4-5322d2c27c17"
+  }
+ ],
+ "errors": []
+}

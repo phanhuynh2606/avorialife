@@ -105,7 +105,7 @@ export const CONFIG_DOMAINS_META: DomainMeta[] = [
   {
     id: "shop",
     label: "Cửa hàng & Bữa ăn",
-    desc: "3 bữa ăn hằng ngày và suất bán vật phẩm Xu / Kim cương",
+    desc: "3 bữa ăn hằng ngày và suất bán vật phẩm Xu / Lượng",
     group: "economy",
     icon: ShoppingCart,
   },
@@ -140,7 +140,7 @@ export const CONFIG_DOMAINS_META: DomainMeta[] = [
   {
     id: "vehicles",
     label: "Xe cộ",
-    desc: "Giá Xu/Kim cương, cấp mở, tốc độ, quãng đường và thời gian sạc",
+    desc: "Giá Xu/Lượng, cấp mở, tốc độ, quãng đường và thời gian sạc",
     group: "economy",
     icon: Car,
   },
@@ -294,8 +294,8 @@ export interface EnumOption {
 
 export const ENUM_OPTIONS: Record<string, EnumOption[]> = {
   currency: [
-    { value: "GOLD", label: "Xu (GOLD)" },
-    { value: "GEMS", label: "Kim cương (GEMS)" },
+    { value: "GOLD", label: "Xu" },
+    { value: "GEMS", label: "Lượng" },
   ],
   itemType: [
     { value: "SEED", label: "Hạt giống" },

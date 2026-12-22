@@ -1,7 +1,7 @@
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HANOI_GATES, HANOI_SURFACE, planHanoiMapStreets, planRoadMarkings, gateCourt, hanoiFootHeight, groundFloorOutline, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
-import { ALLEY_TINT, surfaceKindAt } from "./district-surfaces";
+import { ALLEY_TINT, curbCenters, curbUV, surfaceKindAt } from "./district-surfaces";
 import type { CameraFootprint } from "./camera-footprints";
 import { OPEN_SHOP, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed, indexFacadeNeighbors } from "./hanoi-houses";
 import { surfaceUV } from "./hanoi-surfaces";
@@ -322,9 +322,10 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
       polygon({ id: 0, outline: [...outline, outline[0]!] }),
       { depth, bevelEnabled: false },
     ).rotateX(-Math.PI / 2).translate(0, base, 0);
-  const curbMesh = merge(streets.curbs.map((ring) =>
-    raisedStrip(ring, HANOI_SURFACE.sidewalk - HANOI_SURFACE.road, HANOI_SURFACE.road),
-  ));
+  const centers = curbCenters(streets.curbs, marks.majorJunctions);
+  const curbMesh = merge(streets.curbs.map((ring) => curbUV(
+    raisedStrip(ring, HANOI_SURFACE.sidewalk - HANOI_SURFACE.road, HANOI_SURFACE.road), ring, centers,
+  )));
   const medianMesh = merge(streets.medianCurbPaint.map(({ outline, red }) =>
     paintGeometry(raisedStrip(outline, MEDIAN_CURB_HEIGHT, HANOI_SURFACE.road),
       // Bó vỉa đá xám như dải phân cách Hà Nội; hai tông lệch nhẹ để thấy mạch nối từng viên.

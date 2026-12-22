@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ADMIN_OPS,
@@ -52,6 +53,7 @@ export function EventSchedulePanel() {
   const [form, setForm] = useState(initialFields);
   const [version, setVersion] = useState(0);
   const [dirty, setDirty] = useState(false);
+  const [savedReason, setSavedReason] = useState("");
   const [confirmReason, setConfirmReason] = useState("");
   const [catalog, setCatalog] = useState<Record<string, EventDefinition>>({});
   const [templateError, setTemplateError] = useState("");
@@ -103,7 +105,7 @@ export function EventSchedulePanel() {
   const conflict = state.rows.find(
     (row) =>
       row.id !== selected?.id &&
-      row.status !== DRAFT &&
+      (!selected || row.status !== DRAFT) &&
       row.status !== CLOSED &&
       row.eventCode === form.code &&
       Date.parse(row.startsAt) <= claim &&
@@ -121,7 +123,8 @@ export function EventSchedulePanel() {
           ? "Kiểm tra các trường ghi đè. Danh hiệu cần đủ mã và tên hợp lệ."
           : "";
 
-  function edit(row?: OpsEvent, copy = false) {
+  function edit(row?: OpsEvent, copy = false, reason = "") {
+    setSavedReason(reason);
     setVersion((v) => v + 1);
     setSource(copy ? row : undefined);
     setSelected(copy ? undefined : row);
@@ -159,6 +162,8 @@ export function EventSchedulePanel() {
         setConfirmReason(reason);
       return;
     }
+    if (!selected && (conflict || state.loading)) return;
+    let draft: OpsEvent | undefined;
     const saved = await state.save(async () => {
       const path = selected
         ? `${ADMIN_OPS.EVENTS}/${selected.id}`
@@ -179,9 +184,16 @@ export function EventSchedulePanel() {
         communityGoalTargets: targets.map(Number),
         configOverride,
       });
-      return adminApi(path, { method: selected ? "PATCH" : "POST", body });
+      draft = await adminApi<OpsEvent>(path, {
+        method: selected ? "PATCH" : "POST",
+        body,
+      });
+      return draft;
     });
-    if (saved) edit();
+    if (saved) {
+      if (draft?.status === DRAFT) edit(draft, false, reason);
+      else edit();
+    }
   }
 
   async function schedule() {
@@ -207,13 +219,25 @@ export function EventSchedulePanel() {
   }
   return (
     <div className="grid gap-4">
-      <ListFeedback state={state} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ListFeedback state={state} />
+        <Link
+          href="/config?domain=events"
+          className="text-sm text-primary underline"
+        >
+          Sửa mẫu sự kiện
+        </Link>
+      </div>
       <ul className={listLayout}>
-        {!state.rows.length && (
+        {!state.error && !state.loading && !state.rows.length && (
           <li className={listRow}>Chưa có lịch sự kiện.</li>
         )}
         {state.rows.map((row) => (
-          <li className={listRow} key={row.id}>
+          <li
+            className={listRow}
+            aria-current={selected?.id === row.id}
+            key={row.id}
+          >
             <div>
               <p className="font-medium">
                 {String(
@@ -222,6 +246,11 @@ export function EventSchedulePanel() {
                     row.eventCode,
                 )}{" "}
                 · {STATUS_LABELS[row.status]}
+                {selected?.id === row.id && (
+                  <span className="ml-2 text-primary">
+                    {savedReason ? "Vừa lưu" : "Đang mở"}
+                  </span>
+                )}
               </p>
               <p className="text-sm text-muted-foreground">
                 {formatVn(row.startsAt)} → {formatVn(row.endsAt)} · Nhận thưởng
@@ -392,21 +421,31 @@ export function EventSchedulePanel() {
           )}
           {conflict && (
             <p role="alert" className="text-sm text-destructive">
-              Trùng lịch dùng cùng loại vé từ {formatVn(conflict.startsAt)} đến
-              hết hạn nhận thưởng {formatVn(conflict.claimEndsAt)}.{" "}
-              {(!selected || selected.status === DRAFT) &&
-                "Vẫn có thể lưu nháp."}
+              Trùng lịch cùng mẫu từ {formatVn(conflict.startsAt)} đến hết hạn
+              nhận thưởng {formatVn(conflict.claimEndsAt)}.{" "}
+              {!selected
+                ? "Mở lịch đã có hoặc chọn thời gian khác."
+                : selected.status === DRAFT && "Vẫn có thể lưu nháp."}
             </p>
           )}
-          <ReasonField />
+          <ReasonField defaultValue={savedReason} />
+          {savedReason && !dirty && (
+            <p role="status" className="font-semibold text-primary">
+              Đã lưu nháp · Chưa chạy
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               type="submit"
+              variant={
+                selected?.status === DRAFT && !dirty ? "outline" : "default"
+              }
               disabled={
                 loading ||
                 !!templateError ||
                 !!problem ||
-                (!!selected && selected.status !== DRAFT && !!conflict)
+                (!selected && state.loading) ||
+                (selected?.status !== DRAFT && !!conflict)
               }
             >
               {selected ? "Lưu lịch" : "Tạo bản nháp"}
@@ -424,13 +463,13 @@ export function EventSchedulePanel() {
             {selected?.status === DRAFT && (
               <Button
                 type="submit"
-                variant="outline"
+                autoFocus={!!savedReason}
                 value="schedule"
                 disabled={
                   loading || !!templateError || !!problem || dirty || !!conflict
                 }
               >
-                Lên lịch theo bản đã lưu
+                Lên lịch ngay
               </Button>
             )}
             {(selected || source || dirty) && (
@@ -450,6 +489,7 @@ export function EventSchedulePanel() {
         {selected && (
           <div className="grid gap-3 text-sm">
             <strong>{definition?.name}</strong>
+            <p>Lý do: {confirmReason}</p>
             <p>
               {formatVn(selected.startsAt)} → {formatVn(selected.endsAt)}{" "}
               (UTC+7)

@@ -6,7 +6,7 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { ApiRoutes, TreeCode, TreeCodeSchema } from "@avoria/contracts";
+import { ApiRoutes, TreeCode, TreeCodeSchema, TreeRevive, TreeReviveSchema } from "@avoria/contracts";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
@@ -32,6 +32,15 @@ export class TreesController {
     @Headers("idempotency-key") key?: string,
   ) {
     return this.trees.plant(u.playerId, b.treeCode, requireIdempotencyKey(key));
+  }
+
+  @Post(ApiRoutes.TREES.REVIVE)
+  public revive(
+    @CurrentUser() u: JwtPayload,
+    @Body(new ZodValidationPipe(TreeReviveSchema)) body: TreeRevive,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.trees.revive(u.playerId, body, requireIdempotencyKey(key));
   }
 
   @Post(ApiRoutes.TREES.DIG)

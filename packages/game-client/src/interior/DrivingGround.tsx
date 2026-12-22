@@ -10,7 +10,7 @@ import {
   LOBBY_BENCHES,
   YARD_BENCHES,
   theoryDesks,
-  drivingRampHeight,
+  drivingRampHeight, drivingBumpHeight,
   DRIVING_GROUND,
   DRIVING_LOBBY_BUILDING,
   DRIVING_LOBBY_WALLS,
@@ -89,7 +89,7 @@ export function DrivingGround({
 }: DrivingGroundProps) {
   const def = INTERIORS[code];
   const bYard = def?.kind === DRIVING_GROUND.kind && def.yard === "B";
-  useRoomDoor(bridge, code, bYard ? drivingRampHeight : true);
+  useRoomDoor(bridge, code, bYard ? drivingRampHeight : def?.kind === DRIVING_GROUND.kind && def.yard==="A1" ? drivingBumpHeight : true);
   const [guide, setGuide] = useState<{ theoryX?: number; target?: { x: number; y: number } }>({});
   const { theoryX, target } = guide;
   useEffect(() => bridge.onCommand((command) => {
@@ -156,8 +156,9 @@ export function DrivingGround({
           />
         </>
       )}
+      {/* Treo thấp: camera nhìn từ trên xuống, treo cao thì mũi chỉ lệch hẳn khỏi vòng đích. */}
       {target && (
-        <mesh position={[target.x, theoryX === undefined ? 2.45 : 1.7, target.y]} scale={theoryX === undefined ? 1 : 0.6} rotation-x={Math.PI} renderOrder={100}>
+        <mesh position={[target.x, theoryX === undefined ? 0.9 : 1.7, target.y]} scale={theoryX === undefined ? 1 : 0.6} rotation-x={Math.PI} renderOrder={100}>
           <coneGeometry args={[0.35, 0.75, 8]} />
           <meshBasicMaterial color="#ffca36" depthTest={false} depthWrite={false} transparent />
         </mesh>
@@ -227,6 +228,7 @@ function BridgeRamp() {
   return (
     <Clone
       object={ramp}
+      scale={[DRIVING_B_RAMP.length/15, DRIVING_B_RAMP.climb/6, DRIVING_B_RAMP.halfWidth/3.35]}
       position={[DRIVING_B_RAMP.x, 0.004, DRIVING_B_RAMP.y]}
     />
   );

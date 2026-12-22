@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
 import { setCityDiscoveryMarkers } from "@avoria/game-client";
-import { affinityKey, FOOD_CONFIG, NPCS, POIS, poiDoorAreas } from "@avoria/game-config";
+import { FOOD_CONFIG, poiDoorAreas } from "@avoria/game-config";
 import type { Profile } from "../components/Hud";
 import type { DailyQuestResponse } from "../components/QuestPanel";
 import type { IconName } from "../components/icons";
@@ -58,16 +58,15 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   // Dấu chuyện riêng ưu tiên theo lịch đứng của NPC, cùng dữ liệu với cảnh phố.
   const mapMarks = useMemo(() => {
     const m: Record<string, string> = {};
-    for (const p of POIS) {
-      if (!p.npc) continue;
-      const k = affinityKey(p.npc);
-      const st = story?.npc === k ? story.status : null;
-      if (st === "CLAIMABLE") m[p.code] = "✔";
-      else if (st === "AVAILABLE" || st === "ACTIVE") m[p.code] = "★";
+    const pin = story && sideQuestPins([story], hour)[0];
+    if (pin?.present) {
+      const { status } = pin.quest;
+      if (status === "CLAIMABLE") m[pin.poi.code] = "✔";
+      else if (status === "AVAILABLE" || status === "ACTIVE") m[pin.poi.code] = "★";
     }
     for (const { poi, mark } of sidePins) if (mark) m[poi.code] = mark;
     return m;
-  }, [sidePins, story]);
+  }, [hour, sidePins, story]);
 
   useEffect(() => {
     const timer = setInterval(() => setHour(cityHour()), NPC_SCHEDULE_CHECK_MS);
@@ -82,10 +81,9 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
     if (!profile) return;
     const npcs: Record<string, "!" | "?"> = {};
     const venues: { at: { x: number; y: number }; mark: "!" | "?" }[] = [];
-    for (const { quest, poi, mark } of sidePins) {
+    for (const { streetNpc, poi, mark } of sidePins) {
       if (!mark) continue;
-      const npc = NPCS.find((n) => affinityKey(n.code) === quest.npc);
-      if (npc) npcs[npc.code] = mark;
+      if (streetNpc) npcs[streetNpc] = mark;
       else venues.push({ at: poiDoorAreas(poi.code)?.[0]?.entrance ?? poi.at, mark });
     }
     setCityDiscoveryMarkers({

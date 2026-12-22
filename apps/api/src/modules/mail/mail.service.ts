@@ -5,7 +5,13 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { GameplayConfig, SHIPPER_CLASS, SHIPPER_INVITE_LETTER, shipperUnlockLevel } from "@avoria/game-config";
+import {
+  ATTENDANCE_FUN_TICKET_CODE,
+  GameplayConfig,
+  SHIPPER_CLASS,
+  SHIPPER_INVITE_LETTER,
+  shipperUnlockLevel,
+} from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { lockPlayer } from "../../common/player-state";
 import {
@@ -115,8 +121,8 @@ export class MailService {
       this.prisma.player.findUnique({ where: { id: playerId }, select: { level: true } }),
       this.config.get("shipper"),
     ]);
-    const advancedLevel = shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO);
-    if (sent || !player || player.level < advancedLevel - 1) return;
+    const motorbikeLevel = shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO);
+    if (sent || !player || player.level < motorbikeLevel - 1) return;
 
     const { data: mail } = await this.config.get("mail");
     await this.prisma.$transaction(async (tx) => {
@@ -124,7 +130,7 @@ export class MailService {
       await sendMail(tx, playerId, {
         kind: "SYSTEM",
         title: SHIPPER_INVITE_LETTER.title,
-        body: SHIPPER_INVITE_LETTER.body.replace("{level}", String(advancedLevel)),
+        body: SHIPPER_INVITE_LETTER.body.replace("{level}", String(motorbikeLevel)),
         dedupeKey,
       }, mail, now);
     });
@@ -143,7 +149,7 @@ export class MailService {
           code: "MAIL_EXPIRED",
         });
       const res = await this.take(tx, playerId, mail, inv, now);
-      if (!res.xu && !res.items.length && res.remaining.length)
+      if (!res.xu && !res.tickets && !res.items.length && res.remaining.length)
         throw new BadRequestException({
           message: "Túi đồ đã đầy, hãy bán hoặc cất bớt đồ rồi nhận lại",
           code: "INVENTORY_FULL",
@@ -168,7 +174,7 @@ export class MailService {
     });
   }
 
-  // Xu nhận 1 lần qua ledger (key theo mail id); đồ nhận tới khi túi đầy, phần dư ghi lại vào thư
+  // Xu và Phiếu Giải Trí cũ nhận 1 lần qua ledger (key theo mail id); đồ nhận tới khi túi đầy, phần dư ghi lại vào thư
   private async take(
     tx: Tx,
     playerId: string,
@@ -183,29 +189,47 @@ export class MailService {
         skipDuplicates: true,
       });
     const xu = att.xu ?? 0;
+    // Xu từ giftcode/Admin ghi đúng nguồn để báo cáo kinh tế tách được
+    const reason =
+      mail.kind === "GIFTCODE"
+        ? "GIFTCODE"
+        : mail.kind === "ADMIN"
+          ? "ADMIN_ADJUST"
+          : mail.kind === "COMEBACK"
+            ? "COMEBACK"
+            : mail.kind === "GUILD"
+              ? "GUILD_REWARD"
+              : "MAIL_CLAIM";
     if (xu > 0)
       await applyLedger(
         tx,
         playerId,
         [{ currency: "GOLD", delta: BigInt(xu) }],
-        // Xu từ giftcode/Admin ghi đúng nguồn để báo cáo kinh tế tách được
-        mail.kind === "GIFTCODE"
-          ? "GIFTCODE"
-          : mail.kind === "ADMIN"
-            ? "ADMIN_ADJUST"
-            : mail.kind === "COMEBACK"
-              ? "COMEBACK"
-              : mail.kind === "GUILD"
-                ? "GUILD_REWARD"
-                : "MAIL_CLAIM",
+        reason,
         { type: "mail", id: mail.id },
         `mail:${mail.id}`,
+      );
+    // Phiếu Giải Trí cũ (vật phẩm fun_ticket) cộng thẳng vào ví, không cần chỗ trong túi.
+    // Khóa riêng `:tickets`: thư nhận dở dưới bản cũ đã ghi Xu theo `mail:<id>` mà phiếu còn nằm lại trong thư.
+    const tickets = (att.items ?? []).reduce(
+      (sum, item) => item.code === ATTENDANCE_FUN_TICKET_CODE ? sum + item.quantity : sum,
+      0,
+    );
+    if (tickets > 0)
+      await applyLedger(
+        tx,
+        playerId,
+        [{ currency: "TICKET", delta: BigInt(tickets) }],
+        reason,
+        { type: "mail", id: mail.id },
+        `mail:${mail.id}:tickets`,
       );
 
     const received: { code: string; quantity: number }[] = [];
     const left: MailItem[] = [];
     const { restTicket } = (await this.config.get("quest")).data.weeklyRewards;
     for (const item of att.items ?? []) {
+      if (item.code === ATTENDANCE_FUN_TICKET_CODE) continue; // đã cộng vào ví ở trên
       // Phiếu Nghỉ giữ tối đa restTicket.max: phần vượt nằm lại trong thư
       const cap =
         item.code === restTicket.code
@@ -242,7 +266,7 @@ export class MailService {
           ? { items: left }
           : {}) as Prisma.InputJsonValue,
         claimedAt: left.length ? null : now,
-        ...(left.length && (received.length || xu)
+        ...(left.length && (received.length || xu || tickets)
           ? { expiresAt: NEVER_EXPIRES }
           : {}),
       },
@@ -250,6 +274,7 @@ export class MailService {
     return {
       id: mail.id,
       xu,
+      tickets,
       items: received,
       ...(mail.kind === "EVENT" && att.titleCode && { titleCode: att.titleCode }),
       remaining: left,

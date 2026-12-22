@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { EmptyList } from "../../components/EmptyList";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type {
   AdminBannedWordItem,
@@ -45,6 +46,13 @@ const MUTE_OPTIONS = [
   { value: "43200", label: "30 ngày" },
 ] as const;
 
+const reportStatus = {
+  PENDING: "Chờ xử lý",
+  REVIEWING: "Đang xem xét",
+  RESOLVED: "Đã xử lý",
+  DISMISSED: "Đã bác",
+} as const;
+
 const PENALTY_ACTIONS = [
   {
     id: "MUTE",
@@ -72,7 +80,7 @@ const PAGE_SIZE = 50;
 
 export default function ModerationPage() {
   const [queueTab, setQueueTab] = useState<
-    "PENDING" | "RESOLVED" | "DISMISSED" | "BANNED_WORDS"
+    "ALL" | "PENDING" | "RESOLVED" | "DISMISSED" | "BANNED_WORDS"
   >("PENDING");
   const [reports, setReports] = useState<AdminChatReportItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -93,17 +101,20 @@ export default function ModerationPage() {
   const [newWord, setNewWord] = useState("");
   const [wordReason, setWordReason] = useState("Cập nhật bộ lọc từ cấm chat");
 
+  const latestRequest = useRef(0);
   const loadReports = useCallback(
     async (
-      state: "PENDING" | "RESOLVED" | "DISMISSED",
+      state: "ALL" | "PENDING" | "RESOLVED" | "DISMISSED",
       pageOffset: number,
     ) => {
+      const request = ++latestRequest.current;
       setLoading(true);
       setError(null);
       try {
         const res = await adminApi<AdminReportsListResponse>(
           `reports?state=${state}&limit=${PAGE_SIZE}&offset=${pageOffset}`,
         );
+        if (request !== latestRequest.current) return;
         setReports(res.items);
         setTotal(res.total);
         setSelectedReportId((prev) =>
@@ -112,24 +123,27 @@ export default function ModerationPage() {
             : (res.items[0]?.id ?? ""),
         );
       } catch (err) {
-        setError((err as Error).message);
+        if (request === latestRequest.current)
+          setError("Lỗi tải báo cáo. " + (err as Error).message);
       } finally {
-        setLoading(false);
+        if (request === latestRequest.current) setLoading(false);
       }
     },
     [],
   );
 
   const loadBannedWords = useCallback(async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
       const list = await adminApi<AdminBannedWordItem[]>("chat/banned-words");
-      setBannedWords(list);
+      if (request === latestRequest.current) setBannedWords(list);
     } catch (err) {
-      setError((err as Error).message);
+      if (request === latestRequest.current)
+        setError("Lỗi tải từ cấm. " + (err as Error).message);
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, []);
 
@@ -174,7 +188,7 @@ export default function ModerationPage() {
         method: "POST",
         body: payload,
       });
-      setNotice("Đã xử lý báo cáo và ghi Audit Log.");
+      setNotice("Đã xử lý báo cáo và ghi nhật ký.");
       if (queueTab !== "BANNED_WORDS") {
         await loadReports(queueTab, offset);
       }
@@ -235,6 +249,7 @@ export default function ModerationPage() {
         >
           <Tabs
             items={[
+              { id: "ALL", label: "Tất cả báo cáo" },
               {
                 id: "PENDING",
                 label:
@@ -246,7 +261,10 @@ export default function ModerationPage() {
             ]}
             activeId={queueTab}
             onChange={(id) => {
+              if (id === queueTab) return;
               setOffset(0);
+              setReports([]);
+              setSelectedReportId("");
               setQueueTab(id as typeof queueTab);
             }}
           />
@@ -292,7 +310,7 @@ export default function ModerationPage() {
                   />
                 </div>
                 <div className="min-w-[240px] flex-[2] space-y-1.5">
-                  <Label>Lý do lưu Audit</Label>
+                  <Label>Lý do ghi nhật ký</Label>
                   <Input
                     value={wordReason}
                     onChange={(e) => setWordReason(e.target.value)}
@@ -322,7 +340,11 @@ export default function ModerationPage() {
                           colSpan={3}
                           className="py-8 text-center text-muted-foreground"
                         >
-                          Danh sách từ cấm đang trống.
+                          {loading
+                            ? "Đang tải…"
+                            : error
+                              ? "Lỗi tải từ cấm."
+                              : "Chưa có dữ liệu."}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -413,7 +435,19 @@ export default function ModerationPage() {
                         colSpan={6}
                         className="py-10 text-center text-muted-foreground"
                       >
-                        Không có báo cáo nào ở trạng thái này.
+                        {!error && (
+                          <EmptyList
+                            filters={
+                              queueTab === "ALL"
+                                ? undefined
+                                : reportStatus[queueTab]
+                            }
+                            clear={() => {
+                              setOffset(0);
+                              setQueueTab("ALL");
+                            }}
+                          />
+                        )}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -459,7 +493,7 @@ export default function ModerationPage() {
                                     : "border-border bg-muted text-muted-foreground",
                               )}
                             >
-                              {r.state}
+                              {reportStatus[r.state]}
                             </span>
                           </TableCell>
                         </TableRow>
@@ -586,15 +620,12 @@ export default function ModerationPage() {
                       <div className="rounded-lg border border-border/80 bg-muted/40 p-4 text-sm text-muted-foreground">
                         Đã xử lý (
                         <strong className="text-foreground">
-                          {selected.state}
+                          {reportStatus[selected.state]}
                         </strong>
                         ): {selected.resolutionNote ?? "—"}
                       </div>
                     ) : (
-                      <form
-                        onSubmit={handleApplyAction}
-                        className="space-y-4"
-                      >
+                      <form onSubmit={handleApplyAction} className="space-y-4">
                         <div className="space-y-2">
                           <Label>Hình thức kỷ luật</Label>
                           <div className="grid gap-2">

@@ -1,3 +1,4 @@
+import { curbBlocks } from "./driving-course-lines";
 import { useEffect, useMemo } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Shape, ShapeGeometry } from "three/webgpu";
@@ -54,25 +55,12 @@ export function DrivingGroundIslands({
           });
     const surfaces = outlines.map((outline) => {
       const shape = new Shape();
-      let stripe = 0;
+      const edge = curbBlocks(curb);
       outline.forEach((from, i) => {
         if (i === 0) shape.moveTo(from.x, -from.y);
         else shape.lineTo(from.x, -from.y);
         const to = outline[(i + 1) % outline.length]!;
-        const dx = to.x - from.x;
-        const dz = to.y - from.y;
-        const length = Math.hypot(dx, dz);
-        if (length < 0.01) return;
-        const count = Math.ceil(length / 1.25);
-        for (let j = 0; j < count; j++) {
-          const t = (j + 0.5) / count;
-          curb.push({
-            at: [from.x + t * dx, 0.08, from.y + t * dz],
-            size: [0.22, 0.16, length / count + 0.018],
-            yaw: Math.atan2(dx, dz),
-            color: stripe++ % 2 === 0 ? "#af3630" : "#eee9da",
-          });
-        }
+        edge(from, to);
       });
       shape.closePath();
       return new ShapeGeometry(shape)

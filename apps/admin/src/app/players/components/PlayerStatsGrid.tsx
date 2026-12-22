@@ -73,7 +73,7 @@ export function PlayerStatsGrid({
         </div>
 
         <div className="rounded-xl border border-border/80 bg-muted/35 p-4">
-          <div className="text-xs text-muted-foreground">Lượng (gems)</div>
+          <div className="text-xs text-muted-foreground">Lượng</div>
           <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-sky-600 dark:text-sky-400">
             {(player.gems ?? player.ruby).toLocaleString()}
           </div>

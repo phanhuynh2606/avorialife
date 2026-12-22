@@ -1,5 +1,6 @@
 "use client";
 
+import { CodeDetails } from "../../components/CodeDetails";
 import {
   DEFAULT_PAINT_FLOOR,
   DEFAULT_PAINT_PERCENT,
@@ -30,6 +31,7 @@ type Vehicle = {
   paintFloor?: number;
   priceXu: number;
   priceGems: number | null;
+  seats: number;
   speed: number;
   energy: "none" | "electric" | "petrol";
   rangeM: number;
@@ -47,7 +49,7 @@ const TIER = {
 } as const;
 const ENERGY = { none: "Đạp", electric: "Điện", petrol: "Xăng" } as const;
 
-/** Bảng mẫu xe: giá Xu/Kim cương, cấp mở, tốc độ, quãng đường. */
+/** Bảng mẫu xe: giá Xu/Lượng, cấp mở, tốc độ, quãng đường. */
 export function VehiclesEditor() {
   const cfg = useAdminStore(
     (s) => s.rawConfig.vehicles as VehiclesConfig | undefined,
@@ -56,7 +58,7 @@ export function VehiclesEditor() {
     return (
       <Card>
         <CardContent className="p-6 text-sm text-muted-foreground">
-          Chưa tải được config xe (server cần chạy bản có domain vehicles).
+          Chưa tải được cấu hình xe.
         </CardContent>
       </Card>
     );
@@ -74,8 +76,7 @@ export function VehiclesEditor() {
       <CardHeader className="border-b border-border pb-4">
         <CardTitle>{FIELD_SECTIONS.vehicles[0]?.label}</CardTitle>
         <CardDescription>
-          Giá Xu 0 = tặng miễn phí. Để trống Kim cương = không bán bằng Kim
-          cương. Tốc độ và quãng đường hiển thị theo km/h và km.
+          Giá Xu 0 = tặng miễn phí. Để trống Lượng = không bán bằng Lượng. Tốc độ và quãng đường hiển thị theo km/h và km.
         </CardDescription>
       </CardHeader>
 
@@ -95,13 +96,13 @@ export function VehiclesEditor() {
             <TableRow key={code}>
               <TableCell colSpan={2} className="px-2">
                 <div className="grid grid-cols-2 items-start gap-2">
-                  <label className="min-w-0 space-y-1">
-                    <span className="block font-mono text-xs">{code}</span>
-                    <Input
+                  <div className="min-w-0 space-y-1">
+                    <CodeDetails code={code} title="Mã xe" />
+                    <Input aria-label="Tên xe"
                       value={v.name}
                       onChange={(e) => set(code, { name: e.target.value })}
                     />
-                  </label>
+                  </div>
                   <div className="min-w-0 space-y-1">
                     <span className="block text-xs">Giá (Xu)</span>
                     <Input
@@ -170,7 +171,7 @@ export function VehiclesEditor() {
                     </label>
                     <label className="min-w-0 space-y-1">
                       <span className="block text-muted-foreground">
-                        Giá (Kim cương)
+                        Giá (Lượng)
                       </span>
                       <Input
                         type="number"
@@ -203,6 +204,13 @@ export function VehiclesEditor() {
                         }
                         className="font-mono tabular-nums"
                       />
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                      <span className="block text-muted-foreground">
+                        Số chỗ (cả lái xe)
+                      </span>
+                      <Input type="number" min={1} max={v.kind === "car" ? 7 : v.kind === "motorbike" ? 2 : 1} value={v.seats}
+                        onChange={(e) => set(code, { seats: Number(e.target.value) })} />
                     </label>
                     <label className="min-w-0 space-y-1">
                       <span className="block text-muted-foreground">

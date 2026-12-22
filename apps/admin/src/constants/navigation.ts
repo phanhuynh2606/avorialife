@@ -50,7 +50,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     title: "Người chơi & ví",
     items: [
       { label: "Người chơi", href: "/players", icon: Users },
-      { label: "Ví & Ledger", href: "/economy", icon: Wallet },
+      { label: "Ví và sổ giao dịch", href: "/economy", icon: Wallet },
     ],
   },
   {
@@ -62,7 +62,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
         href: "/game-config",
         icon: SlidersHorizontal,
       },
-      { label: "Vật phẩm & Shop", href: "/items", icon: ShoppingBag },
+      { label: "Vật phẩm và cửa hàng", href: "/items", icon: ShoppingBag },
     ],
   },
   {
@@ -71,13 +71,13 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard },
       { label: "Phân tích trò chơi", href: "/analytics", icon: BarChart3 },
       { label: "Giám sát hệ thống", href: "/monitoring", icon: Activity },
-      { label: "Thế giới & Zone", href: "/world", icon: Globe },
+      { label: "Thế giới và khu vực", href: "/world", icon: Globe },
     ],
   },
   {
     title: "Quản trị",
     items: [
-      { label: "Phân quyền & Audit", href: "/access", icon: KeyRound },
+      { label: "Phân quyền và nhật ký", href: "/access", icon: KeyRound },
     ],
   },
 ];

@@ -1,6 +1,6 @@
 // Nhân vật mẫu Meshy (xương Mixamo): 1 mesh + 1 material, đổi màu áo/quần/tóc bằng mask (R áo, G quần, B tóc) thay cho đồ rời.
 // Động tác dùng chung mọi nhân vật trong anims.glb (scripts/build-anim-library.py), nhân vật chỉ chứa mesh + xương.
-import { Suspense, useEffect, useLayoutEffect, useMemo, type RefObject } from "react";
+import { Suspense, use, useEffect, useLayoutEffect, useMemo, type RefObject } from "react";
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { useLoader } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -11,7 +11,7 @@ import { useClipPlayback } from "../hooks/use-clip-playback";
 import { shoeCandidates, soleHeight } from "./sole-height";
 import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
-import { BENCH_CLIP, FOOT_CLIP, SIT_CLIP, isMountClip } from "./constants";
+import { BENCH_CLIP, FOOT_CLIP, SIT_CLIP, VEHICLE_ANIMATIONS_URL, isMountClip } from "./constants";
 import { createNpcPoseClips } from "../npc-animation";
 import { Raincoat, type RaincoatFit } from "../raincoat";
 import { ShipperUniform } from "../ShipperGear";
@@ -39,10 +39,10 @@ const GROUNDED_CLIPS = new Set([
   "hai_khe",
   "waving",
 ]);
-const groundedClips = new WeakMap<
-  THREE.Object3D,
-  Map<string, { source: THREE.AnimationClip; clip: THREE.AnimationClip }>
->();
+const preparedClips = new WeakMap<THREE.Object3D, {
+  sources: readonly unknown[];
+  ready: Promise<THREE.AnimationClip[]>;
+}>();
 
 /** Độ sáng trung bình ảnh gốc trong từng vùng mask (R áo, G quần, B tóc), đo trên bản thu nhỏ 128 px. */
 function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, number, number] {
@@ -72,7 +72,6 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
 const ANIMATIONS_URL = "/models/characters/anims.glb?v=jog-20261210-2";
 const IDLE_FEET_URL = "/models/characters/idle-feet.glb?v=posture-20261211";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
-const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb?v=low-seats";
 const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb(?:\?.*)?$/, "_mask.png");
 interface Play {
   transitionVehicle?: VehicleCode;
@@ -91,7 +90,7 @@ interface Play {
 
 export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
   // Khởi động các request trước khi từng Suspense phải chờ asset trước đó.
-  const files = [presetModelUrl(preset), ANIMATIONS_URL, IDLE_FEET_URL, BICYCLE_ANIMATIONS_URL, CAR_ANIMATIONS_URL];
+  const files = [presetModelUrl(preset), ANIMATIONS_URL, IDLE_FEET_URL, BICYCLE_ANIMATIONS_URL, VEHICLE_ANIMATIONS_URL];
   trackAvatarFiles(files);
   for (const url of files) useGLTF.preload(url, true, true, trackAvatarLoader);
   if (CHARACTERS_CONFIG.presets[preset]?.recolor) useLoader.preload(THREE.TextureLoader, maskUrl(preset), trackAvatarLoader);
@@ -140,8 +139,81 @@ function Preset({
   const { animations } = useGLTF(ANIMATIONS_URL);
   const idleFeet = useGLTF(IDLE_FEET_URL).animations.find((a) => a.name === preset);
   const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);
-  const { animations: carAnimations } = useGLTF(CAR_ANIMATIONS_URL);
+  const { animations: carAnimations } = useGLTF(VEHICLE_ANIMATIONS_URL);
   const model = useMemo(() => clone(scene), [scene]);
+  useMemo(() => {
+    // phóng theo chiều cao bbox để khớp chuẩn HEIGHT bất kể đơn vị gốc từ Meshy
+    model.scale.setScalar(1);
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model);
+    const h = box.max.y - box.min.y;
+    if (h > 0.1) model.scale.setScalar(HEIGHT / h);
+  }, [model]);
+
+  // Gắn động tác thẳng: nhân vật Meshy cùng mẫu xương Mixamo có trục xương gần nhau. Đã thử bù theo tư thế gốc từng xương
+  // nhưng trục ngón/cổ tay lệch làm bàn tay vặn — gắn thẳng đẹp hơn (đã render kiểm Nam 2, Nữ 2)
+  async function prepareClips() {
+    const result: THREE.AnimationClip[] = [];
+    for (const a of [...animations, ...bicycleAnimations, ...carAnimations]) {
+      const bicycle = isMountClip(a.name);
+      const running = a.name === "run";
+      const grounded = running || GROUNDED_CLIPS.has(a.name);
+      const airborne = a.name === FOOT_CLIP.JUMP || a.name === FOOT_CLIP.VAULT;
+      if (grounded || airborne) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const c = a.clone();
+      if (a.name === "idle" && idleFeet) {
+        for (const correction of idleFeet.tracks) {
+          const index = c.tracks.findIndex((track) => track.name === correction.name);
+          if (index >= 0) c.tracks[index] = correction.clone();
+        }
+      }
+      // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng
+      // Giày của mọi preset bị kéo méo khi clip dùng chung ghi đè offset xương bàn chân hoặc bẻ mũi giày.
+      c.tracks = c.tracks.filter((t) =>
+        !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name) &&
+        !SHOE_OFFSETS.test(t.name) &&
+        !TOE_ROTATION.test(t.name),
+      );
+      for (const t of c.tracks) {
+        if (!t.name.endsWith("Hips.position")) continue;
+        const v = t.values;
+        // Giữ cùng khoảng bước cạnh xe trên mọi preset đã chuẩn hóa chiều cao.
+        const stepScale = HEIGHT / (BICYCLE_AUTHOR_HEIGHT * model.scale.x);
+        for (let i = 0; i < v.length; i += 3) {
+          // Locomotion keeps the authored lateral weight transfer, centered around the origin.
+          const gait = a.name === "walk";
+          v[i] = bicycle ? v[i]! * stepScale : gait ? v[i]! : v[0]!;
+          v[i + 2] = bicycle ? v[i + 2]! * stepScale : v[2]!;
+        }
+      }
+      alignGaitHead(c, model, animations.find(clip => clip.name === "walk"), animations.find(clip => clip.name === "run"));
+      if (running || a.name === "walk" || a.name === FOOT_CLIP.SLOW) {
+        if (running || a.name === FOOT_CLIP.SLOW) {
+          relaxRunningHands(c, model);
+        }
+        plantMovingShoes(c, model);
+        if (running) calibrateRunStride(c, model);
+      } else if (grounded) {
+        groundClipShoes(c, model);
+      } else if (airborne) {
+        groundTakeoff(c, model);
+      }
+      result.push(c);
+    }
+    const jump = result.find((clip) => clip.name === FOOT_CLIP.JUMP);
+    // Giữ đoạn đạp chân đến chạm đất trong clip gốc, bỏ nhún và đứng dậy tại chỗ.
+    if (jump) result.push(THREE.AnimationUtils.subclip(jump, FOOT_CLIP.RUN_JUMP, 9, 25));
+    return result;
+  }
+
+  // Chia việc đo đế giày giữa các tác vụ, giữ cùng promise qua các lần Suspense thử lại.
+  const sources = [animations, idleFeet, bicycleAnimations, carAnimations];
+  let batch = preparedClips.get(scene);
+  if (!batch || sources.some((source, i) => source !== batch!.sources[i])) {
+    batch = { sources, ready: prepareClips() };
+    preparedClips.set(scene, batch);
+  }
+  const baseClips = use(batch.ready);
   const u = useMemo(
     () => ({
       top: uniform(new THREE.Color()),
@@ -200,15 +272,6 @@ function Preset({
     });
   });
 
-  useMemo(() => {
-    // phóng theo chiều cao bbox để khớp chuẩn HEIGHT bất kể đơn vị gốc từ Meshy
-    model.scale.setScalar(1);
-    model.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model);
-    const h = box.max.y - box.min.y;
-    if (h > 0.1) model.scale.setScalar(HEIGHT / h);
-  }, [model]);
-
   useEffect(() => {
     if (!colors) return;
     u.top.value.set(colors.top);
@@ -226,64 +289,7 @@ function Preset({
     [model, benchHeight],
   );
 
-  // Gắn động tác thẳng: nhân vật Meshy cùng mẫu xương Mixamo có trục xương gần nhau. Đã thử bù theo tư thế gốc từng xương
-  // nhưng trục ngón/cổ tay lệch làm bàn tay vặn — gắn thẳng đẹp hơn (đã render kiểm Nam 2, Nữ 2)
-  const clips = useMemo(() => {
-    const cache = groundedClips.get(scene) ?? new Map<string, { source: THREE.AnimationClip; clip: THREE.AnimationClip }>();
-    groundedClips.set(scene, cache);
-    const result = [...animations, ...bicycleAnimations, ...carAnimations].map((a) => {
-      const bicycle = isMountClip(a.name);
-      const running = a.name === "run";
-      const grounded = running || GROUNDED_CLIPS.has(a.name);
-      const airborne = a.name === FOOT_CLIP.JUMP || a.name === FOOT_CLIP.VAULT;
-      const cached = grounded || airborne ? cache.get(a.name) : undefined;
-      if (cached?.source === a) return cached.clip;
-      const c = a.clone();
-      if (a.name === "idle" && idleFeet) {
-        for (const correction of idleFeet.tracks) {
-          const index = c.tracks.findIndex((track) => track.name === correction.name);
-          if (index >= 0) c.tracks[index] = correction.clone();
-        }
-      }
-      // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng
-      // Giày của mọi preset bị kéo méo khi clip dùng chung ghi đè offset xương bàn chân hoặc bẻ mũi giày.
-      c.tracks = c.tracks.filter((t) =>
-        !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name) &&
-        !SHOE_OFFSETS.test(t.name) &&
-        !TOE_ROTATION.test(t.name),
-      );
-      for (const t of c.tracks) {
-        if (!t.name.endsWith("Hips.position")) continue;
-        const v = t.values;
-        // Giữ cùng khoảng bước cạnh xe trên mọi preset đã chuẩn hóa chiều cao.
-        const stepScale = HEIGHT / (BICYCLE_AUTHOR_HEIGHT * model.scale.x);
-        for (let i = 0; i < v.length; i += 3) {
-          // Locomotion keeps the authored lateral weight transfer, centered around the origin.
-          const gait = a.name === "walk";
-          v[i] = bicycle ? v[i]! * stepScale : gait ? v[i]! : v[0]!;
-          v[i + 2] = bicycle ? v[i + 2]! * stepScale : v[2]!;
-        }
-      }
-      alignGaitHead(c, model, animations.find(clip => clip.name === "walk"), animations.find(clip => clip.name === "run"));
-      if (running || a.name === "walk" || a.name === FOOT_CLIP.SLOW) {
-        if (running || a.name === FOOT_CLIP.SLOW) {
-          relaxRunningHands(c, model);
-        }
-        plantMovingShoes(c, model);
-        if (running) calibrateRunStride(c, model);
-      } else if (grounded) {
-        groundClipShoes(c, model);
-      } else if (airborne) {
-        groundTakeoff(c, model);
-      }
-      if (grounded || airborne) cache.set(a.name, { source: a, clip: c });
-      return c;
-    });
-    const jump = result.find((clip) => clip.name === FOOT_CLIP.JUMP);
-    // Giữ đoạn đạp chân đến chạm đất trong clip gốc, bỏ nhún và đứng dậy tại chỗ.
-    if (jump) result.push(THREE.AnimationUtils.subclip(jump, FOOT_CLIP.RUN_JUMP, 9, 25));
-    return result.concat(sitClip);
-  }, [animations, idleFeet, bicycleAnimations, carAnimations, model, scene, sitClip]);
+  const clips = useMemo(() => baseClips.concat(sitClip), [baseClips, sitClip]);
   const { actions, mixer } = useAnimations(clips, model);
   // Gaits are matched to controller speeds; the old city-only 0.9 slowdown adds foot sliding.
   const playbackRate = clip === "walk" || clip === "run" || clip === FOOT_CLIP.SLOW ? 1 : timeScale;

@@ -1,8 +1,10 @@
 "use client";
 
+import { CodeDetails } from "../CodeDetails";
 import {
   ADMIN_OPS,
   OPS_QUEUE_JOB_STATES,
+  OPS_WORKER_QUEUE,
   OpsReasonSchema,
   type OpsWorkerQueue,
 } from "@avoria/contracts";
@@ -30,6 +32,15 @@ import {
   listLayout,
   listRow,
 } from "./OpsForm";
+
+const queueLabels: Record<OpsWorkerQueue["name"], string> = {
+  [OPS_WORKER_QUEUE.ANALYTICS_RETENTION]: "Dọn dữ liệu phân tích",
+  [OPS_WORKER_QUEUE.CHAT_RETENTION]: "Dọn lịch sử trò chuyện",
+  [OPS_WORKER_QUEUE.EVENT_CLOSE]: "Đóng sự kiện",
+  [OPS_WORKER_QUEUE.NOTIFICATION]: "Thông báo đẩy",
+  [OPS_WORKER_QUEUE.MAIL_BROADCAST]: "Gửi thư hàng loạt",
+  [OPS_WORKER_QUEUE.SHIPPER_PARCELS]: "Giao bưu kiện",
+};
 
 const STATE_LABELS: Record<(typeof OPS_QUEUE_JOB_STATES)[number], string> = {
   waiting: "Đang chờ",
@@ -62,22 +73,28 @@ export function WorkerQueuesPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Hàng đợi worker</CardTitle>
+        <CardTitle>Hàng đợi tác vụ</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <ListFeedback state={state} />
+        {!state.error && !state.loading && !state.rows.length && (
+          <p role="status">Chưa có dữ liệu.</p>
+        )}
         {state.rows.some((queue) => queue.workers === 0) && (
-          <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-500">
-            App worker không chạy: thư toàn server, thông báo đẩy, đóng sự kiện sẽ
-            nằm chờ. Kiểm container worker trên Dokploy.
+          <p
+            role="alert"
+            className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-500"
+          >
+            Có hàng đợi chưa có tiến trình xử lý. Báo đội vận hành kiểm tra dịch
+            vụ chạy nền.
           </p>
         )}
         {state.rows.length > 0 && (
-          <Table aria-label="Số job theo hàng đợi">
+          <Table aria-label="Số tác vụ theo hàng đợi">
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Hàng đợi</TableHead>
-                <TableHead scope="col">Worker</TableHead>
+                <TableHead scope="col">Tiến trình</TableHead>
                 {OPS_QUEUE_JOB_STATES.map((status) => (
                   <TableHead key={status} scope="col">
                     {STATE_LABELS[status]}
@@ -89,10 +106,13 @@ export function WorkerQueuesPanel() {
               {state.rows.map(({ name, counts, workers }) => (
                 <TableRow key={name}>
                   <TableHead scope="row" className="normal-case">
-                    {name}
+                    {queueLabels[name]}
+                    <CodeDetails code={name} />
                   </TableHead>
                   <TableCell
-                    className={workers ? undefined : "font-semibold text-rose-500"}
+                    className={
+                      workers ? undefined : "font-semibold text-rose-500"
+                    }
                   >
                     {workers || "Không chạy"}
                   </TableCell>
@@ -106,22 +126,25 @@ export function WorkerQueuesPanel() {
         )}
         {state.rows.length > 0 &&
           !state.rows.some((queue) => queue.failedJobs.length) && (
-            <p className="text-sm text-muted-foreground">Không có job lỗi.</p>
+            <p className="text-sm text-muted-foreground">
+              Không có tác vụ lỗi.
+            </p>
           )}
         {state.rows
           .filter((queue) => queue.failedJobs.length > 0)
           .map(({ name, failedJobs }) => (
             <section key={name} className="space-y-2">
               <h3 className="text-sm font-semibold">
-                Job lỗi gần nhất · {name}
+                Tác vụ lỗi gần nhất · {queueLabels[name]}
               </h3>
               <ul className={listLayout}>
                 {failedJobs.map((job) => (
                   <li className={listRow} key={job.id}>
                     <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                      <p className="font-medium">
-                        {job.name} · #{job.id}
-                      </p>
+                      <CodeDetails
+                        code={job.name + " · #" + job.id}
+                        title="Mã tác vụ"
+                      />
                       <p className="text-sm">{job.failedReason}</p>
                       <p className="text-sm text-muted-foreground">
                         {job.attemptsMade} lần chạy · Tạo lúc{" "}
@@ -149,8 +172,8 @@ export function WorkerQueuesPanel() {
             onClose={() => {
               if (!state.saving) setSelected(null);
             }}
-            title="Chạy lại job lỗi"
-            description={`${selected.queue} · #${selected.id}`}
+            title="Chạy lại tác vụ lỗi"
+            description={`${queueLabels[selected.queue]} · #${selected.id}`}
           >
             <form className="space-y-4" onSubmit={retry}>
               <fieldset className="space-y-4" disabled={state.saving}>

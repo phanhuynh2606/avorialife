@@ -222,3 +222,9 @@
   padding: 6px 14px;
   font-size: 13px;
 }
+
+.job-gauge { position: relative; height: 20px; margin: 6px; border-radius: 6px; background: #263453; }
+.job-gauge > * { position: absolute; inset-block: 0; left: 0; background: #efae43; }
+.job-gauge i:last-of-type { background: #32c990; border-inline: 2px dashed white; }
+.job-gauge b { width: 4px; transform: translateX(-50%); background: white; box-shadow: 0 0 3px black; inset-block: -4px; }
+.job-hold { touch-action: none; user-select: none; }

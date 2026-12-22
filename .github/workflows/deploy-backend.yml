@@ -21,6 +21,11 @@ on:
       - "pnpm-workspace.yaml"
       - "tsconfig.base.json"
 
+# Push dồn dập thì chỉ build lượt mới nhất, đỡ tốn phút Actions.
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: true
+
 permissions:
   contents: read
   packages: write

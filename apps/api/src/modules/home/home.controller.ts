@@ -1,6 +1,9 @@
 import { Body, Controller, Get, Headers, Post, UseGuards } from "@nestjs/common";
 import {
   ApiRoutes,
+  GardenCollectionSchema,
+  PlaqueRequestSchema,
+  type PlaqueRequest,
   DecorPlaceRequestSchema,
   DecorRemoveRequestSchema,
   type DecorPlaceRequest,
@@ -32,6 +35,20 @@ export class HomeController {
     @Headers("idempotency-key") key?: string,
   ) {
     return this.home.upgradeHouse(user.playerId, requireIdempotencyKey(key));
+  }
+
+  @Get(ApiRoutes.HOME.GARDEN)
+  public async garden(@CurrentUser() user: JwtPayload) {
+    return GardenCollectionSchema.parse(await this.decor.collection(user.playerId));
+  }
+
+  @Post(ApiRoutes.HOME.PLAQUE)
+  public engrave(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(PlaqueRequestSchema)) body: PlaqueRequest,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.decor.engrave(user.playerId, body, requireIdempotencyKey(key));
   }
 
   @Get(ApiRoutes.HOME.DECOR)

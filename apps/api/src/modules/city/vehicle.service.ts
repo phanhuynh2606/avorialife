@@ -66,7 +66,7 @@ export class VehicleService {
     const upgradeCfg = await this.upgradeConfig();
     const p = await db.player.findUniqueOrThrow({
       where: { id: playerId },
-      select: { activeVehicle: true, vehicles: true },
+      select: { activeVehicle: true, vehicles: true, level: true },
     });
     return {
       active: p.activeVehicle ?? null,
@@ -75,7 +75,7 @@ export class VehicleService {
           kind: v.kind,
           customization: readVehiclePaint(v.customization),
           paintPrice: fleet[v.kind] ? paintPrice(fleet[v.kind]!) : undefined,
-          ...vehicleUpgradeView(fleet[v.kind], v.upgrades, upgradeCfg),
+          ...vehicleUpgradeView(fleet[v.kind], v.upgrades, upgradeCfg, p.level),
           plate: formatPlate(v.platePrefix, v.plateNumber),
           registeredAt: v.registeredAt?.toISOString(),
           fuelM: v.fuelM,
@@ -190,6 +190,7 @@ export class VehicleService {
   /** Lên 1 cấp của một nhóm: giá theo cấp kế tiếp, trừ ví và ghi cấp trong cùng giao dịch. */
   public async upgrade(playerId: string, body: VehicleUpgradeRequest, key: string) {
     const { kind, group, currency } = body;
+    if (currency !== "GOLD") throw new BadRequestException("Nâng cấp xe chỉ nhận Xu");
     const result = await withIdempotency(this.redis, "vehicle-upgrade", playerId, key, async (ledgerKey) => {
       const def = (await this.table())[kind];
       if (!def) throw new NotFoundException("Không có mẫu xe này");
@@ -205,8 +206,9 @@ export class VehicleService {
         if (next > maxUpgradeLevel(cfg)) throw new ConflictException("Nhóm này đã nâng tối đa");
         const price = upgradePrice(def, group, next, cfg);
         if (!price) throw new BadRequestException("Xe này không nâng cấp được nhóm đó");
-        const cost = price[currency];
-        if (!cost) throw new BadRequestException("Xe này chỉ nhận Xu");
+        const player = await tx.player.findUniqueOrThrow({ where: { id: playerId }, select: { level: true } });
+        if (player.level < price.requiredLevel) throw new BadRequestException(`Cần cấp ${price.requiredLevel} để nâng cấp xe`);
+        const cost = price.GOLD;
         await applyLedger(tx, playerId, [{ currency, delta: -BigInt(cost) }],
           "SHOP_BUY", { type: "vehicle-upgrade", id: `${kind}:${group}:${next}` }, ledgerKey);
         await tx.playerVehicle.update({ where, data: { upgrades: { ...levels, [group]: next } } });

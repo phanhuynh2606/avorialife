@@ -34,7 +34,8 @@ const board: ShipperBoard = {
   serverNow: "2026-12-08T00:00:00.000Z",
   shift: null,
   unlockLevel: cfg.unlockLevel,
-  advancedUnlockLevel: cfg.advancedUnlockLevel,
+  motorbikeUnlockLevel: cfg.motorbikeUnlockLevel,
+  carUnlockLevel: 18,
   unlocked: true,
   hasVehicle: true,
   canCarryPassenger: false,
@@ -70,15 +71,15 @@ const board: ShipperBoard = {
 };
 
 it("hiện đúng một nút dẫn đường ở cấp mở hạng dù chưa xong nhập môn", () => {
-  const html = renderToStaticMarkup(
+  const render = (requiredClass: ShipperBoard["requiredClass"]) => renderToStaticMarkup(
     createElement(ShipperPanel, {
-      board,
+      board: { ...board, requiredClass },
       clockOffset: 0,
       offer: null,
       bag: [],
       loadError: "",
       inCity: true,
-      level: cfg.advancedUnlockLevel,
+      level: cfg.motorbikeUnlockLevel,
       embedded: true,
       onClose: vi.fn(),
       onOfferAnswered: vi.fn(),
@@ -89,6 +90,8 @@ it("hiện đúng một nút dẫn đường ở cấp mở hạng dù chưa xon
     }),
   );
 
+  expect(render(SHIPPER_CLASS.CAR)).toContain("Hạng Ô tô mở ở cấp 18");
+  const html = render(SHIPPER_CLASS.MOTO);
   expect(html.match(/Dẫn đường tới Văn phòng Phường/g)).toHaveLength(1);
   expect(html).toContain("hoàn thành M1–M4 trước khi nâng hạng");
   expect(html).toContain("5/5 · 7/10 · 7/20");
@@ -132,6 +135,7 @@ it("hiện riêng tình huống tại điểm giao nhận, rồi hiện lại b�
 
 it("hiện nhãn và số lần từ biên nhận và báo cáo kết ca, kể cả lỗi lái giật cục", () => {
   const drivingFaults = {
+    [SHIPPER_DRIVING_FAULT.RED_LIGHT]: 2,
     [SHIPPER_DRIVING_FAULT.CRASH]: 2,
     [SHIPPER_DRIVING_FAULT.SIDEWALK]: 1,
     [SHIPPER_DRIVING_FAULT.BRAKE]: 1,
@@ -149,6 +153,7 @@ it("hiện nhãn và số lần từ biên nhận và báo cáo kết ca, kể c
     history: [], onToast: vi.fn(),
   }));
   for (const html of [receipt, report]) {
+    expect(html).toContain("Vượt đèn đỏ · <b>2 lần</b>");
     expect(html).toContain("Va chạm · <b>2 lần</b>");
     expect(html).toContain("Leo vỉa hè · <b>1 lần</b>");
     expect(html).toContain("Phanh gấp · <b>1 lần</b>");

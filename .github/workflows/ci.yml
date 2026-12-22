@@ -1,6 +1,9 @@
 name: CI Quality Gate
 
+# Repo public thì phút Actions miễn phí: chạy mỗi lần push main (bắt được test DB máy local không chạy).
+# Nếu chuyển lại private, bỏ `push` để đỡ tốn phút; vẫn chạy tay được.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
@@ -94,5 +97,7 @@ jobs:
         run: pnpm --filter @avoria/database exec prisma migrate deploy
       - name: Build packages
         run: pnpm run build
+      - name: API boots (Nest DI)
+        run: node scripts/boot-api-di.cjs
       - name: DB tests
         run: pnpm exec vitest run $(git ls-files '*.db.spec.ts')

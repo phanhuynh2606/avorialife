@@ -1,5 +1,6 @@
 import type { WorldWeather } from "@avoria/contracts";
 import {
+  RAINBOW,
   SEASONS,
   WEATHER,
   WEATHER_CONFIG,
@@ -58,6 +59,16 @@ export function resolveWeatherAt(at: Date, config = WEATHER_CONFIG) {
   };
 }
 
+export function rainbowWindowAt(at: Date, config = WEATHER_CONFIG) {
+  const { code, startsAt: start } = resolveWeatherAt(at, config);
+  const local = new Date(start.getTime() + 7 * HOUR_MS);
+  const minute = local.getUTCHours() * 60 + local.getUTCMinutes();
+  const end = new Date(start.getTime() + RAINBOW.durationMinutes * 60_000);
+  if (code === WEATHER.RAINY || minute < 360 || minute >= 1050 || at >= end) return null;
+  return resolveWeatherAt(new Date(start.getTime() - 1), config).code === WEATHER.RAINY
+    ? { start, end } : null;
+}
+
 export function firstWeatherBetween(
   code: WeatherCode,
   from: Date,
@@ -105,6 +116,7 @@ export class GetWorldWeatherUseCase {
       at = window.endsAt;
     }
     return {
+      rainbowEndsAt: rainbowWindowAt(now, config)?.end.toISOString(),
       serverNow: now.toISOString(),
       season,
       seasonEndsAt: endsAt.toISOString(),

@@ -31,6 +31,14 @@ export const WEATHER_NAMES: Record<WeatherCode, string> = {
   HEATWAVE: "Nắng gắt",
 };
 
+export const RAINBOW = z.object({
+  durationMinutes: z.number().int().min(2).max(60),
+  radius: z.number().positive(),
+  titleCount: z.number().int().positive(),
+}).parse({ durationMinutes: 10, radius: 30, titleCount: 5 });
+export const RAINBOW_TITLE = { code: "rainbow_hunter", name: "Thợ săn cầu vồng" };
+export const RAINBOW_CARD = { code: "rainbow_postcard", name: "Bưu thiếp cầu vồng", type: "MATERIAL", isTradeable: false } as const;
+
 const weight = z.number().int().min(0).max(100);
 const WeightsSchema = z
   .object({
@@ -85,6 +93,7 @@ function seasonalCrop(
 ): CropConfig {
   return {
     code: `seed_${key}`,
+    family: key === "green_rice" ? "Ngũ cốc" : "Hoa và quả",
     productCode: `crop_${key}`,
     name,
     season,

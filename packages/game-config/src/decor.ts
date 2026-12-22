@@ -33,6 +33,14 @@ export const DECOR_CONFIG = {
     [-16, 15, -4, 17], // trước ao, sát rào ngoài
   ] as [number, number, number, number][],
   maxPlaced: 30,
+  plaque: { buyXu: 500, renameXu: 100 },
+  pointsPerItem: 10,
+  pointsPerSet: 20,
+  sets: [
+    { name: "Trà chiều", codes: ["decor_ghe_cau_go", "decor_bo_am_tra", "decor_chau_bo_ket"] },
+    { name: "Sân nhà", codes: ["decor_xe_phuong_hoang", "decor_den_long_giay", "decor_nha_go_cho"] },
+    { name: "Khai trương", codes: [EVENT_DECOR.BANNER.code, EVENT_DECOR.GATE.code] },
+  ],
   items: {
     // shortcut: dùng hình dự phòng, thay khi có model trang trí chính thức của sự kiện.
     [EVENT_DECOR.BANNER.code]: {

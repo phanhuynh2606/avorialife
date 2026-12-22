@@ -2,6 +2,7 @@ import { z } from "zod";
 export * from "./wallet";
 import { InventoryItemIdSchema, PlayerIdSchema } from "./ids";
 import type { RealtimeMarriage } from "./marriage";
+import type { WeeklyNameBadge } from "./weekly-leaderboard";
 export * from "./ids";
 export * from "./admin";
 export * from "./account";
@@ -12,10 +13,13 @@ export * from "./support";
 export * from "./weather";
 export * from "./minigame";
 export * from "./events";
+import { FISHING_RESULT } from "./analytics";
 export * from "./analytics";
 export * from "./notifications";
 export * from "./shipper";
 export * from "./npc-ride";
+export * from "./weekly-leaderboard";
+import { DrivingYawSchema } from "./driving-exam";
 export * from "./driving-exam";
 export * from "./marriage";
 export * from "./guild";
@@ -51,6 +55,8 @@ export const ApiRoutes = {
     ME_PRESET_BUY: "me/presets/buy",
     // Tắm ở giếng sân nhà: Sạch sẽ về đầy (miễn phí, 28.6 mục 9b)
     ME_WASH: "me/wash",
+    // Ai được xem hồ sơ và vườn (UPG-13b): GET đọc, PUT đặt lại
+    ME_PRIVACY: "me/privacy",
   },
   WORLD: { BASE: "v1/world", WEATHER: "weather" },
   FARMING: {
@@ -85,7 +91,11 @@ export const ApiRoutes = {
     // Độ thân với NPC (28.2 mục 6)
     AFFINITY: "affinity",
     // Gội đầu ở Tiệm Gội Đầu Chị Ngân: trả Xu, Sạch sẽ đầy + Tâm trạng
+    RAINBOW_CLAIM: "rainbow/claim",
     SALON_WASH: "salon/wash",
+    // Lời chúc Đền Ngọc Sơn: 1 lần/ngày theo ngày game giờ VN, thưởng Thể lực (UPG-09)
+    TEMPLE_BLESSING: "temple/blessing",
+    TEMPLE_BLESSING_CLAIM: "temple/blessing/claim",
     // Câu cá ở Khu Câu Cá (PD-12)
     FISHING_BAIT: "fishing/bait",
     FISHING_CAST: "fishing/cast",
@@ -117,6 +127,7 @@ export const ApiRoutes = {
   },
   QUESTS: {
     BASE: "v1/quests",
+    CAREERS: "careers",
     CLAIM: "claim",
     REROLL: "reroll",
     STORY_ACCEPT: "story/accept",
@@ -139,6 +150,8 @@ export const ApiRoutes = {
     HOUSE: "house",
     HOUSE_UPGRADE: "house/upgrade",
     DECOR: "decor",
+    GARDEN: "decor/collection",
+    PLAQUE: "decor/plaque",
     DECOR_PLACE: "decor/place",
     DECOR_REMOVE: "decor/remove",
   },
@@ -159,6 +172,8 @@ export const ApiRoutes = {
   },
   RETENTION: {
     STATUS: "v1/retention",
+    ACHIEVEMENTS: "v1/retention/achievements",
+    SPIN: "v1/retention/spin",
     LOGIN_CLAIM: "v1/login-reward/claim",
     COLLECTION: "v1/collection",
     TITLES: "v1/titles",
@@ -172,6 +187,8 @@ export const ApiRoutes = {
     BLOCKS: "v1/blocks",
     GIFTS: "v1/gifts",
     FARM_LOG: "v1/farm-log",
+    FARM_LOG_RESPOND: "v1/farm-log/:id/respond",
+    FARM_HELP: "v1/farm-help",
     DOG: "v1/dog",
   },
   MARKET: {
@@ -184,6 +201,7 @@ export const ApiRoutes = {
     BASE: "v1/trees",
     PLANT: "plant",
     HARVEST: "harvest",
+    REVIVE: "revive",
     DIG: "dig",
   },
   GIFTCODES: {
@@ -210,6 +228,7 @@ export const ApiRoutes = {
     PARCEL_QUOTE: "parcels/quote",
     PARCEL_CANCEL: "parcels/:id/cancel",
   },
+  LEADERBOARD: { BASE: "v1/leaderboards" },
   CHAT: {
     BASE: "v1/chat",
     REPORTS: "reports",
@@ -328,9 +347,53 @@ export const QuestClaimRequestSchema = z.object({
 });
 export type QuestClaimRequest = z.infer<typeof QuestClaimRequestSchema>;
 
-export const DiscoveryBookSchema = z.object({ discoveries: z.array(z.string()) });
+export const DishMasterySchema = z.object({
+  count: z.number().int().nonnegative(),
+  tier: z.number().int().min(0).max(3),
+  target: z.number().int().positive(),
+  reductionPct: z.number().int().min(0).max(99),
+});
+export type DishMastery = z.infer<typeof DishMasterySchema>;
+export const DiscoveryBookSchema = z.object({
+  discoveries: z.array(z.string()),
+  pages: z.object({
+    dishes: z.array(z.object({
+      code: z.string(),
+      name: z.string(),
+      mastery: DishMasterySchema,
+    })).or(
+      // Older servers only returned counts. Keep landmark stamps available during rollout.
+      z.array(z.object({ code: z.string(), count: z.number(), firstAt: z.string().nullable() }).strict()).transform(() => []),
+    ),
+  }).optional(),
+});
 export const LandmarkDiscoveredSchema = z.object({ code: z.string(), completed: z.boolean() });
 export type LandmarkDiscovered = z.infer<typeof LandmarkDiscoveredSchema>;
+
+const SpinPrizesSchema = z.array(z.object({
+  label: z.string().min(1),
+  percent: z.number().int().positive().max(100),
+})).length(8);
+export const AchievementClaimSchema = z.object({ code: z.string().min(1).max(40) }).strict();
+export const AchievementListSchema = z.array(AchievementClaimSchema.extend({
+  name: z.string(), progress: z.number().int().nonnegative(), target: z.number().int().positive(),
+  rewardXu: z.number().int().positive(), title: z.string().nullable(), claimed: z.boolean(),
+}));
+export type AchievementList = z.infer<typeof AchievementListSchema>;
+
+export const SpinStatusSchema = z.object({
+  prizes: SpinPrizesSchema,
+  level: z.number().int().nonnegative(),
+  unlockLevel: z.number().int().positive(),
+  played: z.boolean(),
+});
+export const SpinResultSchema = z.object({
+  prizes: SpinPrizesSchema,
+  index: z.number().int().min(0).max(7),
+  result: z.string().min(1),
+});
+export type SpinStatus = z.infer<typeof SpinStatusSchema>;
+export type SpinResult = z.infer<typeof SpinResultSchema>;
 
 export const ActiveTitleSchema = z.object({
   code: z.string().min(1).nullable(),
@@ -353,6 +416,23 @@ export const FarmHelpSchema = z.object({
   plantedAt: z.string().datetime().optional(),
 });
 export type FarmHelp = z.infer<typeof FarmHelpSchema>;
+// Hàng đợi Giúp nhanh (UPG-06): mỗi việc giúp là 1 thao tác chăm của API giúp sẵn có; plantedAt chặn giúp nhầm vụ mới
+export const FarmHelpTaskSchema = z.object({
+  plotIndex: z.number().int().min(0),
+  action: FarmHelpSchema.shape.action.removeDefault(),
+  plantedAt: z.string().datetime(),
+});
+export const FarmHelpQueueSchema = z.object({
+  seconds: z.number().int().positive(),
+  friends: z
+    .array(
+      z.object({
+        player: z.object({ id: z.string(), username: z.string(), displayName: z.string() }),
+        tasks: z.array(FarmHelpTaskSchema).min(1),
+      }),
+    ),
+});
+export type FarmHelpQueue = z.infer<typeof FarmHelpQueueSchema>;
 export const FarmStealSchema = z
   .object({
     plotIndex: z.number().int().min(0).max(47).optional(),
@@ -362,6 +442,20 @@ export const FarmStealSchema = z
   .refine((b) => (b.plotIndex === undefined) !== (b.treeCode === undefined), {
     message: "Chọn đúng 1: plotIndex hoặc treeCode",
   });
+// Trộm có chiều sâu (UPG-06): chủ vườn chọn 1 lần với dòng nhật ký "X vặt trộm vườn bạn", trong 3 ngày
+export const STEAL_RESPONSE = { FORGIVE: "FORGIVE", RETALIATE: "RETALIATE" } as const;
+export const FarmStealResponseSchema = z.object({
+  response: z.enum([STEAL_RESPONSE.FORGIVE, STEAL_RESPONSE.RETALIATE]),
+});
+export type FarmStealResponse = z.infer<typeof FarmStealResponseSchema>;
+// Quyền riêng tư hồ sơ/vườn (UPG-13b): PUBLIC ai cũng xem; FRIENDS bạn ACCEPTED hoặc đang kết hôn; PRIVATE chỉ chính mình.
+// Không chặn vặt trộm, giúp đỡ, BXH và bảng tên ngoài phố (tránh ẩn vườn để né trộm).
+export const PROFILE_VISIBILITY = { PUBLIC: "PUBLIC", FRIENDS: "FRIENDS", PRIVATE: "PRIVATE" } as const;
+export type ProfileVisibility = (typeof PROFILE_VISIBILITY)[keyof typeof PROFILE_VISIBILITY];
+export const ProfilePrivacySchema = z
+  .object({ profileVisibility: z.nativeEnum(PROFILE_VISIBILITY) })
+  .strict();
+export type ProfilePrivacy = z.infer<typeof ProfilePrivacySchema>;
 export const MarketListSchema = z.object({
   itemCode: z.string().min(1).max(64),
   quantity: z.number().int().positive(),
@@ -380,6 +474,8 @@ export type MarketNpcBuy = z.infer<typeof MarketNpcBuySchema>;
 export const TreeCodeSchema = z.object({
   treeCode: z.string().min(1).max(64),
 });
+export const TreeReviveSchema = TreeCodeSchema.extend({ readyAt: z.string().datetime() }).strict();
+export type TreeRevive = z.infer<typeof TreeReviveSchema>;
 export type TreeCode = z.infer<typeof TreeCodeSchema>;
 export type FarmSteal = z.infer<typeof FarmStealSchema>;
 export const GiftSendSchema = z.object({
@@ -453,6 +549,7 @@ export type PlotStatus = z.infer<typeof PlotStatusSchema>;
 export const FarmPlotDtoSchema = z.object({
   plotIndex: z.number().int().min(0).max(47),
   status: PlotStatusSchema,
+  lastFamily: z.string().nullable().optional(),
   cropKey: z.string().nullable(),
   plantedAt: z.string().datetime().nullable(),
   harvestDueAt: z.string().datetime().nullable(),
@@ -509,26 +606,130 @@ export type ExpandPlotRequest = z.infer<typeof ExpandPlotRequestSchema>;
 // 5. Realtime WebSocket Events & Intents
 // =============================================================
 export const JobStartIntentSchema = z.object({
-  job: z.enum(["cleanup", "paper", "stall"]),
+  job: z.enum(["cleanup", "paper", "stall", "pour", "snip", "repair", "papers"]),
   /** Khu dọn (mã POI) với Dọn rác; Phát báo / Phụ quán bỏ trống. */
   area: z.string().max(32).optional(),
 });
 export type JobStartIntent = z.infer<typeof JobStartIntentSchema>;
 
-export const JobActIntentSchema = z.object({
-  /** Mã nguyên liệu người chơi bấm trong ca Phụ quán (server kiểm thứ tự món). */
-  ingredient: z.string().min(1).max(32),
-});
+export const JobActIntentSchema = z.union([
+  z
+    .object({
+      /** Mã nguyên liệu người chơi bấm trong ca Phụ quán (server kiểm thứ tự món). */
+      ingredient: z.string().min(1).max(32),
+    })
+    .strict(),
+  z
+    .object({
+      round: z.string().uuid(),
+      action: z.enum(["hold", "release", "hit", "pump", "oil", "key", "approve", "return"]),
+    })
+    .strict(),
+]);
 export type JobActIntent = z.infer<typeof JobActIntentSchema>;
 
+export const RegisterSchema = z.object({
+  goods:z.array(z.object({name:z.string(), price:z.number(), icon:z.string()})),
+  shelf:z.array(z.number()), basket:z.array(z.number()), scanned:z.array(z.number()), bag:z.array(z.number()),
+  cancelled:z.number().nullable(), returned:z.boolean(), cash:z.number(), change:z.array(z.number()), notes:z.array(z.number()),
+  transferAt:z.number().nullable(), verified:z.boolean(), shortages:z.number(), mistakes:z.number(),
+  waitingSince:z.number(), nextCustomer:z.number(), stocked:z.boolean(), counter:z.boolean(),
+});
+export type Register = z.infer<typeof RegisterSchema>;
+const DiningSchema = z.array(z.object({
+  dish:z.string(),icon:z.string(),noOnions:z.boolean(),
+  changed:z.boolean().optional(),state:z.enum(["guest","ordered","ready","preparing","cooking","tray","dirty"]),readyAt:z.number(),
+})).length(2);
+export type Dining = z.infer<typeof DiningSchema>;
+const shopSlot = z.number().int().positive().max(1000);
+const leaseKey = {leaseId: z.string().uuid(), slot: shopSlot};
+const shopVersion = { ...leaseKey, version:z.number().int().nonnegative() };
+export const BusinessCommand = z.discriminatedUnion("op", [
+  z.object({op:z.literal("list")}).strict(),
+  z.object({op:z.literal("rent"), week:z.number().int(), career:z.string().min(1).max(32), rent:z.number().int().positive()}).strict(),
+  z.object({op:z.literal("renew"), ...shopVersion, renew:z.boolean()}).strict(),
+  z.object({op:z.literal("manage"), ...shopVersion, openHour:z.number().int().min(0).max(23), closeHour:z.number().int().min(1).max(24), stock:z.number().int().min(0).max(10000), hiring:z.boolean()}).strict(),
+]);
+export type BusinessCommand = z.infer<typeof BusinessCommand>;
+export interface BusinessBoard {
+  week:number; end:number; rent:number; slots:number; requiredSeconds:number; ownerRank:number;
+  eligible:string[]; queue?:number; notice?:string;
+  shops:{
+    id:string; slot:number; version:number; career:string; owner:string; mine:boolean;
+    openHour:number; closeHour:number; stock:number; hiring:boolean; open:boolean; busyUntil?:number;
+    deposit:number; salaryPct:number;
+    accounts?:{renew:boolean;workedSeconds:number;gross:number;supplies:number;tax:number;salary:number;held:number;selfDeposit:number};
+  }[];
+}
+export const DiningInviteSchema = z.union([
+  z.object({action:z.literal("friends")}).strict(),
+  z.object({action:z.literal("invite"),friend:z.string().uuid(),chef:z.boolean()}).strict(),
+  z.object({action:z.enum(["accept","decline"]),invite:z.string().uuid()}).strict(),
+]);
+export type DiningInvite = z.infer<typeof DiningInviteSchema>;
+export const CareerIntentSchema = z.union([
+  z.object({action:z.literal("business"), command:BusinessCommand}).strict(),
+  z.object({ shop:z.object(leaseKey).strict().optional(), chef:z.literal(true).optional(), restaurant:z.literal(true).optional(), retail:z.literal(true).optional(), action: z.enum(["apply","learn","start"]), request: z.string().uuid() }).strict().refine(x=>(!x.shop||x.action==='start')&&!(x.restaurant&&x.retail)&&(!x.chef||(x.restaurant&&x.action!=="apply"))),
+  z.object({id:z.string().uuid(),version:z.number().int().nonnegative(),
+    action:z.enum(["cookPlain","cookOnions","plate","order","collect","deliverA","deliverB","clear","stock","scan","bag","void","return","note"]),index:z.number().int().min(0).max(40),
+  }).strict(),
+  z.object({ id: z.string().uuid(), version: z.number().int().nonnegative(),
+    action: z.enum(["shelf","counter","undo","checkout","verify","base","milk","stop","drain","ice","sugar","pearls","pudding","shake","reset","serve","quit"]),
+  }).strict(),
+]);
+export type CareerIntent = z.infer<typeof CareerIntentSchema>;
+export const CupSchema = z.object({
+  partner:z.string().uuid().optional(),
+  graceSeconds:z.number().int().positive().optional(),
+  replaced:z.boolean().optional(),
+  chef:z.boolean().optional(),
+  dining:DiningSchema.optional(),
+  register:RegisterSchema.optional(),
+  version:z.number(), completed:z.number(), fixes:z.number(),
+  base:z.number(), milk:z.number(), ice:z.boolean(), sugar:z.boolean(),
+  topping:z.enum(["pearls","pudding"]).nullable(), mixed:z.boolean(),
+  pouring:z.enum(["base","milk"]).nullable(), since:z.number(),
+  target:z.object({ drink:z.string(), base:z.number(), milk:z.number(), ice:z.boolean(), sugar:z.boolean(), topping:z.enum(["pearls","pudding"]) }),
+  message:z.string(), quit:z.boolean(), xp:z.number(), remainder:z.number(),
+});
+export type Cup = z.infer<typeof CupSchema>;
+const CareerCardSchema = z.object({
+  rank: z.number().int().nonnegative(), title: z.string(), points: z.number().int().nonnegative(),
+  remaining: z.number().int().nonnegative().nullable(), nextLevel: z.number().int().positive().nullable(),
+  history: z.array(z.object({
+    at: z.string().datetime(), completed: z.number().int().nonnegative(), net: z.number().int(), quit: z.boolean(),
+  })).max(10),
+});
+export const CareerBoardSchema = z.object({
+  restaurant: CareerCardSchema.extend({ trained:z.boolean(), pay:z.number().int().positive() }).nullable(),
+  retail: CareerCardSchema.extend({ trained:z.boolean(), pay:z.number().int().positive() }).nullable(),
+  barista: CareerCardSchema.extend({ trained:z.boolean(), pay:z.number().int().positive() }).nullable(),
+  driver: CareerCardSchema.nullable(),
+  shipper: z.object({registered:z.boolean(),className:z.string(),hourly:z.number(),level:z.number(),fee:z.number()}),
+});
+export type CareerBoard = z.infer<typeof CareerBoardSchema>;
+export interface CareerView {
+  friends?:{id:string;displayName:string}[];
+  invitation?:{id:string;name:string;chef:boolean;incoming:boolean;until:number};
+  business?: BusinessBoard;
+  restaurant:CareerView["retail"];
+  retail:{applied:boolean;trained:boolean;title:string;points:number;hourly:number;pay:number;next:string};
+  points:number; applied:boolean; trained:boolean; hourly:number; title:string; pay:number; cups:number; seconds:number;
+  pourMs:number; tolerance:number; nextAt:number; cupXp:number; next:string;
+  shift?: Cup & {slot?:number;id:string; endsAt:number|null; deadline:number};
+  result?: {mistakes?:number;shortages?:number;restaurant:boolean;retail:boolean;id:string; paid:number; xp:number; completed:number; fixes:number; quit:boolean; practice:boolean};
+}
 export interface JobStateEvent {
+  career?: CareerView;
   /** Hôm nay đã làm bao nhiêu ca / nhận bao nhiêu Xu & Phiếu (trần trong JOBS_CONFIG / MINIGAME_CONFIG). */
   today: { shifts: number; xu: number; tickets: number };
   cleanupBagsNext?: number;
   paperPreviewMeters?: number;
+  /** Giờ server lúc gửi gói (epoch ms, cùng gốc với startedAt/endsAt) để máy khách hiệu chỉnh khi đồng hồ máy lệch. */
+  serverNow?: number;
   /** Ca đang làm; null = chưa nhận hoặc vừa xong. */
   session: null | {
-    job: "cleanup" | "paper" | "stall";
+    job: JobStartIntent["job"];
     area?: string;
     points: { x: number; y: number }[];
     /** Điểm đã xong (Dọn rác: túi đã nhặt; Phát báo: các điểm trước `next`; Phụ quán: rỗng). */
@@ -536,6 +737,17 @@ export interface JobStateEvent {
     routeMeters?: number;
     cleanupMapHints?: number;
     /** Trạng thái ca Phụ quán (chỉ có khi job === "stall"). */
+    challenge?: {
+      round: string;
+      prompt: string;
+      startedAt: number;
+      target: number;
+      sweepMs: number;
+      holding: boolean;
+      completed: number;
+      hits: number;
+      correct?: boolean;
+    };
     stall?: {
       orderCode: string;
       step: number;
@@ -551,7 +763,7 @@ export interface JobStateEvent {
   };
   /** Ca vừa kết thúc: Xu & Phiếu nhận được (0 = hết giờ/bỏ ca, hoặc đã chạm trần). */
   finished?: {
-    job: "cleanup" | "paper" | "stall";
+    job: JobStartIntent["job"];
     xu: number;
     tickets: number;
     cleanStreetAdded?: number;
@@ -581,6 +793,16 @@ export interface VehicleTransitionEvent extends VehicleTransitionIntent {
   playerId: string;
 }
 
+export const PillionAskSchema = z.object({ targetId: z.string().min(1).max(128) }).strict();
+export const PillionAnswerSchema = z.object({ id: z.string().uuid(), accept: z.boolean() }).strict();
+export const ConvoyInviteSchema = z.object({ id: z.string().uuid(), name: z.string(), expiresAt: z.number() }).strict();
+export const ConvoyStateSchema = z.object({
+  leaderId: z.string(), name: z.string(), count: z.number().int().positive(), limit:z.number().int().positive(), leading: z.boolean(),
+}).strict().nullable();
+export type ConvoyState = z.infer<typeof ConvoyStateSchema>;
+export type PillionInvite = { id: string; name: string; expiresAt: number };
+export type PillionState = { driverId: string; driver: string | null; vehicle: string; pose: import("./npc-ride").RidePose };
+
 export const PlayerMoveIntentSchema = z.object({
   targetX: z.number().finite(),
   targetY: z.number().finite(),
@@ -589,7 +811,7 @@ export const PlayerMoveIntentSchema = z.object({
   sequence: z.number().int().nonnegative(),
   riding: z.boolean().optional(),
   vault: z.literal(true).optional(),
-  vehicleYaw: z.number().finite().min(-Math.PI).max(Math.PI).optional(),
+  vehicleYaw: DrivingYawSchema.optional(),
 });
 export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 
@@ -597,11 +819,15 @@ export * from "./pets";
 
 /** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:state. */
 export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
+  passengerVehicle?: string;
   npcRideYaw?: number;
   shipperOnDuty?: boolean;
   shipperPassenger?: true;
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;
+  /** Huy hiệu BXH tuần duy nhất trên bảng tên (đã xếp ưu tiên giữa các bảng); server cũ không gửi. */
+  activeTitleName?: string | null;
+  weeklyBadge?: WeeklyNameBadge | null;
   shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;
   petName?: string | null;
@@ -719,8 +945,14 @@ export interface PlayerEmoteEvent {
   timestamp: number;
 }
 
+// Món ở quán Trà Đá Bà Tư; giá và hiệu quả nằm ở TEA_MENU trong game-config
+export const TeaMenuCodeSchema = z.enum(["tra_da", "tra_chanh", "huong_duong"]);
+export type TeaMenuCodeContract = z.infer<typeof TeaMenuCodeSchema>;
+
+// Bỏ trống `item` = gọi Trà đá như client cũ
 export const CityRestStartRequestSchema = z.object({
   poiCode: z.enum(["tra_da_ba_tu", "cong_vien"]),
+  item: TeaMenuCodeSchema.optional(),
 });
 export type CityRestStartRequest = z.infer<typeof CityRestStartRequestSchema>;
 
@@ -737,6 +969,21 @@ export type WashRequest = z.infer<typeof WashRequestSchema>;
 export const CityNpcTalkRequestSchema = z.object({ poiCode: z.string().min(1).max(64) });
 export type CityNpcTalkRequest = z.infer<typeof CityNpcTalkRequestSchema>;
 
+const GameDayKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Trạng thái lời chúc Đền Ngọc Sơn hôm nay; đã nhận thì kèm đúng câu đã nhận. */
+export const TempleBlessingStatusSchema = z.object({
+  claimedToday: z.boolean(),
+  dayKey: GameDayKeySchema,
+  blessing: z.string().nullable(),
+});
+export type TempleBlessingStatus = z.infer<typeof TempleBlessingStatusSchema>;
+export const TempleBlessingClaimSchema = z.object({
+  blessing: z.string().min(1),
+  energy: z.number().int().nonnegative(),
+  dayKey: GameDayKeySchema,
+});
+export type TempleBlessingClaim = z.infer<typeof TempleBlessingClaimSchema>;
+
 export const FishingHookRequestSchema = z.object({ castId: z.string().uuid() }).strict();
 export type FishingHookRequest = z.infer<typeof FishingHookRequestSchema>;
 export const FISHING_MAX_SWITCHES = 128;
@@ -748,16 +995,6 @@ export const FishingReelRequestSchema = FishingHookRequestSchema.extend({
   { path: ["switchesMs"], message: "Các mốc giữ và nhả phải tăng dần trong thời gian của lượt kéo" },
 );
 export type FishingReelRequest = z.infer<typeof FishingReelRequestSchema>;
-
-export const FISHING_RESULT = {
-  HOOKED: "hooked",
-  EARLY: "early",
-  LATE: "late",
-  CATCH: "catch",
-  JUNK: "junk",
-  SNAPPED: "snapped",
-  ESCAPED: "escaped",
-} as const;
 
 export interface FishingCastResponse {
   castId: string;
@@ -777,6 +1014,15 @@ export type FishingReelResponse =
 export type FishingLogResponse = { code: string; name: string; bestWeightKg: number | null }[];
 
 /** Đặt/dời đồ trang trí (PD-41): id có = dời món đã đặt, không có = lấy itemCode từ túi. x, z là góc ô lưới. */
+export const GardenCollectionSchema = z.object({
+  points: z.number().int().nonnegative(),
+  maxPoints: z.number().int().positive(),
+  sets: z.array(z.object({ name: z.string(), missing: z.array(z.string()) })),
+  inscription: z.string().nullable(),
+  costXu: z.number().int().positive(),
+});
+export type GardenCollection = z.infer<typeof GardenCollectionSchema>;
+
 export const DecorPlaceRequestSchema = z.object({
   id: z.string().uuid().optional(),
   itemCode: z.string().min(1).max(64),
@@ -814,6 +1060,7 @@ export const VehiclePaintRequestSchema = VehicleBuyRequestSchema.extend({
 export type VehiclePaintRequest = z.infer<typeof VehiclePaintRequestSchema>;
 // Lên đúng 1 cấp của một nhóm; server tự tính cấp kế tiếp và giá.
 export const VehicleUpgradeRequestSchema = VehicleBuyRequestSchema.extend({
+  currency: z.literal("GOLD"),
   group: z.enum(["engine", "fuel", "charge", "tires", "brakes"]),
 }).strict();
 export type VehicleUpgradeRequest = z.infer<typeof VehicleUpgradeRequestSchema>;
@@ -822,7 +1069,7 @@ export interface PlayerVehicleView {
   /** Cấp hiện tại từng nhóm (thiếu = 0). */
   upgrades?: Partial<Record<VehicleUpgradeGroupView, number>>;
   /** Giá lên cấp kế tiếp; null = đã tối đa, nhóm vắng = xe không có nhóm đó. */
-  upgradePrices?: Partial<Record<VehicleUpgradeGroupView, { GOLD: number; GEMS: number | null } | null>>;
+  upgradePrices?: Partial<Record<VehicleUpgradeGroupView, { GOLD: number; requiredLevel: number; locked: boolean } | null>>;
   customization?: VehiclePaintRequest["customization"];
   paintPrice?: { GOLD: number; GEMS: number | null };
   plate?: string;

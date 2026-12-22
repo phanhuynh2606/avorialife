@@ -34,3 +34,18 @@
 .kc-ings em { font-style: normal; color: #2f7f22; }
 .kc-ings li.short em { color: #c0392b; }
 .kc-card .gpn-btn { width: 100%; }
+
+.kc-card[data-tier="1"], .kc-mastery[data-tier="1"] { --dish-frame: #bd713c; }
+.kc-card[data-tier="2"], .kc-mastery[data-tier="2"] { --dish-frame: #91a6bc; }
+.kc-card[data-tier="3"], .kc-mastery[data-tier="3"] { --dish-frame: #eaaa16; }
+.kc-card[data-tier]:not([data-tier="0"]) { border-color: var(--dish-frame); }
+.kc-mastery {
+  display: grid;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.kc-mastery:not([data-tier="0"]) {
+  border-left: 4px solid var(--dish-frame);
+  padding-left: 6px;
+}

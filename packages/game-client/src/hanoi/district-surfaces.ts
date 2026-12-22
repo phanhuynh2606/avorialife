@@ -7,6 +7,7 @@
 import {
   HANOI_MAP,
   SIDEWALK_WIDTH,
+  THE_HUC,
   isPedestrianPath,
   roadWidth,
   type HanoiPoint,
@@ -32,11 +33,60 @@ const FINISH = {
   GRANITE: "granite",
   STONE_PAVERS: "stonePavers",
   TERRAZZO: "terrazzo",
+  PAINTED_CURB: "paintedCurb",
   STONE_CURB: "stoneCurb",
   CONCRETE_CURB: "concreteCurb",
   ASPHALT: "asphalt",
   PATCHED_ASPHALT: "patchedAsphalt",
 } as const;
+
+export const CURB_PAINT = {
+  finish: FINISH.PAINTED_CURB,
+  radius: 25,
+  stripe: 0.5,
+} as const;
+
+// The pedestrian bridge ends on the plaza. Start paint at its nearest street curb.
+export function curbCenters(curbs: HanoiPoint[][], junctions: HanoiPoint[]) {
+  let landing: HanoiPoint | undefined;
+  let nearest = Infinity;
+  for (const ring of curbs) for (const p of ring) {
+    const distance = Math.hypot(p.x - THE_HUC.shore.x, p.y - THE_HUC.shore.y);
+    if (distance < nearest) {
+      nearest = distance;
+      landing = p;
+    }
+  }
+  return landing ? [...junctions, landing] : junctions;
+}
+
+// Extrusion reorders and duplicates vertices. Recover their distance along the original ring in XZ.
+export function curbUV(mesh: THREE.BufferGeometry, ring: HanoiPoint[], centers: HanoiPoint[]) {
+  const uv = mesh.getAttribute("uv");
+  const position = mesh.getAttribute("position");
+  const arc = [0];
+  for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1]!, b = ring[i]!;
+    arc.push(arc[i - 1]! + Math.hypot(b.x - a.x, b.y - a.y));
+  }
+  // Fold both sides of the strip before interpolation so the cap and walls share a phase.
+  const first = ring[0]!, last = ring.at(-1)!;
+  const perimeter = arc.at(-1)! + Math.hypot(last.x - first.x, last.y - first.y);
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getZ(i);
+    let along = 0, nearest = Infinity;
+    ring.forEach((p, j) => {
+      const squared = (x - p.x) ** 2 + (y - p.y) ** 2;
+      if (squared >= nearest) return;
+      nearest = squared;
+      along = arc[j]!;
+    });
+    const painted = centers.some((p) => (x - p.x) ** 2 + (y - p.y) ** 2 < CURB_PAINT.radius ** 2);
+    uv.setXY(i, Math.min(along, perimeter - along), painted ? 1 : 0);
+  }
+
+  return mesh;
+}
 
 const DISTRICT_FINISHES = {
   [HANOI_DISTRICT.OLD_QUARTER]: [

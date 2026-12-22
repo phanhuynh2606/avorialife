@@ -1,5 +1,7 @@
 "use client";
 
+import { ledgerLabel } from "../../constants/ledger-labels";
+import { CodeDetails } from "../../components/CodeDetails";
 import { useEffect, useState } from "react";
 import type { AdminAnalyticsOverview } from "@avoria/contracts";
 import { AlertTriangle, RefreshCw } from "lucide-react";
@@ -105,7 +107,11 @@ export function AnalyticsOverview() {
       ) : result ? (
         <AnalyticsMetrics data={result} />
       ) : (
-        <div className="grid gap-5 xl:grid-cols-2" role="status" aria-label="Đang tải chỉ số">
+        <div
+          className="grid gap-5 xl:grid-cols-2"
+          role="status"
+          aria-label="Đang tải chỉ số"
+        >
           {Array.from({ length: 4 }).map((_, i) => (
             <Card key={i}>
               <CardHeader>
@@ -131,7 +137,7 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
     <div className="grid gap-5 xl:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Hoàn thành tân thủ (FTUE)</CardTitle>
+          <CardTitle>Hoàn thành hướng dẫn tân thủ</CardTitle>
           <CardDescription>
             Tỷ lệ trên số người đã nhận thưởng bước 1 trong kỳ.
           </CardDescription>
@@ -172,7 +178,7 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Người chơi quay lại (Retention)</CardTitle>
+          <CardTitle>Người chơi quay lại</CardTitle>
           <CardDescription>
             Mỗi mốc tính trên các nhóm đã có đủ ngày quan sát kể từ phiên đầu
             tiên ghi nhận.
@@ -194,7 +200,8 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
                     D{item.day}
                   </TableCell>
                   <TableCell className="tabular-nums font-mono text-xs text-muted-foreground">
-                    {integer.format(item.count)} / {integer.format(item.eligible)}
+                    {integer.format(item.count)} /{" "}
+                    {integer.format(item.eligible)}
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-2 font-semibold tabular-nums">
@@ -217,8 +224,8 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
         <CardHeader>
           <CardTitle>Tiến độ lên cấp</CardTitle>
           <CardDescription>
-            Thời gian trung vị từ cấp trước theo đồng hồ thực, gồm cả thời gian
-            offline.
+            Trung vị thời gian online từ cấp trước. Loại mẫu cũ tính cả giờ
+            offline và mẫu thiếu nhịp kết nối.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -286,6 +293,73 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
 
       <Card className="xl:col-span-2">
         <CardHeader>
+          <CardTitle>Thu nhập và câu cá trong 7 ngày</CardTitle>
+          <CardDescription>
+            Cấp 1–10 khi mở phiên, loại tài khoản QA đã đánh dấu. Mỗi lần đổi
+            cấu hình liên quan bắt đầu một kỳ mới. Xu ròng theo sổ cái chia cho
+            tổng giờ online của cả nhóm, kể cả giờ không làm hoạt động đó.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {!data.activity?.length && <p>Chưa đủ dữ liệu online.</p>}
+          {data.activity?.map(
+            ({ start, end, players, seconds, income, fishing: f }) => (
+              <section key={String(start)} className="space-y-2 text-sm">
+                <strong>
+                  {new Date(start).toLocaleString("vi-VN", {
+                    timeZone: "Asia/Ho_Chi_Minh",
+                  })}{" "}
+                  –{" "}
+                  {new Date(end).toLocaleString("vi-VN", {
+                    timeZone: "Asia/Ho_Chi_Minh",
+                  })}
+                </strong>
+                <p>
+                  {players} người · {decimal.format(seconds / 3600)} giờ online
+                </p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Hoạt động</TableHead>
+                      <TableHead>Xu ròng</TableHead>
+                      <TableHead>Xu/giờ online</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {income.map(({ label, xu, perHour }) => (
+                      <TableRow key={label}>
+                        <TableCell>{label}</TableCell>
+                        <TableCell>{integer.format(BigInt(xu))}</TableCell>
+                        <TableCell>
+                          {perHour === null
+                            ? "Chưa đủ dữ liệu"
+                            : decimal.format(perHour)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <p>
+                  Thả {f.casts} · Móc câu {f.hooked} · Kéo {f.reels} · Bắt cá{" "}
+                  {f.caught}
+                </p>
+                <p>
+                  Bắt được / thả {rateText(f.perCast)} · Bắt được / móc câu{" "}
+                  {rateText(f.perHook)} (loại lượt đang chờ)
+                </p>
+                <p>
+                  Giật sớm {f.early} · Muộn {f.late} · Đứt dây {f.snapped} · Cá
+                  thoát {f.escaped} · Rác {f.junk} · Bỏ lượt {f.abandoned} ·
+                  Đang chờ {f.pending}
+                </p>
+              </section>
+            ),
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Dòng Xu trong 7 ngày</CardTitle>
           <CardDescription>
             Tổng theo lý do trong sổ cái, sau khi loại trừ giao dịch chuyển Xu
@@ -295,7 +369,9 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
         <CardContent className="space-y-4">
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-lg border border-border/80 bg-muted/40 p-4">
-              <dt className="text-xs text-muted-foreground">Xu sinh (Faucet)</dt>
+              <dt className="text-xs text-muted-foreground">
+                Xu sinh (Faucet)
+              </dt>
               <dd className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                 {integer.format(BigInt(economy.faucet))}
               </dd>
@@ -332,7 +408,7 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
                 {economy.reasons.map((row) => (
                   <TableRow key={row.reason}>
                     <TableCell className="font-mono text-xs font-medium">
-                      {row.reason}
+                      {ledgerLabel(row.reason)}<CodeDetails code={row.reason} />
                     </TableCell>
                     <TableCell className="tabular-nums font-mono text-emerald-600 dark:text-emerald-400">
                       {integer.format(BigInt(row.faucet))}

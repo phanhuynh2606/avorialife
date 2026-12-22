@@ -1,3 +1,5 @@
+import { paintCarCurbs } from "../src/interior/driving-course-lines";
+import type { DrivingGroundPart } from "../src/interior/DrivingGroundBatch";
 import { expect, it } from "vitest";
 import { DRIVING_PRECINCTS } from "@avoria/game-config";
 import {
@@ -26,7 +28,9 @@ function onOutline(run: WallRun, area: Area) {
   const to = from + run.length;
   const low = run.alongX ? x0 : z0;
   const high = run.alongX ? x1 : z1;
-  const onEdge = run.alongX ? near(run.z, z0) || near(run.z, z1) : near(run.x, x0) || near(run.x, x1);
+  const onEdge = run.alongX
+    ? near(run.z, z0) || near(run.z, z1)
+    : near(run.x, x0) || near(run.x, x1);
   return run.length > 0 && onEdge && from >= low - 1e-6 && to <= high + 1e-6;
 }
 
@@ -45,10 +49,17 @@ it("rings every precinct outside its fence and keeps both gates open", () => {
       if (!near(run.z, z1)) continue;
       const to = run.x + run.length / 2;
       const from = run.x - run.length / 2;
-      expect(to <= area.gate.x - 5 + 1e-6 || from >= area.gate.x + 5 - 1e-6).toBe(true);
+      expect(
+        to <= area.gate.x - 5 + 1e-6 || from >= area.gate.x + 5 - 1e-6,
+      ).toBe(true);
     }
     for (const [x, z] of [...plan.pillars, ...plan.posts])
-      expect(x < area.x - 14 || x > area.x + area.w + 14 || z < area.y - 14 || z > area.y + area.h + 14).toBe(true);
+      expect(
+        x < area.x - 14 ||
+          x > area.x + area.w + 14 ||
+          z < area.y - 14 ||
+          z > area.y + area.h + 14,
+      ).toBe(true);
   }
 });
 
@@ -65,8 +76,28 @@ it("plans the same sparse scene every time and keeps trees clear of the gate", (
   expect(trees).toHaveLength(3);
   expect(accentTrees(DRIVING_PRECINCTS.reception)).toHaveLength(5);
   for (const [x, z] of trees) {
-    expect(x < b.x - 7 || x > b.x + b.w + 7 || z < b.y - 7 || z > b.y + b.h + 7).toBe(true);
+    expect(
+      x < b.x - 7 || x > b.x + b.w + 7 || z < b.y - 7 || z > b.y + b.h + 7,
+    ).toBe(true);
     const inGatePath = Math.abs(x - b.gate.x) < 3 && z > b.y + b.h;
     expect(inGatePath).toBe(false);
+  }
+});
+
+it("keeps the B crossing open and follows the ramp on both sides", () => {
+  const parts: DrivingGroundPart[] = [];
+  paintCarCurbs(parts);
+  expect(
+    parts.some(
+      ({ at: [x, , z] }) => Math.abs(x - 218) < 3 && Math.abs(z - 56) < 3,
+    ),
+  ).toBe(false);
+  for (const side of [-1, 1]) {
+    const ramp = parts.filter(
+      ({ at: [x, , z] }) => x > 206 && x < 246 && z === 98 + side * 2.3,
+    );
+    expect(Math.max(...ramp.map(({ at }) => at[1]))).toBeCloseTo(1.58);
+    expect(ramp.some(({ pitch }) => pitch && pitch > 0)).toBe(true);
+    expect(ramp.some(({ pitch }) => pitch && pitch < 0)).toBe(true);
   }
 });

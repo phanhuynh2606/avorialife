@@ -1,5 +1,8 @@
 "use client";
 
+import { auditFilters, auditGroup, auditLabel, auditTarget } from "../../constants/audit-labels";
+import { CodeDetails } from "../../components/CodeDetails";
+import { EmptyList } from "../../components/EmptyList";
 import React, { useEffect, useState } from "react";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
@@ -9,7 +12,7 @@ import {
 } from "../../constants/config-meta";
 import { useAdminStore } from "../../lib/admin-store";
 import type { AuditLogEntry } from "../../lib/admin-mock-data";
-import { adminApi } from "../../lib/admin-api";
+import { adminApi, useTotpRequired } from "../../lib/admin-api";
 import {
   Button,
   Card,
@@ -33,37 +36,40 @@ import {
 } from "../../components/ui";
 import { cn } from "../../lib/utils";
 
-// Danh sách vai trò và ma trận quyền chưa có API; giữ dữ liệu mẫu.
 const ROLES = [
-  { id: "OWNER", name: "Owner", desc: "Toàn quyền, điều chỉnh ví và publish cấu hình." },
-  { id: "OPERATOR", name: "Operator", desc: "Vận hành: kiểm duyệt, giftcode, sự kiện, thông báo." },
-  { id: "SUPPORT", name: "Support", desc: "Tra cứu người chơi, báo cáo và cấu hình (chỉ xem)." },
+  { id: "OWNER", name: "Chủ quản", desc: "Toàn quyền, điều chỉnh ví và phát hành cấu hình." },
+  { id: "OPERATOR", name: "Vận hành", desc: "Vận hành: kiểm duyệt, giftcode, sự kiện, thông báo." },
+  { id: "SUPPORT", name: "Hỗ trợ", desc: "Tra cứu người chơi, báo cáo và cấu hình (chỉ xem)." },
 ];
 const ACTION_LABEL: Record<string, string> = {
   "players.read": "Xem người chơi",
   "players.adjust": "Điều chỉnh ví",
-  "players.moderate": "Mute / ban người chơi",
+  "players.moderate": "Cấm trò chuyện hoặc khóa tài khoản",
   "players.reset_password": "Đặt lại mật khẩu",
   "reports.read": "Xem báo cáo chat",
   "reports.resolve": "Xử lý báo cáo",
   "chat.banned_words": "Quản lý từ cấm",
   "config.read": "Xem cấu hình",
-  "config.publish": "Publish cấu hình",
+  "config.publish": "Phát hành cấu hình",
   "giftcodes.manage": "Quản lý giftcode",
-  "audit.read": "Xem audit log",
+  "audit.read": "Xem nhật ký quản trị",
   "analytics.read": "Xem phân tích",
   "ops.manage": "Sự kiện, bảo trì, thông báo",
   "ops.broadcast": "Gửi thư kèm quà",
 };
 
 export default function AccessAndAuditPage() {
-  const { auditLogs } = useAdminStore();
+  const totpRequired = useTotpRequired();
+  const { auditLogs, loading, accessDenied, loadErrors } = useAdminStore();
+  const [rbacError, setRbacError] = useState("");
   const [rbac, setRbac] = useState<{
     permissions: Record<string, string[]>;
     members: Record<string, number>;
   } | null>(null);
   useEffect(() => {
-    adminApi<NonNullable<typeof rbac>>("rbac").then(setRbac).catch(() => setRbac(null));
+    adminApi<NonNullable<typeof rbac>>("rbac")
+      .then(setRbac)
+      .catch((err: Error) => setRbacError(err.message));
   }, []);
   const [selectedLogId, setSelectedLogId] = useState<string>(
     auditLogs[0]?.id || "",
@@ -71,32 +77,26 @@ export default function AccessAndAuditPage() {
   const [actionFilter, setActionFilter] = useState("all");
 
   const filteredLogs = auditLogs.filter(
-    (log) =>
-      actionFilter === "all" ||
-      (actionFilter === "CONFIG" && log.action.startsWith("CONFIG_")) ||
-      (actionFilter === "ADMIN_ADJUST" && log.action === "ADMIN_ADJUST") ||
-      (actionFilter === "PLAYER" && log.action.startsWith("PLAYER_")) ||
-      (actionFilter === "SESSION" && log.action.startsWith("SESSION_")),
+    (log) => actionFilter === "all" || auditGroup(log.action) === actionFilter,
   );
-
   const selectedLog =
-    auditLogs.find((l) => l.id === selectedLogId) || auditLogs[0];
+    filteredLogs.find((l) => l.id === selectedLogId) ?? filteredLogs[0];
 
   const { sortKey, sortDir, toggleSort, sortRows } = useTableSort<
     "time" | "action" | "target"
   >();
   const sortedLogs = sortRows(filteredLogs, {
     time: (l) => l.time,
-    action: (l) => l.action,
-    target: (l) => l.target,
+    action: (l) => auditLabel(l.action),
+    target: (l) => auditTarget(l.target) ?? "",
   });
 
   return (
     <AdminShell>
       <div className="space-y-6">
         <PageHeader
-          title="Phân quyền RBAC & Audit Log"
-          description="Phân quyền theo vai trò và hành động (ADR-027). Lưu vết kiểm toán bất biến (ai, lúc nào, cũ/mới, lý do)."
+          title="Phân quyền và nhật ký quản trị"
+          description="Xem quyền của từng vai trò và tra cứu ai đã thay đổi gì, khi nào và vì sao."
         />
 
         {/* Vai trò + ma trận đọc từ ADMIN_PERMISSIONS của server, không gõ cứng ở client */}
@@ -120,7 +120,7 @@ export default function AccessAndAuditPage() {
           <CardHeader className="border-b border-border py-4">
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-primary" />
-              Ma trận phân quyền theo hành động
+              Ma trận phân quyền theo hành động {rbacError && <span role="alert">Lỗi tải phân quyền. {rbacError}</span>}
             </CardTitle>
           </CardHeader>
           <Table className="text-[13px]">
@@ -136,8 +136,8 @@ export default function AccessAndAuditPage() {
               {Object.entries(rbac?.permissions ?? {}).map(([action, roles]) => (
                 <TableRow key={action}>
                   <TableCell>
-                    <div className="font-semibold text-foreground">{ACTION_LABEL[action] ?? action}</div>
-                    <div className="font-mono text-xs text-muted-foreground">{action}</div>
+                    <div className="font-semibold text-foreground">{ACTION_LABEL[action] ?? "Quyền khác"}</div>
+                    <CodeDetails code={action} />
                   </TableCell>
                   {ROLES.map((r) => (
                     <TableCell key={r.id}>
@@ -160,7 +160,7 @@ export default function AccessAndAuditPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <Card className="lg:col-span-7 xl:col-span-8 overflow-hidden">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border py-4">
-              <CardTitle>Nhật ký kiểm toán (Audit Log)</CardTitle>
+              <CardTitle>Nhật ký quản trị</CardTitle>
               <div className="flex flex-wrap gap-2">
                 <Select value={actionFilter} onValueChange={setActionFilter}>
                   <SelectTrigger className="h-9 w-[200px] text-xs">
@@ -168,16 +168,9 @@ export default function AccessAndAuditPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Mọi hành động</SelectItem>
-                    <SelectItem value="CONFIG">Cấu hình (CONFIG_*)</SelectItem>
-                    <SelectItem value="ADMIN_ADJUST">
-                      Điều chỉnh ví (ADMIN_ADJUST)
-                    </SelectItem>
-                    <SelectItem value="PLAYER">
-                      Kỷ luật (PLAYER_MUTE/BAN)
-                    </SelectItem>
-                    <SelectItem value="SESSION">
-                      Phiên quản trị (SESSION_*)
-                    </SelectItem>
+                    {Object.entries(auditFilters).map(([group, label]) => (
+                      <SelectItem key={group} value={group}>{label}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -215,8 +208,21 @@ export default function AccessAndAuditPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {!sortedLogs.length && (
+                  <TableRow>
+                    <TableCell colSpan={5}>
+                      <EmptyList
+                        denied={accessDenied.includes("Nhật ký")}
+                        loading={loading}
+                        error={loadErrors.includes("Nhật ký") ? "Không tải được nhật ký." : undefined}
+                        filters={auditFilters[actionFilter as keyof typeof auditFilters]}
+                        clear={() => setActionFilter("all")}
+                      />
+                    </TableCell>
+                  </TableRow>
+                )}
                 {sortedLogs.map((log) => {
-                  const isSelected = log.id === selectedLogId;
+                  const isSelected = log.id === selectedLog?.id;
                   return (
                     <TableRow
                       key={log.id}
@@ -231,11 +237,11 @@ export default function AccessAndAuditPage() {
                       </TableCell>
                       <TableCell>
                         <span className="rounded-md border border-border bg-muted/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground">
-                          {log.action}
+                          {auditLabel(log.action)}
                         </span>
                       </TableCell>
                       <TableCell className="font-semibold text-foreground">
-                        {log.target}
+                        {auditTarget(log.target)}
                       </TableCell>
                       <TableCell className="max-w-[200px] text-muted-foreground truncate">
                         {log.reason}
@@ -275,7 +281,7 @@ export default function AccessAndAuditPage() {
                   <div className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-xs">
                     <span className="text-muted-foreground">Hành động</span>
                     <span className="font-mono font-semibold text-primary">
-                      {selectedLog.action}
+                      {auditLabel(selectedLog.action)}
                     </span>
 
                     <span className="text-muted-foreground">
@@ -290,13 +296,10 @@ export default function AccessAndAuditPage() {
                       {selectedLog.time}
                     </span>
 
-                    <span className="text-muted-foreground">Phạm vi</span>
-                    <span className="text-foreground">{selectedLog.scope}</span>
-
-                    <span className="text-muted-foreground">IP / Phiên</span>
-                    <span className="font-mono text-foreground">
-                      {selectedLog.ip}
-                    </span>
+                    {selectedLog.target && <><span className="text-muted-foreground">Đối tượng</span>
+                    <CodeDetails code={selectedLog.target} title={auditTarget(selectedLog.target)} /></>}
+                    <span className="text-muted-foreground">Tham chiếu</span>
+                    <CodeDetails code={selectedLog.action} title="Mã hành động" />
 
                     <span className="text-muted-foreground">Lý do</span>
                     <span className="text-foreground/90">
@@ -325,10 +328,10 @@ export default function AccessAndAuditPage() {
                 <div className="divide-y divide-border/70 text-xs">
                   <div className="flex justify-between py-2.5 first:pt-0">
                     <span className="text-muted-foreground">
-                      MFA TOTP bắt buộc
+                      Mã xác thực khi đăng nhập
                     </span>
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      Bật (Google Auth)
+                      {totpRequired ? "Bắt buộc" : "Không bắt buộc"}
                     </span>
                   </div>
                   <div className="flex justify-between py-2.5">
@@ -341,10 +344,10 @@ export default function AccessAndAuditPage() {
                   </div>
                   <div className="flex justify-between py-2.5 last:pb-0">
                     <span className="text-muted-foreground">
-                      Xác nhận 2 bước publish Prod
+                      Mã xác thực khi phát hành
                     </span>
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      Bật
+                      {totpRequired ? "Bắt buộc" : "Không bắt buộc"}
                     </span>
                   </div>
                 </div>

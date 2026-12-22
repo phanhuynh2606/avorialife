@@ -1,3 +1,6 @@
+// Import thẳng mã nguồn: không khai báo game-client làm phụ thuộc, để image backend không phải build gói 3D.
+import { driveInput } from "../../../packages/game-client/src/hanoi/drive-input";
+import { movementBudget, rideLimit } from "../src/zone/movement";
 import { decodeMoveYaw, encodeMoveYaw } from "@avoria/contracts";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,6 +12,7 @@ import { PET_REACTION_EVENT, REALTIME_PROTOCOL_VERSION, RealtimeEvents,
 } from "@avoria/contracts";
 import {
   findCityVault,
+  VEHICLES, upgradedVehicle, vehicleSpeed, vehicleAcceleration,
   DEFAULT_GAMEPLAY_CONFIG,
   PET_ACCESSORY,
   PET_TRICK,
@@ -32,6 +36,7 @@ import {
   DRIVING_GROUND,
   DRIVING_LEGACY,
   LICENSE_CENTER_POI,
+  WORLD_CONFIG,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
 import type { ChatModerationState, ChatStore } from "../src/chat-store";
@@ -102,6 +107,7 @@ const sessions = new Map<string, string | null>([
   ["a-px", "NEW"],
 ]);
 
+const fuelBurn = vi.fn(async (_id: string, _kind: string, _meters: number) => undefined);
 beforeAll(async () => {
   server = http.createServer();
   rtHandle = createRealtimeServer(server, {
@@ -116,6 +122,8 @@ beforeAll(async () => {
     checkpoints,
     chat: fakeChat,
     onZoneJoin,
+    areFriends: async (_, id) => id !== "stranger-guest",
+    minigameInviteBlocked: async (_, id) => id === "blocked-guest",
     loadMarriage: async (id) => marriages.get(id) ?? null,
     rateLimiter: createMemoryChatRateLimiter(),
     pets: { load: walkingPetLoad },
@@ -125,12 +133,15 @@ beforeAll(async () => {
           delayedBikeLookup.entered();
           await delayedBikeLookup.gate;
         }
+        if (id === "pillion-drift") return { kind: "car", fuelM: 100 };
+        if (id.startsWith("pillion-")) return { kind: "motorbike", fuelM: 100 };
+        if (id === "wall-car") return { kind: "car", fuelM: 1 };
         if (id === "jeep-by-lake") return { kind: "jeep", fuelM: 8 };
         if (id === "switch-before-redis") return { kind: selectedRide, fuelM: 100 };
         if (id === "ride-actor" || id === "resume-rider") return { kind: "bicycle", fuelM: 0 };
         return id === "car-at-post" || id === "si1" ? { kind: "car", fuelM: 100 } : null;
       },
-      burn: async () => undefined,
+      burn: fuelBurn,
     },
     jobs: {
       level: async (id) => (id.startsWith("lv1") ? 1 : 20),
@@ -181,6 +192,188 @@ const move = (s: Socket, x: number, y: number, riding?: boolean, vehicleYaw?: nu
     ...(riding !== undefined ? { riding } : {}),
     ...(vehicleYaw !== undefined ? { vehicleYaw } : {}),
   });
+
+describe("convoy", () => {
+  const E = RealtimeEvents;
+  const key = "d".repeat(32);
+  async function mount(id: string, observer: Socket) {
+    saved.set(id, SPAWN_POINT);
+    const s = client({ token: token(id) });
+    await join(s, key);
+    const mounted = once(observer, E.PLAYER_STATE);
+    move(s, SPAWN_POINT.x, SPAWN_POINT.y, true, 0);
+    expect(await mounted).toMatchObject({ riding: true });
+    return s;
+  }
+  it("caps a convoy at four independently mounted friends", async () => {
+    saved.set("cap-observer", SPAWN_POINT);
+    const observer = client({ token: token("cap-observer") });
+    await join(observer);
+    const leader = await mount("pillion-captain",observer);
+    const guests: Socket[]=[];
+    for(let i=0;i<4;i++)guests.push(await mount("pillion-member"+i,observer));
+    const now=Date.now();
+    const clock=vi.spyOn(Date,"now");
+    try{
+      for(const [i,guest] of guests.entries()){
+        clock.mockReturnValue(now+i*2100);
+        leader.emit(E.CONVOY_ASK,{targetId:"pillion-member"+i});
+        if(i===3){
+          expect(await once(leader,E.COMMAND_ERROR)).toMatchObject({code:"CONVOY_UNAVAILABLE"});
+          break;
+        }
+        const {id}=await once(guest,E.CONVOY_INVITE);
+        guest.emit(E.CONVOY_ANSWER,{id,accept:true});
+        expect(await once(leader,E.CONVOY_STATE)).toMatchObject({count:i+2,limit:4});
+      }
+    } finally {
+      clock.mockRestore();
+      leader.emit(E.CONVOY_LEAVE);
+      for(const s of [leader,observer,...guests])s.disconnect();
+    }
+  });
+  it("keeps the roster private, consumes invitations once and resumes both vehicles", async () => {
+    const a = "pillion-lead", b = "pillion-follow";
+    saved.set("witness", SPAWN_POINT);
+    const observer = client({ token: token("witness") });
+    await join(observer);
+    const leaked: unknown[] = [];
+    observer.on(E.CONVOY_STATE, state => leaked.push(state));
+    const leader = await mount(a, observer);
+    const guest = await mount(b, observer);
+    leader.emit(E.CONVOY_ASK, { targetId: b });
+    const { id } = await once(guest, E.CONVOY_INVITE);
+    guest.emit(E.CONVOY_ANSWER, { id, accept: true });
+    expect(await once(guest, E.CONVOY_STATE)).toEqual({leaderId:a,name:a,leading:false,count:2,limit:4});
+    guest.emit(E.CONVOY_ANSWER, { id, accept: true });
+    expect(await once(guest, E.COMMAND_ERROR)).toMatchObject({code:"CONVOY_UNAVAILABLE"});
+    await sleep(150);
+    for(const s of [leader,guest]){
+      const moved = once(observer,E.PLAYER_MOVED);
+      move(s, SPAWN_POINT.x, SPAWN_POINT.y + 0.1, true, 0);
+      await moved;
+    }
+    for(const s of [leader,guest]){
+      const gone = once(observer, E.PLAYER_DESPAWN);
+      s.disconnect();
+      await gone;
+    }
+    const restored: Socket[] = [];
+    for(const player of [a,b]){
+      const s=client({token:token(player)});
+      const state=once(s,E.CONVOY_STATE);
+      expect(await join(s,key)).toMatchObject({self:{riding:true}});
+      expect(await state).toMatchObject({leaderId:a,count:2});
+      restored.push(s);
+    }
+    restored[1]!.emit(E.CONVOY_LEAVE);
+    expect(await once(restored[0]!,E.CONVOY_STATE)).toBeNull();
+    expect(leaked).toEqual([]);
+    for(const s of [...restored,observer])s.disconnect();
+    await sleep(50);
+    for(const id of [a,b]){
+      const burns = fuelBurn.mock.calls.filter(([player])=>player===id);
+      expect(burns).toHaveLength(1);
+      expect(burns[0]![2]).toBeCloseTo(0.1);
+    }
+  });
+});
+
+describe("pillion", () => {
+  const E = RealtimeEvents;
+  async function pair(label: string) {
+    const id = "pillion-" + label;
+    const targetId = label + "-guest";
+    for (const key of [id, targetId]) saved.set(key, SPAWN_POINT);
+    const driver = client({ token: token(id) });
+    const guest = client({ token: token(targetId) });
+    await join(driver);
+    await join(guest);
+    const mounted = once(guest, E.PLAYER_STATE);
+    move(driver, SPAWN_POINT.x, SPAWN_POINT.y, true, 0);
+    expect(await mounted).toMatchObject({ riding: true });
+    driver.emit(E.PILLION_ASK, { targetId });
+    return { driver, guest, targetId };
+  }
+
+  it.each(["blocked", "stranger"])("rejects %s", async label => {
+    const { driver } = await pair(label);
+    expect(await once(driver, E.COMMAND_ERROR)).toMatchObject({ code: "PILLION_UNAVAILABLE" });
+  });
+
+  it.each(["decline", "expire"])("cannot reuse an invitation after %s", async label => {
+    const { guest } = await pair(label);
+    const { id, expiresAt } = await once(guest, E.PILLION_INVITE);
+    const clock = vi.spyOn(Date, "now");
+    try {
+      if (label === "expire") clock.mockReturnValue(expiresAt);
+      else guest.emit(E.PILLION_ANSWER, { id, accept: false });
+      guest.emit(E.PILLION_ANSWER, { id, accept: true });
+      await once(guest, E.COMMAND_ERROR);
+    } finally { clock.mockRestore(); }
+  });
+
+  it("rechecks the last seat when two invitations are accepted", async () => {
+    const { guest, driver } = await pair("capacity");
+    const first = await once(guest, E.PILLION_INVITE);
+    const targetId = "capacity-second";
+    saved.set(targetId, SPAWN_POINT);
+    const second = client({ token: token(targetId) });
+    await join(second);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 2100);
+    try {
+      driver.emit(E.PILLION_ASK, { targetId });
+      const invite = await once(second, E.PILLION_INVITE);
+      guest.emit(E.PILLION_ANSWER, { id: first.id, accept: true });
+      await once(guest, E.PILLION_STATE);
+      second.emit(E.PILLION_ANSWER, { id: invite.id, accept: true });
+      expect(await once(second, E.COMMAND_ERROR)).toMatchObject({ code: "PILLION_UNAVAILABLE" });
+    } finally { clock.mockRestore(); }
+  });
+
+  it.each(["batch", "drift"])("batches driver and passenger poses together and detaches on zone exit (%s)", async label => {
+    const { guest, driver, targetId } = await pair(label);
+    const { id } = await once(guest, E.PILLION_INVITE);
+    const observer = client({ token: token("pillion-witness") });
+    saved.set("pillion-witness", SPAWN_POINT);
+    const snapshot = once(observer, E.ZONE_SNAPSHOT);
+    observer.emit(E.ZONE_JOIN, { protocolVersion: REALTIME_PROTOCOL_VERSION, batchMoves: true });
+    await snapshot;
+    guest.emit(E.PILLION_ANSWER, { id, accept: true });
+    await once(guest, E.PILLION_STATE);
+    await sleep(80);
+    const batch = once<PlayerMovedEvent[]>(observer, E.PLAYER_MOVED);
+    move(driver, SPAWN_POINT.x, SPAWN_POINT.y + 0.1, true, label === "drift" ? 0.09 : 0);
+    const moves = await batch;
+    const driverMove = moves.find(m => m.id === "pillion-" + label)!;
+    expect(moves.find(m => m.id === targetId)).toMatchObject({ x: driverMove.x, y: driverMove.y, yaw: driverMove.yaw, riding: false });
+    driver.emit(E.ZONE_LEAVE);
+    expect(await once(guest, E.PILLION_STATE)).toMatchObject({ driver: null });
+  });
+
+  it.each(["dismount", "disconnect", "leave"])("follows the driver until %s", async label => {
+    const { driver, guest } = await pair(label);
+    const { id } = await once(guest, E.PILLION_INVITE);
+    guest.emit(E.PILLION_ANSWER, { id, accept: true });
+    expect(await once(guest, E.PILLION_STATE)).toMatchObject({ driver: "pillion-" + label });
+    const correction = vi.fn();
+    guest.on(E.MOVEMENT_CORRECTION, correction);
+    move(guest, 9999, 9999);
+    const following = once(guest, E.PLAYER_MOVED);
+    const mirrored = once(driver, E.PLAYER_MOVED);
+    move(driver, SPAWN_POINT.x, SPAWN_POINT.y, true, 0);
+    const position = await following;
+    expect(await mirrored).toMatchObject({ id: label + "-guest", x: position.x, y: position.y, riding: false });
+    expect(correction).not.toHaveBeenCalled();
+    const left = once(guest, E.PILLION_STATE);
+    if (label === "disconnect") driver.disconnect();
+    else if (label === "leave") guest.emit(E.PILLION_LEAVE);
+    else move(driver, SPAWN_POINT.x, SPAWN_POINT.y, false);
+    const result = await left;
+    expect(result.driver).toBeNull();
+    expect(isWalkable(result.pose) && isPathWalkable(SPAWN_POINT, result.pose)).toBe(true);
+  });
+});
 
 describe("Zone Gateway (task 21)", () => {
   it("relays a newly selected car before the Redis notification reaches the gateway", async () => {
@@ -363,6 +556,24 @@ describe("Zone Gateway (task 21)", () => {
     observer.close();
   });
 
+  it("boards a Hatchback beside the Hai Bà Trưng wall from the driver door", async () => {
+    const from = { x: 122.3, y: 901 };
+    saved.set("wall-car", { ...from, zoneId: zoneAt(from)! });
+    const driver = client({ token: token("wall-car") });
+    try {
+      await join(driver);
+      await sleep(300);
+      const result = Promise.race([
+        once(driver, RealtimeEvents.VEHICLE_FUEL),
+        once(driver, RealtimeEvents.MOVEMENT_CORRECTION),
+      ]);
+      move(driver, 123.62, 900.36, true, Math.PI);
+      expect(await result).toMatchObject({ kind: "car", fuelM: 0 });
+    } finally {
+      driver.close();
+    }
+  });
+
   it("rejects a mounted car whose front reaches a post before its center", async () => {
     const from = toHanoiWorld({ x: -57.9811, y: -101.8745 });
     const target = { ...from, y: from.y - 1.5 };
@@ -371,7 +582,7 @@ describe("Zone Gateway (task 21)", () => {
     const driver = client({ token: token("car-at-post") });
     await join(driver);
     move(driver, from.x, from.y, true, Math.PI);
-    await sleep(250);
+    await sleep(800);
     const correction = once(driver, RealtimeEvents.MOVEMENT_CORRECTION);
     move(driver, target.x, target.y, true, Math.PI);
     expect(await correction).toMatchObject({ ...from, riding: true, vehicleYaw: Math.PI, reason: "collision" });
@@ -812,7 +1023,8 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(300);
     expect(seen).toContain(Math.round((SPAWN_POINT.y - 1) * 20) / 20);
     const fix = once(s, RealtimeEvents.MOVEMENT_CORRECTION);
-    move(s, SPAWN_POINT.x, SPAWN_POINT.y - 3);
+    // Xa hơn trần chạy × quỹ thời gian tối đa 1,5 s: không được cộng dồn để nhảy.
+    move(s, SPAWN_POINT.x, SPAWN_POINT.y - 1 - WORLD_CONFIG.runSpeed * 1.1 * 1.5 - 1);
     expect(await fix).toMatchObject({ reason: "speed", y: SPAWN_POINT.y - 1 });
     s.close();
     observer.close();
@@ -1151,15 +1363,22 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const near = client({ token: token("near") });
     const far = client({ token: token("far") });
     const mover = client({ token: token("mover") });
+    const batched = client({ token: token("batched") });
+    saved.set("batched", { zoneId: "z1_xom_cho", x: 20, y: 185 });
+    const snapshot = once(batched, RealtimeEvents.ZONE_SNAPSHOT);
+    batched.emit(RealtimeEvents.ZONE_JOIN, { protocolVersion: REALTIME_PROTOCOL_VERSION, batchMoves: true });
+    await snapshot;
     await join(near);
     await join(far);
     await join(mover);
     let farGot = false;
     far.on(RealtimeEvents.PLAYER_MOVED, () => (farGot = true));
+    const batch = once<PlayerMovedEvent[]>(batched, RealtimeEvents.PLAYER_MOVED);
     const nearGot = once(near, RealtimeEvents.PLAYER_MOVED);
     await sleep(700);
     move(mover, 26, 185);
     expect((await nearGot).id).toBe("mover");
+    expect(await batch).toMatchObject([{ id: "mover", x: 26 }]);
     await sleep(100);
     expect(farGot).toBe(false);
   });
@@ -1271,7 +1490,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       chat: fakeChat,
       rateLimiter: createMemoryChatRateLimiter(),
       guilds: {
-        load: async ids => new Map(affiliation && ids.includes("biker") ? [["biker", affiliation]] : []),
+        load: async ids => new Map(affiliation && ids.includes("biker") ? [["biker", { ...affiliation, activeTitleName: "Bàn Tay Vàng" }]] : []),
       },
       vehicles: {
         load: async (id) =>
@@ -1311,11 +1530,11 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     sockets.push(obs);
     const snapshot = await join(obs);
     expect(snapshot.players).toContainEqual(expect.objectContaining({
-      playerId: "biker", guildTag: "RUA", guildBadge: GUILD_BADGE.GOLD,
+      playerId: "biker", activeTitleName: "Bàn Tay Vàng", guildTag: "RUA", guildBadge: GUILD_BADGE.GOLD,
     }));
     const refreshed = once<RealtimePlayerState>(obs, RealtimeEvents.PLAYER_STATE);
     affiliation = null;
-    expect(await refreshed).toMatchObject({ playerId: "biker", guildTag: null, guildBadge: null });
+    expect(await refreshed).toMatchObject({ playerId: "biker", activeTitleName: null, guildTag: null, guildBadge: null });
     boughtBike = true;
     // API báo vừa mua xe qua pub/sub → gateway đọc lại xe
     await rt2.reloadVehicle("biker");
@@ -1594,5 +1813,54 @@ describe("Chat zone, emote & moderation (Task 54 / R2, R6, R7)", () => {
     await idleDisc;
     expect(obsReceivedMoved).toBe(false);
     s3.close();
+  });
+});
+
+
+it.each([0, 1, 2, 3])("giới hạn xe từ lúc đứng yên đến tốc độ tối đa bậc %i", engine => {
+  const max = vehicleSpeed("car", 100, VEHICLES, { engine });
+  const car = VEHICLES.car!;
+  expect(max).toBeCloseTo(car.speed * (1 + engine * 0.08));
+  const accel = vehicleAcceleration(max, true, upgradedVehicle(car, { engine }).accelMul);
+  const first = rideLimit(0, max, accel, 0.5);
+  expect(first.distance).toBeCloseTo(max / 2.4 * (1 + engine * 0.2) / 8);
+  expect(first.distance * 1.1).toBeLessThan(max * 0.5);
+  expect(rideLimit(first.end, max, accel, 3).end).toBeCloseTo(max);
+  expect(rideLimit(max, max, accel, 1).distance).toBeCloseTo(max);
+});
+
+describe.each(["motorbike", "car"] as const)("mạng di động %s", kind => {
+  it.each([0, 3])("tăng ga, phanh và va chạm ở bậc %i", engine => {
+    const tune = upgradedVehicle(VEHICLES[kind]!, { engine });
+    const car = kind === "car";
+    const accel = vehicleAcceleration(tune.speed, car, tune.accelMul);
+    const gas = new Set(["KeyW"]);
+    const brake = new Set(["KeyS"]);
+    const initial = { pos: { x: 0, y: 0 }, rideSpeed: 0, moveCredit: 0 };
+    for (const seed of [0, 1, 17, 12345, 98765]) {
+      let random = seed;
+      let state = initial;
+      let velocity = 0;
+      let received = 0;
+      for (let i = 1; i <= 200; i++) {
+        random = (Math.imul(1664525, random) + 1013904223) >>> 0;
+        // Seed 0 dồn đúng bốn gói mỗi 200 ms, các seed khác giữ thứ tự qua TCP.
+        const now = seed === 0
+          ? Math.ceil(i / 4) * 200
+          : Math.max(received, i * 50 + (random % 251));
+        const braking = i > 60 && i <= 85;
+        const input = driveInput(braking ? brake : gas, velocity, 0, 0, tune.speed, car, 0.05, undefined, tune);
+        velocity = i === 140 || (braking && velocity <= 0.05) ? 0 : input.velocity;
+        const pos = { x: state.pos.x + (velocity ? input.distance : 0), y: 0 };
+        const next = movementBudget(state, state.pos, pos, (now - received) / 1000, tune.speed, accel);
+        expect(next.valid, `seed ${seed}, packet ${i}`).toBe(true);
+        if (i === 85 || i === 140) expect(next.rideSpeed).toBe(0);
+        if (i === 60 || i === 139) expect(velocity).toBe(tune.speed);
+        state = { ...next, pos };
+        received = now;
+      }
+      expect(velocity).toBe(tune.speed);
+    }
+    expect(movementBudget(initial, initial.pos, { x: tune.speed * 0.05, y: 0 }, 0.05, tune.speed, accel).valid).toBe(false);
   });
 });

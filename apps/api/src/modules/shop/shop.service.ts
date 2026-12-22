@@ -11,6 +11,7 @@ import {
   ShopSellRequest,
 } from "@avoria/contracts";
 import {
+  isFishingCatch,
   CropConfig,
   type SeasonCode,
   QuestEvent,
@@ -244,7 +245,7 @@ export class ShopService {
     playerId: string,
     req: ShopSellRequest,
     idempotencyKey: string,
-    cropOnly = false,
+    farmNpc = false,
   ) {
     return withIdempotency(
       this.redisTokenService,
@@ -272,9 +273,9 @@ export class ShopService {
                 "Vật phẩm không tồn tại trong túi đồ",
               );
             }
-            // Kiểm tra trong transaction để NPC chỉ nhận nông sản của người chơi.
-            if (cropOnly && invItem.itemDefinition.type !== "CROP") {
-              throw new BadRequestException("NPC chỉ thu mua nông sản");
+            const fish = isFishingCatch(invItem.itemDefinition.code);
+            if (farmNpc && invItem.itemDefinition.type !== "CROP" && !fish) {
+              throw new BadRequestException("NPC chỉ thu mua nông sản và cá");
             }
             if (invItem.quantity < req.quantity) {
               throw new BadRequestException(
@@ -283,8 +284,8 @@ export class ShopService {
             }
 
             const sellPriceGold = invItem.itemDefinition.sellPriceGold || 0n;
-            // Chặn bán đồ có giá 0 Xu hoặc vật phẩm phi thương mại
-            if (sellPriceGold <= 0n || !invItem.itemDefinition.isTradeable) {
+            // Cá hiếm bán được cho NPC dù không được đăng ở Chợ Trời.
+            if (sellPriceGold <= 0n || (!fish && !invItem.itemDefinition.isTradeable)) {
               throw new BadRequestException(
                 "Vật phẩm này không thể bán cho cửa hàng",
               );
@@ -305,7 +306,7 @@ export class ShopService {
               playerId,
               [{ currency: "GOLD", delta: totalEarned }],
               "HARVEST_SELL",
-              { type: "inventory_item", id: invItem.id },
+              { type: "inventory_item", id: invItem.id, itemCode: invItem.itemDefinition.code },
               ledgerKey,
             );
 

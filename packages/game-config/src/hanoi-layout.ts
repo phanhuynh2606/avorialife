@@ -8,7 +8,7 @@ import { DEN_BA_KIEU_BUILDING_ID, DEN_NGOC_SON_BUILDING_ID, DINH_NAM_HUONG_BUILD
 import { HANOI_STREET_POST, planStreetLife as planStreetLifeForMap } from "./hanoi-street-life";
 import { indexHanoiStreets, planHanoiStreets, streetStrip } from "./hanoi-street-layout";
 import { containsStationDriveway, stationDriveway, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH } from "./hanoi-station-layout";
-import { FUEL_STATIONS, LICENSE_CENTER_CODE } from "./world";
+import { FUEL_STATIONS, JOB_CENTER, LICENSE_CENTER_CODE } from "./world";
 import { FISHING_CONFIG } from "./fishing";
 export { THE_HUC } from "./hanoi-bridge";
 import { createHanoiWalk, type Point, type Polygon } from "./hanoi-walk";
@@ -370,8 +370,8 @@ const lotCenter = (id: string) => {
 };
 
 /** Lô dịch vụ gắn với footprint OSM. */
-const frontage = (id: number, along = 0, out = 0) => {
-  const h = serviceBuilding(id);
+export const frontage = (id: number, along = 0, out = 0) => {
+  const h = serviceBuilding(id) ?? HANOI_MAP.buildings.find(b => b.id === id)!;
   const a = h.outline[h.front!]!, b = h.outline[h.front! + 1]!;
   const yaw = Math.atan2(b.y - a.y, a.x - b.x);
   return { front: { x: (a.x + b.x) / 2 + along * Math.cos(yaw) + out * Math.sin(yaw),
@@ -403,6 +403,7 @@ export const serviceLots = {
   tiem_tien_loi: [-102, 123],
   tra_da_ba_tu: [-141, 98],
   nha_van_hoa: [cultureHallForecourt.x, cultureHallForecourt.y],
+  [JOB_CENTER]: lotFront(2978, 1.6),
   van_phong_phuong: lotFront(VAN_PHONG_PHUONG_LOT_ID, 1.4),
   // Phố cổ Bắc (Chợ Trời Hàng Đào, Tiệm may Hàng Gai) · Cửa hàng xe Hai Bà Trưng (cạnh Cổng Nam) · Thú y Lý Thái Tổ
   cho_troi: lotFront(CHO_TROI_LOT_ID, -1.62),

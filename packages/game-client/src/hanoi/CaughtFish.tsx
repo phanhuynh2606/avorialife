@@ -1,57 +1,64 @@
-import { useEffect, useRef, useState } from "react";
+import { Component, Suspense, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { useGLTF } from "@react-three/drei";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { useDispose } from "../hooks/use-dispose";
 import { FISHING_MODELS, type FishingView } from "../bridge";
 
 interface CaughtFishProps {
   fish: NonNullable<FishingView["caught"]>;
 }
 
-function dispose(scene: THREE.Group) {
-  scene.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return;
-    if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
-    node.geometry.dispose();
-    for (const material of Array.isArray(node.material)
-      ? node.material
-      : [node.material]) {
-      material.map?.dispose();
-      material.dispose();
-    }
-  });
+// A missing model must not unmount the city. The result card still shows the portrait.
+export class CaughtFish extends Component<CaughtFishProps> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed) return null;
+    return (
+      <Suspense fallback={null}>
+        <FishModel fish={this.props.fish} />
+      </Suspense>
+    );
+  }
 }
 
-export function CaughtFish({ fish }: CaughtFishProps) {
-  const [scene, setScene] = useState<THREE.Group | null>(null);
-  const tail = useRef<THREE.Object3D | null>(null);
+function FishModel({ fish }: CaughtFishProps) {
+  const { scene } = useGLTF(
+    `${FISHING_MODELS}/${encodeURIComponent(fish.code)}.glb`,
+  );
   const glints = useRef<THREE.Group>(null);
-  useEffect(() => {
-    let cancelled = false;
-    let loaded: THREE.Group | undefined;
-    void new GLTFLoader()
-      .loadAsync(`${FISHING_MODELS}/${encodeURIComponent(fish.code)}.glb`)
-      .then(({ scene }) => {
-        if (cancelled) {
-          dispose(scene);
-          return;
-        }
-        loaded = scene;
-        tail.current = scene.getObjectByName("Tail") ?? null;
-        setScene(scene);
-      })
-      .catch(() => {
-        /* Keep the local silhouette and the HUD portrait if loading fails. */
-      });
-    return () => {
-      cancelled = true;
-      tail.current = null;
-      if (loaded) dispose(loaded);
-    };
-  }, [fish.code]);
+  const model = useMemo(() => {
+    const root = clone(scene);
+    root.traverse((node) => {
+      if (
+        !(node instanceof THREE.Mesh) ||
+        !(node.material instanceof THREE.MeshStandardMaterial)
+      )
+        return;
+      const material = node.material.clone();
+      material.emissiveMap = material.map;
+      material.emissive.setScalar(0.32);
+      node.material = material;
+    });
+    return { root, tail: root.getObjectByName("Tail") };
+  }, [scene]);
+  useDispose(model, ({ root }) => {
+    root.traverse((node) => {
+      if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
+      if (
+        node instanceof THREE.Mesh &&
+        node.material instanceof THREE.MeshStandardMaterial
+      )
+        node.material.dispose();
+    });
+  });
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    if (tail.current) tail.current.rotation.z = Math.sin(t * 9) * 0.27;
+    if (model.tail) model.tail.rotation.z = Math.sin(t * 9) * 0.27;
     glints.current?.children.forEach((star, i) => {
       const size = 0.027 * Math.max(0, Math.sin(t * 3 + i * 2.4));
       star.scale.set(size * 0.55, size, size * 0.55);
@@ -60,20 +67,7 @@ export function CaughtFish({ fish }: CaughtFishProps) {
   });
   return (
     <>
-      {scene ? (
-        <primitive object={scene} />
-      ) : (
-        <group>
-          <mesh scale={[0.36, 0.1, 0.075]}>
-            <sphereGeometry />
-            <meshStandardMaterial color="#91adad" />
-          </mesh>
-          <mesh position-x={-0.39} rotation-z={-Math.PI / 2} scale-z={0.2}>
-            <coneGeometry args={[0.12, 0.2, 5]} />
-            <meshStandardMaterial color="#809694" />
-          </mesh>
-        </group>
-      )}
+      <primitive object={model.root} dispose={null} />
       {fish.rare && (
         <group ref={glints}>
           {Array.from({ length: 9 }, (_, i) => (

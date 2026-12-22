@@ -1,5 +1,33 @@
 import { describe, expect, it } from "vitest";
+import { RIDE_HANDLING } from "@avoria/game-config";
+import { applyDrift, leavesDriftMarks } from "./drift";
 import { driveInput } from "./vehicle-motion";
+
+describe("Falco handbrake", () => {
+  it.each([-10, 4])("keeps the body aligned at %s m/s", speed => {
+    const step = driveInput(new Set(["KeyA"]), speed, 1, 0, 14, true, 0.04);
+    const state = { handbrake: 0, slip: 0 };
+    expect(applyDrift(state, step, speed, true, 0.04)).toBe(step.yaw);
+  });
+
+  it("slides in a forward turn, respects travel limits and recovers after release", () => {
+    const state = { handbrake: 0, slip: 0 };
+    let speed = 14, yaw = 0;
+    for (let i = 0; i < 100; i++) {
+      const step = driveInput(new Set(["KeyW", "KeyA"]), speed, 1, yaw, 14, true, 0.04);
+      const travel = applyDrift(state, step, speed, i < 12, 0.04);
+      expect(step.distance).toBeLessThanOrEqual(14 * 0.04);
+      expect(step.yaw - yaw).toBeLessThanOrEqual(RIDE_HANDLING.turnRate.car * 0.04);
+      if (i === 11) {
+        expect(travel).toBeLessThan(step.yaw);
+        expect(leavesDriftMarks(state.slip, step.velocity)).toBe(true);
+      }
+      speed = step.velocity;
+      yaw = step.yaw;
+    }
+    expect(state.slip).toBe(0);
+  });
+});
 
 describe("driveInput reverse braking", () => {
   it("reports active braking for keyboard and touch but not for coasting", () => {

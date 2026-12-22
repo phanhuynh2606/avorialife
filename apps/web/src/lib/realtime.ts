@@ -15,7 +15,7 @@ import {
   type ChatSendAck,
   type CommandErrorEvent,
   type EmoteCodeContract,
-  type JobStartIntent,
+  type DiningInvite, type CareerIntent, type JobStartIntent, type JobActIntent,
   type JobStateEvent,
   type MinigameInvite,
   type MovementCorrectionEvent,
@@ -26,12 +26,15 @@ import {
   decodeMoveYaw,
   type PlayerMovedEvent,
   type RealtimePlayerState,
+  ConvoyInviteSchema, ConvoyStateSchema, type ConvoyState,
+  type PillionInvite, type PillionState,
   type RideDestination,
   type RideDriver,
   type RideMode,
   type RideQuote,
   type RideReply,
   type RideState,
+  type LobbyAck,
   type TableView,
   type VehicleFuelEvent,
   type VehicleTransitionEvent,
@@ -47,7 +50,7 @@ export const REALTIME_URL =
 export const CHAT_ACK_TIMEOUT_MS = 5_000;
 const RESUME_ACK_TIMEOUT_MS = 1_200;
 
-export type MinigameEvent = "MINIGAME_LOBBY" | "MINIGAME_CREATE" | "MINIGAME_JOIN" | "MINIGAME_LEAVE" | "MINIGAME_CMD" | "MINIGAME_ACT"
+export type MinigameEvent = "MINIGAME_QUICK" | "MINIGAME_LOBBY" | "MINIGAME_CREATE" | "MINIGAME_JOIN" | "MINIGAME_LEAVE" | "MINIGAME_CMD" | "MINIGAME_ACT"
   | "MINIGAME_INVITE_OPTIONS" | "MINIGAME_INVITE_SEND" | "MINIGAME_INVITE_REPLY";
 export type MinigameReply = { ok: true; tableId?: string } | { ok: false; code: string; error: string };
 
@@ -64,10 +67,15 @@ export interface RealtimeHandlers {
   onPetReaction?: (e: PetReactionEvent) => void;
   onVehicleFuel?: (e: VehicleFuelEvent) => void;
   onVehicleTransition?: (e: VehicleTransitionEvent) => void;
-  onMinigameState?: (t: TableView) => void;
+  onMinigameBalance?(): void;
+  onMinigameState?: (t: TableView | null) => void;
   onMinigameInvite?: (invite: MinigameInvite | null) => void;
   onShipperShiftEnd?: () => void;
   onShipperOffer?: (offer: ShipperOfferEvent) => void;
+  onConvoyInvite?: (invite: PillionInvite) => void;
+  onConvoy?: (state: ConvoyState) => void;
+  onPillionInvite?: (invite: PillionInvite) => void;
+  onPillion?: (state: PillionState) => void;
   onRide?: (ride: RideState) => void;
   onRideDriver?: (driver: RideDriver) => void;
   onDiscovery?: (event: LandmarkDiscovered) => void;
@@ -102,7 +110,8 @@ export function createRealtimeClient(
     autoConnect: false,
     timeout: 2_500,
     reconnectionDelay: 500,
-    reconnectionDelayMax: 1_000,
+    reconnectionDelayMax: 8_000,
+    randomizationFactor: 0.5,
     auth: (cb: (auth: { token: string | null }) => void) => {
       handshakeToken = getAccessToken();
       cb({ token: handshakeToken });
@@ -129,11 +138,18 @@ export function createRealtimeClient(
   }
 
   let tableVenue: string | null = null;
+  let tableRevision = 0;
+  function updateTable(t: TableView | null) {
+    tableRevision++;
+    tableVenue = t?.venue ?? null;
+    handlers.onMinigameState?.(t);
+  }
   const emitJoin = () => {
     awaitingSnapshot = true;
     socket.emit(RealtimeEvents.ZONE_JOIN, {
       protocolVersion: REALTIME_PROTOCOL_VERSION,
       resumeKey,
+      batchMoves: true,
     } satisfies ZoneJoinIntent);
   };
 
@@ -176,7 +192,9 @@ export function createRealtimeClient(
     socket.emit(RealtimeEvents.JOB_INFO);
   });
 
+  let passenger: PillionState | null = null;
   socket.on("disconnect", () => {
+    passenger = null;
     handlers.onMinigameInvite?.(null);
     if (wantJoin) handlers.onReconnecting(true);
   });
@@ -230,28 +248,46 @@ export function createRealtimeClient(
     for (const p of snapshot.players) nearby.set(p.playerId, p);
     rememberExam(isDrivingInterior(interiorOfZone(snapshot.zoneId)?.code));
     handlers.onSnapshot(snapshot);
+    snapshot.players.forEach(followDriver);
     handlers.onReconnecting(false);
     // Đọc lại bàn sau khi server đã khôi phục chỗ đứng trong sảnh.
-    if (joined && tableVenue) socket.emit(RealtimeEvents.MINIGAME_LOBBY, { venue: tableVenue }, () => undefined);
+    if (joined && tableVenue) {
+      const revision = tableRevision;
+      socket.emit(RealtimeEvents.MINIGAME_LOBBY, { venue: tableVenue }, (ack: LobbyAck) => {
+        if (revision === tableRevision && ack.ok && ack.myTableId === null) updateTable(null);
+      });
+    }
   });
   socket.on(RealtimeEvents.LANDMARK_DISCOVERED, (data: unknown) => {
     const event = LandmarkDiscoveredSchema.safeParse(data);
     if (event.success) handlers.onDiscovery?.(event.data);
   });
+  function followDriver(p: RealtimePlayerState) {
+    if (passenger?.driverId === p.playerId && p.riding && p.x !== null && p.y !== null)
+      handlers.onPillion?.({ ...passenger, pose: { x: p.x, y: p.y, yaw: p.vehicleYaw ?? 0 } });
+  }
   const updatePlayer = (p: RealtimePlayerState) => {
+    followDriver(p);
     nearby.set(p.playerId, p);
     handlers.onSpawn(p);
   };
   socket.on(RealtimeEvents.PLAYER_SPAWN, updatePlayer);
   socket.on(RealtimeEvents.PLAYER_STATE, updatePlayer);
-  socket.on(RealtimeEvents.PLAYER_MOVED, ({ id, x, y, yaw, riding }: PlayerMovedEvent) => {
+  const moved = ({ id, x, y, yaw, riding }: PlayerMovedEvent) => {
     const player = nearby.get(id);
     if (!player) return;
-    handlers.onMoved({
+    const next = {
       ...player, x, y, riding,
       vehicleYaw: riding ? decodeMoveYaw(yaw) : undefined,
       npcRideYaw: riding ? undefined : decodeMoveYaw(yaw),
-    });
+    };
+    nearby.set(id, next);
+    handlers.onMoved(next);
+    followDriver(next);
+  };
+  socket.on(RealtimeEvents.PLAYER_MOVED, (data: PlayerMovedEvent | PlayerMovedEvent[]) => {
+    if (Array.isArray(data)) data.forEach(moved);
+    else moved(data);
   });
   socket.on(RealtimeEvents.VEHICLE_TRANSITION, (event: VehicleTransitionEvent) => {
     if (!awaitingSnapshot) handlers.onVehicleTransition?.(event);
@@ -266,15 +302,26 @@ export function createRealtimeClient(
   socket.on(RealtimeEvents.VEHICLE_FUEL, (ev: VehicleFuelEvent) =>
     handlers.onVehicleFuel?.(ev),
   );
-  socket.on(RealtimeEvents.MINIGAME_STATE, (t: TableView) => {
-    tableVenue = t?.venue ?? null;
-    handlers.onMinigameState?.(t);
-  });
+  socket.on(RealtimeEvents.MINIGAME_STATE, updateTable);
+  socket.on(RealtimeEvents.MINIGAME_BALANCE, () => handlers.onMinigameBalance?.());
   socket.on(RealtimeEvents.MINIGAME_INVITE_STATE, (payload: unknown) => {
     const invite = MinigameInviteEventSchema.safeParse(payload);
     if (invite.success) handlers.onMinigameInvite?.(invite.data);
   });
   socket.on(RealtimeEvents.SHIPPER_SHIFT_END, () => handlers.onShipperShiftEnd?.());
+  socket.on(RealtimeEvents.CONVOY_INVITE, (raw: unknown) => {
+    const invite = ConvoyInviteSchema.safeParse(raw);
+    if (invite.success) handlers.onConvoyInvite?.(invite.data);
+  });
+  socket.on(RealtimeEvents.CONVOY_STATE, (raw: unknown) => {
+    const state = ConvoyStateSchema.safeParse(raw);
+    if (state.success) handlers.onConvoy?.(state.data);
+  });
+  socket.on(RealtimeEvents.PILLION_INVITE, (invite: PillionInvite) => handlers.onPillionInvite?.(invite));
+  socket.on(RealtimeEvents.PILLION_STATE, (state: PillionState) => {
+    passenger = state.driver ? state : null;
+    handlers.onPillion?.(state);
+  });
   socket.on(RealtimeEvents.RIDE_STATE, (ride: RideState) => handlers.onRide?.(ride));
   socket.on(RealtimeEvents.RIDE_DRIVER, (driver: RideDriver) => handlers.onRideDriver?.(driver));
   socket.on(RealtimeEvents.SHIPPER_OFFER, (raw: unknown) => {
@@ -316,6 +363,14 @@ export function createRealtimeClient(
   }
 
   return {
+    voiceSocket: (): Socket => socket,
+    nearbyPlayer: (id: string) => nearby.get(id),
+    inviteConvoy: (targetId: string) => void socket.emit(RealtimeEvents.CONVOY_ASK, { targetId }),
+    answerConvoy: (id: string, accept: boolean) => void socket.emit(RealtimeEvents.CONVOY_ANSWER, { id, accept }),
+    leaveConvoy: () => void socket.emit(RealtimeEvents.CONVOY_LEAVE),
+    invitePassenger: (targetId: string) => void socket.emit(RealtimeEvents.PILLION_ASK, { targetId }),
+    answerPassenger: (id: string, accept: boolean) => void socket.emit(RealtimeEvents.PILLION_ANSWER, { id, accept }),
+    leavePassenger: () => void socket.emit(RealtimeEvents.PILLION_LEAVE),
     rideQuote: (destination: RideDestination) => rideRequest<RideQuote>(RealtimeEvents.RIDE_QUOTE, destination),
     rideBook: (quoteId: string, mode: RideMode) => rideRequest<void>(RealtimeEvents.RIDE_BOOK, { quoteId, mode }),
     rideCancel: (id: string) => rideRequest<void>(RealtimeEvents.RIDE_CANCEL, id),
@@ -345,13 +400,16 @@ export function createRealtimeClient(
       if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_ENTER, room ? { code, room } : { code });
     },
     // Làm thêm: server tự tính nhặt/giao theo vị trí, trả job:state
+    careerAct: (intent: CareerIntent | DiningInvite) => {
+      if(socket.connected) socket.emit(RealtimeEvents.CAREER_ACT,intent);
+    },
     startJob: (job: JobStartIntent["job"], area?: string) => {
       if (!socket.connected) return false;
       socket.emit(RealtimeEvents.JOB_START, area ? { job, area } : { job });
       return true;
     },
-    actJob: (ingredient: string) => {
-      if (socket.connected) socket.emit(RealtimeEvents.JOB_ACT, { ingredient });
+    actJob: (ingredient: string | JobActIntent) => {
+      if (socket.connected) socket.emit(RealtimeEvents.JOB_ACT, typeof ingredient === "string" ? { ingredient } : ingredient);
     },
     quitJob: () => {
       if (socket.connected) socket.emit(RealtimeEvents.JOB_QUIT);

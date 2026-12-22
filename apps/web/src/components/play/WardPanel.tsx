@@ -1,3 +1,4 @@
+import { JobPanel } from "../JobPanel";
 import {
   NPCS,
   POIS,
@@ -15,6 +16,7 @@ import { JobBoard } from "./JobBoard";
 interface WardPanelProps {
   poi: PoiDef;
   level: number;
+  rt: Parameters<typeof JobPanel>[0]["rt"];
   onClose(): void;
   onChanged(): Promise<void>;
   onToast(message: string): void;
@@ -22,6 +24,7 @@ interface WardPanelProps {
 
 export function WardPanel({
   poi,
+  rt,
   level,
   onClose,
   onChanged,
@@ -34,6 +37,7 @@ export function WardPanel({
 
   return (
     <GamePanel title={poi.name} icon={<Icon.quests />} onClose={onClose}>
+      <JobPanel poi={poi.code} level={level} rt={rt} onStarted={onClose} />
       <div className="gpn-qlist">
         <div className="gpn-fcard">
           <img

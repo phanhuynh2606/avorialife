@@ -8,6 +8,8 @@ import {
 } from "three/webgpu";
 import {
   DRIVING_B_ROADS,
+  FACILITY_EXIT_ROAD,
+  DRIVING_COURSE_LAYOUT,
   DRIVING_B_EXIT_ROAD,
   DRIVING_FORMER_B_RETURN,
   DRIVING_PRECINCTS,
@@ -37,6 +39,11 @@ export function DrivingGroundRoads({
   revised,
 }: DrivingGroundRoadsProps) {
   const geometry = useMemo(() => {
+    const qcvn = courses[0]?.layout === DRIVING_COURSE_LAYOUT.QCVN;
+    if (yard === "A1" && qcvn)
+      return new PlaneGeometry(48, 44)
+        .rotateX(-Math.PI / 2)
+        .translate(128.5, 0, 60);
     if (yard === "A1" && revised) {
       const { x, y, w, h } = DRIVING_PRECINCTS.A1;
       return new PlaneGeometry(w - 3.6, h - 3.6)
@@ -68,7 +75,19 @@ export function DrivingGroundRoads({
           ]
         : []),
       ...(yard === "B" && revised
-        ? DRIVING_B_ROADS.map((points) => ({
+        ? (qcvn
+            ? ([
+                [
+                  [208, 56],
+                  [228, 56],
+                ],
+                [
+                  [218, 46],
+                  [218, 66],
+                ],
+              ] as const)
+            : DRIVING_B_ROADS
+          ).map((points) => ({
             points: points.map(([x, y]) => ({ x, y })),
             radius: 3.55,
           }))
@@ -87,7 +106,9 @@ export function DrivingGroundRoads({
               points: [
                 courses[0]!.checkpoints.at(-1)!,
                 ...(yard === "B" && revised
-                  ? DRIVING_B_EXIT_ROAD.slice(1).map(([x, y]) => ({ x, y }))
+                  ? (qcvn ? DRIVING_B_EXIT_ROAD : FACILITY_EXIT_ROAD)
+                      .slice(1)
+                      .map(([x, y]) => ({ x, y }))
                   : [
                       yard === "B"
                         ? DRIVING_FORMER_B_RETURN
@@ -98,9 +119,20 @@ export function DrivingGroundRoads({
             },
           ]
         : []),
+      ...(qcvn && yard === "B"
+        ? [
+            {
+              points: [
+                { x: 182, y: 67 },
+                { x: 182, y: 91 },
+              ],
+              radius: 2.4,
+            },
+          ]
+        : []),
       ...courses.map(({ checkpoints, laneRadiusM }) => ({
         points: checkpoints,
-        radius: laneRadiusM + 0.55,
+        radius: qcvn ? laneRadiusM : laneRadiusM + 0.55,
       })),
     ];
     const surfaces: BufferGeometry[] = roads.flatMap(({ points, radius }) =>
@@ -147,8 +179,8 @@ export function DrivingGroundRoads({
             lobby
               ? "#b8ac90"
               : yard === "A1" && revised
-                // Bê tông xám trung tính: nền kem cũ chiếm cả khung hình nên bị lóa
-                ? "#979b97"
+                ? // Bê tông xám trung tính: nền kem cũ chiếm cả khung hình nên bị lóa
+                  "#979b97"
                 : maps
                   ? "#d2d4d2"
                   : "#666a6c"

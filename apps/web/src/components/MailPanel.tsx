@@ -31,9 +31,13 @@ export type MailView = {
 interface MailClaimReceipt {
   id: string;
   xu: number;
+  /** Phiếu Giải Trí cũ trong thư được đổi thẳng vào ví (không nằm trong `items`). */
+  tickets?: number;
   complete: boolean;
   remaining: MailItemAttachment[];
 }
+
+const ticketNote = (tickets: number) => (tickets > 0 ? ` · +${tickets} Phiếu` : "");
 
 // Thư chưa có trạng thái "đã đọc" trên server: lọc theo quà chưa nhận và thư hệ thống/quản trị (cảnh báo, bảo trì)
 const MAIL_FILTERS = {
@@ -153,10 +157,11 @@ export function MailPanel({ embedded = false, onClose, onChanged, onBalancePatch
       });
       if (res.xu > 0) onBalancePatch?.(res.xu);
       applyClaims([res]);
+      const note = ticketNote(res.tickets ?? 0);
       onToast?.(
         res.complete
-          ? "✓ Đã nhận đính kèm từ thư"
-          : "Túi đã đầy một phần — đồ dư vẫn giữ lại trong thư",
+          ? `✓ Đã nhận đính kèm từ thư${note}`
+          : `Túi đã đầy một phần — đồ dư vẫn giữ lại trong thư${note}`,
       );
       await load().catch(() => setError("Đã nhận đính kèm nhưng chưa tải lại được hộp thư."));
     } catch (e) {
@@ -186,10 +191,11 @@ export function MailPanel({ embedded = false, onClose, onChanged, onBalancePatch
       if (totalXu > 0) onBalancePatch?.(totalXu);
       applyClaims(res.mails);
       const partial = res.mails.some((r) => !r.complete);
+      const note = ticketNote(res.mails.reduce((s, r) => s + (r.tickets ?? 0), 0));
       onToast?.(
         partial
-          ? "✓ Đã nhận thư — một số món còn nằm lại vì túi đầy"
-          : `✓ Đã nhận xong ${res.mails.length} thư`,
+          ? `✓ Đã nhận thư — một số món còn nằm lại vì túi đầy${note}`
+          : `✓ Đã nhận xong ${res.mails.length} thư${note}`,
       );
       await load().catch(() => setError("Đã nhận thư nhưng chưa tải lại được hộp thư."));
     } catch (e) {

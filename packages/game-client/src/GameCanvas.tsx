@@ -37,6 +37,8 @@ import {
   useState,
 
 } from "react";
+import { shadowSnap } from "./shadow-snap";
+import { Rainbow } from "./Rainbow";
 import * as THREE from "three/webgpu";
 import {
   Canvas,
@@ -56,6 +58,7 @@ import { HangHanhPost, HangHanhSun } from "./hanoi/hang-hanh/HangHanhScene";
 import { WeatherRain } from "./WeatherRain";
 import { Post, GAME_CAMERA_FAR, cityCameraFar, renderQuality, type Quality, Sky, lightAt, vnHour } from "./world";
 import { SceneWarmup } from "./SceneWarmup";
+import { retainPipelines } from "./retain-pipelines";
 export { rendererInfo } from "./SceneWarmup";
 import { useCityPreload } from "./hooks/use-city-preload";
 import { VehicleEffects } from "./vehicles/CarDetails";
@@ -153,6 +156,11 @@ function Sun({
   const light = useRef<THREE.DirectionalLight>(null);
   const playerPos = usePlayerPos();
   const scene = useThree((s) => s.scene);
+  const [sx, sy, sz] = sun;
+  const snap = useMemo(
+    () => shadowSnap(new THREE.Vector3(sx, sy, sz), 40 / (shadow || 512)),
+    [sx, sy, sz, shadow],
+  );
   const refreshNext = useRef(true);
   useEffect(() => {
     const l = light.current;
@@ -170,11 +178,12 @@ function Sun({
     } else {
       refreshNext.current = true;
     }
-    // bước khung bóng theo ô 2 m: dời từng chút mỗi frame làm viền bóng lăn tăn
-    const cx = follow ? Math.round(playerPos.x / 2) * 2 : 0,
-      cz = follow ? Math.round(playerPos.z / 2) * 2 : 0;
-    l.position.set(cx + sun[0], sun[1], cz + sun[2]);
-    l.target.position.set(cx, 0, cz);
+    const center = l.target.position.set(0, 0, 0);
+    if (follow) {
+      center.set(playerPos.x, 0, playerPos.z);
+      if (shadow) snap(center);
+    }
+    l.position.set(sx, sy, sz).add(center);
     l.target.updateMatrixWorld();
   });
   return (
@@ -206,6 +215,7 @@ export const GameCanvas = memo(function GameCanvas({
   initialWalkView,
   initialCropLabels = true,
   character,
+  inscription,
   houseLevel = 1,
   houseBuildAt = null,
   cooking,
@@ -231,6 +241,7 @@ export const GameCanvas = memo(function GameCanvas({
   paused = false,
   topDown = false,
   weather,
+  labHour,
   prepareSceneBackground,
 }: {
   bridge: GameBridge;
@@ -247,10 +258,12 @@ export const GameCanvas = memo(function GameCanvas({
   /** Góc nhìn từ trên cao (dùng cho /lab/city để quan sát toàn thành phố). */
   topDown?: boolean;
   forceWebGL?: boolean;
-  weather?: Pick<WorldWeather, "season" | "weather">;
+  weather?: Pick<WorldWeather, "season" | "weather" | "rainbowEndsAt"> & Partial<Pick<WorldWeather, "serverNow">>;
+  labHour?: number;
   character?: CharacterLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
+  inscription?: string | null;
   /** Thời điểm hoàn tất theo đồng hồ máy khách, đã trừ độ lệch giờ server. */
   houseBuildAt?: number | null;
   cooking?: readonly { label: string; finishAt: number }[];
@@ -438,7 +451,8 @@ export const GameCanvas = memo(function GameCanvas({
     if (place === "city") setWasCity(true);
   }, [place]);
   const [cam, setCam] = useState({ speed: 1, invertY: false, fovDeg: initialFovDeg, walkView: initialWalkView });
-  const [hour, setHour] = useState(vnHour);
+  const [liveHour, setHour] = useState(vnHour);
+  const hour = labHour ?? liveHour;
   const [petReaction, setPetReaction] = useState<PetReaction>();
   const onDowngrade = useCallback(() => {
     const lighter = LIGHTER_QUALITY[quality];
@@ -555,6 +569,7 @@ export const GameCanvas = memo(function GameCanvas({
           powerPreference: "high-performance",
         });
         await r.init();
+        retainPipelines(r);
         r.onDeviceLost = () => onDeviceLostRef.current?.();
         initKtx2Loader(r);
         return r as never;
@@ -574,6 +589,9 @@ export const GameCanvas = memo(function GameCanvas({
       )}
       {/* Keep shadow-map identities across rooms; cached bindings must never reference destroyed depth textures. */}
       <group visible={place !== "interior"}>
+        {place === "city" && outdoorWeather?.rainbowEndsAt && outdoorWeather.serverNow && (
+          <Rainbow sun={L.sun} end={outdoorWeather.rainbowEndsAt} now={outdoorWeather.serverNow} />
+        )}
         <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
         {/* Giá trị theo giờ phải đi qua prop: args đổi thì R3F dựng lại đèn → mọi material dựng lại shader, giật mỗi phút */}
         <hemisphereLight args={["#ffffff", "#6f7f52", 1]} color={L.hemiSky} intensity={L.hemi} />
@@ -658,14 +676,14 @@ export const GameCanvas = memo(function GameCanvas({
           <FarmMount>
             <group>
               <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} cropLabels={cropLabels} onGeometryReady={onYardReady} />
-              <MSurroundings night={night} onReady={onLaneReady} />
+              <MSurroundings low={quality === "Thấp"} night={night} onReady={onLaneReady} />
               <GardenBenches bridge={bridge} />
               <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
               <MPond bridge={bridge} reflect={envEffects && quality === "Cao"} night={night} />
             </group>
             <group>
               <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn" homeLevel={visiting ? undefined : houseLevel}>
-                <MHouse position={FARM.house} level={houseLevel} />
+                <MHouse inscription={inscription} position={FARM.house} level={houseLevel} />
               </FarmClick>
               {/* giàn giáo bao khung nhà của cấp sắp xây */}
               {!visiting && houseBuildAt !== null && (

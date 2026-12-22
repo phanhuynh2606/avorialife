@@ -5,7 +5,7 @@ import {
   ShopBuyRequestSchema,
   type BuyFeedRequest,
 } from "@avoria/contracts";
-import { POIS, POI_SERVICE } from "@avoria/game-config";
+import { isFishingCatch, POIS, POI_SERVICE } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SEASON_NAMES, type SeasonCode } from "@avoria/game-config";
 import { GiMeal, GiPlantSeed, GiSparkles } from "./icons";
@@ -56,7 +56,7 @@ export interface NpcShopMockData {
 
 interface NpcShopPanelProps {
   embedded?: boolean;
-  npc: "sau" | "tin";
+  npc: "sau" | "tin" | "nam";
   season?: SeasonCode;
   level?: number;
   gold: string | null;
@@ -76,6 +76,9 @@ type Selection =
   | { kind: "item"; item: ShopOffer }
   | { kind: "feed"; item: FeedOffer }
   | { kind: "crop"; item: CropItem };
+
+const canSell = (item: CropItem) =>
+  BigInt(item.sellPriceGold) > 0n && (item.isTradeable || isFishingCatch(item.code));
 
 const feedCode = (f: FeedOffer) => f.code || `feed_${f.type.toLowerCase()}`;
 const offerCode = (o: ShopOffer) => o.code || o.id;
@@ -127,17 +130,17 @@ export function NpcShopPanel({
       }
     } else {
       const data = await api<{ bag: { items: CropItem[] } }>("v1/inventory");
-      const saleItems = data.bag.items.filter((item) => item.type === "CROP");
+      const saleItems = data.bag.items.filter((item) => isFishingCatch(item.code) || (npc === "tin" && item.type === "CROP"));
       setCrops(saleItems);
       const request = pendingSale.current;
       if (request) {
         pendingSale.current = undefined;
-        const item = saleItems.find((crop) => crop.id === request.id && crop.quantity > 0 && crop.isTradeable);
+        const item = saleItems.find((crop) => crop.id === request.id && crop.quantity > 0 && canSell(crop));
         if (item) {
           setSelection({ kind: "crop", item });
           setQty(Math.min(request.quantity, item.quantity));
         } else {
-          setError("Nông sản đã chọn không còn trong túi hoặc không bán được.");
+          setError("Vật phẩm đã chọn không còn trong túi hoặc không bán được.");
         }
       }
     }
@@ -250,8 +253,9 @@ export function NpcShopPanel({
     }
   }
 
-  const title = npc === "sau" ? "Cửa hàng Chú Sáu" : "Sạp Anh Tín";
-  const service = npc === "sau" ? POI_SERVICE.SEED_SHOP : POI_SERVICE.BUY_PRODUCE;
+  const title = npc === "sau" ? "Cửa hàng Chú Sáu" : npc === "nam" ? "Ông Năm" : "Sạp Anh Tín";
+  const goods = npc === "nam" ? "cá" : "nông sản và cá";
+  const service = npc === "sau" ? POI_SERVICE.SEED_SHOP : npc === "nam" ? POI_SERVICE.FISHING : POI_SERVICE.BUY_PRODUCE;
   const npcCode = POIS.find((poi) => poi.services?.includes(service))?.npc;
   const maximum =
     selection?.kind === "crop"
@@ -277,8 +281,8 @@ export function NpcShopPanel({
 
   const currentItems = cat === "seed" ? seeds : cat === "fert" ? ferts : [];
   const itemLimit = useProgressiveList(
-    npc === "tin" ? crops.length : cat === "feed" ? sortedFeed.length : currentItems.length,
-    npc === "tin" ? npc : cat,
+    npc !== "sau" ? crops.length : cat === "feed" ? sortedFeed.length : currentItems.length,
+    npc !== "sau" ? npc : cat,
   );
 
   const footer = selection ? (
@@ -293,7 +297,7 @@ export function NpcShopPanel({
                 ? selection.item.code
                 : offerCode(selection.item)
           }
-          type={selection.kind === "crop" ? "CROP" : selection.kind === "feed" ? "ANIMAL_FEED" : selection.item.type}
+          type={selection.kind === "feed" ? "ANIMAL_FEED" : selection.item.type}
           size={44}
         />
       }
@@ -321,7 +325,7 @@ export function NpcShopPanel({
     />
   ) : (
     <div className="gpn-foot-hint">
-      {npc === "sau" ? "Chọn một món hàng để xem giá và mua." : "Chọn nông sản trong túi để bán cho Anh Tín."}
+      {npc === "sau" ? "Chọn một món hàng để xem giá và mua." : `Chọn ${goods} trong túi để bán.`}
     </div>
   );
 
@@ -339,8 +343,8 @@ export function NpcShopPanel({
           onError={({ currentTarget }) => { currentTarget.hidden = true; }} />
       ) : npc === "sau" ? <Icon.shop /> : <Icon.coin />}
       onClose={onClose}
-      tabs={npc === "tin" ? [{ id: "sell", label: "Bán nông sản", badge: crops.length }] : undefined}
-      tab={npc === "tin" ? "sell" : undefined}
+      tabs={npc !== "sau" ? [{ id: "sell", label: `Bán ${goods}`, badge: crops.length }] : undefined}
+      tab={npc !== "sau" ? "sell" : undefined}
       footer={footer}
     >
       <div className="gpn-shop">
@@ -388,15 +392,15 @@ export function NpcShopPanel({
 
           {loading ? (
             <PanelLoading label="Đang bày hàng lên sạp…" />
-          ) : npc === "tin" ? (
+          ) : npc !== "sau" ? (
             crops.length === 0 ? (
-              <div className="gpn-empty">Trong túi chưa có nông sản nào để bán.</div>
+              <div className="gpn-empty">Trong túi chưa có {goods} nào để bán.</div>
             ) : (
               <div className="gpn-grid">
                 {crops.slice(0, itemLimit).map((item) => (
                   <ItemCard
                     key={item.id}
-                    icon={<ItemIcon code={item.code} type="CROP" size={46} />}
+                    icon={<ItemIcon code={item.code} type={item.type} size={46} />}
                     name={item.name}
                     sub={
                       <>
@@ -405,7 +409,7 @@ export function NpcShopPanel({
                     }
                     count={item.quantity}
                     selected={selection?.kind === "crop" && selection.item.id === item.id}
-                    disabled={!item.isTradeable || BigInt(item.sellPriceGold) <= 0n}
+                    disabled={!canSell(item)}
                     onClick={() => choose({ kind: "crop", item })}
                   />
                 ))}

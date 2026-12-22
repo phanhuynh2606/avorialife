@@ -1,5 +1,28 @@
 # Khựng khi chuyển khu
 
+## Vào lại khu đã ghé ngày 22/12/2026
+
+Trước đây mỗi lần đổi khu đều biên dịch lại toàn bộ shader. Khi gỡ cảnh, Three.js r186 xoá pipeline không còn vật nào dùng. Tên buffer trong WGSL lại lấy theo bộ đếm toàn cục (`NodeBuffer_<id>`), nên cùng một shader ở lần dựng sau ra mã khác. Lần thứ hai ra phố có 366/367 đoạn mã trùng cấu trúc nhưng chỉ 127 đoạn trùng từng ký tự.
+
+`retain-pipelines.ts` đánh số buffer theo từng shader và giữ pipeline khi gỡ cảnh. Chỉ áp dụng cho WebGPU.
+
+Bản build production chạy local, Edge headless 1366 × 800, một tài khoản, cùng phiên. Thời gian màn chờ (ms) ở lần vào lại, sau khi đã ghé cả hai khu:
+
+| GPU | Khu | Trước | Sau |
+|---|---|---:|---:|
+| Intel UHD | Về vườn | 4.466 / 4.539 | 1.346 / 1.418 |
+| Intel UHD | Ra phố | 6.341 / 6.219 | 4.397 / 4.376 |
+| NVIDIA GTX 1650 Ti | Về vườn | 5.983 | 1.504 |
+| NVIDIA GTX 1650 Ti | Ra phố | 6.809 | 4.407 |
+
+Số shader tạo lại ở lần vào lại giảm từ 67 xuống 0 (vườn) và từ 359 xuống 2–6 (phố). Lần đầu vào mỗi khu gần như không đổi. Ảnh vườn và phố ở lần vào thứ hai không thấy khác biệt.
+
+Phần còn lại:
+
+- Ra phố còn khoảng 1,9 giây CPU ở bước chuẩn bị đường phố vì Three.js dựng lại mã cho từng cụm InstancedMesh. Muốn bỏ hẳn phải giữ cảnh phố trong bộ nhớ khi về vườn.
+- Trên Intel UHD, cả hai bản đều có khung 63–94 ms trong 4 giây đầu sau khi vào khu. Trên NVIDIA chỉ có tối đa một khung 63 ms.
+- WebGL2 vẫn chạy nhưng không nhanh hơn. Chưa đo trên điện thoại thật.
+
 ## Vào phố và tiếp đất ngày 15/12/2026
 
 ### Production trước bản sửa avatar

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "next build",
+    "build": "node build.mjs",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "lint": "node -e \"process.exit(0)\"",
@@ -26,6 +26,7 @@
     "three": "0.186.0"
   },
   "devDependencies": {
+    "@sentry/cli": "4.9.0",
     "@types/node": "^22.13.5",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",

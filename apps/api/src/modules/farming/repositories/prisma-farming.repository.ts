@@ -1,6 +1,6 @@
 import { Injectable, Optional } from "@nestjs/common";
-import { PrismaClient, Prisma, applyLedger, recordEventQuest } from "@avoria/database";
-import { EVENT_QUEST_METRIC, isPetSpecies, QuestEvents } from "@avoria/game-config";
+import { PrismaClient, Prisma, addWeeklyScore, applyLedger, recordEventQuest } from "@avoria/database";
+import { EVENT_QUEST_METRIC, isPetSpecies, QuestEvents, WEEKLY_BOARDS } from "@avoria/game-config";
 import { guildFarmXp, petBond } from "@avoria/domain";
 import { guildBenefits } from "../../guild/guild-benefits";
 import {
@@ -24,7 +24,7 @@ import {
 import { withAnalyticsTransaction } from "../../analytics/record-event";
 import { GameConfigService } from "../../game-config/game-config.service";
 import { QuestService } from "../../quest/quest.service";
-import { carePlotChange, HARVESTED_PLOT, mapPlot, plantedPlot } from "./plot-mutations";
+import { readMastery, recordHarvest, carePlotChange, HARVESTED_PLOT, mapPlot, plantedPlot } from "./plot-mutations";
 import { executeFarmBatch } from "./farm-batch";
 
 @Injectable()
@@ -72,6 +72,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         id: home.id,
         houseLevel: home.houseLevel,
       },
+      mastery: await readMastery(this.prisma, playerId),
       plots: home.plots.map(mapPlot),
     };
   }
@@ -130,6 +131,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
       },
+      mastery: plantingAt ? await readMastery(db, playerId) : undefined,
       plot: mapPlot(plot),
       hasItemInInventory: (code: string) => itemCodes.has(code),
       petPestReduction,
@@ -248,6 +250,9 @@ export class PrismaFarmingRepository implements FarmingRepository {
   public async harvestCrop(params: {
     playerId: string;
     plotIndex: number;
+    cropKey: string;
+    family: string;
+    masteryGold: number;
     productCode: string;
     productName: string;
     sellXuPerUnit: number;
@@ -286,8 +291,9 @@ export class PrismaFarmingRepository implements FarmingRepository {
             hasBug: params.expectedHasBug,
             hasWeed: params.expectedHasWeed,
           },
-          HARVESTED_PLOT,
+          { ...HARVESTED_PLOT, lastFamily: params.family },
         );
+        await recordHarvest(tx, params.playerId, params.cropKey, params.masteryGold);
 
         await addInventoryItem(
           tx,
@@ -313,6 +319,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         await recordEventQuest(
           tx, params.playerId, { metric: EVENT_QUEST_METRIC.HARVEST }, params.now,
         );
+        await addWeeklyScore(tx, params.playerId, WEEKLY_BOARDS.FARMER, params.now);
 
         return {
           plot: mapPlot(updatedPlot),

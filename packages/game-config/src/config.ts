@@ -2,6 +2,10 @@
 // Config gameplay có version (ADR-026): số trong file này chỉ là bản mặc định để seed v1.
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
+import { AchievementSchema, ACHIEVEMENT_DEFAULTS } from "./achievements";
+import { SpinSchema, SPIN_DEFAULT, SPIN_ITEM } from "./lucky-spin";
+import { CROPS_CONFIG } from "./crops";
+import { CARE_CONFIG } from "./care";
 import { z } from "zod";
 import { SeasonCodeSchema, WeatherConfigSchema, SEASONAL_CROPS } from "./weather";
 import { GuildConfigSchema } from "./guild";
@@ -17,7 +21,7 @@ import { COOKING_CONFIG } from "./cooking";
 import { ShipperSchema } from "./shipper";
 import { JobsConfigSchema } from "./jobs";
 import { FishingPublishedSchema } from "./fishing";
-import { VEHICLES, VEHICLE_KINDS } from "./world";
+import { VEHICLES, VEHICLE_KINDS, WORLD_CONFIG } from "./world";
 import { VehicleUpgradesSchema } from "./vehicle-upgrades";
 import {
   QUEST_EVENTS,
@@ -40,7 +44,8 @@ const CropSchema = z.object({
   sellXuPerUnit: int,
   xpReward: int,
   season: SeasonCodeSchema.optional(),
-});
+  family: z.string().trim().min(1).max(48).optional(),
+}).transform(c => ({...c, family: c.family ?? CROPS_CONFIG[c.code]?.family ?? c.code}));
 
 // Nhu cầu No bụng + Tâm trạng (28.6 mục 9b) nằm cùng domain energy: mọi chỗ trừ Thể lực đã có sẵn config này
 const MoodSourceSchema = z.object({ unlockLevel: pos, gain: pos, perDay: pos });
@@ -380,6 +385,11 @@ const LivestockSchema = z
 
 const unit = z.number().min(0).max(1);
 const CareSchema = z.object({
+  rotationXpBonus: unit.default(CARE_CONFIG.rotationXpBonus),
+  masteryBronze: pos.default(CARE_CONFIG.masteryBronze),
+  masterySilver: pos.default(CARE_CONFIG.masterySilver),
+  masteryGold: pos.default(CARE_CONFIG.masteryGold),
+  masteryReduction: z.number().min(0).max(0.05).default(CARE_CONFIG.masteryReduction),
   dryMultiplier: z.number().min(1),
   dryAfterFraction: unit.default(0.5),
   minGrowSecondsForDry: int.default(600),
@@ -403,6 +413,7 @@ const CareSchema = z.object({
       }),
     )
     .superRefine((all, ctx) => {
+      if (!all[SPIN_ITEM]) ctx.addIssue({ code: "custom", message: "Thiếu phân bón thường cho vòng quay" });
       for (const [key, f] of Object.entries(all)) {
         if (f.code !== key)
           ctx.addIssue({
@@ -440,6 +451,12 @@ const HomeSchema = z.object({
 
 // Bếp (task 24): công thức theo mã món; mỗi nguyên liệu là 1 nhóm mã thay thế được cho nhau
 const CookingSchema = z.object({
+  dishBronze: pos.default(COOKING_CONFIG.dishBronze),
+  dishSilver: pos.default(COOKING_CONFIG.dishSilver),
+  dishGold: pos.default(COOKING_CONFIG.dishGold),
+  bronzeTimePct: pos.max(99).default(COOKING_CONFIG.bronzeTimePct),
+  silverTimePct: pos.max(99).default(COOKING_CONFIG.silverTimePct),
+  goldTimePct: pos.max(99).default(COOKING_CONFIG.goldTimePct),
   unlockLevel: pos.max(50),
   stovesByHouseTier: z.object({ 1: z.literal(1), 2: z.literal(1), 3: z.literal(2) }).strict(),
   recipes: z
@@ -491,6 +508,8 @@ const RewardSchema = z.object({
 
 // Quà đăng nhập 7 ngày, hồi hương, sổ sưu tập, danh hiệu (PD-26/27/29)
 const RetentionSchema = z.object({
+  achievements: AchievementSchema.default(ACHIEVEMENT_DEFAULTS),
+  luckySpin: SpinSchema.default(SPIN_DEFAULT),
   loginRewards: z.array(RewardSchema).length(7),
   comeback: z.object({
     shortMinDays: pos,
@@ -517,6 +536,7 @@ const RetentionSchema = z.object({
 const SocialSchema = z.object({
   unlockLevel: pos,
   maxFriends: pos,
+  convoyMaxVehicles: z.number().int().min(2).max(WORLD_CONFIG.convoy.maxVehicles).default(WORLD_CONFIG.convoy.maxVehicles),
   helpXp: int,
   helpsPerDay: pos,
   helpsPerFarmPerDay: pos,
@@ -562,10 +582,22 @@ const TreeSchema = z.object({
   tradeable: z.boolean(),
   stealable: z.boolean(),
 });
+export const TREE_AGE = { wiltAt: 3, ancientAt: 5, reviveXu: 30, dailyLuck: 10 } as const;
 const TreesSchema = z.object({
+  wiltAt: pos.default(TREE_AGE.wiltAt),
+  ancientAt: pos.default(TREE_AGE.ancientAt),
+  reviveXu: pos.default(TREE_AGE.reviveXu),
+  dailyLuck: pos.max(TREE_AGE.dailyLuck).default(TREE_AGE.dailyLuck),
   harvestEnergy: int,
   trees: z.array(TreeSchema).min(1),
-});
+}).refine(t => t.wiltAt < t.ancientAt, "Cây phải héo trước tuổi Cổ thụ");
+
+// Bậc Tai tiếng (UPG-06): điểm của người chơi thuộc bậc có fromScore lớn nhất mà không vượt điểm
+export const NOTORIETY_TIERS: { fromScore: number; name: string }[] = [
+  { fromScore: 0, name: "Hiền lành" },
+  { fromScore: 5, name: "Tinh nghịch" },
+  { fromScore: 15, name: "Khét tiếng" },
+];
 
 // Vặt trộm & chó canh (PD-05)
 const StealSchema = z.object({
@@ -584,6 +616,17 @@ const StealSchema = z.object({
   fineToOwnerRatio: z.number().min(0).max(1),
   ownerXpPerCatch: int,
   ownerXpCatchesPerDay: int,
+  // Trộm có chiều sâu (UPG-06); có default để bản đã publish trước đây vẫn đọc được
+  forgiveXp: int.default(10),
+  responseDays: pos.default(3),
+  retaliateFineMultiplier: pos.default(2),
+  quickHelpSeconds: pos.default(8),
+  notorietyPerSteal: int.default(1),
+  notorietyPerHelp: int.default(1),
+  notorietyTiers: z
+    .array(z.object({ fromScore: int, name: z.string().min(1) }))
+    .min(1)
+    .default(NOTORIETY_TIERS),
   dog: z.object({
     tiers: z
       .array(
@@ -648,6 +691,7 @@ const OrdersSchema = OrderRewardSchema.extend({
 const VehicleSchema = z
   .object({
     kind: z.enum(VEHICLE_KINDS),
+    seats: pos.max(7),
     paintPercent: pos.max(100).optional(),
     paintFloor: pos.optional(),
     name: z.string().min(1).max(40),
@@ -666,8 +710,12 @@ const VehicleSchema = z
 const VehiclesSchema = z.record(VehicleSchema).superRefine((all, ctx) => {
   for (const code of Object.keys(VEHICLES))
     if (!all[code]) ctx.addIssue({ code: "custom", path: [code], message: "không được xoá mẫu xe" });
-  for (const code of Object.keys(all))
-    if (!VEHICLES[code]) ctx.addIssue({ code: "custom", path: [code], message: "mẫu xe chưa có mô hình" });
+  for (const [code, vehicle] of Object.entries(all)) {
+    const kind = VEHICLES[code]?.kind;
+    if (!kind) ctx.addIssue({ code: "custom", path: [code], message: "mẫu xe chưa có mô hình" });
+    else if (vehicle.seats > (kind === "car" ? 7 : kind === "motorbike" ? 2 : 1))
+      ctx.addIssue({ code: "custom", path: [code, "seats"], message: "quá số chỗ của loại xe" });
+  }
 });
 
 export const CONFIG_SCHEMAS = {
@@ -698,10 +746,12 @@ export const CONFIG_SCHEMAS = {
   shop: ShopSchema,
   quest: QuestSchema,
   livestock: LivestockSchema,
-  care: CareSchema,
+  care: CareSchema.refine(c => c.masteryBronze < c.masterySilver && c.masterySilver < c.masteryGold, "Mốc Đồng, Bạc, Vàng phải tăng dần"),
   food: FoodSchema,
   home: HomeSchema,
-  cooking: CookingSchema,
+  cooking: CookingSchema
+    .refine(c => c.dishBronze < c.dishSilver && c.dishSilver < c.dishGold, "Mốc nhận món phải tăng dần")
+    .refine(c => c.bronzeTimePct < c.silverTimePct && c.silverTimePct < c.goldTimePct, "Mức giảm thời gian nấu phải tăng dần"),
   orders: OrdersSchema,
   shipper: ShipperSchema,
   jobs: JobsConfigSchema,
@@ -752,7 +802,9 @@ export function parseStoredConfigPayload<D extends ConfigDomain>(domain: D, payl
   }
   if (domain === "vehicles" && payload && typeof payload === "object" && "suv" in payload) {
     const catalog = { scooter_ev: VEHICLES.scooter_ev, supercar_ev: VEHICLES.supercar_ev, fullsize_suv: VEHICLES.fullsize_suv, ...payload };
-    return parseConfigPayload(domain, catalog);
+    return parseConfigPayload(domain, Object.fromEntries(Object.entries(catalog).map(([code, vehicle]) =>
+      [code, vehicle && typeof vehicle === "object" ? { seats: VEHICLES[code]?.seats, ...vehicle } : vehicle],
+    )));
   }
   return parseConfigPayload(domain, payload);
 }

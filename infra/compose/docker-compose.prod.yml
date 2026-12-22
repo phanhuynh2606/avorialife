@@ -73,6 +73,8 @@ services:
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET}
+      # Bỏ trống = bắt mã TOTP; đặt false trong env Dokploy để tắt
+      ADMIN_TOTP_REQUIRED: ${ADMIN_TOTP_REQUIRED:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]

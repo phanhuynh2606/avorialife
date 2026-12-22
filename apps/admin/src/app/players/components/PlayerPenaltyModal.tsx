@@ -83,7 +83,7 @@ export function PlayerPenaltyModal({
           <Textarea
             required
             rows={3}
-            placeholder="Ghi rõ hành vi vi phạm và ngữ cảnh để lưu vết Audit Log…"
+            placeholder="Ghi rõ hành vi vi phạm và ngữ cảnh để ghi nhật ký…"
             value={reason}
             onChange={(e) => onReasonChange(e.target.value)}
           />

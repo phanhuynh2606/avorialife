@@ -16,7 +16,7 @@ import {
 import { loadGaitGlb, MODELS, shoeVertices } from "./gait-mesh";
 import { matchGaitPhase } from "../src/avatar/gait-phase";
 import { soleHeight } from "../src/avatar/sole-height";
-import { FOOTSTEP_PHASES } from "@avoria/game-config";
+import { FOOTSTEP_PHASES, WORLD_CONFIG } from "@avoria/game-config";
 import { alignGaitHead } from "../src/avatar/gait-posture";
 
 describe("vệt chân đo bằng mesh giày đã skin", () => {
@@ -176,7 +176,7 @@ describe("vệt chân đo bằng mesh giày đã skin", () => {
           );
           const dt = (((end - start + 240) % 240) * clip.duration) / 240;
           const displacement = points[end]!.clone().sub(points[start]!);
-          displacement.z += (name !== "run" ? 1.5 : 3.2) * dt;
+          displacement.z += (name !== "run" ? WORLD_CONFIG.walkSpeed : WORLD_CONFIG.runSpeed) * dt;
           return Math.hypot(displacement.x, displacement.z);
         });
         result.push({

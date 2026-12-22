@@ -7,7 +7,7 @@ export const DRIVE_ACTIONS = {
   KeyB: "Nhìn sau / xuống xe",
   KeyQ: "Nhìn trái",
   KeyE: "Nhìn phải",
-  Space: "Phanh tay (sân thử)",
+  Space: "Phanh tay / Drift (ô tô)",
 };
 
 // Giữ C/R cho sân thử, G/H/M/O cho các phím tắt ngoài phố.

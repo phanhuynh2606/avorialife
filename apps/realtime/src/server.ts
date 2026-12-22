@@ -1,6 +1,7 @@
 import { registerRideHandlers, type RideRuntime } from "./shipper/ride-gateway";
 import { startShipperRuntime, type ShipperDuty, type ShipperRuntime } from "./shipper/runtime";
 import { randomInt, randomUUID } from "node:crypto";
+import { socialAudio } from "./voice";
 import type { BotRunner } from "./minigame/bot-worker";
 import type http from "node:http";
 import { Server } from "socket.io";
@@ -37,6 +38,8 @@ import {
   SHIPPER_PRACTICE_PARK,
   isWalkable,
   zoneAt,
+  WEEKLY_BADGE_BOARDS,
+  type NameBadge,
   type VehicleCode,
   type VehicleDef,
   type ZoneId,
@@ -54,8 +57,10 @@ import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
 import { authenticateSocket, isCurrentSession, type GameSocket, type SocketData, type WalkingPet } from "./socket-auth";
 import { createVehicleRuntime, type VehicleStore } from "./vehicles/runtime";
 import { createVisitChecks, type VisitStore } from "./zone/visits";
+import { createConvoys } from "./zone/convoy";
+import { createPillion } from "./zone/pillion";
 import { registerMovement } from "./zone/movement";
-import { cellOf, cellRoom, createPositionPublisher, nearbyRooms } from "./zone/area-of-interest";
+import { createMoveSender, cellOf, cellRoom, createPositionPublisher, nearbyRooms } from "./zone/area-of-interest";
 import { canResumeZone, createZoneResume } from "./zone/resume";
 
 export const PRESENCE_TTL_SECONDS = 60;
@@ -102,12 +107,14 @@ export function createRealtimeServer(
     chat: ChatStore;
     rateLimiter: ChatRateLimiter;
     minigameConfig?: MinigameConfigSource;
+    areFriends?(a: string, b: string): Promise<boolean>;
     minigameInviteBlocked?(a: string, b: string): Promise<boolean>;
     minigameWallet?: MinigameWalletStore;
     minigamePlayed?(playerIds: string[]): void;
     onZoneJoin?(playerId: string): void;
     minigameBot?: BotRunner;
     vehicles?: VehicleStore;
+    socialConfig?: ConfigSource<{ convoyMaxVehicles: number }>;
     vehicleConfig?: ConfigSource<Record<VehicleCode, VehicleDef>>;
     /** Bản Admin của % nâng cấp: tốc độ trần phải khớp số client đang dùng. */
     vehicleUpgradeConfig?: ConfigSource<VehicleUpgradesConfig>;
@@ -117,7 +124,7 @@ export function createRealtimeServer(
     // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
     looks?: { load(playerId: string): Promise<RealtimeLook | null> };
     loadMarriage?(playerId: string): Promise<RealtimeMarriage | null>;
-    guilds?: { load(playerIds: string[]): Promise<Map<string, { tag: string; badge: string | null }>> };
+    guilds?: { load(playerIds: string[]): Promise<Map<string, { tag: string | null; badge: string | null; activeTitleName?: string | null }>> };
     presenceRefreshMs?: number;
     banReconcileMs?: number;
     /** Mã phiên đăng nhập hiện hành (API ghi); token mang mã cũ = máy đã bị máy khác thay. */
@@ -132,7 +139,8 @@ export function createRealtimeServer(
   const online = new Map<string, GameSocket>();
   const zoneResume = createZoneResume();
   let shipperDuty = new Map<string, ShipperDuty>();
-  let shipperBadges = new Map<string, number>();
+  // Huy hiệu BXH tuần trên bảng tên (Vua Shipper + BXH Nông dân, Cung Giải Trí), mỗi người tối đa một
+  let nameBadges = new Map<string, NameBadge>();
   if (opts.shipper) {
     const shipper = opts.shipper;
     server.once("close", startShipperRuntime(shipper, (playerId) => {
@@ -168,8 +176,8 @@ export function createRealtimeServer(
           yield [playerId, { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.vehicle }] as const;
       }
     }, (badges) => {
-      const previous = shipperBadges;
-      shipperBadges = badges;
+      const previous = nameBadges;
+      nameBadges = badges;
       for (const playerId of new Set([...previous.keys(), ...badges.keys()])) {
         if (previous.get(playerId) === badges.get(playerId)) continue;
         const socket = online.get(playerId);
@@ -198,6 +206,7 @@ export function createRealtimeServer(
             return z?.code === venue ? [{ room: z.room, people: set.size }] : [];
           })
           .sort((a, b) => a.room - b.room),
+      balanceChanged: (playerId) => online.get(playerId)?.emit(RealtimeEvents.MINIGAME_BALANCE),
       emit: (playerId, view) =>
         online.get(playerId)?.emit(RealtimeEvents.MINIGAME_STATE, view),
       now: Date.now,
@@ -216,6 +225,9 @@ export function createRealtimeServer(
       now: Date.now,
       setTimer: setMinigameTimer,
     }, minigame);
+  const audio = minigame && opts.minigameConfig && opts.minigameInviteBlocked && opts.areFriends &&
+    socialAudio(online, minigame, opts.minigameConfig, opts.minigameInviteBlocked, opts.areFriends, opts.chat);
+  if (audio) server.once("close", audio.close);
   if (minigame) server.once("close", () => minigame.close());
   if (invites) server.once("close", () => invites.close());
   const checkpointWrites = new Map<string, Promise<void>>();
@@ -250,7 +262,9 @@ export function createRealtimeServer(
         const guild = guilds.get(d.playerId);
         const tag = guild?.tag ?? null;
         const badge = guild?.badge ?? null;
-        if (d.guildTag === tag && d.guildBadge === badge) continue;
+        const title = guild?.activeTitleName ?? null;
+        if (d.guildTag === tag && d.guildBadge === badge && d.activeTitleName === title) continue;
+        d.activeTitleName = title;
         d.guildTag = tag;
         d.guildBadge = badge;
         s.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
@@ -303,36 +317,41 @@ export function createRealtimeServer(
     socket.disconnect(true);
   };
 
-  const stateOf = (d: SocketData): RealtimePlayerState => ({
-    playerId: d.playerId,
-    username: d.username,
-    x: d.pos?.x ?? null,
-    y: d.pos?.y ?? null,
-    riding: !!d.riding,
-    npcRideYaw: d.npcRideYaw,
-    shipperOnDuty: !!d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit,
-    ...(d.riding && d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.passengerVisit === d.cityVisit
-      ? { shipperPassenger: true } : {}),
-    shipperCareerTier: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
-      ? shipperDuty.get(d.playerId)?.tier ?? 0 : 0,
-    shipperWeeklyRank: shipperBadges.get(d.playerId) ?? null,
-    shipperCargoBoxSkin: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
-      ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
-    ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
-    vehicle: d.riding ? (d.interior?.exam?.vehicle ?? d.vehicle ?? null) : null,
-    vehiclePaint: d.riding && !d.interior?.exam ? d.vehiclePaint : undefined,
-    vehicleUpgrades: d.riding && !d.interior?.exam ? d.vehicleUpgrades : undefined,
-    vehiclePlate: d.riding && !d.interior?.exam ? d.vehiclePlate : undefined,
-    guildTag: d.guildTag, guildBadge: d.guildBadge,
-    ...(d.look ? { look: d.look } : {}),
-    ...(d.marriage ? d.marriage : {}),
-    petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
-    petName: d.interior ? null : d.walkingPet?.name ?? null,
-    petScale: d.interior ? null : d.walkingPet?.scale ?? null,
-    petBestie: d.interior ? null : d.walkingPet?.bestie ?? null,
-    petAccessory: d.interior ? null : d.walkingPet?.accessory ?? null,
-    petId: d.interior ? null : d.walkingPet?.id ?? null,
-  });
+  const stateOf = (d: SocketData): RealtimePlayerState => {
+    const badge = nameBadges.get(d.playerId) ?? null;
+    return {
+      playerId: d.playerId,
+      username: d.username,
+      x: d.pos?.x ?? null,
+      y: d.pos?.y ?? null,
+      riding: !!d.riding,
+      passengerVehicle: d.passengerVehicle,
+      npcRideYaw: d.npcRideYaw,
+      shipperOnDuty: !!d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit,
+      ...(d.riding && d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.passengerVisit === d.cityVisit
+        ? { shipperPassenger: true } : {}),
+      shipperCareerTier: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
+        ? shipperDuty.get(d.playerId)?.tier ?? 0 : 0,
+      shipperWeeklyRank: badge?.board === WEEKLY_BADGE_BOARDS.SHIPPER ? badge.rank : null,
+      weeklyBadge: badge, activeTitleName: d.activeTitleName,
+      shipperCargoBoxSkin: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
+        ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
+      ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
+      vehicle: d.riding ? (d.interior?.exam?.vehicle ?? d.vehicle ?? null) : null,
+      vehiclePaint: d.riding && !d.interior?.exam ? d.vehiclePaint : undefined,
+      vehicleUpgrades: d.riding && !d.interior?.exam ? d.vehicleUpgrades : undefined,
+      vehiclePlate: d.riding && !d.interior?.exam ? d.vehiclePlate : undefined,
+      guildTag: d.guildTag, guildBadge: d.guildBadge,
+      ...(d.look ? { look: d.look } : {}),
+      ...(d.marriage ? d.marriage : {}),
+      petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
+      petName: d.interior ? null : d.walkingPet?.name ?? null,
+      petScale: d.interior ? null : d.walkingPet?.scale ?? null,
+      petBestie: d.interior ? null : d.walkingPet?.bestie ?? null,
+      petAccessory: d.interior ? null : d.walkingPet?.accessory ?? null,
+      petId: d.interior ? null : d.walkingPet?.id ?? null,
+    };
+  };
 
   const loadWalkingPet = async (socket: GameSocket) => {
     const data = socket.data;
@@ -349,11 +368,15 @@ export function createRealtimeServer(
     return true;
   };
 
+  const convoy = createConvoys(opts, fail);
+  const pillion = createPillion(opts, fail);
   const { flushFuel, loadVehicle, drainFuel } = createVehicleRuntime(opts.vehicles, (socket, broadcast) => {
     const d = socket.data;
     if (!d.zoneId || !d.pos) return;
     writePresence(d);
     if (broadcast) {
+      convoy.move(socket);
+      pillion.update(socket);
       socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
     }
   });
@@ -371,7 +394,7 @@ export function createRealtimeServer(
           d.interior
             ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true, interiorCode: d.interior.code,
                 riding: !!d.riding, ...(d.interior.code === DRIVING_GROUND.code && d.pos ? { lobby: d.pos } : {}), ...(d.interior.exam && d.pos && d.zoneId === drivingGroundZone(d.playerId, d.interior.code)
-                  ? { exam: { ...d.pos, attemptId: d.interior.exam.id, cityVisit: d.cityVisit, vehicle: d.riding ? d.interior.exam.vehicle : null } }
+                  ? { exam: { ...d.pos, yaw: d.vehicleYaw, attemptId: d.interior.exam.id, cityVisit: d.cityVisit, vehicle: d.riding ? d.interior.exam.vehicle : null } }
                   : {}) }
             : { zoneId: d.zoneId ?? null, x: d.pos?.x ?? null, y: d.pos?.y ?? null,
                 cityVisit: d.cityVisit, riding: !!d.riding, vehicle: d.riding ? d.vehicle : null },
@@ -407,6 +430,7 @@ export function createRealtimeServer(
     return write;
   };
 
+  const sendMoves = createMoveSender();
   const setCell = (socket: GameSocket) => {
     const { zoneId, pos } = socket.data;
     const [cx, cy] = cellOf(pos!);
@@ -500,6 +524,7 @@ export function createRealtimeServer(
     }
     online.set(playerId, socket);
     writePresence(socket.data);
+    audio?.register(socket);
     if (minigame) registerMinigameHandlers(socket, minigame, invites);
     const jobs = opts.jobs && registerJobHandlers(socket, { store: opts.jobs, fail });
     socket.on(RealtimeEvents.SESSION_PING, (ack: unknown) => {
@@ -524,6 +549,7 @@ export function createRealtimeServer(
           "Đang vào phố hoặc đã ở ngoài phố rồi",
         );
       const lifecycle = ++socket.data.lifecycle;
+      socket.data.batchMoves = join.data.batchMoves;
       socket.data.joining = true;
       try {
         try {
@@ -573,6 +599,7 @@ export function createRealtimeServer(
         const guild = guilds?.get(playerId);
         socket.data.look = look;
         socket.data.marriage = marriage;
+        socket.data.activeTitleName = guild?.activeTitleName ?? null;
         socket.data.guildTag = guild?.tag ?? null;
         socket.data.guildBadge = guild?.badge ?? null;
         const restore = resumed && canResumeZone(resumed, socket.data, zoneSize) ? resumed : undefined;
@@ -589,6 +616,7 @@ export function createRealtimeServer(
         await enterZone(socket, restore?.zoneId ?? zoneAt(position)!, lifecycle);
         if (isCurrent(socket, lifecycle)) {
           socket.data.resumeKey = join.data.resumeKey;
+          convoy.join(socket, !!restore);
           zoneResume.clear(playerId);
           saveCheckpoint(socket.data, true);
           if (socket.data.zoneId) opts.onZoneJoin?.(playerId);
@@ -608,6 +636,7 @@ export function createRealtimeServer(
 
     const publishPosition = createPositionPublisher(socket, {
       stateOf, setCell, leaveZone, enterZone, isCurrent, writePresence, saveCheckpoint,
+      sendMoves,
       trackedPoiCodes: () => trackedPoiCodes,
       petRefreshMs: PET_PRESENCE_REFRESH_MS, refreshMs: PRESENCE_REFRESH_MS,
     });
@@ -633,22 +662,30 @@ export function createRealtimeServer(
         socket.emit(RealtimeEvents.RIDE_DRIVER, event);
       },
     });
+    convoy.register(socket);
+    pillion.register(socket, publishPosition, () => !!npcRide?.busy() || !!jobs?.busy() ||
+      (!!socket.data.cityVisit && shipperDuty.get(playerId)?.cityVisit === socket.data.cityVisit));
     const waitForMovement = registerMovement(socket, {
       banReconcileMs, shipper: opts.shipper,
       moderation: (id) => opts.chat.getModerationState(id),
-      blocked: () => !!npcRide?.busy(),
+      blocked: () => !!socket.data.passengerVehicle || !!npcRide?.busy(),
       fail, kickIfBanned, isCurrent, loadVehicle, flushFuel, checkEventVisit, writePresence,
-      onMove: () => jobs?.onMove(),
+      onMove: () => { jobs?.onMove(); pillion.update(socket); convoy.move(socket); },
       publishPosition,
     });
     registerInteriorHandlers(socket, {
-      blocked: () => !!npcRide?.busy(),
+      blocked: () => !!socket.data.passengerVehicle || !!npcRide?.busy(),
       leaveZone: (s, keepVisit) => {
+        convoy.leave(s);
+        pillion.update(s, true);
         leaveZone(s);
         if (!keepVisit) s.data.cityVisit = undefined;
         writePresence(s.data);
       },
-      enterZone,
+      enterZone: (s, zoneId, lifecycle) => {
+        minigame?.leaveSpectator(playerId, s.data.interior);
+        return enterZone(s, zoneId, lifecycle);
+      },
       fail,
       examEntry: async (s, destination) => {
         await waitForMovement();
@@ -672,6 +709,9 @@ export function createRealtimeServer(
     // Về nhà (vào cổng): lưu chỗ đứng để lần sau ra phố đứng đúng chỗ
 
     socket.on(RealtimeEvents.ZONE_LEAVE, () => {
+      convoy.leave(socket);
+      pillion.update(socket, true);
+      minigame?.disconnect(playerId);
       npcRide?.leave();
       socket.data.npcRideYaw = undefined;
       socket.data.resumeKey = undefined;
@@ -699,8 +739,9 @@ export function createRealtimeServer(
       nearbyRooms,
     });
 
-    socket.on("disconnect", () => {
-      npcRide?.leave();
+    socket.on("disconnect", (reason) => {
+      if (reason === "server shutting down") npcRide?.shutdown();
+      else npcRide?.leave();
       socket.data.npcRideYaw = undefined;
       jobs?.dispose();
       socket.data.lifecycle++;

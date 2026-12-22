@@ -32,6 +32,7 @@ function makeFakeSocket() {
     cb?: (ack: any) => void,
   ) => {
     if (
+      ev === RealtimeEvents.MINIGAME_LOBBY ||
       ev === RealtimeEvents.CHAT_SEND ||
       ev === RealtimeEvents.ZONE_JOIN ||
       ev === RealtimeEvents.ZONE_LEAVE ||
@@ -47,6 +48,37 @@ function makeFakeSocket() {
 }
 
 describe("Web realtime chat client (R7)", () => {
+  it("updates the convoy marker only while the leader is visible", () => {
+    const sock = makeFakeSocket();
+    const rt = createRealtimeClient({
+      onSnapshot: vi.fn(), onSpawn: vi.fn(), onMoved: vi.fn(), onDespawn: vi.fn(),
+      onCorrection: vi.fn(), onReplaced: vi.fn(), onReconnecting: vi.fn(), onError: vi.fn(),
+    }, () => sock as unknown as ReturnType<NonNullable<Parameters<typeof createRealtimeClient>[1]>>);
+    sock.emit(RealtimeEvents.PLAYER_SPAWN, {playerId:"lead",x:1,y:1});
+    sock.emit(RealtimeEvents.PLAYER_MOVED, [{id:"lead",x:2,y:3,riding:true}]);
+    expect(rt.nearbyPlayer("lead")).toMatchObject({x:2,y:3,riding:true});
+    sock.emit(RealtimeEvents.PLAYER_DESPAWN, {playerId:"lead"});
+    expect(rt.nearbyPlayer("lead")).toBeUndefined();
+  });
+  it("xóa bàn hết hạn khi nối lại và tải số dư sau tất toán", () => {
+    const sock = makeFakeSocket();
+    const onMinigameState = vi.fn();
+    const onMinigameBalance = vi.fn();
+    const rt = createRealtimeClient({
+      onSnapshot: vi.fn(), onSpawn: vi.fn(), onMoved: vi.fn(), onDespawn: vi.fn(),
+      onCorrection: vi.fn(), onReplaced: vi.fn(), onReconnecting: vi.fn(), onError: vi.fn(),
+      onMinigameState, onMinigameBalance,
+    }, () => sock as unknown as ReturnType<NonNullable<Parameters<typeof createRealtimeClient>[1]>>);
+    sock.emit(RealtimeEvents.MINIGAME_STATE, { venue: "cong_vien" });
+    rt.joinZone();
+    sock.emit(RealtimeEvents.ZONE_SNAPSHOT, { zoneId: "city", players: [] });
+    sock.emitted.find((e) => e.ev === RealtimeEvents.MINIGAME_LOBBY)?.cb?.({ ok: true, myTableId: null });
+    expect(onMinigameState).toHaveBeenLastCalledWith(null);
+    sock.emit(RealtimeEvents.MINIGAME_BALANCE);
+    expect(onMinigameBalance).toHaveBeenCalledOnce();
+    rt.dispose();
+  });
+
   it("reuses the exam resume key on reload and clears it on exit", () => {
     const storage = new Map<string, string>();
     vi.stubGlobal("sessionStorage", {
@@ -87,7 +119,7 @@ describe("Web realtime chat client (R7)", () => {
     sock.emit(RealtimeEvents.PLAYER_MOVED, move);
     expect(onMoved).toHaveBeenCalledWith(expect.objectContaining({ username: "An", x: 1.2, npcRideYaw: -Math.PI / 2 }));
     sock.emit(RealtimeEvents.PLAYER_STATE, { ...player, vehicle: "bicycle", riding: true });
-    sock.emit(RealtimeEvents.PLAYER_MOVED, { ...move, riding: true });
+    sock.emit(RealtimeEvents.PLAYER_MOVED, [{ ...move, riding: true }]);
     expect(onMoved).toHaveBeenLastCalledWith(expect.objectContaining({ vehicle: "bicycle", vehicleYaw: -Math.PI / 2, npcRideYaw: undefined }));
     sock.emit(RealtimeEvents.PLAYER_DESPAWN, { playerId: "p" });
     sock.emit(RealtimeEvents.PLAYER_MOVED, move);

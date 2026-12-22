@@ -12,7 +12,7 @@ import {
   PerspectiveCamera,
   useEnvironment,
 } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import {
   Suspense,
   useCallback,
@@ -22,6 +22,7 @@ import {
   type ComponentRef,
 } from "react";
 import { WebGPURenderer } from "three/webgpu";
+import { framePhoto } from "../lib/frame-photo";
 import styles from "./VehiclePreview.module.css";
 
 const EXTERIOR = [
@@ -74,12 +75,30 @@ function Model({
   );
 }
 
+function PhotoCapture({ capture }: { capture: (blob: Blob | null) => void }) {
+  // Copy before the browser presents and clears the canvas.
+  const pending = useRef(true);
+  useFrame(({ gl, scene, camera }) => {
+    gl.render(scene, camera);
+    if (!pending.current) return;
+    pending.current = false;
+    try {
+      gl.domElement.toBlob(capture, "image/png");
+    } catch {
+      capture(null);
+    }
+  }, 1);
+  return null;
+}
+
 export default function VehicleScene({
   kind,
   customization,
   upgrades,
 }: VehicleSceneProps) {
   const [ready, setReady] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const [error, setError] = useState("");
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [shot, setShot] = useState<Shot>(EXTERIOR[0]);
@@ -153,6 +172,18 @@ export default function VehicleScene({
             return renderer;
           }}
         >
+          {capturing && (
+            <PhotoCapture
+              capture={async (blob) => {
+                setCapturing(false);
+                try {
+                  await framePhoto(blob);
+                } catch {
+                  setError("Không lưu được ảnh. Hãy thử lại.");
+                }
+              }}
+            />
+          )}
           <group scale={eye ? 3 : 1.55}>
             <mesh position={[0, -0.055, 0]}>
               <cylinderGeometry args={[1, 1, 0.1, 96]} />
@@ -209,6 +240,18 @@ export default function VehicleScene({
         <>
           {!seated && <p>Kéo để xoay · Cuộn hoặc chụm để thu phóng</p>}
           <div className={styles.actions}>
+            <button
+              type="button"
+              className="gpn-btn sm"
+              disabled={capturing}
+              onClick={() => {
+                setError("");
+                setCapturing(true);
+              }}
+            >
+              Chụp PNG
+            </button>
+            {error && <span role="alert">{error}</span>}
             {EXTERIOR.map((preset) => (
               <button
                 key={preset.label}

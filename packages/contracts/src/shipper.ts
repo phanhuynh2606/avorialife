@@ -195,6 +195,7 @@ export type ShipperOfferEvent = z.infer<typeof ShipperOfferEventSchema>;
 export const ShipperShiftCommandSchema = z.object({ receiving: z.boolean() }).strict();
 export const SHIPPER_DRIVING_FAULT = {
   CRASH: "crash",
+  RED_LIGHT: "redLight",
   SIDEWALK: "sidewalk",
   BRAKE: "brake",
   ROUGH: "rough",
@@ -329,7 +330,8 @@ export const ShipperBoardSchema = z.object({
     rainEndsAt: z.number().nullable(),
   }).optional(),
   unlockLevel: z.number().int(),
-  advancedUnlockLevel: z.number().int().optional(),
+  motorbikeUnlockLevel: z.number().int(),
+  carUnlockLevel: z.number().int(),
   unlocked: z.boolean(),
   hasVehicle: z.boolean(),
   canCarryPassenger: z.boolean(),

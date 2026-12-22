@@ -4,6 +4,7 @@ export { FARM, Yard } from "./farm";
 export { Surroundings } from "./surroundings";
 export { GameCanvas, rendererInfo } from "./GameCanvas";
 export { DrivingGround } from "./interior/DrivingGround";
+export { applyDrift, leavesDriftMarks } from "./hanoi/drift";
 export { initKtx2Loader } from "./gltf-ktx2";
 export { AVORIA_CITY_PREVIEW } from "./city-layout-preview";
 export * from "./audio/sfx";
@@ -64,5 +65,5 @@ export {
   proceduralBuildings,
   frontagePaint,
 } from "./hanoi/hanoi-houses";
-export { setJobMarkers, type JobMarkerState } from "./job-markers";
+export { setShopSigns, setJobMarkers, type JobMarkerState } from "./job-markers";
 export { setCityDiscoveryMarkers } from "./CityWorkMarkers";

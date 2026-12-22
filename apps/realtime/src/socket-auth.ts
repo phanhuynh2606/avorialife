@@ -18,6 +18,7 @@ export interface WalkingPet {
 }
 
 export interface SocketData {
+  passengerVehicle?: string;
   npcRideYaw?: number;
   walkingPet?: WalkingPet | null;
   petLoadVersion?: number;
@@ -25,6 +26,7 @@ export interface SocketData {
   playerId: string;
   username: string;
   sid?: string;
+  activeTitleName?: string | null;
   guildTag?: string | null;
   guildBadge?: string | null;
   // vùng phố ZoneId hoặc phòng trong nhà "in:<mã>"
@@ -34,6 +36,7 @@ export interface SocketData {
   /** Đang trong phòng nào; door = chỗ cửa ngoài phố (presence/checkpoint dùng chỗ này). */
   interior?: InteriorSocketData["interior"];
   cell?: string;
+  batchMoves?: boolean;
   vehiclePaint?: import("@avoria/game-config").VehiclePaint;
   vehicleUpgrades?: import("@avoria/game-config").VehicleUpgradeLevels;
   vehiclePlate?: string;
@@ -51,6 +54,7 @@ export interface SocketData {
   look?: RealtimeLook | null;
   marriage?: RealtimeMarriage | null;
   lastMoveAt: number;
+  rideSpeed?: number;
   // Giây chưa dùng của các gói trước (≤ MOVE_CREDIT_MAX_S): gói đến dồn do mạng giật vẫn hợp lệ
   moveCredit?: number;
   presenceAt: number;

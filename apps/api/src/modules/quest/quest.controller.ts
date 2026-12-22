@@ -16,6 +16,11 @@ export class QuestController {
   constructor(private readonly questService: QuestService) {}
 
   // Danh sách nhiệm vụ tân thủ, nhiệm vụ ngày và mốc khai hoang kèm tiến độ
+  @Get(ApiRoutes.QUESTS.CAREERS)
+  careers(@CurrentUser() user: JwtPayload) {
+    return this.questService.careers(user.playerId);
+  }
+
   @Get()
   public async list(@CurrentUser() user: JwtPayload) {
     return await this.questService.list(user.playerId);

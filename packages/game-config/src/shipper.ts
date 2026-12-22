@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { POIS, findCityNavigationRoute, findCityRoute } from "./hanoi-world";
+import { POIS, SHOP_SITES, findCityNavigationRoute, findCityRoute } from "./hanoi-world";
 import { routeLength, SEED_SHOP_POI, SNACK_SHOP_POI, TEA_SHOP_POI, type VehicleDef } from "./world";
 import { FISHING_CONFIG } from "./fishing";
 import { DRIVING_LICENSE, DrivingExamConfigSchema, type DrivingLicense } from "./driving-exam";
@@ -77,12 +77,20 @@ const routeMeters = z
   .strict()
   .refine((r) => r.min < r.max, "min phải nhỏ hơn max");
 const BIKE_ORDERS = { routeMeters: { min: 80, max: 450 }, maxFeeXu: 60 };
-const ADVANCED_UNLOCK_LEVEL = 18;
+// PO 21/12/2026: mở đơn xe máy/ô tô từ Lv10 (trước 18 ≈ 60 giờ chơi); giá xe là chặn mềm.
+const MOTORBIKE_UNLOCK_LEVEL = 10;
+const CAR_UNLOCK_LEVEL = 10;
 const FARE_TIERS = [{ fromOrder: 1, pct: 1 }, { fromOrder: 11, pct: 0.5 }, { fromOrder: 31, pct: 0.1 }];
 const DAILY_XP_MILESTONES = [{ orders: 5, xp: 50 }, { orders: 10, xp: 100 }, { orders: 20, xp: 200 }];
 const DISTANCE_FARE = { baseXu: 100, xuPerMeter: 0.5 };
 const PIN_WRONG_ATTEMPTS = 3;
 const ratio = z.number().min(0).max(1);
+export const TrafficSignalSchema = z.object({
+  greenSeconds: positiveInt.max(300).default(30),
+  yellowSeconds: positiveInt.max(30).default(3),
+  allRedSeconds: positiveInt.max(30).default(2),
+  redLightSpeedMps: z.number().nonnegative().max(50).default(2),
+}).strict();
 const reviewLines = z.array(z.string().trim().min(1).max(240)).min(1).max(12);
 const ratingWeights = z.object({
   safety: ratio,
@@ -147,7 +155,8 @@ const shipperFields = z
   .object({
     npcRide,
     unlockLevel: positiveInt.max(50),
-    advancedUnlockLevel: positiveInt.max(50).default(ADVANCED_UNLOCK_LEVEL),
+    motorbikeUnlockLevel: positiveInt.max(50).default(MOTORBIKE_UNLOCK_LEVEL),
+    carUnlockLevel: positiveInt.max(50).default(CAR_UNLOCK_LEVEL),
     bikeOrders: z.object({ routeMeters, maxFeeXu: positiveInt }).strict().default(BIKE_ORDERS),
     vipReputation: positiveInt,
     vipMinRating: z.number().min(1).max(5).default(4.5),
@@ -155,6 +164,7 @@ const shipperFields = z
     ratingWeights: ratingWeights.default({ safety: 0.4, punctuality: 0.3, comfort: 0.2, courtesy: 0.1 }),
     refuseCourtesyLoss: ratio.default(1 / PIN_WRONG_ATTEMPTS),
     // Mặc định cân bằng chờ PO chốt, có thể điều chỉnh qua bản Published.
+    trafficSignals: TrafficSignalSchema.default({}),
     ratingRules: z.object({
       onTimePct: z.number().gt(0).lt(1),
       speedLimitMps: z.number().positive().max(50),
@@ -179,8 +189,8 @@ const shipperFields = z
       starThresholds: [0.45, 0.6, 0.75, 0.9],
     }),
     ratingPenalties: z.object({
-      crash: ratio, sidewalk: ratio, brake: ratio, rough: ratio, speeding: ratio,
-    }).strict().default({ crash: 0.75, sidewalk: 0.15, brake: 0.15, rough: 0.15, speeding: 0.1 }),
+      redLight: ratio.default(0.3), crash: ratio, sidewalk: ratio, brake: ratio, rough: ratio, speeding: ratio,
+    }).strict().default({ redLight: 0.3, crash: 0.75, sidewalk: 0.15, brake: 0.15, rough: 0.15, speeding: 0.1 }),
     tipByStars: z.tuple([ratio, ratio, ratio, ratio, ratio]).refine(
       (values) => values.every((value, i) => value >= (values[i - 1] ?? 0)),
       "Tỉ lệ boa phải tăng hoặc giữ nguyên theo số sao",
@@ -294,7 +304,11 @@ const waitError = {
   message: "Giờ cao điểm phải có thời gian chờ ngắn hơn hoặc bằng giờ thường",
 };
 
-export const ShipperSchema = shipperFields.refine(validWait, waitError);
+export const ShipperSchema = z.preprocess((input) => {
+  if (!input || typeof input !== "object" || !("advancedUnlockLevel" in input)) return input;
+  const { advancedUnlockLevel, ...fields } = input;
+  return { motorbikeUnlockLevel: advancedUnlockLevel, carUnlockLevel: advancedUnlockLevel, ...fields };
+}, shipperFields.refine(validWait, waitError));
 export type ShipperConfig = z.infer<typeof ShipperSchema>;
 export type ShipperVehicleTier =
   (typeof SHIPPER_VEHICLE_TIER)[keyof typeof SHIPPER_VEHICLE_TIER];
@@ -312,7 +326,8 @@ export function shipperVehicleAllowed(
 
 const defaults = shipperFields.omit({ drivingExam: true }).refine(validWait, waitError).parse({
   unlockLevel: 5,
-  advancedUnlockLevel: ADVANCED_UNLOCK_LEVEL,
+  motorbikeUnlockLevel: MOTORBIKE_UNLOCK_LEVEL,
+  carUnlockLevel: CAR_UNLOCK_LEVEL,
   bikeOrders: BIKE_ORDERS,
   vipReputation: 100,
   registrationFeeXu: 100,
@@ -347,7 +362,9 @@ export const SHIPPER_CONFIG: ShipperConfig = {
 };
 
 export const shipperUnlockLevel = (cfg: ShipperConfig, rank: ShipperClass) =>
-  rank === SHIPPER_CLASS.BIKE ? cfg.unlockLevel : Math.max(cfg.unlockLevel, cfg.advancedUnlockLevel);
+  rank === SHIPPER_CLASS.BIKE
+    ? cfg.unlockLevel
+    : Math.max(cfg.unlockLevel, rank === SHIPPER_CLASS.MOTO ? cfg.motorbikeUnlockLevel : cfg.carUnlockLevel);
 
 export interface ShipperRoute {
   kind: ShipperKind;
@@ -359,7 +376,7 @@ export interface ShipperRoute {
 export type ShipperKind = (typeof SHIPPER_KIND)[keyof typeof SHIPPER_KIND];
 
 // Cổng về vườn là cửa dịch chuyển, không phải chỗ giao nhận
-const NOT_STOP = new Set(["cong_xom_vuon"]);
+const NOT_STOP = new Set(["cong_xom_vuon", ...SHOP_SITES.map(site => site.code)]);
 const ROUTE_TRIES = 24;
 
 /**

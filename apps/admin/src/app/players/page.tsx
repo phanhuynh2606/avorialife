@@ -1,5 +1,8 @@
 "use client";
 
+import { EmptyList } from "../../components/EmptyList";
+import { CodeDetails } from "../../components/CodeDetails";
+import { ledgerLabel } from "../../constants/ledger-labels";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, MapPin, Search, ShieldOff, Unlock, VolumeX, Wallet } from "lucide-react";
@@ -61,6 +64,12 @@ export interface PlayerDetail {
   }[];
 }
 
+const statusLabels: Record<string, string> = {
+  active: "Đang hoạt động",
+  muted: "Đang cấm chat",
+  banned: "Bị khóa",
+};
+
 const MODERATION_LABELS: Record<string, string> = {
   AUTO_MUTE: "Tự động cấm chat",
   MUTE: "Cấm chat",
@@ -74,7 +83,7 @@ const MODERATION_LABELS: Record<string, string> = {
 export default function PlayersPage() {
   const {
     players,
-    playersHasMore,
+    playersHasMore, loading, accessDenied, loadErrors, playerSearchError,
     playerQuery,
     searchPlayers,
     ledger,
@@ -82,6 +91,7 @@ export default function PlayersPage() {
     updatePlayerStatus,
   } = useAdminStore();
   const [detail, setDetail] = useState<PlayerDetail | null>(null);
+  const [ledgerStatus, setLedgerStatus] = useState("Đang tải…");
   const [detailError, setDetailError] = useState("");
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState(playerQuery);
@@ -119,10 +129,10 @@ export default function PlayersPage() {
     (p) => statusFilter === "all" || p.status === statusFilter,
   );
 
-  const selectedPlayer =
-    players.find((p) => p.id === selectedPlayerId) ||
-    filteredPlayers[0] ||
-    players[0];
+  const selectedPlayer = playerSearchError
+    ? undefined
+    : (filteredPlayers.find((p) => p.id === selectedPlayerId) ??
+      filteredPlayers[0]);
 
   useEffect(() => {
     if (!selectedPlayer?.id) return;
@@ -137,9 +147,14 @@ export default function PlayersPage() {
       .catch((error: Error) => {
         if (active) setDetailError(error.message);
       });
-    loadLedger(selectedPlayer.id).catch((error: Error) => {
-      if (active) setDetailError(error.message);
-    });
+    setLedgerStatus("Đang tải…");
+    loadLedger(selectedPlayer.id)
+      .then(() => {
+        if (active) setLedgerStatus("");
+      })
+      .catch((error: Error) => {
+        if (active) setLedgerStatus("Lỗi tải giao dịch. " + error.message);
+      });
     return () => {
       active = false;
     };
@@ -193,7 +208,7 @@ export default function PlayersPage() {
       <div className="flex flex-1 flex-col gap-6">
         <PageHeader
           title="Người chơi"
-          description="Tra cứu hồ sơ tài khoản, tiến trình nông trại, ví tiền và lịch sử sổ cái. 1 Account : 1 Player : 1 Character (ADR-004 & ADR-005)."
+          description="Tra cứu hồ sơ tài khoản, tiến trình nông trại, ví tiền và lịch sử sổ cái."
         />
 
         <div className="grid flex-1 grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -206,7 +221,7 @@ export default function PlayersPage() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tên, Player ID, email…"
+                  placeholder="Tên, mã người chơi, email…"
                   className="h-9 pl-9"
                 />
               </div>
@@ -219,17 +234,27 @@ export default function PlayersPage() {
                     Mọi trạng thái ({players.length}
                     {playersHasMore ? "+" : ""})
                   </SelectItem>
-                  <SelectItem value="active">Đang hoạt động</SelectItem>
-                  <SelectItem value="muted">Đang cấm chat (Mute)</SelectItem>
-                  <SelectItem value="banned">Bị khóa (Banned)</SelectItem>
+                  {Object.entries(statusLabels).map(([status, label]) => (
+                    <SelectItem key={status} value={status}>{label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <ul className="flex-1 divide-y divide-border/70 overflow-y-auto">
-              {filteredPlayers.length === 0 ? (
+              {filteredPlayers.length === 0 || playerSearchError ? (
                 <li className="p-8 text-center text-sm text-muted-foreground">
-                  Không tìm thấy người chơi phù hợp.
+                  <EmptyList
+                    denied={accessDenied.includes("Người chơi")}
+                    loading={loading || (!playerSearchError && searchQuery !== playerQuery)}
+                    error={playerSearchError || (loadErrors.includes("Người chơi") ? "Không tải được người chơi." : undefined)}
+                    filters={[searchQuery, statusLabels[statusFilter]].filter(Boolean).join(" · ")}
+                    clear={() => {
+                      setStatusFilter("all");
+                      setSearchQuery("");
+                      if (!playerQuery) void searchPlayers("");
+                    }}
+                  />
                 </li>
               ) : (
                 filteredPlayers.map((p) => {
@@ -259,7 +284,7 @@ export default function PlayersPage() {
                         </div>
                         <div className="mt-1 flex items-center justify-between gap-2">
                           <span className="truncate font-mono text-xs text-muted-foreground">
-                            {p.id}
+                            {p.id.slice(0, 8)}…
                           </span>
                           <StatusBadge variant={p.status} />
                         </div>
@@ -268,7 +293,7 @@ export default function PlayersPage() {
                   );
                 })
               )}
-              {playersHasMore && (
+              {!playerSearchError && playersHasMore && (
                 <li className="p-3 text-center">
                   <Button
                     type="button"
@@ -305,15 +330,13 @@ export default function PlayersPage() {
                             ? "Không tải được vị trí"
                             : "…"
                           : detail.presence
-                            ? `Online · ${detail.presence.indoors ? "trong nhà" : (detail.presence.zoneId ?? "ngoài phố")}`
-                            : "Không ở ngoài phố / offline"}
+                            ? `Trực tuyến · ${detail.presence.indoors ? "trong nhà" : (detail.presence.zoneId ?? "ngoài phố")}`
+                            : "Không ở ngoài phố hoặc đã ngoại tuyến"}
                       </span>
                     </div>
+                    <CodeDetails title="Mã người chơi" code={selectedPlayer.id} />
                     <p className="text-xs text-muted-foreground truncate">
-                      <span className="font-mono text-foreground/80">
-                        {selectedPlayer.id}
-                      </span>{" "}
-                      · {selectedPlayer.email} · Đăng ký{" "}
+                      {selectedPlayer.email} · Đăng ký{" "}
                       {selectedPlayer.registeredAt}
                     </p>
                   </div>
@@ -377,7 +400,7 @@ export default function PlayersPage() {
                   items={[
                     { id: "overview", label: "Tổng quan" },
                     { id: "inventory", label: "Túi đồ" },
-                    { id: "ledger", label: "Ledger" },
+                    { id: "ledger", label: "Sổ giao dịch" },
                     {
                       id: "activity",
                       label: "Hoạt động & Vi phạm",
@@ -429,7 +452,7 @@ export default function PlayersPage() {
                         href={`/economy?playerId=${selectedPlayer.id}`}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                       >
-                        Mở trong Ví &amp; Ledger
+                        Mở trong Ví và sổ giao dịch
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
@@ -442,7 +465,7 @@ export default function PlayersPage() {
                             <TableHead>Loại giao dịch</TableHead>
                             <TableHead>Biến động</TableHead>
                             <TableHead>Số dư sau</TableHead>
-                            <TableHead>Diễn giải</TableHead>
+                            <TableHead>Chi tiết</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -452,7 +475,7 @@ export default function PlayersPage() {
                                 colSpan={5}
                                 className="py-8 text-center text-muted-foreground"
                               >
-                                Chưa có giao dịch nào cho người chơi này.
+                                {ledgerStatus || "Chưa có dữ liệu."}
                               </TableCell>
                             </TableRow>
                           ) : (
@@ -465,7 +488,7 @@ export default function PlayersPage() {
                                 </TableCell>
                                 <TableCell>
                                   <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium">
-                                    {entry.type}
+                                    {ledgerLabel(entry.type)}
                                   </span>
                                 </TableCell>
                                 <TableCell
@@ -484,7 +507,7 @@ export default function PlayersPage() {
                                   {entry.balanceAfter.toLocaleString()}
                                 </TableCell>
                                 <TableCell className="text-muted-foreground">
-                                  {entry.reason}
+                                  <CodeDetails title="Mã giao dịch" code={entry.id} /><CodeDetails title="Mã loại" code={entry.type} />
                                 </TableCell>
                               </TableRow>
                             ))

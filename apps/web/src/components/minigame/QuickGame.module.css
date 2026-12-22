@@ -1,0 +1,88 @@
+.box {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  margin: auto;
+  width: min(100%, 440px);
+  padding: 12px;
+  box-sizing: border-box;
+  color: #ffeac1;
+}
+.box :is(h3, h4, p) {
+  margin: 0;
+  line-height: 1.45;
+}
+.box button {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.track {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.track button {
+  height: clamp(145px, 38dvh, 340px);
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  display: grid;
+  align-items: end;
+  padding: 6px;
+  background: linear-gradient(#1c1728, #41253d);
+  border: 1px solid #966851;
+  border-radius: 12px;
+  color: #ffedce;
+  font-weight: bold;
+  font-size: 18px;
+  cursor: pointer;
+  --note: #6ce4db;
+}
+.track button:nth-child(even) {
+  --note: #ff9779;
+}
+.track button:active {
+  background: #794642;
+}
+.track button:before,
+.track i {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 100%;
+  top: 80%;
+  height: 3px;
+  background: #ffdb77;
+  transform: translateY(-50%);
+}
+.track i {
+  left: 9%;
+  width: 82%;
+  height: 14px;
+  border-radius: 8px;
+  background: var(--note);
+  box-shadow: 0 0 14px var(--note);
+}
+
+.meter {
+  position: relative;
+  background: #342135;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #966851;
+}
+.meter span,
+.meter i {
+  position: absolute;
+  inset-block: 0;
+  background: #ffc044;
+  border-radius: 6px;
+}
+.meter i {
+  inset-block: -4px;
+  background: white;
+  width: 5px;
+  transform: translateX(-50%);
+  box-shadow: 0 0 4px black;
+}

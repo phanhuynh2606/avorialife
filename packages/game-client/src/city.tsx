@@ -9,6 +9,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { RIDE_PHASE } from "@avoria/contracts";
 import {
+  SHOP_SITES, JOB_CENTER, WARD_CONTACT_NPC,
   DRIVING_GROUND,
   FUEL_STATIONS,
   NPCS,
@@ -36,7 +37,7 @@ import {
   type PoiDef,
 } from "@avoria/game-config";
 import { CONTEXT_ACTION, type GameBridge, type GameCommand } from "./bridge";
-import { offsetNavTrail } from "./hanoi/nav-trail-lanes";
+import { NAV_TRAIL_NAME, brakeWarning, distanceToNextTurn, offsetNavTrail, routeTurns } from "./hanoi/nav-trail-lanes";
 import { useContextInteraction } from "./hooks/use-context-interaction";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
@@ -44,6 +45,8 @@ import { HanoiPerimeter } from "./hanoi/HanoiPerimeter";
 import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
 import { NPC_ACTION } from "./npc-animation";
+import { useShopSigns } from "./job-markers";
+import { TrafficSignals } from "./hanoi/TrafficSignals";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { useStreetNpcDialogue } from "./hooks/use-street-npc-dialogue";
 import { RemotePlayers } from "./RemotePlayers";
@@ -208,7 +211,7 @@ const CityNpc = memo(function CityNpc({
             }}
           >
             <Suspense fallback={null}>
-              <NpcModel code={code} action={near ? NPC_ACTION.GREET : NPC_ACTION.IDLE} isVisible={isVisible} />
+              <NpcModel code={poi.code === JOB_CENTER ? WARD_CONTACT_NPC : code} action={near ? NPC_ACTION.GREET : NPC_ACTION.IDLE} isVisible={isVisible} />
             </Suspense>
           </group>
           <CityNpcPlate name={mark ? `${mark}  ${name}` : name} subtitle={poi.name} labels={labels} />
@@ -447,6 +450,26 @@ const interactionSpots = POIS.flatMap((poi) => {
   }));
 });
 
+function StreetShopSigns() {
+  const player = usePlayerPos();
+  const signs = useShopSigns();
+  const [near, setNear] = useState(0);
+  useFrame(() => {
+    let best = 14, slot = 0;
+    for (const site of SHOP_SITES) {
+      const d = Math.hypot(site.at.x-player.x,site.at.y-player.z);
+      if (d < best) { best = d; slot = site.slot; }
+    }
+    if (slot !== near) setNear(slot);
+  });
+  const site = SHOP_SITES[near-1];
+  if (!site) return null;
+  const {x,y} = site.at;
+  return <group position={[x,citySurfaceHeight(x,y),y]}>
+    <CityNpcPlate name={signs[near-1] ?? (signs.length ? "Chưa mở" : "Mặt bằng cho thuê")} subtitle={site.name} />
+  </group>;
+}
+
 function PoiZones({ bridge }: { bridge: GameBridge }) {
   const markers = useRef<THREE.InstancedMesh>(null);
   const outline = useMemo(() => makeSquareFrameGeometry(1, 0.055), []);
@@ -488,6 +511,7 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
 
   return (
     <group>
+      <StreetShopSigns />
       <instancedMesh ref={markers} args={[outline, undefined, interactionSpots.length]}>
         <meshBasicMaterial color="#63e48b" transparent opacity={0.72} depthWrite={false} />
       </instancedMesh>
@@ -511,6 +535,8 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
 /** Sông Bến Sen: mặt nước ánh trời, sóng nhẹ bằng pháp tuyến nhiễu (không dời đỉnh). */
 
 const NAV_ARROW_END_GAP = 6;
+const NAV_GREEN = new THREE.Color("#49e06c");
+const NAV_ORANGE = new THREE.Color("#ff9329");
 
 /** Dải mũi tên 3D trên mặt phố bám theo lộ trình dẫn đường từ CityPoiNav. */
 function NavTrail({ bridge }: { bridge: GameBridge }) {
@@ -519,6 +545,10 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
   const [practice, setPractice] = useState<Extract<GameCommand, { type: "shipperPractice" }> | null>(null);
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const matRef = useRef<THREE.MeshBasicMaterial>(null);
+  const speed = useRef(0);
+  const place = useRef<{ x: number; y: number } | null>(null);
+  const warning = useRef({ target: 0, shown: 0 });
+  const turns = useMemo(() => routeTurns(normalRoute), [normalRoute]);
 
   useEffect(
     () =>
@@ -528,9 +558,24 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
       }),
     [bridge],
   );
-  useEffect(() => bridge.onEvent((event) => {
-    if (event.type === "rideControls") setDriving(event.riding);
-  }), [bridge]);
+  useEffect(() => {
+    // Mũi tên đổi sang cam khi quãng phanh v²/(2·a) của xe tiến sát khúc cua kế tiếp.
+    // Tính theo lần báo vị trí (~7 lần/giây) chứ không mỗi khung hình; đi bộ luôn xanh.
+    const update = () => {
+      warning.current.target = driving && normalRoute.length > 1
+        ? brakeWarning(speed.current, distanceToNextTurn(normalRoute, place.current ?? normalRoute[0]!, turns))
+        : 0;
+    };
+    update();
+    return bridge.onEvent((event) => {
+      if (event.type === "rideControls") setDriving(event.riding);
+      if (event.type === "cityMove") {
+        place.current = event;
+        speed.current = event.speed ?? 0;
+        update();
+      }
+    });
+  }, [bridge, normalRoute, turns, driving]);
   const practiceRoute = useMemo(() => {
     const shop = POIS.find((p) => p.code === SHIPPER_GEAR_POI);
     return practice && shop ? findCityRoute(shop.at, SHIPPER_PRACTICE_PARK, true) : null;
@@ -587,16 +632,20 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
     mesh.instanceMatrix.needsUpdate = true;
   }, [markers]);
 
-  useFrame(({ clock }) => {
-    if (matRef.current && markers.length > 0) {
-      matRef.current.opacity = 0.68 + Math.sin(clock.elapsedTime * 4) * 0.22;
-    }
+  useFrame(({ clock }, delta) => {
+    const material = matRef.current;
+    if (!material || markers.length === 0) return;
+    material.opacity = 0.68 + Math.sin(clock.elapsedTime * 4) * 0.22;
+    // Bật nhanh, tắt chậm để cảnh báo không nhấp nháy theo nhịp làm tròn của cityMove.
+    const { target, shown } = warning.current;
+    warning.current.shown = shown + (target - shown) * (1 - Math.exp(-delta / (target > shown ? 0.12 : 0.4)));
+    material.color.lerpColors(NAV_GREEN, NAV_ORANGE, warning.current.shown);
   });
 
   const end = route.at(-1);
   if (!practice && (!end || route.length < 2)) return null;
   return (
-    <group>
+    <group name={NAV_TRAIL_NAME}>
       {markers.length > 0 && (
         <instancedMesh
           ref={meshRef}
@@ -673,21 +722,23 @@ export function City({
   }, [readiness, onGeometryReady]);
   return (
     <>
-      <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
-        <HanoiGeometry rain={rain} map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
-        <HanoiPerimeter bounds={HANOI_MAP.bounds} />
-        {walkReady && <HanoiDetails
-          fallingLeaves={ambientEnabled && ambientTier !== "Thấp"}
-          bridge={bridge}
-          night={night}
-          lampLights={lampLights}
-          landmarkRange={landmarkRange}
-          landmarkShadow={landmarkShadow}
-          deferDetails={deferDetails}
-          streamLandmarks={streamLandmarks}
-          onReady={detailsReady}
-        />}
-      </group>
+      <TrafficSignals bridge={bridge}>
+        <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
+          <HanoiGeometry rain={rain} map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
+          <HanoiPerimeter bounds={HANOI_MAP.bounds} />
+          {walkReady && <HanoiDetails
+            fallingLeaves={ambientEnabled && ambientTier !== "Thấp"}
+            bridge={bridge}
+            night={night}
+            lampLights={lampLights}
+            landmarkRange={landmarkRange}
+            landmarkShadow={landmarkShadow}
+            deferDetails={deferDetails}
+            streamLandmarks={streamLandmarks}
+            onReady={detailsReady}
+          />}
+        </group>
+      </TrafficSignals>
       <CityNpcs bridge={bridge} rain={rain} />
       <group visible={!takingPhoto}><CityWorkMarkers /></group>
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />

@@ -168,21 +168,56 @@ function skylineTexture() {
 }
 
 /** Đom đóm bay nhẹ quanh vườn & bờ ao khi trời tối, chỉ dùng 1 InstancedMesh. */
-function Fireflies({ night }: { night: number }) {
+export function Fireflies({ night, crowns }: { night: number; crowns: [number, number, number][] }) {
   const tex = useTexture("/textures/surroundings/particle_dom_dom.png");
   tex.colorSpace = THREE.SRGBColorSpace;
+  return <Swarm night={night} tex={tex} crowns={crowns} />;
+}
+
+function DayInsects({ bee }: { bee: boolean }) {
+  const tex = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 96;
+    const ctx = canvas.getContext("2d")!;
+    const oval = (x: number, y: number, rx: number, ry: number, angle: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    for (const side of [-1, 1]) {
+      const x = 48 + side * 21;
+      if (bee) oval(x, 31, 14, 22, side * 0.7, "#eefaff");
+      else {
+        oval(x, 62, 16, 19, -side * 0.65, "#5473cd");
+        oval(x, 34, 19, 30, side * 0.68, "#294068");
+        oval(x, 34, 15, 24, side * 0.68, "#73dcff");
+        oval(x + side * 7, 24, 6, 7, 0, "#fff9da");
+      }
+    }
+    oval(48, 54, bee ? 34 : 5, bee ? 20 : 28, 0, "#38252b");
+    if (bee) for (const x of [36, 53]) oval(x, 54, 6, 18, 0, "#ffcb39");
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  }, [bee]);
+  useDispose(tex, map => map.dispose());
+  return <Swarm night={0} tex={tex} bee={bee} />;
+}
+
+function Swarm({ night, tex, bee, crowns }: { crowns?: [number, number, number][]; night: number; tex: THREE.Texture; bee?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const seeds = useMemo(() => {
-    let s = 37;
+    let s = bee ? 91 : 37;
     const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    return Array.from({ length: 28 }, () => ({
+    return Array.from({ length: bee === undefined ? 28 : 10 }, () => ({
       x: (r() - 0.5) * 38,
       y: 0.7 + r() * 2.1,
       z: (r() - 0.5) * 32,
       p: r() * Math.PI * 2,
       sp: 0.6 + r() * 0.9,
     }));
-  }, []);
+  }, [bee]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   useEffect(() => {
     const m = ref.current;
@@ -191,10 +226,10 @@ function Fireflies({ night }: { night: number }) {
     dummy.updateMatrix();
     for (let i = 0; i < seeds.length; i++) m.setMatrixAt(i, dummy.matrix);
     m.instanceMatrix.needsUpdate = true;
-  }, [dummy, seeds.length, night]);
+  }, [dummy, seeds.length]);
   useFrame(({ clock, camera }) => {
     const m = ref.current;
-    if (!m || night <= 0.15) return;
+    if (!m) return;
     const t = clock.elapsedTime;
     for (let i = 0; i < seeds.length; i++) {
       const f = seeds[i]!;
@@ -204,8 +239,18 @@ function Fireflies({ night }: { night: number }) {
         f.y + Math.sin(t * f.sp * 1.4 + f.p) * 0.25,
         f.z + Math.cos(t * f.sp * 0.8 + f.p) * 0.6,
       );
+      const crown = crowns?.[Math.floor(i / 5)];
+      if (crown) {
+        dummy.position.x = crown[0] + 1.4 * Math.sin(t * f.sp + f.p);
+        dummy.position.z = crown[2] + 1.4 * Math.cos(t * f.sp + f.p);
+      }
       dummy.quaternion.copy(camera.quaternion);
-      dummy.scale.setScalar((0.14 + 0.08 * pulse) * Math.min(1, night * 1.4));
+      if (night) dummy.scale.setScalar((0.14 + 0.08 * pulse) * Math.min(1, night * 1.4));
+      else {
+        const size = bee ? 0.19 : 0.29;
+        dummy.rotateZ(Math.sin(t * 3 + f.p) * 0.35);
+        dummy.scale.set(size * (0.7 + 0.3 * Math.sin(t * (bee ? 35 : 13) + f.p)), size, 1);
+      }
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
     }
@@ -215,7 +260,6 @@ function Fireflies({ night }: { night: number }) {
     <instancedMesh
       ref={ref}
       args={[undefined, undefined, seeds.length]}
-      visible={night > 0.15}
       frustumCulled={false}
     >
       <planeGeometry args={[1, 1]} />
@@ -223,9 +267,9 @@ function Fireflies({ night }: { night: number }) {
         map={tex}
         transparent
         opacity={0.9}
-        blending={THREE.AdditiveBlending}
+        blending={night ? THREE.AdditiveBlending : THREE.NormalBlending}
         depthWrite={false}
-        side={THREE.DoubleSide}
+        side={THREE.FrontSide}
       />
     </instancedMesh>
   );
@@ -255,7 +299,7 @@ function laneTexture(len: number) {
 // Ngõ quanh vườn không đổi: dựng một lần cho cả phiên, vào lại vườn không tính lại (~0,4 s).
 let built: ReturnType<typeof buildSurroundingsGeometry> | undefined;
 
-export function Surroundings({ night = 0, onReady }: { night?: number; onReady?: () => void }) {
+export function Surroundings({ low, night = 0, onReady }: { low?: boolean; night?: number; onReady?: () => void }) {
   const [data, setData] = useState(built);
   useEffect(() => {
     if (built) {
@@ -289,10 +333,11 @@ export function Surroundings({ night = 0, onReady }: { night?: number; onReady?:
     if (data) onReady?.();
   }, [data, onReady]);
   if (!data) return null;
-  return <SurroundingsScene data={data} night={night} />;
+  return <SurroundingsScene low={low} data={data} night={night} />;
 }
 
-function SurroundingsScene({ data: { geos, plants }, night }: {
+function SurroundingsScene({ data: { geos, plants }, low, night }: {
+  low?: boolean;
   data: ReturnType<typeof buildSurroundingsGeometry>;
   night: number;
 }) {
@@ -354,7 +399,7 @@ function SurroundingsScene({ data: { geos, plants }, night }: {
       />
       <Suspense fallback={null}>
         <BackgroundPlants plants={plants} />
-        <Fireflies night={night} />
+        {!low && night <= 0.15 && <><DayInsects bee /><DayInsects bee={false} /></>}
       </Suspense>
     </>
   );

@@ -1,7 +1,11 @@
-import { DRIVING_THEORY_RESULT } from "@avoria/contracts";
+import {
+  DRIVING_THEORY_RESULT,
+  type DrivingTracePoint,
+} from "@avoria/contracts";
 import {
   SHIPPER_ARRIVAL_SAMPLING,
   DRIVING_A1_PAINT,
+  DRIVING_B_RAMP,
   DRIVING_COURSE_LAYOUT,
   DRIVING_STAGE,
   drivingA1Barriers,
@@ -37,12 +41,7 @@ export function drivingExamStart(
   return now < state.retryAt ? "cooldown" : "charge";
 }
 
-export interface DrivingTracePoint extends Point {
-  at: number;
-  cityVisit: string;
-  correctVehicle: boolean;
-}
-
+export type { DrivingTracePoint };
 export interface DrivingTraceSample extends DrivingTracePoint {
   trail: DrivingTracePoint[];
   overflow?: boolean;
@@ -62,6 +61,19 @@ function segmentDistance(p: Point, a: Point, b: Point) {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
+/** Xe ôm góc vuông sát phía trong đi ngoài vòng đích nhưng đã nằm trong làn kế tiếp: vẫn tính là qua góc. */
+function turnedCorner(p: Point, from: Point, corner: Point, after: Point | undefined, lane: number) {
+  if (!after) return false;
+  const [ax, ay] = [corner.x - from.x, corner.y - from.y];
+  const [bx, by] = [after.x - corner.x, after.y - corner.y];
+  const cos = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by));
+  return (
+    Math.abs(cos) < 0.5 &&
+    (p.x - corner.x) * bx + (p.y - corner.y) * by > 0 &&
+    segmentDistance(p, corner, after) <= lane
+  );
+}
+
 export function gradeDrivingPractice(
   samples: readonly DrivingTraceSample[],
   exam: {
@@ -74,7 +86,8 @@ export function gradeDrivingPractice(
 ) {
   const { checkpoints, checkpointRadiusM, laneRadiusM, layout, stages } =
     exam.course;
-  const revised = layout === DRIVING_COURSE_LAYOUT.FACILITY;
+  const revised = !!layout;
+  const qcvn = layout === DRIVING_COURSE_LAYOUT.QCVN;
   const narrow = revised
     ? stages?.find(({ kind }) => kind === DRIVING_STAGE.NARROW)
     : undefined;
@@ -88,6 +101,14 @@ export function gradeDrivingPractice(
   const acceleration = revised
     ? stages?.find(({ kind }) => kind === DRIVING_STAGE.ACCELERATION)
     : undefined;
+  const garage = qcvn && bays.find((b) => b.kind === DRIVING_STAGE.PARKING);
+  const track =
+    qcvn && stages?.find((s) => s.kind === DRIVING_STAGE.WHEEL_TRACK);
+  const slope = qcvn && stages?.find((s) => s.kind === DRIVING_STAGE.SLOPE);
+  let furthest = -Infinity;
+  let previous: DrivingTracePoint | undefined;
+  let moving = 0,
+    reversing = 0;
   const stopped = new Set<number>();
   const parked = new Set<number>();
   const lineAlong: (number | undefined)[] = [];
@@ -132,11 +153,54 @@ export function gradeDrivingPractice(
       if (point.at < exam.start) continue;
       if (point.cityVisit !== exam.cityVisit || !point.correctVehicle)
         return { result: "interrupted", next } as const;
+      if (
+        slope &&
+        (next === slope.at || next === slope.at + 1) &&
+        point.x >= DRIVING_B_RAMP.x - DRIVING_B_RAMP.length / 2 &&
+        point.x <=
+          DRIVING_B_RAMP.x - DRIVING_B_RAMP.length / 2 + DRIVING_B_RAMP.climb
+      ) {
+        furthest = Math.max(furthest, point.x);
+        if (furthest - point.x > rules.rollbackM)
+          return { result: "rollback", next } as const;
+      }
+      if (track && next === track.at + 1) {
+        const start = checkpoints[track.at]!;
+        const along = start.x - point.x;
+        if (
+          along >= 0 &&
+          along <= rules.trackLengthM &&
+          Math.abs(point.y - start.y) > rules.trackToleranceM
+        )
+          return { result: "wheel_track", next } as const;
+      }
+      if (
+        garage &&
+        next >= garage.at - 1 &&
+        next <= garage.at + 1 &&
+        !parked.has(bays.indexOf(garage)) &&
+        previous &&
+        distance(previous, point) > 0.001
+      ) {
+        if (point.yaw === undefined || !Number.isFinite(point.yaw))
+          return { result: "update_required", next } as const;
+        moving++;
+        if (
+          (point.x - previous.x) * Math.sin(point.yaw) +
+            (point.y - previous.y) * Math.cos(point.yaw) <
+          0
+        )
+          reversing++;
+      }
+      previous = point;
       const target = checkpoints[next]!;
       const from = checkpoints[next - 1]!;
-      const tacklingNarrow = narrow && next === narrow.at + 1;
+      const tacklingNarrow =
+        narrow && next === narrow.at + 1 && (!qcvn || point.x >= from.x);
       const laneWidth = tacklingNarrow
-        ? DRIVING_A1_PAINT.narrowHalfWidth
+        ? qcvn
+          ? 0.6
+          : DRIVING_A1_PAINT.narrowHalfWidth
         : laneRadiusM;
       const crossedBarrier = barriers.some(
         ({ x, y, side }) =>
@@ -160,7 +224,8 @@ export function gradeDrivingPractice(
             return { result: "red_light", next } as const;
           continue;
         }
-        if (halted && nose <= 0 && nose >= -rules.stopWindowM) stopped.add(i);
+        if (halted && nose <= 0 && nose >= -(qcvn ? rules.stopWindowM : 5))
+          stopped.add(i);
         if (along > 0 && !stopped.has(i))
           return { result: "no_stop", next } as const;
       }
@@ -170,8 +235,14 @@ export function gradeDrivingPractice(
           next >= bay.at &&
           next <= bay.at + 1 &&
           distance(point, bay) <= rules.parkToleranceM
-        )
+        ) {
+          if (
+            bay === garage &&
+            (!moving || reversing / moving < rules.reverseFraction)
+          )
+            return { result: "no_reverse", next } as const;
           parked.add(i);
+        }
       if (acceleration && next === acceleration.at + 1) {
         speedFrom ??= point;
         const elapsed = point.at - speedFrom.at;
@@ -183,7 +254,10 @@ export function gradeDrivingPractice(
           speedFrom = point;
         }
       }
-      if (distance(point, target) <= checkpointRadiusM) {
+      if (
+        distance(point, target) <= checkpointRadiusM ||
+        turnedCorner(point, from, target, checkpoints[next + 1], laneRadiusM)
+      ) {
         next++;
         const missing = unfinished();
         if (missing) return { result: missing, next } as const;

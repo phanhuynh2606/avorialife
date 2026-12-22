@@ -15,7 +15,7 @@ interface VehicleUpgradesProps {
   owned: PlayerVehicleView;
   pending: boolean;
   onSelect: () => void;
-  onBuy: (currency: "GOLD" | "GEMS", group: VehicleUpgradeGroup) => void;
+  onBuy: (currency: "GOLD", group: VehicleUpgradeGroup) => void;
 }
 
 const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
@@ -145,21 +145,21 @@ export function VehicleUpgrades({
         <small>Tăng tốc và quãng phanh so với xe nguyên bản.</small>
         {price && (
           <div className={styles.actions}>
-            {(["GOLD", "GEMS"] as const).map((currency) => {
-              const cost = price[currency];
-              return cost ? (
-                <button
-                  key={currency}
-                  disabled={pending}
-                  type="button"
-                  className="gpn-btn sm"
-                  onClick={() => onBuy(currency, group)}
-                >
-                  Nâng · {cost.toLocaleString("vi-VN")}{" "}
-                  {currency === "GOLD" ? "Xu" : "KC"}
-                </button>
-              ) : null;
-            })}
+            {price.locked ? (
+              <strong>
+                Mở ở cấp {price.requiredLevel} ·{" "}
+                {price.GOLD.toLocaleString("vi-VN")} Xu
+              </strong>
+            ) : (
+              <button
+                disabled={pending}
+                type="button"
+                className="gpn-btn sm"
+                onClick={() => onBuy("GOLD", group)}
+              >
+                Nâng · {price.GOLD.toLocaleString("vi-VN")} Xu
+              </button>
+            )}
           </div>
         )}
       </details>

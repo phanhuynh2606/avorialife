@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SHIPPER_APPRENTICE_TITLE } from "./shipper-content";
-import { DAY_MS, DAYS_PER_WEEK, getGameWeekStart } from "./game-day";
+import { getGameWeekWindow } from "./game-day";
 import { CROPS_CONFIG } from "./crops";
 
 const tripCount = z.number().int().positive().max(1_000_000);
@@ -36,7 +36,5 @@ export function shipperCareerTier(completed: number, tiers: readonly number[]) {
 }
 
 export function shipperWeekWindow(now: Date) {
-  const start = getGameWeekStart(now);
-  const span = DAY_MS * DAYS_PER_WEEK;
-  return { start, end: new Date(+start + span), previous: new Date(+start - span) };
+  return getGameWeekWindow(now);
 }

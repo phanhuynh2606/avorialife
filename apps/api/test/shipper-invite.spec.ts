@@ -4,8 +4,8 @@ import { MailService } from "../src/modules/mail/mail.service";
 
 it("gửi đúng một thư Cô Hòa khi tới cấp trước mốc nâng hạng", async () => {
   const playerId = "p1";
-  const advanced = DEFAULT_GAMEPLAY_CONFIG.shipper.advancedUnlockLevel;
-  let level = advanced - 2;
+  const motorbike = DEFAULT_GAMEPLAY_CONFIG.shipper.motorbikeUnlockLevel;
+  let level = motorbike - 2;
   const player = { findUnique: vi.fn(async () => ({ level })) };
   const findInvite = vi.fn().mockResolvedValue(null);
   const upsert = vi.fn(async () => {
@@ -22,9 +22,10 @@ it("gửi đúng một thư Cô Hòa khi tới cấp trước mốc nâng hạng
       ...tx,
       $transaction: (callback: (input: typeof tx) => unknown) => callback(tx),
     } as unknown as ConstructorParameters<typeof MailService>[0],
-    testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as ConstructorParameters<
-      typeof MailService
-    >[1],
+    testConfigReader({
+      ...DEFAULT_GAMEPLAY_CONFIG,
+      shipper: { ...DEFAULT_GAMEPLAY_CONFIG.shipper, carUnlockLevel: 20 },
+    }) as ConstructorParameters<typeof MailService>[1],
   );
 
   await service.list(playerId);
@@ -37,7 +38,7 @@ it("gửi đúng một thư Cô Hòa khi tới cấp trước mốc nâng hạng
     expect.objectContaining({
       where: { dedupeKey: "shipper:invite:p1" },
       create: expect.objectContaining({
-        body: expect.stringContaining(`cấp ${advanced}`),
+        body: expect.stringContaining(`cấp ${motorbike}`),
       }),
       update: {},
     }),

@@ -1,4 +1,11 @@
 import {
+  BufferGeometry,
+  ExtrudeGeometry,
+  Float32BufferAttribute,
+  Shape,
+  Vector2,
+} from "three/webgpu";
+import {
   HANOI_MAP,
   hanoiSurfaceAt,
   roadWidth,
@@ -6,6 +13,9 @@ import {
 } from "@avoria/game-config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  curbCenters,
+  curbUV,
+  CURB_PAINT,
   createDistrictSurfaceTextures,
   surfaceKindAt,
 } from "../src/hanoi/district-surfaces";
@@ -96,4 +106,91 @@ describe("Hanoi district surfaces", () => {
       texture.dispose();
     }
   });
+});
+
+it("measures half-metre stripes along a diagonal curb at the bridge approach", () => {
+  const a = { x: 255, y: -303 };
+  const b = { x: 258, y: -299 };
+  const centers = curbCenters([[a, b]], [{ x: 0, y: 0 }]);
+  expect(centers.at(-1)).toEqual(a);
+  const uv = sampleCurb([a, { x: 255.3, y: -302.6 }, b], centers);
+  expect(uv.getX(2) - uv.getX(0)).toBeCloseTo(CURB_PAINT.stripe);
+  expect(uv.getY(2)).toBe(1);
+});
+
+function sampleCurb(ring: HanoiPoint[], centers: HanoiPoint[]) {
+  const mesh = new BufferGeometry();
+  mesh.setAttribute(
+    "position",
+    new Float32BufferAttribute(
+      ring.flatMap(({ x, y }) => [x, 0, y, x, 0.15, y]),
+      3,
+    ),
+  );
+  mesh.setAttribute(
+    "uv",
+    new Float32BufferAttribute(new Float32Array(4 * ring.length), 2),
+  );
+  const uv = curbUV(mesh, ring, centers).getAttribute("uv");
+  mesh.dispose();
+  return uv;
+}
+
+it("continues alternating stripes around an L bend at both heights", () => {
+  const ring = [
+    [0, 0],
+    [0.5, 0],
+    [1, 0],
+    [1, 0.5],
+    [1, 1],
+    [0.8, 1],
+    [0.8, 0.2],
+    [0, 0.2],
+  ].map(([x, y]) => ({ x: x!, y: y! }));
+  const uv = sampleCurb(ring, [ring[0]!]);
+  for (let i = 0; i < 5; i++) {
+    for (const index of [2 * i, 2 * i + 1]) {
+      expect(uv.getX(index)).toBe(i * CURB_PAINT.stripe);
+      expect(uv.getY(index)).toBe(1);
+    }
+  }
+});
+
+it("paints both ends near separate junctions but keeps the middle grey", () => {
+  const ring = [0, 24, 25, 40, 56, 80].map((x) => ({ x, y: 0 }));
+  const uv = sampleCurb(ring, [ring[0]!, ring.at(-1)!]);
+  expect(ring.map((_, i) => uv.getY(i * 2))).toEqual([1, 1, 0, 0, 1, 1]);
+});
+
+it("keeps the cap and return wall in phase on a 10 m curb", () => {
+  const ring = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 0.18 },
+    { x: 0, y: 0.18 },
+  ];
+  const outline = new Shape(ring.map((p) => new Vector2(p.x, -p.y)));
+  const mesh = new ExtrudeGeometry(outline, {
+    depth: 0.15,
+    bevelEnabled: false,
+  }).rotateX(-Math.PI / 2);
+  curbUV(mesh, ring, [ring[0]!]);
+  const position = mesh.getAttribute("position");
+  const uv = mesh.getAttribute("uv");
+  const normal = mesh.getAttribute("normal");
+  for (const x of [0, 10]) {
+    const cap: number[] = [];
+    const wall: number[] = [];
+    for (let i = 0; i < position.count; i++) {
+      if (position.getX(i) !== x || position.getZ(i) < 0.17) continue;
+      const u = uv.getX(i);
+      if (normal.getY(i) > 0.9) cap.push(u);
+      if (normal.getZ(i) > 0.9) wall.push(u);
+    }
+    expect(cap.length).toBeGreaterThan(0);
+    expect(wall.length).toBeGreaterThan(0);
+    expect(cap[0]).toBeCloseTo(x + 0.18);
+    for (const u of wall) expect(u).toBeCloseTo(cap[0]!);
+  }
+  mesh.dispose();
 });

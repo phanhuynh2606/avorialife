@@ -61,6 +61,21 @@ export class CityController {
     return this.city.affinity(user.playerId);
   }
 
+  @Post(ApiRoutes.CITY.RAINBOW_CLAIM)
+  claimRainbow(@CurrentUser() user: JwtPayload, @Headers("idempotency-key") key?: string) {
+    return this.city.claimRainbow(user.playerId, requireIdempotencyKey(key));
+  }
+
+  @Get(ApiRoutes.CITY.TEMPLE_BLESSING)
+  templeBlessing(@CurrentUser() user: JwtPayload) {
+    return this.city.templeBlessing(user.playerId);
+  }
+
+  @Post(ApiRoutes.CITY.TEMPLE_BLESSING_CLAIM)
+  claimTempleBlessing(@CurrentUser() user: JwtPayload, @Headers("idempotency-key") key?: string) {
+    return this.city.claimTempleBlessing(user.playerId, requireIdempotencyKey(key));
+  }
+
   @Post(ApiRoutes.CITY.SALON_WASH)
   public async salonWash(
     @CurrentUser() user: JwtPayload,
@@ -78,8 +93,11 @@ export class CityController {
   }
 
   @Post(ApiRoutes.CITY.FISHING_CAST)
-  public async cast(@CurrentUser() user: JwtPayload) {
-    return this.fishing.cast(user.playerId);
+  public async cast(
+    @CurrentUser() user: JwtPayload,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.fishing.cast(user.playerId, requireIdempotencyKey(idempotencyKey));
   }
 
   @Post(ApiRoutes.CITY.FISHING_REEL)
@@ -127,6 +145,8 @@ export class CityController {
       user.playerId,
       body.poiCode,
       requireIdempotencyKey(idempotencyKey),
+      undefined,
+      body.item,
     );
   }
 

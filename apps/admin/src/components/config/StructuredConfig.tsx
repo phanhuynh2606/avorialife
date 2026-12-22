@@ -32,11 +32,13 @@ import {
   fieldKind,
   objectKeys,
   schemaOf,
+  exactLength,
 } from "../../lib/config-schema";
 
 import {
   baseAt,
   Changed,
+  ConfigGroup,
   NO_BASE,
   PrimitiveArrayControl,
   PrimitiveControl,
@@ -505,6 +507,7 @@ function ObjectNode({
                     fieldKey={key}
                     items={val as (string | number | boolean | null)[]}
                     editable={editable}
+                    fixed={exactLength(childSchema(schema, key)) !== undefined}
                     onChange={(nextArr) =>
                       onChange({ ...data, [key]: nextArr })
                     }
@@ -730,6 +733,9 @@ export function StructuredConfig({
   const rest = sections?.some((section) => section.keys === null)
     ? []
     : [...available].filter((key) => !grouped.has(key));
+  const collapse =
+    editable &&
+    (domain === "jobs" || domain === "quest" || domain === "shipper");
   const content = !sections ? (
     node(fields ? (key) => available.has(key) : undefined)
   ) : (
@@ -746,14 +752,15 @@ export function StructuredConfig({
               },
             ]
           : []),
-      ].map((s) => (
-        <section key={s.label} className="space-y-3">
-          <div className="border-b border-border pb-1.5">
-            <h3 className="text-sm font-semibold text-foreground">{s.label}</h3>
-            {s.desc && (
-              <p className="text-xs text-muted-foreground">{s.desc}</p>
-            )}
-          </div>
+      ].map((s, index) => (
+        <ConfigGroup
+          key={s.label}
+          section={s}
+          collapse={collapse}
+          initiallyOpen={
+            domain === "shipper" ? !!s.keys?.includes("fareTiers") : index === 0
+          }
+        >
           {s.keys === null ? (
             <RecordDictionarySection
               sectionKey="catalog"
@@ -770,7 +777,7 @@ export function StructuredConfig({
               editable && !s.readOnly,
             )
           )}
-        </section>
+        </ConfigGroup>
       ))}
     </div>
   );

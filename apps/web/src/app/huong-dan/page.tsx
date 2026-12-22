@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   COOKING_CONFIG,
   FISHING_CONFIG,
+  MOLE_MIN_LEVEL,
   POIS,
 } from "@avoria/game-config";
 import { GuideTables } from "../../components/public-site/GuideTables";
@@ -133,8 +134,8 @@ export default function GuidePage() {
               </div>
               <div className={styles.keyCard}>
                 <div className={styles.keyRow}><kbd>B</kbd></div>
-                <h3>Lên hoặc xuống xe đạp</h3>
-                <p>Bấm phím B ngoài phố để lên hoặc xuống xe đạp.</p>
+                <h3>Lên xe và đi cùng nhau</h3>
+                <p>Bấm B ngoài phố để lên hoặc xuống xe. Khi xe còn chỗ, chọn bạn bè hoặc vợ chồng ở gần rồi bấm Mời đi cùng xe. Khách có 30 giây để nhận lời và có thể chạm Xuống xe bất cứ lúc nào. Chuyến đi miễn phí.</p>
               </div>
               <div className={styles.keyCard}>
                 <div className={styles.keyRow}><kbd>O</kbd></div>
@@ -457,9 +458,9 @@ export default function GuidePage() {
                 món đang chuẩn bị.
               </li>
               <li>
-                <strong>Đuổi Chuột Đồng:</strong> Mở trò chơi trong sảnh Khu Trò
-                Chơi, bấm vào chuột đồng khi chúng trồi lên và tránh bấm nhầm gà
-                con.
+                <strong>Đuổi Chuột Đồng:</strong> Từ Cấp {MOLE_MIN_LEVEL}, vào sảnh
+                Cung Giải Trí, bấm vào chuột đồng khi chúng trồi lên và tránh bấm nhầm gà con.
+                Rời lượt sớm sẽ không nhận Phiếu.
               </li>
               {FISHING_AREA && (
                 <li>
@@ -473,24 +474,24 @@ export default function GuidePage() {
                     {FISHING_CONFIG.bait.packPriceXu} Xu. Bấm{" "}
                     <strong>Quăng câu</strong>, chờ phao giật rồi bấm ngay{" "}
                     <strong>Giật cần</strong>. Giữ nút kéo để đưa cá vào bờ, nhả khi dây đỏ rồi kéo tiếp khi dây chùng.
-                    Mỗi lần quăng tốn mồi và{" "}
+                    Để trống một ô túi đồ trước khi câu. Mỗi lần quăng tốn mồi và{" "}
                     {FISHING_CONFIG.energyCost} Thể lực.
                   </p>
                   <p>
-                    Cá thường (
+                    Cả cá thường và cá hiếm đều bán được cho Anh Tín hoặc Ông Năm để lấy Xu. Cá thường (
                     {FISHING_CONFIG.common.map(({ name }) => name).join(", ")})
                     có thể đăng bán lấy Xu ở Chợ Trời hoặc đem về bếp nấu{" "}
                     <strong>
                       {COOKING_CONFIG.recipes.dish_sour_fish_soup.name}
                     </strong>{" "}
-                    để ăn hồi Thể lực. Cá hiếm xuất hiện từ cấp {FISHING_CONFIG.rareUnlockLevel} và dùng để sưu tầm.
+                    để ăn hồi Thể lực. Cá hiếm xuất hiện từ cấp {FISHING_CONFIG.rareUnlockLevel} và không thể đăng bán ở Chợ Trời.
                     Khi bắt được cá, thẻ kết quả hiện cân nặng và hạng cỡ theo loài. Sổ Cá ghi các loài đã câu và cân nặng lớn nhất của từng loài.
                   </p>
                 </li>
               )}
               <li>
                 <strong>Board game:</strong> Hẹn bạn ở bàn đá Công Viên hoặc Khu
-                Trò Chơi Anh Phúc. Chọn Bàn Chơi vui nếu muốn tùy chỉnh luật.{" "}
+                Trò Chơi Anh Phúc ở mọi cấp. Chọn Bàn Chơi vui nếu muốn tùy chỉnh luật.{" "}
                 <Link href="/luat-board-game" prefetch={false}>
                   Xem cách vào bàn và luật từng trò
                 </Link>

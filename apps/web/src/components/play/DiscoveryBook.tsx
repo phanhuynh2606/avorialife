@@ -4,12 +4,14 @@ import {
   RealtimeEvents,
 } from "@avoria/contracts";
 import {
+  CHEF_TITLE,
   HANOI_DISCOVERIES,
   HANOI_DISCOVERY_GROUPS,
   HANOI_EXPLORER_STOPS,
   HANOI_EXPLORER_TITLE,
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
+import { DishProgress } from "../DishProgress";
 import styles from "../PhonePanel.module.css";
 import { api } from "../../lib/api";
 
@@ -18,7 +20,9 @@ interface DiscoveryBookProps {
 }
 
 export function DiscoveryBook({ onNavigate }: DiscoveryBookProps) {
-  const [stamps, setStamps] = useState<Set<string> | null>(null);
+  const [book, setBook] = useState<ReturnType<
+    typeof DiscoveryBookSchema.parse
+  > | null>(null);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision((value) => value + 1);
@@ -28,8 +32,7 @@ export function DiscoveryBook({ onNavigate }: DiscoveryBookProps) {
     setFailed(false);
     api(ApiRoutes.RETENTION.COLLECTION)
       .then((data) => {
-        const { discoveries } = DiscoveryBookSchema.parse(data);
-        if (active) setStamps(new Set(discoveries));
+        if (active) setBook(DiscoveryBookSchema.parse(data));
       })
       .catch(() => {
         if (active) setFailed(true);
@@ -50,8 +53,10 @@ export function DiscoveryBook({ onNavigate }: DiscoveryBookProps) {
         </button>
       </article>
     );
-  if (!stamps) return <p role="status">Đang mở Sổ khám phá…</p>;
+  if (!book) return <p role="status">Đang mở Sổ khám phá…</p>;
 
+  const stamps = new Set(book.discoveries);
+  const dishes = book.pages?.dishes;
   const count = HANOI_DISCOVERIES.filter((point) =>
     stamps.has(point.code),
   ).length;
@@ -71,6 +76,29 @@ export function DiscoveryBook({ onNavigate }: DiscoveryBookProps) {
             : `Ghé đủ ${HANOI_EXPLORER_STOPS.length} điểm trong nhóm Hồ Gươm để nhận danh hiệu ${HANOI_EXPLORER_TITLE.name}.`}
         </p>
       </article>
+      {dishes && dishes.length > 0 && (
+        <details className={styles.discoveryGroup} name="hanoi-book">
+          <summary>
+            <span>Sổ sưu tập · Món ăn</span>
+            <b>
+              {dishes.filter((d) => d.mastery.count > 0).length}/{dishes.length}
+            </b>
+          </summary>
+          <article>
+            <p>
+              {dishes.some((d) => d.mastery.tier === 3)
+                ? `Đã mở danh hiệu ${CHEF_TITLE.name}. Chọn trong Cài đặt → Tài khoản.`
+                : `Nhận món từ bếp để tăng tinh thông. Đạt Vàng ở một món để mở danh hiệu ${CHEF_TITLE.name}.`}
+            </p>
+          </article>
+          {dishes.map(({ code, name, mastery }) => (
+            <article key={code}>
+              <strong>{name}</strong>
+              <DishProgress mastery={mastery} />
+            </article>
+          ))}
+        </details>
+      )}
       {HANOI_DISCOVERY_GROUPS.map((group) => (
         <details
           className={styles.discoveryGroup}

@@ -6,9 +6,15 @@ import {
   Optional,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { CharacterLookSchema, type CharacterLook } from "@avoria/contracts";
+import {
+  CharacterLookSchema,
+  type CharacterLook,
+  type ProfileVisibility,
+} from "@avoria/contracts";
 import { getEffectiveEnergy, lockPlayer } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
+import { playPulse } from "../analytics/playtime";
+import { z } from "zod";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import {
@@ -53,7 +59,7 @@ export class CharacterService {
   /**
    * Lấy hồ sơ người chơi kèm tính toán hồi phục thể lực tự nhiên (Lazy recovery).
    */
-  public async getMyProfile(playerId: string) {
+  public async getMyProfile(playerId: string, play?: string) {
     // Nhà xây xong trong lúc offline thì hồ sơ hiện ngay cấp mới
     await this.prisma.$transaction((tx) =>
       settleBuildJobs(tx, playerId, new Date()),
@@ -91,6 +97,9 @@ export class CharacterService {
       : null;
     const owned = await this.prisma.playerPreset.findMany({ where: { playerId }, select: { preset: true } });
 
+    if (play && z.string().uuid().safeParse(play).success && player.character?.appearanceSetAt)
+      void playPulse(this.prisma, playerId, player.level, play).catch(() => undefined);
+
     return {
       player: {
         id: player.id,
@@ -126,7 +135,7 @@ export class CharacterService {
             : 0,
         activeVehicle: player.activeVehicle,
         vehicles: player.vehicles.map(({ kind, fuelM, platePrefix, plateNumber, registeredAt, customization, upgrades }) => ({
-          ...vehicleUpgradeView(fleet[kind], upgrades, upgradeCfg),
+          ...vehicleUpgradeView(fleet[kind], upgrades, upgradeCfg, player.level),
           customization: readVehiclePaint(customization),
           paintPrice: fleet[kind] ? paintPrice(fleet[kind]!) : undefined,
           kind, fuelM, plate: formatPlate(platePrefix, plateNumber), registeredAt: registeredAt?.toISOString(),
@@ -233,5 +242,25 @@ export class CharacterService {
       if (spot === "bath") await this.quest?.track(playerId, "bath", 1, undefined, tx);
       return { clean: needs.max };
     });
+  }
+
+  /** Mức riêng tư hồ sơ/vườn đang chọn (UPG-13b). */
+  public async getProfileVisibility(playerId: string) {
+    const row = await this.prisma.player.findUnique({
+      where: { id: playerId },
+      select: { profileVisibility: true },
+    });
+    if (!row) throw new NotFoundException("Không tìm thấy thông tin người chơi");
+    return { profileVisibility: row.profileVisibility };
+  }
+
+  /** Đặt ai được xem hồ sơ và vườn; cài đặt ghi đè nên không cần giao dịch hay Idempotency-Key. */
+  public async setProfileVisibility(playerId: string, profileVisibility: ProfileVisibility) {
+    const { count } = await this.prisma.player.updateMany({
+      where: { id: playerId },
+      data: { profileVisibility },
+    });
+    if (!count) throw new NotFoundException("Không tìm thấy thông tin người chơi");
+    return { profileVisibility };
   }
 }

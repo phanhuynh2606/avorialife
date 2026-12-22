@@ -24,7 +24,6 @@ Nguồn: Kenney (kenney.nl), giấy phép CC0 — dùng tự do, không bắt bu
 | farm_fertilize.mp3 | rpg-audio | handleSmallLeather.ogg |
 | farm_egg.mp3 | interface-sounds | drop_001.ogg |
 | farm_ripe.mp3 | interface-sounds | glass_002.ogg |
-| farm_butcher.mp3 | rpg-audio | chop.ogg |
 | cook_done.mp3 | interface-sounds | glass_004.ogg |
 | door_open.mp3 | rpg-audio | doorOpen_1.ogg |
 | door_close.mp3 | rpg-audio | doorClose_1.ogg |
@@ -75,22 +74,7 @@ Nguồn: Pixabay (Pixabay Content License — dùng thương mại, không bắt
 
 Ghi chú: `door_open.mp3` và `door_close.mp3` đã được dùng cho tiếng mở/đóng cửa lái ô tô khi người chơi lên/xuống xe của mình (chỉ phát ở máy người chơi đó). Tiếng cửa vào/ra nhà và nội thất vẫn còn chờ.
 
-## Chưa dùng trong code (cập nhật 05/12/2026)
+## Chưa có sự kiện trong game
 
-Có file nhưng chưa gắn vào thao tác nào. Gắn xong thì xoá dòng tương ứng; còn danh sách này là còn việc trong task âm thanh trên Notion.
-
-| File | Định dùng cho | Vì sao chưa gắn |
-|---|---|---|
-| animal_cat, animal_dog | Thú cưng chó/mèo (vuốt ve, cho ăn) | Chưa làm |
-| card_shuffle | Xào bài đầu ván (Sâm, Tá Lả) | Chưa làm |
-| chip_bet | Đặt Xu ở Bầu Cua | Chưa làm |
-| piece_place | Đặt quân cờ | Quân cờ đã có tiếng tổng hợp theo chất liệu |
-| game_lose | Thua ván Cung Giải Trí | Chưa có hàm "thua" trong minigame-sfx |
-| cook_boil | Món luộc/nấu nước | Bếp chưa phân loại món |
-| farm_ripe | Cây vừa chín | Cần sự kiện cây chín phía client |
-| ui_click | Bấm nút hoặc tab trong /play | Giãn cách 60 ms, tắt qua kênh SFX |
-| ui_toggle | Bật/tắt trong Cài đặt | Chưa dùng |
-| ui_notify | Thư/thông báo mới | Chưa làm |
-| veh_blinker | Xi nhan | Game chưa có xi nhan |
-| temple_bell | Đền/chùa | Chưa có địa điểm/sự kiện |
-| event_firework | Sự kiện lễ hội | Chưa có sự kiện pháo hoa |
+- `veh_blinker.mp3` chờ thao tác bật xi nhan.
+- `event_firework.mp3` chờ sự kiện bắn pháo hoa.

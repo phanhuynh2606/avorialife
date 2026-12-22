@@ -30,6 +30,13 @@ function carAt(x = 508.75, rain = false) {
   };
 }
 
+it("drift leaves two rear marks without smoke", () => {
+  const { sample, live } = carAt();
+  sample(0.05, 5, 0, 0, true);
+  expect(live()).toHaveLength(2);
+  expect(live().every((slot) => slot.mark)).toBe(true);
+});
+
 it("đường mưa chỉ bắn nước từ hai bánh sau khi chạy nhanh", () => {
   const { sample, car, live } = carAt(undefined, true);
   sample(0.05, 5, 0, 0);

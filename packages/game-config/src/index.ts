@@ -1,14 +1,19 @@
+import { ACHIEVEMENTS, ACHIEVEMENT_DEFAULTS } from "./achievements";
+export * from "./achievements";
+import { SPIN_DEFAULT, GOLDEN_HAND } from "./lucky-spin";
+export * from "./lucky-spin";
+import { SHIPPER_TIER_STYLES } from "./shipper-progression";
+import { MASTERY_TITLE } from "./crops";
 import { CROPS_CONFIG, type CropConfig } from "./crops";
-import { WEATHER_CONFIG } from "./weather";
-import { VEHICLES } from "./world";
+import { WEATHER_CONFIG, RAINBOW_TITLE } from "./weather";
+import { VEHICLES, WORLD_CONFIG as WORLD_DEFAULTS } from "./world";
 import { VEHICLE_UPGRADES_CONFIG } from "./vehicle-upgrades";
 import { MARRIAGE_CONFIG } from "./marriage";
 export * from "./vehicle-plates";
 export { PARK_POI_CODE } from "./world";
 import { PETS_CONFIG } from "./pets";
 import { CHARACTERS_CONFIG } from "./characters";
-import type { EnergyConfig, GameplayConfig } from "./config";
-import { parseConfigPayload } from "./config";
+import { TREE_AGE, NOTORIETY_TIERS, parseConfigPayload, type EnergyConfig, type GameplayConfig } from "./config";
 import {
   DAILY_QUEST_POOL,
   DAILY_QUESTS_PER_DAY,
@@ -19,7 +24,7 @@ import { LIVESTOCK_CONFIG, type LivestockConfig, type Species } from "./livestoc
 import { CARE_CONFIG, type CareConfig } from "./care";
 import { FOOD_CONFIG } from "./food";
 import { NEEDS_CONFIG } from "./needs";
-import { COOKING_CONFIG } from "./cooking";
+import { CHEF_TITLE, COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
 import { SHIPPER_CONFIG } from "./shipper";
 import { FISHING_CONFIG, FISHING_PUBLISHED } from "./fishing";
@@ -29,7 +34,7 @@ import { GUILD_CONFIG } from "./guild";
 import { REFERRAL_CONFIG } from "./referral";
 import { MINIGAME_CONFIG } from "./minigame";
 import { HANOI_EXPLORER_TITLE } from "./hanoi-discovery";
-export { CITY_NAVIGATION_POIS, HANOI_DISCOVERIES, HANOI_DISCOVERY_GROUPS, HANOI_EXPLORER_STOPS, HANOI_EXPLORER_TITLE } from "./hanoi-discovery";
+export { WALKING_STOPS, RING_STALL, walkingStopAt, ringPower, CITY_NAVIGATION_POIS, HANOI_DISCOVERIES, HANOI_DISCOVERY_GROUPS, HANOI_EXPLORER_STOPS, HANOI_EXPLORER_TITLE } from "./hanoi-discovery";
 import { SIDE_TITLES } from "./side-quests";
 import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
 
@@ -291,22 +296,43 @@ export const SHOP_MEALS: Record<string, ShopMealConfig> = {
 
 export const SHOP_MEALS_DAILY_LIMIT = 3;
 
+// Menu quán Trà Đá Bà Tư (UPG-08): mỗi món mở một lượt nghỉ như REST_CONFIG; `energy` là phần cộng ngay lúc gọi.
+export const TEA_MENU = {
+  tra_da: { code: "tra_da", name: "Trà đá", priceXu: 5, energy: 0 },
+  tra_chanh: { code: "tra_chanh", name: "Trà chanh", priceXu: 10, energy: 3 },
+  huong_duong: { code: "huong_duong", name: "Trà đá + hướng dương", priceXu: 15, energy: 6 },
+} as const;
+export type TeaMenuCode = keyof typeof TEA_MENU;
+export type TeaMenuItem = (typeof TEA_MENU)[TeaMenuCode];
+
+// Lời Bà Tư chào khách sau khi gọi món (ngắn để vừa thông báo HUD điện thoại); client chọn ngẫu nhiên 1 câu
+export const TEA_GREETINGS = [
+  "Ngồi đi cháu, trà mát đây!",
+  "Trà vừa pha, uống cho đỡ nắng nè!",
+  "Bà thưởng hướng dương, nhai cho vui nha!",
+  "Ngồi đi con, uống xong thấy nhẹ người hà!",
+] as const;
+
 // Ngồi nghỉ Trà Đá / Công Viên hồi Thể lực ×2 theo khối 10 phút, tối đa 60 phút/ngày (task 55)
 export const REST_CONFIG = {
-  teaPriceXu: 5,
+  teaPriceXu: TEA_MENU.tra_da.priceXu,
   blockMinutes: 10,
   parkUnlockLevel: 13,
   multiplier: 2,
   maxMinutesPerDay: 60,
+  // Gọi món khi có bạn bè (đã chấp nhận) hoặc vợ/chồng đang nghỉ ở cùng quán
+  companionEnergy: 3,
 } as const;
 import {
   GAME_DAY_OFFSET_MS,
   getGameDayStart,
   getGameWeekKey,
   getGameWeekStart,
+  getGameWeekWindow,
 } from "./game-day";
-export { GAME_DAY_OFFSET_MS, getGameDayStart, getGameWeekKey, getGameWeekStart };
+export { GAME_DAY_OFFSET_MS, getGameDayStart, getGameWeekKey, getGameWeekStart, getGameWeekWindow };
 export { HOUR_MS, DAY_MS, DAYS_PER_WEEK } from "./game-day";
+export * from "./weekly-boards";
 
 /** Số bữa đã mua trong ngày game hiện tại; sang ngày mới thì coi như 0. */
 export function getShopMealsToday(
@@ -442,6 +468,13 @@ export * from "./config";
 export * from "./wallet";
 export * from "./guide-tables";
 export * from "./patch-notes";
+export function questItemName(code: string): string {
+  return Object.values(CROPS_CONFIG).find((crop) => crop.productCode === code)?.name ??
+    DEFAULT_GAMEPLAY_CONFIG.trees.trees.find((tree) => tree.productCode === code)?.productName ??
+    Object.values(COOKING_CONFIG.recipes).find((recipe) => recipe.code === code)?.name ??
+    code;
+}
+
 export * from "./quest";
 
 // Bản mặc định để seed v1 vào config_versions; khai báo ở đây (không ở config.ts) để không import vòng
@@ -519,6 +552,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   social: {
     unlockLevel: 4,
     maxFriends: 100,
+    convoyMaxVehicles: WORLD_DEFAULTS.convoy.maxVehicles,
     helpXp: 5,
     helpsPerDay: 20,
     helpsPerFarmPerDay: 5,
@@ -548,6 +582,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   referral: REFERRAL_CONFIG,
   // PD-10: Khế có sẵn từ Lv 5, Táo/Cam mua cây giống, Cây Vàng thưởng S20
   trees: {
+    ...TREE_AGE,
     harvestEnergy: 2,
     trees: [
       {
@@ -633,6 +668,14 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     fineToOwnerRatio: 0.5,
     ownerXpPerCatch: 10,
     ownerXpCatchesPerDay: 5,
+    // Trộm có chiều sâu (UPG-06)
+    forgiveXp: 10,
+    responseDays: 3,
+    retaliateFineMultiplier: 2,
+    quickHelpSeconds: 8,
+    notorietyPerSteal: 1,
+    notorietyPerHelp: 1,
+    notorietyTiers: NOTORIETY_TIERS,
     dog: {
       tiers: [
         { unlockLevel: 9, upgradeXu: 0, catchChance: 0.4 },
@@ -642,6 +685,8 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   },
   // shortcut: ngày 7 (Ba Lô Cói / Phiếu Nghỉ + Rương Tuần) chưa có vật phẩm, thêm qua Admin khi có EQUIP-001/WEEKLY-001
   retention: {
+    achievements: ACHIEVEMENT_DEFAULTS,
+    luckySpin: SPIN_DEFAULT,
     loginRewards: [
       { xu: 50, items: [], bestSeeds: 0 },
       { xu: 0, items: [{ code: "fert_basic", quantity: 5 }], bestSeeds: 0 },
@@ -674,7 +719,9 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
       { code: "sat_ca_ben_sen", name: "Sát Cá Bến Sen" },
       { code: "phu_nong", name: "Phú Nông" },
       { code: "ky_thu_pho", name: "Kỳ Thủ Phố" },
+      GOLDEN_HAND,
       ...SIDE_TITLES,
+      RAINBOW_TITLE,
       HANOI_EXPLORER_TITLE,
       OPENING_TITLE,
     ],
@@ -709,6 +756,7 @@ export {
 export * from "./chat";
 export * from "./minigame";
 export * from "./jobs";
+export * from "./shop-income";
 export * from "./fishing";
 export * from "./affinity";
 export * from "./side-quests";
@@ -724,6 +772,7 @@ export type { HanoiLot, HanoiMap, HanoiPlot, HanoiPoi, HanoiPoint, HanoiPolygon 
 export { DONG_KINH_SQUARE, FOUNTAIN_SCALE, hanoiAccess, HANOI_LANDMARK_POSE, NAM_HUONG_POSE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, planHanoiMap } from "./hanoi-planning";
 export { perimeterWalls, planHanoiPerimeter } from "./hanoi-perimeter";
 export * from "./hanoi-layout";
+export * from "./hanoi-signals";
 export {
   DAC_NGUYET_LAU,
   HANOI_PARK_LANDMARKS,
@@ -752,7 +801,7 @@ export {
   ZONES,
   SPAWN_POINT,
   POIS,
-  CITY_MAP_POIS,
+  CITY_MAP_POIS, SHOP_SITES,
   LY_THAI_TO_PARK,
   zoneAt,
   isWalkable,
@@ -781,12 +830,23 @@ export {
   HANOI_WALK,
   HANOI_WALK_BOUNDS,
   toHanoiWorld,
+  LAKE_RAINBOW_SPOT,
   fromHanoiWorld,
   hanoiWorldHeight,
 } from "./hanoi-world";
 
+export * from "./city-guide";
+export * from "./ngoc-son-temple";
+
 export { POIS as LEGACY_CITY_POIS } from "./world";
-export { POI_SERVICE, WARD_CONTACT_NPC, npcShiftAt, type PoiService } from "./world";
+export { JOB_CENTER, POI_SERVICE, WARD_CONTACT_NPC, npcShiftAt, type PoiService } from "./world";
 
 export * as LEGACY_CITY from "./world";
 export { createHanoiRoadCut, indexHanoiStreets, planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";
+
+export function titleDefinitions(titles: { code: string; name: string }[]) {
+  const builtins = [GOLDEN_HAND, MASTERY_TITLE, CHEF_TITLE, RAINBOW_TITLE, HANOI_EXPLORER_TITLE, OPENING_TITLE,
+    ...ACHIEVEMENTS.flatMap(({ title }) => title ? [title] : []),
+    ...SHIPPER_TIER_STYLES.map(({ title }) => title)];
+  return [...titles, ...builtins.filter(t => !titles.some(entry => entry.code === t.code))];
+}

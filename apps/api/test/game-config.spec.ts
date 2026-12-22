@@ -22,6 +22,65 @@ import { GameConfigService } from "../src/modules/game-config/game-config.servic
 import type { OpsStatusService } from "../src/modules/ops/ops-status.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 
+it("compares live values and detects vehicles inherited from code without writing", async () => {
+  const { prisma, rows } = fakePrisma();
+  const config = new GameConfigService(prisma);
+  await config.seedDefaults();
+  const row = rows.find((r) => r.domain === "vehicles");
+  row.payload = structuredClone(row.payload);
+  delete row.payload.fullsize_suv;
+  const key = Object.keys(row.payload)[0]!;
+  row.payload[key].speed += 1;
+  const admin = new AdminService(
+    prisma,
+    config,
+    {} as GiftcodeService,
+    new JwtService(),
+  );
+  const result = await admin.configCode("vehicles");
+  expect(result.version).toBe(1);
+  expect(result.missing).toContainEqual(["fullsize_suv"]);
+  expect(result.changes).toContainEqual({
+    keys: [key, "speed"],
+    from: row.payload[key].speed,
+    to: row.payload[key].speed - 1,
+  });
+  expect(row.payload.fullsize_suv).toBeUndefined();
+  const preview = await admin.validateConfig(
+    "vehicles",
+    (await config.get("vehicles")).data,
+  );
+  expect(preview.changes).toContainEqual(
+    expect.objectContaining({ path: "fullsize_suv" }),
+  );
+  await expect(admin.configCode("invalid")).rejects.toThrow();
+  const secret = generateTotpSecret();
+  prisma.adminUser = {
+    findUniqueOrThrow: async () => ({ totpSecret: secret }),
+  };
+  prisma.auditLog = { create: vi.fn() };
+  const me: AdminPayload = {
+    sub: "admin-1",
+    email: "admin@test.test",
+    role: "OWNER",
+    typ: "admin",
+  };
+  const live = (await config.get("vehicles")).data;
+  const published = await admin.publishConfig(
+    me,
+    "vehicles",
+    live,
+    totp(secret),
+    "Lưu xe kế thừa",
+  );
+  expect(published.version).toBe(2);
+  expect(prisma.auditLog.create).toHaveBeenCalledOnce();
+  expect((await admin.configCode("vehicles")).missing).toEqual([]);
+  await expect(
+    admin.publishConfig(me, "vehicles", live, undefined, "Lặp lại"),
+  ).rejects.toMatchObject({ status: 400 });
+});
+
 // Bảng config_versions giả trong bộ nhớ, đủ cho seed/get/publish
 function fakePrisma() {
   const rows: any[] = [];

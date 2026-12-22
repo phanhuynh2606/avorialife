@@ -5,6 +5,7 @@ import type { VehicleCode } from "@avoria/game-config";
 import type { CabinStyle } from "./DriverCabin";
 import { useDispose } from "../hooks/use-dispose";
 import { precompile, scenePassTarget } from "../hooks/use-precompiled";
+import { NAV_TRAIL_NAME } from "../hanoi/nav-trail-lanes";
 
 const MIRROR_FAR = 34;
 const MIRROR_INTERVAL = 4;
@@ -28,7 +29,8 @@ export function createMirrorFilter(camera: T.PerspectiveCamera) {
   }
 
   function visit(object: T.Object3D) {
-    if (object.name === "hanoi-skyline" ||
+    // Gương chỉ cần phố quanh xe: bỏ skyline xa và dải mũi tên chỉ đường (dành cho camera chính).
+    if (object.name === "hanoi-skyline" || object.name === NAV_TRAIL_NAME ||
         (object instanceof T.InstancedMesh &&
           object.parent?.name.startsWith("hanoi:street-trees:") && !inView(object))) {
       hidden.push(object);

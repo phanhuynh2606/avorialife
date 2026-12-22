@@ -1,0 +1,261 @@
+run,group,visible,auto,draw_calls,triangles
+before0,Hanoi alleys,1.0,1.0,1.0,7934.0
+before0,Render Pipeline,0.0,0.0,1.0,1.0
+before0,Scene,62.0,62.0,0.0,0.0
+before0,_DirectionalLight,1.0,1.0,0.0,0.0
+before0,_Group,73.0,73.0,0.0,0.0
+before0,_HemisphereLight,1.0,1.0,0.0,0.0
+before0,_Mesh,293.85,293.85,10.85,31858.0
+before0,_Object3D,1.0,1.0,0.0,0.0
+before0,_PointLight,3.0,3.0,0.0,0.0
+before0,_Scene,1.0,1.0,0.0,0.0
+before0,_Sprite,11.0,11.0,0.0,0.0
+before0,ambient,11.0,11.0,7.69,41064.93
+before0,contact-shadows,1.0,1.0,1.0,2.0
+before0,hanoi-ambient,1.0,1.0,0.0,0.0
+before0,hanoi-landmarks,1.45,1.45,0.0,0.0
+before0,hanoi-skyline,4.0,4.0,3.0,51954.0
+before0,hanoi:alley signs,4.0,4.0,0.0,0.0
+before0,hanoi:buildings,116.0,1.0,2.0,1504.69
+before0,hanoi:cau_the_huc,8.0,8.0,0.0,0.0
+before0,hanoi:contact,3.0,1.0,4.0,678.0
+before0,hanoi:curbs,11.64,1.0,6.0,422.0
+before0,hanoi:dac_nguyet_lau,5.0,5.0,0.0,0.0
+before0,hanoi:den_ngoc_son,5.0,5.0,0.0,0.0
+before0,hanoi:details,17.0,1.0,0.0,0.0
+before0,hanoi:dinh_tran_ba,5.0,5.0,0.0,0.0
+before0,hanoi:flags,7.0,1.0,0.0,0.0
+before0,hanoi:frontages,2.0,1.0,0.0,0.0
+before0,hanoi:median curbs,2.0,1.0,0.0,0.0
+before0,hanoi:median hedges,2.0,1.0,0.0,0.0
+before0,hanoi:npc_tiem_may,1.35,1.35,0.0,0.0
+before0,hanoi:perimeter-scenery,264.0,260.0,7.0,1532.0
+before0,hanoi:props/nha-ong,30.0,30.0,7.52,48694.31
+before0,hanoi:sap_hoa_qua,10.0,10.0,0.0,0.0
+before0,hanoi:shops,14.0,14.0,0.0,0.0
+before0,hanoi:sidewalk life,1.0,1.0,0.0,0.0
+before0,hanoi:signs,5.0,4.0,2.5,14788.0
+before0,hanoi:street life,14.0,14.0,9.0,10468.0
+before0,hanoi:thap_rua,5.0,5.0,0.0,0.0
+before0,hanoi:trees,1.0,1.0,0.0,0.0
+before0,hanoi:windows,4.0,2.0,0.0,0.0
+before0,hanoi:xe_mia,10.0,10.0,0.0,0.0
+before0,local-player,73.0,73.0,1.5,154659.79
+before0,sidewalk,9.0,9.0,6.0,13896.0
+before0,street-trees,23.0,23.0,5.0,106503.04
+before1,Hanoi alleys,1.0,1.0,1.0,7934.0
+before1,Render Pipeline,0.0,0.0,1.0,1.0
+before1,Scene,62.0,62.0,0.0,0.0
+before1,_DirectionalLight,1.0,1.0,0.0,0.0
+before1,_Group,73.0,73.0,0.0,0.0
+before1,_HemisphereLight,1.0,1.0,0.0,0.0
+before1,_Mesh,293.6,293.6,10.6,31856.51
+before1,_Object3D,1.0,1.0,0.0,0.0
+before1,_PointLight,3.0,3.0,0.0,0.0
+before1,_Scene,1.0,1.0,0.0,0.0
+before1,_Sprite,11.0,11.0,0.0,0.0
+before1,ambient,11.0,11.0,7.14,41330.03
+before1,contact-shadows,1.0,1.0,1.0,2.0
+before1,hanoi-ambient,1.0,1.0,0.0,0.0
+before1,hanoi-landmarks,1.29,1.29,0.0,0.0
+before1,hanoi-skyline,4.0,4.0,3.0,51954.0
+before1,hanoi:alley signs,4.0,4.0,0.0,0.0
+before1,hanoi:buildings,116.0,1.0,2.0,1504.48
+before1,hanoi:cau_the_huc,8.0,8.0,0.0,0.0
+before1,hanoi:contact,3.0,1.0,4.0,678.0
+before1,hanoi:curbs,31.64,1.0,6.0,422.0
+before1,hanoi:dac_nguyet_lau,5.0,5.0,0.0,0.0
+before1,hanoi:den_ngoc_son,5.0,5.0,0.0,0.0
+before1,hanoi:details,17.0,1.0,0.0,0.0
+before1,hanoi:dinh_tran_ba,5.0,5.0,0.0,0.0
+before1,hanoi:flags,7.0,1.0,0.0,0.0
+before1,hanoi:frontages,2.0,1.0,0.0,0.0
+before1,hanoi:median curbs,2.0,1.0,0.0,0.0
+before1,hanoi:median hedges,2.0,1.0,0.0,0.0
+before1,hanoi:npc_tiem_may,0.86,0.86,0.0,0.0
+before1,hanoi:perimeter-scenery,264.0,260.0,7.0,1532.0
+before1,hanoi:props/nha-ong,30.0,30.0,7.52,48686.7
+before1,hanoi:sap_hoa_qua,10.0,10.0,0.0,0.0
+before1,hanoi:shops,14.0,14.0,0.0,0.0
+before1,hanoi:sidewalk life,1.0,1.0,0.0,0.0
+before1,hanoi:signs,5.0,4.0,2.5,14786.99
+before1,hanoi:street life,14.0,14.0,9.0,10468.0
+before1,hanoi:thap_rua,5.0,5.0,0.0,0.0
+before1,hanoi:trees,1.0,1.0,0.0,0.0
+before1,hanoi:windows,4.0,2.0,0.0,0.0
+before1,hanoi:xe_mia,10.0,10.0,0.0,0.0
+before1,local-player,73.0,73.0,1.5,154648.2
+before1,sidewalk,9.0,9.0,6.0,13896.0
+before1,street-trees,23.0,23.0,5.0,106495.9
+before2,Hanoi alleys,1.0,1.0,1.0,7934.0
+before2,Render Pipeline,0.0,0.0,1.0,1.0
+before2,Scene,62.0,62.0,0.0,0.0
+before2,_DirectionalLight,1.0,1.0,0.0,0.0
+before2,_Group,73.0,73.0,0.0,0.0
+before2,_HemisphereLight,1.0,1.0,0.0,0.0
+before2,_Mesh,293.49,293.49,10.49,31858.41
+before2,_Object3D,1.0,1.0,0.0,0.0
+before2,_PointLight,3.0,3.0,0.0,0.0
+before2,_Scene,1.0,1.0,0.0,0.0
+before2,_Sprite,11.0,11.0,0.0,0.0
+before2,ambient,11.0,11.0,7.0,40645.0
+before2,contact-shadows,1.0,1.0,1.0,2.0
+before2,hanoi-ambient,1.0,1.0,0.0,0.0
+before2,hanoi-landmarks,1.0,1.0,0.0,0.0
+before2,hanoi-skyline,4.0,4.0,3.0,51954.0
+before2,hanoi:alley signs,4.0,4.0,0.0,0.0
+before2,hanoi:buildings,116.0,1.0,2.0,1496.74
+before2,hanoi:cau_the_huc,8.0,8.0,0.0,0.0
+before2,hanoi:contact,4.14,1.0,4.0,678.0
+before2,hanoi:curbs,58.42,1.0,6.0,422.0
+before2,hanoi:dac_nguyet_lau,5.0,5.0,0.0,0.0
+before2,hanoi:den_ngoc_son,5.0,5.0,0.0,0.0
+before2,hanoi:details,17.0,1.0,0.0,0.0
+before2,hanoi:dinh_tran_ba,5.0,5.0,0.0,0.0
+before2,hanoi:flags,7.0,1.0,0.0,0.0
+before2,hanoi:frontages,2.0,1.0,0.0,0.0
+before2,hanoi:median curbs,2.88,1.0,0.0,0.0
+before2,hanoi:median hedges,2.61,1.0,0.0,0.0
+before2,hanoi:perimeter-scenery,264.0,260.0,7.0,1532.0
+before2,hanoi:props/nha-ong,30.0,30.0,7.48,48409.26
+before2,hanoi:sap_hoa_qua,10.0,10.0,0.0,0.0
+before2,hanoi:shops,14.0,14.0,0.0,0.0
+before2,hanoi:sidewalk life,1.0,1.0,0.0,0.0
+before2,hanoi:signs,5.0,4.0,2.5,14750.07
+before2,hanoi:street life,14.0,14.0,9.0,10468.0
+before2,hanoi:thap_rua,5.0,5.0,0.0,0.0
+before2,hanoi:trees,1.0,1.0,0.0,0.0
+before2,hanoi:windows,4.0,2.0,0.0,0.0
+before2,hanoi:xe_mia,10.0,10.0,0.0,0.0
+before2,local-player,73.0,73.0,1.5,154225.91
+before2,sidewalk,9.0,9.0,6.0,13896.0
+before2,street-trees,23.0,23.0,5.0,106235.57
+after0,Hanoi alleys,1.0,1.0,1.0,7934.0
+after0,Render Pipeline,0.0,0.0,1.0,1.0
+after0,Scene,62.0,62.0,0.0,0.0
+after0,_DirectionalLight,1.0,1.0,0.0,0.0
+after0,_Group,73.0,73.0,0.0,0.0
+after0,_HemisphereLight,1.0,1.0,0.0,0.0
+after0,_Mesh,293.52,293.52,10.52,31859.22
+after0,_Object3D,1.0,1.0,0.0,0.0
+after0,_PointLight,3.0,3.0,0.0,0.0
+after0,_Scene,1.0,1.0,0.0,0.0
+after0,_Sprite,11.0,11.0,0.0,0.0
+after0,ambient,11.0,11.0,6.76,40642.03
+after0,contact-shadows,1.0,1.0,1.0,2.0
+after0,hanoi-ambient,1.0,1.0,0.0,0.0
+after0,hanoi-landmarks,1.0,1.0,0.0,0.0
+after0,hanoi-skyline,4.0,4.0,3.0,51954.0
+after0,hanoi:alley signs,4.0,4.0,0.0,0.0
+after0,hanoi:buildings,116.0,1.0,2.0,1496.11
+after0,hanoi:cau_the_huc,8.0,8.0,0.0,0.0
+after0,hanoi:contact,3.0,1.0,4.0,678.0
+after0,hanoi:curbs,23.78,1.0,6.0,422.0
+after0,hanoi:dac_nguyet_lau,5.0,5.0,0.0,0.0
+after0,hanoi:den_ngoc_son,5.0,5.0,0.0,0.0
+after0,hanoi:details,17.0,1.0,0.0,0.0
+after0,hanoi:dinh_tran_ba,5.0,5.0,0.0,0.0
+after0,hanoi:flags,7.0,1.0,0.0,0.0
+after0,hanoi:frontages,2.0,1.0,0.0,0.0
+after0,hanoi:median curbs,2.0,1.0,0.0,0.0
+after0,hanoi:median hedges,2.0,1.0,0.0,0.0
+after0,hanoi:perimeter-scenery,18.0,18.0,7.0,1532.0
+after0,hanoi:props/nha-ong,30.0,30.0,7.48,48386.7
+after0,hanoi:sap_hoa_qua,10.0,10.0,0.0,0.0
+after0,hanoi:shops,14.0,14.0,0.0,0.0
+after0,hanoi:sidewalk life,1.0,1.0,0.0,0.0
+after0,hanoi:signs,5.0,4.0,2.5,14747.07
+after0,hanoi:street life,14.0,14.0,9.0,10468.0
+after0,hanoi:thap_rua,5.0,5.0,0.0,0.0
+after0,hanoi:trees,1.0,1.0,0.0,0.0
+after0,hanoi:windows,4.0,2.0,0.0,0.0
+after0,hanoi:xe_mia,10.0,10.0,0.0,0.0
+after0,local-player,73.0,73.0,1.5,154191.57
+after0,sidewalk,9.0,9.0,6.0,13896.0
+after0,street-trees,23.0,23.0,5.0,106214.4
+after1,Hanoi alleys,1.0,1.0,1.0,7934.0
+after1,Render Pipeline,0.0,0.0,1.0,1.0
+after1,Scene,62.0,62.0,0.0,0.0
+after1,_DirectionalLight,1.0,1.0,0.0,0.0
+after1,_Group,73.0,73.0,0.0,0.0
+after1,_HemisphereLight,1.0,1.0,0.0,0.0
+after1,_Mesh,293.0,293.0,10.0,31852.0
+after1,_Object3D,1.0,1.0,0.0,0.0
+after1,_PointLight,3.0,3.0,0.0,0.0
+after1,_Scene,1.0,1.0,0.0,0.0
+after1,_Sprite,11.0,11.0,0.0,0.0
+after1,ambient,11.0,11.0,7.0,42998.73
+after1,contact-shadows,1.0,1.0,1.0,2.0
+after1,hanoi-ambient,1.0,1.0,0.0,0.0
+after1,hanoi-landmarks,1.0,1.0,0.0,0.0
+after1,hanoi-skyline,4.0,4.0,3.0,51954.0
+after1,hanoi:alley signs,4.0,4.0,0.0,0.0
+after1,hanoi:buildings,116.0,1.0,2.0,1500.5
+after1,hanoi:cau_the_huc,8.0,8.0,0.0,0.0
+after1,hanoi:contact,4.92,1.0,4.0,678.0
+after1,hanoi:curbs,68.6,1.0,6.0,422.0
+after1,hanoi:dac_nguyet_lau,5.0,5.0,0.0,0.0
+after1,hanoi:den_ngoc_son,5.0,5.0,0.0,0.0
+after1,hanoi:details,17.0,1.0,0.0,0.0
+after1,hanoi:dinh_tran_ba,5.0,5.0,0.0,0.0
+after1,hanoi:flags,7.0,1.0,0.0,0.0
+after1,hanoi:frontages,2.0,1.0,0.0,0.0
+after1,hanoi:median curbs,3.22,1.0,0.0,0.0
+after1,hanoi:median hedges,2.96,1.0,0.0,0.0
+after1,hanoi:perimeter-scenery,18.0,18.0,7.0,1532.0
+after1,hanoi:props/nha-ong,30.0,30.0,7.0,46732.0
+after1,hanoi:sap_hoa_qua,10.0,10.0,0.0,0.0
+after1,hanoi:shops,14.0,14.0,0.0,0.0
+after1,hanoi:sidewalk life,1.0,1.0,0.0,0.0
+after1,hanoi:signs,5.0,4.0,2.5,14768.0
+after1,hanoi:street life,14.0,14.0,9.0,10468.0
+after1,hanoi:thap_rua,5.0,5.0,0.0,0.0
+after1,hanoi:trees,1.0,1.0,0.0,0.0
+after1,hanoi:windows,4.0,2.0,0.0,0.0
+after1,hanoi:xe_mia,10.0,10.0,0.0,0.0
+after1,local-player,73.0,73.0,1.5,154431.0
+after1,sidewalk,9.0,9.0,6.0,13896.0
+after1,street-trees,23.0,23.0,5.0,106362.0
+after2,Hanoi alleys,1.0,1.0,1.0,7934.0
+after2,Render Pipeline,0.0,0.0,1.0,1.0
+after2,Scene,62.0,62.0,0.0,0.0
+after2,_DirectionalLight,1.0,1.0,0.0,0.0
+after2,_Group,73.0,73.0,0.0,0.0
+after2,_HemisphereLight,1.0,1.0,0.0,0.0
+after2,_Mesh,293.87,293.87,10.87,31858.22
+after2,_Object3D,1.0,1.0,0.0,0.0
+after2,_PointLight,3.0,3.0,0.0,0.0
+after2,_Scene,1.0,1.0,0.0,0.0
+after2,_Sprite,11.0,11.0,0.0,0.0
+after2,ambient,11.0,11.0,6.43,45895.58
+after2,contact-shadows,1.0,1.0,1.0,2.0
+after2,hanoi-ambient,1.0,1.0,0.0,0.0
+after2,hanoi-landmarks,1.0,1.0,0.0,0.0
+after2,hanoi-skyline,4.0,4.0,3.0,51954.0
+after2,hanoi:alley signs,4.0,4.0,0.0,0.0
+after2,hanoi:buildings,116.0,1.0,2.0,1500.5
+after2,hanoi:cau_the_huc,8.0,8.0,0.0,0.0
+after2,hanoi:contact,8.33,1.0,4.0,678.0
+after2,hanoi:curbs,83.32,1.0,6.0,422.0
+after2,hanoi:dac_nguyet_lau,5.0,5.0,0.0,0.0
+after2,hanoi:den_ngoc_son,5.0,5.0,0.0,0.0
+after2,hanoi:details,17.0,1.0,0.0,0.0
+after2,hanoi:dinh_tran_ba,5.0,5.0,0.0,0.0
+after2,hanoi:flags,7.0,1.0,0.0,0.0
+after2,hanoi:frontages,2.0,1.0,0.0,0.0
+after2,hanoi:median curbs,4.99,1.0,0.0,0.0
+after2,hanoi:median hedges,4.38,1.0,0.0,0.0
+after2,hanoi:perimeter-scenery,18.0,18.0,7.0,1532.0
+after2,hanoi:props/nha-ong,30.0,30.0,7.0,46732.0
+after2,hanoi:sap_hoa_qua,10.0,10.0,0.0,0.0
+after2,hanoi:shops,14.0,14.0,0.0,0.0
+after2,hanoi:sidewalk life,1.0,1.0,0.0,0.0
+after2,hanoi:signs,5.0,4.0,2.5,14768.0
+after2,hanoi:street life,14.0,14.0,9.0,10468.0
+after2,hanoi:thap_rua,5.0,5.0,0.0,0.0
+after2,hanoi:trees,1.0,1.0,0.0,0.0
+after2,hanoi:windows,6.65,2.0,0.0,0.0
+after2,hanoi:xe_mia,10.0,10.0,0.0,0.0
+after2,local-player,73.0,73.0,1.5,154431.0
+after2,sidewalk,9.0,9.0,6.0,13896.0
+after2,street-trees,23.0,23.0,5.0,106362.0

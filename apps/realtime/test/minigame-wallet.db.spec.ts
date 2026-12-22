@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { getDatabaseClient } from "@avoria/database";
-import { JOBS_CONFIG, MINIGAME_CONFIG } from "@avoria/game-config";
+import { getDatabaseClient, weeklyStandingOf } from "@avoria/database";
+import { getGameWeekWindow, JOBS_CONFIG, MINIGAME_CONFIG, WEEKLY_BOARDS } from "@avoria/game-config";
 import { createPrismaJobStore } from "../src/jobs/store";
 import {
   createPrismaMinigameWallet,
@@ -223,6 +223,29 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
     expect(await goldOf(c)).toBe(1000);
     await wallet.settle(matchId, { winners: [1], draw: false }, 60, false, cfg);
     expect([await goldOf(c), await goldOf(d)]).toEqual([1000 + cfg.xu_reward.lose, 1000 + cfg.xu_reward.win]);
+  });
+
+  it("UPG-04: ván thắng cộng điểm BXH Cung Giải Trí đúng một lần; ván quá ngắn và ván hoà không cộng", async () => {
+    const [w, l] = await Promise.all([makePlayer(21), makePlayer(22)]);
+    const pair = [{ playerId: w, seat: 0, ip: "10.0.0.1" }, { playerId: l, seat: 1, ip: "10.0.0.2" }];
+    const now = new Date("2026-12-10T12:00:00Z");
+    const week = getGameWeekWindow(now).start;
+    const standing = (playerId: string) => weeklyStandingOf(db, WEEKLY_BOARDS.ARCADE, playerId, week);
+    const won = await openMatch({ tableId: "BXH1", game: "caro", venue: "cong_vien", economy: "xu_reward", stake: 0, players: pair });
+    // settle gọi lại song song (retry) vẫn chỉ cộng một lần cho ghế thắng
+    await Promise.all([
+      wallet.settle(won.matchId, { winners: [1], draw: false }, 120, false, cfg, now),
+      wallet.settle(won.matchId, { winners: [1], draw: false }, 120, false, cfg, now),
+    ]);
+    expect(await standing(l)).toEqual({ rank: 1, score: 1 });
+    expect(await standing(w)).toBeNull();
+    const short = await openMatch({ tableId: "BXH2", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50, players: pair });
+    await wallet.settle(short.matchId, { winners: [1], draw: false }, cfg.xu_wager.minMatchSec - 1, false, cfg, now);
+    expect((await db.minigameMatch.findUniqueOrThrow({ where: { id: short.matchId } })).status).toBe("FLAGGED");
+    const draw = await openMatch({ tableId: "BXH3", game: "caro", venue: "cong_vien", economy: "xu_reward", stake: 0, players: pair });
+    await wallet.settle(draw.matchId, { winners: [], draw: true }, 120, false, cfg, now);
+    expect(await standing(l)).toEqual({ rank: 1, score: 1 });
+    expect(await db.weeklyScore.count({ where: { playerId: { in: [w, l] } } })).toBe(1);
   });
 
   it("khóa trần chung khi nhiều ca và ván PvP trả thưởng đồng thời", async () => {

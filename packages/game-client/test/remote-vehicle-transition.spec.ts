@@ -15,8 +15,8 @@ describe("remote vehicle transition", () => {
       finished: false,
       side: 1,
     } as const;
-    expect(activeRemoteVehicleTransitionSide(mount, true, 1000)).toBe(1);
-    expect(activeRemoteVehicleTransitionSide(mount, true, 2500)).toBeNull();
+    expect(activeRemoteVehicleTransitionSide(mount, true, 2400)).toBe(1);
+    expect(activeRemoteVehicleTransitionSide(mount, true, 3100)).toBeNull();
     const dismount = {
       ...mount,
       mount: false,
@@ -25,7 +25,7 @@ describe("remote vehicle transition", () => {
     } as const;
     expect(activeRemoteVehicleTransitionSide(dismount, true, 1800)).toBe(-1);
     expect(activeRemoteVehicleTransitionSide(dismount, false, 1800)).toBeNull();
-    expect(activeRemoteVehicleTransitionSide(dismount, true, 2500)).toBeNull();
+    expect(activeRemoteVehicleTransitionSide(dismount, true, 3100)).toBeNull();
   });
 
   it("does not replay a start message when an avatar enters view", () => {

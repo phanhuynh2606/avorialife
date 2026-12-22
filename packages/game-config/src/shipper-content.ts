@@ -228,6 +228,7 @@ export type ShipperReviewKey =
   | "smooth"
   | "late"
   | "crash"
+  | "redLight"
   | "sidewalk"
   | "rough"
   | "speeding"
@@ -261,6 +262,11 @@ export const SHIPPER_REVIEW_LINES: Record<ShipperReviewKey, string[]> = {
     "Cú va ở đoạn {street} làm chị giật mình.",
     "Vừa nãy va phải vật cản, bác hơi lo đấy cháu ạ.",
     "Cú va lúc nãy làm anh thót tim.",
+  ],
+  redLight: [
+    "Lần sau nhớ dừng trước vạch khi đèn đỏ nhé!",
+    "Qua ngã tư lúc đèn đỏ làm mình thót tim đấy.",
+    "Chậm một nhịp cũng được, đừng vượt đèn đỏ nhé bác tài.",
   ],
   sidewalk: [
     "Đoạn {street} có người đi bộ, thấy em leo vỉa hè chị lo quá.",

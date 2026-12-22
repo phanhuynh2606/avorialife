@@ -1,6 +1,6 @@
 "use client";
 
-import { FOOD_CONFIG, LETTERS } from "@avoria/game-config";
+import { FOOD_CONFIG, isFishingCatch, LETTERS } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GiCardboardBox, GiMeal, GiPadlock, GiPlantSeed, GiSparkles, GiWheat } from "./icons";
 import { api, idempotentApi, ApiError } from "../lib/api";
@@ -210,7 +210,7 @@ export function InventoryPanel({
         />
       );
     }
-    if (kind === "crop") {
+    if (kind === "crop" || isFishingCatch(selected.code)) {
       return (
         <DetailBar
           icon={icon}

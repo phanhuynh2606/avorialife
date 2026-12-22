@@ -1,10 +1,11 @@
-import type { BarnType, DrivingCourse, MinigameCode, VehicleCode } from "@avoria/game-config";
+import type { BarnType, ShipperConfig, DrivingCourse, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
-import type { SupportDiagnostics, CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary, VehicleTransitionEvent, VehicleTransitionIntent } from "@avoria/contracts";
+import type { SupportDiagnostics, CharacterLook, MovementCorrectionEvent, RealtimeMarriage, RideDriver, RideState, TableSummary, VehicleTransitionEvent, VehicleTransitionIntent, WeeklyNameBadge } from "@avoria/contracts";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
+  lastFamily?: string | null;
   plotIndex: number;
   status: "EMPTY" | "GROWING" | "READY" | "WITHERED";
   cropKey: string | null;
@@ -17,6 +18,8 @@ export interface FarmPlotView {
 }
 /** Cây ăn quả (GET v1/trees): readyAt = lúc lứa quả chín; cycleSeconds để tính quả đang lớn tới đâu. */
 export interface FarmTreeView {
+  wilted?: boolean;
+  ancient?: boolean;
   code: string;
   owned: boolean;
   readyAt: string | null;
@@ -60,7 +63,7 @@ export { FISHING_MODELS } from "@avoria/assets-manifest";
 
 export const FISHING_PHASE = {
   IDLE: "idle", WAITING: "waiting", BITE: "bite", HOOKING: "hooking",
-  FIGHT: "fight", BUSY: "busy",
+  FIGHT: "fight", REELING: "reeling", BUSY: "busy",
 } as const;
 
 /** Local presentation only. Both sides read the same object between animation frames. */
@@ -79,6 +82,7 @@ export type CapturedFrame = {
 };
 
 export type GameCommand =
+  | { type: "kioskNames"; names: {slot:number;name:string}[] }
   | { type: "captureFrame"; done: (frame: CapturedFrame | null) => void }
   | { type: "setPhoto"; session: PhotoSession | null }
   | { type: "fishing"; view: FishingView | null }
@@ -96,7 +100,7 @@ export type GameCommand =
   | { type: "petReaction"; petId: string; fed: boolean; trick?: string }
   | { type: "remotePetReaction"; petId: string; fed: boolean; trick?: string }
   // Điều khiển cảm ứng (nút/vô lăng/joystick): trục analog −1…1, ga tiến +, rẽ trái +; thả tay gửi 0, 0
-  | { type: "drivePad"; throttle: number; turn: number }
+  | { type: "drivePad"; throttle: number; turn: number; drift?: boolean }
   | { type: "walkPad"; x: number; z: number; running: boolean }
   | { type: "touchCamera"; dx: number; dy: number; zoom: number }
   | { type: "holdGround"; pointerId: number }
@@ -173,6 +177,7 @@ export type GameCommand =
     }
   | { type: "clearChatVisuals" }
   // Đường dẫn 3D trên mặt phố từ CityPoiNav; mảng rỗng = tắt dẫn đường
+  | { type: "trafficSignals"; config: ShipperConfig["trafficSignals"]; offset: number }
   | { type: "setNavRoute"; points: { x: number; y: number }[]; targetCode?: string | null; shipperCode?: string | null }
   | { type: "shipperPassenger"; carrying: boolean; bulky?: boolean }
   | { type: "shipperDuty"; active: boolean; cargoBoxSkin: string | null; careerTier: number }
@@ -185,7 +190,8 @@ export type GameCommand =
       course?: DrivingCourse;
       theoryX?: number;
       target?: { x: number; y: number };
-      checkpoint: number;
+      /** Cọc kế tiếp; bỏ trống khi không còn bài để không vẽ vòng đích cũ. */
+      checkpoint?: number;
       // Mốc chu kỳ đèn theo giờ máy người chơi (hạn thi đã trừ lệch giờ server).
       signalEpoch?: number;
     }
@@ -198,11 +204,14 @@ export type GameCommand =
 
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
 export interface RemotePlayerView {
+  passengerVehicle?: string;
   npcRideYaw?: number;
   shipperOnDuty?: boolean;
   shipperPassenger?: true;
   shipperCareerTier?: number;
   shipperWeeklyRank?: number | null;
+  activeTitleName?: string | null;
+  weeklyBadge?: WeeklyNameBadge | null;
   shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;
   petName?: string | null;
@@ -260,9 +269,10 @@ export interface NearbyInteraction extends ContextAction {
 
 export type GameEvent =
   | { type: "driverView"; active: boolean }
-  | { type: "rideControls"; riding: boolean }
+  | { type: "rideControls"; riding: boolean; car?: boolean }
   | { type: "requestEmote"; code: EmoteCode }
   // Thông báo ngắn cho người chơi (vd. tự hạ đồ họa sau khi game bị tắt đột ngột)
+  | { type: "movementIme" }
   | { type: "notice"; message: string }
   | { type: "walkViewChanged"; walkView: WalkView }
   | { type: "horn" }
@@ -401,12 +411,14 @@ export function createGameBridge() {
     send: (cmd: GameCommand) => {
       if (cmd.type === "setPhoto") photo = cmd.session;
       if (
+        cmd.type === "kioskNames" ||
         cmd.type === "setColorPreset" ||
         cmd.type === "setFarm" ||
         cmd.type === "fishing" ||
         cmd.type === "setBarns" ||
         cmd.type === "setDecor" ||
         cmd.type === "highlight" ||
+        cmd.type === "trafficSignals" ||
         cmd.type === "setNavRoute" ||
         cmd.type === "shipperPassenger" ||
         cmd.type === "npcRide" ||

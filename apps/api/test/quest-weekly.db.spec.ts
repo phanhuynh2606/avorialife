@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { PrismaClient, type Prisma } from "@avoria/database";
 import {
+  RESTAURANT,
+  RETAIL,
+  BARISTA,
   DEFAULT_GAMEPLAY_CONFIG,
   getGameDayKey,
   pickDailyQuests,
@@ -42,6 +45,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Chuyên Cần trên PostgreSQL", () 
         });
         const service = new QuestService(
           {
+            player: tx.player,
+            shipperProfile: tx.shipperProfile,
+            careerShift: tx.careerShift,
+            shipperShift: tx.shipperShift,
             $transaction: (
               action: (transaction: Prisma.TransactionClient) => unknown,
             ) => action(tx),
@@ -57,6 +64,73 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Chuyên Cần trên PostgreSQL", () 
       if (error !== rollback) throw error;
     }
   }
+
+  it("Việc làm giữ riêng hai nghề và chỉ hiện 10 ca thật mới nhất", async () => {
+    await withPlayer(async (tx, playerId, service) => {
+      expect(await service.careers(playerId)).toMatchObject({
+        driver: null,
+        barista: null,
+      });
+      await tx.careerProgress.create({
+        data: { playerId, career: BARISTA, points: 300 },
+      });
+      await tx.careerProgress.create({
+        data: { playerId, career: RESTAURANT, points: 50 },
+      });
+      await tx.careerProgress.create({
+        data: { playerId, career: RETAIL, points: 50 },
+      });
+      await tx.shipperProfile.create({
+        data: { playerId, registeredAt: now, completedTotal: 40 },
+      });
+      await tx.shipperShift.create({
+        data: {
+          playerId,
+          cityVisit: "fixture",
+          endedAt: now,
+          completedOrders: 2,
+          fareXu: 100,
+          platformFeeXu: 10,
+        },
+      });
+      await tx.careerShift.createMany({
+        data: Array.from({ length: 13 }, (_, i) => ({
+          playerId,
+          career: BARISTA,
+          endsAt: i === 12 ? null : now,
+          closedAt: new Date(+now + i * 1000),
+          paid: i,
+          snapshot: { cup: { completed: 1, quit: false } },
+        })),
+      });
+      const board = await service.careers(playerId);
+      expect(board.restaurant).toMatchObject({
+        points: 50,
+        pay: 57,
+        title: "Phục vụ",
+        history: [],
+      });
+      expect(board.retail).toMatchObject({
+        points: 50,
+        pay: 57,
+        rank: 2,
+        history: [],
+      });
+      expect(board.driver).toMatchObject({
+        points: 40,
+        history: [{ net: 90, completed: 2 }],
+      });
+      expect(board.barista).toMatchObject({
+        rank: 3,
+        points: 300,
+        remaining: 900,
+        pay: 130,
+      });
+      expect(board.barista?.history.map((row) => row.net)).toEqual([
+        11, 10, 9, 8, 7, 6, 5, 4, 3, 2,
+      ]);
+    });
+  });
 
   it("mốc 3 Chuyên Cần cộng Phiếu Giải Trí dùng được vào ví đúng một lần", async () => {
     await withPlayer(async (tx, playerId, service) => {

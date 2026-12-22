@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { Fireflies } from "../surroundings";
+import { memo, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import type { FarmPlotView, FarmTreeView, GameBridge } from "../bridge";
 import { FarmCrops } from "../crops";
@@ -15,6 +16,7 @@ function treeProgress(
 ) {
   if (!t) return undefined;
   if (!t.owned || !t.readyAt) return -1;
+  if (t.wilted) return 0;
   return Math.min(
     1,
     Math.max(0, 1 - (Date.parse(t.readyAt) - now) / (t.cycleSeconds * 1000)),
@@ -75,7 +77,14 @@ export const FarmLayer = memo(function FarmLayer({
   );
   const starfruit = farm?.trees.find((tree) => tree.code === "tree_starfruit");
   const fruitCountdown = (tree: FarmTreeView | undefined, [x, y, z]: [number, number, number], height: number) => {
-    if (!cropLabels || visiting || !tree?.owned || !tree.readyAt) return null;
+    if (!tree?.owned || !tree.readyAt) return null;
+    if (tree.wilted || tree.ancient) {
+      const entries = [{ label: "", finishAt: 0, done: tree.wilted ? "Cần cứu" : "Cổ thụ" }];
+      if (tree.ancient && cropLabels && !visiting)
+        entries.push({ label: "Quả chín sau", finishAt: Date.parse(tree.readyAt) - skew, done: "" });
+      return <FarmCountdown position={[x, y + height * (tree.ancient ? 1.15 : 1), z]} entries={entries} rescue={tree.wilted} />;
+    }
+    if (!cropLabels || visiting) return null;
     const finishAt = Date.parse(tree.readyAt) - skew;
     return finishAt > Date.now() && (
       <FarmCountdown position={[x, y + height, z]} entries={[{ label: "Quả chín sau", finishAt }]} />
@@ -84,6 +93,14 @@ export const FarmLayer = memo(function FarmLayer({
   return (
     <>
       {yard}
+      {quality !== "Thấp" && night > 0.15 && (
+        <Suspense fallback={null}>
+          <Fireflies night={night} crowns={[
+            ...(starfruit?.ancient ? [FARM.tree] : []),
+            ...Object.entries(FARM.orchard).filter(([code]) => farm?.trees.some(t => t.code === code && t.ancient)).map(([, pos]) => pos),
+          ]} />
+        </Suspense>
+      )}
       {farm && (
         <FarmCrops
           bridge={bridge}
@@ -99,8 +116,9 @@ export const FarmLayer = memo(function FarmLayer({
         <Tree
           kind="starfruit"
           position={FARM.tree}
-          scale={1.15}
-          fruit={treeProgress(starfruit, clock())}
+          scale={1.15 * (starfruit?.ancient ? 1.15 : 1)}
+          wilted={starfruit?.wilted}
+          fruit={starfruit?.wilted ? -1 : treeProgress(starfruit, clock())}
         />
         {fruitCountdown(starfruit, FARM.tree, 5.2)}
       </group>
@@ -110,7 +128,7 @@ export const FarmLayer = memo(function FarmLayer({
         const p = treeProgress(tree, clock());
         return p === undefined || p < 0 ? null : (
           <group key={code} onClick={(e) => openTree(e, code)}>
-            <Tree kind={code === "tree_apple" ? "apple" : "orange"} position={pos} fruit={p} />
+            <Tree kind={code === "tree_apple" ? "apple" : "orange"} position={pos} fruit={p} wilted={tree?.wilted} scale={tree?.ancient ? 1.15 : 1} />
             {fruitCountdown(tree, pos, 4)}
           </group>
         );

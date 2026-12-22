@@ -28,3 +28,10 @@ export function getGameWeekKey(now = new Date()): string {
     Math.floor((thursday.getTime() - jan1) / (7 * 24 * 3600 * 1000)) + 1;
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
+
+/** Cửa sổ tuần game hiện hành: bắt đầu 00:00 thứ Hai giờ VN; `previous` là tuần vừa qua. */
+export function getGameWeekWindow(now = new Date()) {
+  const start = getGameWeekStart(now);
+  const span = DAY_MS * DAYS_PER_WEEK;
+  return { start, end: new Date(+start + span), previous: new Date(+start - span) };
+}

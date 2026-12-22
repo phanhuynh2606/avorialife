@@ -10,6 +10,8 @@ import {
   DRIVING_LICENSE,
   DRIVING_EXAM_SHOP_POI,
   DRIVING_STAGE,
+  DRIVING_COURSE_LAYOUT,
+  DRIVING_B_RULES,
   DRIVING_STAGE_NAMES,
   POIS,
   type DrivingLicense,
@@ -19,12 +21,13 @@ import type { DrivingExamState } from "../../hooks/use-driving-exam";
 import { pinCityPoi } from "../../lib/city-pin";
 import { Icon } from "../icons";
 import { AlertDialog, Sheet } from "../ui";
+import { drillStages, type Drill } from "./drill-route";
 import styles from "./DrivingExam.module.css";
 
 const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
 const { START, THEORY: SUBMIT, SAFETY: CHECK, ABANDON } = DRIVING_EXAM_ACTION;
 const COURSE_NAMES = { A1: "Sa hình xe máy", B: "Sa hình ô tô" };
-const FAILURE_TEXT: Record<string, string> = {
+export const FAILURE_TEXT: Record<string, string> = {
   [DRIVING_THEORY_RESULT.SCORE]:
     "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
   [DRIVING_THEORY_RESULT.CRITICAL]:
@@ -33,6 +36,10 @@ const FAILURE_TEXT: Record<string, string> = {
   no_stop: "Không dừng hẳn trước vạch dừng (người đi bộ, dốc hoặc đường sắt).",
   red_light: "Vượt đèn đỏ ở ngã tư.",
   too_slow: "Chưa đạt 20 km/h ở bài tăng tốc.",
+  update_required: "Cần cập nhật trò chơi để ghi nhận hướng xe khi lùi.",
+  no_reverse: "Cần chạy quá ô rồi lùi vào chuồng.",
+  rollback: "Xe tụt dốc quá 0,5 m.",
+  wheel_track: "Bánh phải đã ra ngoài vệt.",
   no_park: "Chưa dừng hẳn trong ô đỗ.",
   timeout: "Hết giờ thực hành.",
   interrupted: "Mất dấu xe, đổi phiên phố hoặc rời xe trong khi thi.",
@@ -44,6 +51,7 @@ interface DrivingExamPanelProps {
   onClose(): void;
   inGround?: boolean;
   onEnter?: () => void;
+  onDrill?(drill: Drill): void;
 }
 
 export function DrivingExamPanel({
@@ -51,6 +59,7 @@ export function DrivingExamPanel({
   onClose,
   inGround = false,
   onEnter,
+  onDrill,
 }: DrivingExamPanelProps) {
   const { board, error, active, busy, offset, refresh, run } = exam;
 
@@ -58,6 +67,25 @@ export function DrivingExamPanel({
     null,
   );
   const now = useClock(offset);
+  const [practice, setPractice] = useState<DrivingLicense | null>(null);
+  if (!active && practice && board && exam.stations.checkIn && onDrill) {
+    const seconds = practice === DRIVING_LICENSE.B
+      ? board.offer.practicalSecondsB ?? board.offer.practicalSeconds
+      : board.offer.practicalSeconds;
+    return (
+      <Sheet title={`Luyện tập · ${practice}`} icon={<Icon.orders />} onClose={() => setPractice(null)}>
+        <div className="gpn-qlist">
+          <p>Chọn bài để lái xe mẫu trong sân. Miễn phí, không tính lượt thi, không cấp bằng hay thưởng.</p>
+          {drillStages(practice).map(({kind}) => (
+            <button key={kind} type="button" className="gpn-btn alt"
+              onClick={() => onDrill({license: practice, kind, seconds})}>
+              {DRIVING_STAGE_NAMES[kind]}
+            </button>
+          ))}
+        </div>
+      </Sheet>
+    );
+  }
 
   const activeVehicleReason =
     active && board?.missingVehicleReasons?.[active.license];
@@ -192,6 +220,11 @@ export function DrivingExamPanel({
                       : board.offer.questionCount}{" "}
                     câu.
                   </p>
+                  {onDrill && (
+                    <button type="button" className="gpn-btn sm alt" onClick={() => setPractice(license)}>
+                      Luyện tập · Xe mẫu {license}
+                    </button>
+                  )}
                   {licensed ? (
                     <p>
                       Đã có bằng. Đến Văn phòng Phường để nâng hạng hồ sơ
@@ -361,7 +394,11 @@ export function DrivingExamHud({
               ? "Xuất phát trong vòng vàng."
               : ((modern &&
                   stage &&
-                  stageTip(stage.kind, attempt.next - stage.at)) ??
+                  stageTip(
+                    stage.kind,
+                    attempt.next - stage.at,
+                    attempt.course.layout,
+                  )) ??
                 `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`);
   return (
     <aside
@@ -553,8 +590,26 @@ export function DrivingExamHud({
 }
 
 // Gợi ý luật của bài đang chạy; step là số cọc đã qua kể từ cọc đầu bài.
-function stageTip(kind: string, step: number) {
+export function stageTip(kind: string, step: number, layout?: number) {
   const S = DRIVING_STAGE;
+  if (layout === DRIVING_COURSE_LAYOUT.QCVN) {
+    if (
+      step === 0 &&
+      (kind === S.CROSSWALK || kind === S.RAILWAY || kind === S.SLOPE)
+    )
+      return `Dừng 1 giây, đầu xe cách vạch trắng tối đa ${DRIVING_B_RULES.stopWindowM} m.`;
+    if (kind === S.WHEEL_TRACK && step <= 1)
+      return "Giữ bánh phải giữa hai vạch trắng.";
+    if (kind === S.S_BEND && step === 11)
+      return "Chạy qua ô đỗ tới cọc rồi dừng để lùi.";
+    if (
+      (kind === S.S_BEND && step === 12) ||
+      (kind === S.PARKING && step === 0)
+    )
+      return "Lùi vào chuồng rồi dừng hẳn trong ô.";
+    if (kind === S.PARKING && step === 1)
+      return "Dừng đủ 1 giây rồi tiến ra khỏi ô.";
+  }
   if (step === 0 && (kind === S.CROSSWALK || kind === S.RAILWAY))
     return "Dừng hẳn trước vạch trắng, đầu xe không chạm vạch, rồi đi tiếp.";
   if (step === 0 && kind === S.SLOPE)

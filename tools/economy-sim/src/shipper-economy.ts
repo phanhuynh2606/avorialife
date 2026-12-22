@@ -15,6 +15,8 @@ import {
   rollPlotIssues,
   SHIPPER_CLASS,
   SHIPPER_KIND,
+  shipperClassForVehicle,
+  shipperUnlockLevel,
   shipperDemandAt,
   shipperDailyXpMilestone,
   shipperFareAfterBonus,
@@ -126,22 +128,21 @@ function cropDay(level: number, hours: number, rainy: boolean) {
   );
 }
 
+function shipperVehicle(level: number) {
+  return Object.values(CONFIG.vehicles)
+    .filter((item) => item.unlockLevel <= level &&
+      level >= shipperUnlockLevel(cfg, shipperClassForVehicle(item)))
+    .sort((a, b) => b.speed - a.speed)[0] ?? BICYCLE;
+}
+
 function shipperDay(
   level: number,
   hours: number,
   rainy: boolean,
   routes: ShipperRoute[],
 ) {
-  const rank =
-    level < cfg.advancedUnlockLevel ? SHIPPER_CLASS.BIKE : SHIPPER_CLASS.MOTO;
-  const vehicle =
-    rank === SHIPPER_CLASS.BIKE
-      ? BICYCLE
-      : Object.values(CONFIG.vehicles)
-          .filter(
-            (item) => item.kind === "motorbike" && item.unlockLevel <= level,
-          )
-          .sort((a, b) => b.speed - a.speed)[0]!;
+  const vehicle = shipperVehicle(level);
+  const rank = shipperClassForVehicle(vehicle);
   const cap = rank === SHIPPER_CLASS.BIKE ? cfg.bikeOrders.maxFeeXu : Infinity;
   let nextRoll = 0;
   const random = () =>
@@ -149,6 +150,7 @@ function shipperDay(
   if (!routes.length) throw new Error(`Không có tuyến Crab cho cấp ${level}`);
   let at = start;
   let netXu = 0;
+  let feesAndFuel = 0;
   let milestoneXp = 0;
   let trips = 0;
   const { energy, food, shop, cooking } = CONFIG;
@@ -283,6 +285,7 @@ function shipperDay(
       shipperRatingTip(raw, farePct, 5, cfg) -
       paid.platformFeeXu -
       fuel;
+    feesAndFuel += paid.platformFeeXu + fuel;
     netXu += xu - mealCost;
     mealCost = 0;
     trips++;
@@ -301,6 +304,8 @@ function shipperDay(
   return {
     trips,
     xu: netXu - mealCost,
+    cost: feesAndFuel + foodXu,
+    xp: trips * cfg.normal.xp + milestoneXp,
     milestoneXp,
     foodXu,
     firstFatigueMinutes,
@@ -310,8 +315,7 @@ function shipperDay(
 
 function routesForLevel(level: number) {
   let roll = 0;
-  const rank =
-    level < cfg.advancedUnlockLevel ? SHIPPER_CLASS.BIKE : SHIPPER_CLASS.MOTO;
+  const rank = shipperClassForVehicle(shipperVehicle(level));
   const random = () =>
     hashUnit(`${SIM_SEED}:shipper-routes:${level}:${roll++}`);
   return Array.from({ length: 8 }, () =>
@@ -326,9 +330,18 @@ export function simulateShipperEconomy(
   routes = routesForLevel(level),
 ) {
   const farm = cropDay(level, hours, rainy);
-  const fullFarm = CROPS.filter(
-    (crop) => crop.unlockLevel <= level && !crop.season,
-  )
+  const fullFarm = simulateFarm(level, hours, rainy);
+  const run = shipperDay(level, hours, rainy, routes);
+  return {
+    farm,
+    fullFarm,
+    run,
+    ratio: fullFarm.xu > 0 ? run.xu / fullFarm.xu : null,
+  };
+}
+
+export function simulateFarm(level: number, hours: number, rainy: boolean) {
+  return CROPS.filter((crop) => crop.unlockLevel <= level && !crop.season)
     .map((crop) =>
       new Simulation(
         PROFILES[1]!,
@@ -342,13 +355,6 @@ export function simulateShipperEconomy(
       ).runFarmSession(level, start, hours, rainy, crop),
     )
     .sort((a, b) => b.xu - a.xu)[0]!;
-  const run = shipperDay(level, hours, rainy, routes);
-  return {
-    farm,
-    fullFarm,
-    run,
-    ratio: fullFarm.xu > 0 ? run.xu / fullFarm.xu : null,
-  };
 }
 
 export function renderShipperEconomy() {
@@ -410,7 +416,7 @@ export function renderShipperEconomy() {
     "",
     "Xu ròng Crab đã trừ phí, nhiên liệu và đồ ăn. Cước mặc định lấy từ game-config, gồm 100 Xu + 0,5 Xu/m cho ba loại đơn. Cước ngày nhận 100% cho 10 đơn đầu, 50% từ đơn 11 đến 30 và 10% từ đơn 31. Hạng Đạp có trần 60 Xu, hạng Máy và Ô tô tính cước theo quãng đường. Server thực dùng cấu hình Published.",
     "",
-    "Giữ mô hình Crab v3: xe đạp hoặc xe máy đủ cấp, tuyến thường và 5 sao, quãng đón bằng nửa quãng giao, thời gian chờ món/lời mời và 30 giây thao tác mỗi đơn. Giữ giá gốc để tính boa và giới hạn đầu xe đạp theo luật hiện hành, sau đó áp dụng từng bậc cho đơn đó. Sau giới hạn suất mua dùng món đã nấu sẵn tính theo giá bán cơ hội. Thời gian mua/nấu đồ ăn, đường vòng, đơn VIP, thưởng một lần và hoàn giá hàng ngoài phép tính.",
+    "Giữ mô hình Crab v3: xe đạp, xe máy hoặc ô tô nhanh nhất đủ cấp, tuyến thường và 5 sao, quãng đón bằng nửa quãng giao, thời gian chờ món/lời mời và 30 giây thao tác mỗi đơn. Giữ giá gốc để tính boa và giới hạn đầu xe đạp theo luật hiện hành, sau đó áp dụng từng bậc cho đơn đó. Sau giới hạn suất mua dùng món đã nấu sẵn tính theo giá bán cơ hội. Thời gian mua/nấu đồ ăn, đường vòng, đơn VIP, thưởng một lần và hoàn giá hàng ngoài phép tính.",
     "",
     "| Cấp | Giờ | Trời | Trồng trọt thô (Xu) | Nông trại đầy đủ (Xu) | Crab ròng (Xu) | Crab / Nông trại đầy đủ | Số đơn | XP mốc |",
     "| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |",

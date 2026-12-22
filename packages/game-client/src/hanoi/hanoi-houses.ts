@@ -319,6 +319,8 @@ export function houseWallColor(house: Polygon, base: string) {
 /** Bản v1 sơn theo id nhà; bản v2 sinh màu theo từng căn nên không cần bảng cố định. */
 export const frontagePaint: Readonly<Record<number, readonly string[]>> = {};
 
+/** Biển hiệu tự nghĩ (không dùng thương hiệu thật). Mỗi mẫu chiếm 1 dải 112 px của atlas 512 px nên
+ * `text.length ≤ 20` (vừa 476 px ở font bold 40px), `bg`/`fg` tương phản WCAG ≥ 4.5 và 112 × số mẫu ≤ 4096 px. */
 export const HANOI_SHOP_SIGNS = [
   { text: "PHỞ BÒ GIA TRUYỀN", bg: "#9c2b24", fg: "#ffe699" },
   { text: "CÀ PHÊ PHỐ CỔ", bg: "#2e4f3a", fg: "#f7ebd2" },
@@ -329,7 +331,17 @@ export const HANOI_SHOP_SIGNS = [
   { text: "TRÀ CHANH VỈA HÈ", bg: "#3a6b3e", fg: "#fff4cc" },
   { text: "GỐM SỨ BÁT TRÀNG", bg: "#27476e", fg: "#f5e6c4" },
   { text: "ÁO DÀI HÀ NỘI", bg: "#872936", fg: "#ffe8b0" },
-  { text: "CHÈ BỐN MÙA", bg: "#b55c24", fg: "#fff5d6" },
+  { text: "CHÈ BỐN MÙA", bg: "#aa541f", fg: "#fff5d6" },
+  { text: "BÚN ĐẬU MẮM TÔM", bg: "#1f5557", fg: "#fdeccb" },
+  { text: "ỐC LUỘC BÁNH ĐA", bg: "#3a3f8c", fg: "#ffffff" },
+  { text: "BÁNH MÌ NÓNG GIÒN", bg: "#7d5a10", fg: "#fff3cf" },
+  { text: "BÁNH CUỐN NHÀ LÀM", bg: "#4e6414", fg: "#fdf6d8" },
+  { text: "BÁNH TRÔI BÁNH CHAY", bg: "#7b1e28", fg: "#ffe9a8" },
+  { text: "PHỞ CUỐN TÔM THỊT", bg: "#0e5a72", fg: "#d6f4ff" },
+  { text: "HOA QUẢ DẦM ĐÁ", bg: "#5b2a7a", fg: "#f0e6ff" },
+  { text: "NƯỚC MÍA QUÁN CÓC", bg: "#1e6a3c", fg: "#e4ffe9" },
+  { text: "TƠ LỤA DỆT TAY", bg: "#8a1f4a", fg: "#ffd9e6" },
+  { text: "ĐỒ GỖ SƠN MÀI", bg: "#4d1a1a", fg: "#ffd98c" },
 ] as const;
 
 /** Mép Nam khu Phố cổ (toạ độ bản đồ, y âm = Bắc): Bắc Hồ Gươm. Mặt đường/vỉa hè phía Bắc mốc này dùng texture lab.

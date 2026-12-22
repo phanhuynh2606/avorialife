@@ -91,6 +91,7 @@ export function dealVars(n: number, handLen: number) {
 
 export function dealFx(root: HTMLElement | null, src: string, n: number, me: number | null, perSeat: number) {
   if (!root || reduced()) return;
+  sfx.sample("card_shuffle");
   const rounds = dealRounds(n, perSeat);
   const step = DEAL_STEP;
   const dur = DEAL_DUR;

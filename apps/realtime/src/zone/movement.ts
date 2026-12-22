@@ -18,6 +18,8 @@ import {
   sweepHanoiVehicle,
   VEHICLES,
   vehicleSpeed,
+  vehicleAcceleration,
+  upgradedVehicle,
   vehicleYawDelta,
   WORLD_CONFIG,
 } from "@avoria/game-config";
@@ -31,6 +33,43 @@ const MOVE_CREDIT_MAX_S = 0.5;
 const VEHICLE_TRANSITION_INTERVAL_MS = 750;
 // Khi lên xe, tâm xe lệch khỏi vị trí đứng cạnh cửa đã được server xác nhận.
 const VEHICLE_TRANSITION_RANGE_M = 2.5;
+
+// Tốc độ cuối đoạn tối đa khi tăng ga từ vận tốc đã được server chấp nhận.
+export function rideLimit(start: number, max: number, accel: number, seconds: number) {
+  const initial = Math.min(start, max);
+  const ramp = Math.min(seconds, (max - initial) / accel);
+  const end = initial + ramp * accel;
+  return { end, distance: (initial + end) * ramp / 2 + max * (seconds - ramp) };
+}
+
+export function movementBudget(
+  state: Pick<SocketData, "rideSpeed" | "moveCredit">,
+  from: Position,
+  target: Position,
+  dt: number,
+  speed: number,
+  accel?: number,
+) {
+  const distance = Math.hypot(target.x - from.x, target.y - from.y);
+  const elapsed = Math.min(dt + (state.moveCredit ?? 0), 1.5);
+  // driveInput tích phân bằng vận tốc cuối bước, mỗi bước tối đa 50 ms.
+  const start = Math.min(speed, state.rideSpeed || (accel ?? 0) * 0.025);
+  const limit = accel ? rideLimit(start, speed, accel, elapsed) : undefined;
+  const valid =
+    distance === 0 ||
+    (elapsed > 0 &&
+      validatePlayerMovement(from, target, elapsed, speed).valid &&
+      (!limit || distance <= limit.distance * 1.1 + 0.1));
+  // v² = v₀² + 2as. Gói đến cùng lúc vẫn tiêu phần thời gian ứng với quãng đã đi.
+  const rideSpeed = accel && distance > 0
+    ? Math.min(speed, Math.sqrt(start ** 2 + 2 * accel * distance))
+    : 0;
+  const rampSeconds = accel && rideSpeed ? (rideSpeed - start) / accel : 0;
+  const rampDistance = rampSeconds * (start + rideSpeed) / 2;
+  const usedSeconds = (rampSeconds + Math.max(0, distance - rampDistance) / speed) / 1.1;
+  const moveCredit = Math.min(Math.max(elapsed - usedSeconds, 0), MOVE_CREDIT_MAX_S);
+  return { valid, elapsed, distance, rideSpeed, moveCredit };
+}
 
 export function registerMovement(
   socket: GameSocket,
@@ -128,11 +167,7 @@ export function registerMovement(
     const now = Date.now();
     // Quỹ thời gian: 2 gói đến sát nhau (gửi 150ms/gói nhưng mạng dồn) được dùng phần dư của gói trước,
     // tính trung bình vẫn không nhanh hơn tốc độ cho phép; trước đây gói dồn bị kéo lùi làm xe khựng
-    const elapsed = Math.min(
-      Math.max((now - d.lastMoveAt) / 1000, 0) + (d.moveCredit ?? 0),
-      1.5,
-    );
-    const distance = Math.hypot(target.x - d.pos.x, target.y - d.pos.y);
+    const dt = Math.max(0, (now - d.lastMoveAt) / 1000);
     // Xe đang cắm sạc chưa đi được
     const inside = d.interior?.code;
     const examId = exam?.id;
@@ -158,10 +193,12 @@ export function registerMovement(
             : (deps.shipper?.speedLimit?.(d.playerId) ?? Infinity),
         )
       : footSpeed;
-    const speedOk =
-      distance === 0 ||
-      (elapsed > 0 &&
-        validatePlayerMovement(d.pos, target, elapsed, speed).valid);
+    const def = riding && !exam && driveVehicle ? VEHICLES[driveVehicle] : undefined;
+    const accel = def && d.riding
+      ? vehicleAcceleration(speed, def.kind === "car", upgradedVehicle(def, d.vehicleUpgrades).accelMul)
+      : undefined;
+    const { elapsed, distance, valid: speedOk, rideSpeed, moveCredit } =
+      movementBudget(d, d.pos, target, dt, speed, accel);
     const vehicleYaw = riding
       ? (parse.data.vehicleYaw ??
         (distance > 0
@@ -179,6 +216,8 @@ export function registerMovement(
       parse.data.vehicleYaw === undefined ||
       Math.abs(vehicleYawDelta(fromYaw, vehicleYaw)) <=
         Math.max(0.1, elapsed * turnRate);
+    // Khi lên xe, d.pos là chỗ người đứng cạnh cửa, chưa phải tâm xe.
+    const boarding = !d.riding && riding && distance <= VEHICLE_TRANSITION_RANGE_M;
     const pathOk =
       speedOk &&
       turnOk &&
@@ -191,8 +230,9 @@ export function registerMovement(
             : interiorWalkable(inside, d.pos, 0.3, d.interior!.room) &&
               interiorWalkable(inside, target, 0.3, d.interior!.room)
           : vehicleYaw !== undefined && fromYaw !== undefined
-            ? !sweepHanoiVehicle(
-                { ...d.pos, yaw: fromYaw },
+            ? (!boarding || isPathWalkable(d.pos, target)) &&
+              !sweepHanoiVehicle(
+                { ...(boarding ? target : d.pos), yaw: fromYaw },
                 { ...target, yaw: vehicleYaw },
                 d.vehicle!,
               ).hit
@@ -227,14 +267,12 @@ export function registerMovement(
       } satisfies MovementCorrectionEvent);
       return;
     }
+    d.rideSpeed = rideSpeed;
+    d.moveCredit = moveCredit;
     const prevPos = d.pos;
     d.pos = target;
     checkEventVisit(d, now);
     d.lastMoveAt = now;
-    d.moveCredit = Math.min(
-      Math.max(elapsed - distance / (speed * 1.1), 0),
-      MOVE_CREDIT_MAX_S,
-    );
     if (!inside) {
       d.shipperMeters = (d.shipperMeters ?? 0) + distance;
       if (distance > 0 && d.cityVisit) {
@@ -262,6 +300,7 @@ export function registerMovement(
           meters: 0,
           cityVisit: d.cityVisit,
           attemptId: examId,
+          yaw: parse.data.vehicleYaw,
         },
         riding ? (driveVehicle ?? null) : null,
       );

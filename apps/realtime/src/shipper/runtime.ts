@@ -12,6 +12,7 @@ import {
   removeShipperCargo,
   refuseLateShipperOrder,
   readShipperWeeklyBadges,
+  readWeeklyBadges,
   resetShipperMissionStreak,
   lockShipperPlayer,
   ShipperEndReason,
@@ -43,12 +44,16 @@ import {
   SHIPPER_ORANGE_BOX,
   SHIPPER_REGULAR_GREETING,
   SHIPPER_VEHICLE_TIER,
+  betterNameBadge,
   shipperClassForVehicle,
+  shipperUnlockLevel,
   shipperCareerTier,
   shipperWeekWindow,
   shipperVehicleAllowed,
+  type NameBadge,
   type ShipperConfig,
   type VehicleDef,
+  WEEKLY_BADGE_BOARDS,
 } from "@avoria/game-config";
 import type Redis from "ioredis";
 import type { ConfigSource } from "../minigame/config-source";
@@ -143,7 +148,7 @@ export function createShipperRuntime(
       examDriver?: (playerId: string) => ExamDriver | null,
       syncDuty?: (visits: Map<string, ShipperDuty>) => void,
       practicing?: () => Iterable<readonly [string, CityDriver]>,
-      syncBadges?: (badges: Map<string, number>) => void,
+      syncBadges?: (badges: Map<string, NameBadge>) => void,
       canResumeVisit?: (playerId: string, cityVisit: string) => boolean,
     ) {
       const now = new Date();
@@ -154,9 +159,15 @@ export function createShipperRuntime(
           badgeWeek = +start;
           syncBadges(new Map());
         }
-        void readShipperWeeklyBadges(db, start).then((badges) => {
-          if (+shipperWeekWindow(new Date()).start === +start) syncBadges(badges);
-        }).catch((error) => console.error("[Realtime] Không đọc được BXH Shipper:", error));
+        void Promise.all([readShipperWeeklyBadges(db, start), readWeeklyBadges(db, start)])
+          .then(([shippers, badges]) => {
+            if (+shipperWeekWindow(new Date()).start !== +start) return;
+            // Mỗi người một huy hiệu: so Vua Shipper với các bảng khác theo hạng, cùng hạng thì Vua Shipper giữ ưu tiên.
+            for (const [playerId, rank] of shippers)
+              badges.set(playerId, betterNameBadge({ board: WEEKLY_BADGE_BOARDS.SHIPPER, rank }, badges.get(playerId) ?? null));
+            syncBadges(badges);
+          })
+          .catch((error) => console.error("[Realtime] Không đọc được huy hiệu BXH tuần:", error));
       }
       const [cfg, fleet] = await Promise.all([config.get(), vehicles.get()]);
       if (examDriver) await license?.sample(examDriver, fleet).catch((error) => {
@@ -165,7 +176,7 @@ export function createShipperRuntime(
       const [shifts, orders] = await Promise.all([
         db.shipperShift.findMany({
           where: { endedAt: null },
-          include: { player: { select: { shipperProfile: { select: { missionStep: true, completedTotal: true } } } } },
+          include: { player: { select: { level: true, shipperProfile: { select: { missionStep: true, completedTotal: true } } } } },
         }),
         db.shipperOrder.findMany({
           where: { OR: [{ status: OFFERED }, { status: running }] },
@@ -324,6 +335,8 @@ export function createShipperRuntime(
           continue;
         }
         if (!current.vehicle || runningByPlayer.has(shift.playerId)) continue;
+        const rank = shipperClassForVehicle(fleet[current.vehicle]);
+        if (shift.player.level < shipperUnlockLevel(cfg, rank)) continue;
         const offered = offeredByPlayer.get(shift.playerId);
         if (offered && offered.deadlineAt > now) {
           const key = offered.id + ":" + current.cityVisit;
@@ -360,7 +373,8 @@ export function createShipperRuntime(
             profile.pausedAt ||
             (profile.cooldownUntil && profile.cooldownUntil > now) ||
             !vehicle ||
-            profile.vehicleClass !== shipperClassForVehicle(vehicle)
+            profile.vehicleClass !== shipperClassForVehicle(vehicle) ||
+            shift.player.level < shipperUnlockLevel(cfg, profile.vehicleClass)
           )
             return;
           const pending = await tx.shipperOrder.findFirst({

@@ -316,7 +316,7 @@ export class MarketService {
         const fee = benefits?.marketDiscountBps
           ? guildMarketFee(total, cfg.feeRatio, benefits.marketDiscountBps)
           : BigInt(Math.ceil(Number(total) * cfg.feeRatio));
-        const ref = { type: "market", id: listingId };
+        const ref = { type: "market", id: listingId, itemCode: l.itemCode };
         await applyLedger(
           tx,
           meId,

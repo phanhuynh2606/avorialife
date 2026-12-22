@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ApiRoutes } from "@avoria/contracts";
+import { DishProgress } from "./DishProgress";
+import { ApiRoutes, type DishMastery } from "@avoria/contracts";
 import { api } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { Icon, VehIcon } from "./icons";
@@ -15,6 +16,7 @@ interface Recipe {
   unlocked: boolean;
   unlockLevel: number;
   cookSeconds: number;
+  mastery?: DishMastery;
   sellXu: number;
   xp: number;
   ingredients: { codes: string[]; quantity: number }[];
@@ -24,7 +26,7 @@ export interface KitchenData {
   unlockLevel: number;
   have: Record<string, number>;
   names: Record<string, string>;
-  stoves: { stove: number; cooking: { jobId: string; recipeCode: string; finishAt: string; ready: boolean } | null }[];
+  stoves: { stove: number; cooking: { jobId: string; recipeCode: string; startedAt?: string; finishAt: string; ready: boolean } | null }[];
   recipes: Recipe[];
 }
 interface KitchenPanelProps { embedded?: boolean; onClose: () => void; onChanged: () => void }
@@ -54,7 +56,10 @@ export function KitchenPanel({ embedded = false, onClose, onChanged }: KitchenPa
     {error && <div className="gpn-err">{error}</div>}
     {!data && !loadError && <div className="gpn-empty">Đang tải…</div>}
     {data && <KitchenBody data={data} now={now} busy={busy} act={(path, body) => void act(path, body).then((ok) => {
-      if (ok && path.endsWith(ApiRoutes.KITCHEN.COOK)) playSound("cook_fry");
+      if (ok && path.endsWith(ApiRoutes.KITCHEN.COOK) && "recipeCode" in body) {
+        const recipe = data.recipes.find((r) => r.code === body.recipeCode);
+        playSound(/^(canh|súp|cháo|phở|lẩu) | luộc(?: |$)/iu.test(recipe?.name ?? "") ? "cook_boil" : "cook_fry");
+      }
       else if (ok && path.endsWith(ApiRoutes.KITCHEN.COLLECT)) playSound("cook_done");
     })} />}
   </GamePanel>;
@@ -80,7 +85,10 @@ export function KitchenBody({ data, now, busy, act }: { data: KitchenData; now: 
           const r = cooking && recipeOf(cooking.recipeCode);
           const left = cooking ? (Date.parse(cooking.finishAt) - now) / 1000 : 0;
           const ready = !!cooking && left <= 0;
-          const pct = r && cooking ? Math.min(100, 100 - (left / r.cookSeconds) * 100) : 0;
+          const duration = cooking?.startedAt
+            ? (Date.parse(cooking.finishAt) - Date.parse(cooking.startedAt)) / 1000
+            : r?.cookSeconds;
+          const pct = duration ? Math.max(0, Math.min(100, 100 - (left / duration) * 100)) : 0;
           return <div key={stove} className={`kc-stove${cooking ? " on" : ""}${ready ? " ready" : ""}`}>
             <img className="kc-fire" src={STOVE_IMG} alt="" width={40} height={40} />
             {cooking ? <>
@@ -105,12 +113,13 @@ export function KitchenBody({ data, now, busy, act }: { data: KitchenData; now: 
         {recipes.map((r) => {
           const ok = enough(r);
           const why = !r.unlocked ? `Cấp ${r.unlockLevel}` : !ok ? "Thiếu nguyên liệu" : !freeStove ? "Lò đang bận" : null;
-          return <div key={r.code} className={`kc-card${!r.unlocked ? " locked" : ""}`}>
+          return <div key={r.code} data-tier={r.mastery?.tier} className={`kc-card${!r.unlocked ? " locked" : ""}`}>
             <div className="kc-head">
               <ItemIcon code={r.code} size={48} />
               <div>
                 <b>{r.name}</b>
                 <small className="kc-meta"><Icon.clock /> {fmtDur(r.cookSeconds)} · <Icon.coin /> {r.sellXu} · <Icon.xp /> {r.xp} XP</small>
+                {r.mastery && <DishProgress mastery={r.mastery} />}
               </div>
             </div>
             <ul className="kc-ings">

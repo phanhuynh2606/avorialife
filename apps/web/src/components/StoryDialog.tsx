@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
-import { COOKING_CONFIG, CROPS_CONFIG, FIRST_JOB_STORY, PARK_POI_CODE, POIS, idleTip, type IdleTipConfig } from "@avoria/game-config";
+import { affinityKey, questItemName, FISHING_CONFIG, FIRST_JOB_STORY, PARK_POI_CODE, POIS, idleTip, type IdleTipConfig } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { GiTiedScroll, Icon, type IconName } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
@@ -46,22 +46,43 @@ export function storyGuide(story: Story | null): { hud?: IconName; npc?: "tu" | 
   return { npc: STORY_FARM_NPC[story.npc as keyof typeof STORY_FARM_NPC] };
 }
 
-/** Tiến độ từng mục tiêu ("Thu trứng 2/3 · Nói chuyện Bà Tư 0/1"); cộng dồn các mục khác loại sẽ sai nghĩa. */
-const itemName = (code: string) =>
-  Object.values(CROPS_CONFIG).find((c) => c.productCode === code)?.name ??
-  (COOKING_CONFIG.recipes as Record<string, { name: string }>)[code]?.name ??
-  code;
+const STEP_NAMES: Record<string, string> = {
+  expand: "Khai hoang ô đất", job_done: "Làm việc", farm_help: "Giúp vườn Bà Tư",
+  tree_harvest: "Thu hoạch cây ăn quả", fashion_buy: "Mua đồ thời trang", ship_done: "Giao hàng",
+  market_list: "Đăng bán ở Chợ Trời", market_buy: "Mua ở Chợ Trời", dog_adopt: "Nhận nuôi chó",
+  dog_feed: "Cho chó ăn", house_upgrade: "Nâng nhà lên cấp", journal_open: "Mở nhật ký",
+  animal_sell: "Bán heo", gift_send: "Tặng quà", hair_wash: "Gội đầu",
+};
+
+function stepName({ event, filter, distinct }: Story["objectives"][number]) {
+  switch (event) {
+    case "npc_talk":
+      return filter ? `Nói chuyện với ${NPC_NAME[affinityKey(filter)] ?? "người dân"}` : distinct ? "Trò chuyện với người khác nhau" : "Trò chuyện";
+    case "animal_collect":
+      return filter === "prod_egg" ? "Thu trứng" : filter === "prod_milk" ? "Vắt sữa" : "Thu sản phẩm chăn nuôi";
+    case "barn_build": return filter === "COW" ? "Xây chuồng bò" : "Xây chuồng gà";
+    case "cook": return distinct ? "Nấu các món khác nhau" : "Nấu ăn";
+    case "order_done": return filter === "VIP" ? "Hoàn thành đơn VIP" : "Hoàn thành đơn hàng";
+    case "seat_sit": return filter ? "Ngồi ở quán trà đá Bà Tư" : "Ngồi nghỉ";
+    case "harvest": return filter ? `Thu hoạch ${questItemName(filter)}` : "Thu hoạch";
+    case "fish_catch": {
+      const fish = [...FISHING_CONFIG.common, ...FISHING_CONFIG.rare].find((f) => f.code === filter);
+      return fish ? `Câu ${fish.name}` : "Câu cá";
+    }
+    default: return STEP_NAMES[event] ?? "Mục tiêu";
+  }
+}
 
 /** Từng mục tiêu một dòng (nhãn + tiến độ riêng); đồ cần giao chỉ trừ lúc trả việc nên luôn còn phải làm. */
 export function storyStepList(story: Story) {
   return [
     ...story.objectives.map((o) => {
       const poi = story.code === FIRST_JOB_STORY && o.event === "job_done" ? FIRST_JOB_POI : undefined;
-      const label = poi ? `Làm ${o.target} ca Dọn rác ở Công viên Bến Sen` : o.label ?? "Mục tiêu";
+      const label = poi ? `Làm ${o.target} ca Dọn rác ở Công viên Bến Sen` : o.label ?? stepName(o);
       const progress = `${Math.min(o.progress, o.target)}/${o.target}`;
       return { text: poi ? `${label} (${progress})` : `${label} ${progress}`, done: o.progress >= o.target, poi };
     }),
-    ...story.deliver.map((d) => ({ text: `Mang ${d.quantity} ${itemName(d.itemCode)}`, done: false, poi: undefined })),
+    ...story.deliver.map((d) => ({ text: `Mang ${d.quantity} ${questItemName(d.itemCode)}`, done: false, poi: undefined })),
   ];
 }
 

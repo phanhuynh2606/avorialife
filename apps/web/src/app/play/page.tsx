@@ -7,16 +7,20 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { WalkingStreet } from "../../components/minigame/WalkingStreet";
+import type { Drill } from "../../components/play/drill-route";
+import { DrivingDrill } from "../../components/play/DrivingDrill";
+import { ConvoyStatus } from "../../components/play/ConvoyStatus";
+import { walkingStopAt, RAINBOW, RAINBOW_TITLE, RAINBOW_CARD, LAKE_RAINBOW_SPOT, DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { isHudPhoneApp, PHONE_APP, type PhoneApp } from "../../components/PhonePanel";
 import { useCompactHud } from "../../hooks/use-compact-hud";
 import { NpcRideStatus } from "../../components/play/NpcRidePanel";
-import type { RideDestination } from "@avoria/contracts";
+import { GuildRoutes,type RideDestination } from "@avoria/contracts";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { DecorBar } from "../../components/DecorBar";
-import { JobLeaveDialog, JobTracker } from "../../components/JobPanel";
+import { JobLeaveDialog, JobNavigation, JobTracker } from "../../components/JobPanel";
 import { useWorldWeather } from "../../hooks/use-world-weather";
 import { useBackgroundAudio } from "../../hooks/use-background-audio";
 import { useFarm } from "../../hooks/use-farm";
@@ -54,10 +58,12 @@ import { TreePanel } from "../../components/PlotPanel";
 import { ShipperHud } from "../../components/play/ShipperHud";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
+import { VoiceDock, InviteContext } from "../../components/play/VoiceDock";
 import { MinigameInviteHud } from "../../components/minigame/MinigameInvite";
 import { api, idempotentApi, logout } from "../../lib/api";
 import { NPC_TALK_COMPLETED } from "../../components/NpcAffinity";
 import { loadPlayBag } from "../../lib/play-inventory";
+import { getJobState } from "../../lib/job-state";
 import { loadSettings, playbackSettings } from "../../lib/settings";
 import { useSingleTab } from "../../hooks/use-single-tab";
 import { AlertDialog } from "../../components/ui";
@@ -115,12 +121,14 @@ export default function PlayPage() {
   const [feedPetId, setFeedPetId] = useState<string>();
   const petting = useRef(false);
   const [cityPoi, setCityPoi] = useState<string | null>(null);
+  const [drill, setDrill] = useState<Drill | null>(null);
   const [drivingExamOpen, setDrivingExamOpen] = useState(false);
   const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
   // bàn trong Cung Giải Trí: sảnh lọc theo trò của bàn
   const [mgGame, setMgGame] = useState<MinigameCode | undefined>();
   // Bấm E ở một bàn 3D: ngồi vào đúng bàn đó (phòng + chỉ số bàn)
   const [mgSpot, setMgSpot] = useState<TableSpot | undefined>();
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [mgTable, setMgTable] = useState<TableView | null>(null);
   const [garageOpen, setGarageOpen] = useState(false);
   const [autoRideCity, setAutoRideCity] = useState(false);
@@ -157,6 +165,7 @@ export default function PlayPage() {
   }, [bridge, farmRef]);
 
   // Giàn giáo quanh nhà khi đang nâng cấp: đọc job xây mỗi lần đóng bảng Nhà & Vườn
+  const [inscription, setInscription] = useState<string | null>(null);
   const [houseBuildAt, setHouseBuildAt] = useState<number | null>(null);
   const hasProfile = !!profile;
   useEffect(() => {
@@ -200,7 +209,8 @@ export default function PlayPage() {
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
     setPhoneScreen(null); setMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
-    setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
+    setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null); setSideOpen(null);
+    setMgVenue(null); setMgGame(undefined); setMgSpot(undefined); setMgTable(null);
   }, []);
   const closePhone = () => { setPhoneScreen(null); setInitialSale(undefined); };
   const openPhone = (app?: PhoneApp) => {
@@ -208,7 +218,8 @@ export default function PlayPage() {
     setPhoneScreen(app ?? true);
   };
   const {
-    minigameInvite,
+    convoy, convoyInvite, setConvoyInvite, lastCityPosRef,
+    minigameInvite, driver, rideInvite, setRideInvite,
     place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, npcRide, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, pendingCityExit, cancelCityExit, sendMove, sendChat,
   } = useCity({
@@ -219,11 +230,13 @@ export default function PlayPage() {
       ...prev,
       vehicles: prev.vehicles.map((v) => (v.kind === ev.kind ? { ...v, fuelM: ev.fuelM, chargeUntil: ev.chargeUntil } : v)),
     })),
+    onMinigameBalance: () => void load().catch(() => undefined),
     onMinigameState: (t) => {
+      setMgSpot(undefined);
       setMgTable(t);
       if (t) { setPlayerCard(null); setMgGame(undefined); setMgVenue(t.venue); }
     },
-    onJobFinished: () => void load(),
+    onJobFinished: () => { void load(); void refreshBadges(); },
     onRideBalance: () => void load(),
   });
   const returnToFarm = () => leaveCity();
@@ -257,6 +270,12 @@ export default function PlayPage() {
     place, destinationKnown, profilePending, farmPending, sceneReady,
     sceneLoading: !!sceneLoading, sceneFade: sceneFadePending,
   });
+  const wiltNotice = farm?.trees.filter(t => t.wilted).map(t =>
+    t.name + " đang héo — nhờ bạn bè cứu hoặc tự hồi " + t.reviveXu + " Xu").join(". ");
+  useEffect(() => {
+    if (place === "farm" && !visiting && dialogSceneReady && wiltNotice) setToast(wiltNotice);
+  }, [place, visiting, dialogSceneReady, wiltNotice]);
+
   // Khi đổi vườn, đợi lệnh đi cũ được xóa và cảnh nhà nhận điều khiển.
   useEffect(() => {
     const run = homeAction.current;
@@ -276,9 +295,34 @@ export default function PlayPage() {
     cityIntroOpen, triggerCityIntro, closeCityIntro,
     storyOpen, setStoryOpen, unlock, closeUnlock, unlockGuide, setUnlockGuide,
   } = useGuidance({ bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, dialogSceneReady, refreshFarm });
+  const [lakeStop, setLakeStop] = useState<ReturnType<typeof walkingStopAt>>();
+  const [nearLake, setNearLake] = useState(false);
+  const [claimedRainbow, setClaimedRainbow] = useState<string>();
+  const [claimingRainbow, setClaimingRainbow] = useState(false);
   const cityPosition = useRef<{ spawn: typeof citySpawn; event: Extract<GameEvent, { type: "cityMove" }> } | null>(null);
+  useEffect(() => {
+    if (!driver) return;
+    const leave = (event: KeyboardEvent) => {
+      if (event.code !== "KeyB" || event.repeat || (event.target instanceof HTMLElement &&
+        event.target.closest("input,textarea,[contenteditable=true]"))) return;
+      event.stopImmediatePropagation();
+      realtimeRef.current?.leavePassenger();
+    };
+    window.addEventListener("keydown", leave, true);
+    return () => window.removeEventListener("keydown", leave, true);
+  }, [driver, realtimeRef]);
   const [riding, setRiding] = useState(false);
   const outdoors = place === "city" && !interior && !cityReconnecting;
+  useEffect(() => {
+    if (!outdoors || guest || phoneOpen) return;
+    let active = true;
+    const refresh = () => void api<{slot:number;name:string}[]>(GuildRoutes.BASE + "/" + GuildRoutes.KIOSKS + "/names")
+      .then(names => { if (active) bridge.send({ type: "kioskNames", names }); })
+      .catch(() => undefined);
+    refresh();
+    const timer = window.setInterval(refresh, 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [outdoors, guest, phoneOpen, bridge]);
   const audioPlace = place === "city" ? (interior ? "interior" : "city") : "farm";
   useBackgroundAudio(
     bridge,
@@ -288,6 +332,11 @@ export default function PlayPage() {
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
   const shipper = useShipper({ bridge, enabled: !!profile && !guest, open: shipperOpen || phoneOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget, onToast: setToast, onChanged: refreshAll });
+  const signals = tipConfig?.shipper.trafficSignals;
+  const signalOffset = weather?.clockOffset ?? (shipper.board ? shipper.clockOffset : serverOffset);
+  useEffect(() => {
+    if (signals) bridge.send({ type: "trafficSignals", config: signals, offset: signalOffset });
+  }, [bridge, signals, signalOffset]);
   const phoneBadge = useShipperOfferBadge(outdoors && !guest && !shipper.board?.active ? shipperOffer : null, shipper.clockOffset);
   const inDrivingGround = isDrivingInterior(interior);
   const inDrivingLobby = interior === DRIVING_GROUND.code;
@@ -400,6 +449,8 @@ export default function PlayPage() {
     if (event.type === "cityMove") {
       // Điện thoại mở sau lần di chuyển cuối vẫn cần vị trí thật ngay khi hiển thị.
       cityPosition.current = { spawn: citySpawn, event };
+      setLakeStop(walkingStopAt(event));
+      setNearLake(Math.hypot(event.x - LAKE_RAINBOW_SPOT.x, event.y - LAKE_RAINBOW_SPOT.y) <= RAINBOW.radius);
       setRiding(!!event.riding);
       sendMove(event.x, event.y, event.riding, event.vehicleYaw, event.vault);
       return;
@@ -773,6 +824,7 @@ export default function PlayPage() {
         blocked: !outdoors ? "Chỉ gọi xe khi đang ngoài phố."
           : riding ? "Hãy xuống xe trước khi gọi Crab."
           : shipper.board?.active || drivingExam.active ? "Hãy kết thúc đơn Crab hoặc bài thi trước khi gọi xe."
+          : getJobState()?.session ? "Đang làm ca, hãy kết thúc ca trước khi gọi xe về nhà."
           : undefined,
         onBooked: closePhone,
       }}
@@ -803,7 +855,13 @@ export default function PlayPage() {
       onYard={() => { if (drivingExam.yardCode) enterInterior(drivingExam.yardCode); }}
       onAbandon={abandonDrivingExam} onTheory={() => setDrivingExamOpen(true)} />
   );
+  useEffect(() => {
+    if (!inDrivingLobby || !drivingExamOpen || drivingExam.active) setDrill(null);
+  }, [inDrivingLobby, drivingExamOpen, drivingExam.active]);
+  if (drill && inDrivingLobby && drivingExamOpen && !drivingExam.active)
+    return <DrivingDrill drill={drill} onBack={() => setDrill(null)} />;
   return (
+    <InviteContext.Provider value={!guest && place === "city" ? () => setInviteOpen(true) : null}>
     <main
       style={{
         position: "fixed",
@@ -812,6 +870,28 @@ export default function PlayPage() {
         touchAction: "none",
       }}
     >
+      {outdoors && !guest && lakeStop && realtimeRef.current && (
+        <WalkingStreet key={lakeStop.code} stop={lakeStop} rt={realtimeRef.current} onBalanceChanged={load}
+          navigate={setNavTarget} />
+      )}
+      {outdoors && !guest && nearLake && weather?.rainbowEndsAt && claimedRainbow !== weather.rainbowEndsAt && (
+        <button type="button" className="gpn-btn" disabled={claimingRainbow}
+          style={{ position: "absolute", left: "50%", bottom: "22%", transform: "translateX(-50%)", zIndex: 5 }}
+          onClick={async () => {
+            setClaimingRainbow(true);
+            try {
+              const result = await idempotentApi<{ cards: number; unlocked: boolean }>(
+                `${ApiRoutes.CITY.BASE}/${ApiRoutes.CITY.RAINBOW_CLAIM}`, { method: "POST" });
+              setClaimedRainbow(weather.rainbowEndsAt);
+              setToast(result.unlocked ? `Đã mở danh hiệu ${RAINBOW_TITLE.name}!` : `Đã nhận ${RAINBOW_CARD.name} · ${result.cards} tấm`);
+              void refreshAll().catch(() => undefined);
+            } catch (error) {
+              setToast(error instanceof Error ? error.message : "Chưa nhận được bưu thiếp.");
+            } finally {
+              setClaimingRainbow(false);
+            }
+          }}>Ngắm cầu vồng</button>
+      )}
       {singleTab.inactive && (
         <AlertDialog
           title="Tài khoản đang mở ở tab khác"
@@ -839,12 +919,12 @@ export default function PlayPage() {
           place={place === "city" ? (interior ? "interior" : "city") : "farm"}
           interior={interior}
           interiorRoom={interiorRoom}
-          citySpawn={citySpawn}
+          citySpawn={inDrivingLobby ? latestCityMove ?? citySpawn : citySpawn}
           // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
           vehiclePaint={examVehicle ? undefined : activeVehicle?.customization}
           vehicleUpgrades={examVehicle ? undefined : activeVehicle?.upgrades}
           vehiclePlate={examVehicle ? undefined : activeVehicle?.plate}
-          vehicle={examVehicle ?? (activeCharging > 0 ? null : vehicleState.active)}
+          vehicle={examVehicle ?? (driver || activeCharging > 0 ? null : vehicleState.active)}
           hasCar={vehicleState.vehicles.some((v) => VEHICLES[v.kind]?.kind === "car")}
           fuelM={examVehicle ? undefined : activeVehicle?.fuelM}
           autoRide={autoRideCity}
@@ -858,6 +938,7 @@ export default function PlayPage() {
           houseBuildAt={houseBuildAt === null ? null : houseBuildAt - serverOffset}
           cooking={cooking}
           visiting={!!visiting}
+          inscription={visiting ? visiting.inscription : inscription}
           houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
           selfPlayerId={profile?.id}
           paused={paused3d || singleTab.inactive}
@@ -925,7 +1006,8 @@ export default function PlayPage() {
           notificationBadge={hudAppBadges[PHONE_APP.NOTIFICATIONS]}
           newsReady={dialogSceneReady && !guidancePaused && !tutorialOpen && !unlock && !(storyOpen && story)}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
-          locationName={inDrivingGround && interior ? INTERIORS[interior]?.name : interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
+          locationName={interior ? INTERIORS[interior]?.name : undefined}
+          farmPhoto={place === "farm" && !interior}
           outdoorPosition={place === "city" && !interior ? citySpawn : undefined}
           visiting={visiting?.owner ?? null}
           onGoHome={goHome}
@@ -970,7 +1052,7 @@ export default function PlayPage() {
         <BatchBar season={weather?.season} plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
       )}
       {place === "farm" && !visiting && farm && profile && (
-        <DecorBar bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
+        <DecorBar onInscription={setInscription} bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
       )}
       {((place === "city" && interior !== HANG_HANH && !inDrivingGround) || (place === "farm" && mapOpen)) && (
         <CityPoiNav
@@ -996,17 +1078,21 @@ export default function PlayPage() {
         <>
           {/* Trong khu sát hạch, khung thi là thông tin chính nên nổi giữa trên màn hình. */}
           {roadExam && inDrivingGround && examHud}
-          {(roadExam || npcRide || inDrivingLobby) && (
+          {(roadExam || npcRide || driver || convoy || inDrivingLobby) && (
             <CityStatusSlot>
               {inDrivingLobby && !visibleExam && !drivingExamOpen && (
                 <button type="button" className="gpn-btn sm" disabled={!drivingExam.stations.checkIn}
                   onClick={() => setDrivingExamOpen(true)}>Check-in tại quầy</button>
               )}
               {roadExam && !inDrivingGround && examHud}
+              {convoy && realtimeRef.current && <ConvoyStatus convoy={convoy} rt={realtimeRef.current} position={lastCityPosRef} />}
+              {driver && <button type="button" className="gpn-btn sm" onClick={() => realtimeRef.current?.leavePassenger()}>
+                Đang đi cùng {driver} · <span className="key-hint">[B] </span>Xuống xe
+              </button>}
               {npcRide && <NpcRideStatus key={npcRide.id} ride={npcRide} client={realtimeRef.current} />}
             </CityStatusSlot>
           )}
-          {!interior && !npcRide && (
+          {!interior && !npcRide && !driver && (
             <div className={drivingExamStyles.cityStatus}>
               <ShipperHud
                 bridge={bridge}
@@ -1029,7 +1115,7 @@ export default function PlayPage() {
         <CityPoiPrompt
           bridge={bridge}
           initialPos={citySpawn}
-          hasVehicle={vehicleState.vehicles.length > 0}
+          hasVehicle={!driver && vehicleState.vehicles.length > 0}
           hidden={
             showLoading ||
             mapOpen ||
@@ -1045,6 +1131,9 @@ export default function PlayPage() {
           }
           shipperTarget={shipper.target}
           onOpenShipper={() => setShipperOpen(true)}
+          guest={guest}
+          onToast={setToast}
+          onChanged={refreshAll}
         />
       )}
       {/* Đưa bảng ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}
@@ -1100,10 +1189,15 @@ export default function PlayPage() {
           game={mgGame}
           spot={mgSpot}
           room={interior === mgVenue ? interiorRoom : undefined}
-          onRoom={(n) => { setMgVenue(null); enterInterior(mgVenue, n); }}
+          onRoom={(n) => { closeModals(); enterInterior(mgVenue, n); }}
           rt={realtimeRef.current}
           table={mgTable?.venue === mgVenue ? mgTable : null}
-          onClose={() => setMgVenue(null)}
+          onBalanceChanged={load}
+          onClose={() => {
+            if (mgTable?.mySeat === null) void realtimeRef.current?.minigame("MINIGAME_LEAVE");
+            setMgSpot(undefined);
+            setMgVenue(null);
+          }}
           onLeft={() => setMgTable(null)}
           onToast={setToast}
         />,
@@ -1111,17 +1205,19 @@ export default function PlayPage() {
       )}
       {cityPoi && createPortal(
         <CityPoiSheet
+          onNavigate={(code) => { setNavTarget(code); setCityPoi(null); }}
           bridge={bridge}
-          onFoot={!riding && !npcRide}
+          onFoot={!riding && !npcRide && !driver}
           vehicleSelectionBlock={vehicleSelectionBlock}
           poi={cityPoi}
           level={profile?.level}
+          gold={profile?.gold ?? null} gems={profile?.gems ?? 0} onBalancePatch={patchBalance}
           side={sideQuests}
           vehicleState={vehicleState}
           onVehicleState={setVehicleState}
           onClose={() => setCityPoi(null)}
           onOpenDrivingExam={() => { setCityPoi(null); setDrivingExamOpen(true); }}
-          onOpenMinigame={() => { if (isMinigameVenue(cityPoi)) { setMgGame(undefined); setMgVenue(cityPoi); } setCityPoi(null); }}
+          onOpenMinigame={() => { if (isMinigameVenue(cityPoi)) { setMgGame(undefined); setMgSpot(undefined); setMgVenue(cityPoi); } setCityPoi(null); }}
           onOpenSide={(code) => { setCityPoi(null); setSideOpen(code); }}
           onTalkBaTu={() => {
             setCityPoi(null);
@@ -1135,9 +1231,10 @@ export default function PlayPage() {
         document.body,
       )}
       {drivingExamOpen && createPortal(
-        <DrivingExamPanel exam={drivingExam} inGround={inDrivingGround} onEnter={() => enterInterior(DRIVING_GROUND.code)} onClose={() => setDrivingExamOpen(false)} />,
+        <DrivingExamPanel onDrill={inDrivingLobby ? setDrill : undefined} exam={drivingExam} inGround={inDrivingGround} onEnter={() => enterInterior(DRIVING_GROUND.code)} onClose={() => setDrivingExamOpen(false)} />,
         document.body,
       )}
+      <JobNavigation setNavTarget={setNavTarget} />
       {place === "city" && <JobTracker rt={realtimeRef.current} />}
       {pendingCityExit && <JobLeaveDialog onCancel={cancelCityExit} onAction={pendingCityExit} />}
       {notificationsOpen && createPortal(hudPanels[PHONE_APP.NOTIFICATIONS](), document.body)}
@@ -1148,6 +1245,7 @@ export default function PlayPage() {
           onWalk={(clip, plotIndex, run) => walkThen(run, { clip, plotIndex })}
           key={`${visiting?.owner.username ?? "home"}-${selectedPlot}`}
           at={plotAt}
+          mastery={farm?.mastery}
           plot={(visiting?.plots ?? farm?.plots)!.find((p) => p.plotIndex === selectedPlot)!}
           items={farm?.items ?? []}
           offset={farm?.offset ?? 0}
@@ -1179,9 +1277,23 @@ export default function PlayPage() {
       )}
       {place === "city" && minigameInvite && realtimeRef.current && createPortal(
         <MinigameInviteHud key={minigameInvite.id} invite={minigameInvite} rt={realtimeRef.current} onToast={setToast} />, document.body)}
+      {convoyInvite && !rideInvite && createPortal(
+        <AlertDialog title={`Đi theo đoàn của ${convoyInvite.name}?`} message="Mỗi người tự lái xe của mình. Bạn có thể rời đoàn bất cứ lúc nào."
+          action="Tham gia" cancel="Từ chối"
+          onAction={() => { realtimeRef.current?.answerConvoy(convoyInvite.id, true); setConvoyInvite(null); }}
+          onCancel={() => { realtimeRef.current?.answerConvoy(convoyInvite.id, false); setConvoyInvite(null); }} />,
+        document.body)}
+      {rideInvite && createPortal(
+        <AlertDialog title={`Đi cùng ${rideInvite.name}?`} message="Chuyến đi miễn phí. Bạn có thể xuống xe bất cứ lúc nào."
+          action="Lên xe" cancel="Từ chối"
+          onAction={() => { realtimeRef.current?.answerPassenger(rideInvite.id, true); setRideInvite(null); }}
+          onCancel={() => { realtimeRef.current?.answerPassenger(rideInvite.id, false); setRideInvite(null); }} />,
+        document.body)}
       {playerCard && createPortal(
         <PlayerCardSheet
           key={playerCard.playerId}
+          canInviteConvoy={riding && !interior && (!convoy || (convoy.leading && convoy.count < convoy.limit))}
+          canInvitePassenger={riding && !interior && (VEHICLES[vehicleState.active ?? ""]?.seats ?? 1) > 1}
           target={playerCard}
           rt={realtimeRef.current}
           onClose={() => setPlayerCard(null)}
@@ -1205,7 +1317,11 @@ export default function PlayPage() {
           <button type="button" className="gpn-btn sm alt" onClick={() => ops.markRead([ops.unread[0]!.id])}>Đã xem</button>
         </div>
       )}
-      <PlayToast message={toast} onDismiss={setToast} />
+      <PlayToast
+        message={toast}
+        onDismiss={setToast}
+        movementBridge={sceneReady && !sceneLoading && !sceneFade && !guidancePaused ? bridge : undefined}
+      />
       <PlaySessionStatus reconnecting={reconnecting || cityReconnecting} guest={guest} onLogin={() => router.push("/login")} />
       <PlayLoading
         place={place}
@@ -1229,7 +1345,17 @@ export default function PlayPage() {
         onJoinCity={joinCity}
         onLeaveCity={returnToFarm}
       />
+      {!guest && place === "city" && !cityReconnecting && realtimeRef.current && createPortal(
+        <VoiceDock
+          socket={realtimeRef.current.voiceSocket()}
+          channel={mgTable ? (mgTable.mySeat === null ? null : mgTable.id) : outdoors ? "street" : null}
+          open={inviteOpen}
+          setOpen={setInviteOpen}
+          toast={setToast}
+          navigate={(code) => { closeModals(); setNavTarget(code); }}
+        />, document.body)}
     </main>
+    </InviteContext.Provider>
   );
 }
 

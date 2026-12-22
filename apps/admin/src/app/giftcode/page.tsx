@@ -1,9 +1,11 @@
 "use client";
 
+import { EmptyList } from "../../components/EmptyList";
 import React, { useEffect, useState } from "react";
 import { Check, Copy, Gift, Plus, Users, X } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
+import { useRewardItems } from "../../hooks/use-reward-items";
 import { adminApi } from "../../lib/admin-api";
 import { GiftcodeItem } from "../../lib/admin-mock-data";
 import {
@@ -15,6 +17,7 @@ import {
   CardTitle,
   Input,
   Label,
+  Modal,
   PageHeader,
   Select,
   SelectContent,
@@ -32,17 +35,40 @@ import {
 } from "../../components/ui";
 import { cn } from "../../lib/utils";
 
-
-
 export default function GiftcodePage() {
-  const { giftcodes, createGiftcode, setGiftcodeEnabled, showNotification } =
-    useAdminStore();
+  const {
+    loading,
+    accessDenied,
+    loadErrors,
+    giftcodes,
+    createGiftcode,
+    setGiftcodeEnabled,
+    showNotification,
+  } = useAdminStore();
+  const [claimsStatus, setClaimsStatus] = useState("Đang tải…");
   const [claims, setClaims] = useState<
     { code: string; playerId: string; player: string; redeemedAt: string }[]
   >([]);
   // Tải lại khi danh sách mã đổi (vừa tạo/bật/tắt) để số lượt nhập khớp
   useEffect(() => {
-    adminApi<typeof claims>("giftcodes/redemptions").then(setClaims).catch(() => setClaims([]));
+    let active = true;
+    setClaimsStatus("Đang tải…");
+    adminApi<typeof claims>("giftcodes/redemptions")
+      .then((rows) => {
+        if (active) {
+          setClaims(rows);
+          setClaimsStatus("");
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setClaims([]);
+          setClaimsStatus("Lỗi tải lượt nhập mã.");
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [giftcodes]);
 
   const handleToggle = (id: string, enable: boolean) => {
@@ -65,24 +91,16 @@ export default function GiftcodePage() {
   const [newKind, setNewKind] = useState<"newbie" | "event" | "compensation">(
     "event",
   );
-  const [newXu, setNewXu] = useState(500);
-  const [newLimit, setNewLimit] = useState(1000);
+  const [newXu, setNewXu] = useState("");
+  const [newLimit, setNewLimit] = useState("");
+  const [noExpiry, setNoExpiry] = useState(false);
+  const [reason, setReason] = useState("");
+  const [review, setReview] = useState<GiftcodeItem | null>(null);
+  const [saving, setSaving] = useState(false);
   const [newStart, setNewStart] = useState("");
   const [newExpiry, setNewExpiry] = useState("");
-  // Vật phẩm có thật trong item_definitions: gợi ý khi gõ + chặn mã sai trước khi gửi
-  const [itemDefs, setItemDefs] = useState<
-    { code: string; name: string; type: string }[]
-  >([]);
-  useEffect(() => {
-    adminApi<{ code: string; name: string; type: string }[]>("items")
-      .then(setItemDefs)
-      .catch(() => setItemDefs([]));
-  }, []);
-  const itemName = (code: string) =>
-    itemDefs.find((d) => d.code === code.trim())?.name;
-  const [items, setItems] = useState<{ name: string; quantity: number }[]>([
-    { name: "seed_wheat", quantity: 5 },
-  ]);
+  const { findItem, suggestions } = useRewardItems();
+  const [items, setItems] = useState<{ name: string; quantity: number }[]>([]);
 
   const filteredCodes = giftcodes.filter((g) => {
     if (kindFilter === "all") return true;
@@ -116,13 +134,21 @@ export default function GiftcodePage() {
     setItems(items.filter((_, i) => i !== idx));
   };
 
-  const unknownItems = itemDefs.length
-    ? items.filter((i) => i.name.trim() && !itemName(i.name))
-    : [];
+  const rewards = items.flatMap(({ name, quantity }) => {
+    const item = findItem(name);
+    return item ? [{ name: item.code, quantity }] : [];
+  });
+  const unknownItems = items.filter((i) => i.name.trim() && !findItem(i.name));
 
-  const handleCreateSubmit = async (e: React.FormEvent) => {
+  const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCode.trim() || unknownItems.length) return;
+    if (saving || unknownItems.length) return;
+    if (rewards.length !== items.length)
+      return showNotification("Chọn vật phẩm hoặc xóa dòng trống.", "error");
+    if (reason.trim().length < 5)
+      return showNotification("Lý do tối thiểu 5 ký tự", "error");
+    if (!Number(newXu) && !items.length)
+      return showNotification("Nhập Xu hoặc thêm vật phẩm để tặng.", "error");
 
     const kindMap: Record<string, string> = {
       newbie: "Tân thủ",
@@ -134,18 +160,38 @@ export default function GiftcodePage() {
       code: newCode.trim().toUpperCase(),
       kind: newKind,
       kindLabel: kindMap[newKind] || "Sự kiện",
-      xuReward: newXu,
-      items: items.filter((i) => i.name.trim() && i.quantity > 0),
+      xuReward: Number(newXu),
+      items: rewards,
       usedCount: 0,
-      maxUses: newLimit,
-      expiresAt: newExpiry,
+      maxUses: Number(newLimit),
+      expiresAt: noExpiry ? "" : newExpiry,
       status: "active",
     };
 
-    if (
-      await createGiftcode({ ...item, startsOn: newStart, endsOn: newExpiry })
-    )
+    setReview(item);
+  };
+
+  const confirmCreate = async () => {
+    if (!review || saving) return;
+    setSaving(true);
+    const created = await createGiftcode({
+      ...review,
+      startsOn: newStart,
+      endsOn: review.expiresAt,
+      reason: reason.trim(),
+    });
+    setSaving(false);
+    setReview(null);
+    if (created) {
       setNewCode("");
+      setNewXu("");
+      setNewLimit("");
+      setNewStart("");
+      setNewExpiry("");
+      setNoExpiry(false);
+      setItems([]);
+      setReason("");
+    }
   };
 
   return (
@@ -153,11 +199,11 @@ export default function GiftcodePage() {
       <div className="space-y-6">
         <PageHeader
           title="Quản lý Giftcode"
-          description="Phát hành mã quà tặng tân thủ, sự kiện và đền bù lỗi game với cơ chế idempotency trên server."
+          description="Tạo mã quà tặng và theo dõi lượt sử dụng."
         >
           <Tabs
             items={[
-              { id: "all", label: "Tất cả code" },
+              { id: "all", label: "Tất cả mã" },
               { id: "newbie", label: "Tân thủ" },
               { id: "event", label: "Sự kiện" },
               { id: "compensation", label: "Đền bù" },
@@ -176,7 +222,7 @@ export default function GiftcodePage() {
                   Danh sách mã quà tặng ({filteredCodes.length})
                 </CardTitle>
                 <span className="text-xs text-muted-foreground">
-                  Giới hạn 1 lần / Player ID
+                  Mỗi người chỉ nhập một lần
                 </span>
               </CardHeader>
 
@@ -189,7 +235,7 @@ export default function GiftcodePage() {
                       direction={sortDir}
                       onSort={() => toggleSort("code")}
                     >
-                      Mã Code
+                      Mã quà tặng
                     </SortableTableHead>
                     <SortableTableHead
                       sortKey="kind"
@@ -234,6 +280,29 @@ export default function GiftcodePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+                  {!sortedCodes.length && (
+                    <TableRow>
+                      <TableCell colSpan={6}>
+                        <EmptyList
+                          denied={accessDenied.includes("Giftcode")}
+                          loading={loading}
+                          error={
+                            loadErrors.includes("Giftcode")
+                              ? "Không tải được mã quà tặng."
+                              : undefined
+                          }
+                          filters={
+                            {
+                              newbie: "Tân thủ",
+                              event: "Sự kiện",
+                              compensation: "Đền bù",
+                            }[kindFilter]
+                          }
+                          clear={() => setKindFilter("all")}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {sortedCodes.map((c) => {
                     const usagePct = Math.min(
                       100,
@@ -351,7 +420,9 @@ export default function GiftcodePage() {
               </CardHeader>
               <CardContent className="space-y-2">
                 {claims.length === 0 && (
-                  <p className="text-xs text-muted-foreground">Chưa có ai nhập mã.</p>
+                  <p className="text-xs text-muted-foreground">
+                    {claimsStatus || "Chưa có dữ liệu."}
+                  </p>
                 )}
                 {claims.map((r) => (
                   <div
@@ -359,8 +430,12 @@ export default function GiftcodePage() {
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/35 px-3.5 py-2.5 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-foreground">{r.player}</span>
-                      <span className="font-mono text-muted-foreground">{r.code}</span>
+                      <span className="font-semibold text-foreground">
+                        {r.player}
+                      </span>
+                      <span className="font-mono text-muted-foreground">
+                        {r.code}
+                      </span>
                     </div>
                     <span className="font-mono text-muted-foreground tabular-nums">
                       {new Date(r.redeemedAt).toLocaleString("vi-VN")}
@@ -379,17 +454,20 @@ export default function GiftcodePage() {
                 Tạo mã Giftcode mới
               </CardTitle>
               <CardDescription>
-                Mỗi mã tạo ra sẽ lập tức có hiệu lực và được ghi Audit Log.
+                Mọi người chơi có mã đều có thể nhận quà một lần trong thời hạn.
+                Mục đích phát hành không giới hạn người nhận.
               </CardDescription>
             </CardHeader>
 
             <CardContent className="p-5">
               <form onSubmit={handleCreateSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Mã code (Viết hoa)</Label>
+                  <Label>Mã quà tặng (chữ hoa)</Label>
                   <Input
                     type="text"
                     required
+                    pattern="[A-Za-z0-9_\-]{4,32}"
+                    title="4–32 chữ cái Latin, chữ số, dấu gạch nối hoặc gạch dưới"
                     placeholder="VD: TET2027, TRIAN100K"
                     value={newCode}
                     onChange={(e) => setNewCode(e.target.value.toUpperCase())}
@@ -420,12 +498,14 @@ export default function GiftcodePage() {
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1.5">
-                    <Label>Thưởng Xu</Label>
+                    <Label>Thưởng Xu mỗi người</Label>
                     <Input
                       type="number"
                       min={0}
+                      aria-label="Thưởng Xu mỗi người"
+                      required
                       value={newXu}
-                      onChange={(e) => setNewXu(Number(e.target.value))}
+                      onChange={(e) => setNewXu(e.target.value)}
                       className="font-mono tabular-nums"
                     />
                   </div>
@@ -434,8 +514,10 @@ export default function GiftcodePage() {
                     <Input
                       type="number"
                       min={1}
+                      aria-label="Hạn mức nhập"
+                      required
                       value={newLimit}
-                      onChange={(e) => setNewLimit(Number(e.target.value))}
+                      onChange={(e) => setNewLimit(e.target.value)}
                       className="font-mono tabular-nums"
                     />
                   </div>
@@ -451,20 +533,41 @@ export default function GiftcodePage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Hết hạn (bỏ trống = không hạn)</Label>
+                    <Label>Hết hạn</Label>
                     <Input
                       type="date"
                       min={newStart || undefined}
-                      value={newExpiry}
+                      aria-label="Hết hạn"
+                      required={!noExpiry}
+                      disabled={noExpiry}
+                      value={noExpiry ? "" : newExpiry}
                       onChange={(e) => setNewExpiry(e.target.value)}
                     />
                   </div>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Tính theo giờ Việt Nam: bắt đầu 00:00, hết hạn 23:59 của ngày
-                  chọn.
+                  Tính theo giờ Việt Nam (UTC+7): bắt đầu 00:00, hết hạn 23:59
+                  của ngày chọn.
                 </p>
 
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={noExpiry}
+                    onChange={(e) => setNoExpiry(e.target.checked)}
+                  />
+                  Không hết hạn
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Lý do phát hành
+                  <Input
+                    required
+                    minLength={5}
+                    maxLength={500}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </label>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label>Vật phẩm đính kèm</Label>
@@ -483,11 +586,12 @@ export default function GiftcodePage() {
                     <div key={idx} className="flex items-center gap-2">
                       <Input
                         type="text"
+                        required
                         value={it.name}
-                        list="giftcode-item-defs"
+                        list="reward-items"
                         placeholder="Gõ tên hoặc mã vật phẩm…"
-                        aria-label="Mã vật phẩm"
-                        title={itemName(it.name)}
+                        aria-label="Tên hoặc mã vật phẩm"
+                        title={findItem(it.name)?.name}
                         onChange={(e) => {
                           const copy = [...items];
                           if (copy[idx]) {
@@ -503,6 +607,8 @@ export default function GiftcodePage() {
                       <Input
                         type="number"
                         min={1}
+                        aria-label="Số lượng vật phẩm"
+                        required
                         value={it.quantity}
                         onChange={(e) => {
                           const copy = [...items];
@@ -528,18 +634,12 @@ export default function GiftcodePage() {
                       </Button>
                     </div>
                   ))}
-                  <datalist id="giftcode-item-defs">
-                    {itemDefs.map((d) => (
-                      <option key={d.code} value={d.code}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </datalist>
+                  {suggestions}
                   {unknownItems.length > 0 && (
                     <p role="alert" className="text-xs text-rose-500">
-                      Không có vật phẩm:{" "}
-                      {unknownItems.map((i) => i.name).join(", ")}. Chọn từ
-                      danh sách gợi ý.
+                      Chưa xác định được vật phẩm:{" "}
+                      {unknownItems.map((i) => i.name).join(", ")}. Chọn từ danh
+                      sách gợi ý.
                     </p>
                   )}
                 </div>
@@ -551,13 +651,61 @@ export default function GiftcodePage() {
                   className="w-full font-semibold"
                 >
                   <Plus className="h-4 w-4" />
-                  Tạo mã Giftcode
+                  Xem lại mã
                 </Button>
               </form>
             </CardContent>
           </Card>
         </div>
       </div>
+      <Modal
+        title="Xem lại mã quà tặng"
+        isOpen={!!review}
+        onClose={() => {
+          if (!saving) setReview(null);
+        }}
+      >
+        {review && (
+          <div className="grid gap-3 break-words text-sm">
+            <strong>
+              {review.code} · {review.kindLabel}
+            </strong>
+            <p>
+              Mọi người chơi có mã · 1 lần mỗi người · Tổng cộng{" "}
+              {review.maxUses} lượt
+            </p>
+            <p>
+              Giờ Việt Nam (UTC+7) ·{" "}
+              {newStart ? "Từ 00:00 ngày " + newStart : "Bắt đầu ngay"} ·{" "}
+              {review.expiresAt
+                ? "Đến 23:59 ngày " + review.expiresAt
+                : "Không hết hạn"}
+            </p>
+            <p>
+              Mỗi người nhận {review.xuReward} Xu
+              {review.items.map((item, i) => (
+                <span key={i}>
+                  {" "}
+                  · {findItem(item.name)?.name ?? item.name} × {item.quantity}
+                </span>
+              ))}
+            </p>
+            <p>Lý do: {reason.trim()}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={saving}
+                onClick={() => setReview(null)}
+              >
+                Quay lại
+              </Button>
+              <Button disabled={saving} onClick={() => void confirmCreate()}>
+                Tạo mã {review.code}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </AdminShell>
   );
 }

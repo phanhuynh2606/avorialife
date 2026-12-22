@@ -16,8 +16,37 @@ import { CityMap2D } from "../src/components/CityMap2D";
 import { computeDestinationPin, foldVi, matchesMapFilter, matchesMapSearch, scaleBar } from "../src/components/city-map-view";
 import { useJobPins } from "../src/hooks/use-job-pins";
 import { jobPins } from "../src/lib/city-discovery";
+import type { JobStateEvent } from "@avoria/contracts";
 
 vi.mock("../src/hooks/use-job-pins", () => ({ useJobPins: vi.fn() }));
+const job = vi.hoisted(() => ({ current: null as JobStateEvent | null }));
+vi.mock("../src/lib/job-state", () => ({ useJobState: () => job.current }));
+
+it.each([
+  { job: "paper" as const, done: [false, false], expected: 0 },
+  { job: "paper" as const, done: [true, false], expected: 1 },
+  { job: "paper" as const, done: [true, true], expected: null },
+  { job: "cleanup" as const, done: [true, false], expected: null },
+])("ca $job với done=$done ghim điểm giao kế tiếp ở POI thứ $expected trên bản đồ", ({ job: kind, done, expected }) => {
+  vi.mocked(useJobPins).mockReturnValue([]);
+  const stops = CITY_MAP_POIS.slice(0, 2);
+  job.current = {
+    today: { shifts: 0, xu: 0, tickets: 0 },
+    session: { job: kind, points: stops.map((poi) => poi.at), done, startedAt: 0, endsAt: 1 },
+  };
+  const html = renderToStaticMarkup(createElement(CityMap2D, {
+    center: stops[0]!.at,
+    pos: { ...stops[0]!.at, heading: 0 },
+    pois: [],
+    zoom: 6,
+    target: null,
+    route: [],
+    level: 99,
+  }));
+  const pin = html.match(/<circle cx="([^"]+)" cy="([^"]+)"[^>]*><title>Điểm giao báo kế tiếp<\/title>/);
+  const at = expected === null ? null : [String(stops[expected]!.at.x), String(stops[expected]!.at.y)];
+  expect(pin && [pin[1], pin[2]]).toEqual(at);
+});
 
 it("tìm địa điểm gõ không dấu", () => {
   expect(foldVi("Trà Đá Bà Tư")).toContain(foldVi("ba tu"));

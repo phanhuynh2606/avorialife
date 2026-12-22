@@ -24,6 +24,17 @@
     gt-drop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1),
     gt-out 0.3s ease-in 3.2s forwards;
 }
+.gt.movement-hint {
+  top: calc(var(--safe-top) + 90px);
+  width: min(480px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  line-height: 1.4;
+  animation: gt-drop 0.35s ease-out;
+}
+.movement-hint button {
+  flex: none;
+  pointer-events: auto;
+}
 .gt-ic {
   display: grid;
   place-items: center;

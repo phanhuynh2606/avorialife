@@ -64,7 +64,7 @@ export async function readFarmBatch(
            p.mood_drop_today AS "moodDropToday", p.mood_gains AS "moodGains", p.created_at AS "createdAt",
            h.id AS "homeId", h.house_level AS "houseLevel",
            COALESCE((SELECT jsonb_agg(jsonb_build_object(
-             'id', f.id, 'homeId', f.home_id, 'plotIndex', f.plot_index, 'cropKey', f.crop_key,
+             'id', f.id, 'homeId', f.home_id, 'plotIndex', f.plot_index, 'lastFamily', f.last_family, 'cropKey', f.crop_key,
              'plantedAt', f.planted_at AT TIME ZONE 'UTC', 'harvestDueAt', f.harvest_due_at AT TIME ZONE 'UTC',
              'hasBug', f.has_bug, 'hasWeed', f.has_weed, 'hasWater', f.has_water, 'status', f.status,
              'fertilized', f.fertilized, 'configVersion', f.config_version, 'weatherVersion', f.weather_version,

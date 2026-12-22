@@ -137,6 +137,8 @@ export function GatePortal({
     if (d > ARM_R) armed.current = true;
     else if (armed.current && (doorCode ? isNearPoi({ x: playerPos.x, y: playerPos.z }, doorCode) : d < R)) {
       armed.current = false;
+      // Đồng bộ vị trí về cửa sau khi rời phòng không phải bước đi vào cửa.
+      if (doorCode && !playerPos.moved) return;
       bridge.emit(onEnter ?? { type: to === "city" ? "enterCity" : "returnFarm" });
     }
   });

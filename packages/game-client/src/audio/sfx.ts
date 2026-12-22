@@ -1,5 +1,6 @@
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
 import { trackVoice, getAudioOutput, getAudioVolumes, type AudioBus, type AudioOutput } from "./output";
+import { ENGINE_WAVES, ENGINE_WORKLET, engineWorkletReady, loadEngineWorklet } from "./engine-worklet";
 
 export {
   getAudioOutput,
@@ -124,7 +125,7 @@ export function playSfx(name: SfxName, mix?: ReturnType<typeof hornMix>) {
 // Màu tiếng máy từng dòng xe (tổng hợp WebAudio, chờ file thu thật): Hz không tải/vòng tua tối đa,
 // bộ lọc thông thấp mở theo ga cho khỏi rè, detune (cent) tạo tiếng gằn, sub = sóng trầm nửa tần số.
 type EngineSound = {
-  wave: OscillatorType;
+  wave: keyof typeof ENGINE_WAVES;
   hz: readonly [idle: number, max: number];
   cutoff: readonly [idle: number, max: number];
   detune: number;
@@ -152,11 +153,25 @@ function engineSound(code: VehicleCode): EngineSound | null {
   return ENGINE_SOUNDS[code] ?? (def.kind === "car" ? CAR : MOTORBIKE);
 }
 
+// Ở ghế lái, vỏ xe che bớt tiếng động cơ: lọc thấp kín hơn và nhỏ hơn, mượt trong 0,15 s.
+const CABIN_CUTOFF = 0.6;
+const CABIN_GAIN = 0.75;
+const CABIN_SMOOTH = 0.15;
+
 export function createEngine(code: VehicleCode) {
   const sound = engineSound(code);
-  let engine: { voices: OscillatorNode[]; filter: BiquadFilterNode; gain: GainNode } | undefined;
+  let engine: {
+    audio: AudioContext;
+    voices: OscillatorNode[];
+    worklet: AudioWorkletNode | undefined;
+    params: Map<string, AudioParam> | undefined;
+    filter: BiquadFilterNode;
+    gain: GainNode;
+  } | undefined;
   let stopped = false;
   let lastRatio = -1;
+  let cabin = false;
+  const lerp = ([a, b]: readonly [number, number]) => a + (b - a) * lastRatio;
   return {
     setSpeed(mps: number, max: number) {
       if (!sound || stopped || !Number.isFinite(mps) || !Number.isFinite(max) || max <= 0) return;
@@ -174,41 +189,69 @@ export function createEngine(code: VehicleCode) {
         filter.Q.value = 0.8;
         filter.frequency.value = sound.cutoff[0];
         filter.connect(gain).connect(engineBus);
-        const voices = [-sound.detune, sound.detune].map((detune) => {
-          const osc = audio.createOscillator();
-          osc.type = sound.wave;
-          osc.detune.value = detune;
-          osc.connect(filter);
-          return osc;
-        });
-        if (sound.sub > 0) {
-          const sub = audio.createOscillator();
-          const level = audio.createGain();
-          sub.type = "sine";
-          level.gain.value = sound.sub;
-          sub.connect(level).connect(filter);
-          voices.push(sub);
+        const voices: OscillatorNode[] = [];
+        let worklet: AudioWorkletNode | undefined;
+        let params: Map<string, AudioParam> | undefined;
+        if (engineWorkletReady(audio)) {
+          worklet = new AudioWorkletNode(audio, ENGINE_WORKLET, {
+            parameterData: { detune: sound.detune, sub: sound.sub, wave: ENGINE_WAVES[sound.wave] },
+          });
+          worklet.connect(filter);
+          // lib.dom của TS 5.9 chỉ khai báo forEach cho AudioParamMap, còn trình duyệt thì có get().
+          params = worklet.parameters as unknown as Map<string, AudioParam>;
+        } else {
+          // Lần đầu không chờ promise: xe này kêu bằng oscillator, worklet nạp nền cho lần tạo sau.
+          void loadEngineWorklet(audio);
+          voices.push(
+            ...[-sound.detune, sound.detune].map((detune) => {
+              const osc = audio.createOscillator();
+              osc.type = sound.wave;
+              osc.detune.value = detune;
+              osc.connect(filter);
+              return osc;
+            }),
+          );
+          if (sound.sub > 0) {
+            const sub = audio.createOscillator();
+            const level = audio.createGain();
+            sub.type = "sine";
+            level.gain.value = sound.sub;
+            sub.connect(level).connect(filter);
+            voices.push(sub);
+          }
         }
         voices.forEach((osc) => osc.start());
         activeEngine = gain;
-        engine = { voices, filter, gain };
+        engine = { audio, voices, worklet, params, filter, gain };
       }
       if (Math.abs(ratio - lastRatio) < 0.01 && ratio !== 0 && ratio !== 1) return;
       if (ratio === lastRatio) return;
       lastRatio = ratio;
       const time = audio.currentTime;
-      const lerp = ([a, b]: readonly [number, number]) => a + (b - a) * ratio;
       const hz = lerp(sound.hz);
-      engine.voices.forEach((osc, i) =>
-        osc.frequency.setTargetAtTime(i < 2 ? hz : hz / 2, time, 0.06),
-      );
-      engine.filter.frequency.setTargetAtTime(lerp(sound.cutoff), time, 0.08);
-      engine.gain.gain.setTargetAtTime(lerp(sound.gain), time, 0.06);
+      if (engine.params) {
+        engine.params.get("hz")?.setTargetAtTime(hz, time, 0.06);
+        engine.params.get("wind")?.setTargetAtTime(ratio, time, 0.08);
+      } else {
+        engine.voices.forEach((osc, i) =>
+          osc.frequency.setTargetAtTime(i < 2 ? hz : hz / 2, time, 0.06),
+        );
+      }
+      engine.filter.frequency.setTargetAtTime(lerp(sound.cutoff) * (cabin ? CABIN_CUTOFF : 1), time, 0.08);
+      engine.gain.gain.setTargetAtTime(lerp(sound.gain) * (cabin ? CABIN_GAIN : 1), time, 0.06);
+    },
+    setCabin(inside: boolean) {
+      if (!sound || !engine || cabin === inside) return;
+      cabin = inside;
+      const time = engine.audio.currentTime;
+      engine.filter.frequency.setTargetAtTime(lerp(sound.cutoff) * (inside ? CABIN_CUTOFF : 1), time, CABIN_SMOOTH);
+      engine.gain.gain.setTargetAtTime(lerp(sound.gain) * (inside ? CABIN_GAIN : 1), time, CABIN_SMOOTH);
     },
     stop() {
       stopped = true;
       if (!engine) return;
       engine.voices.forEach((osc) => { osc.stop(); osc.disconnect(); });
+      engine.worklet?.disconnect();
       engine.filter.disconnect();
       engine.gain.disconnect();
       activeEngine = undefined;

@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AFFINITY_CONFIG, NPCS, affinityKey } from "@avoria/game-config";
+import { AFFINITY_CONFIG, NPCS, affinityKey, npcShiftAt } from "@avoria/game-config";
+import { cityHour } from "../lib/city-discovery";
+import { useCityDiscovery } from "../lib/city-pin";
 import { api } from "../lib/api";
 
 interface Row { npc: string; points: number; tier: string | null; next: { min: number; name: string } | null }
@@ -10,7 +12,8 @@ export const NPC_TALK_COMPLETED = "avoria:npc-talk-completed";
 
 /** Dòng Độ thân với NPC đứng ở POI (28.2 mục 6): điểm, mốc hiện tại và còn bao nhiêu tới mốc sau. */
 export function NpcAffinity({ poiCode }: { poiCode: string }) {
-  const npc = NPCS.find((n) => n.schedule.some((s) => s.poi === poiCode));
+  const hour = useCityDiscovery()?.hour ?? cityHour();
+  const npc = NPCS.find((n) => npcShiftAt(n, hour)?.poi === poiCode);
   const [row, setRow] = useState<Row | null>(null);
   useEffect(() => {
     if (!npc) return;

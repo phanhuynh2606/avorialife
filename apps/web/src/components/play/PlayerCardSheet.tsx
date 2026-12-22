@@ -14,6 +14,8 @@ export type PlayerCardTarget = { playerId: string; username: string; guildTag?: 
 type Relation = "friend" | "incoming" | "outgoing" | "none";
 
 interface PlayerCardSheetProps {
+  canInviteConvoy?: boolean;
+  canInvitePassenger?: boolean;
   target: PlayerCardTarget;
   rt: ReturnType<typeof createRealtimeClient> | null;
   onClose(): void;
@@ -22,7 +24,7 @@ interface PlayerCardSheetProps {
 }
 
 /** Bấm người chơi ngoài phố để xem thẻ và mở các tương tác trực tiếp. */
-export function PlayerCardSheet({ target, rt, onClose, onToast, onVisit }: PlayerCardSheetProps) {
+export function PlayerCardSheet({ canInviteConvoy, canInvitePassenger, target, rt, onClose, onToast, onVisit }: PlayerCardSheetProps) {
   const [relation, setRelation] = useState<Relation | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
@@ -93,6 +95,14 @@ export function PlayerCardSheet({ target, rt, onClose, onToast, onVisit }: Playe
           <button type="button" className="gpn-btn" disabled={busy} onClick={accept}>Đồng ý kết bạn</button>
         )}
         <button type="button" className="gpn-btn alt" disabled={busy} onClick={visit}>Thăm vườn</button>
+        {canInviteConvoy && relation === "friend" && rt && <button type="button" className="gpn-btn" onClick={() => {
+          rt.inviteConvoy(target.playerId);
+          onClose();
+        }}>Mời đi theo đoàn</button>}
+        {canInvitePassenger && rt && <button type="button" className="gpn-btn" onClick={() => {
+          rt.invitePassenger(target.playerId);
+          onClose();
+        }}>Mời đi cùng xe</button>}
         <MinigameInvitePicker rt={rt} targetId={target.playerId} onToast={onToast} onSent={onClose} />
         <button type="button" className="gpn-btn danger sm" disabled={busy} onClick={() => setConfirmBlock(true)}>Chặn</button>
       </div>

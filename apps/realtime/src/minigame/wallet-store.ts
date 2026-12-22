@@ -1,12 +1,31 @@
 import { createHash } from "node:crypto";
 import {
+  addWeeklyScore,
   applyLedger,
   earnedTicketsToday,
   InsufficientBalanceError,
   type PrismaClient,
 } from "@avoria/database";
 import { rewardFor, ticketRewardFor, wagerPayout, type GameResult } from "@avoria/domain";
-import { DAY_MS, getGameDayStart, type MinigameConfig } from "@avoria/game-config";
+import type { LakeView } from "@avoria/contracts";
+import { WALKING_STOPS, DAY_MS, getGameDayStart, WEEKLY_BOARDS, type MinigameConfig } from "@avoria/game-config";
+
+export function quickTickets(
+  config: MinigameConfig,
+  score: number,
+  max: number,
+  count: number,
+  earned: number,
+) {
+  if (count >= config.quick.paidRounds) return 0;
+  return Math.max(
+    0,
+    Math.min(
+      config.economy.ticket.dailyCap - earned,
+      Math.floor((score * config.quick.maxTickets) / max),
+    ),
+  );
+}
 
 type EconomyCfg = MinigameConfig["economy"];
 export type XuEconomy = "xu_reward" | "xu_wager";
@@ -62,6 +81,15 @@ export interface MinigameWalletStore {
   ): Promise<{ deltas: Record<string, number> }>;
   /** Gọi lúc realtime khởi động: ván còn PLAYING là ván mất theo process cũ, hoàn cược hết. */
   recoverOpenMatches(): Promise<number>;
+  checkin?(playerId: string, stop: string, config: MinigameConfig, now: Date): Promise<LakeView>;
+  awardQuick?(
+    playerId: string,
+    roundId: string,
+    score: number,
+    max: number,
+    config: MinigameConfig,
+    now: Date,
+  ): Promise<number>;
   /** Thưởng Phiếu Giải Trí sau ván đối kháng PvP (không có bot), idempotent và khóa trần 30 phiếu/ngày. */
   awardTickets?(input: {
     matchKey: string;
@@ -274,6 +302,11 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
             deltas[p.playerId] = amount;
           }
         }
+        // Ván thắng cho BXH "Cao thủ Cung Giải Trí" (UPG-04): ván quá ngắn bị gắn cờ và ván hoà không tính.
+        if (!flagged && !result.draw)
+          for (const p of match.players)
+            if (result.winners.includes(p.seat))
+              await addWeeklyScore(tx, p.playerId, WEEKLY_BOARDS.ARCADE, now);
         return { deltas };
       });
     },
@@ -306,6 +339,82 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
       return refunded;
     },
 
+    async checkin(playerId, stop, config, now) {
+      return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
+        const day = getGameDayStart(now);
+        const { lakeDay, lakeStops } = await tx.player.findUniqueOrThrow({
+          where: { id: playerId },
+          select: { lakeDay: true, lakeStops: true },
+        });
+        if (lakeDay && lakeDay > day)
+          throw new Error("Ngày check-in đã kết thúc");
+        const stops = lakeDay?.getTime() === day.getTime() ? lakeStops : [];
+        const result: LakeView = { ok: true, stops, tickets: 0 };
+        if (stops.includes(stop)) return result;
+        stops.push(stop);
+        await tx.player.update({
+          where: { id: playerId },
+          data: { lakeDay: day, lakeStops: stops },
+        });
+        if (!WALKING_STOPS.every((p) => stops.includes(p.code))) return result;
+        const earned = await earnedTicketsToday(tx, playerId, day);
+        result.tickets = Math.max(
+          0,
+          Math.min(
+            config.quick.lakeTickets,
+            config.economy.ticket.dailyCap - earned,
+          ),
+        );
+        const key = `lake:${playerId}:${day.getTime()}`;
+        if (result.tickets)
+          await applyLedger(
+            tx,
+            playerId,
+            [{ currency: "TICKET", delta: BigInt(result.tickets) }],
+            "TICKET_REWARD",
+            { type: "lake_checkin", id: day.toISOString() },
+            key,
+            now,
+          );
+        return result;
+      });
+    },
+    async awardQuick(playerId, roundId, score, max, config, now) {
+      return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
+        const idempotencyKey = `quick:${roundId}`;
+        if (
+          await tx.ledgerTransaction.findUnique({
+            where: { playerId_idempotencyKey: { playerId, idempotencyKey } },
+          })
+        )
+          return 0;
+        const start = getGameDayStart(now);
+        const count = await tx.ledgerTransaction.count({
+          where: {
+            playerId,
+            referenceType: "arcade_quick",
+            createdAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) },
+          },
+        });
+        const earned = await earnedTicketsToday(tx, playerId, start);
+        const amount = quickTickets(config, score, max, count, earned);
+        if (!amount) return 0;
+        await applyLedger(
+          tx,
+          playerId,
+          [{ currency: "TICKET", delta: BigInt(amount) }],
+          "TICKET_REWARD",
+          { type: "arcade_quick", id: roundId },
+          idempotencyKey,
+          now,
+        );
+        if (score * 100 >= max * config.quick.weeklyPercent)
+          await addWeeklyScore(tx, playerId, WEEKLY_BOARDS.ARCADE, now);
+        return amount;
+      });
+    },
     async awardTickets({ matchKey, game, result, players, cfg, now = new Date() }) {
       const out: Record<string, number> = {};
       const dayStart = getGameDayStart(now);

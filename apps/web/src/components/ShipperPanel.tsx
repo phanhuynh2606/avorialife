@@ -35,6 +35,7 @@ import {
   SHIPPER_TUTORIAL_STEPS,
   SHIPPER_TIRED_MESSAGE,
   SHIPPER_VEHICLE_TIER,
+  WEEKLY_BOARDS,
   formatDistance,
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
@@ -50,6 +51,7 @@ import { ShipperHandoffPanel } from "./play/ShipperHandoffPanel";
 import { ShipperIncidentBubble } from "./play/ShipperIncidentBubble";
 import { deliveryXpLabel, ShipperDeliveryCard, ShipperDemand, ShipperShiftSummary } from "./play/ShipperEconomy";
 import { ShipperCareer, ShipperLeaderboard } from "./play/ShipperCareer";
+import { WeeklyLeaderboard } from "./play/WeeklyLeaderboard";
 import crab from "./play/Crab.module.css";
 
 interface ShipperPanelProps {
@@ -86,7 +88,7 @@ const CLASS_NAME = {
   [SHIPPER_CLASS.CAR]: "Hạng Ô tô",
 };
 const CLASS_ORDER = Object.values(SHIPPER_CLASS);
-const CRAB_TABS = ["Đơn và ca", "Hồ sơ", "BXH"] as const;
+const CRAB_TABS = ["Đơn và ca", "Hồ sơ", "Vua Shipper", "Nông dân", "Cung Giải Trí"] as const;
 
 export function ShipperPanel({
   board,
@@ -154,11 +156,13 @@ export function ShipperPanel({
   }
   const profileOp = (op: string, body: object = {}) =>
     act(`${ApiRoutes.SHIPPER.BASE}/profile/${op}`, body);
-  const advancedLevel = board?.advancedUnlockLevel ?? board?.unlockLevel;
+  const requiredLevel = board?.requiredClass === SHIPPER_CLASS.CAR
+    ? board.carUnlockLevel : board?.motorbikeUnlockLevel;
   const classLevelLocked = board && board.requiredClass !== SHIPPER_CLASS.BIKE &&
-    advancedLevel !== undefined && level < advancedLevel;
+    requiredLevel !== undefined && level < requiredLevel;
   const nextClass = board?.vehicleClass === SHIPPER_CLASS.BIKE ? SHIPPER_CLASS.MOTO
     : board?.vehicleClass === SHIPPER_CLASS.MOTO ? SHIPPER_CLASS.CAR : null;
+  const nextLevel = nextClass === SHIPPER_CLASS.CAR ? board?.carUnlockLevel : board?.motorbikeUnlockLevel;
   const practice = board?.gearIssued && !active ? board.practice : undefined;
   const onboarding = board?.onboarding;
   const mission = onboarding?.mission;
@@ -250,7 +254,9 @@ export function ShipperPanel({
         </div>
       )}
       {tab === "Hồ sơ" && <ShipperCareer board={board} />}
-      {tab === "BXH" && <ShipperLeaderboard />}
+      {tab === "Vua Shipper" && <ShipperLeaderboard />}
+      {tab === "Nông dân" && <WeeklyLeaderboard board={WEEKLY_BOARDS.FARMER} />}
+      {tab === "Cung Giải Trí" && <WeeklyLeaderboard board={WEEKLY_BOARDS.ARCADE} />}
       {tab === "Đơn và ca" && <>
       {board?.registered && (
         <div className="gpn-section" aria-label="Đánh giá hồ sơ Shipper">
@@ -258,11 +264,11 @@ export function ShipperPanel({
           <p>Hạng hiện tại · <b>{CLASS_NAME[board.vehicleClass]}</b></p>
           {nextClass && (
             <p>
-              Nâng lên {CLASS_NAME[nextClass]} từ cấp {advancedLevel}, cần bằng{" "}
+              Nâng lên {CLASS_NAME[nextClass]} từ cấp {nextLevel}, cần bằng{" "}
               {SHIPPER_CLASS_LICENSE[nextClass]} và {formatXu(board.rankUpFeeXu[nextClass])} Xu.
             </p>
           )}
-          {nextClass && !active && advancedLevel !== undefined && level >= advancedLevel && (
+          {nextClass && !active && nextLevel !== undefined && level >= nextLevel && (
             <div className="gpn-factions">
               {!apprentice && profileStep !== "class" &&
                 (board.licenses.includes(SHIPPER_CLASS_LICENSE[nextClass]) ? (
@@ -319,7 +325,7 @@ export function ShipperPanel({
           )}
           {profileStep === "resume" && <p>Bạn đang tạm nghỉ nghề Shipper.</p>}
           {profileStep === "classLevel" && (
-            <p>{CLASS_NAME[board.requiredClass]} mở ở cấp {advancedLevel}. Hãy chọn xe đạp để nhận đơn hạng Đạp.</p>
+            <p>{CLASS_NAME[board.requiredClass]} mở ở cấp {requiredLevel}. Hãy chọn xe đạp để nhận đơn hạng Đạp.</p>
           )}
           {profileStep === "class" && (
             <p>
@@ -444,7 +450,7 @@ export function ShipperPanel({
                 <p>{onboarding.streak}/{SHIPPER_MISSION_STREAK.count} đơn liên tiếp đạt từ {SHIPPER_MISSION_STREAK.stars} sao.</p>
               )}
               {mission === SHIPPER_MISSION.M5 && !onboarding.canDrivePassengerMission && (
-                <p>Cần cấp {advancedLevel}, bằng A1, hồ sơ Hạng Máy và xe máy hoặc xe điện đang chọn.</p>
+                <p>Cần cấp {board.motorbikeUnlockLevel}, bằng A1, hồ sơ Hạng Máy và xe máy hoặc xe điện đang chọn.</p>
               )}
               {apprentice && <p className={crab.note}>Hoàn thành M1–M4 để mở đơn thường.</p>}
               {onboarding.cargoBoxSkin && <p className={crab.note}>Đồ nghề đã mở · <b>{SHIPPER_ORANGE_BOX.name}</b></p>}

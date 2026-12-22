@@ -1,11 +1,13 @@
 import {
+  DRIVING_B_RAMP,
   HANOI_VEHICLE_FOOTPRINTS,
   RIDE_HANDLING,
-  drivingGroundWalkable,
+  drivingRampWalled,
   fromHanoiWorld,
   onStationDriveway,
   sweepHanoiVehicle,
   sweepVehicle,
+  type Point,
   type VehicleCode,
   type VehiclePose,
 } from "@avoria/game-config";
@@ -19,10 +21,20 @@ const SEPARATION_GAP = 0.002;
 
 export const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
 
-export function moveDrivingGroundVehicle(from: VehiclePose, to: VehiclePose, code: VehicleCode, interior?: string) {
-  return drivingGroundWalkable(to, code, interior)
-    ? { pose: to, speedScale: 1, blockedBy: undefined }
-    : { pose: from, speedScale: 0, blockedBy: VEHICLE_BLOCK.OBSTACLE };
+// Mặt trong bó vỉa trên dốc, tính từ tim đường.
+const RAMP_CURB = 2.19;
+
+/** Trên dốc sân B, thân xe chạm bó vỉa thì bị đẩy dần vào làn thay vì rơi khỏi mép. */
+export function keepOnRamp(from: Point, to: VehiclePose, code: VehicleCode): VehiclePose {
+  const { y: middle, halfWidth } = DRIVING_B_RAMP;
+  const off = to.y - middle;
+  if (!drivingRampWalled(to.x) || Math.abs(from.y - middle) >= halfWidth) return to;
+  const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[code]!;
+  const reach = Math.abs(Math.cos(to.yaw)) * Math.max(rear, front) + Math.abs(Math.sin(to.yaw)) * half;
+  const excess = Math.abs(off) - Math.max(0, RAMP_CURB - reach);
+  if (excess <= 0) return to;
+  const step = Math.hypot(to.x - from.x, to.y - from.y);
+  return { ...to, y: to.y - Math.sign(off) * Math.min(excess, step) };
 }
 
 export { driveInput } from "./drive-input";

@@ -464,6 +464,36 @@ it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi h
   expect(tx.player.update).toHaveBeenCalledTimes(1);
 });
 
+it("nhận kết quả sa hình do client chấm, loại lượt đậu nhanh hơn xe chạy hết đường", async () => {
+  vi.useFakeTimers();
+  for (const [seconds, sent, phase, result] of [
+    [60, "passed", PASSED, "passed"],
+    [2, "passed", FAILED, "interrupted"],
+    [60, "off_course", FAILED, "off_course"],
+  ] as const) {
+    const { service, now, snapshot, goToStart, goToTheory, player } = fixture();
+    vi.setSystemTime(now);
+    const { id } = await service.start("player", "A1", "exam");
+    goToTheory(id);
+    await service.advance("player", {
+      action: THEORY,
+      attemptId: id,
+      answers: snapshot().questions.map((q) => q.correct),
+    });
+    goToStart(id);
+    await service.advance("player", { action: SAFETY, attemptId: id });
+    vi.setSystemTime(now + seconds * 1000);
+    expect(
+      await service.advance("player", {
+        action: JUDGE,
+        attemptId: id,
+        report: { result: sent, next: 3 },
+      }),
+    ).toMatchObject({ phase, result });
+    expect(player.drivingLicenses).toEqual(phase === PASSED ? ["A1"] : []);
+  }
+});
+
 it("chặn đăng ký ngoài sảnh và chặn nộp lý thuyết tại quầy check-in", async () => {
   const { service, snapshot, leaveExam, goToCheckIn } = fixture();
   leaveExam();

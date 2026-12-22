@@ -25,7 +25,7 @@ export default function MonitoringPage() {
       <div className="space-y-6">
         <PageHeader
           title="Giám sát hệ thống"
-          description="Số đo trực tiếp từ API production, làm mới mỗi 15 giây. Chưa có lịch sử theo thời gian."
+          description="Số đo được làm mới mỗi 15 giây. Chưa có lịch sử theo thời gian."
         />
 
         {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
@@ -48,7 +48,7 @@ export default function MonitoringPage() {
           <StatCard
             title="Người chơi online"
             value={live ? String(live.online.total) : "…"}
-            subtext="Theo presence realtime (TTL 60 giây)"
+            subtext="Người vừa thoát có thể còn được tính trong 60 giây"
             icon={<Users className="h-4 w-4" />}
           />
           <StatCard

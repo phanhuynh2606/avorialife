@@ -6,13 +6,15 @@ import { MinigameFxLayer, useTurnTitle } from "./fx";
 import type { EconomyMode, LobbyAck, MinigameCode, MinigameVenue, TableSpot, TableView } from "@avoria/contracts";
 import type { createRealtimeClient, MinigameEvent, MinigameReply } from "../../lib/realtime";
 import { GiGame } from "../icons";
+import { InviteButton } from "../play/VoiceDock";
 import { GamePanel } from "../ui";
 import { hintsAllowed } from "../../lib/minigame";
 import { BOARDS } from "./boards";
 import { QuickRules } from "./QuickRules";
 import { LobbyBoard, economyName } from "./LobbyBoard";
+import { QuickGame } from "./QuickGame";
 import { MoleGame } from "./MoleGame";
-import { INTERIORS, MINIGAME_CONFIG } from "@avoria/game-config";
+import { MOLE_GAME_POI, INTERIORS, MINIGAME_CONFIG, MOLE_MIN_LEVEL } from "@avoria/game-config";
 import { GameSelect } from "../GameSelect";
 
 type Rt = ReturnType<typeof createRealtimeClient>;
@@ -34,6 +36,7 @@ export function MinigamePanel({
   rt,
   table,
   onClose,
+  onBalanceChanged,
   onLeft,
   onToast,
   game,
@@ -52,12 +55,13 @@ export function MinigamePanel({
   room?: number;
   onRoom?: (room: number) => void;
   onClose: () => void;
-  /** Hub không đẩy trạng thái khi rời bàn nên trang tự xoá bàn đang hiện. */
+  onBalanceChanged: () => Promise<unknown>;
   onLeft: () => void;
   onToast: (m: string) => void;
 }) {
   const [lobby, setLobby] = useState<LobbyAck | null>(null);
   const [creating, setCreating] = useState(false);
+  const [quick, setQuick] = useState<"quiz" | "rhythm" | null>(null);
   const [moleOpen, setMoleOpen] = useState(false);
   const [createGame, setCreateGame] = useState<MinigameCode | undefined>(game);
   // bàn 3D chưa có ai mở: form Mở bàn sẽ gắn vào đúng chỗ này
@@ -73,14 +77,14 @@ export function MinigamePanel({
   };
 
   useEffect(() => {
-    if (!spot) return;
+    if (!spot || table) return;
     void rt.minigame<MinigameReply>("MINIGAME_JOIN", { spot }).then((r) => {
       if (r.ok) return;
       if (r.code !== "TABLE_NOT_FOUND") return onToast(r.error);
       setSpotFree(true);
       setCreating(true);
     });
-  }, [rt, spot, onToast]);
+  }, [rt, spot, table, onToast]);
 
   useEffect(() => {
     if (table) return;
@@ -111,9 +115,14 @@ export function MinigamePanel({
   return (
     <GamePanel title={room ? `${VENUE_NAME[venue]} · Tầng ${room}` : VENUE_NAME[venue]} icon={<GiGame />} size={!table || (table.game === "typhu" && table.status === "playing") ? "wide" : "lg"} onClose={onClose}>
       {table ? (
-        <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
+        <>
+          {table.mySeat !== null && table.status === "waiting" && <InviteButton />}
+          <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
+        </>
+      ) : quick ? (
+        <QuickGame game={quick} rt={rt} onBack={() => setQuick(null)} onBalanceChanged={onBalanceChanged} />
       ) : moleOpen ? (
-        <MoleGame onBack={() => setMoleOpen(false)} />
+        <MoleGame onBalanceChanged={onBalanceChanged} onBack={() => setMoleOpen(false)} />
       ) : creating && lobby && lobby.games.length > 0 ? (
         <CreateForm
           lobby={lobby}
@@ -140,8 +149,12 @@ export function MinigamePanel({
                 })}
               </div>
             )}
+            {!game && venue === MOLE_GAME_POI && <>
+              <button type="button" className="gpn-btn sm" onClick={() => setQuick("quiz")}>Đố vui Việt Nam</button>
+              <button type="button" className="gpn-btn sm" onClick={() => setQuick("rhythm")}>Nhịp điệu</button>
+            </>}
             {!game && lobby?.moleEnabled && (
-              <button type="button" className="gpn-btn sm alt" onClick={() => setMoleOpen(true)}>Đuổi Chuột Đồng</button>
+              <button type="button" className="gpn-btn sm alt" onClick={() => setMoleOpen(true)}>Đuổi Chuột Đồng · Cấp {MOLE_MIN_LEVEL}</button>
             )}
           </>}
           lobby={lobby}

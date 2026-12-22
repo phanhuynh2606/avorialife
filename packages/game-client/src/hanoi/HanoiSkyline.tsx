@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+  cameraNear,
   cameraProjectionMatrix,
   modelViewMatrix,
   positionLocal,
@@ -12,11 +13,12 @@ import { buildSkyline, restoreSkyline, type SkylineData } from "./skyline";
 
 // Đẩy riêng lớp nền ra sát far plane, giữ góc nhìn và parallax thật cả trên mobile.
 // z/w tăng theo khoảng cách, nằm sau đường phố và trước bầu trời.
+// Độ sâu bám camera.near: cam buồng lái (0.05) và PhotoMode (0.1) hạ near, hằng số cứng làm skyline vẽ đè phố thật.
 function distantMaterial() {
   const m = new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false });
   const view = modelViewMatrix.mul(vec4(positionLocal, 1));
   const clip = cameraProjectionMatrix.mul(view);
-  m.vertexNode = vec4(clip.xy, clip.w.sub(0.28), clip.w);
+  m.vertexNode = vec4(clip.xy, clip.w.sub(cameraNear.mul(0.8)), clip.w);
   return m;
 }
 interface HanoiSkylineProps {

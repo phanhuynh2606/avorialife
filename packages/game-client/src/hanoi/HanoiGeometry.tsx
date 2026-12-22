@@ -2,9 +2,9 @@ import { extend } from "@react-three/fiber";
 import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { attribute, cameraPosition, float, floor, fract, materialColor, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vertexColor } from "three/tsl";
+import { attribute, cameraPosition, color, float, floor, fract, materialColor, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vertexColor } from "three/tsl";
 import type { HanoiMap } from "@avoria/game-config";
-import { createDistrictSurfaceTextures } from "./district-surfaces";
+import { CURB_PAINT, createDistrictSurfaceTextures } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS } from "./hanoi-houses";
 import { surfaceTextures } from "./hanoi-surfaces";
 import { useCitySurfacePixels } from "../hooks/use-city-surface-pixels";
@@ -16,6 +16,14 @@ import type { Chunk } from "./geometry-cells";
 import { HanoiAmbient } from "./HanoiAmbient";
 
 export { buildHanoiMeshes, cityStreets } from "./build-hanoi-meshes";
+
+function curbMaterial() {
+  const material = new THREE.MeshStandardNodeMaterial({ name: CURB_PAINT.finish, roughness: 0.95 });
+  const phase = fract(uv().x.div(2 * CURB_PAINT.stripe));
+  const paint = mix(color("#b42e29"), color("#eee9da"), step(0.5, phase));
+  material.colorNode = mix(color("#a7a69b"), paint, step(0.5, uv().y));
+  return material;
+}
 
 // Four 64px-wide tiles. Grout, plaster grain and edge occlusion share one channel.
 function tubePlasterAtlas() {
@@ -83,7 +91,9 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   const bay = mix(floor(cu), floor(n.mul(0.5)), entrance);
   const seed = bay.mul(12.9898).add(row.mul(78.233)).add(floor(L.add(0.5)).mul(3.17)).add(floor(top.add(0.5)).mul(1.7));
   const hash = fract(sin(seed.mod(628.3)).mul(43758.5453));
-  const lit = step(hash, 0.42).mul(glass);
+  const windowOnly = oneMinus(entrance);
+  const blind = step(0.22, hash).mul(step(hash.mul(0.31).add(0.29), fv)).mul(windowOnly);
+  const lit = step(hash, 0.42).mul(glass).mul(oneMinus(blind.mul(0.45)));
   const atlas = tubePlasterAtlas();
   const floors = flatFloors.negate().max(1);
   const front = step(flatFloors, -1).mul(near);
@@ -101,9 +111,16 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   // Ẩm/rêu nhẹ chân tường (0..0.95 m) + mảng cũ theo vị trí thế giới để dãy phố hết bị trắng phẳng
   const damp = oneMinus(smoothstep(0.15, 0.95, positionWorld.y)).mul(0.18);
   let color = mix(wall, wall.mul(vec3(0.72, 0.76, 0.62)), damp);
+  // Runoff starts below the sill corners and fades before the next storey.
+  const corner = fu.sub(0.5).abs().sub(opening).abs();
+  const streak = oneMinus(smoothstep(0, 0.035, corner)).mul(smoothstep(hash.mul(0.1), 0.17, fv))
+    .mul(step(fv, 0.17)).mul(ok).mul(near).mul(windowOnly);
+  color = color.mul(oneMinus(streak.mul(0.16)));
   color = mix(color, color.mul(1.16), sill);
   color = mix(color, vec3(0.9, 0.88, 0.82), frame.sub(glass).max(0));
   color = mix(color, mix(vec3(0.2, 0.26, 0.3), vec3(0.95, 0.82, 0.58), lit.mul(glow)), glass);
+  const fabric = vec3(0.55, 0.48, 0.36).mul(sin(fu.mul(80)).mul(0.07).add(1));
+  color = mix(color, fabric, glass.mul(blind).mul(0.56));
   const reveal = rect(float(0.48).sub(opening), float(0.52).add(opening), sillHeight.sub(0.025), 0.705)
     .mul(simple).mul(near).mul(ok).sub(glass).max(0);
   color = mix(color, wall.mul(1.35), reveal);
@@ -123,18 +140,50 @@ const WINDOW = { bay: 3.2, floor: 3.3, fadeFrom: 70, fadeTo: 110 } as const;
 
 const RoadMaterial = extend(THREE.MeshStandardNodeMaterial);
 
-/** Nhựa đường + mảng vá lớn ~20 m (đậm/nhạt theo nhiễu thế giới) để mặt đường không lộ ô texture 4 m lặp lại. */
-function asphaltColor() {
-  const P = positionWorld.xz;
-  const wear = mx_noise_float(P.mul(0.05)).mul(0.5).add(0.5);
-  // mảng vá: vùng nhiễu tần thấp vượt ngưỡng thì sẫm hơn, mép sắc như nhựa mới trám
-  const patch = smoothstep(0.42, 0.46, mx_noise_float(P.mul(0.035).add(17.3)));
-  const shade = mix(float(0.86), float(1.08), wear).mul(mix(float(1), float(0.78), patch));
-  // materialColor đã nhân texture từng khu với màu theo thời tiết.
-  return materialColor.rgb.mul(shade);
+type Scalar = THREE.Node<"float">;
+
+function asphaltRoughness(rain: Scalar, wear: Scalar, puddle: Scalar) {
+  const dry = mix(float(0.88), float(0.95), wear);
+  const damp = mix(float(0.30), float(0.38), wear);
+  const water = mix(float(0.04), float(0.10), wear);
+  return mix(dry, mix(damp, water, puddle), rain);
 }
 
-/** Biển hiệu cửa hàng phố cổ treo trên tuyến phố mẫu, dùng chung 10 texture cache. */
+function asphaltColor(rain: Scalar, wear: Scalar, puddle: Scalar, night: Scalar) {
+  // Mảng vá lớn giữ nguyên cả khi mặt đường ướt.
+  const patch = smoothstep(0.42, 0.46, mx_noise_float(positionWorld.xz.mul(0.035).add(17.3)));
+  const shade = mix(float(0.86), float(1.08), wear).mul(mix(float(1), float(0.78), patch));
+  const tint = mix(vec3(1), color(0xd6e0e7), rain);
+  const water = puddle.mul(rain);
+  const base = materialColor.rgb.mul(shade).mul(tint).mul(oneMinus(water.mul(0.30)));
+  // Đường nằm ngang, không có envMap ngoài phố. Lấy sắc trời từ sương của lượt vẽ hiện tại.
+  const sky = uniform(new THREE.Color(0)).onRenderUpdate(({ scene }) => scene?.fog?.color);
+  const cosView = cameraPosition.sub(positionWorld).normalize().y.clamp();
+  const fresnel = oneMinus(cosView).pow(5).mul(0.40).add(0.05);
+  const reflection = water.mul(fresnel);
+  // Nâng tông tối của trời đêm và tránh nhân ánh sáng môi trường lần thứ hai.
+  return {
+    colorNode: mix(base, sky.mul(oneMinus(night)), reflection),
+    emissiveNode: sky.rgb.pow(0.65).mul(reflection).mul(night),
+  };
+}
+
+export function asphaltNodes() {
+  const rain = uniform(0);
+  const night = uniform(0);
+  // UV chiếu theo X/Z thế giới, không có trục dọc làn để đặt vệt lốp.
+  const wear = mx_noise_float(positionWorld.xz.mul(0.05)).mul(0.5).add(0.5).clamp();
+  const poolNoise = mx_noise_float(positionWorld.xz.mul(0.08));
+  const puddle = smoothstep(0.06, 0.28, poolNoise.add(wear.sub(0.5).mul(0.4)));
+  return {
+    rain,
+    night,
+    ...asphaltColor(rain, wear, puddle, night),
+    roughnessNode: asphaltRoughness(rain, wear, puddle),
+  };
+}
+
+/** Biển hiệu cửa hàng phố cổ treo trên tuyến phố mẫu: mọi mẫu `HANOI_SHOP_SIGNS` gộp vào 1 atlas, dùng chung 1 material. */
 function StreetSignboards({ chunks }: { chunks: readonly Chunk[] }) {
   const atlas = useMemo(() => {
     const n = HANOI_SHOP_SIGNS.length;
@@ -195,8 +244,6 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   return <HanoiGround rain={rain} meshes={meshes} glow={glow} night={night} lighting={lighting} map={map} ambientTier={ambientTier} />;
 });
 
-const WET_ROAD_ROUGHNESS = 0.38;
-
 function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: {
   rain: boolean;
   meshes: ReturnType<typeof useHanoiGeometry>;
@@ -216,7 +263,9 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
     }),
     [],
   );
-  const roadColor = useMemo(asphaltColor, []);
+  const road = useMemo(asphaltNodes, []);
+  road.rain.value = Number(rain);
+  road.night.value = night;
   const districtTex = useMemo(createDistrictSurfaceTextures, []);
   useDispose(districtTex, (t) => Object.values(t).forEach((x) => x.dispose()));
   const wallMaterial = useMemo(() => buildingMaterial(surfaces.plaster), [surfaces]);
@@ -233,7 +282,7 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
     windows: new THREE.MeshStandardMaterial({ name: "city-windows", vertexColors: true, roughness: 0.38, metalness: 0.08 }),
     litWindows: new THREE.MeshStandardMaterial({ name: "city-lit-windows", vertexColors: true, roughness: 0.4, emissive: "#ffd59a" }),
     frontages: new THREE.MeshStandardMaterial({ name: "city-frontages", vertexColors: true, roughness: 0.85 }),
-    curbs: new THREE.MeshStandardMaterial({ name: "city-curbs", color: "#a7a69b", roughness: 0.95 }),
+    curbs: curbMaterial(),
     medianCurbs: new THREE.MeshStandardMaterial({ name: "city-median-curbs", vertexColors: true, roughness: 0.95 }),
     hedges: new THREE.MeshStandardMaterial({ name: "city-hedges", vertexColors: true, roughness: 0.94 }),
   }), []);
@@ -290,9 +339,7 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
       {meshes.cells.curbs ? (
         <ChunkedMesh name="curbs" chunks={meshes.cells.curbs} receiveShadow material={details.curbs} />
       ) : meshes.geometry.curbs && (
-        <mesh name="curbs" geometry={meshes.geometry.curbs} receiveShadow>
-          <meshStandardMaterial color="#a7a69b" roughness={0.95} />
-        </mesh>
+        <mesh name="curbs" geometry={meshes.geometry.curbs} receiveShadow material={details.curbs} />
       )}
       {meshes.cells.medianCurbs ? (
         <ChunkedMesh name="median curbs" chunks={meshes.cells.medianCurbs} receiveShadow material={details.medianCurbs} />
@@ -317,9 +364,10 @@ function HanoiGround({ rain, meshes, glow, night, lighting, map, ambientTier }: 
         <mesh key={finish} geometry={geometry} receiveShadow>
           <RoadMaterial
             map={districtTex[finish as keyof typeof districtTex]}
-            colorNode={roadColor}
-            roughness={rain ? WET_ROAD_ROUGHNESS : 0.92}
-            color={rain ? "#d6e0e7" : "#ffffff"}
+            colorNode={road.colorNode}
+            emissiveNode={road.emissiveNode}
+            roughnessNode={road.roughnessNode}
+            metalness={0}
           />
         </mesh>
       ))}

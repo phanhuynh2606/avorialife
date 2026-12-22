@@ -1,7 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { PrismaClient, Prisma } from "@avoria/database";
-import { DECOR_CONFIG, decorPlaceError, decorRect } from "@avoria/game-config";
-import type { DecorPlaceRequest } from "@avoria/contracts";
+import { BadRequestException, ConflictException, Injectable, Optional, NotFoundException } from "@nestjs/common";
+import { applyLedger, PrismaClient, Prisma } from "@avoria/database";
+import { DEFAULT_BANNED_WORDS, DECOR_CONFIG, decorPlaceError, decorRect } from "@avoria/game-config";
+import { maskBannedWords } from "@avoria/domain";
+import { withIdempotency } from "../../common/idempotency";
+import { RedisTokenService } from "../auth/services/redis-token.service";
+import type { DecorPlaceRequest, PlaqueRequest, GardenCollection } from "@avoria/contracts";
 import { GameConfigService } from "../game-config/game-config.service";
 import { lockPlayerRow } from "../../common/player-state";
 import { addInventoryItem, countInventoryItem, removeInventoryItem } from "../../common/inventory";
@@ -14,7 +17,54 @@ export class DecorService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
+    @Optional() private readonly redis?: RedisTokenService,
   ) {}
+
+  public async collection(playerId: string): Promise<GardenCollection> {
+    const { sets, pointsPerItem, pointsPerSet, plaque, items } = DECOR_CONFIG;
+    const codes = Object.keys(items);
+    const [bag, placed, sign] = await this.prisma.$transaction([
+      this.prisma.inventoryItem.findMany({
+        where: { playerId, quantity: { gt: 0 }, itemDefinition: { code: { in: codes } },
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+        select: { itemDefinition: { select: { code: true } } },
+      }),
+      this.prisma.decorPlacement.findMany({ where: { playerId, itemCode: { in: codes } }, select: { itemCode: true } }),
+      this.prisma.gardenPlaque.findUnique({ where: { playerId } }),
+    ], { isolationLevel: "RepeatableRead" });
+    const owned = new Set([...bag.map(i => i.itemDefinition.code), ...placed.map(p => p.itemCode)]);
+    const progress = sets.map(({ name, codes }) => ({
+      name, missing: codes.filter(code => !owned.has(code)).map(code => items[code]!.name),
+    }));
+    return {
+      points: owned.size * pointsPerItem + progress.filter(s => !s.missing.length).length * pointsPerSet,
+      maxPoints: codes.length * pointsPerItem + sets.length * pointsPerSet,
+      sets: progress,
+      inscription: sign?.inscription ?? null,
+      costXu: sign ? plaque.renameXu : plaque.buyXu,
+    };
+  }
+
+  public engrave(playerId: string, { inscription, previous }: PlaqueRequest, key: string) {
+    return withIdempotency(this.redis, "garden-plaque", playerId, key, ledgerKey =>
+      this.prisma.$transaction(async tx => {
+        await lockPlayerRow(tx, playerId);
+        const where = { playerId };
+        const sign = await tx.gardenPlaque.findUnique({ where });
+        if ((sign?.inscription ?? null) !== previous)
+          throw new ConflictException("Hoành Phi đã thay đổi. Hãy mở lại bộ sưu tập.");
+        if (previous === inscription) throw new BadRequestException("Chữ khắc chưa thay đổi");
+        const words = await tx.chatBannedWord.findMany({ select: { word: true } });
+        if (maskBannedWords(inscription, [...DEFAULT_BANNED_WORDS, ...words.map(w => w.word)]) !== inscription)
+          throw new BadRequestException("Chữ khắc chứa từ không phù hợp");
+        const cost = sign ? DECOR_CONFIG.plaque.renameXu : DECOR_CONFIG.plaque.buyXu;
+        await applyLedger(tx, playerId, [{ currency: "GOLD", delta: -BigInt(cost) }],
+          "BUILD", { type: "garden-plaque", id: playerId }, ledgerKey);
+        await tx.gardenPlaque.upsert({ where, create: { playerId, inscription }, update: { inscription } });
+        return { inscription };
+      }),
+    );
+  }
 
   public list(playerId: string) {
     return this.prisma.decorPlacement.findMany({

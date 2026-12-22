@@ -55,6 +55,56 @@ export function crossedInto(current: ZoneId, p: Position): ZoneId | null {
   return out ? next : null;
 }
 
+// One frame per observer per window. Keep legacy clients on individual events.
+export function createMoveSender() {
+  type Move = {
+    event: PlayerMovedEvent;
+    rooms: string[];
+    cell: string | undefined;
+    lifecycle: number;
+  };
+  const pending = new Map<GameSocket, Map<GameSocket, Move>>();
+  function flush() {
+    for (const [observer, moves] of pending) {
+      if (!observer.connected || !observer.data.cell) continue;
+      const events: PlayerMovedEvent[] = [];
+      for (const [sender, { event, rooms, cell, lifecycle }] of moves) {
+        if (
+          sender.connected &&
+          sender.data.lifecycle === lifecycle &&
+          sender.data.cell === cell &&
+          !!sender.data.riding === event.riding &&
+          rooms.includes(observer.data.cell)
+        )
+          events.push(event);
+      }
+      if (events.length) observer.emit(RealtimeEvents.PLAYER_MOVED, events);
+    }
+    pending.clear();
+  }
+  return (sender: GameSocket, rooms: string[], event: PlayerMovedEvent) => {
+    const { cell, lifecycle } = sender.data;
+    const move = { event, rooms, cell, lifecycle };
+    const { adapter, sockets } = sender.nsp;
+    for (const room of rooms) {
+      const members = adapter.rooms.get(room);
+      if (!members) continue;
+      for (const id of members) {
+        const observer = sockets.get(id);
+        if (!observer || observer === sender) continue;
+        if (!observer.data.batchMoves) {
+          observer.emit(RealtimeEvents.PLAYER_MOVED, event);
+          continue;
+        }
+        if (!pending.size) setTimeout(flush, 40);
+        let moves = pending.get(observer);
+        if (!moves) pending.set(observer, (moves = new Map()));
+        moves.set(sender, move);
+      }
+    }
+  };
+}
+
 export function createPositionPublisher(
   socket: GameSocket,
   deps: {
@@ -69,6 +119,7 @@ export function createPositionPublisher(
     isCurrent(socket: GameSocket, lifecycle: number): boolean;
     writePresence(data: SocketData): Promise<unknown>;
     saveCheckpoint(data: SocketData): void;
+    sendMoves: ReturnType<typeof createMoveSender>;
     trackedPoiCodes(): readonly string[];
     petRefreshMs: number;
     refreshMs: number;
@@ -146,9 +197,10 @@ export function createPositionPublisher(
       writePresence(d);
     if (now - d.checkpointAt > WORLD_CONFIG.checkpointIntervalSeconds * 1000)
       saveCheckpoint(d);
-    const nearby = socket.to(nearbyRooms(d.zoneId, target));
-    if (ridingChanged) nearby.emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
-    nearby.emit(RealtimeEvents.PLAYER_MOVED, {
+    const rooms = nearbyRooms(d.zoneId, target);
+    if (ridingChanged)
+      socket.to(rooms).emit(RealtimeEvents.PLAYER_STATE, stateOf(d));
+    deps.sendMoves(socket, rooms, {
       id: d.playerId,
       x: Math.round(target.x * 20) / 20,
       y: Math.round(target.y * 20) / 20,

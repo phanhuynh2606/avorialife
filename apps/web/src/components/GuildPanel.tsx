@@ -20,6 +20,7 @@ import { AlertDialog, GamePanel } from "./ui";
 import { Icon } from "./icons";
 import styles from "./GuildPanel.module.css";
 import { GameSelect } from "./GameSelect";
+import { KioskPanel } from "./KioskPanel";
 
 interface GuildPanelProps {
   playerId?: string;
@@ -34,6 +35,7 @@ const TABS = [
   { id: "overview", label: "Tổng quan & Quỹ" },
   { id: "members", label: "Thành viên & Duyệt đơn" },
   { id: "farm", label: "Nông trại HTX" },
+  { id: "kiosk", label: "Ki-ốt" },
   { id: "leaderboard", label: "BXH Top Phú Nông" },
 ];
 const DIRECTORY_TABS = [
@@ -317,6 +319,9 @@ export function GuildPanel({
           </div>
         )}
 
+        {guild && tab === "kiosk" && (
+          <KioskPanel manager={manager} fund={guild.fundXu} embedded={embedded} onChanged={() => { onChanged(); void load().catch(() => undefined); }} />
+        )}
         {guild && tab === "overview" && (
           <div className="gpn-qlist">
             <div className="gpn-fcard">

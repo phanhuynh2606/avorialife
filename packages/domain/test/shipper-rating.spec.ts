@@ -1,4 +1,8 @@
 import {
+  HANOI_SIGNALS,
+  fromHanoiWorld,
+  hanoiSurfaceAt,
+  signalPhase,
   serviceLots,
   SHIPPER_CONFIG,
   SHIPPER_REVIEW_LINES,
@@ -12,6 +16,66 @@ import {
   shipperPromisedAt,
   shipperRatingTip,
 } from "../src/shipper-rating";
+
+it("đồng bộ hai trục, có khoảng đỏ chung và đặt vạch trên lòng đường", () => {
+  const cfg = SHIPPER_CONFIG.trafficSignals;
+  expect(
+    ShipperSchema.safeParse({
+      ...SHIPPER_CONFIG,
+      trafficSignals: { ...cfg, yellowSeconds: 0 },
+    }).success,
+  ).toBe(false);
+  expect(signalPhase(12000, 0, { ...cfg, greenSeconds: 12 })).toBe("yellow");
+  const phases = (s: number) =>
+    [0, 1].map((axis) => signalPhase(s * 1000, axis, cfg));
+  expect(phases(0)).toEqual(["green", "red"]);
+  expect(phases(30)).toEqual(["yellow", "red"]);
+  expect(phases(33)).toEqual(["red", "red"]);
+  expect(phases(35)).toEqual(["red", "green"]);
+  expect(phases(69)).toEqual(["red", "red"]);
+  expect(phases(70)).toEqual(phases(0));
+  expect(HANOI_SIGNALS.length).toBeGreaterThan(0);
+  for (const line of HANOI_SIGNALS)
+    expect(hanoiSurfaceAt(fromHanoiWorld(line))).toBe("road");
+});
+
+it("chỉ phạt xe chạy vào lúc cắt vạch đỏ, không phạt lúc vàng, đi chậm hay đi ra", () => {
+  const line = HANOI_SIGNALS.find((l) => l.axis === 0)!;
+  const { RED_LIGHT } = SHIPPER_DRIVING_FAULT;
+  const sample = (d: number, at: number, meters: number, side = 0) => ({
+    x: line.x + d * line.ux + side * line.uy,
+    y: line.y + d * line.uy - side * line.ux,
+    at,
+    meters,
+    vehicle: "bicycle",
+    cityVisit: "city",
+  });
+  const cross = (at: number, meters = 2, side = 0) =>
+    shipperDrivingFaults(
+      [
+        sample(-meters / 2, at + 250, meters, side),
+        sample(meters / 2, at - 250, 0, side),
+      ],
+      SHIPPER_CONFIG,
+    );
+  expect(cross(32900)).not.toContain(RED_LIGHT);
+  expect(cross(33100)).toEqual([RED_LIGHT]);
+  expect(cross(40000, 1)).not.toContain(RED_LIGHT);
+  expect(cross(40000, 2, line.halfWidth + 1)).not.toContain(RED_LIGHT);
+  expect(cross(70100)).not.toContain(RED_LIGHT);
+  const step = (a: number, b: number) =>
+    shipperDrivingFaults(
+      [sample(b, 40500, 2), sample(a, 40000, 0)],
+      SHIPPER_CONFIG,
+    );
+  expect(step(-1, 1)).not.toContain(RED_LIGHT);
+  expect(step(2, 0)).not.toContain(RED_LIGHT);
+  expect(step(0, -2)).toEqual([RED_LIGHT]);
+  expect(step(-2, -4)).not.toContain(RED_LIGHT);
+  expect(
+    rateShipperDelivery({ [RED_LIGHT]: 1 }, true, SHIPPER_CONFIG).stars,
+  ).toBe(4);
+});
 
 function rateTrip(meters: number[], completedAt: number) {
   const samples = meters.map((distance, i) => ({
@@ -142,6 +206,7 @@ it("tính lỗi chạy lên vỉa hè, bỏ qua đi chậm và không nối mẫ
 
 it("config cũ có bộ sao mặc định, đồng thời từ chối tổng trọng số sai", () => {
   const {
+    trafficSignals,
     ratingRules,
     ratingWeights,
     ratingPenalties,
@@ -157,6 +222,7 @@ it("config cũ có bộ sao mặc định, đồng thời từ chối tổng tr�
     tipBefore: 0.5,
   });
   expect(updated).toMatchObject({
+    trafficSignals,
     ratingRules,
     ratingWeights,
     ratingPenalties,
@@ -178,10 +244,18 @@ it("dừng sững áp vật cản tính là va chạm, phanh gấp giữa đư�
   const stopAt = (x: number, y: number) => {
     const dir = { x: 0.61, y: -0.79 };
     const sample = (back: number, meters: number, at: number) => ({
-      at, x: x - dir.x * back, y: y - dir.y * back, meters, cityVisit: "city", vehicle: "bicycle",
+      at,
+      x: x - dir.x * back,
+      y: y - dir.y * back,
+      meters,
+      cityVisit: "city",
+      vehicle: "bicycle",
     });
     const ms = SHIPPER_CONFIG.arrivalSampleMs;
-    return shipperDrivingFaults([sample(0, 2.77, 2 * ms), sample(0.02, 2.75, ms), sample(2.77, 0, 0)], SHIPPER_CONFIG);
+    return shipperDrivingFaults(
+      [sample(0, 2.77, 2 * ms), sample(0.02, 2.75, ms), sample(2.77, 0, 0)],
+      SHIPPER_CONFIG,
+    );
   };
   expect(stopAt(130.7, 637.18)).toContain(SHIPPER_DRIVING_FAULT.CRASH);
   expect(stopAt(130.7, 637.18)).not.toContain(SHIPPER_DRIVING_FAULT.BRAKE);

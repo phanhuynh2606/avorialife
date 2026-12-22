@@ -27,8 +27,6 @@ export interface AuditLogEntry {
   module: string;
   action: string;
   target: string;
-  scope: "Production";
-  ip: string;
   reason: string;
   diff: string;
   beforeData?: unknown;
@@ -60,7 +58,7 @@ export interface LedgerEntry {
   playerName: string;
   type: string;
   amount: number;
-  currency: "Xu" | "Lượng" | "Ruby";
+  currency: ReturnType<typeof import("../constants/ledger-labels").currencyLabel> | "Ruby";
   balanceAfter: number;
   reason: string;
   time: string;

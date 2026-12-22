@@ -62,9 +62,7 @@ function lawfulRoute(course: DrivingCourse, deadline: number, skip?: Skip) {
     });
   }
   for (const bay of skip === "park" ? [] : drivingParkingBays(course)) {
-    if (bay.kind === DRIVING_STAGE.PARKING)
-      inserted.set(bay.at, { x: bay.x, y: bay.y });
-    else flagged.set(bay.at, brief);
+    flagged.set(bay.at, brief);
   }
   const points: Point[] = [];
   const holds = new Map<number, Hold>();
@@ -110,6 +108,10 @@ function driveCourse(
     );
     samples.push({
       ...point,
+      yaw: Math.atan2(
+        (point.x - pos.x) * (backing ? -1 : 1),
+        (point.y - pos.y) * (backing ? -1 : 1),
+      ),
       at,
       cityVisit: VISIT,
       correctVehicle: true,
@@ -198,7 +200,6 @@ function driveCourse(
     stretch(entry, speed, !!hold, departing);
     if (hold) wait(hold(at));
     departing = false;
-    backing = false;
     const angle = Math.atan2(entry.y - center.y, entry.x - center.x);
     const count = Math.ceil((radius * Math.abs(turn)) / 0.15);
     for (let j = 1; j <= count; j++) {
@@ -287,7 +288,14 @@ it.each([
 ] as const)("sân B trượt khi %s", (_name, options, result) => {
   const course = EXAM.courses.B;
   const deadline = EXAM.practicalSecondsB * 1000;
-  const { samples, at } = driveCourse(course, "car", 3.7, deadline, true, options);
+  const { samples, at } = driveCourse(
+    course,
+    "car",
+    3.7,
+    deadline,
+    true,
+    options,
+  );
   expect(
     gradeDrivingPractice(
       samples,
@@ -295,4 +303,72 @@ it.each([
       at,
     ).result,
   ).toBe(result);
+});
+
+it.each([
+  ["tiến vào chuồng", "no_reverse"],
+  ["thiếu hướng xe", "update_required"],
+  ["tụt dốc", "rollback"],
+  ["lệch vệt bánh phải", "wheel_track"],
+] as const)("sân B phát hiện %s", (_, result) => {
+  const course = EXAM.courses.B;
+  const deadline = EXAM.practicalSecondsB * 1000;
+  const { samples, at } = driveCourse(course, "car", 3.7, deadline);
+  for (const sample of samples) {
+    if (result === "update_required") delete sample.yaw;
+    if (result === "no_reverse")
+      sample.yaw = Math.atan2(-Math.sin(sample.yaw!), -Math.cos(sample.yaw!));
+    if (
+      result === "rollback" &&
+      sample.x > 212 &&
+      sample.x < 213 &&
+      sample.y === 98
+    )
+      sample.x -= 1;
+    if (
+      result === "wheel_track" &&
+      sample.x > 245 &&
+      sample.x < 247 &&
+      sample.y === 78
+    )
+      sample.y += 0.6;
+  }
+  expect(
+    gradeDrivingPractice(
+      samples,
+      { course, start: 0, deadline, cityVisit: VISIT },
+      at,
+    ).result,
+  ).toBe(result);
+});
+
+it("ôm cua sát phía trong mà không ra vạch thì vẫn tính đã qua vòng ở góc", () => {
+  const { checkpoints, checkpointRadiusM, laneRadiusM } = EXAM.courses.B;
+  // Tâm xe lệch 1,55 m về phía trong ở cả hai làn: thân xe vừa sát góc bó vỉa, ngoài vòng 1,8 m.
+  for (const [before, corner, after] of [
+    [4, 5, 6],
+    [6, 7, 8],
+    [8, 9, 10],
+    [19, 20, 21],
+    [26, 27, 28],
+  ].map((ids) => ids.map((i) => checkpoints[i]!) as [Point, Point, Point])) {
+    const inX = Math.sign(after.x - corner.x || before.x - corner.x);
+    const inY = Math.sign(after.y - corner.y || before.y - corner.y);
+    const apex = { x: corner.x + inX * 1.55, y: corner.y + inY * 1.55 };
+    const samples = [before, apex, after].flatMap((to, i, all) => {
+      const from = all[i - 1] ?? to;
+      return Array.from({ length: 40 }, (_, k) => ({
+        x: from.x + ((to.x - from.x) * (k + 1)) / 40,
+        y: from.y + ((to.y - from.y) * (k + 1)) / 40,
+        at: (i * 40 + k) * 100,
+        cityVisit: VISIT,
+        correctVehicle: true,
+        trail: [],
+      }));
+    });
+    const course = { checkpoints: [before, corner, after], checkpointRadiusM, laneRadiusM };
+    expect(
+      gradeDrivingPractice(samples, { course, start: 0, deadline: 1e6, cityVisit: VISIT }, 20_000),
+    ).toEqual({ result: "passed", next: 3 });
+  }
 });

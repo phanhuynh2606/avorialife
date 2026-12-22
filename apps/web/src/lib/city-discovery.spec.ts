@@ -20,7 +20,8 @@ import {
 describe("Khám phá việc ngoài phố", () => {
   it("liệt kê mọi nơi nhận ca, dùng chung số ca và giữ khoá theo từng việc", () => {
     const jobs = jobPins(JOBS_CONFIG.cleanup.unlockLevel, 1);
-    expect(jobs).toHaveLength(6);
+    // 4 khu dọn rác + 1 nơi cho mỗi việc còn lại; thêm việc mới thì đổi số này có chủ ý.
+    expect(jobs).toHaveLength(10);
     expect(
       jobs.filter((p) => p.job === "cleanup").map((p) => p.poi.code),
     ).toEqual(JOBS_CONFIG.cleanup.areas);
@@ -42,6 +43,12 @@ describe("Khám phá việc ngoài phố", () => {
       { code: "y", npc: "ong_nam", status: "CLAIMABLE" },
       { code: "z", npc: "chi_ngan", status: "LOCKED" },
     ] as const;
+    expect(sideQuestPins([{ ...quests[2], status: "AVAILABLE" }], 18)[0]).toMatchObject({
+      present: true, mark: "!", streetNpc: undefined, poi: { code: "tiem_goi_dau" },
+    });
+    expect(sideQuestPins([{ code: "vet", npc: "bac_si_tam", status: "CLAIMABLE" }], 18)[0]).toMatchObject({
+      mark: "?", streetNpc: undefined, poi: { code: "thu_y" },
+    });
     const pins = sideQuestPins(quests, 18);
     expect(pins.map(({ poi, mark }) => [poi.code, mark])).toEqual([
       ["quang_truong", "!"],
@@ -49,7 +56,12 @@ describe("Khám phá việc ngoài phố", () => {
       ["tiem_goi_dau", undefined],
     ]);
     expect(
-      sideQuestPins(quests, 22).find((p) => p.quest.npc === "ong_nam"),
+      sideQuestPins(quests, 23).find((p) => p.quest.npc === "ong_nam"),
+    ).toMatchObject({ present: true, mark: "?", streetNpc: "npc_ong_nam", poi: { code: "khu_cau_ca" } });
+    expect(sideQuestPins(quests, 16)[0]?.poi.code).toBe("nha_van_hoa");
+    expect(sideQuestPins(quests, 17)[0]?.poi.code).toBe("quang_truong");
+    expect(
+      sideQuestPins(quests, 4).find((p) => p.quest.npc === "ong_nam"),
     ).toMatchObject({ present: false });
     expect(newlyAvailableSideQuests([], quests)).toHaveLength(0);
     expect(

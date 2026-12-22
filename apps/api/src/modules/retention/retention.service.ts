@@ -1,3 +1,5 @@
+import { achievementProgress } from "@avoria/domain";
+import { randomInt } from "node:crypto";
 import {
   BadRequestException,
   ConflictException,
@@ -6,19 +8,27 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  ACHIEVEMENTS,
+  CHEF_TITLE,
+  dishMastery,
+  TICKET_SHOP_POI,
   DAY_MS,
+  GOLDEN_HAND,
+  SPIN_ITEM,
+  SPIN_KINDS,
+  spinIndex,
+  spinLabels,
   GameplayConfig,
   getGameDayKey,
   HANOI_DISCOVERIES,
-  HANOI_EXPLORER_TITLE,
-  OPENING_TITLE,
-  SHIPPER_TIER_STYLES,
+  titleDefinitions,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { MailItem, sendMail } from "../mail/mail.service";
 import { lockPlayer } from "../../common/player-state";
 import {
   addInventoryItem,
+  inventoryRoomByCode,
   seedItemName,
   withCurrentPrice,
 } from "../../common/inventory";
@@ -34,7 +44,8 @@ export async function recordCollection(
   itemCode: string,
   quantity: number,
 ) {
-  await db.collectionEntry.upsert({
+  return db.collectionEntry.upsert({
+    select: { count: true },
     where: { playerId_itemCode: { playerId, itemCode } },
     create: { playerId, itemCode, count: quantity },
     update: { count: { increment: quantity } },
@@ -234,6 +245,121 @@ export class RetentionService {
     });
   }
 
+  private async wheel() {
+    const [
+      {
+        data: { luckySpin },
+      },
+      { data: care },
+    ] = await Promise.all([
+      this.config.get("retention"),
+      this.config.get("care"),
+    ]);
+    const item = care.fertilizers[SPIN_ITEM];
+    if (!item) throw new BadRequestException("Thiếu vật phẩm vòng quay");
+    return { ...luckySpin, item, prizes: spinLabels(luckySpin, item.name) };
+  }
+
+  private async spinReceipt(db: Db, playerId: string) {
+    const idempotencyKey = `spin:${playerId}:${getGameDayKey()}`;
+    const receipt = await db.ledgerTransaction.findUnique({
+      where: { playerId_idempotencyKey: { playerId, idempotencyKey } },
+      select: { id: true },
+    });
+    return { idempotencyKey, played: !!receipt };
+  }
+
+  public async spinStatus(playerId: string) {
+    const [{ unlockLevel, prizes }, { played }, { level }] = await Promise.all([
+      this.wheel(),
+      this.spinReceipt(this.prisma, playerId),
+      this.prisma.player.findUniqueOrThrow({
+        where: { id: playerId },
+        select: { level: true },
+      }),
+    ]);
+    return { unlockLevel, prizes, played, level };
+  }
+
+  public async spin(playerId: string) {
+    const [wheel, { data: crops }, { data: inv }] = await Promise.all([
+      this.wheel(),
+      this.config.get("crops"),
+      this.config.get("inventory"),
+    ]);
+    return this.prisma.$transaction(async (tx: Tx) => {
+      const { level } = await lockPlayer(tx, playerId);
+      if (level < wheel.unlockLevel)
+        throw new BadRequestException(
+          `Mở vòng quay ở cấp ${wheel.unlockLevel}`,
+        );
+      const { idempotencyKey, played } = await this.spinReceipt(tx, playerId);
+      if (played) throw new ConflictException("Hôm nay đã quay rồi");
+
+      const seeds = Object.values(crops).filter((c) => c.unlockLevel <= level);
+      if (!seeds.length)
+        throw new BadRequestException("Chưa có hạt giống phù hợp");
+      // Kiểm mọi kết quả trước khi rút để túi đầy không cho phép quay lại né ô.
+      const room = await inventoryRoomByCode(tx, playerId, inv);
+      const seedCount = wheel.spinSlots[SPIN_KINDS.indexOf("seeds")]!.amount;
+      const itemCount = wheel.spinSlots[SPIN_KINDS.indexOf("item")]!.amount;
+      if (
+        room(SPIN_ITEM) < itemCount ||
+        seeds.some((c) => room(c.code) < seedCount)
+      )
+        throw new BadRequestException("Túi đầy — dọn bớt rồi quay nhé");
+
+      const index = spinIndex(wheel.spinSlots, randomInt(100));
+      const kind = SPIN_KINDS[index]!;
+      const { amount } = wheel.spinSlots[index]!;
+      let result = wheel.prizes[index]!.label;
+      let reference: string = kind;
+      const inventory = kind === "seeds" || kind === "item";
+      if (inventory) {
+        const seed =
+          kind === "seeds" ? seeds[randomInt(seeds.length)] : undefined;
+        const def = seed
+          ? {
+              code: seed.code,
+              name: seedItemName(seed.name),
+              type: "SEED" as const,
+            }
+          : {
+              code: SPIN_ITEM,
+              name: wheel.item.name,
+              type: "MATERIAL" as const,
+            };
+        await addInventoryItem(tx, playerId, def, amount, inv);
+        result = `${amount} ${def.name}`;
+        reference = def.code;
+      }
+      if (kind === "jackpot") {
+        const grant = await tx.playerTitle.createMany({
+          data: [{ playerId, titleCode: GOLDEN_HAND.code }],
+          skipDuplicates: true,
+        });
+        if (!grant.count) result = `${amount} Xu`;
+      }
+      // Biên nhận chung cả khi chỉ trúng đồ, không ghi bút toán tiền cho ô vật phẩm.
+      await applyLedger(
+        tx,
+        playerId,
+        inventory
+          ? []
+          : [
+              {
+                currency: kind === "tickets" ? "TICKET" : "GOLD",
+                delta: BigInt(amount),
+              },
+            ],
+        "LUCKY_SPIN",
+        { type: "spin", id: reference },
+        idempotencyKey,
+      );
+      return { index, result, prizes: wheel.prizes };
+    });
+  }
+
   // ---------------- Sổ sưu tập & danh hiệu ----------------
 
   private async pages() {
@@ -243,22 +369,25 @@ export class RetentionService {
         this.config.get("livestock"),
         this.config.get("cooking"),
       ]);
-    return {
+    const pages = {
       crops: [...new Set(Object.values(crops).map((c) => c.productCode))],
       livestock: [
         ...new Set(
           Object.values(livestock).flatMap((l) =>
-            [l.product?.code, l.meat?.cut.code, l.oldMeat?.code].filter((x): x is string => !!x),
+            [l.product?.code, l.meat?.cut.code, l.oldMeat?.code].filter(
+              (x): x is string => !!x,
+            ),
           ),
         ),
       ],
       dishes: Object.keys(cooking.recipes),
     };
+    return { pages, cooking };
   }
 
   /** Sổ sưu tập 3 trang (cá thêm khi có câu cá); đủ mốc thì trao danh hiệu ngay khi xem. */
   public async collection(playerId: string) {
-    const [{ data: cfg }, pages, entries] = await Promise.all([
+    const [{ data: cfg }, { pages, cooking }, entries] = await Promise.all([
       this.config.get("retention"),
       this.pages(),
       this.prisma.collectionEntry.findMany({ where: { playerId } }),
@@ -268,13 +397,18 @@ export class RetentionService {
       const got = pages[m.page].filter((c) => have.has(c)).length;
       return got >= (m.count || pages[m.page].length);
     });
-    if (earned.length)
+    const grants = earned.map((m) => ({ playerId, titleCode: m.title }));
+    if (pages.dishes.some(code => (have.get(code)?.count ?? 0) >= cooking.dishGold))
+      grants.push({ playerId, titleCode: CHEF_TITLE.code });
+    if (grants.length)
       await this.prisma.playerTitle.createMany({
-        data: earned.map((m) => ({ playerId, titleCode: m.title })),
+        data: grants,
         skipDuplicates: true,
       });
     return {
-      discoveries: HANOI_DISCOVERIES.filter(({ code }) => have.has(code)).map(({ code }) => code),
+      discoveries: HANOI_DISCOVERIES.filter(({ code }) => have.has(code)).map(
+        ({ code }) => code,
+      ),
       pages: Object.fromEntries(
         Object.entries(pages).map(([page, codes]) => [
           page,
@@ -282,6 +416,10 @@ export class RetentionService {
             code,
             firstAt: have.get(code)?.firstAt ?? null,
             count: have.get(code)?.count ?? 0,
+            ...(page === "dishes" && {
+              name: cooking.recipes[code]!.name,
+              mastery: dishMastery(have.get(code)?.count ?? 0, cooking),
+            }),
           })),
         ]),
       ),
@@ -290,6 +428,106 @@ export class RetentionService {
         done: earned.includes(m),
       })),
     };
+  }
+
+  public async achievements(playerId: string, db: Db = this.prisma) {
+    const [
+      { data: cfg },
+      { pages },
+      crops,
+      entries,
+      jobs,
+      wins,
+      friends,
+      profile,
+      receipts,
+    ] = await Promise.all([
+      this.config.get("retention"),
+      this.pages(),
+      db.cropMastery.aggregate({
+        where: { playerId },
+        _sum: { harvests: true },
+      }),
+      db.collectionEntry.findMany({
+        where: { playerId },
+        select: { itemCode: true, count: true },
+      }),
+      db.ledgerTransaction.count({ where: { playerId, reason: { in: ["JOB_REWARD", "SHOP_WAGE"] } } }),
+      db.minigameMatchPlayer.count({
+        where: {
+          playerId,
+          netXu: { gt: 0 },
+          match: { venue: TICKET_SHOP_POI },
+        },
+      }),
+      db.friendship.count({
+        where: {
+          state: "ACCEPTED",
+          OR: [{ playerAId: playerId }, { playerBId: playerId }],
+        },
+      }),
+      db.shipperProfile.findUnique({
+        where: { playerId },
+        select: { completedTotal: true },
+      }),
+      db.ledgerTransaction.findMany({
+        where: { playerId, idempotencyKey: { startsWith: "achv:" } },
+        select: { idempotencyKey: true },
+      }),
+    ]);
+    const collected = new Map(entries.map((e) => [e.itemCode, e.count]));
+    const total = (codes: string[]) =>
+      codes.reduce((n, key) => n + (collected.get(key) ?? 0), 0);
+    const counts = {
+      harvest: crops._sum.harvests ?? 0,
+      livestock: total(pages.livestock),
+      dishes: total(pages.dishes),
+      jobs,
+      wins,
+      friends,
+      shipper: profile?.completedTotal ?? 0,
+    };
+    return ACHIEVEMENTS.map(({ code, name, group, title }) => {
+      const { target, rewardXu } = cfg.achievements[code];
+      const claimed = receipts.some((r) => r.idempotencyKey === `achv:${code}`);
+      return {
+        code,
+        name,
+        target,
+        rewardXu,
+        title: title?.name ?? null,
+        claimed,
+        progress: achievementProgress(counts[group], target, claimed),
+      };
+    });
+  }
+
+  public async claimAchievement(playerId: string, code: string) {
+    const def = ACHIEVEMENTS.find((a) => a.code === code);
+    if (!def) throw new BadRequestException("Thành tựu không tồn tại");
+    return this.prisma.$transaction(async (tx: Tx) => {
+      await lockPlayer(tx, playerId);
+      const rows = await this.achievements(playerId, tx);
+      const row = rows.find((a) => a.code === code)!;
+      if (row.claimed) return rows;
+      if (row.progress < row.target)
+        throw new BadRequestException("Chưa đạt mốc thành tựu");
+      await applyLedger(
+        tx,
+        playerId,
+        [{ currency: "GOLD", delta: BigInt(row.rewardXu) }],
+        "QUEST_REWARD",
+        { type: "achievement", id: code },
+        `achv:${code}`,
+      );
+      if (def.title)
+        await tx.playerTitle.createMany({
+          data: [{ playerId, titleCode: def.title.code }],
+          skipDuplicates: true,
+        });
+      row.claimed = true;
+      return rows;
+    });
   }
 
   public async titles(playerId: string) {
@@ -301,8 +539,7 @@ export class RetentionService {
         select: { activeTitle: true },
       }),
     ]);
-    const definitions = [...cfg.titles, ...[HANOI_EXPLORER_TITLE, OPENING_TITLE, ...SHIPPER_TIER_STYLES.map(({ title }) => title)]
-      .filter((title) => !cfg.titles.some((entry) => entry.code === title.code))];
+    const definitions = titleDefinitions(cfg.titles);
     return {
       active: player?.activeTitle ?? null,
       titles: [
@@ -313,7 +550,11 @@ export class RetentionService {
         // Danh hiệu thư sự kiện/HTX có thể không nằm trong bảng retention: vẫn hiện để chọn được
         ...owned
           .filter((o) => !definitions.some((t) => t.code === o.titleCode))
-          .map((o) => ({ code: o.titleCode, name: o.titleCode.replace(/_/g, " "), owned: true })),
+          .map((o) => ({
+            code: o.titleCode,
+            name: o.titleCode.replace(/_/g, " "),
+            owned: true,
+          })),
       ],
     };
   }

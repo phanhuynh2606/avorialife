@@ -81,7 +81,17 @@ describe("Vạch kẻ đường Hà Nội", () => {
       dashes: [],
       yellow: [],
       zebras: [],
+      majorJunctions: [],
     });
+  });
+
+  it("selects major intersections and leaves minor junctions unpainted", () => {
+    const roads = [street(1, -50, 0), street(2, 0, 50), branch(3, 0)];
+    expect(planRoadMarkings(roads).majorJunctions).toEqual([{ x: 0, y: 0 }]);
+    expect(
+      planRoadMarkings(roads.map((road) => ({ ...road, kind: "minor" })))
+        .majorJunctions,
+    ).toEqual([]);
   });
 
   it.each([1, -1] as const)(

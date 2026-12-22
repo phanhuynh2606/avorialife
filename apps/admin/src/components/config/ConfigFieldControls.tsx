@@ -182,11 +182,14 @@ export function PrimitiveArrayControl({
   fieldKey,
   items,
   editable,
+  fixed = false,
   onChange,
 }: {
   fieldKey: string;
   items: (string | number | boolean | null)[];
   editable: boolean;
+  /** Mảng có số phần tử cố định (vd 5 bậc nghề): chỉ sửa, không thêm/xóa */
+  fixed?: boolean;
   onChange: (next: unknown[]) => void;
 }) {
   if (!editable) {
@@ -207,7 +210,7 @@ export function PrimitiveArrayControl({
     );
   }
 
-  const allStrings = items.every((x) => typeof x === "string");
+  const allStrings = !fixed && items.every((x) => typeof x === "string");
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
@@ -272,19 +275,26 @@ export function Changed({
   onUndo: () => void;
   children: ReactNode;
 }) {
-  if (base === NO_BASE || same(base, value)) return <>{children}</>;
+  const changed = base !== NO_BASE && !same(base, value);
   return (
-    <div className="flex items-center gap-1 rounded-md ring-2 ring-amber-500/70">
+    <div
+      className={cn(
+        "flex items-center gap-1",
+        changed && "rounded-md ring-2 ring-amber-500/70",
+      )}
+    >
       <div className="min-w-0 flex-1">{children}</div>
-      <button
-        type="button"
-        title={`Hoàn tác về ${formatHumanValue(base)}`}
-        aria-label="Hoàn tác ô này"
-        onClick={onUndo}
-        className="shrink-0 px-1 text-xs text-amber-600 hover:text-amber-500"
-      >
-        ↺
-      </button>
+      {changed && (
+        <button
+          type="button"
+          title={`Hoàn tác về ${formatHumanValue(base)}`}
+          aria-label="Hoàn tác ô này"
+          onClick={onUndo}
+          className="shrink-0 px-1 text-xs text-amber-600 hover:text-amber-500"
+        >
+          ↺
+        </button>
+      )}
     </div>
   );
 }
@@ -296,4 +306,35 @@ export function baseAt(base: unknown, key: string | number): unknown {
   if (Array.isArray(base))
     return Number(key) < base.length ? base[Number(key)] : NO_BASE;
   return (base as Record<string, unknown>)[key];
+}
+
+export function ConfigGroup({
+  section: s,
+  collapse,
+  initiallyOpen,
+  children,
+}: {
+  section: { label: string; desc: string };
+  collapse: boolean;
+  initiallyOpen: boolean;
+  children: ReactNode;
+}) {
+  const Group = collapse ? "details" : "section";
+  const Heading = collapse ? "summary" : "div";
+  return (
+    <Group className="space-y-3" open={collapse ? initiallyOpen : undefined}>
+      <Heading
+        className={cn(
+          "border-b border-border pb-2",
+          collapse && "cursor-pointer text-primary",
+        )}
+      >
+        <h3 className="inline text-sm font-semibold text-foreground">
+          {s.label}
+        </h3>
+        {s.desc && <p className="text-xs text-muted-foreground">{s.desc}</p>}
+      </Heading>
+      {children}
+    </Group>
+  );
 }

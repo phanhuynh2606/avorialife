@@ -14,6 +14,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     { label: "Hạng cỡ cá", desc: "Mốc đầu là 0 (cân nhẹ nhất của loài), mốc cuối tối đa 1 (cân nặng nhất). Lượt quăng mới dùng bản vừa xuất bản.", keys: ["trophies"] },
   ],
   jobs: [
+    { label: "Nghề dịch vụ · Pha chế, Bán hàng và Nhà hàng", desc: "Lương và XP theo phiếu. Áp dụng từ ca mới.", keys: ["career"] },
     { label: "Dọn rác", desc: "Áp dụng khi nhận ca mới.", keys: ["cleanupBagsByShift", "cleanupMapHints"] },
     { label: "Phát báo", desc: "Hạn giờ theo độ dài tuyến đi bộ và thời gian giao mỗi điểm.", keys: ["paperDeadline"] },
     { label: "Phụ quán", desc: "Thời gian giảm qua từng món, kể cả món hết giờ.", keys: ["stallDifficulty"] },
@@ -38,12 +39,12 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
     {
       label: "③ Nhiệm vụ tân thủ & mở đất",
-      desc: "Áp dụng ngay khi Publish.",
+      desc: "Áp dụng ngay khi phát hành.",
       keys: ["tutorial", "plotMilestoneXuPerPlot"],
     },
     {
       label: "④ Cốt truyện",
-      desc: "Áp dụng ngay khi Publish. Cấp yêu cầu không được giảm theo chuỗi.",
+      desc: "Áp dụng ngay khi phát hành. Cấp yêu cầu không được giảm theo chuỗi.",
       keys: ["story"],
     },
     {
@@ -73,7 +74,8 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       desc: "Cấp người chơi, phí Xu và quy tắc thi theo hạng bằng.",
       keys: [
         "unlockLevel",
-        "advancedUnlockLevel",
+        "motorbikeUnlockLevel",
+        "carUnlockLevel",
         "registrationFeeXu",
         "rankUpFeeXu",
         "drivingExam",
@@ -136,6 +138,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       keys: [
         "ratingWeights",
         "refuseCourtesyLoss",
+        "trafficSignals",
         "ratingRules",
         "ratingPenalties",
         "tipByStars",
@@ -157,6 +160,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       label: "Mở khóa & công suất bếp",
       desc: "Cấp người chơi mở bếp và số lò có thể dùng ở mỗi bậc nhà.",
       keys: ["unlockLevel", "stovesByHouseTier"],
+    },
+    {
+      label: "Tinh thông từng món",
+      desc: "Tính số lần nhận thành công từng món. Giảm theo bậc cao nhất, không cộng dồn. Mẻ đang nấu giữ giờ chín.",
+      keys: ["dishBronze", "bronzeTimePct", "dishSilver", "silverTimePct", "dishGold", "goldTimePct"],
     },
     {
       label: "Công thức & thành phẩm",
@@ -184,6 +192,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
   ],
   care: [
+    {label: "Luân canh và tinh thông", desc: "Mốc thu hoạch tăng dần. Mỗi bậc giảm tối đa 5%.", keys: ["rotationXpBonus", "masteryBronze", "masterySilver", "masteryGold", "masteryReduction"]},
     {
       label: "Khô đất & héo cây",
       desc: "Các mốc tính theo giây hoặc tỷ lệ tiến độ từ 0 đến 1.",
@@ -251,7 +260,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
     {
       label: "Danh mục loài",
-      desc: "Giá theo Xu hoặc Kim cương, thức ăn, quà và hiệu ứng theo loài.",
+      desc: "Giá theo Xu hoặc Lượng, thức ăn, quà và hiệu ứng theo loài.",
       keys: ["species"],
     },
   ],
@@ -297,6 +306,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
   ],
   guild: [
+    { label: "Ki-ốt phố đi bộ", desc: "Áp dụng từ đầu tuần game tiếp theo.", keys: ["kiosk"] },
     {
       label: "Lập nhóm & quỹ chung",
       desc: "Cấp mở, phí và trần đóng góp bằng Xu, thời gian chờ khi rời nhóm tính bằng giờ.",
@@ -333,15 +343,15 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
   vehicles: [
     {
       label: "Mẫu xe, giá & vận hành",
-      desc: "Giá theo Xu hoặc Kim cương, tốc độ cấu hình theo m/s, tầm di chuyển theo mét, sạc theo giây.",
+      desc: "Giá theo Xu hoặc Lượng, tốc độ cấu hình theo m/s, tầm di chuyển theo mét, sạc theo giây.",
       keys: null,
     },
   ],
   vehicleUpgrades: [
     {
       label: "Giá nâng cấp",
-      desc: "Phần tử i của pricePercent là % giá xe để lên cấp i+1; số phần tử = số cấp tối đa. Xe giá 0 trả mức sàn.",
-      keys: ["pricePercent", "priceFloorXu"],
+      desc: "Nhập 3 mức giá theo % và 3 cấp mở tăng dần. Giá mỗi bước ít nhất bằng giá sàn và làm tròn lên theo bước Xu.",
+      keys: ["pricePercent", "unlockLevels", "priceFloorXu", "priceStepXu"],
     },
     {
       label: "Mức tăng mỗi cấp",
@@ -448,7 +458,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Kết bạn & mở tương tác",
       desc: "Cấp mở tính năng và số bạn bè tối đa.",
-      keys: ["unlockLevel", "maxFriends"],
+      keys: ["unlockLevel", "maxFriends", "convoyMaxVehicles"],
     },
     {
       label: "Giúp vườn & thả tim",
@@ -494,6 +504,12 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     },
   ],
   retention: [
+    { label: "Thành tựu", desc: "Mốc tăng dần trong từng nhóm. Mỗi mốc thưởng tối đa 500 Xu.", keys: ["achievements"] },
+    {
+      label: "Vòng quay may mắn",
+      desc: "Thứ tự 8 ô cố định gồm Xu, Phiếu, hạt giống, Xu, phân thường, Phiếu, Xu, Xu kèm danh hiệu. Tổng tỉ lệ bằng 100%.",
+      keys: ["luckySpin"],
+    },
     {
       label: "Điểm danh & quay lại",
       desc: "Phần thưởng điểm danh và các mốc nghỉ, nhận lại quà tính bằng ngày.",
@@ -533,12 +549,25 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
         "dog",
       ],
     },
+    {
+      label: "Tha thứ, Trả đũa & Tai tiếng",
+      desc: "XP khi tha thứ, số ngày chọn trả đũa và hệ số phạt, thời lượng Giúp nhanh, điểm Tai tiếng mỗi lần trộm/giúp và các bậc.",
+      keys: [
+        "forgiveXp",
+        "responseDays",
+        "retaliateFineMultiplier",
+        "quickHelpSeconds",
+        "notorietyPerSteal",
+        "notorietyPerHelp",
+        "notorietyTiers",
+      ],
+    },
   ],
   trees: [
     {
       label: "Cây giống & thu hái",
       desc: "Giá giống bằng Xu, thời gian trưởng thành và ra trái theo giây, sản lượng và thể lực mỗi lượt hái.",
-      keys: ["harvestEnergy", "trees"],
+      keys: ["harvestEnergy", "wiltAt", "ancientAt", "reviveXu", "dailyLuck", "trees"],
     },
   ],
   chat: [
@@ -581,7 +610,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Trò chơi & địa điểm",
       desc: "Danh mục trò, địa điểm, bậc bàn và luật cho từng trò.",
-      keys: ["games", "venues", "tiers", "mole"],
+      keys: ["games", "venues", "tiers", "mole", "quick"],
     },
     {
       label: "Phiếu, Xu & giới hạn thưởng",
@@ -635,6 +664,8 @@ export const LIVESTOCK_ENTRY_SECTIONS = [
 
 // Chú thích đơn vị/cách tính hiện dưới nhãn ô nhập
 export const FIELD_HINTS: Record<string, string> = {
+  motorbikeUnlockLevel: "Cấp tối thiểu để nâng lên Hạng Máy và nhận đơn bằng xe máy hoặc xe điện. Cần bằng A1.",
+  carUnlockLevel: "Cấp tối thiểu để nâng lên Hạng Ô tô và nhận đơn bằng ô tô. Cần bằng B.",
   unlockLevel: "Cấp người chơi cần đạt để mở nội dung này.",
   eventCode: "Để trống nếu suất bán không thuộc riêng một sự kiện.",
   rewardXu: "Số Xu nhận khi hoàn thành.",
@@ -660,7 +691,7 @@ export const FIELD_HINTS: Record<string, string> = {
   harvestEnergy: "Điểm thể lực tiêu hao mỗi lượt thu hái.",
   priceXu: "Số Xu cần trả.",
   priceGems:
-    "Số Kim cương cần trả, giá trị null nghĩa là không bán bằng Kim cương.",
+    "Số Lượng cần trả, giá trị null nghĩa là không bán bằng Lượng.",
   speed: "Tốc độ lưu theo mét/giây.",
   rangeM: "Quãng đường tối đa khi đầy năng lượng, tính bằng mét.",
   chargeSeconds: "Số giây để sạc đầy xe điện.",
