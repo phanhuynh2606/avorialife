@@ -51,52 +51,51 @@ export function DiningShift({ shift, tables, now, total, send, onFailed, onMinim
   const identity = { id: shift.id, version: shift.version };
   const tray = tables[active];
   return (
-    <div className={styles.food}>
-      <WorkFrame
-        name="Nhà hàng"
-        progress={`${shift.endsAt ? (shift.chef ? "Bếp" : "Bàn") : "Học"} ${shift.completed}/${total}`}
-        left={Math.max(0, Math.ceil((shift.deadline - now) / 1000))}
-        compact
-        onQuit={() => setQuitting(true)}
-        onMinimize={onMinimize}
-        tools={
-          quitting && (
-            <>
-              <button className="gpn-btn" onClick={() => setQuitting(false)}>
-                Tiếp tục
-              </button>
-              <button className="gpn-btn alt" onClick={() => send({ ...identity, action: "quit" })}>
-                Xác nhận bỏ ca
-              </button>
-            </>
-          )
-        }
-        stage={
-          <FoodCounter
-            tables={tables}
-            chef={!!shift.chef}
-            partner={!!shift.partner}
-            active={active}
-            now={now}
-            wrong={wrong}
-            select={select}
-            onFailed={onFailed}
-            act={(action, index) => {
-              destination.current = action === "deliverA" ? 0 : action === "deliverB" ? 1 : undefined;
-              send({ ...identity, action, index });
-            }}
-          />
-        }
-      >
-        <strong>{shift.partner ? "Ca cùng bạn" : "Bếp Dì Út"}</strong> ·{" "}
-        {shift.message || (shift.chef ? "Nhận phiếu rồi nấu theo yêu cầu." : "Chạm bàn để ghi món.")}
-        {tray && (
-          <div>
-            Khay · Bàn {active ? "B" : "A"} · {tray.dish} · {tray.noOnions ? "Không hành" : "Có hành"}
-          </div>
-        )}
-      </WorkFrame>
-    </div>
+    <WorkFrame
+      className={styles.food}
+      name="Nhà hàng"
+      progress={`${shift.endsAt ? (shift.chef ? "Bếp" : "Bàn") : "Học"} ${shift.completed}/${total}`}
+      left={Math.max(0, Math.ceil((shift.deadline - now) / 1000))}
+      compact
+      onQuit={() => setQuitting(true)}
+      onMinimize={onMinimize}
+      tools={
+        quitting && (
+          <>
+            <button className="gpn-btn" onClick={() => setQuitting(false)}>
+              Tiếp tục
+            </button>
+            <button className="gpn-btn alt" onClick={() => send({ ...identity, action: "quit" })}>
+              Xác nhận bỏ ca
+            </button>
+          </>
+        )
+      }
+      stage={
+        <FoodCounter
+          tables={tables}
+          chef={!!shift.chef}
+          partner={!!shift.partner}
+          active={active}
+          now={now}
+          wrong={wrong}
+          select={select}
+          onFailed={onFailed}
+          act={(action, index) => {
+            destination.current = action === "deliverA" ? 0 : action === "deliverB" ? 1 : undefined;
+            send({ ...identity, action, index });
+          }}
+        />
+      }
+    >
+      <strong>{shift.partner ? "Ca cùng bạn" : "Bếp Dì Út"}</strong> ·{" "}
+      {shift.message || (shift.chef ? "Nhận phiếu rồi nấu theo yêu cầu." : "Chạm bàn để ghi món.")}
+      {tray && (
+        <div>
+          Khay · Bàn {active ? "B" : "A"} · {tray.dish} · {tray.noOnions ? "Không hành" : "Có hành"}
+        </div>
+      )}
+    </WorkFrame>
   );
 }
 
@@ -136,34 +135,33 @@ export function StallShift({ stall, left, now, onAct, onFailed, onQuit }: StallP
     }
   }, [stall]);
   return (
-    <div className={styles.food}>
-      <WorkFrame
-        name="Phụ quán Dì Út"
-        progress={`Phụ quán ${stall.completed}/${stall.targetOrders}`}
-        compact
-        left={left}
-        onQuit={onQuit}
-        stage={<FoodCounter stall={stall} act={onAct} onFailed={onFailed} />}
-      >
-        <strong>
-          {recipe.name} · {Math.ceil(remaining / 1000)}s
-        </strong>
-        <progress
-          className={styles.time}
-          aria-label="Thời gian còn lại của món"
-          value={remaining}
-          max={stall.orderDurationMs}
-        />
-        <div className={styles.steps}>
-          {recipe.steps.map((code, i) => (
-            <span key={code} aria-current={i === stall.step ? "step" : undefined}>
-              {i < stall.step ? "✓ " : i + 1 + ". "}
-              {STALL_INGREDIENTS.find((g) => g.code === code)?.name}
-            </span>
-          ))}
-        </div>
-        {feedback}
-      </WorkFrame>
-    </div>
+    <WorkFrame
+      className={styles.food}
+      name="Phụ quán Dì Út"
+      progress={`Phụ quán ${stall.completed}/${stall.targetOrders}`}
+      compact
+      left={left}
+      onQuit={onQuit}
+      stage={<FoodCounter stall={stall} act={onAct} onFailed={onFailed} />}
+    >
+      <strong>
+        {recipe.name} · {Math.ceil(remaining / 1000)}s
+      </strong>
+      <progress
+        className={styles.time}
+        aria-label="Thời gian còn lại của món"
+        value={remaining}
+        max={stall.orderDurationMs}
+      />
+      <div className={styles.steps}>
+        {recipe.steps.map((code, i) => (
+          <span key={code} aria-current={i === stall.step ? "step" : undefined}>
+            {i < stall.step ? "✓ " : i + 1 + ". "}
+            {STALL_INGREDIENTS.find((g) => g.code === code)?.name}
+          </span>
+        ))}
+      </div>
+      {feedback}
+    </WorkFrame>
   );
 }
