@@ -42,9 +42,11 @@ it("chặn bồn hoa nhưng giữ đường từ Hàng Gai tới từng bồn v�
     const end = { x: bed.x, y: bed.y + bed.halfDepth + 1 };
     expect(HANOI_WALK.route(start, end).at(-1)).toEqual(end);
   }
-  const stop = HANOI_DISCOVERIES.find(p => p.code === "discovery_hanoi_square")!;
-  const end = fromHanoiWorld(stop.at);
-  expect(HANOI_WALK.route(start, end).at(-1)).toEqual(end);
+  for (const code of ["discovery_hanoi_square", "discovery_hanoi_cam_tu"]) {
+    const stop = HANOI_DISCOVERIES.find(p => p.code === code)!;
+    const end = fromHanoiWorld(stop.at);
+    expect(HANOI_WALK.route(start, end).at(-1)).toEqual(end);
+  }
 });
 
 function samples(route: Point[]) {

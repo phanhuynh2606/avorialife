@@ -254,7 +254,10 @@ export const COURT_OBSTACLES = HANOI_GATES.flatMap((gate, index) =>
 // Bồn thấp ở rìa quảng trường, giữ hai trục đi bộ qua đài phun nước.
 export const HANOI_FLOWER_BEDS = ([
   [45, -440], [55, -439], [67, -438], [78, -438], [86, -438],
-  [45, -431], [56, -431], [70, -425], [85, -425], [69, -415], [86, -415],
+  [45, -431], [56, -431], [70, -425], [85, -425], [80, -415], [86, -415],
+  // Hai bên sân Cảm Tử Quân, chừa trục vào tượng từ phía hồ.
+  [272, -314], [277, -309], [277, -318], [294, -317],
+  [294, -302], [279, -299], [283, -291],
 ] as const).map(([x, y]) => ({ x, y, halfWidth: 1.85, halfDepth: 0.94 }));
 
 export const TREE_OBSTACLES: Polygon[] = PARK_TREES.map(({ x, y }, index) => ({
