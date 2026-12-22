@@ -33,6 +33,7 @@ interface PlayPhoneProps extends Omit<
   crab: Omit<ComponentProps<typeof ShipperPanel>, "onClose" | "embedded" | "onNavigate">;
   ride?: Omit<ComponentProps<typeof NpcRidePanel>, "onPickMap">;
   garage: Omit<ComponentProps<typeof GaragePanel>, "onClose" | "embedded">;
+  onLeaveGarden?: () => void;
   onChanged: () => void;
 }
 
@@ -46,6 +47,7 @@ export function PlayPhone({
   crab,
   ride,
   garage,
+  onLeaveGarden,
   onChanged,
   ...phone
 }: PlayPhoneProps) {
@@ -105,8 +107,13 @@ export function PlayPhone({
               <article>
                 <strong>{servicePoi.name}</strong>
                 <p>{garage.state.vehicles.length === 0 ? "Nhận xe tại cửa hàng." : "Nạp nhiên liệu tại trạm."}</p>
-                <button className="gpn-btn sm" type="button" onClick={() => navigateToPoi(servicePoi.code)}>
-                  Chỉ đường
+                <button className="gpn-btn sm" type="button" onClick={() => {
+                  if (!onLeaveGarden) return navigateToPoi(servicePoi.code);
+                  phone.onTargetCodeChange(servicePoi.code);
+                  phone.onClose();
+                  onLeaveGarden();
+                }}>
+                  {onLeaveGarden ? "Ra phố và chỉ đường" : "Chỉ đường"}
                 </button>
               </article>
             )}

@@ -24,6 +24,11 @@ body:has([role="dialog"], :global(.ls)) .idleStreet {
     top: calc(env(safe-area-inset-top) + 102px);
   }
 }
+@media (orientation: portrait) and (max-width: 700px) {
+  body:has(:global(.vhud-dial)) .dock:has(.idleStreet) {
+    top: calc(env(safe-area-inset-top) + 212px);
+  }
+}
 .dock section {
   width: fit-content;
   margin: 4px 0 4px auto;

@@ -803,6 +803,7 @@ export default function PlayPage() {
 
   const renderPhone = (chatApp: React.ReactNode, chatBadge: boolean) => phoneOpen && createPortal(
     <PlayPhone
+      onLeaveGarden={place === "farm" && !visiting && profile && !guest ? joinCity : undefined}
       weather={weather}
       serverOffset={serverOffset}
       today={{

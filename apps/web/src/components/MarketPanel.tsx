@@ -158,16 +158,21 @@ export function MarketPanel({ onClose, onChanged, embedded = false, target }: Ma
         getNpc(),
         api<{ bag: { items: BagItem[] } }>("v1/inventory"),
       ]);
-      setListings(a);
-      setMine(b);
-      setNpc(c);
-      setLoadError(false);
+      // Máy chủ cũ chỉ trả số sạp và tin bán, chưa có quy tắc giao dịch.
+      if (!Array.isArray(b.itemTypes)) {
+        setLoadError(true);
+        return;
+      }
       const goods = new Map<string, BagItem>();
       for (const it of inventory.bag.items) {
         if (it.isTradeable && Number(it.sellPriceGold) > 0 && b.itemTypes.includes(it.type))
           goods.set(it.code, { ...it, quantity: it.quantity + (goods.get(it.code)?.quantity ?? 0) });
       }
+      setListings(a);
+      setMine(b);
+      setNpc(c);
       setBag([...goods.values()]);
+      setLoadError(false);
     } catch {
       setLoadError(true);
     }
