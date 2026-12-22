@@ -9,7 +9,7 @@ import {
 import { useFrame } from "@react-three/fiber";
 import * as T from "three/webgpu";
 import { LocalDriver } from "@avoria/game-client/driver-arms";
-import { FACTORY_PAINT, VEHICLES } from "@avoria/game-config";
+import { FACTORY_PAINT, readVehiclePaint, VEHICLES } from "@avoria/game-config";
 import { playSfx } from "@avoria/game-client/audio";
 import { createDrivePadReader, driveKey, drivingPreferences, driveInput } from "@avoria/game-client/drive-input";
 import css from "./VehicleLab.module.css";
@@ -180,10 +180,11 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
     return {
       rain: params.get("rain") === "1",
       night: params.get("night") === "1" ? 1 : 0,
-      customization: {
+      customization: readVehiclePaint({
         ...FACTORY_PAINT,
+        paint: Number(params.get("paint")),
         rimStyle: Number(params.get("rimStyle")),
-      },
+      }) ?? FACTORY_PAINT,
       upgrades: {
         engine: Number(params.get("engine")),
         brakes: Number(params.get("brakes")),
