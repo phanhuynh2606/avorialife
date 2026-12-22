@@ -9,6 +9,7 @@ import {
   createAmbientFleet,
   createAmbientVehicleMesh,
   disposeAmbientFleet,
+  STREET_RIDERS,
 } from "../src/hanoi/ambient-vehicles";
 
 function scene(wheels = false) {
@@ -116,6 +117,46 @@ it("chuyển quantized attributes sang float trước khi bake transform để t
   disposeAmbientFleet([batch]);
 });
 
+it("gộp từng dáng lái và xe thành một draw, chỉ nhuộm áo", async () => {
+  const bytes = readFileSync(
+    new URL("../../../apps/web/public" + STREET_RIDERS, import.meta.url),
+  );
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const atlas = new THREE.Texture();
+  loader.register((parser) => ({
+    name: "rider-atlas",
+    beforeRoot: async () => {
+      parser.cache.add("texture:0", Promise.resolve(atlas));
+    },
+  }));
+  const { scene: riders } = await loader.parseAsync(
+    Uint8Array.from(bytes).buffer,
+    "",
+  );
+  for (const bicycle of [true, false]) {
+    const bike = scene(true);
+    if (bicycle) {
+      const crank = new THREE.Group();
+      crank.name = "crank";
+      bike.add(crank);
+    }
+    const batch = createAmbientVehicleMesh(bike, 12, riders);
+    const triangles = batch.geometry.index!.count / 3 - 36;
+    expect(triangles).toBeGreaterThanOrEqual(2500);
+    expect(triangles).toBeLessThanOrEqual(4000);
+    expect(batch.geometry.groups).toHaveLength(0);
+    expect(batch.paint?.count).toBe(12);
+    expect(batch.mesh.instanceColor).toBeNull();
+    const surface = batch.geometry.getAttribute("ambientSurface");
+    const regions = new Set(
+      Array.from({ length: surface.count }, (_, i) => surface.getX(i)),
+    );
+    expect(regions).toEqual(new Set([0, -2, -3]));
+    disposeAmbientFleet([batch]);
+  }
+  atlas.dispose();
+});
+
 it.each(AMBIENT_VEHICLE_MODELS.car)(
   "binds four independent wheels without splitting the draw for %s",
   async (url) => {
@@ -137,12 +178,25 @@ it.each(AMBIENT_VEHICLE_MODELS.car)(
     );
     scene.name = url.split("/").at(-1)!;
     const batch = createAmbientVehicleMesh(scene, 2);
-    const npc = spawnRoadUser("car", {
-      a: { x: 0, y: 0 }, b: { x: 0, y: 10 }, yaw: 0, length: 10, links: [{ to: 0 }],
-    }, 0, batch.geometry.boundingBox);
+    const npc = spawnRoadUser(
+      "car",
+      {
+        a: { x: 0, y: 0 },
+        b: { x: 0, y: 10 },
+        yaw: 0,
+        length: 10,
+        links: [{ to: 0 }],
+      },
+      0,
+      batch.geometry.boundingBox,
+    );
     const bounds = new THREE.Box3().setFromObject(scene, true);
-    expect(npc.halfWidth).toBeGreaterThanOrEqual(Math.max(-bounds.min.x, bounds.max.x) - 1e-5);
-    expect(npc.halfLength).toBeGreaterThanOrEqual(Math.max(-bounds.min.z, bounds.max.z) - 1e-5);
+    expect(npc.halfWidth).toBeGreaterThanOrEqual(
+      Math.max(-bounds.min.x, bounds.max.x) - 1e-5,
+    );
+    expect(npc.halfLength).toBeGreaterThanOrEqual(
+      Math.max(-bounds.min.z, bounds.max.z) - 1e-5,
+    );
     const joints = batch.geometry.getAttribute("ambientJoint");
     const axes = new Map<string, number>();
     for (let i = 0; i < joints.count; i++) {

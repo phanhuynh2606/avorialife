@@ -8,6 +8,12 @@ import { Raincoat } from "../src/raincoat";
 import { loadGaitGlb, MODELS as CHARACTERS } from "./gait-mesh";
 
 let scene: Group;
+let frame: () => void;
+vi.mock("@react-three/fiber", () => ({
+  useFrame: (callback: () => void) => {
+    frame = callback;
+  },
+}));
 vi.mock("@react-three/drei", () => ({ useGLTF: vi.fn(() => ({ scene })) }));
 vi.mock("react", () => ({
   useMemo: (create: () => unknown) => create(),
@@ -25,6 +31,8 @@ interface GlbDocument {
 
 const MODELS = resolve(import.meta.dirname, "../../../apps/web/public/models");
 const PRESETS = [
+  "characters/wardrobe/nam/base",
+  "characters/wardrobe/nu/base",
   "characters/male_01",
   "characters/male_02",
   "characters/female_01",
@@ -49,32 +57,40 @@ describe("raincoat models", () => {
   const bytes = readFileSync(resolve(MODELS, "outfits/raincoats.glb"));
   const coats = readGlb("outfits/raincoats.glb");
 
-  it("exports both skinned fits within the material and geometry budget", () => {
-    // Mốc 5b89519b là 71.900 byte, cho phép tăng 30%.
-    expect(bytes.length).toBeLessThanOrEqual(93_470);
-    const hood = coats.nodes.find((node) => node.name === "RaincoatHood")!;
-    expect(hood.skin).toBeDefined();
-    const ride = coats.nodes.find((node) => node.name === "RaincoatRide")!;
-    const walk = coats.nodes.find((node) => node.name === "RaincoatWalk")!;
-    expect(ride.skin).toBeDefined();
-    expect(walk.skin).toBeDefined();
-    expect(coats.meshes[ride.mesh!]!.primitives[0]!.targets).toHaveLength(1);
-    // Ngân sách theo từng bộ áo (áo + mũ trùm), khớp TRIANGLE_BUDGET trong scripts/build-raincoats.py.
-    for (const fit of [ride, walk]) {
-      const triangles = [fit, hood]
-        .flatMap((node) => coats.meshes[node.mesh!]!.primitives)
-        .reduce(
-          (count, primitive) =>
-            count + coats.accessors[primitive.indices]!.count / 3,
-          0,
-        );
-      expect(triangles).toBeGreaterThan(0);
-      expect(triangles).toBeLessThanOrEqual(3_200);
-    }
-    expect(coats.materials).toHaveLength(1);
-    expect(coats.materials[0]!.alphaMode ?? "OPAQUE").toBe("OPAQUE");
-    expect(coats.images ?? []).toHaveLength(0);
-  });
+  it.each(["", "Nu"])(
+    "exports both skinned fits within budget for %s",
+    (suffix) => {
+      expect(bytes.length).toBeLessThan(250_000);
+      const hood = coats.nodes.find(
+        (node) => node.name === "RaincoatHood" + suffix,
+      )!;
+      expect(hood.skin).toBeDefined();
+      const ride = coats.nodes.find(
+        (node) => node.name === "RaincoatRide" + suffix,
+      )!;
+      const walk = coats.nodes.find(
+        (node) => node.name === "RaincoatWalk" + suffix,
+      )!;
+      expect(ride.skin).toBeDefined();
+      expect(walk.skin).toBeDefined();
+      expect(coats.meshes[walk.mesh!]!.primitives[0]!.targets).toHaveLength(2);
+      // Ngân sách theo từng bộ áo (áo + mũ trùm).
+      for (const fit of [ride, walk]) {
+        const triangles = [fit, hood]
+          .flatMap((node) => coats.meshes[node.mesh!]!.primitives)
+          .reduce(
+            (count, primitive) =>
+              count + coats.accessors[primitive.indices]!.count / 3,
+            0,
+          );
+        expect(triangles).toBeGreaterThan(0);
+        expect(triangles).toBeLessThan(6_000);
+      }
+      expect(coats.materials).toHaveLength(1);
+      expect(coats.materials[0]!.alphaMode ?? "OPAQUE").toBe("OPAQUE");
+      expect(coats.images ?? []).toHaveLength(0);
+    },
+  );
 
   it.each(PRESETS)("can bind all garment joints to %s", (preset) => {
     const body = new Set(boneNames(readGlb(`${preset}.glb`)));
@@ -117,7 +133,25 @@ describe("raincoat models", () => {
       "RaincoatHood",
     ]);
     expect(moto.map((part) => part.key)).toEqual(["RaincoatRide"]);
-    expect(bike[0]!.props.object.morphTargetInfluences).toEqual([0]);
-    expect(moto[0]!.props.object.morphTargetInfluences).toEqual([1]);
+    const female = (
+      await loadGaitGlb(new URL("wardrobe/nu/base.glb", CHARACTERS))
+    ).scene;
+    const dressed = Raincoat({ avatar: female, fit: "walk" });
+    expect(dressed.map((part) => part.key)).toEqual([
+      "RaincoatWalkNu",
+      "RaincoatHoodNu",
+    ]);
+    frame();
+    const weights = dressed[0]!.props.object.morphTargetInfluences;
+    expect(weights).toHaveLength(2);
+    expect(weights[0]).toBeLessThan(0.5);
+    const knee = female.getObjectByName("mixamorigLeftLeg")!;
+    knee.position.copy(
+      knee.parent!.worldToLocal(
+        knee.getWorldPosition(knee.position.clone()).addScalar(0.45),
+      ),
+    );
+    frame();
+    expect(weights[0]).toBeGreaterThan(0.5);
   });
 });

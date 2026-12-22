@@ -16,7 +16,7 @@ import { usePrecompiled } from "../hooks/use-precompiled";
 import { usePlayerPos, usePlayerVehicle } from "../hooks/use-player-pos";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 import { vnHour } from "../world";
-import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
+import { createAmbientFleet, disposeAmbientFleet, STREET_RIDERS } from "./ambient-vehicles";
 import { AMBIENT_COLORS, type AmbientKind } from "./ambient-models";
 import {
   ambientDensity,
@@ -48,8 +48,11 @@ const TIERS = {
 const VEHICLE_URLS = [
   ...AMBIENT_VEHICLE_MODELS.car,
   ...AMBIENT_VEHICLE_MODELS.motorbike,
+  STREET_RIDERS,
 ];
 const WHITE = new THREE.Color("white");
+// Ba màu áo trên mỗi dáng lái, dùng lại attribute màu của từng instance.
+const RIDER_COLORS = ["#76d4f1", "#f36f99", "#6cac97"].map((color) => new THREE.Color(color));
 type Tier = keyof typeof TIERS;
 type Actor = RoadUser &
   typeof INITIAL_VISUALS & {
@@ -65,12 +68,13 @@ function createBatch(
   tier: Tier,
   paths: HanoiAmbientPaths,
   models: (THREE.Group | undefined)[],
+  riders?: THREE.Group,
 ) {
   const walking = kind === "walker";
   const tracks = walking ? paths.walkers : paths.vehicles;
   return {
     kind,
-    variants: createAmbientFleet(kind, TIERS[tier][kind], models),
+    variants: createAmbientFleet(kind, TIERS[tier][kind], models, riders),
     capacity: TIERS[tier][kind],
     tracks,
     spawns: tracks.filter(
@@ -114,8 +118,9 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
         kind === "car"
           ? models.slice(0, AMBIENT_VEHICLE_MODELS.car.length)
           : kind === "motorbike"
-            ? models.slice(AMBIENT_VEHICLE_MODELS.car.length)
+            ? models.slice(AMBIENT_VEHICLE_MODELS.car.length, -1)
             : [],
+        kind === "motorbike" ? models.at(-1) : undefined,
       ),
     );
     const root = new THREE.Group();
@@ -229,13 +234,11 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
           )
             continue;
           const variant = Math.floor(Math.random() * variants.length);
+          const colors = kind === "motorbike" && variants[variant]?.paint ? RIDER_COLORS : AMBIENT_COLORS;
           const actor = {
             ...spawnRoadUser(kind, track, t, kind === "walker" ? null : variants[variant]!.geometry.boundingBox),
             ...INITIAL_VISUALS,
-            color:
-              AMBIENT_COLORS[
-                Math.floor(Math.random() * AMBIENT_COLORS.length)
-              ]!,
+            color: colors[Math.floor(Math.random() * colors.length)]!,
             variant,
           };
           actors.push(actor);

@@ -10,14 +10,22 @@ import { useDispose } from "../hooks/use-dispose";
 import { usePlayerPos } from "../hooks/use-player-pos";
 import { usePrecompiled } from "../hooks/use-precompiled";
 import { AMBIENT_COLORS } from "./ambient-models";
-import { createAmbientFleet, disposeAmbientFleet } from "./ambient-vehicles";
+import {
+  createAmbientFleet,
+  disposeAmbientFleet,
+  STREET_RIDERS,
+} from "./ambient-vehicles";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 
 const MAX_DRIVERS = 32;
 const UPDATE_EXPIRY_MS = 1500;
 export const NPC_RIDE_SEAT = { y: 0.33, z: -0.69 };
 const WHITE = new THREE.Color("white");
-const DRIVER_MODELS = AMBIENT_VEHICLE_MODELS.motorbike.slice(1);
+const CRAB = new THREE.Color("#ff691d");
+const DRIVER_MODELS = [
+  ...AMBIENT_VEHICLE_MODELS.motorbike.slice(1),
+  STREET_RIDERS,
+];
 const NO_MODELS: readonly string[] = [];
 
 interface NpcRideDriversProps {
@@ -29,7 +37,13 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
   const [requested, setRequested] = useState(false);
   const models = useAmbientVehicleModels(requested ? DRIVER_MODELS : NO_MODELS);
   const batch = useMemo(
-    () => createAmbientFleet("motorbike", MAX_DRIVERS, models)[0]!,
+    () =>
+      createAmbientFleet(
+        "motorbike",
+        MAX_DRIVERS,
+        models.slice(0, -1),
+        models.at(-1),
+      )[0]!,
     [models],
   );
   const ready = usePrecompiled(batch.mesh);
@@ -96,7 +110,12 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
       model.rotation.y = pose.yaw;
       model.updateMatrix();
       batch.mesh.setMatrixAt(count, model.matrix);
-      batch.mesh.setColorAt(count, batch.textured ? WHITE : AMBIENT_COLORS[3]!);
+      if (batch.paint) batch.paint.setXYZ(count, CRAB.r, CRAB.g, CRAB.b);
+      else
+        batch.mesh.setColorAt(
+          count,
+          batch.textured ? WHITE : AMBIENT_COLORS[3]!,
+        );
       batch.motion.setXY(
         count,
         driver.meters,
@@ -126,7 +145,7 @@ export function NpcRideDrivers({ bridge }: NpcRideDriversProps) {
     batch.mesh.count = count;
     if (count) {
       batch.mesh.instanceMatrix.needsUpdate = true;
-      batch.mesh.instanceColor!.needsUpdate = true;
+      (batch.paint ?? batch.mesh.instanceColor!).needsUpdate = true;
       batch.motion.needsUpdate = true;
     }
   });
