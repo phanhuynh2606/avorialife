@@ -35,3 +35,8 @@ it("keeps daylight and moonlight and blends every minute through dawn and dusk",
     }
   }
 });
+
+it("không để bình minh và hoàng hôn tối hơn nửa đêm", () => {
+  const midnight = lightAt(0).hemi;
+  for (const hour of [5.5, 6, 6.5, 17.5, 18, 18.5]) expect(lightAt(hour).hemi, `${hour}h`).toBeGreaterThanOrEqual(midnight);
+});

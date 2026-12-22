@@ -20,6 +20,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Tháp Rùa có đá phủ rêu, cây trên gò, đèn hắt ban đêm và soi bóng xuống Hồ Gươm. Phố Đinh Tiên Hoàng có thêm nhà ống, hàng quán và tán cây.",
       "Xe của bạn và xe trên phố cùng một kiểu dáng, màu sơn dịu hơn. Hatchback có mui dài hơn, xe thể thao có cánh gió chắc chắn hơn.",
       "Vườn đổi đèn pha cao thành trụ đèn gỗ, khóm tre dày hơn, quả khế vừa cỡ và mái ngói đỏ đất.",
+      "Sáng sớm và chập tối ngoài phố, trong vườn đều sáng hơn, không còn tối hơn cả nửa đêm.",
     ],
   },
   {

@@ -69,7 +69,8 @@ export function lightAt(hour: number, season?: SeasonCode, weather?: WeatherCode
     sun: sun.toArray(),
     color: `#${warm.getHexString()}`,
     intensity: THREE.MathUtils.lerp(0.6 + up * 2.4, 0.85, night) * (profile?.light ?? 1),
-    hemi: (0.35 + up * 0.75) * (1 - night) + 0.8 * night,
+    // Nắng sát chân trời bị nhà che hết nên ánh trời phải bù lên, nếu không 6h và 18h tối hơn cả nửa đêm.
+    hemi: THREE.MathUtils.lerp(Math.max(0.95 - up * 0.45, 0.35 + up * 0.75), 0.8, night),
     hemiSky: `#${sky.getHexString()}`,
     night,
     fog: `#${fog.getHexString()}`,
