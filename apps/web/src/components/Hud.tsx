@@ -149,6 +149,7 @@ export function Hud({
   notificationBadge,
   newsReady = false,
   tutorialFinished = false,
+  hideTips,
   locationName = "Vườn nhà",
   farmPhoto,
   outdoorPosition,
@@ -199,6 +200,7 @@ export function Hud({
   notificationBadge?: number;
   newsReady?: boolean;
   tutorialFinished?: boolean;
+  hideTips?: boolean;
   locationName?: string;
   farmPhoto?: boolean;
   outdoorPosition?: Point;
@@ -481,7 +483,7 @@ export function Hud({
       </div>
 
       {/* Trên giữa: dải mẹo */}
-      {tipOn && (
+      {tipOn && !hideTips && (
         <div
           className="hd2-tip"
           style={{

@@ -43,7 +43,7 @@
 
 ## Gameplay
 
-- [Đầu game](gameplay/early-game/rollout.md) · [Vật nuôi](gameplay/livestock-lifecycle-sim.md) · [Thú cưng](gameplay/pet-qa-1209/README.md) · [Đo 48 ô](../engineering/farm-07-benchmark.md)
+- [Đầu game](gameplay/early-game/rollout.md) · [Chơi thử tân thủ](gameplay/early-game/choi-thu-2026-12-23.md) · [Vật nuôi](gameplay/livestock-lifecycle-sim.md) · [Thú cưng](gameplay/pet-qa-1209/README.md) · [Đo 48 ô](../engineering/farm-07-benchmark.md)
 - [Shipper](gameplay/shipper-po-1209/README.md) · [Checklist](gameplay/shipper-qa-checklist.md) · [Mô phỏng kinh tế](gameplay/shipper-economy-sim.md) · [Điểm trả khách](gameplay/crab-drop/README.md) · [Mũ](gameplay/shipper-helmet-v2/README.md)
 - [Trộm có chiều sâu](gameplay/theft-depth-2026-12-21/README.md) · Nhật ký vườn có nút Tha thứ/Trả đũa, bậc Tai tiếng trên thẻ bạn và thẻ Giúp nhanh ở 1366×768 và 375×667.
 - [BXH tuần cá nhân](gameplay/weekly-boards-2026-12-21/README.md) · Tab Nông dân chăm chỉ và Cao thủ Cung Giải Trí trong app Crab, huy hiệu "Top N" trên bảng tên 3D ở 1366×768 và 375×667.

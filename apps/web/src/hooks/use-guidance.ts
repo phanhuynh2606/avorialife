@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
+import type { createGameBridge } from "@avoria/game-client/bridge";
 import { setCityDiscoveryMarkers } from "@avoria/game-client";
-import { FOOD_CONFIG, poiDoorAreas } from "@avoria/game-config";
+import { tutorialTarget } from "../lib/tutorial-target";
+import { poiDoorAreas } from "@avoria/game-config";
 import type { Profile } from "../components/Hud";
 import type { DailyQuestResponse } from "../components/QuestPanel";
 import type { IconName } from "../components/icons";
@@ -21,6 +22,8 @@ type Input = {
   bridge: Bridge;
   profile: Profile | null;
   guest: boolean;
+  giftReady: boolean;
+  inCity: boolean;
   daily: DailyQuestResponse | null;
   farm: FarmState | null;
   visiting: boolean;
@@ -37,7 +40,7 @@ const NPC_SCHEDULE_CHECK_MS = 30_000;
  * Dẫn dắt người chơi: thư/bước tân thủ + mũi tên chỉ ô/NPC, cốt truyện tự mở, thẻ mở khoá khi lên cấp, dấu nhiệm vụ trên bản đồ.
  * Thứ tự ưu tiên: tân thủ > thẻ lên cấp > cốt truyện.
  */
-export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sceneReady, dialogSceneReady, refreshFarm }: Input) {
+export function useGuidance({ bridge, profile, guest, giftReady, inCity, daily, farm, visiting, sceneReady, dialogSceneReady, refreshFarm }: Input) {
   const tutorial = daily?.tutorial ?? null;
   const story = daily?.story ?? null;
   const sideQuests = useMemo(() => daily?.side ?? [], [daily]);
@@ -101,27 +104,15 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   const tutCode = activeTutorial && !activeTutorial.claimable && !visiting ? activeTutorial.code : null;
   const tutorialStep = activeTutorial && tutorial ? tutorial.findIndex((q) => q.code === activeTutorial.code) + 1 : 0;
   const tutorialTotal = tutorial?.length ?? 0;
-  // Bước 5 (ăn cà rốt): tự phân nhánh gợi ý theo túi & vườn để người chơi biết bấm đâu ngay
-  const eatStage = useMemo(() => {
-    if (tutCode !== "tut_eat_city") return null;
-    const items = farm?.items ?? [];
-    const plots = farm?.plots ?? [];
-    if (items.some((i) => i.code in FOOD_CONFIG.raw && i.quantity > 0)) return "eat" as const;
-    if (plots.some((p) => p.cropKey === "seed_carrot" && p.status === "READY")) return "harvest" as const;
-    if (items.some((i) => i.code === "seed_carrot" && i.quantity > 0)) return "plant" as const;
-    if (plots.some((p) => p.cropKey === "seed_carrot" && p.status === "GROWING")) return "wait" as const;
-    return "buy" as const;
-  }, [tutCode, farm]);
-  const tutorialHint =
-    eatStage === "eat" ? "Mở nút Túi nhấp nháy → bấm Ăn 1 củ Cà Rốt"
-    : eatStage === "harvest" ? "Cà Rốt chín rồi! Bấm vào ô có mũi tên để gặt"
-    : eatStage === "plant" ? "Bấm ô đất trống (mũi tên vàng) → gieo Hạt Cà Rốt"
-    : eatStage === "wait" ? "Chờ Cà Rốt lớn rồi gặt và ăn trong Túi"
-    : eatStage === "buy" ? "Bấm Cửa hàng (hoặc gặp Chú Sáu) mua Hạt Cà Rốt"
-    : undefined;
+  // Tải lại trang ngoài phố không có dữ liệu vườn để xác định bước tân thủ.
+  useEffect(() => {
+    if (inCity && tutCode && !farm) void refreshFarm().catch(() => undefined);
+  }, [inCity, tutCode, farm, refreshFarm]);
+  const { action, label: tutorialLabel, hint: tutorialHint, plotIndex } = tutorialTarget(tutCode, farm, giftReady, inCity);
+  const waiting = action === "city" || action === "gift" || action === "extra" || action === "wait";
   const tutorialHudGuide: IconName | undefined =
-    eatStage === "eat" ? "bag"
-    : eatStage === "buy" ? "shop"
+    action === "eat" ? "bag"
+    : action === "buy" ? "shop"
     : undefined;
   // hết tân thủ thì cốt truyện chỉ dẫn tiếp (không chỉ khi đang thăm vườn người khác)
   const guide = !activeTutorial && !visiting ? storyGuide(story) : {};
@@ -130,32 +121,24 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   // cây chín theo thời gian, không có lần tải vườn mới: soát lại mỗi 5 giây để mũi tên kịp chuyển sang ô chín
   const [tutTick, setTutTick] = useState(0);
   useEffect(() => {
-    if (tutCode !== "tut_harvest" && eatStage !== "wait") return;
+    if (!waiting) return;
     const id = setInterval(() => setTutTick((n) => n + 1), 5000);
     return () => clearInterval(id);
-  }, [tutCode, eatStage]);
+  }, [waiting]);
   useEffect(() => {
     const plots = farm?.plots ?? [];
     const now = Date.now() + (farm?.offset ?? 0);
     // chỉ ô server đã báo chín (bảng ô mới có nút thu); tới hạn mà chưa READY thì tải lại vườn
-    if ((tutCode === "tut_harvest" || eatStage === "wait") && !plots.some((p) => p.status === "READY") && plots.some((p) => p.status === "GROWING" && !!p.harvestDueAt && Date.parse(p.harvestDueAt) <= now))
+    if (waiting && plots.some((p) => p.status === "GROWING" && !!p.harvestDueAt && Date.parse(p.harvestDueAt) <= now))
       void refreshFarm().catch(() => undefined);
-    const ready = (p: FarmPlotView) => p.status === "READY";
-    const pick =
-      tutCode === "tut_plant" ? plots.find((p) => p.status === "EMPTY")
-      : tutCode === "tut_care" ? plots.find((p) => p.status === "EMPTY")
-      : tutCode === "tut_harvest" ? plots.find(ready)
-      : eatStage === "harvest" ? plots.find((p) => p.cropKey === "seed_carrot" && ready(p))
-      : eatStage === "plant" ? plots.find((p) => p.status === "EMPTY")
-      : undefined;
     lastHighlight.current =
-      pick ? { type: "highlight", plotIndex: pick.plotIndex }
-      : tutCode === "tut_sell" ? { type: "highlight", npc: "tin" }
-      : eatStage === "buy" ? { type: "highlight", npc: "sau" }
+      plotIndex !== undefined ? { type: "highlight", plotIndex }
+      : action === "sell" ? { type: "highlight", npc: "tin" }
+      : action === "buy" ? { type: "highlight", npc: "sau" }
       : guide.npc ? { type: "highlight", npc: guide.npc }
       : { type: "highlight" };
     bridge.send(lastHighlight.current);
-  }, [bridge, farm, tutCode, eatStage, sceneReady, tutTick, refreshFarm, guide.npc]);
+  }, [bridge, farm, action, plotIndex, waiting, sceneReady, tutTick, refreshFarm, guide.npc]);
 
   useEffect(() => {
     if (!dialogSceneReady || !profile || !tutorial || !activeTutorial) return;
@@ -226,7 +209,7 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   }, [profile]);
 
   return {
-    story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide,
+    story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide, tutorialLabel, action, plotIndex,
     guide, mapMarks, lastHighlight,
     tutorialOpen, setTutorialOpen, tutorialIntro, markIntroSeen, reopenTutorial,
     cityIntroOpen, triggerCityIntro, closeCityIntro,

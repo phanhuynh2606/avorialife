@@ -455,6 +455,10 @@
 }
 
 @media (width <= 700px) and (orientation: portrait) {
+  .gt.play-toast {
+    top: calc(var(--safe-top) + 100px);
+  }
+
   /* Chừa lối mở Điện thoại khi hướng dẫn tân thủ đang hiện. */
   .tut-wrap {
     left: var(--safe-left);

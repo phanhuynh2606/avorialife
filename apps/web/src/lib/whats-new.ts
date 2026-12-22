@@ -9,6 +9,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Rót trà đá, Pha chế và Bán hàng có quầy 3D: giữ ấm để rót đúng vạch, lắc ly đưa khách, quét món, bỏ túi và trả tiền thừa bằng từng tờ. Khách vui hay buồn thấy ngay.",
       "Duyệt hồ sơ phường thành quầy 3D: hàng xóm mang giấy tờ tới, bạn soi đơn, căn cước và khuôn mặt rồi tự tay đóng dấu. Càng làm giỏi, chỗ sai càng khó thấy. Cuối ca được chấm sao.",
       "Chợ trời có sạp hàng người chơi và món hời của Bác Ba mỗi ngày. Tìm món, mua nhiều cùng lúc, xem tiền sau phí và nhận thư khi bán được hàng.",
+      "Bấm nhiệm vụ tân thủ để đi tới ô đất, mở quầy bán hoặc nhận quà điểm danh lúc chờ cây chín.",
       "Thi sa hình có 100 điểm: mỗi lỗi trừ 5 điểm rồi chạy tiếp, chỉ trượt khi còn dưới 80 điểm hoặc hết giờ.",
       "Thi sa hình: ôm cua sát phía trong mà vẫn đúng làn thì không còn bị báo ra ngoài vạch. Mạng chậm hay máy khựng cũng không làm bạn trượt.",
       "Sân A1 có góc nhìn cao hơn, làn đường rõ màu và mũi tên chỉ hướng vòng số 8.",
