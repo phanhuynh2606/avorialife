@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, Matrix4, type Group, type InstancedMesh, type MeshBasicMaterial } from "three";
 import { citySurfaceHeight } from "./city-surface";
+import { usePlayerPos } from "./hooks/use-player-pos";
 
 export interface JobMarkerState {
   job: "cleanup" | "paper";
@@ -124,6 +125,29 @@ function BagLights({ points }: BagLightsProps) {
   );
 }
 
+// Rác hay nằm sau lưng lúc nhận ca: mũi tên quanh chân người chơi chỉ món gần nhất.
+function NearestPointer({ points }: BagLightsProps) {
+  const ref = useRef<Group>(null);
+  const player = usePlayerPos();
+  useFrame(() => {
+    const group = ref.current;
+    if (!group) return;
+    const away = (p: { x: number; y: number }) => Math.hypot(p.x - player.x, p.y - player.z);
+    const near = points.reduce((a, b) => (away(b) < away(a) ? b : a));
+    group.visible = away(near) > 3;
+    group.position.set(player.x, citySurfaceHeight(player.x, player.z) + 0.12, player.z);
+    group.rotation.y = Math.atan2(near.x - player.x, near.y - player.z);
+  });
+  return (
+    <group ref={ref}>
+      <mesh position={[0, 0, 1.9]} rotation-x={Math.PI / 2} scale={[1, 1, 0.12]} renderOrder={2}>
+        <coneGeometry args={[0.42, 0.95, 3]} />
+        <meshBasicMaterial color="#ffdc68" transparent opacity={0.92} depthWrite={false} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
 /** Mount trong cảnh phố: Dọn rác hiện các túi chưa nhặt, Phát báo chỉ hiện điểm cần giao kế tiếp. */
 export function JobMarkers() {
   const s = useJobMarkers();
@@ -137,7 +161,12 @@ export function JobMarkers() {
   return (
     <>
       <Litter session={s} />
-      {remaining.length > 0 && <BagLights points={remaining} />}
+      {remaining.length > 0 && (
+        <>
+          <BagLights points={remaining} />
+          <NearestPointer points={remaining} />
+        </>
+      )}
     </>
   );
 }

@@ -9,6 +9,8 @@
   pointer-events: auto;
   animation: tut-in 0.3s ease-out;
 }
+/* Lời thoại đè đúng chỗ lời nhắc phím E: ẩn cho khỏi chồng chữ. */
+body:has(.tut-wrap) .poi-prompt-wrap { visibility: hidden; }
 .tut-box {
   position: relative;
   display: flex;

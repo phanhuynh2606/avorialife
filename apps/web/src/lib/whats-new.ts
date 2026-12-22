@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "23/12/2026",
     items: [
       "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo có âm thanh, lời nhắn; hết ca có bảng sao tính theo thời gian còn lại.",
+      "Dọn rác có mũi tên vàng dưới chân chỉ tới món gần nhất. Đèn lồng trước tiệm không còn che kín màn hình.",
       "Nút Bật nghe không còn che nút Quà và Nhiệm vụ. Nút Việc làm trên bản đồ nhỏ hiện dấu chọn khi bật.",
       "Bánh mì và các món đã nấu dùng được ngay trong Túi, có ghi số Thể lực hồi.",
       "Nhà hàng và Phụ quán có quầy 3D. Chạm bàn ghi món, nấu theo phiếu, bưng khay và xếp nguyên liệu cho khách.",

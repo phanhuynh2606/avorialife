@@ -430,7 +430,7 @@ export function JobTracker({ rt }: { rt: Rt }) {
     <div className="job-tracker" role="region" aria-label="Ca làm thêm">
       <span>
         <span aria-live="polite">{J[s.job].name}: {n}/{s.points.length}</span> · {timerText}
-        <small>{s.job === "cleanup" ? "Nhặt chai và hộp dưới dấu vàng." : "Đi qua cột sáng vàng để giao báo."}</small>
+        <small>{s.job === "cleanup" ? "Theo mũi tên vàng tới chai, hộp gần nhất." : "Đi qua cột sáng vàng để giao báo."}</small>
         {nextStop && <small>Điểm giao kế tiếp: <b>{nextStop}</b></small>}
         {s.job === "paper" && <small className="job-bike-tip">{PAPER_BIKE_TIP}.{s.routeMeters !== undefined && ` Tuyến phát báo dài ${s.routeMeters} m.`}</small>}
       </span>

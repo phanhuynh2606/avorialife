@@ -4,6 +4,7 @@ import { useNearbyInstances } from "../hooks/use-nearby-instances";
 import { memo, useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
+import { positionView } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HANOI_MAP, HANOI_STREET_POST, HANOI_SURFACE, planStreetLife, type HanoiPoint, type HanoiStreetPlacement } from "@avoria/game-config";
 import { HanoiFlagMapContext } from "./street-flags";
@@ -145,8 +146,11 @@ function NearLampLights({ heads, glow, count }: { heads: THREE.Vector3[]; glow: 
 // Vật liệu đèn dùng chung suốt phiên, không huỷ: StrictMode gỡ/gắn lại component sẽ huỷ vật liệu mesh còn đang vẽ
 let LAMP_MATS: ReturnType<typeof makeLampMaterials> | null = null;
 function makeLampMaterials() {
+  const lantern = new THREE.MeshStandardNodeMaterial({ color: "#ffffff", emissive: "#ff9a3c", emissiveIntensity: 0.2, roughness: 0.6 });
+  // Đứng sát cửa tiệm, camera lọt giữa dãy đèn lồng: bỏ quả nào quá gần cho khỏi choán màn hình.
+  lantern.maskNode = positionView.z.lessThan(-2.2);
   return {
-    lantern: new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ff9a3c", emissiveIntensity: 0.2, roughness: 0.6 }),
+    lantern,
     bulb: new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd59a", emissiveIntensity: 0.05, roughness: 0.3 }),
     pool: new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }),
   };
