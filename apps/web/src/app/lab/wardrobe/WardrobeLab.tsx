@@ -101,6 +101,8 @@ function Lighting({ preview }: LightingProps) {
 
 const VIEWS = ["Toàn thân", "Cận mặt", "Sau lưng"] as const;
 const BODIES = ["Nam", "Nữ"] as const;
+// Thân nam v3 đang chờ duyệt, để cạnh thân cũ cho dễ so sánh
+const MALE_BASES = ["Hiện tại", "Bản v3"] as const;
 const LIGHTS = ["Material Preview", "Nắng trưa"] as const;
 interface FramingProps {
   view: string;
@@ -220,6 +222,10 @@ export default function WardrobeLab() {
         .map((pair) => pair.split(":")),
     ),
   );
+  const [maleBase, setMaleBase] = useState<string>(
+    q.get("than") === "v3" ? "Bản v3" : "Hiện tại",
+  );
+  const base = body === "Nam" && maleBase === "Bản v3" ? "base-v3" : "base";
   const catalog = CATALOG[body]!;
   const outfit = outfits[body]!;
   const files = useMemo(() => wornFiles(catalog, outfit), [catalog, outfit]);
@@ -308,8 +314,9 @@ export default function WardrobeLab() {
           <Suspense fallback={null}>
             <Lighting preview={light === "Material Preview"} />
             <Avatar
-              key={body}
+              key={body + base}
               catalog={catalog}
+              base={base}
               files={files}
               clip={clip}
               colors={colors}
@@ -342,6 +349,14 @@ export default function WardrobeLab() {
           value={body}
           onChange={setBody}
         />
+        {body === "Nam" && (
+          <Segmented
+            label="Thân nam"
+            options={MALE_BASES}
+            value={maleBase}
+            onChange={(value) => startTransition(() => setMaleBase(value))}
+          />
+        )}
         <Segmented
           label="Ánh sáng"
           options={LIGHTS}

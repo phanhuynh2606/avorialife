@@ -280,6 +280,7 @@ function readPose(model: THREE.Object3D): Pose {
 
 interface AvatarProps {
   catalog: Catalog;
+  base: string;
   files: string[];
   clip: string;
   colors: Record<string, string>;
@@ -288,12 +289,13 @@ interface AvatarProps {
 
 export default function Avatar({
   catalog,
+  base,
   files,
   clip,
   colors,
   close,
 }: AvatarProps) {
-  const { scene } = useGLTF(catalog.dir + "base" + VERSION, true);
+  const { scene } = useGLTF(catalog.dir + base + VERSION, true);
   const { animations } = useGLTF(ANIMS);
   const ref = useGLTF(MALE01, true).scene;
   const model = useMemo(() => {

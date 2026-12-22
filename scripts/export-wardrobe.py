@@ -284,7 +284,7 @@ def fix_smile_uv(mesh):
             uv[i].uv = geometry.barycentric_transform(
                 point, *(coords[v] for v in tri.vertices), *(uv[k].uv.to_3d() for k in tri.loops)).xy
 
-if who == "nam": fix_smile_uv(O["Body_Head"].data)
+if who == "nam" and "nam_v3" not in O["Body_Head"]: fix_smile_uv(O["Body_Head"].data)
 
 # Mỗi điều kiện là một bit trong _HIDE; web bỏ tam giác có đỉnh bị che. Lưới phải cắt sẵn theo mép che,
 # nếu không mép da thành răng cưa: mask mượt cắt theo đường ngưỡng, mask thường chia mặt từ đỉnh bị che.
