@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { gradeDrivingPractice, type DrivingTraceSample } from "@avoria/domain";
+import { drivingGrader } from "@avoria/domain";
 import {
   DRIVING_STAGE,
   DRIVING_LICENSE,
@@ -29,6 +29,7 @@ export function DrivingDrill({
   const [attempt, retry] = useState(0);
   const [feedback, setFeedback] = useState("");
   const [next, setNext] = useState(1);
+  const [faults, setFaults] = useState<readonly string[]>([]);
   const [left, setLeft] = useState(drill.seconds);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -39,7 +40,7 @@ export function DrivingDrill({
       mounted = false,
       marker = -1;
     const stalled = hillStart();
-    const samples: DrivingTraceSample[] = [];
+    let grader: ReturnType<typeof drivingGrader> | undefined;
     const stop = bridge.onEvent((event) => {
       if (event.type === "cityMove" && !finished) {
         if (mounted && !event.riding) {
@@ -62,21 +63,9 @@ export function DrivingDrill({
       const now = Date.now();
       if (!start) start = now;
       const deadline = start + drill.seconds * 1000;
-      // Máy khựng thì bù mẫu tại chỗ cũ, không coi là mất dấu xe.
-      for (let at = (samples.at(-1)?.at ?? now) + 300; at < now; at += 300)
-        samples.push({ ...samples.at(-1)!, at });
-      samples.push({
-        ...pose,
-        at: now,
-        cityVisit: "drill",
-        correctVehicle: true,
-        trail: [],
-      });
-      const grade = gradeDrivingPractice(
-        samples,
-        { course, start, deadline, cityVisit: "drill" },
-        now,
-      );
+      grader ??= drivingGrader(course, deadline);
+      const grade = grader({ ...pose, at: now });
+      setFaults(grade.faults.map((fault) => fault));
       setLeft(Math.max(0, Math.ceil((deadline - now) / 1000)));
       if (
         grade.result === "running" &&
@@ -104,7 +93,7 @@ export function DrivingDrill({
         finished = true;
         setFeedback(
           grade.result === "passed"
-            ? "Hoàn thành bài luyện!"
+            ? `Hoàn thành bài luyện, ${grade.faults.length ? `mắc ${grade.faults.length} lỗi.` : "không mắc lỗi!"}`
             : (FAILURE_TEXT[grade.result] ?? "Hãy thử lại."),
         );
       }
@@ -145,6 +134,9 @@ export function DrivingDrill({
             ) || "Lái qua các vòng vàng theo thứ tự."}
           </div>
         )}
+        {faults.length > 0 && (
+          <div>Lỗi {faults.length}: {FAILURE_TEXT[faults.at(-1)!]}</div>
+        )}
         <div className="gpn-row-wrap">
           <button
             type="button"
@@ -154,6 +146,7 @@ export function DrivingDrill({
               setFeedback("");
               setLeft(drill.seconds);
               setNext(1);
+              setFaults([]);
               retry((n) => n + 1);
             }}
           >

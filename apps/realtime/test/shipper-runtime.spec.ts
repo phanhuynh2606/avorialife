@@ -118,7 +118,6 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
       () => connected ? { cityVisit: "visit", x: 1, y: 2, meters, vehicle: "bicycle" } : null,
       emit,
       shiftEnded,
-      undefined,
       syncDuty,
       undefined,
       undefined,

@@ -326,36 +326,32 @@ export function useDrivingExam(
     theoryStation,
   ]);
 
-  // Chỉ tự chấm lượt đã theo dõi từ vạch xuất phát; tải lại trang giữa bài thì máy chủ chấm tiếp.
-  const watched = useRef<string | undefined>(undefined);
   const [report, setReport] = useState<{ attemptId: string } & DrivingPracticeReport>();
-  const local = phase === PRACTICE && watched.current === attemptId;
   const activeRef = useRef(active);
   activeRef.current = active;
   const offsetRef = useRef(offset);
   offsetRef.current = offset;
-  useEffect(() => {
-    if (phase === SAFETY) watched.current = attemptId;
-  }, [phase, attemptId]);
+  const judging = inGround && !lobby && phase === PRACTICE;
   useEffect(() => {
     const attempt = activeRef.current;
-    if (!local || !attemptId || !attempt?.deadlineAt) return;
+    if (!judging || !attemptId || !attempt?.deadlineAt) return;
     return judgeDrivingPractice(
       bridge,
-      attempt.course,
+      attempt,
       Date.parse(attempt.deadlineAt) - offsetRef.current,
       lastMove.current,
-      (next) => {
+      ({ next, faults }) => {
         const current = activeRef.current;
-        if (current?.id === attemptId) apply({ ...current, next });
+        if (current?.id === attemptId)
+          apply({ ...current, next, faults: [...faults] });
       },
       (graded) => setReport({ attemptId, ...graded }),
     );
-  }, [apply, attemptId, bridge, local]);
+  }, [apply, attemptId, bridge, judging]);
   const graded = report?.attemptId === attemptId ? report : undefined;
 
   useEffect(() => {
-    if (!inCity || phase !== PRACTICE || !attemptId || (local && !graded)) return;
+    if (!inCity || phase !== PRACTICE || !attemptId || !graded) return;
     let current = true;
     let timer: ReturnType<typeof setTimeout>;
     const judge = async () => {
@@ -367,7 +363,7 @@ export function useDrivingExam(
             body: JSON.stringify({
               action: DRIVING_EXAM_ACTION.JUDGE,
               attemptId,
-              report: graded && { result: graded.result, next: graded.next },
+              report: { result: graded.result, faults: graded.faults },
             }),
           }),
         );
@@ -386,12 +382,12 @@ export function useDrivingExam(
       }
       if (current) timer = setTimeout(judge, STATUS_INTERVAL_MS);
     };
-    timer = setTimeout(judge, graded ? 0 : STATUS_INTERVAL_MS);
+    timer = setTimeout(judge, 0);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [apply, attemptId, graded, inCity, inGround, local, onChanged, phase]);
+  }, [apply, attemptId, graded, inCity, inGround, onChanged, phase]);
 
   const run = useCallback(
     async (command: Exclude<DrivingExamCommand, { action: "judge" }>) => {

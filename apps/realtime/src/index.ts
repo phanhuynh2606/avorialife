@@ -95,7 +95,7 @@ const rt = createRealtimeServer(server, {
   vehicleConfig,
   socialConfig: createConfigSource("social", db, redis),
   vehicleUpgradeConfig: createConfigSource("vehicleUpgrades", db, redis),
-  shipper: createShipperRuntime(db, redis, shipperConfig, vehicleConfig, createLicenseRuntime(db, redis)),
+  shipper: createShipperRuntime(db, redis, shipperConfig, vehicleConfig, createLicenseRuntime(db)),
   npcRide: { db, config: shipperConfig },
   recordDiscovery: (playerId, code) => recordHanoiDiscovery(db, playerId, code),
   recordEventVisit: (playerId, poiCode, now) =>

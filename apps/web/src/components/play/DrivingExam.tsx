@@ -8,6 +8,8 @@ import {
 } from "@avoria/contracts";
 import {
   DRIVING_LICENSE,
+  DRIVING_SCORE,
+  drivingScore,
   DRIVING_EXAM_SHOP_POI,
   DRIVING_STAGE,
   DRIVING_COURSE_LAYOUT,
@@ -32,15 +34,15 @@ export const FAILURE_TEXT: Record<string, string> = {
     "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
   [DRIVING_THEORY_RESULT.CRITICAL]:
     "Trượt lý thuyết vì trả lời sai câu điểm liệt.",
-  off_course: "Xe ra ngoài vạch hoặc bỏ qua cọc theo thứ tự.",
+  off_course: "Xe ra ngoài vạch.",
   no_stop: "Không dừng hẳn trước vạch dừng (người đi bộ, dốc hoặc đường sắt).",
   red_light: "Vượt đèn đỏ ở ngã tư.",
   too_slow: "Chưa đạt 20 km/h ở bài tăng tốc.",
-  update_required: "Cần cập nhật trò chơi để ghi nhận hướng xe khi lùi.",
   no_reverse: "Cần chạy quá ô rồi lùi vào chuồng.",
   rollback: "Xe tụt dốc quá 0,5 m.",
   wheel_track: "Bánh phải đã ra ngoài vệt.",
   no_park: "Chưa dừng hẳn trong ô đỗ.",
+  score: `Sa hình còn dưới ${DRIVING_SCORE.pass} điểm.`,
   timeout: "Hết giờ thực hành.",
   interrupted: "Mất dấu xe, đổi phiên phố hoặc rời xe trong khi thi.",
   abandoned: "Bạn đã bỏ lượt thi.",
@@ -361,6 +363,8 @@ export function DrivingExamHud({
   const scale = 22 / Math.max(distance, 8);
   const canSit = theory && exam.lobby && exam.stations.theory && !vehicleReason;
   useSitShortcut(canSit ? onTheory : undefined);
+  const faults = attempt.faults ?? [];
+  const lastFault = useRecentFault(faults);
   const step = practicing || returning ? 2 : theory ? 0 : 1;
   const tip = returning
     ? exam.stations.riding
@@ -419,6 +423,7 @@ export function DrivingExamHud({
                 : practicing
                   ? (stageName ?? "Sa hình")
                   : "Chuẩn bị thực hành"}
+            {practicing && <b> · {drivingScore(faults.length)} điểm</b>}
           </small>
         </span>
         {position && exam.target && (
@@ -465,6 +470,11 @@ export function DrivingExamHud({
         ))}
       </ol>
       <p className={vehicleReason ? styles.warn : styles.tip}>{tip}</p>
+      {practicing && lastFault && (
+        <p className={styles.warn} role="status">
+          −{DRIVING_SCORE.fault} điểm. {FAILURE_TEXT[lastFault]}
+        </p>
+      )}
       {practicing && (
         <div
           className={styles.track}
@@ -627,6 +637,19 @@ export function stageTip(kind: string, step: number, layout?: number) {
   return undefined;
 }
 
+const FAULT_NOTICE_MS = 5000;
+/** Lỗi vừa bị trừ điểm, hiện vài giây rồi ẩn. */
+function useRecentFault(faults: readonly string[]) {
+  const [seen, setSeen] = useState(faults.length);
+  const count = faults.length;
+  useEffect(() => {
+    if (count === seen) return;
+    const timer = setTimeout(() => setSeen(count), FAULT_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [count, seen]);
+  return count > seen ? faults.at(-1) : undefined;
+}
+
 function useClock(offset: number) {
   const [, setNow] = useState(Date.now);
   useEffect(() => {
@@ -638,9 +661,12 @@ function useClock(offset: number) {
 
 export function drivingExamOutcome(attempt: DrivingExamView) {
   if (attempt.phase === PASSED)
-    return `Đậu bằng ${attempt.license}! Đến Văn phòng Phường để nâng hạng Shipper.`;
+    return `Đậu bằng ${attempt.license}${attempt.faults ? ` với ${drivingScore(attempt.faults.length)} điểm` : ""}! Đến Văn phòng Phường để nâng hạng Shipper.`;
   if (attempt.phase === FAILED)
-    return FAILURE_TEXT[attempt.result ?? ""] ?? "Lượt thi chưa đạt.";
+    return [
+      FAILURE_TEXT[attempt.result ?? ""] ?? "Lượt thi chưa đạt.",
+      ...[...new Set(attempt.faults)].map((fault) => FAILURE_TEXT[fault]),
+    ].join(" ");
   return null;
 }
 

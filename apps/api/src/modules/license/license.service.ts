@@ -1,4 +1,3 @@
-import { DrivingTraceSampleSchema } from "@avoria/contracts";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
 import {
@@ -16,14 +15,13 @@ import {
   type Prisma,
 } from "@avoria/database";
 import {
-  DRIVING_PATH_GRACE_MS,
   drivingExamStart,
-  drivingPathKey,
-  gradeDrivingPractice,
   gradeDrivingTheory,
 } from "@avoria/domain";
 import {
   DRIVING_LICENSE,
+  DRIVING_SCORE,
+  drivingScore,
   DRIVING_GROUND,
   DRIVING_CHECK_IN,
   DRIVING_STATIONS,
@@ -41,12 +39,15 @@ import {
   type DrivingExamBoard,
   type DrivingExamCommand,
   type DrivingExamView,
+  type DrivingFault,
 } from "@avoria/contracts";
 import { lockPlayer } from "../../common/player-state";
 import { assertNearPoi } from "../../common/poi-range";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 
+// Chờ client báo kết quả sát giờ trước khi đóng lượt vì hết giờ.
+const REPORT_GRACE_MS = 10_000;
 const { THEORY, SAFETY, PRACTICE, FAILED, PASSED } = DrivingExamPhase;
 const activePhases = [THEORY, SAFETY, PRACTICE];
 const isActive = (attempt: DrivingExamAttempt) =>
@@ -81,6 +82,7 @@ function view(
     deadlineAt: attempt.deadlineAt?.toISOString() ?? null,
     retryAt: attempt.retryAt?.toISOString() ?? null,
     result: attempt.result,
+    faults: attempt.faults as DrivingFault[],
     next,
     course: snapshot.course,
     questions:
@@ -95,7 +97,7 @@ function view(
   };
 }
 
-// PO chọn để client chấm sa hình (23/12/2026); máy chủ chỉ loại lượt đậu nhanh hơn xe chạy hết đường.
+// PO chọn để client chấm sa hình (23/12/2026); máy chủ chỉ lưu và loại lượt đậu nhanh hơn xe chạy hết đường.
 const MAX_COURSE_MPS = 20;
 const minPracticeMs = ({ checkpoints }: Snapshot["course"]) =>
   (checkpoints.reduce(
@@ -147,7 +149,7 @@ export class LicenseService {
         .map((attempt) =>
           attempt.phase === PRACTICE &&
           attempt.deadlineAt &&
-          now >= attempt.deadlineAt.getTime() + DRIVING_PATH_GRACE_MS
+          now >= attempt.deadlineAt.getTime() + REPORT_GRACE_MS
             ? this.advance(playerId, {
                 action: DRIVING_EXAM_ACTION.JUDGE,
                 attemptId: attempt.id,
@@ -289,10 +291,11 @@ export class LicenseService {
             data,
           }),
         );
-      const fail = (result: string, failedAt = now) =>
+      const fail = (result: string, failedAt = now, faults: string[] = []) =>
         save({
           phase: FAILED,
           result,
+          faults,
           retryAt: new Date(failedAt.getTime() + snapshot.retryCooldown * 1000),
         });
       if (command.action === DRIVING_EXAM_ACTION.ABANDON)
@@ -346,61 +349,32 @@ export class LicenseService {
         command.action === DRIVING_EXAM_ACTION.JUDGE &&
         attempt.phase === PRACTICE &&
         attempt.startedAt &&
-        attempt.deadlineAt &&
-        attempt.cityVisit
+        attempt.deadlineAt
       ) {
-        if (command.report) {
-          const { result } = command.report;
-          const fastest =
-            attempt.startedAt.getTime() + minPracticeMs(snapshot.course);
-          if (result !== "passed" || now.getTime() < fastest)
-            return fail(
-              result === "passed" ? "interrupted" : result,
-              result === "timeout" ? attempt.deadlineAt : now,
-            );
-          return save(await this.pass(tx, player, attempt.license));
-        }
-        const samples = (await this.redis.readList(drivingPathKey(attempt.id)))
-          .reverse()
-          .map((raw) => DrivingTraceSampleSchema.parse(JSON.parse(raw)));
-        const start = attempt.startedAt.getTime();
-        const deadline = attempt.deadlineAt.getTime();
-        const { result, next } = gradeDrivingPractice(
-          samples,
-          {
-            course: snapshot.course,
-            start,
-            deadline,
-            cityVisit: attempt.cityVisit,
-          },
-          now.getTime(),
-        );
-        // Chờ nhịp ghi cuối để vẫn tính lượt qua đích sát giờ.
+        const { report } = command;
+        if (!report)
+          return now.getTime() < attempt.deadlineAt.getTime() + REPORT_GRACE_MS
+            ? view(attempt)
+            : fail("timeout", attempt.deadlineAt);
+        const { result, faults } = report;
+        if (result === "timeout")
+          return fail(result, attempt.deadlineAt, faults);
+        if (result === "score") return fail(result, now, faults);
         if (
-          result === "running" ||
-          (result === "timeout" &&
-            now.getTime() < deadline + DRIVING_PATH_GRACE_MS)
+          drivingScore(faults.length) < DRIVING_SCORE.pass ||
+          now.getTime() <
+            attempt.startedAt.getTime() + minPracticeMs(snapshot.course)
         )
-          return view(attempt, next);
-        if (result !== "passed")
-          return fail(result, result === "timeout" ? attempt.deadlineAt : now);
-        return save(await this.pass(tx, player, attempt.license));
+          throw new BadRequestException("Kết quả sa hình không hợp lệ");
+        if (!player.drivingLicenses.includes(attempt.license))
+          await tx.player.update({
+            where: { id: playerId },
+            data: { drivingLicenses: { push: attempt.license } },
+          });
+        return save({ phase: PASSED, result, faults });
       }
       return view(attempt);
     });
-  }
-
-  private async pass(
-    tx: Prisma.TransactionClient,
-    player: { id: string; drivingLicenses: string[] },
-    license: string,
-  ) {
-    if (!player.drivingLicenses.includes(license))
-      await tx.player.update({
-        where: { id: player.id },
-        data: { drivingLicenses: { push: license } },
-      });
-    return { phase: PASSED, result: "passed" };
   }
 
   private async assertLobbyStation(

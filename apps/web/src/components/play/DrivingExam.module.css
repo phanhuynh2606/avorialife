@@ -30,6 +30,13 @@
   width: min(420px, calc(100vw - 24px));
 }
 
+/* Màn dọc: bảng rộng gần hết màn nên xếp dưới nút "+" và điện thoại, tránh che đồng hồ. */
+@media (max-width: 560px) {
+  .hud.center {
+    inset-block-start: max(104px, calc(env(safe-area-inset-top) + 96px));
+  }
+}
+
 .hud.center .title strong {
   font-size: 17px;
 }

@@ -1,20 +1,6 @@
 import { z } from "zod";
 
 export const DrivingYawSchema = z.number().finite().min(-Math.PI).max(Math.PI);
-export const DrivingTracePointSchema = z.object({
-  x: z.number().finite(),
-  y: z.number().finite(),
-  at: z.number().finite(),
-  cityVisit: z.string(),
-  correctVehicle: z.boolean(),
-  yaw: DrivingYawSchema.optional(),
-});
-export type DrivingTracePoint = z.infer<typeof DrivingTracePointSchema>;
-export const DrivingTraceSampleSchema = DrivingTracePointSchema.extend({
-  trail: z.array(DrivingTracePointSchema),
-  overflow: z.boolean().optional(),
-});
-
 export const DRIVING_EXAM_ACTION = {
   START: "start",
   THEORY: "theory",
@@ -23,24 +9,23 @@ export const DRIVING_EXAM_ACTION = {
   ABANDON: "abandon",
 } as const;
 
-export const DRIVING_PRACTICE_RESULT = { RUNNING: "running", PASSED: "passed" } as const;
+/** Lỗi sa hình, mỗi lỗi trừ điểm chứ không dừng lượt thi. */
+export const DrivingFaultSchema = z.enum([
+  "off_course",
+  "no_stop",
+  "red_light",
+  "rollback",
+  "wheel_track",
+  "no_reverse",
+  "no_park",
+  "too_slow",
+]);
+export type DrivingFault = z.infer<typeof DrivingFaultSchema>;
+/** Kết quả sa hình do client chấm; máy chủ chỉ lưu. */
 const DrivingPracticeReportSchema = z
   .object({
-    result: z.enum([
-      DRIVING_PRACTICE_RESULT.PASSED,
-      "interrupted",
-      "rollback",
-      "wheel_track",
-      "update_required",
-      "off_course",
-      "no_stop",
-      "red_light",
-      "no_reverse",
-      "no_park",
-      "too_slow",
-      "timeout",
-    ]),
-    next: z.number().int().nonnegative(),
+    result: z.enum(["passed", "score", "timeout"]),
+    faults: z.array(DrivingFaultSchema).max(20),
   })
   .strict();
 export type DrivingPracticeReport = z.infer<typeof DrivingPracticeReportSchema>;
@@ -67,7 +52,7 @@ export const DrivingExamCommandSchema = z.discriminatedUnion("action", [
     .object({
       action: z.literal(DRIVING_EXAM_ACTION.JUDGE),
       ...attempt,
-      /** Kết quả client tự chấm. Bỏ trống thì máy chủ chấm theo đường xe đã ghi. */
+      /** Bỏ trống để đóng lượt đã hết giờ mà client không báo kết quả. */
       report: DrivingPracticeReportSchema.optional(),
     })
     .strict(),
@@ -99,6 +84,8 @@ export const DrivingExamViewSchema = z.object({
   deadlineAt: z.string().datetime().nullable(),
   retryAt: z.string().datetime().nullable(),
   result: z.string().nullable(),
+  /** Lỗi sa hình đã bị trừ điểm. */
+  faults: z.array(DrivingFaultSchema).optional(),
   next: z.number().int().nonnegative(),
   course: z.object({
     checkpoints: z.array(point),

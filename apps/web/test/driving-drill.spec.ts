@@ -5,7 +5,7 @@ import {
   EXAM_VEHICLES,
   drivingGroundWalkable,
 } from "@avoria/game-config";
-import { gradeDrivingPractice } from "@avoria/domain";
+import { drivingGrader } from "@avoria/domain";
 import {
   hillStart,
   drillStages,
@@ -39,20 +39,11 @@ for (const license of Object.values(DRIVING_LICENSE)) {
       ).toBe(true);
       expect(course.checkpoints.length).toBeGreaterThan(1);
       expect(course.checkpoints[1]).toEqual(full.checkpoints[first + 1]);
-      const exam = { course, start: 0, deadline: 1000, cityVisit: "test" };
-      const sample = {
-        ...spawn,
-        yaw: spawn.vehicleYaw,
-        at: 0,
-        cityVisit: "test",
-        correctVehicle: true,
-        trail: [],
-      };
-      expect(gradeDrivingPractice([sample], exam, 0).result).toBe("running");
-      expect(
-        gradeDrivingPractice([{ ...sample, x: 0, y: 0 }], exam, 0).result,
-      ).toBe("off_course");
-      expect(gradeDrivingPractice([sample], exam, 1000).result).toBe("timeout");
+      const sample = { ...spawn, yaw: spawn.vehicleYaw, at: 0 };
+      const step = drivingGrader(course, 1000);
+      expect(step(sample).result).toBe("running");
+      expect(step({ ...sample, x: 0, y: 0, at: 500 }).faults).toContain("off_course");
+      expect(step({ ...sample, at: 1001 }).result).toBe("timeout");
     },
   );
 }

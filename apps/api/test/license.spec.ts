@@ -7,7 +7,6 @@ import {
   DrivingExamViewSchema,
 } from "@avoria/contracts";
 import { type DrivingExamAttempt, type PrismaClient } from "@avoria/database";
-import { DRIVING_PATH_GRACE_MS, drivingPathKey } from "@avoria/domain";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   DRIVING_STATIONS,
@@ -57,7 +56,6 @@ function fixture(
   };
   let lobby: { x: number; y: number } | undefined = DRIVING_CHECK_IN;
   let examPresence: object | undefined;
-  const paths = new Map<string, string[]>();
   const tx = {
     playerVehicle: {
       findMany: vi.fn(async () => ownedKinds.map((kind) => ({ kind }))),
@@ -135,7 +133,6 @@ function fixture(
           lobby,
         }),
       }),
-    readList: async (key: string) => paths.get(key) ?? [],
   };
   const config = {
     get: async (domain: string) => ({
@@ -150,7 +147,6 @@ function fixture(
   return {
     service,
     tx,
-    paths,
     now,
     player,
     snapshot: () => DrivingExamSnapshotSchema.parse(attempt?.snapshot),
@@ -367,7 +363,7 @@ it("kết thúc lượt hết giờ khi quay lại sau lúc mất kết nối", 
   });
   goToStart(id);
   await service.advance("player", { action: SAFETY, attemptId: id });
-  vi.setSystemTime(now + 120_000 + DRIVING_PATH_GRACE_MS);
+  vi.setSystemTime(now + 3_600_000);
   expect((await service.board("player")).attempts).toEqual([
     expect.objectContaining({ id, phase: FAILED, result: "timeout" }),
   ]);
@@ -396,7 +392,7 @@ it("bỏ lượt đang chạy sa hình và áp dụng thời gian chờ", async 
   });
 });
 
-it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi hợp lệ", async () => {
+it("chỉ cấp bằng sau khi đúng quy trình và client báo đậu", async () => {
   vi.useFakeTimers();
   const {
     service,
@@ -405,7 +401,6 @@ it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi h
     goToStart,
     goToTheory,
     leaveExam,
-    paths,
     player,
     tx,
   } = fixture();
@@ -414,8 +409,7 @@ it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi h
     (await service.advance("player", { action: JUDGE, attemptId: id })).phase,
   ).toBe("THEORY");
   expect(player.drivingLicenses).toEqual([]);
-  const { course, questions } = snapshot();
-  const sampleMs = shipper.arrivalSampleMs;
+  const { questions } = snapshot();
   const theory = {
     action: THEORY,
     attemptId: id,
@@ -442,34 +436,29 @@ it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi h
   expect(
     (await service.advance("player", { action: SAFETY, attemptId: id })).phase,
   ).toBe(PRACTICE);
-  const samples = course.checkpoints.map((point, index) => ({
-    ...point,
-    at: now + (index + 1) * sampleMs,
-    cityVisit: "visit",
-    correctVehicle: true,
-    trail: [],
-  }));
-  paths.set(
-    drivingPathKey(id),
-    samples.map((sample) => JSON.stringify(sample)).reverse(),
-  );
-  vi.setSystemTime(samples.at(-1)!.at);
-  expect(
-    (await service.advance("player", { action: JUDGE, attemptId: id })).phase,
-  ).toBe(PASSED);
-  expect(
-    (await service.advance("player", { action: JUDGE, attemptId: id })).phase,
-  ).toBe(PASSED);
+  vi.setSystemTime(now + 60_000);
+  const judge = { action: JUDGE, attemptId: id } as const;
+  // Chưa có kết quả từ client thì lượt thi vẫn mở.
+  expect((await service.advance("player", judge)).phase).toBe(PRACTICE);
+  const report = { result: "passed", faults: ["off_course"] } as const;
+  const passed = { ...judge, report: { ...report, faults: [...report.faults] } };
+  expect(await service.advance("player", passed)).toMatchObject({
+    phase: PASSED,
+    faults: ["off_course"],
+  });
+  expect((await service.advance("player", passed)).phase).toBe(PASSED);
   expect(player.drivingLicenses).toEqual(["A1"]);
   expect(tx.player.update).toHaveBeenCalledTimes(1);
 });
 
-it("nhận kết quả sa hình do client chấm, loại lượt đậu nhanh hơn xe chạy hết đường", async () => {
+it("lưu kết quả sa hình client gửi, từ chối lượt đậu vô lý", async () => {
   vi.useFakeTimers();
-  for (const [seconds, sent, phase, result] of [
-    [60, "passed", PASSED, "passed"],
-    [2, "passed", FAILED, "interrupted"],
-    [60, "off_course", FAILED, "off_course"],
+  const five = Array<"off_course">(5).fill("off_course");
+  for (const [seconds, result, faults, saved] of [
+    [60, "score", five, true],
+    [60, "timeout", [], true],
+    [60, "passed", five, false],
+    [2, "passed", [], false],
   ] as const) {
     const { service, now, snapshot, goToStart, goToTheory, player } = fixture();
     vi.setSystemTime(now);
@@ -483,14 +472,15 @@ it("nhận kết quả sa hình do client chấm, loại lượt đậu nhanh h�
     goToStart(id);
     await service.advance("player", { action: SAFETY, attemptId: id });
     vi.setSystemTime(now + seconds * 1000);
-    expect(
-      await service.advance("player", {
-        action: JUDGE,
-        attemptId: id,
-        report: { result: sent, next: 3 },
-      }),
-    ).toMatchObject({ phase, result });
-    expect(player.drivingLicenses).toEqual(phase === PASSED ? ["A1"] : []);
+    const sent = service.advance("player", {
+      action: JUDGE,
+      attemptId: id,
+      report: { result, faults: [...faults] },
+    });
+    if (saved)
+      await expect(sent).resolves.toMatchObject({ phase: FAILED, result, faults });
+    else await expect(sent).rejects.toThrow("không hợp lệ");
+    expect(player.drivingLicenses).toEqual([]);
   }
 });
 
