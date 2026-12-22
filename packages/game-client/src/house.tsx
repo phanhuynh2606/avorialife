@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { useDispose } from "./hooks/use-dispose";
 import * as THREE from "three/webgpu";
 import { YARD_LAMP, houseSize } from "./farm/layout";
-import { E, makeKit, slopeFrame, v } from "./kit";
+import { E, makeKit, slopeFrame, strawSlope, v } from "./kit";
 import { Tree } from "./trees";
 
 // Bảng màu lấy từ ô màu của bản vẽ
@@ -48,7 +48,8 @@ const T = 0.2; // dày tường
 const BASE = 0.55; // chân tường đá
 
 function build(level: HouseLevel) {
-  const { add, box, rnd, finish } = makeKit(COLORS, 11);
+  const K = makeKit(COLORS, 11);
+  const { add, box, rnd, finish } = K;
   const { W, D, porch, wing } = houseSize(level),
     front = D / 2 + porch,
     P = level === 1 ? 0.22 : 0.4, // cao nền
@@ -187,20 +188,7 @@ function build(level: HouseLevel) {
       rw = W + 1;
     gables(W, D, top, 0, slope);
     for (const s of [-1, 1]) {
-      const { q } = slopeFrame(v(0, -slope, s), v(1, 0, 0));
-      const run = D / 2 + eave,
-        d = v(0, -slope, s).normalize(),
-        len = run * Math.hypot(1, slope),
-        n = 6;
-      add("strawDark", box(rw - 0.1, 0.2, len), v(0, ry + 0.16, 0).addScaledVector(d, len / 2), q, 0.02);
-      for (let k = 0; k < n; k++)
-        for (let x = -rw / 2; x <= rw / 2; x += 0.085) {
-          const l = (len / n) * 1.5 + rnd() * 0.3;
-          const at = v(x + rnd() * 0.06, ry + 0.3 + rnd() * 0.05, 0).addScaledVector(d, ((k + 0.7) * len) / n + rnd() * 0.12);
-          // nắm rơm: ống 3 cạnh, gốc to ngọn nhỏ, chĩa nhẹ ra ngoài và lệch hướng nhau
-          const tuft = new THREE.CylinderGeometry(0.035, 0.07, l, 3, 1, true).rotateX(-Math.PI / 2).rotateX(0.07).rotateY(rnd() * 0.16);
-          add(rnd() > 0.2 ? "strawDark" : "straw", tuft, at, q, 0.2);
-        }
+      strawSlope(K, ["straw", "strawDark"], v(0, ry + 0.16, 0), v(0, -slope, s), v(1, 0, 0), rw, (D / 2 + eave) * Math.hypot(1, slope));
     }
     add("strawDark", new THREE.CylinderGeometry(0.2, 0.2, rw + 0.1, 8), [0, ry + 0.24, 0], E(0, 0, Math.PI / 2), 0.05);
     for (let x = -rw / 2 + 0.4; x < rw / 2; x += 0.9) add("bamboo", new THREE.TorusGeometry(0.23, 0.035, 5, 10), [x, ry + 0.24, 0], E(0, Math.PI / 2, 0));

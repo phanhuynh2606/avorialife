@@ -4,14 +4,15 @@
 import { useMemo } from "react";
 import { useDispose } from "./hooks/use-dispose";
 import * as THREE from "three/webgpu";
-import { E, makeKit, slopeFrame, v } from "./kit";
+import { E, makeKit, strawSlope, v } from "./kit";
 
 // Bảng màu lấy từ ô màu của bản vẽ
 const COLORS = {
   bamboo: "#e8b060",
   wood: "#b97d45",
   rope: "#6e4529",
-  thatch: "#e2ad5c",
+  thatch: "#e0b65c",
+  thatchDark: "#d9ad5a",
   soil: "#9c6a42",
   grass: "#7fa83a",
 } as const;
@@ -21,7 +22,8 @@ export type CoopTier = 1 | 2 | 3;
 export const coopHalfSize = (tier: CoopTier): [number, number] => [2.4 + (tier - 1) * 0.5, 1.9 + (tier - 1) * 0.3];
 
 function build(tier: CoopTier, open: boolean) {
-  const { add, box, rod, rnd, finish } = makeKit(COLORS);
+  const kit = makeKit(COLORS);
+  const { add, box, rod, rnd, finish } = kit;
   /** Ống tre có đốt; open = đầu trên cắt rỗng như cột rào trong bản vẽ. */
   const bamboo = (a: THREE.Vector3, b: THREE.Vector3, r: number, open = false) =>
     rod("bamboo", a, b, r, { open, inner: "rope", nodePart: "wood" });
@@ -143,40 +145,9 @@ function build(tier: CoopTier, open: boolean) {
       add("wood", box(0.045, h, (z1 - z0) / n - 0.015), [side, wy + h / 2, z]);
     }
   }
-  /**
-   * Lợp tranh như thực vật dạng thẻ (vegetation leaf cards): mỗi lá là thanh mỏng thuôn, xếp hàng từ
-   * mép mái lên nóc, hàng trên đè hàng dưới; chiều dài + góc rủ ngẫu nhiên làm mép mái lởm chởm.
-   */
-  const thatchSlope = (
-    origin: THREE.Vector3, // điểm giữa mép trên (nóc)
-    down: THREE.Vector3, // hướng dốc xuống (đơn vị)
-    across: THREE.Vector3, // hướng dọc nóc (đơn vị)
-    length: number,
-    width: number,
-    rows: number,
-  ) => {
-    const { q: qBase, normal } = slopeFrame(down, across);
-    for (let row = rows - 1; row >= 0; row--) {
-      const t = (row + 0.5) / rows;
-      const n = Math.round(width / 0.13);
-      for (let i = 0; i < n; i++) {
-        const bladeLen = length / rows + 0.3 + rnd() * 0.18 + (row === rows - 1 ? 0.12 : 0);
-        const bw = width / n + 0.04 + rnd() * 0.04;
-        // Lá thuôn đầu: hộp dẹt có đáy hẹp hơn
-        const g = new THREE.CylinderGeometry(bw * 0.35, bw * 0.5, bladeLen, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.12).rotateX(Math.PI / 2);
-        const off = (i + 0.5 + (row % 2) * 0.5) / n - 0.5;
-        const p = origin
-          .clone()
-          .addScaledVector(across, off * width)
-          .addScaledVector(down, t * length)
-          .addScaledVector(normal, 0.05 + (rows - row) * 0.025);
-        const q = qBase.clone().multiply(new THREE.Quaternion().setFromEuler(E(0.06 + rnd() * 0.12, rnd() * 0.15, rnd() * 0.08)));
-        add("thatch", g, p, q, 0.12);
-      }
-    }
-  };
   for (const s of [-1, 1])
-    thatchSlope(v(cx, ridge, cz), v(0, -(ridge - eave), s * half).normalize(), v(1, 0, 0), slopeLen, span, 5);
+    strawSlope(kit, ["thatch", "thatchDark"], v(cx, ridge, cz), v(0, -(ridge - eave), s * half), v(1, 0, 0), span, slopeLen);
+  add("thatchDark", new THREE.CylinderGeometry(0.15, 0.15, span + 0.05, 8), [cx, ridge + 0.05, cz], E(0, 0, Math.PI / 2), 0.05);
   // Nóc: thanh tre lớn buộc dây + cặp tre chéo bắt chéo trên nóc ở hai đầu
   bamboo(v(x0 - 0.6, ridge + 0.12, cz), v(x1 + 0.6, ridge + 0.12, cz), 0.1, true);
   for (const x of [x0 - 0.2, x1 + 0.2]) {
@@ -206,7 +177,7 @@ function build(tier: CoopTier, open: boolean) {
       add("thatch", box(cell - 0.15, 0.14, 0.3), [nx0 + (c + 0.5) * cell, ny + 0.1 + k * 0.12, (nz0 + nz1) / 2 + (k ? -0.12 : 0.1)], E(0, rnd() * 0.2, 0), 0.06);
   const lt = v(nx0 - 0.05, wy - 0.05, cz);
   const lb = v(nx1 + 0.35, ny + nh + 0.12, cz);
-  thatchSlope(lt, lb.clone().sub(lt).normalize(), v(0, 0, 1), lt.distanceTo(lb), nz1 - nz0 + 0.7, 3);
+  strawSlope(kit, ["thatch", "thatchDark"], lt, lb.clone().sub(lt), v(0, 0, 1), nz1 - nz0 + 0.7, lt.distanceTo(lb));
 
   // ── Sào đậu trong sân
   bamboo(v(-0.9, 0, 1.2), v(-0.9, 0.5, 1.2), 0.05);
@@ -249,8 +220,8 @@ export function ChickenCoop(props: {
           <meshStandardMaterial
             vertexColors
             roughness={p === "bamboo" ? 0.55 : 0.9}
-            flatShading={p === "thatch" || p === "rope"}
-            side={p === "bamboo" || p === "thatch" ? THREE.DoubleSide : THREE.FrontSide}
+            flatShading={p.startsWith("thatch") || p === "rope"}
+            side={p === "bamboo" || p.startsWith("thatch") ? THREE.DoubleSide : THREE.FrontSide}
           />
         </mesh>
       ))}

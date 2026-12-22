@@ -7,6 +7,7 @@ import {
   nearestPalette,
   legacyOutfit,
   WardrobeSchema,
+  parseStoredConfigPayload,
 } from "../src";
 describe("Tủ đồ", () => {
   it("bỏ món sai giới, trùng vị trí, thiếu điều kiện và màu lạ", () => {
@@ -55,4 +56,11 @@ describe("Tủ đồ", () => {
       );
     }
   });
+});
+
+it("bản giá phát hành trước khi thêm món mới vẫn đọc được", () => {
+  const { polo: _polo, ...items } = cfg.items;
+  const read = parseStoredConfigPayload("wardrobe", { ...cfg, items: { ...items, hoodie: { ...items.hoodie, priceXu: 777 } } });
+  expect(read.items.polo).toEqual(cfg.items.polo);
+  expect(read.items.hoodie?.priceXu).toBe(777);
 });

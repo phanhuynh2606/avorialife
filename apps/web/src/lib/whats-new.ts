@@ -12,6 +12,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Đứng xa ruộng chỉ thấy biểu tượng cây chín, lại gần mới hiện đủ việc cần làm để không che cây.",
       "Nhà tắm, giếng, bếp củi, rương, bảng nhật ký và dây phơi trong vườn được xếp lại chỗ cho khớp nhà mới.",
       "Bấm vào cây khế khi chưa đủ cấp sẽ báo cấp được hái quả, không còn nhắc mua cây giống.",
+      "Ban ngày cổng chuồng gà mở, gà vịt ra ngoài đi dạo rồi tối tự về ngủ. Bò và lợn cũng đi lại trong sân.",
+      "Chuồng gà, chuồng lợn có mái rơm mới. Quanh vườn có rặng cây xa thay cho dãy nhà cao tầng xám.",
     ],
   },
   {

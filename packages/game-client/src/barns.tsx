@@ -3,7 +3,7 @@
 // Bản low-poly cách điệu, cũ: gỗ bạc màu lệch tông, rêu trên mái/chân tường, ngói xô lệch, vôi bong lộ gạch, vũng bùn.
 import { useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { E, makeKit } from "./kit";
+import { E, makeKit, puddleShape, strawSlope } from "./kit";
 
 const COLORS = {
   wood: "#a8743f",
@@ -15,8 +15,9 @@ const COLORS = {
   moss: "#6f8f3a",
   hay: "#e2b94a",
   dirt: "#b88a5a",
-  mud: "#6e4c32",
-  puddle: "#7d8a8c",
+  dirtWet: "#a67a4e",
+  mud: "#7a5638",
+  puddle: "#6b5442",
   stone: "#a7a39a",
   water: "#5fb0c8",
   feed: "#7fae3a",
@@ -28,8 +29,8 @@ const COLORS = {
   lime: "#e8e2d4",
   limeDirt: "#cfc6b2",
   brick: "#b8604a",
-  thatch: "#c9a35a",
-  thatchOld: "#a8905a",
+  thatch: "#d8b05c",
+  thatchOld: "#cba25a",
   rope: "#c9a060",
   streak: "#4a3a2c",
 } as const;
@@ -105,7 +106,7 @@ function buildCow(tier: BarnTier) {
     H = 2.1; // thân lán
   // ── nền: sân đất trước + nền trong lán
   B("dirt", W + 0.3, 0.04, D + YARD + 0.3, 0, 0.02, YARD / 2);
-  for (let i = 0; i < 4 + tier * 2; i++) put("mud", new THREE.CircleGeometry(0.25 + Math.abs(K.rnd()) * 0.25, 10).rotateX(-Math.PI / 2), K.rnd() * (W - 1), 0.045, D / 2 + YARD / 2 + K.rnd() * YARD * 0.8);
+  for (let i = 0; i < 4 + tier * 2; i++) put("dirtWet", puddleShape(0.35 + Math.abs(K.rnd()) * 0.5, K.rnd), K.rnd() * (W - 1.6), 0.045 + i * 0.001, D / 2 + YARD / 2 + K.rnd() * YARD * 0.8);
   // ── khung: 6 cột + xà đầu cột + chống chéo
   // cột cách nhau ≤ 2,2 m
   const bays = Math.ceil(W / 2.2),
@@ -210,20 +211,25 @@ function buildPig(tier: BarnTier) {
     T = 0.18;
   // ── nền bùn + vũng nước
   B("mud", W, 0.04, D, 0, 0.02, 0);
-  for (let i = 0; i < 4; i++) put("puddle", new THREE.CircleGeometry(0.18 + Math.abs(K.rnd()) * 0.2, 12).rotateX(-Math.PI / 2), K.rnd() * 2, 0.045, 0.3 + K.rnd() * 1.6);
-  put("puddle", new THREE.CircleGeometry(0.35, 12).rotateX(-Math.PI / 2).scale(1.4, 1, 1), 0.2, 0.012, D / 2 + 0.35);
+  for (let i = 0; i < 4; i++) put("puddle", puddleShape(0.2 + Math.abs(K.rnd()) * 0.3, K.rnd, 1.5), K.rnd() * 2, 0.045 + i * 0.001, 0.3 + K.rnd() * 1.6);
+  put("dirtWet", puddleShape(0.5, K.rnd, 1.5), 0.1, 0.025, D / 2 + 0.35);
   // ── tường gạch quét vôi: 3 mặt + 2 đoạn trước chừa cổng; vôi bong lộ mảng gạch đỏ, chân tường ố + rêu
   const wall = (len: number, x: number, z: number, ry: number) => {
     put("lime", K.box(len, WH, T), x, WH / 2, z, 0, ry, 0, 0.05);
     put("limeDirt", K.box(len + 0.01, 0.22, T + 0.01), x, 0.11, z, 0, ry, 0, 0.05);
     const ax = Math.cos(ry), az = -Math.sin(ry);
-    for (let i = 0; i < Math.round(len * 1.6); i++) {
-      const t = K.rnd() * (len - 0.4),
-        y = 0.25 + Math.abs(K.rnd()) * (WH - 0.4);
+    // vôi bong: mảng vữa mép lượn, giữa lộ vài hàng gạch so le như tường thật
+    for (let i = 0; i < Math.ceil(len * 0.45); i++) {
+      const t = K.rnd() * (len - 1.2), y = 0.42 + K.rnd() * 0.12, r = 0.24 + Math.abs(K.rnd()) * 0.16;
       for (const side of [-1, 1]) {
-        const nx = -az * side * (T / 2 + 0.006),
-          nz = ax * side * (T / 2 + 0.006);
-        for (let b = 0; b < 3; b++) put("brick", K.box(0.2, 0.07, 0.012), x + ax * (t + (b % 2) * 0.1) + nx, y + b * 0.09, z + az * (t + (b % 2) * 0.1) + nz, 0, ry, 0, 0.12);
+        const at = (u: number, h: number, out: number): [number, number, number] => [x + ax * (t + u) - az * side * (T / 2 + out), h, z + az * (t + u) + ax * side * (T / 2 + out)];
+        const face = ry + (side > 0 ? 0 : Math.PI);
+        put("limeDirt", puddleShape(r, K.rnd, 1.5).rotateX(Math.PI / 2), ...at(0, y, 0.004), 0, face, 0, 0.04);
+        for (let row = -3; row <= 3; row++)
+          for (let col = -3; col <= 3; col++) {
+            const u = col * 0.17 + (row % 2 ? 0.085 : 0), h = row * 0.075;
+            if (Math.hypot(u / 1.35, h) < r * 0.78) put("brick", K.box(0.155, 0.06, 0.008), ...at(u, y + h, 0.006), 0, ry, 0, 0.16);
+          }
       }
     }
     for (let i = 0; i < len * 3; i++) moss(x + ax * K.rnd() * len, 0.06, z + az * K.rnd() * len, 0.18, 0.12);
@@ -262,28 +268,9 @@ function buildPig(tier: BarnTier) {
   for (const s of [-1, 1]) {
     const cy = H + rise / 2 + 0.1,
       cz = zc + (s * half) / 2;
-    // 4 lớp rơm chồng bậc thang, mỗi lớp chia đoạn đậm nhạt (rơm cũ thâm mưa) + tua rủ lởm chởm ở mép mỗi lớp
-    put("thatchOld", K.box(W + 0.85, 0.12, slope), 0, cy - 0.04, cz, s * ang, 0, 0, 0.06);
-    const C = 4;
-    for (let c = 0; c < C; c++) {
-      const u = -slope / 2 + ((c + 0.5) / C) * slope,
-        y = cy + 0.06 - u * Math.sin(ang) + (C - c) * 0.015,
-        z = cz + s * u * Math.cos(ang);
-      for (let x = -W / 2 - 0.45; x < W / 2 + 0.45; ) {
-        const w = Math.min(0.4 + Math.abs(K.rnd()) * 0.7, W / 2 + 0.45 - x);
-        put(K.rnd() > -0.3 ? "thatch" : "thatchOld", K.box(w, 0.11, slope / C + 0.14), x + w / 2, y, z, s * ang + K.rnd() * 0.04, 0, K.rnd() * 0.03, 0.14);
-        x += w;
-      }
-      const ue = u + slope / C / 2 + 0.05;
-      for (let x = -W / 2 - 0.4; x <= W / 2 + 0.4; x += 0.11) {
-        const h = 0.08 + Math.abs(K.rnd()) * (c === C - 1 ? 0.22 : 0.1);
-        put(K.rnd() > 0.2 ? "thatch" : "thatchOld", new THREE.ConeGeometry(0.06, h, 3).rotateX(Math.PI), x + K.rnd() * 0.05, cy + 0.04 - ue * Math.sin(ang) - h / 2 + 0.05, cz + s * ue * Math.cos(ang), s * 0.5, K.rnd() * 2, 0, 0.14);
-      }
-    }
+    strawSlope(K, ["thatch", "thatchOld"], new THREE.Vector3(0, H + rise + 0.1, zc), new THREE.Vector3(0, -rise, s * half), new THREE.Vector3(1, 0, 0), W + 0.9, slope);
     for (let j = 0; j < 3; j++) moss(K.rnd() * W, cy + 0.14, cz + K.rnd() * 0.4, 0.3, 0.2, s * ang);
   }
-  // mảng vá bằng ván trên mái trước
-  for (let i = 0; i < 4; i++) put("woodOld", K.box(0.09, 0.03, 0.45), 0.8 + i * 0.11, H + rise / 2 + 0.26, zc + half / 2 - 0.05, ang);
   put("woodOld", new THREE.CylinderGeometry(0.11, 0.11, W + 1, 10).rotateZ(Math.PI / 2), 0, H + rise + 0.22, zc);
   for (let x = -W / 2; x <= W / 2 + 0.01; x += W / 5) put("rope", new THREE.TorusGeometry(0.12, 0.025, 6, 12), x, H + rise + 0.22, zc, 0, Math.PI / 2, 0);
   // đầu hồi: khung chữ A
@@ -309,8 +296,8 @@ export function Barn({ kind, tier = 1, position, rotY = 0, feedRatio = 0 }: { ki
   return (
     <group position={position} rotation-y={rotY}>
       {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} castShadow={p !== "puddle" && p !== "mud" && p !== "dirt"} receiveShadow>
-          <meshStandardMaterial vertexColors roughness={p === "puddle" || p === "water" ? 0.2 : 0.9} side={DOUBLE.includes(p) ? THREE.DoubleSide : THREE.FrontSide} />
+        <mesh key={p} geometry={g} castShadow={p !== "puddle" && p !== "mud" && p !== "dirtWet" && p !== "dirt"} receiveShadow>
+          <meshStandardMaterial vertexColors roughness={p === "puddle" ? 0.45 : p === "water" ? 0.2 : 0.9} flatShading={p.startsWith("thatch")} side={DOUBLE.includes(p) ? THREE.DoubleSide : THREE.FrontSide} />
         </mesh>
       ))}
       {r > 0 && kind === "cow" && (

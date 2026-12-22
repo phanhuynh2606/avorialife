@@ -28,9 +28,9 @@ const SPRITE_SPEC: Record<
   string,
   { col: number; w: number; h: number; tint?: string }
 > = {
-  mango: { col: 0, w: 3.1, h: 4.1, tint: "#84bd6c" },
-  longan: { col: 0, w: 3.1, h: 4.1, tint: "#7ab464" },
-  sau: { col: 0, w: 3.2, h: 4.3, tint: "#72aa5e" },
+  mango: { col: 0, w: 4.6, h: 6, tint: "#8fd07c" },
+  longan: { col: 0, w: 4.4, h: 5.8, tint: "#80c274" },
+  sau: { col: 0, w: 4.8, h: 6.6, tint: "#74b56c" },
   banana: { col: 1, w: 2.3, h: 3.2 },
   bamboo: { col: 2, w: 3.2, h: 4.6 },
   papaya: { col: 3, w: 2.7, h: 3.8 },
@@ -52,11 +52,12 @@ function makeCrossedPlantGeo(col: number, w: number, h: number) {
     g.translate(0, h * 0.45, 0);
     return g;
   };
-  const a = makeQuad(0);
-  const b = makeQuad(Math.PI / 2);
-  const merged = mergeGeometries([a, b]);
-  a.dispose();
-  b.dispose();
+  // Mỗi tấm có mặt trước và mặt sau riêng, pháp tuyến hướng trời: DoubleSide lật pháp tuyến làm cây đen khi ngược nắng.
+  const quads = [0, 1, 2, 3].map((k) => makeQuad((k * Math.PI) / 2));
+  const merged = mergeGeometries(quads);
+  quads.forEach((quad) => quad.dispose());
+  const normal = merged.attributes.normal as THREE.BufferAttribute;
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
   return merged;
 }
 
@@ -124,7 +125,6 @@ function PlantBatch({
       <meshStandardMaterial
         map={tex}
         alphaTest={0.5}
-        side={THREE.DoubleSide}
         roughness={0.95}
       />
     </instancedMesh>
@@ -140,25 +140,38 @@ function skylineTexture() {
   g.clearRect(0, 0, 512, 128);
   let seed = 91;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // Lớp nhà cao mờ xa
+  // Vài nhà cao mờ ở rất xa, thưa để đây vẫn là xóm vườn ven đô
   for (let x = 0; x < 512;) {
-    const w = 14 + rnd() * 24;
-    const h = 24 + rnd() * 58;
-    g.fillStyle = rnd() > 0.5 ? "#9aa9b2" : "#a7b6be";
-    g.fillRect(x, 128 - h, w - 2, h);
-    x += w + rnd() * 8;
+    const w = 10 + rnd() * 12;
+    const h = 40 + rnd() * 30;
+    g.fillStyle = rnd() > 0.5 ? "#c9d8df" : "#d3e0e5";
+    g.fillRect(x, 128 - h, w, h);
+    x += w + 26 + rnd() * 60;
+  }
+  // Hai lớp rặng cây xa nhạt dần, che chân trời
+  for (const [base, amp, color] of [[38, 12, "#b4cbb9"], [27, 9, "#97b796"]] as const) {
+    g.fillStyle = color;
+    for (let x = -10; x < 522; x += 7) {
+      const r = amp * (0.7 + rnd() * 0.6);
+      g.beginPath();
+      g.ellipse(x, 128 - base + rnd() * 5, r, r * 0.8, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillRect(0, 128 - base, 512, base);
   }
   // Lớp mái ngói & rặng cây thấp phía trước
   for (let x = 0; x < 512;) {
-    const w = 16 + rnd() * 18;
-    const h = 14 + rnd() * 20;
-    g.fillStyle = "#95a3aa";
+    const w = 14 + rnd() * 12;
+    const h = 12 + rnd() * 7;
+    g.fillStyle = rnd() > 0.5 ? "#e3d9bf" : "#d8cdb6";
     g.fillRect(x, 128 - h, w, h);
-    if (rnd() > 0.45) {
-      g.fillStyle = "#996957";
-      g.fillRect(x - 1, 128 - h - 5, w + 2, 6);
-    }
-    x += w + 3 + rnd() * 10;
+    g.fillStyle = rnd() > 0.4 ? "#c08a72" : "#a99a90";
+    g.beginPath();
+    g.moveTo(x - 2, 128 - h);
+    g.lineTo(x + w / 2, 128 - h - 6);
+    g.lineTo(x + w + 2, 128 - h);
+    g.fill();
+    x += w + 10 + rnd() * 34;
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -355,14 +368,10 @@ function SurroundingsScene({ data: { geos, plants }, low, night }: {
         <planeGeometry args={[140, LANE.z1 - LANE.z0]} />
         <meshStandardMaterial map={laneTex} roughness={0.95} />
       </mesh>
-      <mesh position={[0, 12, 0]}>
+      <mesh position={[0, 9, 0]}>
         <cylinderGeometry args={[122, 122, 26, 36, 1, true]} />
-        <meshStandardMaterial
-          map={skyTex}
-          alphaTest={0.5}
-          side={THREE.BackSide}
-          roughness={1}
-        />
+        {/* không nhận nắng: mặt trong trụ quay lưng với mặt trời nên vật liệu thường ra màu đen */}
+        <meshBasicMaterial map={skyTex} alphaTest={0.5} side={THREE.BackSide} color={new THREE.Color().setScalar(1 - 0.86 * night)} />
       </mesh>
       {geos.map(([p, g]) =>
         p.endsWith("Cards") ? (

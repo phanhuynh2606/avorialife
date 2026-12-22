@@ -1,4 +1,4 @@
-import { WardrobeSchema } from "./wardrobe/config";
+import { WardrobeSchema, WARDROBE_CONFIG } from "./wardrobe/config";
 // =============================================================
 // Config gameplay có version (ADR-026): số trong file này chỉ là bản mặc định để seed v1.
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
@@ -807,6 +807,15 @@ export function parseStoredConfigPayload<D extends ConfigDomain>(domain: D, payl
     return parseConfigPayload(domain, Object.fromEntries(Object.entries(catalog).map(([code, vehicle]) =>
       [code, vehicle && typeof vehicle === "object" ? { seats: VEHICLES[code]?.seats, ...vehicle } : vehicle],
     )));
+  }
+  // Bản đã phát hành trước khi có món mới vẫn đọc được: món thiếu lấy giá mặc định trong code.
+  if (domain === "wardrobe" && payload && typeof payload === "object") {
+    const saved = payload as Partial<typeof WARDROBE_CONFIG>;
+    return parseConfigPayload(domain, {
+      ...payload,
+      items: { ...WARDROBE_CONFIG.items, ...saved.items },
+      presets: { ...WARDROBE_CONFIG.presets, ...saved.presets },
+    });
   }
   return parseConfigPayload(domain, payload);
 }

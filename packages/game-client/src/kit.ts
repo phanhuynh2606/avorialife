@@ -91,3 +91,32 @@ export function makeKit<P extends string>(colors: Record<P, string>, seed = 7) {
 
   return { add, box, rod, rnd, finish };
 }
+
+type Kit<P extends string> = ReturnType<typeof makeKit<P>>;
+
+/** Một mặt mái rơm: lớp lót phẳng, trên phủ từng nắm rơm dài ngắn, đậm nhạt khác nhau. `top` là giữa mép nóc. */
+export function strawSlope<P extends string>({ add, box, rnd }: Pick<Kit<P>, "add" | "box" | "rnd">, [light, dark]: readonly [P, P], top: THREE.Vector3, down: THREE.Vector3, along: THREE.Vector3, width: number, len: number) {
+  const { q, normal, across } = slopeFrame(down, along);
+  const d = down.clone().normalize();
+  const rows = Math.max(3, Math.round(len / 0.5));
+  add(dark, box(width - 0.1, 0.2, len), top.clone().addScaledVector(d, len / 2), q, 0.02);
+  for (let k = 0; k < rows; k++)
+    for (let x = -width / 2; x <= width / 2; x += 0.085) {
+      const l = (len / rows) * 1.5 + rnd() * 0.3;
+      const at = top.clone().addScaledVector(across, x + rnd() * 0.06).addScaledVector(normal, 0.12 + rnd() * 0.04).addScaledVector(d, ((k + 0.7) * len) / rows + rnd() * 0.12);
+      // nắm rơm: ống 3 cạnh, gốc to ngọn nhỏ, chĩa nhẹ ra ngoài và lệch hướng nhau
+      const tuft = new THREE.CylinderGeometry(0.035, 0.07, l, 3, 1, true).rotateX(-Math.PI / 2).rotateX(0.07).rotateY(rnd() * 0.16);
+      add(rnd() > 0.2 ? dark : light, tuft, at, q, 0.2);
+    }
+}
+
+/** Mảng đất, vũng nước nằm sát mặt sân: mép lượn không đều để không thành hình đĩa. */
+export function puddleShape(r: number, rnd: () => number, stretch = 1.3) {
+  const a = rnd() * 6, b = rnd() * 6;
+  const pts = Array.from({ length: 22 }, (_, i) => {
+    const t = (i / 22) * Math.PI * 2;
+    const k = r * (1 + 0.2 * Math.sin(2 * t + a) + 0.12 * Math.sin(3 * t + b));
+    return new THREE.Vector2(Math.cos(t) * k * stretch, Math.sin(t) * k);
+  });
+  return new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2);
+}

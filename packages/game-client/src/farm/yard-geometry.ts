@@ -4,8 +4,8 @@ import { curveTube } from "../trees";
 import { CLOTHESLINE, FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, HD, HW, PATH, PLOT, POND_LEVEL, courtyard, houseSize, innerFences, plotCenters, pondEdge, pondFloor, yardJars } from "./layout";
 
 const COLORS = {
-  wood: "#d97f2e",
-  woodLight: "#f0a040",
+  wood: "#a8703c",
+  woodLight: "#c89358",
   bolt: "#6b6b66",
   stone: "#a8a49a",
   soil: "#6e4a30",
