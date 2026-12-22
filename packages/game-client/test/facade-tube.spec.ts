@@ -56,3 +56,11 @@ it("keeps the shop recessed and adds tile courses to one- and two-storey houses"
     expect(boxes.some(([, y]) => y > height)).toBe(stories <= 2);
   }
 });
+
+it("keeps hanging plants inside the 0.72 m balcony clearance", () => {
+  const plants = Array.from({ length: 12 }, (_, seed) => collect(4, 15.75, 5, seed, true))
+    .flat()
+    .filter((box) => box[6] === "#759347");
+  expect(plants.length).toBeGreaterThan(0);
+  for (const [, , z, , , depth] of plants) expect(z + depth / 2).toBeLessThanOrEqual(0.72);
+});

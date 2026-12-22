@@ -125,7 +125,22 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
     .mul(simple).mul(near).mul(ok).sub(glass).max(0);
   color = mix(color, wall.mul(1.35), reveal);
   const joinery = step(fu.sub(0.5).abs(), 0.014).max(step(fv.sub(0.55).abs(), 0.014));
-  color = mix(color, vec3(0.26, 0.22, 0.17), glass.mul(joinery).mul(simple));
+  // Cửa chớp trên tường hồi và nhà ngõ dùng cùng nhịp với ô kính, mờ trước khi nan bị răng cưa.
+  const detail = near.mul(ok).mul(oneMinus(smoothstep(22, 52, positionWorld.distance(cameraPosition))));
+  const dx = fu.sub(0.5).abs().sub(opening);
+  // Cửa chính có thể cắt qua hai nhịp, không để sót nửa cánh chớp ở hai bên.
+  const shutters = step(0.23, hash).mul(oneMinus(ground.mul(simple))).mul(detail)
+    .mul(step(0.035, dx)).mul(step(dx, 0.205)).mul(step(0.21, fv)).mul(step(fv, 0.71));
+  const wood = mix(vec3(0.038, 0.12, 0.085), vec3(0.22, 0.095, 0.042), step(0.78, hash));
+  const slats = fract(fv.mul(27)).mul(0.52).add(0.62);
+  const panel = step(0.055, dx).mul(step(dx, 0.185)).mul(step(0.24, fv)).mul(step(fv, 0.68));
+  color = mix(color, wood.mul(mix(float(0.65), slats, panel)), shutters);
+  color = mix(color, wood.mul(0.72), glass.mul(joinery.max(entrance.mul(step(fv, 0.3)))));
+  const doorPanel = step(fu.sub(0.5).abs(), opening.sub(0.035)).mul(step(0.065, fv)).mul(step(fv, 0.26));
+  color = mix(color, wood.mul(1.35), doorPanel.mul(oneMinus(joinery)).mul(entrance).mul(detail));
+  // Gờ ngang hắt bóng xuống lớp vôi, chỉ áp dụng trên cạnh chưa có façade 3D.
+  const ledge = step(0.74, fv).mul(step(fv, 0.79)).mul(ok).mul(near);
+  color = mix(color, mix(wall.mul(0.45), vec3(0.83, 0.72, 0.52), step(0.765, fv)), ledge);
   m.colorNode = color;
   m.roughnessNode = mix(float(0.94), float(0.28), glass);
   // Shop-spill vàng ấm tầng trệt ban đêm (0.4..4.6 m, loang theo noise, +0 PointLight)

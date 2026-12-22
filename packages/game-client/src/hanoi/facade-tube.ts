@@ -138,9 +138,15 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
     );
     if (hash(14) < 0.45) {
       const awning = T.awningColors[Math.floor(hash(15) * T.awningColors.length)]!;
-      add(0, opening + ground * 0.03, 0.26, shopWidth * 0.96, 0.06, 0.34, awning);
-      add(0, opening - ground * 0.02, 0.48, shopWidth * 0.96, 0.06, 0.22, awning);
-      add(0, opening - ground * 0.07, 0.58, shopWidth * 0.96, 0.09, 0.04, T.signLettering);
+      // Nối mép bạt vào mái và tường, tránh ba dải rời khi nhìn xiên từ vỉa hè.
+      const span = shopWidth * 0.96;
+      add(0, opening, 0.29, span, 0.075, 0.58, awning);
+      add(0, opening - 0.1, 0.58, span, 0.23, 0.04, awning);
+      add(0, opening - 0.22, 0.58, span, 0.035, 0.045, T.signLettering);
+      if (hash(16) < 0.5) {
+        for (let i = -3; i <= 3; i++)
+          add(i * span / 7, opening - 0.1, 0.603, span / 15, 0.2, 0.012, T.signLettering);
+      }
     }
   }
 
@@ -257,7 +263,7 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
     } else if (variant?.balcony ?? true) {
       const balconyWidth = width * 0.88;
       const cage = style === 0;
-      const depth = cage ? 0.54 : 0.67;
+      const depth = cage ? 0.54 : 0.61;
       const railHeight = floorHeight * 0.28;
       add(0, sill, depth / 2, balconyWidth, 0.15, depth, "#64574c");
       if (cage) {
@@ -288,6 +294,17 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
           T.concrete,
         );
         add(0, sill + railHeight, depth, balconyWidth, 0.07, 0.14, trim);
+        // Chậu tựa trên gờ lan can, dây leo rủ ra ngoài nhưng vẫn trong khoảng lùi ban công.
+        if (detailed && hash(60 + floor) < 0.6) {
+          const x = side * balconyWidth * 0.23;
+          const y = sill + railHeight;
+          add(x, y + 0.105, depth, width * 0.26, 0.14, 0.14, "#a95836");
+          add(x, y + 0.24, depth, width * 0.29, 0.16, 0.21, "#547537");
+          for (const edge of [-1, 1]) {
+            const drop = edge === side ? 0.46 : 0.28;
+            add(x + edge * width * 0.08, y + 0.22 - drop / 2, depth + 0.09, width * 0.065, drop, 0.04, "#759347");
+          }
+        }
       }
       for (const edge of [-1, 1]) {
         add(
