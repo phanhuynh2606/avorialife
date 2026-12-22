@@ -55,6 +55,7 @@ export function SceneWarmup({
   paused,
   limitFps,
   warmupKey,
+  resumed,
   assetsReady,
   onWarmed,
   onWarmFrames,
@@ -72,6 +73,7 @@ export function SceneWarmup({
   paused: boolean;
   limitFps: FpsLimit;
   warmupKey: number;
+  resumed: boolean;
   assetsReady: boolean;
   onWarmed: (key: number, painted: boolean) => void;
   onWarmFrames: (key: number, enabled?: boolean) => void;
@@ -134,7 +136,7 @@ export function SceneWarmup({
 
   // Biên dịch shader WebGPU/TSL + chạy ấm 4 frame phía sau LoadingScreen.
   useEffect(() => {
-    if (!assetsReady) return;
+    if (resumed || !assetsReady) return;
     let cancelled = false;
     let warming = false;
     let finished = false;
@@ -239,6 +241,7 @@ export function SceneWarmup({
     camera,
     bridge,
     warmupKey,
+    resumed,
     assetsReady,
     indoor,
     city,
@@ -284,7 +287,7 @@ export function SceneWarmup({
   return (
     <AssetProgress
       sceneKey={warmupKey}
-      enabled={!assetsReady}
+      enabled={!resumed && !assetsReady}
       onProgress={onAssetProgress}
     />
   );

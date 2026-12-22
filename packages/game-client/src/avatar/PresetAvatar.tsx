@@ -20,6 +20,8 @@ import { alignGaitHead } from "./gait-posture";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = PLAYER_HEIGHT;
+// Measuring a skinned mesh transforms every vertex. Clones share the same rest pose.
+const restBounds = new WeakMap<THREE.Object3D, { height: number; spheres: THREE.Sphere[] }>();
 const BICYCLE_AUTHOR_HEIGHT = 1.7;
 const SHOE_OFFSETS = /(?:Toe_End|ToeBase|Foot)\.(?:position|scale)$/;
 const TOE_ROTATION = /ToeBase\.quaternion$/;
@@ -140,15 +142,29 @@ function Preset({
   const idleFeet = useGLTF(IDLE_FEET_URL).animations.find((a) => a.name === preset);
   const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);
   const { animations: carAnimations } = useGLTF(VEHICLE_ANIMATIONS_URL);
-  const model = useMemo(() => clone(scene), [scene]);
-  useMemo(() => {
-    // phóng theo chiều cao bbox để khớp chuẩn HEIGHT bất kể đơn vị gốc từ Meshy
-    model.scale.setScalar(1);
-    model.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model);
-    const h = box.max.y - box.min.y;
-    if (h > 0.1) model.scale.setScalar(HEIGHT / h);
-  }, [model]);
+  const model = useMemo(() => {
+    const copy = clone(scene);
+    copy.scale.setScalar(1);
+    copy.updateMatrixWorld(true);
+    let bounds = restBounds.get(scene);
+    if (!bounds) {
+      const box = new THREE.Box3().setFromObject(copy);
+      bounds = { height: box.max.y - box.min.y, spheres: [] };
+      restBounds.set(scene, bounds);
+    }
+    // SkeletonUtils preserves traversal order. Reuse the local boxes populated by setFromObject.
+    const { height, spheres } = bounds;
+    let index = 0;
+    copy.traverse((node) => {
+      const mesh = node as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      const sphere = (spheres[index] ??= mesh.boundingBox!.getBoundingSphere(new THREE.Sphere()));
+      mesh.boundingSphere = sphere.clone();
+      index++;
+    });
+    if (height > 0.1) copy.scale.setScalar(HEIGHT / height);
+    return copy;
+  }, [scene]);
 
   // Gắn động tác thẳng: nhân vật Meshy cùng mẫu xương Mixamo có trục xương gần nhau. Đã thử bù theo tư thế gốc từng xương
   // nhưng trục ngón/cổ tay lệch làm bàn tay vặn — gắn thẳng đẹp hơn (đã render kiểm Nam 2, Nữ 2)

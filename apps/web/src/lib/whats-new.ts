@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Trên máy tính đủ bộ nhớ, bạn có thể rời tiệm gội và chợ trời mà không phải chờ tải lại phố.",
       "Dọn rác có chai và thùng giấy dễ thấy. Nhặt đồ và giao báo có âm thanh, lời nhắn; hết ca có bảng sao tính theo thời gian còn lại.",
       "Dọn rác có mũi tên vàng dưới chân chỉ tới món gần nhất. Đèn lồng trước tiệm không còn che kín màn hình.",
       "Nút Bật nghe không còn che nút Quà và Nhiệm vụ. Nút Việc làm trên bản đồ nhỏ hiện dấu chọn khi bật.",
