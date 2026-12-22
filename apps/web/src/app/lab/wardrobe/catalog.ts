@@ -175,6 +175,68 @@ export interface Palette {
 }
 export const PALETTES = palettes as unknown as Record<string, Palette[]>;
 
+/** Bộ phối sẵn, chép từ các script "Preset" trong file Blender. Mặc xong vẫn đổi được từng món. */
+export interface Preset {
+  name: string;
+  outfit: Outfit;
+  /** Món không dùng màu gốc: file → mã bộ màu. */
+  picked: Record<string, string>;
+}
+export const PRESETS: Record<string, Preset[]> = {
+  Nam: [
+    {
+      name: "Hạc Vân · Tết",
+      outfit: {
+        dress: "",
+        hair: "hair-original",
+        top: "aodai-hac",
+        bottom: "trousers",
+        shoes: "oxford",
+        accessory: "glasses-luna",
+      },
+      picked: {},
+    },
+    {
+      name: "Dạ Yến · Dạ hội",
+      outfit: {
+        dress: "",
+        hair: "hair-fluffy",
+        top: "tuxedo",
+        bottom: "trousers",
+        shoes: "oxford",
+        accessory: "pin-polaris",
+      },
+      picked: { trousers: "den", oxford: "den" },
+    },
+  ],
+  Nữ: [
+    {
+      name: "Mai Xuân · Tết",
+      outfit: {
+        dress: "",
+        hair: "hair-bun",
+        top: "aodai-mai",
+        bottom: "trousers-silk",
+        shoes: "shoes-stardust",
+        accessory: "headpiece-mai,earrings-dew",
+      },
+      picked: {},
+    },
+    {
+      name: "Ngân Hà · Dạ hội",
+      outfit: {
+        dress: "dress-galaxy",
+        hair: "hair-bun",
+        top: "",
+        bottom: "",
+        shoes: "shoes-celeste",
+        accessory: "tiara-astra,earrings-dew",
+      },
+      picked: { "earrings-dew": "lam" },
+    },
+  ],
+};
+
 /** Mỗi ô một món, riêng phụ kiện là danh sách cách nhau bởi dấu phẩy. */
 export type Outfit = Record<SlotName, string>;
 

@@ -18,10 +18,12 @@ import Avatar from "./Avatar";
 import {
   CATALOG,
   PALETTES,
+  PRESETS,
   fits,
   initialOutfit,
   wornFiles,
   type Outfit,
+  type Preset,
   type SlotName,
 } from "./catalog";
 import styles from "./wardrobe.module.css";
@@ -236,6 +238,29 @@ export default function WardrobeLab() {
         [body]: { ...old[body]!, [slot]: value },
       })),
     );
+  const applyPreset = (preset: Preset) =>
+    startTransition(() => {
+      const current = outfits[body]!;
+      // Đầm che áo và quần nhưng không xóa lựa chọn, để tháo đầm ra còn đồ cũ.
+      const { top, bottom } = preset.outfit.dress ? current : preset.outfit;
+      setOutfits({ ...outfits, [body]: { ...preset.outfit, top, bottom } });
+      const kept = { ...picked };
+      for (const file of wornFiles(catalog, preset.outfit)) delete kept[file];
+      setPicked({ ...kept, ...preset.picked });
+      setDye("");
+    });
+  const wearing = (preset: Preset) => {
+    const worn = wornFiles(catalog, preset.outfit);
+    return (
+      !dye &&
+      [...worn].sort().join() === [...files].sort().join() &&
+      worn.every(
+        (file) =>
+          paletteOf(file, picked[file]) ===
+          paletteOf(file, preset.picked[file]),
+      )
+    );
+  };
   const accessories = outfit.accessory.split(",").filter(Boolean);
   const [loading, startTransition] = useTransition();
   const downloading = useProgress((state) => state.active);
@@ -330,6 +355,21 @@ export default function WardrobeLab() {
             options={CLIP_OPTIONS}
             onValueChange={setClip}
           />
+        </div>
+        <div className={styles.slot} role="group" aria-label="Preset">
+          <strong>Preset</strong>
+          <div className={styles.choices}>
+            {PRESETS[body]!.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                aria-pressed={wearing(preset)}
+                onClick={() => applyPreset(preset)}
+              >
+                {preset.name}
+              </button>
+            ))}
+          </div>
         </div>
         {catalog.slots
           .filter(

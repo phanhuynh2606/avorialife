@@ -5,6 +5,8 @@
   grid-template-columns: minmax(0, 1fr) clamp(322px, 28vw, 372px);
   background: #404040;
   color: #f7f1e5;
+  /* Thiếu "only" thì trình duyệt bật ép nền tối vẫn đảo màu các ô mẫu. */
+  color-scheme: only dark;
   --text: #f7f1e5;
   --select-border: #494b47;
   --select-surface: #323532;

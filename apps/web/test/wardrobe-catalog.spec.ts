@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   CATALOG,
   PALETTES,
+  PRESETS,
   fits,
   wornFiles,
 } from "../src/app/lab/wardrobe/catalog";
@@ -39,6 +40,32 @@ describe.each(Object.entries(CATALOG))("Tủ đồ %s", (_, catalog) => {
     }
   });
 });
+
+it.each(Object.entries(PRESETS))(
+  "preset %s mặc đủ món và đúng bộ màu",
+  (body, presets) => {
+    const catalog = CATALOG[body]!;
+    for (const { name, outfit, picked } of presets) {
+      const { dress, hair, top, bottom, shoes, accessory } = outfit;
+      const wanted = [
+        dress,
+        hair,
+        top,
+        bottom,
+        shoes,
+        ...accessory.split(","),
+      ].filter(Boolean);
+      expect(wornFiles(catalog, outfit).sort(), name).toEqual(wanted.sort());
+      for (const file of wanted)
+        expect(catalog.rules.items[file], file).toBeDefined();
+      for (const [file, id] of Object.entries(picked))
+        expect(
+          PALETTES[file]?.some((p) => p.id === id),
+          file,
+        ).toBe(true);
+    }
+  },
+);
 
 it("ẩn phụ kiện không hợp bộ đang mặc", () => {
   const nu = CATALOG["Nữ"]!;
