@@ -207,7 +207,10 @@ export function createAmbientVehicleMesh(scene: THREE.Group, count: number) {
   // Kính dùng màu đỉnh (-1) để giữ chung một draw với atlas (0) và sơn (1).
   material.colorNode = mix(
     surface.x.lessThan(0).select(vertexColor().rgb, color),
-    paint ? attribute<"vec3">("ambientPaint", "vec3") : vertexColor().rgb,
+    // Giữ màu gốc trong atlas, chỉ nhuộm nhẹ theo bảng màu phố của từng instance.
+    paint
+      ? color.mul(attribute<"vec3">("ambientPaint", "vec3"))
+      : vertexColor().rgb,
     surface.x.max(0),
   );
   material.roughnessNode = surface.z;
