@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Optional } from "@nestjs/common";
 import type { StoveRequest } from "@avoria/contracts";
 import { PrismaClient, Prisma } from "@avoria/database";
-import { CHEF_TITLE, cookingSeconds, dishMastery, QuestEvents, type GameplayConfig } from "@avoria/game-config";
+import { CHEF_TITLE, cookingSeconds, dishMastery, FISHING_CONFIG, QuestEvents, type GameplayConfig } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
 import { recordCollection } from "../retention/retention.service";
 import { withAnalyticsTransaction } from "../analytics/record-event";
@@ -63,13 +63,26 @@ export class KitchenService {
       }),
     ]);
     const collected = new Map(counts.map(row => [row.itemCode, row.count]));
+    const names = Object.fromEntries(defs.map((d) => [d.code, d.name]));
+    // Vườn mới có thể chưa từng tạo ItemDefinition cho nguyên liệu còn thiếu.
+    if (defs.length < codes.length) {
+      const [crops, livestock] = await Promise.all([this.config.get("crops"), this.config.get("livestock")]);
+      const catalog = [
+        ...Object.values(crops.data).map((crop) => ({ code: crop.productCode, name: crop.name })),
+        ...Object.values(livestock.data).flatMap((animal) => [animal?.product, animal?.meat?.cut, animal?.oldMeat]),
+        ...FISHING_CONFIG.common,
+      ];
+      for (const item of catalog) {
+        if (item && codes.includes(item.code)) names[item.code] ??= item.name;
+      }
+    }
     const have: Record<string, number> = {};
     for (const h of held) have[h.itemDefinition.code] = (have[h.itemDefinition.code] ?? 0) + h.quantity;
     return {
       unlocked,
       unlockLevel: cooking.unlockLevel,
       have,
-      names: Object.fromEntries(defs.map((d) => [d.code, d.name])),
+      names,
       stoves: Array.from({ length: capacity }, (_, stove) => {
         const job = jobs.find((j) => j.stove === stove);
         return {
