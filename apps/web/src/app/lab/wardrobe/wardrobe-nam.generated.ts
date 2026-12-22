@@ -23,16 +23,120 @@ export const rules: WardrobeRules = {
     hoodie: { "04 Áo": 3 },
     sweatshirt: { "04 Áo": 2 },
     "tee-base": { "04 Áo": 7 },
+    "scarf-knit": { "01 Khăn len": 1 },
+    "hat-khandong": { "01 Khăn đóng": 1 },
+    headphones: { "01 Tai nghe": 1 },
     "hair-original": { "01 Tóc": 5 },
     "hair-bun": { "01 Tóc": 4 },
+    "bag-backpack": { "01 Ba lô": 1 },
     tee: { "04 Áo": 1 },
+    "hat-cap": { "01 Mũ lưỡi trai": 1 },
+    "hat-nonla": { "01 Nón lá": 1 },
     "hair-fluffy": { "01 Tóc": 1 },
     "hair-curly": { "01 Tóc": 2 },
     "hair-wolf": { "01 Tóc": 3 },
+    "bag-tote": { "01 Túi chéo": 1 },
+    "watch-classic": { "01 Đồng hồ": 1 },
+    "bracelet-jade": { "01 Vòng tay": 1 },
+    "glasses-sun": { "01 Kính râm": 1 },
     "glasses-luna": { "01 Kính · Viên Nguyệt": 1 },
     "pin-polaris": { "01 Ghim · Bắc Đẩu": 1 },
   },
   needs: {
+    "scarf-knit": (s) =>
+      !(
+        !s("01 Khăn len") ||
+        (s("04 Áo") !== 1 &&
+          s("04 Áo") !== 2 &&
+          s("04 Áo") !== 4 &&
+          s("04 Áo") !== 5 &&
+          s("04 Áo") !== 6 &&
+          s("04 Áo") !== 7)
+      ),
+    "hat-khandong": (s) =>
+      !(
+        !s("01 Khăn đóng") ||
+        (s("01 Tóc") !== 5 &&
+          s("01 Tóc") !== 0 &&
+          s("01 Tóc") !== 1 &&
+          s("01 Tóc") !== 2)
+      ),
+    headphones: (s) =>
+      !(
+        !s("01 Tai nghe") ||
+        (s("01 Tóc") !== 1 &&
+          s("01 Tóc") !== 0 &&
+          s("01 Tóc") !== 2 &&
+          s("01 Tóc") !== 4)
+      ),
+    "bag-backpack": (s) =>
+      !(
+        !s("01 Ba lô") ||
+        (s("04 Áo") !== 1 &&
+          s("04 Áo") !== 2 &&
+          s("04 Áo") !== 3 &&
+          s("04 Áo") !== 4 &&
+          s("04 Áo") !== 5 &&
+          s("04 Áo") !== 6 &&
+          s("04 Áo") !== 7)
+      ),
+    "hat-cap": (s) =>
+      !(
+        !s("01 Mũ lưỡi trai") ||
+        (s("01 Tóc") !== 1 &&
+          s("01 Tóc") !== 0 &&
+          s("01 Tóc") !== 2 &&
+          s("01 Tóc") !== 3 &&
+          s("01 Tóc") !== 5)
+      ),
+    "hat-nonla": (s) =>
+      !(
+        !s("01 Nón lá") ||
+        (s("01 Tóc") !== 0 &&
+          s("01 Tóc") !== 1 &&
+          s("01 Tóc") !== 2 &&
+          s("01 Tóc") !== 3 &&
+          s("01 Tóc") !== 5)
+      ),
+    "bag-tote": (s) =>
+      !(
+        !s("01 Túi chéo") ||
+        (s("04 Áo") !== 1 &&
+          s("04 Áo") !== 2 &&
+          s("04 Áo") !== 3 &&
+          s("04 Áo") !== 4 &&
+          s("04 Áo") !== 5 &&
+          s("04 Áo") !== 6 &&
+          s("04 Áo") !== 7)
+      ),
+    "watch-classic": (s) =>
+      !(
+        !s("01 Đồng hồ") ||
+        (s("04 Áo") !== 1 &&
+          s("04 Áo") !== 2 &&
+          s("04 Áo") !== 3 &&
+          s("04 Áo") !== 6 &&
+          s("04 Áo") !== 7)
+      ),
+    "bracelet-jade": (s) =>
+      !(
+        !s("01 Vòng tay") ||
+        (s("04 Áo") !== 1 &&
+          s("04 Áo") !== 2 &&
+          s("04 Áo") !== 3 &&
+          s("04 Áo") !== 6 &&
+          s("04 Áo") !== 7)
+      ),
+    "glasses-sun": (s) =>
+      !(
+        !s("01 Kính râm") ||
+        (s("01 Tóc") !== 0 &&
+          s("01 Tóc") !== 1 &&
+          s("01 Tóc") !== 2 &&
+          s("01 Tóc") !== 3 &&
+          s("01 Tóc") !== 4 &&
+          s("01 Tóc") !== 5)
+      ),
     "pin-polaris": (s) => !(!s("01 Ghim · Bắc Đẩu") || s("04 Áo") !== 9),
   },
   // Thứ tự trùng số bit trong thuộc tính _hide của base.glb
@@ -100,12 +204,22 @@ export const rules: WardrobeRules = {
       "67 Thể thao · Sọc": "#c88c17",
     },
     "tee-base": { "25 Base · Vải": "#ede5d4" },
+    "scarf-knit": { "78 Khăn len · Len": "#c64956" },
+    "hat-khandong": { "71 Khăn đóng · Vải": "#183957" },
+    headphones: { "74 Tai nghe · Vỏ": "#6189a2" },
     "hair-original": { "03 Màu tóc": "#914832" },
     "hair-bun": { "03 Màu tóc": "#914832" },
+    "bag-backpack": { "76 Ba lô · Vải": "#468782" },
     tee: { "24 Tee · Vải": "#ed8826" },
+    "hat-cap": { "70 Mũ lưỡi trai · Vải": "#246e68" },
+    "hat-nonla": { "69 Nón lá · Quai": "#cd475f" },
     "hair-fluffy": { "03 Màu tóc": "#914832" },
     "hair-curly": { "03 Màu tóc": "#914832" },
     "hair-wolf": { "03 Màu tóc": "#914832" },
+    "bag-tote": { "77 Túi chéo · Vải": "#d89045" },
+    "watch-classic": { "79 Đồng hồ · Dây": "#703928" },
+    "bracelet-jade": { "80 Vòng tay · Ngọc": "#39b88d" },
+    "glasses-sun": { "73 Kính râm · Gọng": "#713332" },
     "glasses-luna": { "59 Kính · Gọng": "#b27b43" },
     "pin-polaris": { "62 Ghim · Đá": "#4d9ce6" },
   },
@@ -579,6 +693,31 @@ export const rules: WardrobeRules = {
             )
           : 0,
     },
+    "scarf-knit": {
+      Scarf_Knit_Sweatshirt: (_, s) => s("04 Áo") === 2,
+      Scarf_Knit_Blazer: (_, s) => s("04 Áo") === 4,
+      Scarf_Knit_Bomber: (_, s) => s("04 Áo") === 5,
+      Scarf_Knit_Polo: (_, s) => s("04 Áo") === 6,
+      Scarf_Knit_Tee_Base: (_, s) => s("04 Áo") === 7,
+    },
+    "hat-khandong": {
+      Hat_KhanDong_Hair0: (_, s) => s("01 Tóc") === 0,
+      Hat_KhanDong_Hair1: (_, s) => s("01 Tóc") === 1,
+      Hat_KhanDong_Hair2: (_, s) => s("01 Tóc") === 2,
+    },
+    headphones: {
+      Headphones_Hair0: (_, s) => s("01 Tóc") === 0,
+      Headphones_Hair2: (_, s) => s("01 Tóc") === 2,
+      Headphones_Hair4: (_, s) => s("01 Tóc") === 4,
+    },
+    "bag-backpack": {
+      Bag_Backpack_Sweatshirt: (_, s) => s("04 Áo") === 2,
+      Bag_Backpack_Hoodie: (_, s) => s("04 Áo") === 3,
+      Bag_Backpack_Blazer: (_, s) => s("04 Áo") === 4,
+      Bag_Backpack_Bomber: (_, s) => s("04 Áo") === 5,
+      Bag_Backpack_Polo: (_, s) => s("04 Áo") === 6,
+      Bag_Backpack_Tee_Base: (_, s) => s("04 Áo") === 7,
+    },
     tee: {
       "Ngồi · Left": (p) =>
         Math.min(1, Math.max(0, (-p.rotX("mixamorigLeftUpLeg") - 0.35) / 0.95)),
@@ -587,6 +726,35 @@ export const rules: WardrobeRules = {
           1,
           Math.max(0, (-p.rotX("mixamorigRightUpLeg") - 0.35) / 0.95),
         ),
+    },
+    "hat-cap": {
+      Hat_Cap_Hair0: (_, s) => s("01 Tóc") === 0,
+      Hat_Cap_Hair2: (_, s) => s("01 Tóc") === 2,
+      Hat_Cap_Hair3: (_, s) => s("01 Tóc") === 3,
+      Hat_Cap_Hair5: (_, s) => s("01 Tóc") === 5,
+    },
+    "hat-nonla": {
+      Hat_NonLa_Bald: (_, s) => s("01 Tóc") === 0,
+    },
+    "bag-tote": {
+      Bag_Tote_Sweatshirt: (_, s) => s("04 Áo") === 2,
+      Bag_Tote_Hoodie: (_, s) => s("04 Áo") === 3,
+      Bag_Tote_Blazer: (_, s) => s("04 Áo") === 4,
+      Bag_Tote_Bomber: (_, s) => s("04 Áo") === 5,
+      Bag_Tote_Polo: (_, s) => s("04 Áo") === 6,
+      Bag_Tote_Tee_Base: (_, s) => s("04 Áo") === 7,
+    },
+    "watch-classic": {
+      Watch_Classic_Sweatshirt: (_, s) => s("04 Áo") === 2,
+      Watch_Classic_Hoodie: (_, s) => s("04 Áo") === 3,
+      Watch_Classic_Polo: (_, s) => s("04 Áo") === 6,
+      Watch_Classic_Tee_Base: (_, s) => s("04 Áo") === 7,
+    },
+    "bracelet-jade": {
+      Bracelet_Jade_Sweatshirt: (_, s) => s("04 Áo") === 2,
+      Bracelet_Jade_Hoodie: (_, s) => s("04 Áo") === 3,
+      Bracelet_Jade_Polo: (_, s) => s("04 Áo") === 6,
+      Bracelet_Jade_Tee_Base: (_, s) => s("04 Áo") === 7,
     },
   },
 };

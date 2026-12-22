@@ -21,6 +21,7 @@ import {
   PRESETS,
   fits,
   initialOutfit,
+  withoutArea,
   wornFiles,
   type Outfit,
   type Preset,
@@ -56,8 +57,8 @@ const CLIP_OPTIONS = Object.entries(CLIPS).map(([value, label]) => ({
 }));
 const NEEDS: Record<string, string> = {
   "pin-polaris": "Cần mặc Tuxedo",
-  "tiara-astra": "Cần tóc búi cao và bỏ mấn",
-  "headpiece-mai": "Cần tóc búi cao và bỏ miện",
+  "tiara-astra": "Cần tóc búi cao",
+  "headpiece-mai": "Cần tóc búi cao",
 };
 const DYES = [
   "#281e22",
@@ -388,12 +389,7 @@ export default function WardrobeLab() {
                 {Object.entries(options).map(([value, name]) => {
                   const extra = slot === "accessory";
                   const usable =
-                    !extra ||
-                    fits(
-                      catalog,
-                      files.filter((f) => f !== value),
-                      value,
-                    );
+                    !extra || fits(catalog, withoutArea(files, value), value);
                   const on = extra
                     ? files.includes(value)
                     : outfit[slot] === value;
@@ -403,7 +399,11 @@ export default function WardrobeLab() {
                       type="button"
                       aria-pressed={on}
                       disabled={!usable}
-                      title={usable ? undefined : NEEDS[value]}
+                      title={
+                        usable
+                          ? undefined
+                          : (NEEDS[value] ?? "Không hợp tóc hoặc áo đang mặc")
+                      }
                       onClick={() =>
                         wear(
                           slot,
@@ -411,7 +411,7 @@ export default function WardrobeLab() {
                             ? value
                             : (accessories.includes(value)
                                 ? accessories.filter((a) => a !== value)
-                                : [...accessories, value]
+                                : [...withoutArea(accessories, value), value]
                               ).join(","),
                         )
                       }

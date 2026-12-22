@@ -1185,5 +1185,355 @@
         "62 Ghim · Đá": "#8a5fc9"
       }
     }
+  ],
+  "hat-nonla": [
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {}
+    },
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {
+        "69 Nón lá · Quai": "#b3222f"
+      }
+    },
+    {
+      "id": "tim",
+      "name": "Tím",
+      "colors": {
+        "69 Nón lá · Quai": "#7d5aa6"
+      }
+    },
+    {
+      "id": "xanh-ngoc",
+      "name": "Xanh ngọc",
+      "colors": {
+        "69 Nón lá · Quai": "#2f9287"
+      }
+    }
+  ],
+  "hat-cap": [
+    {
+      "id": "xanh-ngoc",
+      "name": "Xanh ngọc",
+      "colors": {}
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "70 Mũ lưỡi trai · Vải": "#2a2c32"
+      }
+    },
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {
+        "70 Mũ lưỡi trai · Vải": "#b23a40"
+      }
+    },
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {
+        "70 Mũ lưỡi trai · Vải": "#e6d9bd"
+      }
+    },
+    {
+      "id": "xanh-bien",
+      "name": "Xanh biển",
+      "colors": {
+        "70 Mũ lưỡi trai · Vải": "#2f5fa8"
+      }
+    }
+  ],
+  "hat-khandong": [
+    {
+      "id": "xanh-than",
+      "name": "Xanh than",
+      "colors": {}
+    },
+    {
+      "id": "do-tet",
+      "name": "Đỏ Tết",
+      "colors": {
+        "71 Khăn đóng · Vải": "#a01e2c"
+      }
+    },
+    {
+      "id": "vang-gam",
+      "name": "Vàng gấm",
+      "colors": {
+        "71 Khăn đóng · Vải": "#c98d2e"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "71 Khăn đóng · Vải": "#24252b"
+      }
+    }
+  ],
+  "bow-ribbon": [
+    {
+      "id": "hong-dam",
+      "name": "Hồng đậm",
+      "colors": {}
+    },
+    {
+      "id": "trang-nga",
+      "name": "Trắng ngà",
+      "colors": {
+        "72 Nơ tóc · Lụa": "#f3eadb"
+      }
+    },
+    {
+      "id": "xanh-troi",
+      "name": "Xanh trời",
+      "colors": {
+        "72 Nơ tóc · Lụa": "#7fb2dc"
+      }
+    },
+    {
+      "id": "vang",
+      "name": "Vàng",
+      "colors": {
+        "72 Nơ tóc · Lụa": "#e8b84f"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "72 Nơ tóc · Lụa": "#2a2b30"
+      }
+    }
+  ],
+  "glasses-sun": [
+    {
+      "id": "doi-moi",
+      "name": "Đồi mồi",
+      "colors": {}
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "73 Kính râm · Gọng": "#222327"
+      }
+    },
+    {
+      "id": "trang",
+      "name": "Trắng",
+      "colors": {
+        "73 Kính râm · Gọng": "#f1ece2"
+      }
+    },
+    {
+      "id": "xanh-ngoc",
+      "name": "Xanh ngọc",
+      "colors": {
+        "73 Kính râm · Gọng": "#2c7f79"
+      }
+    }
+  ],
+  "headphones": [
+    {
+      "id": "xanh-nhat",
+      "name": "Xanh nhạt",
+      "colors": {}
+    },
+    {
+      "id": "trang",
+      "name": "Trắng",
+      "colors": {
+        "74 Tai nghe · Vỏ": "#f0ece4"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "74 Tai nghe · Vỏ": "#e59db0"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "74 Tai nghe · Vỏ": "#2b2d33"
+      }
+    },
+    {
+      "id": "vang",
+      "name": "Vàng",
+      "colors": {
+        "74 Tai nghe · Vỏ": "#e7b64c"
+      }
+    }
+  ],
+  "bag-backpack": [
+    {
+      "id": "xanh-ngoc",
+      "name": "Xanh ngọc",
+      "colors": {}
+    },
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {
+        "76 Ba lô · Vải": "#a83a3e"
+      }
+    },
+    {
+      "id": "vang-mu-tat",
+      "name": "Vàng mù tạt",
+      "colors": {
+        "76 Ba lô · Vải": "#d39a35"
+      }
+    },
+    {
+      "id": "xanh-bien",
+      "name": "Xanh biển",
+      "colors": {
+        "76 Ba lô · Vải": "#35609f"
+      }
+    },
+    {
+      "id": "hong",
+      "name": "Hồng",
+      "colors": {
+        "76 Ba lô · Vải": "#e39aab"
+      }
+    }
+  ],
+  "bag-tote": [
+    {
+      "id": "nau-mat",
+      "name": "Nâu mật",
+      "colors": {}
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "77 Túi chéo · Vải": "#66744c"
+      }
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "77 Túi chéo · Vải": "#2e2f34"
+      }
+    },
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {
+        "77 Túi chéo · Vải": "#e4d6b8"
+      }
+    },
+    {
+      "id": "do-ruou",
+      "name": "Đỏ rượu",
+      "colors": {
+        "77 Túi chéo · Vải": "#7d2a3a"
+      }
+    }
+  ],
+  "scarf-knit": [
+    {
+      "id": "do",
+      "name": "Đỏ",
+      "colors": {}
+    },
+    {
+      "id": "kem",
+      "name": "Kem",
+      "colors": {
+        "78 Khăn len · Len": "#e9dcc2"
+      }
+    },
+    {
+      "id": "reu",
+      "name": "Rêu",
+      "colors": {
+        "78 Khăn len · Len": "#5f7550"
+      }
+    },
+    {
+      "id": "xanh-than",
+      "name": "Xanh than",
+      "colors": {
+        "78 Khăn len · Len": "#2f4470"
+      }
+    },
+    {
+      "id": "vang-mu-tat",
+      "name": "Vàng mù tạt",
+      "colors": {
+        "78 Khăn len · Len": "#d6a03c"
+      }
+    }
+  ],
+  "watch-classic": [
+    {
+      "id": "nau",
+      "name": "Nâu",
+      "colors": {}
+    },
+    {
+      "id": "den",
+      "name": "Đen",
+      "colors": {
+        "79 Đồng hồ · Dây": "#26272c"
+      }
+    },
+    {
+      "id": "do-ruou",
+      "name": "Đỏ rượu",
+      "colors": {
+        "79 Đồng hồ · Dây": "#7a2637"
+      }
+    },
+    {
+      "id": "xanh-reu",
+      "name": "Xanh rêu",
+      "colors": {
+        "79 Đồng hồ · Dây": "#4f6048"
+      }
+    }
+  ],
+  "bracelet-jade": [
+    {
+      "id": "ngoc-bich",
+      "name": "Ngọc bích",
+      "colors": {}
+    },
+    {
+      "id": "hong-thach",
+      "name": "Hồng thạch",
+      "colors": {
+        "80 Vòng tay · Ngọc": "#e29aa8"
+      }
+    },
+    {
+      "id": "thach-anh-tim",
+      "name": "Thạch anh tím",
+      "colors": {
+        "80 Vòng tay · Ngọc": "#8c6bb8"
+      }
+    },
+    {
+      "id": "ma-nao",
+      "name": "Mã não",
+      "colors": {
+        "80 Vòng tay · Ngọc": "#c0503a"
+      }
+    }
   ]
 }

@@ -22,6 +22,18 @@ const TOPS = {
   bomber: "Bomber",
   blazer: "Blazer",
 };
+const ACCESSORIES = {
+  "glasses-luna": "Kính Viên Nguyệt",
+  "glasses-sun": "Kính râm",
+  "hat-nonla": "Nón lá",
+  "hat-cap": "Mũ lưỡi trai",
+  headphones: "Tai nghe",
+  "scarf-knit": "Khăn len",
+  "bag-backpack": "Ba lô",
+  "bag-tote": "Túi chéo",
+  "watch-classic": "Đồng hồ",
+  "bracelet-jade": "Vòng ngọc",
+};
 const BOTTOMS = {
   shorts: "Quần đùi",
   cargo: "Túi hộp",
@@ -89,7 +101,8 @@ export const CATALOG: Record<string, Catalog> = {
         label: "Phụ kiện",
         initial: "",
         options: {
-          "glasses-luna": "Kính Viên Nguyệt",
+          ...ACCESSORIES,
+          "hat-khandong": "Khăn đóng",
           "pin-polaris": "Ghim Bắc Đẩu",
         },
       },
@@ -158,7 +171,8 @@ export const CATALOG: Record<string, Catalog> = {
         label: "Phụ kiện",
         initial: "",
         options: {
-          "glasses-luna": "Kính Viên Nguyệt",
+          ...ACCESSORIES,
+          "bow-ribbon": "Nơ tóc",
           "tiara-astra": "Miện Tinh Tú",
           "headpiece-mai": "Mấn Mai Xuân",
           "earrings-dew": "Hoa tai Giọt Sương",
@@ -273,6 +287,26 @@ export function fits(catalog: Catalog, files: string[], file: string) {
     catalog.rules.needs[file]?.(slotsOf(catalog, [...files, file])) ?? true
   );
 }
+
+/** Mỗi vị trí chỉ đeo một món; phụ kiện không có ở đây thì đeo cùng món nào cũng được. */
+const AREA: Record<string, string> = {
+  "glasses-luna": "mắt",
+  "glasses-sun": "mắt",
+  "tiara-astra": "đầu",
+  "headpiece-mai": "đầu",
+  "hat-nonla": "đầu",
+  "hat-cap": "đầu",
+  "hat-khandong": "đầu",
+  "bow-ribbon": "đầu",
+  headphones: "đầu",
+  "bag-backpack": "lưng",
+  "bag-tote": "lưng",
+};
+/** Bỏ các món cùng vị trí với `file` (kể cả chính nó) khỏi danh sách. */
+export const withoutArea = (files: string[], file: string) =>
+  files.filter(
+    (other) => other !== file && (!AREA[file] || AREA[other] !== AREA[file]),
+  );
 
 export function wornFiles(catalog: Catalog, outfit: Outfit) {
   const base = [

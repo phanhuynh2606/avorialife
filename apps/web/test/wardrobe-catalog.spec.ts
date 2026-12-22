@@ -7,6 +7,7 @@ import {
   PRESETS,
   fits,
   wornFiles,
+  withoutArea,
 } from "../src/app/lab/wardrobe/catalog";
 
 const PUBLIC = join(__dirname, "../public");
@@ -80,4 +81,15 @@ it("ẩn phụ kiện không hợp bộ đang mặc", () => {
     accessory: "pin-polaris",
   };
   expect(wornFiles(CATALOG["Nam"]!, outfit)).not.toContain("pin-polaris");
+});
+
+it("mỗi vị trí chỉ đeo một phụ kiện", () => {
+  const nu = CATALOG["Nữ"]!;
+  // Đang đội mấn thì vẫn bấm được miện: miện thay chỗ mấn, hoa tai giữ nguyên.
+  const rest = withoutArea(
+    ["hair-bun", "headpiece-mai", "earrings-dew"],
+    "tiara-astra",
+  );
+  expect(rest).toEqual(["hair-bun", "earrings-dew"]);
+  expect(fits(nu, rest, "tiara-astra")).toBe(true);
 });
