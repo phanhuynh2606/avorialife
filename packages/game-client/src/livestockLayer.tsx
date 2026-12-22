@@ -4,10 +4,13 @@ import { LIVESTOCK_CONFIG } from "@avoria/game-config";
 import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import type { BarnStateView, GameBridge } from "./bridge";
-import { Barn, barnFoot } from "./barns";
+import { Barn, barnFoot, COW_YARD, type BarnTier } from "./barns";
 import { ChickenCoop, coopHalfSize } from "./coop";
 import { FARM } from "./farm";
 import { useFarmHover } from "./farm/FarmLabels";
+import { makeRoam, newWalker, stepWalker, type Roam } from "./farm/herd-walk";
+import { usePlayerPos } from "./hooks/use-player-pos";
+import { barnFeet, farmYardObstacles, type BarnTiers } from "./player-walk";
 import { FarmAnimal, FarmAnimalBatch, isFarmAnimalSpecies, type AnimalSpecies, type FarmAnimalPlacement } from "./FarmAnimal";
 
 type BarnKey = "CHICKEN" | "COW" | "PIG";
@@ -160,6 +163,12 @@ export function Lot({ foot, locked }: { foot: [number, number, number, number]; 
 
 /** Rải con vật thành lưới trong vùng [x0,z0,x1,z1], hướng lệch nhau cho tự nhiên. */
 interface FarmHerdProps {
+  /** Vùng đi dạo (toạ độ chuồng); bỏ trống thì đàn đứng tại chỗ. */
+  roam?: Roam;
+  /** Số con ra ngoài cổng; vùng không có cổng thì cả đàn đi trong sân. */
+  roamers?: number;
+  speed?: number;
+  body?: number;
   species: string[];
   scales?: number[];
   area: [number, number, number, number];
@@ -168,35 +177,57 @@ interface FarmHerdProps {
   sleeping?: boolean;
 }
 
-const ANIMATED_PER_HERD = 3;
+const ANIMATED_PER_HERD = 5;
 const ANIMAL_DETAIL_ENTER_M = 13;
 const ANIMAL_DETAIL_EXIT_M = 15;
 
-export function FarmHerd({ species, scales, area, fullDetail = false, sleeping = false }: FarmHerdProps) {
+export function FarmHerd({ species, scales, area, fullDetail = false, sleeping = false, roam, roamers = 0, speed = 0.45, body = 0.45 }: FarmHerdProps) {
   const root = useRef<THREE.Group>(null);
+  const player = usePlayerPos();
+  const scare = useMemo(() => new THREE.Vector3(), []);
+  const night = useRef(sleeping);
+  night.current = sleeping;
   const checkIn = useRef(0);
   const localCamera = useMemo(() => new THREE.Vector3(), []);
   const [near, setNear] = useState<number[]>([]);
   const [x0, z0, x1, z1] = area;
-  const animals = useMemo(() => {
+  const lattice = useMemo(() => {
     const cols = Math.max(1, Math.ceil(Math.sqrt(species.length * ((x1 - x0) / Math.max(0.1, z1 - z0)))));
     const rows = Math.ceil(species.length / cols);
-    return species.flatMap((s, i) => {
-      if (!isFarmAnimalSpecies(s)) return [];
+    return species.map((_, i) => {
       const x = x0 + ((i % cols + 0.5) / cols) * (x1 - x0);
       const z = z0 + ((Math.floor(i / cols) + 0.5) / rows) * (z1 - z0);
+      return { x, z, pace: Math.min(0.32, ((x1 - x0) / cols) * 0.22, ((z1 - z0) / rows) * 0.22) };
+    });
+  }, [species, x0, z0, x1, z1]);
+  // Không phụ thuộc `sleeping`: trời tối thì con đang ở ngoài tự đi về, không nhảy vị trí.
+  const walkers = useMemo(
+    () => (roam?.cells.length ? lattice.slice(0, roamers).map(({ x, z }, i) => newWalker(roam, i, [x, z], night.current)) : []),
+    [lattice, roam, roamers],
+  );
+  const animals = useMemo(() => {
+    return species.flatMap((s, i) => {
+      if (!isFarmAnimalSpecies(s)) return [];
+      const { x, z, pace } = lattice[i]!;
       const bird = s === "CHICKEN" || s === "DUCK";
       const at: FarmAnimalPlacement["at"] = [x, 0, z];
       const action: "eat" | "idle" | "sleep" = sleeping ? "sleep" : bird && i % 3 === 2 ? "eat" : "idle";
       return [{
-        i, species: s, at, turn: (i * 2.3) % (Math.PI * 2),
+        i, species: s, at, walker: walkers[i], turn: (i * 2.3) % (Math.PI * 2),
         scale: scales?.[i],
         phase: i * 1.7,
-        pace: !sleeping && bird && i % 3 === 1 ? Math.min(0.32, ((x1 - x0) / cols) * 0.22, ((z1 - z0) / rows) * 0.22) : 0,
+        pace: !sleeping && !walkers[i] && bird && i % 3 === 1 ? pace : 0,
         action,
       }];
     });
-  }, [species, scales, x0, z0, x1, z1, sleeping]);
+  }, [species, scales, lattice, walkers, sleeping]);
+
+  useFrame((_, dt) => {
+    if (!roam || !root.current || !walkers.length) return;
+    root.current.worldToLocal(scare.set(player.x, 0, player.z));
+    for (const walker of walkers)
+      stepWalker(walker, roam, { dt: Math.min(dt, 0.1), speed, body, others: walkers, goHome: sleeping, scare });
+  });
 
   useFrame(({ camera }, dt) => {
     if (fullDetail || !root.current || !animals.length) return;
@@ -205,7 +236,8 @@ export function FarmHerd({ species, scales, area, fullDetail = false, sleeping =
     checkIn.current = 0.25;
     root.current.worldToLocal(camera.getWorldPosition(localCamera));
     const next = animals
-      .map(({ at: [x, y, z], i }) => {
+      .map(({ at: [ax, y, az], walker, i }) => {
+        const x = walker?.x ?? ax, z = walker?.z ?? az;
         const distance = Math.hypot(localCamera.x - x, localCamera.y - y, localCamera.z - z);
         const detailed = near.includes(i);
         return { i, distance, detailed, priority: detailed ? distance - 1 : distance };
@@ -264,6 +296,31 @@ function Clickable({ bridge, barn, children }: { bridge: GameBridge; barn: BarnK
   );
 }
 
+/** Bãi thả của gà vịt: góc chăn nuôi bên phải lối giữa, chừa chuồng, rơm, bụi tre và rào; toạ độ theo chuồng gà. */
+function coopRoam(tiers: BarnTiers): Roam {
+  const [cx, , cz] = FARM.coop;
+  const gap = 0.35;
+  const feet = barnFeet(tiers);
+  const yard = farmYardObstacles();
+  const free = (lx: number, lz: number) => {
+    const x = lx + cx, z = lz + cz;
+    const inRect = ([x0, z0, x1, z1]: readonly [number, number, number, number]) => x > x0 - gap && x < x1 + gap && z > z0 - gap && z < z1 + gap;
+    return !feet.some(inRect) && !yard.some((item) => (item.kind === "rect" ? inRect(item.rect) : Math.hypot(x - item.x, z - item.z) < item.r + gap));
+  };
+  const [, hd] = coopHalfSize(tiers.CHICKEN ?? 1);
+  return makeRoam([2.3 - cx, 2.3 - cz, 21 - cx, 17 - cz], free, [0, hd + 0.6]);
+}
+
+/** Sân rào của bò, lợn: chỉ đi trong phần trống, không chui vào máng hay vách. */
+function penRoam(kind: "cow" | "pig", tier: BarnTier): Roam {
+  const [x0, z0, x1, z1] = barnFoot(kind, tier);
+  return kind === "cow"
+    ? makeRoam([x0 + 1, z1 - COW_YARD[tier], x1 - 1, z1 - 1], () => true)
+    : makeRoam([x0 + 0.8, z0 + 1.5, x1 - 0.8, z1 - 0.7], () => true);
+}
+/** Số con đi dạo cùng lúc trong sân, còn lại nghỉ dưới mái. */
+const ROAMERS = { COW: 2, PIG: 3 } as const;
+
 /**
  * Chuồng theo dữ liệu thật (setBarns): chưa đủ cấp = nền đất + biển khoá; đủ cấp chưa dựng = nền + biển "bấm để dựng";
  * đã dựng = chuồng đúng bậc + con vật đang nuôi, còn chỗ thì biển gợi ý mua. Thăm vườn bạn: chỉ vẽ chuồng của họ.
@@ -271,6 +328,11 @@ function Clickable({ bridge, barn, children }: { bridge: GameBridge; barn: BarnK
 export const LivestockLayer = memo(function LivestockLayer({ bridge, sleeping = false }: { bridge: GameBridge; sleeping?: boolean }) {
   const [st, setSt] = useState<{ level: number; barns: BarnStateView[]; visit: boolean } | null>(null);
   useEffect(() => bridge.onCommand((c) => { if (c.type === "setBarns") setSt(c); }), [bridge]);
+  const tierKey = JSON.stringify(Object.fromEntries(st?.barns.map((b) => [b.type, b.tier]) ?? []));
+  const roams = useMemo(() => {
+    const tiers = JSON.parse(tierKey) as BarnTiers;
+    return { CHICKEN: coopRoam(tiers), COW: penRoam("cow", tiers.COW ?? 1), PIG: penRoam("pig", tiers.PIG ?? 1) };
+  }, [tierKey]);
   if (!st) return null;
   return (
     <>
@@ -287,7 +349,8 @@ export const LivestockLayer = memo(function LivestockLayer({ bridge, sleeping = 
           foot = [-hw, -hd, hw, hd];
         } else foot = barnFoot(type === "COW" ? "cow" : "pig", tier);
         // biển cắm giữa mặt trước chuồng: nhìn là biết biển của chuồng nào
-        const signAt: [number, number, number] = [(foot[0] + foot[2]) / 2, 0, foot[3] + 0.35];
+        // chuồng gà cắm lệch phải để không chắn cổng gà ra vào
+        const signAt: [number, number, number] = [type === "CHICKEN" ? foot[2] - 0.8 : (foot[0] + foot[2]) / 2, 0, foot[3] + 0.35];
         if (!b) {
           if (st.visit) return null;
           const locked = st.level < cfg.unlockLevel;
@@ -311,11 +374,13 @@ export const LivestockLayer = memo(function LivestockLayer({ bridge, sleeping = 
         const area: [number, number, number, number] = [foot[0] + inset, foot[1] + inset, foot[2] - inset, foot[3] - inset];
         return (
           <Clickable key={type} bridge={bridge} barn={type}>
-            {type === "CHICKEN" ? <ChickenCoop position={pos} tier={tier} feedRatio={b.feedRatio} /> : <Barn kind={type === "COW" ? "cow" : "pig"} tier={tier} position={pos} rotY={rotY} feedRatio={b.feedRatio} />}
+            {type === "CHICKEN" ? <ChickenCoop position={pos} tier={tier} feedRatio={b.feedRatio} open={!sleeping} /> : <Barn kind={type === "COW" ? "cow" : "pig"} tier={tier} position={pos} rotY={rotY} feedRatio={b.feedRatio} />}
             <group position={pos} rotation-y={rotY}>
               {/* Nền đất chuồng gà cao 0.08 m (coop.tsx), nền chuồng bò/lợn 0.04 m (barns.tsx) — nâng đàn lên mặt nền để khỏi lún chân. */}
               <group position-y={type === "CHICKEN" ? 0.08 : 0.04}>
-                <FarmHerd species={b.animals} scales={b.scales} area={area} sleeping={sleeping} />
+                <FarmHerd species={b.animals} scales={b.scales} area={area} sleeping={sleeping} roam={roams[type]}
+                  roamers={type === "CHICKEN" ? Math.ceil(b.animals.length / 2) : ROAMERS[type]}
+                  speed={type === "CHICKEN" ? 0.45 : 0.4} body={type === "CHICKEN" ? 0.45 : type === "COW" ? 1.7 : 0.9} />
               </group>
               {!st.visit && b.animals.length < cap && (
                 <Sign at={signAt} hot

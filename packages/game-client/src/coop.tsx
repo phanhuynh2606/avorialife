@@ -20,7 +20,7 @@ export type CoopTier = 1 | 2 | 3;
 /** Nửa rộng / nửa sâu hàng rào sân gà theo bậc (m); dùng chung cho dựng hình và va chạm người chơi. */
 export const coopHalfSize = (tier: CoopTier): [number, number] => [2.4 + (tier - 1) * 0.5, 1.9 + (tier - 1) * 0.3];
 
-function build(tier: CoopTier) {
+function build(tier: CoopTier, open: boolean) {
   const { add, box, rod, rnd, finish } = makeKit(COLORS);
   /** Ống tre có đốt; open = đầu trên cắt rỗng như cột rào trong bản vẽ. */
   const bamboo = (a: THREE.Vector3, b: THREE.Vector3, r: number, open = false) =>
@@ -70,11 +70,13 @@ function build(tier: CoopTier) {
   fence(v(W, 0, -D), v(W, 0, D));
   fence(v(-W, 0, D), v(-0.6, 0, D));
   fence(v(0.6, 0, D), v(W, 0, D));
-  // Cánh cổng ván dọc + khung + giằng chéo chữ Z, khép lại
-  for (let i = 0; i < 6; i++)
-    add("wood", box(0.17, 0.82, 0.04), [-0.45 + i * 0.18, 0.5, D], E(0, 0, rnd() * 0.02));
-  for (const y of [0.18, 0.82]) add("wood", box(1.1, 0.08, 0.05), [0, y, D + 0.04]);
-  add("wood", box(0.06, 0.82, 0.05), [0, 0.5, D + 0.04], E(0, 0, Math.atan2(1.04, 0.64)));
+  // Cánh cổng ván dọc + khung + giằng chéo chữ Z; ban ngày mở ra ngoài quanh cột trái cho gà vịt đi dạo
+  const swing = open ? -1.9 : 0;
+  const leaf = (g: THREE.BufferGeometry, x: number, y: number, z: number, roll = 0) =>
+    add("wood", g.rotateZ(roll).translate(x + 0.55, y, z).rotateY(swing), [-0.55, 0, D]);
+  for (let i = 0; i < 6; i++) leaf(box(0.17, 0.82, 0.04), -0.45 + i * 0.18, 0.5, 0, rnd() * 0.02);
+  for (const y of [0.18, 0.82]) leaf(box(1.1, 0.08, 0.05), 0, y, 0.04);
+  leaf(box(0.06, 0.82, 0.05), 0, 0.5, 0.04, Math.atan2(1.04, 0.64));
 
   // ── Thân chuồng nhà sàn: phòng ngủ trái, dãy ổ đẻ phải; sàn cao 0,75 m
   const x0 = -1.7,
@@ -232,9 +234,11 @@ export function ChickenCoop(props: {
   rotationY?: number;
   tier?: CoopTier;
   feedRatio?: number;
+  open?: boolean;
 }) {
   const tier = props.tier ?? 1;
-  const geos = useMemo(() => build(tier), [tier]);
+  const open = props.open ?? false;
+  const geos = useMemo(() => build(tier, open), [tier, open]);
   useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   const [W] = coopHalfSize(tier);
   const r = Math.min(1, Math.max(0, props.feedRatio ?? 0));

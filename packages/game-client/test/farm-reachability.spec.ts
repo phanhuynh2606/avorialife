@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { FARM, houseFootprint, houseSize } from "../src/farm";
 import { farmPropFeet } from "../src/farm-props";
-import { BARNS, COOP, solidFences, walkable } from "../src/player-walk";
+import { barnFeet, solidFences, walkable } from "../src/player-walk";
 
 const STEP = 0.2;
 
 /** Loang từ chỗ xuất hiện: mọi điểm người chơi đi bộ tới được (không nhảy qua vật cản). */
 function reachable(houseLevel: number, unlocked: number) {
-  const rects = [...houseFootprint(houseLevel), ...farmPropFeet(houseLevel), COOP, ...BARNS];
+  const rects = [...houseFootprint(houseLevel), ...farmPropFeet(houseLevel), ...barnFeet({ CHICKEN: 3, COW: 3, PIG: 3 })];
   const fences = solidFences(houseLevel);
   const start: [number, number] = [Math.round(FARM.spawn[0] / STEP), Math.round(FARM.spawn[2] / STEP)];
   const seen = new Set([start.join()]);

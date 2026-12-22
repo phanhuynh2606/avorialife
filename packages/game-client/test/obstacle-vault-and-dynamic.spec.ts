@@ -24,8 +24,7 @@ import { setBenchSeats } from "../src/hanoi/hanoi-benches";
 import { setPropBoxes, vehicleHitsProp } from "../src/hanoi/prop-colliders";
 import { moveCityVehicle, VEHICLE_BLOCK } from "../src/hanoi/vehicle-motion";
 import {
-  BARNS,
-  COOP,
+  barnFeet,
   cityWalkable,
   findCityObstacleVault,
   findFarmVault,
@@ -193,7 +192,7 @@ describe("findCityObstacleVault", () => {
 
 describe("farm obstacles and vaulting", () => {
   const houseLevel = 1;
-  const rects = [...houseFootprint(houseLevel), ...farmPropFeet(houseLevel), COOP, ...BARNS];
+  const rects = [...houseFootprint(houseLevel), ...farmPropFeet(houseLevel), ...barnFeet()];
   const fences = solidFences(houseLevel);
 
   it("keeps every background tree and shop post out of the playable lane", () => {

@@ -53,23 +53,22 @@ const CIRCLES: [number, number, number][] = [
 ];
 
 // Chuồng gà bậc 1 (cảnh hiện dựng bậc mặc định); rào sân gà cộng 0,2 m bề dày
-const [CW, CD] = coopHalfSize(1);
-// chân chuồng bò/lợn theo vị trí đặt trong vườn (chuồng bò xoay π nên lật hình chữ nhật quanh gốc)
-export const BARNS = (["cow", "pig"] as const).map((k) => {
-  const [x0, z0, x1, z1] = barnFoot(k, 1),
-    [px, , pz] = k === "cow" ? FARM.cowBarn : FARM.pigSty;
-  return (
-    k === "cow"
-      ? [px - x1, pz - z1, px - x0, pz - z0]
-      : [px + x0, pz + z0, px + x1, pz + z1]
-  ) as [number, number, number, number];
-});
-export const COOP: [number, number, number, number] = [
-  FARM.coop[0] - CW - 0.2,
-  FARM.coop[2] - CD - 0.2,
-  FARM.coop[0] + CW + 0.2,
-  FARM.coop[2] + CD + 0.2,
-];
+export type BarnTiers = Partial<Record<"CHICKEN" | "COW" | "PIG", 1 | 2 | 3>>;
+/** Chân ba chuồng theo bậc đang có; chưa xây thì chặn bằng cỡ bậc 1. */
+export function barnFeet(tiers: BarnTiers = {}): [number, number, number, number][] {
+  const [cw, cd] = coopHalfSize(tiers.CHICKEN ?? 1);
+  const [coopX, , coopZ] = FARM.coop;
+  const [cowX, , cowZ] = FARM.cowBarn;
+  const [pigX, , pigZ] = FARM.pigSty;
+  const cow = barnFoot("cow", tiers.COW ?? 1);
+  const pig = barnFoot("pig", tiers.PIG ?? 1);
+  return [
+    [coopX - cw - 0.2, coopZ - cd - 0.2, coopX + cw + 0.2, coopZ + cd + 0.2],
+    // chuồng bò quay cửa vào trong (xoay π) nên lật cả hai trục
+    [cowX - cow[2], cowZ - cow[3], cowX - cow[0], cowZ - cow[1]],
+    [pigX + pig[0], pigZ + pig[1], pigX + pig[2], pigZ + pig[3]],
+  ];
+}
 
 /** Đoạn rào đặc (bỏ khe) dạng [ax, az, bx, bz] để thử khoảng cách điểm–đoạn. */
 export function solidFences(houseLevel: number) {

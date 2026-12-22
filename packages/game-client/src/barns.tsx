@@ -41,6 +41,8 @@ export type BarnKind = "cow" | "pig";
 export type BarnTier = 1 | 2 | 3;
 // Kích thước theo bậc (sức chứa 4/6/8 con, config livestock): chuồng to dần, chỉ kéo dài khung + thêm cột/máng
 const COW_SIZE = { 1: [5.6, 3.2, 3.0], 2: [6.8, 3.4, 3.4], 3: [8.0, 3.6, 3.8] } as const; // rộng lán, sâu lán, sâu sân
+/** Chiều sâu sân rào trước lán bò theo bậc (m). */
+export const COW_YARD = { 1: COW_SIZE[1][2], 2: COW_SIZE[2][2], 3: COW_SIZE[3][2] } as const;
 const PIG_SIZE = { 1: [4.2, 3.6], 2: [5.0, 4.0], 3: [5.8, 4.4] } as const;
 /** Chân chuồng trong hệ cục bộ [x0, z0, x1, z1] (gồm sân rào) để chặn người chơi đi xuyên. */
 export function barnFoot(kind: BarnKind, tier: BarnTier): [number, number, number, number] {

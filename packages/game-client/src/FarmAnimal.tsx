@@ -2,7 +2,7 @@ import { FARM_ANIMAL_MODELS } from "@avoria/assets-manifest";
 import { SHIBA_PET_SPECIES } from "@avoria/game-config";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   AnimationMixer,
   Box3,
@@ -17,6 +17,7 @@ import {
   type Object3D,
   type SkinnedMesh,
 } from "three";
+import type { Walker } from "./farm/herd-walk";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { useDispose } from "./hooks/use-dispose";
 import { petStrideClip } from "./pet-stride";
@@ -75,6 +76,8 @@ const worldPosition = new Vector3();
 const bindBounds = new WeakMap<Object3D, Box3>();
 
 export interface FarmAnimalPlacement {
+  /** Con đang đi dạo: vị trí, hướng và động tác đọc từ đây mỗi khung hình. */
+  walker?: Walker;
   at: [number, number, number];
   turn: number;
   scale?: number;
@@ -100,7 +103,10 @@ export function FarmAnimal({
   pace = 0,
   playbackRate,
   accessory,
+  walker,
 }: FarmAnimalProps) {
+  const [walking, setWalking] = useState(walker?.mode);
+  if (walker) action = walking ?? "idle";
   const { scene, animations } = useGLTF(FARM_ANIMAL_MODELS[species]);
   const root = useRef<Group>(null);
   const age = useRef(0);
@@ -192,6 +198,11 @@ export function FarmAnimal({
       );
       root.current.rotation.y = angle + Math.PI / 2;
     }
+    if (walker) {
+      root.current.position.set(walker.x, at[1], walker.z);
+      root.current.rotation.y = walker.yaw;
+      if (walker.mode !== walking) setWalking(walker.mode);
+    }
     if (activeClip.current && playbackRate && (action === "walk" || action === "run")) {
       activeClip.current.timeScale = playbackRate.current;
     }
@@ -210,13 +221,13 @@ export function FarmAnimal({
       rig.knees.forEach((knee) => knee?.(0));
       return;
     }
-    const walking = pace > 0 || action === "walk";
-    const step = walking ? Math.sin(t * (species === "DUCK" ? 9 : 12)) : 0;
+    const stepping = pace > 0 || action === "walk";
+    const step = stepping ? Math.sin(t * (species === "DUCK" ? 9 : 12)) : 0;
     const peck = action === "eat" ? Math.max(0, Math.sin(t * 7)) ** 2 : 0;
     rig.torso?.(peck * rig.peck[0]);
     rig.neck?.(
       peck * rig.peck[1] +
-        Math.sin(t * (walking ? 9 : 2)) * (walking ? 0.14 : 0.05),
+        Math.sin(t * (stepping ? 9 : 2)) * (stepping ? 0.14 : 0.05),
     );
     rig.head?.(peck * rig.peck[2]);
     rig.hips[0]?.(step * 0.32);
@@ -298,16 +309,16 @@ export function FarmAnimalBatch({
     return result;
   }, [scene, species, capacity]);
 
-  useLayoutEffect(() => {
+  const place = useCallback(() => {
     const matrix = new Matrix4();
     const growthVec = new Vector3();
     for (const { batch, local } of meshes) {
       batch.count = placements.length;
-      placements.forEach(({ at, turn, scale: growth = 1 }, i) => {
+      placements.forEach(({ at, turn, scale: growth = 1, walker }, i) => {
         matrix
-          .makeRotationY(turn)
+          .makeRotationY(walker?.yaw ?? turn)
           .scale(growthVec.setScalar(growth))
-          .setPosition(at[0], at[1], at[2])
+          .setPosition(walker?.x ?? at[0], at[1], walker?.z ?? at[2])
           .multiply(local);
         batch.setMatrixAt(i, matrix);
       });
@@ -315,6 +326,11 @@ export function FarmAnimalBatch({
       batch.computeBoundingSphere();
     }
   }, [meshes, placements]);
+  useLayoutEffect(place, [place]);
+  const moving = placements.some(({ walker }) => walker);
+  useFrame(() => {
+    if (moving) place();
+  });
   useDispose(meshes, (entries) =>
     entries.forEach(({ batch }) => batch.dispose()),
   );

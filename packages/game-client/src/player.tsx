@@ -66,8 +66,8 @@ import { citySurfaceHeight } from "./city-surface";
 import { useTireTrails } from "./vehicles/TireTrails";
 import { bodyHitsDynamic } from "./dynamic-colliders";
 import {
-  BARNS,
-  COOP,
+  barnFeet,
+  type BarnTiers,
   MOVING_DYNAMIC_GROUPS,
   bodyHitsParkedVehicle,
   cityRoute,
@@ -451,23 +451,26 @@ export function PlayerController({
   const forwardFor = useRef(0); // giây đã giữ riêng W
   // cây táo/cam chỉ chặn đường khi đã trồng (chưa mua thì chỗ đó là cỏ trống); unlocked xác định vị trí biển MUA
   const [orchard, setOrchard] = useState("");
+  const [barnTiers, setBarnTiers] = useState<BarnTiers>({});
   const [unlockedPlots, setUnlockedPlots] = useState<number | undefined>(undefined);
   useEffect(() => bridge?.onCommand((c) => {
     if (c.type === "setFarm") {
       setOrchard(c.trees.filter((t) => t.owned && t.code in FARM.orchard).map((t) => t.code).join());
       setUnlockedPlots(c.unlocked);
     }
+    if (c.type === "setBarns")
+      setBarnTiers(Object.fromEntries(c.barns.map((b) => [b.type, b.tier])) as BarnTiers);
   }), [bridge]);
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(
     () => [
-      ...houseFootprint(houseLevel), ...farmPropFeet(houseLevel), COOP, ...BARNS, garageFoot(hasCar), ...(kennel ? [FARM_KENNEL_FOOT] : []),
+      ...houseFootprint(houseLevel), ...farmPropFeet(houseLevel), ...barnFeet(barnTiers), garageFoot(hasCar), ...(kennel ? [FARM_KENNEL_FOOT] : []),
       ...(orchard ? orchard.split(",") : []).map((code) => {
         const [x, , z] = FARM.orchard[code]!;
         return [x - 0.4, z - 0.4, x + 0.4, z + 0.4] as [number, number, number, number];
       }),
     ],
-    [houseLevel, kennel, hasCar, orchard],
+    [houseLevel, kennel, hasCar, orchard, barnTiers],
   );
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
   const terrainOk = indoor
