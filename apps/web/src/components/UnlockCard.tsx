@@ -2,11 +2,11 @@
 
 import React, { useEffect } from "react";
 import { playSound } from "@avoria/game-client/audio";
-import { MINIGAME_QUEST_GUIDE, NEEDS_CONFIG, getLevelMilestone } from "@avoria/game-config";
+import { CROPS_CONFIG, MINIGAME_QUEST_GUIDE, NEEDS_CONFIG, VEHICLES, VEHICLE_SHOP_POI, getLevelMilestone } from "@avoria/game-config";
 import type { IconName } from "./icons";
 
 // Chưa làm (Ao cá, Làm thêm, ô lưu bộ đồ) thì không khai ở đây để thẻ không hứa suông.
-// Tên hiển thị cho mã tính năng trong LEVEL_MILESTONES (Lv 1–20); hud = nút cần bấm để dùng. Mã không có ở đây thì không báo.
+// Tên hiển thị cho mã tính năng trong LEVEL_MILESTONES ; hud = nút cần bấm để dùng. Mã không có ở đây thì không báo.
 const FEATURE: Record<string, { label: string; hud?: IconName }> = {
   fertilizer_basic: { label: "Phân bón thường ở tiệm Chú Sáu", hud: "shop" },
   order_board: { label: "Bảng đơn hàng", hud: "orders" },
@@ -47,6 +47,8 @@ const FEATURE: Record<string, { label: string; hud?: IconName }> = {
   guard_dog_tier2: { label: "Chó giữ vườn bậc 2" },
   golden_tree: { label: "Theo cốt truyện đến nhiệm vụ Cây Vàng, gặp Cô Hòa ở Quảng trường Bến Sen để nhận cây" },
   pig_pen_tier3: { label: "Chuồng heo bậc 3" },
+  marriage_couple_farm: { label: "Kết hôn: mở Bạn bè rồi chọn Kết Hôn", hud: "friends" },
+  guild_coop_farming: { label: "Lập hoặc vào Hợp tác xã: mở Điện thoại rồi chọn Hợp tác xã", hud: "phone" },
   title_rich_farmer: { label: "Danh hiệu Phú Nông khi hoàn thành nhiệm vụ Cây Vàng" },
 };
 
@@ -64,6 +66,12 @@ export function unlocksBetween(from: number, to: number) {
     });
     for (const code of getLevelMilestone(lv).unlockedFeatures)
       if (FEATURE[code]) items.push({ level: lv, ...FEATURE[code] });
+    const seeds = Object.values(CROPS_CONFIG).filter((c) => c.unlockLevel === lv && !c.season).map((c) => c.name);
+    if (seeds.length) items.push({ level: lv, label: `Hạt giống ${seeds.join(", ")} ở tiệm Chú Sáu`, hud: "shop" });
+    // Xe đạp đã có dòng riêng (nhận miễn phí).
+    for (const v of Object.values(VEHICLES))
+      if (v.unlockLevel === lv && v.priceXu > 0)
+        items.push({ level: lv, label: `${v.name} ở ${v.soldAt === VEHICLE_SHOP_POI.CHU_BAY ? "cửa hàng xe Chú Bảy" : "showroom Anh Khoa"}` });
   }
   return {
     items,
