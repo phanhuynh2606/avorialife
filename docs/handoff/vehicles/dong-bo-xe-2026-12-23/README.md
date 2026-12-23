@@ -1,5 +1,77 @@
 ﻿# Đồng bộ xe · 23/12/2026
 
+## Vòng 3 · Hình khối xe và hai điểm trưng bày
+
+**Đã bỏ phần 16 xe người chơi** theo quyết định của PO ngày 23/12/2026, xe về lại dáng gốc. Chỉ xe NPC, người đi xe, showroom và tiệm Chú Bảy còn dùng.
+
+Mốc gốc `98889f12`. Xe người chơi và ảnh mua xe, garage ở `3c49b149`. Xe phố và người lái ở `9307add0`. Tiệm Chú Bảy và showroom Anh Khoa ở `f88eb0bd`.
+
+![Xe đạp, xe máy điện và sedan cạnh Strale](v3-pilot.webp)
+
+**Tự đánh giá.** Ba mẫu đầu đã cùng họ ở khoảng cách chơi nhờ lốp dày, mảng sơn lớn và bóng đèn có viền tối. Xe đạp dùng tám nan mỗi bánh. Sedan bỏ ảnh chụp, chia lại nóc và kính, thêm hốc đèn, tay nắm, cản và mâm. Năm xe hai bánh được dựng lại theo các trục cũ. Chín ô tô giữ khung cửa, cabin và dáng cơ bản để dùng clip đã có. Strale và Falco là mẫu đối chiếu, giữ nguyên GLB. Coupe còn góc gãy ở trụ kính và vòm bánh trước. SUV vuông vẫn góc cạnh hơn Strale. Vạch ghép thân chưa đều trên toàn bộ xe.
+
+![16 xe người chơi và 9 xe nền cùng tỉ lệ](v3-lineup.webp)
+
+[Ảnh 16 thẻ xe](v3-thumbs.webp) · [Showroom Anh Khoa](v3-room.webp) · [Mặt tiền Chú Bảy](v3-shop.webp) · [Tràng Tiền với bảy mẫu xe nền xếp cạnh hatchback](v3-street.webp)
+
+Bệ cố định trong showroom bo cạnh, dùng màu xanh trầm và ánh đèn ấm. Tiệm Chú Bảy giữ ba xe đạp mẫu trong mesh cửa hàng, tăng đường kính ống và lốp, bớt nan, bổ sung đèn và bệ viền đồng. Ảnh tiệm chụp GLB riêng. Vị trí tương tác và giá bán không thay đổi.
+
+### OutfitAvatar
+
+Browser mở `/lab/city?o=nam` và `?o=nu`. Mỗi ảnh đặt nam bên trái, nữ bên phải. Kiểm tra tay nắm, yên và điểm tì chân khi dừng bằng góc chéo. Một số ngón tay, chân phía khuất và các pha đạp xe khi chạy chưa kiểm chứng. Gương xe phượt che một phần mặt ở góc này.
+
+[Xe đạp](v3-ride1.webp) · [Cub điện](v3-ride2.webp) · [Cub cổ](v3-ride3.webp) · [Xe phượt](v3-ride4.webp) · [Xe máy điện](v3-ride5.webp)
+
+### Ngân sách GLB
+
+Đếm index trong tất cả mesh sau nén, gồm cả scene phụ. KB tính theo 1.000 byte. Kiểm tra bounding box scene chính của 25 mẫu, sai lệch lớn nhất 2,635% ở Cub cổ. Các node bánh, tay lái, bàn đạp và bản lề được đối chiếu theo tên và tọa độ thế giới. Tâm và bán kính theo chiều cao của các node bánh khớp ở độ chính xác 0,001 mm. Ô tô NPC xác định bốn trục từ hình học lúc gộp. Hai dáng trong street-riders lần lượt có 1.413 và 1.427 tam giác.
+
+| GLB | Tam giác trước → sau | KB trước → sau |
+| --- | ---: | ---: |
+| adventure | 11185 → 6680 | 177.2 → 37.0 |
+| bicycle | 1230 → 3688 | 21.0 → 29.3 |
+| car_hatchback | 8299 → 9766 | 81.3 → 72.0 |
+| classic | 3826 → 7650 | 110.0 → 56.6 |
+| coupe | 3155 → 8359 | 103.6 → 63.3 |
+| ebike | 14089 → 5584 | 88.3 → 34.4 |
+| fullsize-suv | 10265 → 13401 | 534.9 → 99.1 |
+| jeep | 10800 → 13759 | 93.7 → 89.0 |
+| moto_classic | 14167 → 5560 | 705.2 → 34.2 |
+| muscle | 11528 → 11528 | 217.7 → 217.7 |
+| npc/bicycle | 1230 → 966 | 35.6 → 23.1 |
+| npc/ebike | 2139 → 1016 | 46.3 → 18.4 |
+| npc/npc_lp10 | 2648 → 1459 | 39.5 → 19.5 |
+| npc/npc_lp2 | 2696 → 1459 | 100.7 → 79.6 |
+| npc/npc_lp3 | 2959 → 1456 | 47.2 → 21.1 |
+| npc/npc_lp4 | 2961 → 1446 | 52.1 → 22.9 |
+| npc/npc_lp7 | 2600 → 1460 | 39.1 → 19.2 |
+| npc/npc_lp8 | 2961 → 1460 | 44.1 → 20.8 |
+| npc/npc_lp9 | 2959 → 1456 | 44.0 → 20.4 |
+| scooter_ev | 13137 → 5656 | 560.0 → 35.7 |
+| sedan_ev | 2926 → 7070 | 106.3 → 58.0 |
+| sport | 11908 → 13256 | 93.0 → 86.3 |
+| supercar | 9123 → 11174 | 71.6 → 75.1 |
+| supercar_ev | 10541 → 10541 | 214.9 → 214.9 |
+| suv | 3369 → 7865 | 107.1 → 70.1 |
+| street-riders | 6774 → 2840 | 101.6 → 48.8 |
+| npc_tiem_xe_dap | 18521 → 18653 | 1353.0 → 1348.0 |
+
+### WebGPU ở Tràng Tiền
+
+Chrome 1280 × 720, Next dev cổng 3220, mức Thấp, DPR cố định 0,87152. [Cảnh đo](v3-bench.webp) đặt 18 instance trên lưới thử, gồm cả vị trí khuất sau cây. Dừng cập nhật R3F, thay geometry sau khi gộp trong cùng scene, giữ camera, shader, texture phiên mới và màu instance. Ảnh dùng để so chi phí hình học, không phản ánh vị trí giao thông tự nhiên. Mỗi mẫu vẫn một draw, kể cả người lái. Không đo thời gian tải hoặc compile.
+
+Làm nóng 15 khung mỗi bên, đảo AB/BA, bỏ 4 khung mỗi lần đổi, đo 20 khung tới `GPUQueue.onSubmittedWorkDone()`. Ba nhóm 16 cặp liên tiếp trong `repeat.log` có trung vị trước → sau lần lượt 1,438 → 1,433, 1,453 → 1,473 và 1,495 → 1,497 ms/khung. Gộp 48 cặp được **1,450 → 1,463 ms/khung**, trung vị chênh lệch +0,020 ms, 22/48 cặp nhanh hơn. Đạt mốc 1,70 trong chuỗi này. Lượt riêng `release.log` cùng DPR ra 4,845 → 5,110 ms. Tải hệ thống không được khóa nên chưa thể bảo đảm mốc này ổn định hay kết luận nhanh hơn. Chưa đo được lợi ích của LOD xa 400 tam giác, chưa thêm bản xa.
+
+### Nguồn và kiểm tra
+
+- Bản sao trước khi sửa tại `D:/Project/game/Assest/xe-dong-bo-20261223/v3/goc/`. Thư mục cha chứa nguồn Blender, script tạo mesh và đo, log cùng ảnh gốc. Codegraph báo worktree chưa có index nên tra caller bằng rg.
+- Build 3D Game Rooms (Polyfork) dùng để xem danh mục kit cho bố cục. Giữ kiến trúc sẵn có, không nhập asset ngoài. Blender Agent Skills hard-surface dùng khi chọn bán kính bo và kiểm tra ba góc. Texture baking dùng cho atlas tiệm Chú Bảy. Asset QA kiểm tra mesh, giá trị hữu hạn và tam giác của 14 mẫu trước nén bằng Blender 5.3 headless `-t 2`, không nối phiên 9876. Browser dùng Chrome qua Playwright local để chụp GLB, thử nhân vật, showroom và đo WebGPU.
+- `pnpm install --frozen-lockfile`, `pnpm --filter @avoria/database prisma:generate`, `pnpm --filter './packages/**' --workspace-concurrency=2 run build`, `pnpm --filter @avoria/game-client build` và `pnpm --filter @avoria/game-client --filter @avoria/web --filter @avoria/admin --workspace-concurrency=1 run typecheck` thành công.
+- Từ gốc, `pnpm exec vitest run --maxWorkers=2 packages/game-client/test/ambient-vehicles.spec.ts packages/game-client/test/car-details.spec.ts packages/game-client/test/driver packages/game-client/test/vehicle packages/game-client/test/remote-vehicle-transition.spec.ts packages/game-client/test/showroom-ready.spec.ts packages/game-config/test/vehicle packages/game-client/test/hanoi-geometry-build.spec.ts` qua 108/108 test trong 14 file. `git diff --check` sạch. Lệnh lint game-client chỉ chạy `process.exit(0)`.
+- Chưa build production, thử mobile hay giao dịch thật. Chưa kiểm tra trực quan đầy đủ clip lên xuống, cabin, sơn, mâm nâng cấp, biển số, khói và đèn đêm sau khi dịch các điểm gắn. Không đổi gameplay, không cần đồng bộ Wiki trang 27.
+
+**Có gì mới đề xuất** — Xe đạp, xe máy và ô tô có diện mạo mới với đèn bo tròn, mâm đồng bộ và màu sơn dịu hơn. Ghé tiệm Chú Bảy và showroom Anh Khoa để ngắm xe!
+
 ## Vòng 2 · Đồng bộ hình khối xe phố
 
 Mốc so sánh là `f9fcb15c` sau khi merge main cục bộ. Commit `73bcec0b` sửa sáu xe chơi được, `97193715` thay bảy xe nền.

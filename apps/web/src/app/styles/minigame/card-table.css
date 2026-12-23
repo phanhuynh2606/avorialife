@@ -181,7 +181,8 @@
   .mg-room:has([data-mg-board]) { gap: 6px; }
   .mg-room:has([data-mg-board]) > .mg-seats { display: none; }
   .mg-room:has([data-mg-board]) > .mg-room-head { padding-right: 52px; }
-  .ctb { min-height: 0; height: calc(100dvh - 22px); }
+  [data-mg-board] { scroll-margin-top: 14px; }
+  .ctb { min-height: 0; height: calc(100dvh - 38px); }
   .ctb-felt { min-height: 0; }
   .ctb-foot { gap: 2px; padding: 2px 8px 4px; }
   .mg-hand.mine { flex-wrap: nowrap; min-height: 0; padding: 12px 4px 2px; }

@@ -94,3 +94,9 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* Xoay ngang: bỏ hàng thẻ khi đang trò chuyện để ô nhập không bị đẩy khỏi màn hình (đã có nút Danh sách). */
+@media (orientation: landscape) and (max-height: 480px) {
+  :global(.gpn):has(.chat) > :global(.gpn-tabs) {
+    display: none;
+  }
+}

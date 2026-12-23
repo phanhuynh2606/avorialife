@@ -76,16 +76,17 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
         energyUpdatedAt: new Date(),
         wallet: { create: { gold: 600n } },
         decorPlacements: {
-          create: codes.slice(1).map((itemCode, x) => ({ itemCode, x, z: 2 })),
+          create: codes.slice(0, 28).map((itemCode, x) => ({ itemCode, x, z: 2 })),
         },
       },
     });
     const partial = await service.collection(id);
-    expect(partial.points).toBe(390);
-    expect(partial.sets.flatMap((s) => s.missing)).toEqual([
-      DECOR_CONFIG.items[codes[0]!]!.name,
-    ]);
-    for (const [slotIndex, code] of codes.slice(0, 2).entries()) {
+    expect(partial.points).toBe(420);
+    expect(partial.sets.flatMap((s) => s.missing).sort()).toEqual(
+      codes.slice(28).map((code) => DECOR_CONFIG.items[code]!.name).sort(),
+    );
+    // Món thứ 28 vừa đặt vừa nằm trong kho vẫn chỉ tính một lần.
+    for (const [slotIndex, code] of codes.slice(27).entries()) {
       await db.inventoryItem.create({
         data: {
           player: { connect: { id } },
@@ -106,8 +107,8 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
       });
     }
     expect(await service.collection(id)).toMatchObject({
-      points: 420,
-      maxPoints: 420,
+      points: 540,
+      maxPoints: 540,
       costXu: 500,
     });
     const buy = { inscription: "An Nhiên", previous: null };

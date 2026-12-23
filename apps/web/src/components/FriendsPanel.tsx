@@ -296,7 +296,7 @@ export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarr
         setChatWith(null);
         setError(null);
       }}
-      footer={showFriendsStatus && (
+      footer={showFriendsStatus && !chatWith && (
         <div className="gpn-rules num">
           Giới hạn ngày: {SOCIAL.heartsPerDay} tim (1/vườn) · {SOCIAL.helpsPerDay} giúp ({SOCIAL.helpsPerFarmPerDay}/vườn) ·{" "}
           {SOCIAL.giftSendPerDay} quà gửi (tối đa {SOCIAL.giftMaxQuantity} nông sản thô/lần) · Tối đa {SOCIAL.maxFriends} bạn
