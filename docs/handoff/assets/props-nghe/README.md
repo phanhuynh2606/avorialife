@@ -23,3 +23,7 @@ gltfpack -i "$out/tea.glb" -o apps/web/public/models/props/pha_che/tea.glb -kn -
 Kiểm tra cả hai ca ở 1440×900, 390×844 và 844×390. Kiểm tra khi giữ phím cách để rót và khi đặt ly có đá trên quầy. Đèn nền trong WorkStage cố định, không chạy chu kỳ ngày đêm.
 
 `workshop.py` chứa hàm dựng hình, cửa sổ và bóng tiếp xúc bằng màu đỉnh. Các script cùng thư mục dùng lệnh trên với tên tệp tương ứng. Giữ `-kn` để tải đúng từng món.
+
+## Tiệm cắt tóc
+
+`salon.py` tạo `apps/web/public/models/props/cat_toc/salon.glb` (776.316 byte). Dựng gương viền đèn, ghế tay vịn, khăn choàng, kéo động, lược và tông đơ. Mức Thấp bỏ khăn xếp, cây và chai phụ. Ở 1366×768, 18.908 → 69.484 tam giác, 54 → 12 lượt vẽ.

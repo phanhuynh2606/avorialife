@@ -1,5 +1,6 @@
 "use client";
 
+import { useSetting } from "../../lib/settings";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JobStateEvent } from "@avoria/contracts";
@@ -69,6 +70,7 @@ interface SnipShiftProps extends CraftShiftProps {
 
 /** Ca Gội đầu / cắt tóc: bắt nhịp kéo; đủ số nhịp thì xong một khách. */
 export function SnipShift({ challenge: c, left, serverNow, onAct, onQuit, onFailed }: SnipShiftProps) {
+  const low = useSetting("quality") === "Thấp";
   const rule = J.snip;
   const { guest, mood } = useGuest(c.completed);
   const live = useRef({ c, serverNow });
@@ -88,6 +90,7 @@ export function SnipShift({ challenge: c, left, serverNow, onAct, onQuit, onFail
       onQuit={onQuit}
       stage={
         <SalonMirror
+          low={low}
           guest={guest}
           mood={mood}
           position={position}
