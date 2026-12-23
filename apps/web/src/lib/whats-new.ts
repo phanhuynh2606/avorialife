@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Chuồng gà, chuồng heo, chuồng bò và cũi chó được làm lại cho hợp với nhà mới: cột và ván có thớ gỗ, tường vôi ố, nền đất nện, rơm bó dây.",
       "Mở Việc làm trên điện thoại để xem các điểm làm thêm đã mở và số ca còn lại. Từ vườn, chọn một điểm để ra phố và bật chỉ đường.",
       "Bếp hiện tên nguyên liệu như Bắp Ngô thay cho mã vật phẩm, kể cả khi bạn chưa thu hoạch lần nào.",
       "Đăng nhập và tạo tài khoản trên nền vườn. Nút tạo tài khoản dễ thấy hơn cả khi xoay ngang điện thoại.",

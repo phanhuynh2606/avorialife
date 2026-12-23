@@ -135,6 +135,18 @@ export function tileSlope<P extends string>({ add, box }: Pick<Kit<P>, "add" | "
   add(ridge, box(width, 0.16, 0.08), top.clone().addScaledVector(d, len).addScaledVector(normal, 0.02), q);
 }
 
+/** Nền đất giẫm quanh chuồng: chữ nhật mép lượn, lấn ra cỏ chỗ nhiều chỗ ít thay vì cắt thẳng như tấm ván. */
+export function groundShape(w: number, d: number, rnd: () => number) {
+  const phase = rnd() * 6;
+  const pts = Array.from({ length: 72 }, (_, i) => {
+    const t = (i / 72) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    const k = Math.min(w / 2 / Math.max(1e-6, Math.abs(c)), d / 2 / Math.max(1e-6, Math.abs(s)));
+    const out = 0.12 + 0.06 * Math.sin(5 * t + phase) + 0.05 * Math.sin(13 * t + phase * 2) + rnd() * 0.05;
+    return new THREE.Vector2(c * (k + out), s * (k + out));
+  });
+  return new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2);
+}
+
 /** Mảng đất, vũng nước nằm sát mặt sân: mép lượn không đều để không thành hình đĩa. */
 export function puddleShape(r: number, rnd: () => number, stretch = 1.3) {
   const a = rnd() * 6, b = rnd() * 6;

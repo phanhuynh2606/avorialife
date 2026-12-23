@@ -2,9 +2,10 @@
 // Bậc 1/2/3 (game-config CHICKEN.tiers, sức chứa 4/6/8): sân rộng dần 5×4 → 6×4,6 → 7×5,2 m, mỗi bậc thêm 1 ngăn ổ đẻ,
 // bậc 3 có thêm máng ăn và sào đậu thứ hai. Gộp hình theo vật liệu → 6 lần vẽ; gà là mô hình riêng.
 import { useMemo } from "react";
-import { useDispose } from "./hooks/use-dispose";
 import * as THREE from "three/webgpu";
-import { E, makeKit, strawSlope, v } from "./kit";
+import { E, groundShape, makeKit, strawSlope, v } from "./kit";
+import { KitMeshes } from "./kit-meshes";
+import type { Surface } from "./surface-textures";
 
 // Bảng màu lấy từ ô màu của bản vẽ
 const COLORS = {
@@ -16,13 +17,14 @@ const COLORS = {
   soil: "#9c6a42",
   grass: "#7fa83a",
 } as const;
+const SURFACES: Partial<Record<keyof typeof COLORS, Surface>> = { bamboo: "wood", wood: "wood", soil: "mud" };
 
 export type CoopTier = 1 | 2 | 3;
 /** Nửa rộng / nửa sâu hàng rào sân gà theo bậc (m); dùng chung cho dựng hình và va chạm người chơi. */
 export const coopHalfSize = (tier: CoopTier): [number, number] => [2.4 + (tier - 1) * 0.5, 1.9 + (tier - 1) * 0.3];
 
 function build(tier: CoopTier, open: boolean) {
-  const kit = makeKit(COLORS);
+  const kit = makeKit(COLORS, 7, SURFACES);
   const { add, box, rod, rnd, finish } = kit;
   /** Ống tre có đốt; open = đầu trên cắt rỗng như cột rào trong bản vẽ. */
   const bamboo = (a: THREE.Vector3, b: THREE.Vector3, r: number, open = false) =>
@@ -34,25 +36,11 @@ function build(tier: CoopTier, open: boolean) {
   };
   const [W, D] = coopHalfSize(tier);
 
-  // ── Nền sân: đất bo góc, viền cỏ lộ ra ngoài hàng rào
-  const pad = (w: number, d: number, r: number) => {
-    const s = new THREE.Shape();
-    s.moveTo(-w / 2 + r, -d / 2);
-    s.lineTo(w / 2 - r, -d / 2);
-    s.quadraticCurveTo(w / 2, -d / 2, w / 2, -d / 2 + r);
-    s.lineTo(w / 2, d / 2 - r);
-    s.quadraticCurveTo(w / 2, d / 2, w / 2 - r, d / 2);
-    s.lineTo(-w / 2 + r, d / 2);
-    s.quadraticCurveTo(-w / 2, d / 2, -w / 2, d / 2 - r);
-    s.lineTo(-w / 2, -d / 2 + r);
-    s.quadraticCurveTo(-w / 2, -d / 2, -w / 2 + r, -d / 2);
-    return new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false }).rotateX(-Math.PI / 2);
-  };
-  // Viền cỏ quanh đế bỏ: mặt đất vườn đã pha cỏ khô quanh chuồng, viền xanh riêng trông như tấm dán
-  add("soil", pad(2 * W + 0.2, 2 * D + 0.2, 0.25), [0, 0.02, 0], E(0, 0, 0), 0);
+  // ── Nền sân: đất giẫm mép lượn lấn ra ngoài hàng rào
+  add("soil", groundShape(2 * W + 0.3, 2 * D + 0.3, rnd), [0, 0.045, 0], E(0, 0, 0), 0);
   // Sỏi lấm tấm trên sân
   for (let i = 0; i < 26; i++)
-    add("soil", new THREE.DodecahedronGeometry(0.03 + Math.abs(rnd()) * 0.04, 0), [rnd() * (2 * W - 0.4), 0.08, rnd() * (2 * D - 0.4)], E(rnd(), rnd(), 0), 0.25);
+    add("soil", new THREE.DodecahedronGeometry(0.03 + Math.abs(rnd()) * 0.04, 0), [rnd() * (2 * W - 0.4), 0.05, rnd() * (2 * D - 0.4)], E(rnd(), rnd(), 0), 0.25);
 
   // ── Hàng rào: cột tre to đầu rỗng, 3 thanh ngang buộc dây, chừa cổng 1,2 m giữa mặt trước
   const railY = [0.18, 0.5, 0.8];
@@ -210,21 +198,15 @@ export function ChickenCoop(props: {
   const tier = props.tier ?? 1;
   const open = props.open ?? false;
   const geos = useMemo(() => build(tier, open), [tier, open]);
-  useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   const [W] = coopHalfSize(tier);
   const r = Math.min(1, Math.max(0, props.feedRatio ?? 0));
   return (
     <group position={props.position} rotation-y={props.rotationY ?? 0}>
-      {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} castShadow receiveShadow>
-          <meshStandardMaterial
-            vertexColors
-            roughness={p === "bamboo" ? 0.55 : 0.9}
-            flatShading={p.startsWith("thatch") || p === "rope"}
-            side={p === "bamboo" || p.startsWith("thatch") ? THREE.DoubleSide : THREE.FrontSide}
-          />
-        </mesh>
-      ))}
+      <KitMeshes geos={geos} surfaces={SURFACES} material={(p) => ({
+        roughness: p === "bamboo" ? 0.6 : 0.9,
+        flatShading: p.startsWith("thatch") || p === "rope",
+        side: p === "bamboo" || p.startsWith("thatch") ? THREE.DoubleSide : THREE.FrontSide,
+      })} />
       {r > 0 && (
         <mesh position={[-W + 0.45, 0.155 + 0.03 * r, 0.55]} castShadow receiveShadow>
           <boxGeometry args={[0.28, 0.03 + 0.06 * r, 1.12]} />
