@@ -16,7 +16,7 @@ it.skipIf(process.env.RUN_DB_TESTS !== "1")(
   "recovery via local SMTP, PostgreSQL and Redis",
   async () => {
     for (const url of [process.env.DATABASE_URL, process.env.REDIS_URL])
-      if (!url || new URL(url).hostname !== "127.0.0.1")
+      if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname))
         throw new Error("Local services only");
     const inbox: string[] = [];
     const smtp = createServer((socket) => {
