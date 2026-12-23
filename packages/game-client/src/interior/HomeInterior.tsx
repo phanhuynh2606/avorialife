@@ -18,7 +18,8 @@ import {
   usePlayerMovementKeys,
   useHeldMovementKeys,
 } from "../hooks/use-player-movement-keys";
-import { roomGeometry } from "./home-room";
+import { roomGeometry, roomMaterials } from "./home-room";
+import { roomError, type RoomPiece } from "@avoria/game-config";
 import { Plant } from "./shell";
 
 const CELL = 0.62;
@@ -52,6 +53,11 @@ function FrontColumn({
 }
 export function HomeInterior({
   room,
+  floor = 0,
+  setFloor,
+  shop,
+  draft,
+  move,
   bridge,
   character,
   night,
@@ -59,16 +65,24 @@ export function HomeInterior({
   pet,
 }: {
   room: RoomState;
+  floor?: number;
+  setFloor?: (floor: number) => void;
+  shop?: boolean;
+  draft?: RoomPiece;
+  move?: (p: RoomPiece) => void;
   bridge: GameBridge;
   character?: RealtimeLook;
   night: number;
   leave: () => void;
   pet?: Parameters<typeof PlayerController>[0]["walkingPet"];
 }) {
-  const [floor, setFloor] = useState(0);
+  const selected = draft?.code;
   const pieces = useMemo(
-    () => room.placed.filter((p) => (p.floor ?? 0) === floor),
-    [room, floor],
+    () =>
+      room.placed.filter(
+        (p) => (p.floor ?? 0) === floor && p.code !== selected,
+      ),
+    [room, floor, selected],
   );
   const { width, depth } = roomSize(room.level, floor),
     edge = depth * CELL,
@@ -95,9 +109,11 @@ export function HomeInterior({
     [bridge],
   );
   const [clip, setClip] = useState<"walk" | "run" | "idle">("idle");
+  const materials = useMemo(roomMaterials, []);
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
   const geo = useMemo(
-    () => roomGeometry(room.level, pieces, true, floor),
-    [room, pieces, floor],
+    () => roomGeometry(room.level, pieces, true, floor, !!selected),
+    [room, pieces, floor, selected],
   );
   useEffect(() => () => geo.dispose(), [geo]);
   const obstacles = useMemo(
@@ -130,6 +146,18 @@ export function HomeInterior({
   useFrame(({ camera, size }, dt) => {
     const player = body.current;
     if (!player) return;
+    if (shop) {
+      pad.current = { x: 0, z: 0, running: false };
+      if (clip !== "idle") setClip("idle");
+      if (draft) {
+        const span = Math.max((mid * size.height) / size.width, edge * 0.5);
+        camera.position.set(mid, span * 3.3, edge * 0.5 + span * 1.85);
+        camera.lookAt(mid, 0, edge * 0.5);
+      }
+      return;
+    }
+    if (!clear(player.position.x, player.position.z))
+      player.position.set(...start);
     let { x, z } = pad.current;
     for (const code of held.current) {
       const d = MOVEMENT_KEYS[code];
@@ -160,7 +188,7 @@ export function HomeInterior({
         ? pos.z > 8 * CELL && pos.z < 8.58 * CELL
         : pos.z > 7 * CELL && pos.z < 7.54 * CELL)
     )
-      setFloor(1 - floor);
+      setFloor?.(1 - floor);
     if (pos.z < 0.68 && Math.abs(pos.x - mid) < 0.7 && !floor) leave();
     const distance = Math.max(
       4.8,
@@ -185,7 +213,7 @@ export function HomeInterior({
         shadow-camera-bottom={-14}
         shadow-normalBias={0.018}
       />
-      {room.level === 1 && (
+      {room.level === 1 && !draft && (
         <mesh
           position={[mid, 3.72, edge / 2]}
           rotation-x={Math.PI / 2}
@@ -205,12 +233,17 @@ export function HomeInterior({
           position={[16 * CELL, 0.52, 4.2 * CELL]}
         />
       )}
-      <mesh scale={CELL} geometry={geo} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.78} />
-      </mesh>
+      <mesh
+        scale={CELL}
+        geometry={geo}
+        material={materials}
+        castShadow
+        receiveShadow
+      />
       {room.level === 2 && <Plant x={width * CELL - 0.55} y={0.55} />}
       <group
         ref={body}
+        visible={!draft}
         name="local-player"
         position={start}
         rotation-y={Math.PI}
@@ -228,7 +261,15 @@ export function HomeInterior({
           />
         </Suspense>
       </group>
-      {pet && (
+      {draft && move && (
+        <Placement
+          draft={draft}
+          room={room}
+          move={move}
+          materials={materials}
+        />
+      )}
+      {!draft && pet && (
         <PetCompanion
           owner={body}
           ownerRunning={clip === "run"}
@@ -241,5 +282,69 @@ export function HomeInterior({
         />
       )}
     </>
+  );
+}
+
+function Placement({
+  draft,
+  room,
+  move,
+  materials,
+}: {
+  draft: RoomPiece;
+  room: RoomState;
+  move: (p: RoomPiece) => void;
+  materials: T.MeshStandardMaterial[];
+}) {
+  const item = furniture(draft.code)!;
+  const [x, z, a, b] = decorRect(item, draft.x, draft.z, draft.rot);
+  const { width, depth } = roomSize(room.level, draft.floor);
+  const grid = useMemo(() => {
+    const vertices = [];
+    for (let i = 0; i <= width; i++) vertices.push(i, 0, 0, i, 0, depth);
+    for (let i = 0; i <= depth; i++) vertices.push(0, 0, i, width, 0, i);
+    return new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  }, [width, depth]);
+  useEffect(() => () => grid.dispose(), [grid]);
+  const geometry = useMemo(
+    () => roomGeometry(room.level, [draft], false, draft.floor),
+    [draft, room.level],
+  );
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  function drag(point: T.Vector3) {
+    const left = Math.round(point.x / CELL - (a - x) / 2);
+    const top =
+      item.surface === "wall" ? 0 : Math.round(point.z / CELL - (b - z) / 2);
+    if (left !== x || top !== z) move({ ...draft, x: left, z: top });
+  }
+  return (
+    <group scale={CELL}>
+      <mesh geometry={geometry} material={materials} />
+      <lineSegments geometry={grid} position-y={0.07}>
+        <lineBasicMaterial color="#976d4a" />
+      </lineSegments>
+      <mesh position={[(a + x) / 2, 0.16, (b + z) / 2]} renderOrder={9}>
+        <boxGeometry args={[a - x, 0.05, b - z]} />
+        <meshBasicMaterial
+          transparent
+          opacity={0.48}
+          depthTest={false}
+          color={
+            roomError(room.level, draft, room.placed) ? "#ff2626" : "#20ff7e"
+          }
+        />
+      </mesh>
+      <mesh
+        position={[width / 2, 0, depth / 2]}
+        rotation-x={-Math.PI / 2}
+        onPointerDown={(e) => drag(e.point)}
+        onPointerMove={(e) => {
+          if (e.buttons) drag(e.point);
+        }}
+      >
+        <planeGeometry args={[width + 5, depth + 5]} />
+        <meshBasicMaterial visible={false} />
+      </mesh>
+    </group>
   );
 }

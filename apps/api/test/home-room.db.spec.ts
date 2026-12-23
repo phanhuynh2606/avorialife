@@ -50,6 +50,7 @@ it.skipIf(!process.env["RUN_DB_TESTS"])(
         (await db.wallet.findUniqueOrThrow({ where: { playerId: id } })).gold,
       ).toBe(25600n);
       await service.changeRoom(id, { action: "place", ...piece }, "place");
+      await expect(service.changeRoom(id, { action: "place", ...piece, floor: 1 }, "no-floor")).rejects.toThrow("Tầng này chưa có");
       await db.home.update({
         where: { playerId: id },
         data: { houseLevel: 3 },
@@ -59,6 +60,10 @@ it.skipIf(!process.env["RUN_DB_TESTS"])(
         owned: [],
         placed: [...START_ROOM, piece],
       });
+      const upstairs = { ...piece, x: 1, z: 1, floor: 1 };
+      await service.changeRoom(id, { action: "place", ...upstairs }, "upstairs");
+      expect((await service.room(id)).placed).toContainEqual(upstairs);
+      await expect(service.changeRoom(id, { action: "place", ...upstairs, x: 12 }, "stairs")).rejects.toThrow();
       await db.player.update({
         where: { id },
         data: { profileVisibility: "PRIVATE" },

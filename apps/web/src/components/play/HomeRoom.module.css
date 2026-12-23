@@ -13,3 +13,34 @@
   color: #ffeac0;
   font-weight: 800;
 }
+
+.tools {
+  position: absolute;
+  z-index: 9;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  text-align: center;
+  color: #ffeac0;
+  font: 700 14px "Be Vietnam Pro", system-ui, sans-serif;
+  background: #40241fea;
+  border-radius: 16px;
+  padding: 6px;
+}
+.tools > div {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 4px;
+}
+.tools button, .bar button {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 12px;
+}
+@media (max-width: 520px) {
+  .bar { gap: 6px; font-size: 13px; right: 12px; justify-content: space-between; }
+  .bar strong { overflow-wrap: anywhere; }
+}

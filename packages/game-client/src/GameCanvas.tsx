@@ -1,6 +1,7 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
 import { HomeInterior } from "./interior/HomeInterior";
+import type { RoomPiece } from "@avoria/game-config";
 import type { RoomState } from "@avoria/contracts";
 import { Showroom } from "./interior/showroom";
 import { GameHallRoom } from "./interior/game-hall";
@@ -245,11 +246,16 @@ export const GameCanvas = memo(function GameCanvas({
   topDown = false,
   weather,
   labHour,
-  homeRoom, onLeaveHome,
+  homeRoom, onLeaveHome, homeFloor, onHomeFloor, roomShop, roomDraft, onRoomDraft,
   prepareSceneBackground,
 }: {
   bridge: GameBridge;
   homeRoom?: RoomState;
+  homeFloor?: number;
+  onHomeFloor?: (floor: number) => void;
+  roomShop?: boolean;
+  roomDraft?: RoomPiece;
+  onRoomDraft?: (piece: RoomPiece) => void;
   onLeaveHome?: () => void;
   prepareSceneBackground?: () => Promise<void>;
   /** Mức đồ họa lưu sẵn từ localStorage để khởi tạo đúng ngay lần đầu, không phải compile lại 2 lần. */
@@ -576,7 +582,7 @@ export const GameCanvas = memo(function GameCanvas({
     <Canvas
       key={canvasKey}
       resize={{ polyfill: CanvasResizeObserver }}
-      data-walk-surface={!drivingGround && !topDown ? "" : undefined}
+      data-walk-surface={!roomShop && !drivingGround && !topDown ? "" : undefined}
       frameloop="never"
       shadows="percentage"
       dpr={1}
@@ -601,7 +607,7 @@ export const GameCanvas = memo(function GameCanvas({
       <TireTrails rain={outdoorWeather?.weather.code === WEATHER.RAINY} enabled={place === "city" && quality !== "Thấp"}>
       <ContactShadows enabled={place === "city" || Q.shadow === 0}>
       {homeRoom && onLeaveHome ? (
-        <HomeInterior room={homeRoom} character={character} night={night} bridge={bridge} leave={onLeaveHome} pet={walkingPet}/>
+        <HomeInterior floor={homeFloor} setFloor={onHomeFloor} shop={roomShop} draft={roomDraft} move={onRoomDraft} room={homeRoom} character={character} night={night} bridge={bridge} leave={onLeaveHome} pet={walkingPet}/>
       ) : <>
       {place === "interior" && !hangHanh && !drivingGround && <color attach="background" args={["#334252"]} />}
       {place !== "interior" && (

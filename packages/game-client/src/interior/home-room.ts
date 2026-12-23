@@ -14,14 +14,40 @@ const wood = 0x864727,
   cream = 0xffe6af,
   jade = 0x428679,
   red = 0xb54432;
+export function roomMaterials() {
+  return [
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 }),
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      emissive: 0xffbb65,
+      emissiveIntensity: 0.55,
+    }),
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.12,
+      emissive: 0x167f95,
+      emissiveIntensity: 0.65,
+      transparent: true,
+      opacity: 0.77,
+    }),
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      metalness: 0.46,
+      roughness: 0.34,
+    }),
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+  ];
+}
 export function roomGeometry(
   level: number,
   pieces: RoomPiece[],
   shell = true,
   floor = 0,
+  editing = false,
 ) {
   const { width: n, depth } = roomSize(level, floor),
-    parts: T.BufferGeometry[] = [];
+    batches: T.BufferGeometry[][] = [[], [], [], [], []];
+  let model = "";
   let frame = new T.Matrix4();
   function shape(
     g: T.BufferGeometry,
@@ -35,7 +61,20 @@ export function roomGeometry(
       color = new T.Color(c);
     for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i);
     g.setAttribute("color", new T.BufferAttribute(colors, 3));
-    parts.push(g.translate(x, y, z).applyMatrix4(frame));
+    const material =
+      c === 0xff6521 ||
+      c === 0xffcf56 ||
+      c === 0x879895 ||
+      (c === cream && (model === "lamp" || model === "light"))
+        ? 1
+        : c === 0x60caca
+          ? 2
+          : c === gold
+            ? 3
+            : model === "bed" && c !== wood && c !== dark
+              ? 4
+              : 0;
+    batches[material]!.push(g.translate(x, y, z).applyMatrix4(frame));
   }
   let soften = false;
   const box = (
@@ -128,7 +167,14 @@ export function roomGeometry(
         box(x, 2.95, z, 0.42, height, 0.32, trim);
     }
     if (level === 2 || floor) {
-      if (!floor) box(9, 0.8, -0.15, 6, 1.6, 0.3, plaster);
+      if (floor) {
+        for (const side of [-1,1]) {
+          box(9+side*5.25,.8,-.15,7.5,1.6,.3,plaster)
+          box(9+side*5.25,.63,.03,7.5,1.26,.2,trim)
+          box(9+side*1.52,2.21,.04,.18,4.42,.34,dark)
+        }
+        box(9,4.41,.04,3.26,.2,.34,dark)
+      } else box(9, 0.8, -0.15, 6, 1.6, 0.3, plaster);
       box(n / 2, -0.15, -1.9, n, 0.27, 3.8, wood);
       for (const x of [1, 5, 13, 17]) round(x, 2.4, -2.85, 0.16, 4.8, dark);
       for (const x of [3, 15]) {
@@ -193,6 +239,7 @@ export function roomGeometry(
           box(x + sign * 1.62, 2.62, 0.54, 0.89, 0.13, 0.15, gold);
         }
       for (let k = -4; k <= 4; k++) {
+        if (floor && k % 3 !== 0) continue;
         oval(
           x + k * 0.95,
           1.05,
@@ -220,7 +267,7 @@ export function roomGeometry(
       }
     }
     box((n + prev) / 2, 2.975, -0.15, n - prev, 2.75, 0.3, plaster);
-    box(n / 2, 0.12, -4, n + 16, 0.2, 8, 0x9cbd5e);
+    box(n / 2, floor ? -3.5 : -0.16, -4, n + 16, 0.2, 8, 0x9cbd5e);
     if (hut) {
       for (const x of [0.29, n - 0.29])
         for (const z of [0.38, 4, 8, 11.8]) {
@@ -291,10 +338,10 @@ export function roomGeometry(
       for (let x = 0; x < n; x += 0.44)
         round(x, 0.83, -1.7, 0.09, 1.66, 0xffffee);
       box(n / 2, 1.72, -1.7, n, 0.19, 0.25, 0xffffee);
-      for (let j = 0; j < 40; j++)
+      for (let j = 0; j < 100; j++)
         oval(
-          (j * 17) % 18,
-          1.62 + Math.sin(j) * 0.38,
+          (j * .17) % 18,
+          1.65 + Math.sin(j * .6) * 0.16,
           -1.43,
           0.22,
           0.21,
@@ -347,7 +394,7 @@ export function roomGeometry(
       oval(16, 2.13, 2.7, 0.78, 0.46, 0.72, 0x363232);
       round(16, 2.54, 2.7, 0.68, 0.12, dark);
     }
-    if (level > 1) {
+    if (level > 1 && !editing) {
       for (let z = 1; z < depth; z += 4)
         box(n / 2, 5.76, z, n, 0.37, 0.4, dark);
       for (const x of [1, n - 1])
@@ -378,7 +425,7 @@ export function roomGeometry(
         z,
         0xe2b46c,
       );
-    if (hut)
+    if (hut && !editing)
       for (let z = 1; z < depth; z += 3) {
         shape(
           new T.CylinderGeometry(0.12, 0.12, n, 12).rotateZ(Math.PI / 2),
@@ -420,6 +467,7 @@ export function roomGeometry(
             0.14,
           );
     }
+    model = p.code;
     switch (p.code) {
       case "bed":
         legs(0.62);
@@ -443,6 +491,9 @@ export function roomGeometry(
         box(0, 2, 0.72, w, 0.35, 0.18);
         break;
       case "mat":
+        for (const x of [-1.15, 1.15])
+          for (const dx of [-0.06, 0.06])
+            box(x + dx, 0.17, 0, 0.045, 0.055, 1.48, dark);
         box(0, 0.05, 0, w, 0.08, d, gold);
         for (let j = -6; j <= 6; j++)
           box(0, 0.1, j * 0.2, w, 0.015, 0.045, Math.abs(j) > 4 ? red : cream);
@@ -500,6 +551,8 @@ export function roomGeometry(
         }
         break;
       case "tv":
+        for (let j = 0; j < 5; j++)
+          box(1.03, 0.67 + j * 0.048, 0.925, 0.32, 0.026, 0.055, dark);
         legs(0.46);
         box(0, 1.28, 0, w, 1.72, d);
         box(-0.25, 1.28, 0.89, 2.02, 1.43, 0.1, dark);
@@ -534,6 +587,10 @@ export function roomGeometry(
         }
         break;
       case "fish":
+        for (let j = -4; j <= 4; j++) {
+          oval(j * 0.28, 1.29, 0.15, 0.15, 0.09, 0.12, j % 2 ? cream : gold);
+          if (j % 3 === 0) oval(j * 0.28, 1.55, -0.17, 0.09, 0.37, 0.11, jade);
+        }
         box(0, 0.6, 0, w, 1.2, d, dark);
         box(0, 1.9, 0, w, 1.4, d, 0x60caca);
         for (const x of [-0.8, 0, 0.8]) {
@@ -606,5 +663,15 @@ export function roomGeometry(
         break;
     }
   }
-  return mergeGeometries(parts)!;
+  const geometry = mergeGeometries(batches.flat())!;
+  let offset = 0;
+  batches.forEach((batch, index) => {
+    const size = batch.reduce(
+      (sum, part) => sum + part.getAttribute("position").count,
+      0,
+    );
+    if (size) geometry.addGroup(offset, size, index);
+    offset += size;
+  });
+  return geometry;
 }

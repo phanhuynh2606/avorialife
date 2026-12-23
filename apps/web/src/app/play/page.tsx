@@ -46,6 +46,8 @@ import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components
 import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
 import type { RoomState } from "@avoria/contracts";
 import { MobileWalkControls } from "../../components/play/MobileWalkControls";
+import { RoomPanel } from "../../components/play/RoomPanel";
+import type { RoomPiece } from "@avoria/game-config";
 import homeStyles from "../../components/play/HomeRoom.module.css";
 import { UnlockCard } from "../../components/UnlockCard";
 import {
@@ -144,10 +146,20 @@ export default function PlayPage() {
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
   const [playerCard, setPlayerCard] = useState<PlayerCardTarget | null>(null);
   const [insideHome, setInsideHome] = useState<RoomState>();
-  const leaveHome = useCallback(() => setInsideHome(undefined), []);
+  const [roomShop, setRoomShop] = useState(false);
+  const [roomDraft, setRoomDraft] = useState<RoomPiece>();
+  const [roomFloor, setRoomFloor] = useState(0);
+  const leaveHome = useCallback(() => {
+    setInsideHome(undefined);
+    setRoomShop(false);
+    setRoomDraft(undefined);
+    setRoomFloor(0);
+  }, []);
   async function enterHome() {
     try {
-      const room = await api<RoomState>("v1/home/room");
+      const owner = visitingRef.current?.owner.username;
+      const room = await api<RoomState>("v1/home/room" + (owner ? "?owner=" + encodeURIComponent(owner) : ""));
+      if (owner !== visitingRef.current?.owner.username) return;
       setInsideHome(room);
       if (room.stored?.length) setToast(`${room.stored.length} món vướng vị trí mới đã được cất vào kho nội thất.`);
       setHomeOpen(false);
@@ -573,6 +585,7 @@ export default function PlayPage() {
       closeModals(); setBarnOpen(event.barn);
     }
     if (event.type === "openFarmProp") {
+      if (event.prop === "home" && visitingRef.current) { closeModals(); void enterHome(); return; }
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       closeModals();
       if (event.prop === "home") setHomeOpen(true);
@@ -955,6 +968,8 @@ export default function PlayPage() {
       {canvasMountedRef.current && (
         <GameCanvas
           homeRoom={insideHome} onLeaveHome={leaveHome}
+          homeFloor={roomFloor} onHomeFloor={setRoomFloor} roomShop={roomShop}
+          roomDraft={roomDraft} onRoomDraft={setRoomDraft}
           bridge={bridge}
           prepareSceneBackground={prepareSceneBackground}
           weather={weather}
@@ -1321,13 +1336,19 @@ export default function PlayPage() {
           onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast}
           canDig={!visiting && !!farm && tree.code === "tree_starfruit" && DIG_CONFIG.pages.every((c) => farm.items.some((i) => i.code === c && i.quantity > 0))} />, document.body,
       )}
-      {insideHome && <>
+      {insideHome && profile && (roomShop && !visiting ? createPortal(
+        <RoomPanel room={insideHome} level={profile.level} gold={profile.gold} floor={roomFloor}
+          draft={roomDraft} setDraft={setRoomDraft} update={setInsideHome} refresh={refreshAll}
+          close={() => { setRoomShop(false); setRoomDraft(undefined); }} />, document.body
+      ) : <>
         <MobileWalkControls bridge={bridge} prefs={initialSettings} outdoors={false}/>
         <div className={homeStyles.bar}>
           <button className="gpn-btn" onClick={leaveHome}>Ra vườn</button>
-          <strong>{["Nhà tranh", "Nhà ba gian", "Nhà hai tầng"][insideHome.level - 1]}</strong>
+          <strong>{visiting ? "Nhà của " + visiting.owner.displayName : ["Nhà tranh", "Nhà ba gian", "Nhà hai tầng"][insideHome.level - 1]}</strong>
+          {insideHome.level === 3 && <button className="gpn-btn alt" onClick={() => setRoomFloor(1 - roomFloor)}>{roomFloor ? "Xuống" : "Lên lầu"}</button>}
+          {!visiting && <button className="gpn-btn" onClick={() => setRoomShop(true)}>Nội thất</button>}
         </div>
-      </>}
+      </>)}
       {homeOpen && profile && createPortal(
         <HomeSheet onEnter={enterHome} level={profile.level} offset={farm?.offset ?? 0} onClose={() => setHomeOpen(false)} onChanged={refreshAll}
           onHouseLevel={(l) => setHouseLevel(Math.min(3, Math.max(1, l)) as 1 | 2 | 3)} />, document.body,

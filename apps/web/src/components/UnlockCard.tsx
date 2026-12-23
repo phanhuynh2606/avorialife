@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import { playSound } from "@avoria/game-client/audio";
-import { DECOR_CONFIG, CROPS_CONFIG, MINIGAME_QUEST_GUIDE, NEEDS_CONFIG, VEHICLES, VEHICLE_SHOP_POI, getLevelMilestone } from "@avoria/game-config";
+import { FURNITURE, DECOR_CONFIG, CROPS_CONFIG, MINIGAME_QUEST_GUIDE, NEEDS_CONFIG, VEHICLES, VEHICLE_SHOP_POI, getLevelMilestone } from "@avoria/game-config";
 import type { IconName } from "./icons";
 
 // Chưa làm (Ao cá, Làm thêm, ô lưu bộ đồ) thì không khai ở đây để thẻ không hứa suông.
@@ -57,6 +57,9 @@ export function unlocksBetween(from: number, to: number) {
   const items: { level: number; label: string; hud?: IconName }[] = [];
   for (let lv = from + 1; lv <= to; lv++) {
     // Thanh nhu cầu mở theo cấp (số mặc định; Admin đổi cấp mở thì thẻ báo lệch cấp nhưng server vẫn đúng)
+    for (const piece of FURNITURE) {
+      if (piece.xu && piece.level === lv) items.push({ level: lv, label: `${piece.name} trong Nhà → Nội thất` });
+    }
     for (const decor of Object.values(DECOR_CONFIG.items)) {
       if (decor.unlockLevel === lv) items.push({ level: lv, label: `${decor.name} để trang trí vườn` });
     }
