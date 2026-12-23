@@ -49,12 +49,9 @@
   color: #fff;
 }
 
-.hero picture {
+.hero > img {
   position: absolute;
   inset: 0;
-}
-
-.hero picture img {
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
@@ -102,6 +99,12 @@
   background: var(--leaf);
   color: #f3f7e6;
   scroll-margin-top: 72px;
+}
+
+.story > img {
+  inline-size: 100%;
+  block-size: auto;
+  grid-area: 1 / 2 / 3 / 3;
 }
 
 .story > div {
@@ -268,14 +271,157 @@
 .jobs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 28px clamp(20px, 3vw, 44px);
+  gap: 36px clamp(16px, 2vw, 28px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jobs li,
+.phones li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.jobs img {
+  block-size: auto;
+  margin-block-end: 6px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+/* Điện thoại và nhiệm vụ: nền men xanh như biển phố */
+.pocket {
+  background: var(--plate);
+  color: #fff;
+}
+
+.phones {
+  display: flex;
+  gap: clamp(20px, 3vw, 44px);
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 4px var(--gutter) 20px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+}
+
+.phones li {
+  flex: 0 0 clamp(200px, 19vw, 270px);
+  scroll-snap-align: start;
+}
+
+.phones img {
+  inline-size: 100%;
+  block-size: auto;
+  margin-block-end: 10px;
+}
+
+.quests {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 28px clamp(24px, 5vw, 80px);
+}
+
+.quests img {
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.quests dl {
+  display: grid;
+  gap: 24px;
   margin: 0;
 }
 
-.jobs dt {
-  margin-block-end: 6px;
-  font-size: 1.2rem;
+.quests dt {
+  margin-block-end: 4px;
+  font-size: 1.35rem;
   font-weight: 700;
+}
+
+/* Sân sát hạch: nhựa đường, vạch sơn vàng */
+.exam {
+  background: #34383d;
+  color: #fff;
+}
+
+.exams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px clamp(20px, 3vw, 44px);
+}
+
+.exams article {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.exams img {
+  block-size: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.exams ol {
+  display: grid;
+  gap: 0 24px;
+  margin: 0;
+  padding: 4px 0 4px 38px;
+  border-inline-start: 5px dashed var(--noon);
+  line-height: 1.9;
+}
+
+.town {
+  background: #fff;
+  color: #1c2a21;
+}
+
+.places {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 40px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.places li {
+  display: grid;
+  grid-column: span 2;
+  align-content: start;
+  gap: 14px;
+}
+
+/* Bốn cảnh đầu to, ba cảnh sau nhỏ hơn */
+.places li:nth-child(-n + 4) {
+  grid-column: span 3;
+}
+
+.places img {
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.places h3 {
+  margin-block-end: 4px;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.05rem;
+  line-height: 1.7;
 }
 
 .garage {
@@ -428,6 +574,8 @@
   .intro,
   .aside,
   .trio,
+  .quests,
+  .exams,
   .ask {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -440,6 +588,15 @@
   .duo img,
   .wide img {
     aspect-ratio: 4 / 3;
+  }
+
+  .story > img {
+    grid-area: auto;
+  }
+
+  .places li,
+  .places li:nth-child(-n + 4) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -493,12 +650,24 @@
   }
 }
 
+/* Màn dọc: chữ ở trên, ảnh ở dưới để chữ không đè lên nhân vật */
 @media (max-width: 900px) and (orientation: portrait) {
   .hero {
-    align-items: start;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .hero::after {
-    background: linear-gradient(180deg, rgb(8 34 20 / 84%), rgb(8 34 20 / 62%) 52%, transparent 78%);
+    content: none;
+  }
+
+  .heroCopy {
+    grid-row: 1;
+  }
+
+  .hero > img {
+    position: static;
+    grid-row: 2;
+    min-block-size: 46svh;
+    object-position: 72% 50%;
   }
 }

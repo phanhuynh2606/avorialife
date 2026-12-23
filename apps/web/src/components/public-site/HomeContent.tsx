@@ -1,12 +1,17 @@
 import {
   CROPS_CONFIG,
+  DAILY_QUESTS_PER_DAY,
   DEFAULT_GAMEPLAY_CONFIG,
+  DRIVING_DRILLS,
+  DRIVING_LICENSE,
+  DRIVING_STAGE_NAMES,
   FISHING_SPECIES,
   HANOI_DISCOVERIES,
   PET_SPECIES,
   STORY_QUESTS,
   SIDE_QUESTS,
   VEHICLES,
+  WEEKLY_QUESTS,
 } from "@avoria/game-config";
 import { Paytone_One } from "next/font/google";
 import Link from "next/link";
@@ -26,14 +31,47 @@ const CONFIG = DEFAULT_GAMEPLAY_CONFIG;
 const count = (group: object) => Object.keys(group).length;
 
 const JOBS = [
-  ["Shipper", "Nhận đơn, chằng hàng, chạy xe qua phố. Trời mưa thì che hàng, khách đổi chỗ thì tìm đường khác."],
-  ["Nhà hàng", "Ghi món, nấu theo phiếu rồi bưng khay ra đúng bàn."],
-  ["Pha chế", "Pha đúng món, lắc ly rồi đưa tận tay khách."],
-  ["Bán hàng", "Quét món, bỏ túi và trả tiền thừa bằng từng tờ."],
-  ["Quán trà đá", "Giữ tay rót cho đúng vạch, đừng để tràn."],
-  ["Gội đầu, cắt tóc", "Canh kéo đúng lúc, khách ưng hay không thấy ngay trên mặt."],
-  ["Sửa xe đạp", "Nhìn xe hỏng chỗ nào rồi chọn đúng đồ nghề."],
-  ["Hồ sơ phường", "Soi đơn, căn cước, khuôn mặt rồi tự tay đóng dấu."],
+  ["shipper", "Shipper", "Nhận đơn, chằng hàng, chạy xe qua phố. Trời mưa thì che hàng, khách đổi chỗ thì tìm đường khác."],
+  ["nha-hang", "Nhà hàng", "Ghi món, nấu theo phiếu rồi bưng khay ra đúng bàn."],
+  ["nghe-quay", "Pha chế", "Pha đúng món, lắc ly rồi đưa tận tay khách."],
+  ["ban-hang", "Bán hàng", "Quét món, bỏ túi và trả tiền thừa bằng từng tờ."],
+  ["tra-da", "Quán trà đá", "Giữ tay rót cho đúng vạch, đừng để tràn."],
+  ["goi-dau", "Gội đầu, cắt tóc", "Canh kéo đúng lúc, khách ưng hay không thấy ngay trên mặt."],
+  ["sua-xe", "Sửa xe đạp", "Nhìn xe hỏng chỗ nào rồi chọn đúng đồ nghề."],
+  ["ho-so", "Hồ sơ phường", "Soi đơn, căn cước, khuôn mặt rồi tự tay đóng dấu."],
+] as const;
+
+const PHONE_SCREENS = [
+  ["home", "Màn hình chính", "Đổi hình nền, xếp lại ứng dụng theo ý mình."],
+  ["today", "Hôm nay", "Chưa biết làm gì thì mở ra xem."],
+  ["map", "Avoria Maps", "Tìm quán, chạm để chỉ đường tới tận cửa."],
+  ["crab", "Crab", "Nhận đơn giao hàng, xem cước và sao của mình."],
+  ["careers", "Việc làm", "Xem nghề đang tuyển và hạng nghề của bạn."],
+  ["garage", "Lán Xe", "Xe của bạn còn bao nhiêu xăng, bao nhiêu pin."],
+  ["discovery", "Sổ khám phá", "Dấu Hà Nội và món ăn đã thử."],
+  ["farm", "Nhà Vườn", "Cây nào chín, con nào đói, xem từ xa."],
+] as const;
+
+const EXAMS = [
+  [DRIVING_LICENSE.A1, "thi-xe-may", "Hạng A1, xe máy", "Xe máy đang thi vòng số 8 ở sân sát hạch"],
+  [DRIVING_LICENSE.B, "thi-o-to", "Hạng B, ô tô", "Ô tô đang làm bài thi sa hình"],
+] as const;
+
+const TOWN = [
+  ["cho-troi", "Chợ Trời", "Mở quầy, bày hàng nhà mình, tự đặt giá rồi chờ người chơi khác mua. Hoặc đi săn hàng rẻ."],
+  ["tiem-may", "Tiệm May Chị Lan", "Áo dài, vest, nón lá, cánh bướm: thử từng món rồi phối lại theo ý mình."],
+  ["thu-y", "Phòng khám Thú y", "Nhận nuôi một bé, sắm nơ, vòng cổ, áo. Thân rồi thì dạy nó ngồi, bắt tay, lăn một vòng."],
+  ["ngoc-son", "Đền Ngọc Sơn", "Qua cầu Thê Húc, vào đền xin một lời chúc cho ngày hôm nay."],
+  ["mua-pho", "Mưa và cầu vồng", "Phố có nắng, có mưa, có bốn mùa. Thấy cầu vồng thì ra bờ hồ nhận bưu thiếp."],
+  ["ket-hon", "Kết hôn", "Thân nhau đủ lâu thì trao nhẫn, có rương chung và chăm vườn cùng nhau."],
+  ["hop-tac-xa", "Hợp tác xã", "Góp công góp vốn với bạn bè, trồng Lúa Thần Kim Cương và Sen Ngọc Hoàng."],
+] as const;
+
+const MORE = [
+  "Đơn hàng của hàng xóm", "Chuyện riêng với từng NPC", "Vòng quay may mắn", "Ảnh selfie ngoài phố", "Radio trên xe",
+  "Đổ xăng, sạc pin", "Độ máy, sơn xe", "Chở bạn phía sau", "Nói chuyện bằng mic", "Tặng quà, gửi thư",
+  "Bảng xếp hạng tuần", "Thành tựu và danh hiệu", "Sự kiện xóm", "Đổi phiếu lấy quà", "Cây ăn quả", "Trang trí sân vườn",
+  "Mở rộng đất", "Mời bạn nhận thưởng",
 ] as const;
 
 const MILESTONES: [level: number, text: string][] = [
@@ -106,18 +144,15 @@ export function HomeContent() {
       <EmbeddedBrowserBanner />
       <main>
         <section className={home.hero} aria-labelledby="home-title">
-          <picture>
-            <source media="(max-width: 900px) and (orientation: portrait)" srcSet="/images/landing/shot-vuon-doc.webp" />
-            <img
-              src="/images/landing/shot-vuon-sang.webp"
-              srcSet="/images/landing/shot-vuon-sang-sm.webp 960w, /images/landing/shot-vuon-sang.webp 1920w"
-              sizes="100vw"
-              width={1920}
-              height={1080}
-              alt="Vườn nhà buổi sáng trong game Avoria Life"
-              fetchPriority="high"
-            />
-          </picture>
+          <img
+            src="/images/landing/shot-vuon-sang.webp"
+            srcSet="/images/landing/shot-vuon-sang-sm.webp 960w, /images/landing/shot-vuon-sang.webp 1920w"
+            sizes="100vw"
+            width={1920}
+            height={1080}
+            alt="Vườn nhà buổi sáng trong game Avoria Life"
+            fetchPriority="high"
+          />
           <div className={home.heroCopy}>
             <h1 id="home-title" className={display.className}>
               Về vườn, ra phố
@@ -145,6 +180,7 @@ export function HomeContent() {
               hàng xóm.
             </p>
           </div>
+          <Shot name="cot-truyen" alt="Trò chuyện với hàng xóm trong cốt truyện" sizes="(max-width: 800px) 100vw, 45vw" />
           <blockquote>
             <p>“Gom đủ thì cháu sẽ hiểu vì sao ông để lại mảnh vườn này cho cháu.”</p>
             <footer>Thư ông Hai</footer>
@@ -190,22 +226,70 @@ export function HomeContent() {
           </div>
         </section>
 
+        <section className={`${home.part} ${home.pocket}`} aria-labelledby="phone-title">
+          <Intro id="phone-title" hour="7 giờ." title="Mở điện thoại xem hôm nay làm gì">
+            Nhân vật của bạn có một chiếc điện thoại thật sự dùng được: xem bản đồ, nhận đơn, gọi xe, nhắn tin, đọc
+            thư và ngó vườn khi đang ở ngoài phố.
+          </Intro>
+          <ul className={home.phones} tabIndex={0} aria-label="Các ứng dụng trong điện thoại">
+            {PHONE_SCREENS.map(([name, title, text]) => (
+              <li key={name}>
+                <img src={`/images/landing/phone-${name}.webp`} alt={`Màn hình ${title}`} loading="lazy" decoding="async" />
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ul>
+          <div className={home.quests}>
+            <img src="/images/landing/ui-nhiem-vu.webp" alt="Bảng nhiệm vụ hằng ngày trong game" loading="lazy" decoding="async" />
+            <dl>
+              <div>
+                <dt>{DAILY_QUESTS_PER_DAY} việc mỗi ngày</dt>
+                <dd>Gieo hạt, giúp vườn bạn, ghé phố, câu cá. Làm đủ thì có thêm một phần thưởng.</dd>
+              </div>
+              <div>
+                <dt>{WEEKLY_QUESTS.length} việc lớn mỗi tuần</dt>
+                <dd>Thu hoạch, nấu ăn, bán chợ. Làm dần cả tuần cũng kịp.</dd>
+              </div>
+              <div>
+                <dt>Chuyện ngoài phố</dt>
+                <dd>Mỗi việc ghi rõ ở đâu, bấm một cái là có đường chỉ tới.</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
         <section className={`${home.part} ${home.noon}`} aria-labelledby="jobs-title">
           <Intro id="jobs-title" hour="9 giờ." title="Đi làm kiếm Xu">
             Mỗi nghề có quầy riêng và cách làm riêng. Làm khéo thì được nhiều sao, khách vui, lên hạng nghề.
           </Intro>
-          <div className={home.duo}>
-            <Place place="Ca làm ở quầy" name="nghe-quay" alt="Nhân vật đang làm việc ở quầy" sizes="(max-width: 800px) 100vw, 62vw" />
-            <Place place="Shipper Crab" name="shipper" alt="Shipper chạy xe giao hàng trên phố" sizes="(max-width: 800px) 100vw, 36vw" />
-          </div>
-          <dl className={home.jobs}>
-            {JOBS.map(([name, text]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>{text}</dd>
-              </div>
+          <ul className={home.jobs}>
+            {JOBS.map(([shot, name, text]) => (
+              <li key={shot}>
+                <Shot name={shot} alt={`Đang làm nghề ${name}`} sizes="(max-width: 560px) 100vw, (max-width: 1100px) 50vw, 24vw" />
+                <h3>{name}</h3>
+                <p>{text}</p>
+              </li>
             ))}
-          </dl>
+          </ul>
+        </section>
+
+        <section className={`${home.part} ${home.exam}`} aria-labelledby="exam-title">
+          <Intro id="exam-title" hour="2 giờ chiều." title="Thi bằng lái">
+            Muốn chạy xe máy, ô tô thì phải có bằng. Học biển báo, thi lý thuyết, rồi ra sân sát hạch đi từng bài sa
+            hình. Chưa tự tin thì cứ tập trước, trượt thì thi lại.
+          </Intro>
+          <div className={home.exams}>
+            {EXAMS.map(([license, shot, title, alt]) => (
+              <article key={license}>
+                <Shot name={shot} alt={alt} sizes="(max-width: 800px) 100vw, 46vw" />
+                <h3>{title}</h3>
+                <ol>
+                  {DRIVING_DRILLS[license].stages?.map(({ kind, at }) => <li key={at}>{DRIVING_STAGE_NAMES[kind]}</li>)}
+                </ol>
+              </article>
+            ))}
+          </div>
         </section>
 
         <section className={`${home.part} ${home.dusk}`} aria-labelledby="street-title">
@@ -220,13 +304,30 @@ export function HomeContent() {
           </div>
           <div className={home.garage}>
             <h3>Từ xe đạp tới siêu xe: {count(VEHICLES)} chiếc để sắm</h3>
-            <p>Muốn chạy xe máy, ô tô thì ra sân sát hạch thi lấy bằng đã.</p>
+            <p>Đổ xăng, sạc pin, thay màu sơn, nâng máy và chở bạn đi cùng.</p>
           </div>
           <ul className={home.cars} tabIndex={0} aria-label="Các loại xe trong game">
             {Object.entries(VEHICLES).map(([code, vehicle]) => (
               <li key={code}>
                 <img src={`/images/vehicles/${code}.webp`} alt="" width={240} height={150} loading="lazy" decoding="async" />
                 {vehicle.name}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={`${home.part} ${home.town}`} aria-labelledby="town-title">
+          <h2 id="town-title" className={display.className}>
+            Ngoài phố còn gì?
+          </h2>
+          <ul className={home.places}>
+            {TOWN.map(([shot, name, text]) => (
+              <li key={shot}>
+                <Shot name={shot} alt={name} sizes="(max-width: 800px) 100vw, 50vw" />
+                <div>
+                  <h3>{name}</h3>
+                  <p>{text}</p>
+                </div>
               </li>
             ))}
           </ul>
@@ -283,6 +384,12 @@ export function HomeContent() {
               </li>
             ))}
           </ol>
+          <h3>Và còn nhiều thứ để vọc</h3>
+          <ul className={home.more}>
+            {MORE.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
         </section>
 
         <section className={`${home.part} ${home.ask}`} aria-labelledby="ask-title">
