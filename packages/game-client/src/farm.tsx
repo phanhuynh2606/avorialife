@@ -18,6 +18,7 @@ import { QUALITY, type Quality } from "./world";
 import { BAMBOO_SPOTS, FARM, HD, HOUSE_TREES, HW, PATH, PLOT, courtyard, houseSize, potLine, pondFloor, plotCenters, pondEdge, pondInset, smooth } from "./farm/layout";
 import { YARD_SURFACES, buildYardGeometry } from "./farm/yard-geometry";
 import { earthYard } from "./farm/earth-yard";
+import { barnFeet } from "./player-walk";
 import { surfaceTexture } from "./surface-textures";
 import { restoreGeometry } from "./geometry-transfer";
 import type { FarmGeometryResponse } from "./farm/farm-geometry";
@@ -343,8 +344,11 @@ function GrassTufts({ houseLevel, count }: { houseLevel: number; count: number }
     const flower = finish(fp, fc);
 
     const spots: [number, number][] = [];
+    // Chừa sẵn cỡ chuồng lớn nhất để nâng cấp chuồng không bị cỏ mọc xuyên nền
+    const pens = barnFeet({ CHICKEN: 3, COW: 3, PIG: 3 });
+    const inPen = (x: number, z: number) => pens.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
     const tryAdd = (x: number, z: number) => {
-      if (Math.abs(x) < HW - 0.1 && Math.abs(z) < HD - 0.1 && !bare(x, z, houseLevel)) spots.push([x, z]);
+      if (Math.abs(x) < HW - 0.1 && Math.abs(z) < HD - 0.1 && !bare(x, z, houseLevel) && !inPen(x, z)) spots.push([x, z]);
     };
     // 6 phần 10 mọc thành đám 9 khóm giữa bãi, còn lại dày ở chân rào và mép lối nơi ít bị giẫm
     const patches = Math.round((count * 0.6) / 9);
