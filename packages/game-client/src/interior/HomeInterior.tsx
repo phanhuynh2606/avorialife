@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as T from "three/webgpu";
 import type { RealtimeLook, RoomState } from "@avoria/contracts";
 import {
@@ -63,6 +63,7 @@ export function HomeInterior({
   night,
   leave,
   pet,
+  onAvatarReady,
 }: {
   room: RoomState;
   floor?: number;
@@ -74,6 +75,8 @@ export function HomeInterior({
   character?: RealtimeLook;
   night: number;
   leave: () => void;
+  /** Đổi đồ họa khi đang trong nhà: màn chờ đợi nhân vật ở đây, không phải ngoài vườn. */
+  onAvatarReady?: () => void;
   pet?: Parameters<typeof PlayerController>[0]["walkingPet"];
 }) {
   const selected = draft?.code;
@@ -87,6 +90,19 @@ export function HomeInterior({
   const { width, depth } = roomSize(room.level, floor),
     edge = depth * CELL,
     mid = (width * CELL) / 2;
+  const setEvents = useThree((s) => s.setEvents);
+  useEffect(() => {
+    // Vườn ẩn vẫn nằm trong cảnh: tia bấm phải bỏ qua mọi vật đang ẩn.
+    setEvents({
+      filter: (hits) =>
+        hits.filter(({ object }) => {
+          for (let o: T.Object3D | null = object; o; o = o.parent)
+            if (!o.visible) return false;
+          return true;
+        }),
+    });
+    return () => setEvents({ filter: undefined });
+  }, [setEvents]);
   const body = useRef<T.Group>(null);
   const held = useHeldMovementKeys();
   const run = useRef(false);
@@ -257,6 +273,8 @@ export function HomeInterior({
       >
         <Suspense fallback={null}>
           <PresetAvatar
+            immediate
+            onReady={onAvatarReady}
             preset={character?.preset}
             colors={
               character?.colors ??
