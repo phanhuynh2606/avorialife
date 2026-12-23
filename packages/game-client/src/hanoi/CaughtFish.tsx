@@ -28,7 +28,7 @@ export class CaughtFish extends Component<CaughtFishProps> {
 
 function FishModel({ fish }: CaughtFishProps) {
   const { scene } = useGLTF(
-    `${FISHING_MODELS}/${encodeURIComponent(fish.code)}.glb`,
+    `${FISHING_MODELS}/${encodeURIComponent(fish.code)}.glb?v=photo-20261223`,
   );
   const glints = useRef<THREE.Group>(null);
   const model = useMemo(() => {

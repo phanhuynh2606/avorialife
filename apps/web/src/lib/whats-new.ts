@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Cá câu được trên tay trông như thật: đủ vảy, vây và màu của từng loài, khớp với ảnh trong Sổ Cá.",
       "Nhiệm vụ ngoài phố ghi rõ địa điểm. Bấm thẻ nhiệm vụ rồi chọn Chỉ đường để ra phố và đi theo mũi tên.",
       "Biển báo việc làm ngoài phố tự thu nhỏ khi bạn đứng gần, không còn che màn hình.",
       "Nhãn thời gian của cây không còn đè lên thẻ nhiệm vụ và các nút.",
