@@ -27,18 +27,18 @@
 .board textarea {
   padding: 8px 12px;
   min-block-size: 44px;
-  border: 1px solid #9a6434;
+  border: 1px solid var(--fb-line, #9a6434);
   border-radius: 8px;
-  background: #fff6e0;
-  color: #412b17;
+  background: var(--fb-paper, #fff6e0);
+  color: var(--fb-ink, #412b17);
   font: inherit;
   max-inline-size: 100%;
 }
 
 .board :global(.game-select) {
-  --select-surface: #fff6e0;
-  --select-ink: #412b17;
-  --select-border: #9a6434;
+  --select-surface: var(--fb-paper, #fff6e0);
+  --select-ink: var(--fb-ink, #412b17);
+  --select-border: var(--fb-line, #9a6434);
   --select-radius: 8px;
 }
 
@@ -52,8 +52,8 @@
 .board button:not(:global(.game-select-trigger))[aria-pressed="true"],
 .toolbar > button,
 .board button:not(:global(.game-select-trigger))[type="submit"] {
-  color: #fff6e0;
-  background: #5a4528;
+  color: var(--fb-paper, #fff6e0);
+  background: var(--fb-action, #5a4528);
 }
 
 .filters label {
@@ -65,11 +65,11 @@
 .form,
 .note {
   padding: clamp(12px, 3vw, 20px);
-  border: 2px solid #9a6434;
+  border: 2px solid var(--fb-line, #9a6434);
   border-radius: 12px;
-  background: linear-gradient(#fff6e0, #f5e3bd);
+  background: linear-gradient(var(--fb-paper, #fff6e0), var(--fb-paper-2, #f5e3bd));
   /* Thẻ tự đặt màu chữ để đọc được cả trên nền tối của điện thoại. */
-  color: #412b17;
+  color: var(--fb-ink, #412b17);
   text-shadow: none;
 }
 
@@ -101,9 +101,9 @@
 }
 .picker strong {
   padding: 10px 12px;
-  border: 1px solid #9a6434;
+  border: 1px solid var(--fb-line, #9a6434);
   border-radius: 8px;
-  background: #fff6e0;
+  background: var(--fb-paper, #fff6e0);
 }
 .picker:has(+ input:focus-visible) strong {
   outline: 2px solid #146453;
@@ -143,7 +143,7 @@
   white-space: pre-wrap;
 }
 .reply {
-  border-inline-start: 3px solid #9a6434;
+  border-inline-start: 3px solid var(--fb-line, #9a6434);
   padding-inline-start: 12px;
   margin-block-start: 12px;
 }
@@ -187,8 +187,8 @@
   padding: 10px 12px;
   border: 1px solid #d9c294;
   border-radius: 10px;
-  background: #fff6e0;
-  color: #412b17;
+  background: var(--fb-paper, #fff6e0);
+  color: var(--fb-ink, #412b17);
   text-shadow: none;
 }
 .roadmapList small {

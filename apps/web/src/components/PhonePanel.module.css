@@ -257,3 +257,38 @@
     .widget strong { font-size: 14px; }
   }
 }
+/* Điện thoại thật xoay ngang rất thấp: máy trong game nằm ngang gần kín màn, bỏ thanh trạng thái trong app như máy thật để dành chỗ cho nội dung. */
+@media (orientation: landscape) and (max-height: 480px) {
+  :global(.gpn-overlay.ph-overlay) { padding: 6px; }
+  :global(.ph-overlay .ph-frame) {
+    width: min(860px, calc(100vw - 52px));
+    height: calc(100dvh - 12px);
+    aspect-ratio: auto;
+  }
+  :global(.ph-overlay .ph-close) { top: -4px; right: -24px; }
+  :global(.ph-overlay .ph-screen[data-app]) {
+    grid-template-rows: minmax(0, 1fr) 14px;
+    gap: 2px;
+  }
+  :global(.ph-overlay .ph-screen[data-app] :is(.ph-top-bar, .ph-island)) { display: none; }
+  :global(.ph-overlay .ph-gesture) { height: 14px; }
+  :global(.ph-overlay .ph-inline-app) { gap: 6px; }
+  /* Danh sách thẻ xếp hai cột; phần không phải thẻ vẫn chiếm cả hàng. */
+  :global(.ph-overlay .ph-inline-body:is([data-phone-app="today"], [data-phone-app="events"], [data-phone-app="home"], [data-phone-app="discovery"])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :global(.ph-overlay .ph-inline-body > :not(article, details, .ph-event-card)) { grid-column: 1 / -1; }
+  :global(.ph-overlay .ph-farm-stats) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :global(.ph-overlay .ph-inline-body .gpn-tabs) {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: minmax(max-content, 1fr);
+    overflow-x: auto;
+  }
+  :global(.ph-overlay .ph-inline-body .gpn-tabs button) { justify-content: center; }
+  /* Bốn hàng ứng dụng phải vừa màn cao 375 px mà không cắt hàng cuối. */
+  .wall :global(.ph-grid) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 6px;
+  }
+}
