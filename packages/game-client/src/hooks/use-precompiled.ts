@@ -2,7 +2,7 @@ import { useThree } from "@react-three/fiber";
 import { useLayoutEffect, useState, type RefObject } from "react";
 import * as THREE from "three/webgpu";
 
-const CITY_WEBGPU_PASSES = 16;
+const WEBGPU_PASSES = 16;
 const CITY_WEBGL_PASSES = 8;
 const CITY_PASSES_PER_TASK = 2;
 
@@ -375,14 +375,14 @@ export async function precompileSceneMeshes(
   let compileCalls = 0;
   try {
     if (!active() || objects.length === 0) return;
-    // Three r186 awaits each pipeline in a pass. Overlap a bounded number of city passes.
+    // Three r186 awaits each pipeline in a pass, so overlap a bounded number of passes. WebGL gardens stay sequential.
     // WebGLBackend.parallel holds KHR_parallel_shader_compile after initialization.
     const limit = webGPU
-      ? CITY_WEBGPU_PASSES
+      ? WEBGPU_PASSES
       : backend?.isWebGLBackend && backend.parallel
         ? CITY_WEBGL_PASSES
         : 1;
-    const passes = city ? Math.min(limit, objects.length) : 1;
+    const passes = city || webGPU ? Math.min(limit, objects.length) : 1;
     const selected = new Map(objects.map((object, i) => [object, i % passes]));
     type Drawable = THREE.Object3D & {
       material: THREE.Material | THREE.Material[];
