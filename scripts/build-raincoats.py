@@ -220,9 +220,9 @@ def coat(j, ride, female):
         (0.475, 0.276, 0.214),
         (0.487, 0.275, 0.212),
         (0.499, 0.274, 0.212),
-        (0.522, 0.271, 0.21),
-        (0.605, 0.265, 0.198),
-        (0.72, 0.241, 0.19),
+        (0.522, 0.277, 0.216),
+        (0.605, 0.273, 0.208),
+        (0.72, 0.25, 0.198),
         (0.82, 0.222, 0.174),
         (0.906, 0.211, 0.162),
     ]
@@ -241,10 +241,10 @@ def coat(j, ride, female):
         (chest - 0.035, 0.214, 0.181),
         (chest + 0.017, 0.237, 0.175),
         (chest + 0.064, 0.232, 0.164),
-        (j["Head"][1] - 0.033, 0.211, 0.156),
-        (j["Head"][1] - 0.023, 0.155, 0.139),
-        (j["Head"][1] - 0.016, 0.122, 0.123),
-        (j["Head"][1] - 0.004, 0.083, 0.093),
+        (j["Head"][1] - 0.052, 0.201, 0.151),
+        (j["Head"][1] - 0.045, 0.144, 0.136),
+        (j["Head"][1] - 0.026, 0.114, 0.118),
+        (j["Head"][1] - 0.009, 0.076, 0.082),
         (j["Head"][1], 0.042, 0.046),
     ]
     rows = []
@@ -265,9 +265,9 @@ def coat(j, ride, female):
             x = (rx + fold) * sin(a)
             z = (rz + fold) * cos(a)
             height = y
-            if y > chest and h < len(levels) - 3:
-                height -= 0.009 * sin(a) ** 2
-                z *= 1 + 0.14 * sin(a) ** 2
+            # Vai dốc dần ra tay, nếu các vòng nằm ngang thì ngực thành cái thùng vuông.
+            drop = {5: 0.046, 6: 0.04, 7: 0.02, 4: 0.004}.get(len(levels) - h, 0)
+            height -= drop * sin(a) ** 2
             if y < 1.04:
                 z *= 1 + 0.42 * sin(a) ** 2
                 if ride:
@@ -290,7 +290,7 @@ def coat(j, ride, female):
             color = (
                 trim
                 if h == 1 or h == len(levels) - 1
-                else dark if i in (0, 39) or h == 0 or h == len(levels) - 6 else teal
+                else dark if i in (0, 39) or h == 0 else teal
             )
             row.append(s.vertex((x, height, center + z), color, joint, move))
         rows.append(row)

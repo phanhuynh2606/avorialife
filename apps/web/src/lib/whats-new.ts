@@ -21,6 +21,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Xe của bạn và xe trên phố cùng một kiểu dáng, màu sơn dịu hơn. Hatchback có mui dài hơn, xe thể thao có cánh gió chắc chắn hơn.",
       "Vườn đổi đèn pha cao thành trụ đèn gỗ, khóm tre dày hơn, quả khế vừa cỡ và mái ngói đỏ đất.",
       "Sáng sớm và chập tối ngoài phố, trong vườn đều sáng hơn, không còn tối hơn cả nửa đêm.",
+      "Áo mưa mới ôm người, có mũ trùm và tà xòe theo bước chân. Người đi xe trên phố và tài xế Crab có dáng người, mặt mũi, quần áo hẳn hoi.",
+      "Hướng dẫn ăn cà rốt không còn bảo gieo thêm khi cây đang lớn. Bếp hiện tên nguyên liệu chưa từng thu hoạch, ca thử ở quán ghi rõ phần thưởng.",
     ],
   },
   {

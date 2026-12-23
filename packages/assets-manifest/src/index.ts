@@ -20,7 +20,7 @@ export type AssetKey =
 
 export const VEHICLE_IMPACT_AUDIO = "/mp3/vehicle-impact.mp3";
 export const SHOWROOM_ENVIRONMENT = "/textures/environments/st-fagans-interior-1k.hdr";
-export const RAINCOATS_MODEL = "/models/outfits/raincoats.glb?v=69f5a001";
+export const RAINCOATS_MODEL = "/models/outfits/raincoats.glb?v=52801af8";
 export const FISHING_MODELS = "/models/fishing";
 export const SHIPPER_CARGO_MODEL = "/models/crab-cargo.glb";
 export const SHIPPER_HELMET_MODEL = "/models/crab-helmet.glb?v=half-shell-v2";
