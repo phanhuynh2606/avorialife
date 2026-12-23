@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { E, makeKit, v } from "../kit";
+import { E, makeKit, strawBale, v } from "../kit";
 import type { Surface } from "../surface-textures";
 import { curveTube } from "../trees";
 import { CLOTHESLINE, FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, HD, HW, PATH, PLOT, POND_LEVEL, courtyard, houseSize, innerFences, plotCenters, pondEdge, pondFloor, yardJars } from "./layout";
@@ -15,7 +15,7 @@ const COLORS = {
   leaf: "#9cc43a",
   mound: "#a8b95a",
   rim: "#8c6440",
-  hay: "#f2d27a",
+  hay: "#d9b45f",
   band: "#9a6a2c",
   straw: "#f0cf70",
   roof: "#b2552f",
@@ -358,9 +358,7 @@ export function buildYardGeometry(unlocked: number, houseLevel: number) {
     [7.15, 0.25, 12.1, -0.05],
     [6.6, 0.75, 12.05, 0.3],
   ] as const) {
-    add("hay", box(1.1, 0.5, 0.65), [x, y, z], E(0, yaw, 0), 0.1);
-    for (const s of [-0.28, 0.28])
-      add("band", box(0.04, 0.52, 0.67), [x + Math.cos(yaw) * s, y, z - Math.sin(yaw) * s], E(0, yaw, 0), 0.05);
+    strawBale({ add, box, rnd }, ["hay", "straw", "band"], [x, y, z], [1.1, 0.5, 0.65], yaw);
   }
   for (let i = 0; i < 12; i++) add("straw", box(0.45, 0.012, 0.04), [6.6 + rnd() * 2.6, 0.022, 12.4 + rnd() * 1.8], E(0, rnd() * 3, 0), 0.15);
 

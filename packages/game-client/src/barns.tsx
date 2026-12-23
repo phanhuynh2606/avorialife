@@ -3,7 +3,7 @@
 // Bản low-poly cách điệu, cũ: gỗ bạc màu lệch tông, rêu trên mái/chân tường, ngói xô lệch, vôi bong lộ gạch, vũng bùn.
 import { useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { E, groundShape, makeKit, puddleShape, strawSlope } from "./kit";
+import { E, groundShape, makeKit, puddleShape, strawBale, strawSlope } from "./kit";
 import { KitMeshes } from "./kit-meshes";
 import type { Surface } from "./surface-textures";
 
@@ -101,16 +101,7 @@ function kit(seed: number) {
   };
   // mảng rêu bám (bẹt, lốm đốm)
   const moss = (x: number, y: number, z: number, w: number, d: number, rx = 0) => put("moss", new THREE.SphereGeometry(0.5, 8, 4).scale(w, 0.05, d), x, y, z, rx, k.rnd() * 3, 0, 0.15);
-  // bó rơm khô: lõi hộp, cọng rơm tua ra quanh các mặt, hai vòng dây buộc
-  const bale = (x: number, y: number, z: number) => {
-    B("hay", 0.76, 0.4, 0.54, x, y, z);
-    for (let i = 0; i < 90; i++) {
-      const u = k.rnd() * 0.78, t = k.rnd() * 2, onTop = i % 2 === 0;
-      const at = onTop ? [x + u, y + 0.205, z + t * 0.27] as const : [x + u, y + t * 0.2, z + 0.275] as const;
-      put(k.rnd() > 0 ? "hay" : "thatchOld", k.box(0.16 + Math.abs(k.rnd()) * 0.24, 0.016, 0.016), ...at, k.rnd() * 0.3, onTop ? k.rnd() * 1.4 : 0, k.rnd() * (onTop ? 0.2 : 1.2), 0.22);
-    }
-    for (const dx of [-0.2, 0.2]) B("rope", 0.025, 0.43, 0.57, x + dx, y, z);
-  };
+  const bale = (x: number, y: number, z: number) => strawBale(k, ["hay", "thatchOld", "rope"], [x, y, z], [0.76, 0.4, 0.54]);
   return { ...k, put, B, plank, post, fence, jar, banana, moss, bale };
 }
 
