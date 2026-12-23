@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Điện thoại xoay ngang: Bản Đồ hiện to và có danh sách bên cạnh. Cửa hàng thấy ngay mặt hàng.",
       "Thẻ lên cấp cuộn được khi có nhiều mục và chỉ rõ cách mở rộng kho, nhận Cây Vàng và danh hiệu Phú Nông.",
       "Màn chọn nhân vật: xem nhân vật to và rõ hơn. Điện thoại trong game khi xoay ngang hiện đủ ứng dụng.",
       "Làm nghề khi xoay ngang điện thoại: đồ trên quầy giãn ra, nhãn không đè nhau, lời nhắc không che ly và đĩa.",

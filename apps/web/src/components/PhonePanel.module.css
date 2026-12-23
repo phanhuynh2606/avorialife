@@ -165,6 +165,16 @@
   :global(.ph-overlay .ph-screen[data-app] .ph-sig) { grid-column: 3; }
   /* Khung ngang đã là cỡ lớn nhất, nút phóng to không còn tác dụng. */
   :global(.ph-map-exp) { visibility: hidden; }
+  /* Bản đồ bên trái, chọn điểm bên phải. Đặt đủ vùng vì .cm-filters dùng chung với bản đồ lớn tự đòi hai cột. */
+  :global(.ph-overlay .ph-map-app) {
+    grid-template: "head head" auto "map filters" auto "map card" auto "map list" minmax(0, 1fr) / minmax(0, 1.15fr) minmax(0, 1fr);
+    padding-bottom: 6px;
+  }
+  :global(.ph-overlay .ph-map-app > .ph-map-head) { grid-area: head; }
+  :global(.ph-overlay .ph-map-app > .ph-map-filters) { grid-area: filters; }
+  :global(.ph-overlay .ph-map-app > .ph-map-view) { grid-area: map; }
+  :global(.ph-overlay .ph-map-app > .ph-map-card) { grid-area: card; }
+  :global(.ph-overlay .ph-map-app > .ph-map-list) { grid-area: list; }
   :global(.ph-screen).wall {
     aspect-ratio: auto;
     height: 100%;
