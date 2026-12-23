@@ -85,10 +85,10 @@ function kit(seed: number) {
     }
     for (const y of [h * 0.45, h * 0.85]) plank(len, 0.08, 0.05, (ax + bx) / 2, y + k.rnd() * 0.03, (az + bz) / 2, ry, k.rnd() * 0.02);
   };
-  // chum sành: thân phình + miệng
+  // chum sành: thân phình + miệng; đáy chìm 7 cm vì đáy tròn chỉ chạm đất một điểm, nhìn như lơ lửng
   const jar = (x: number, z: number, s = 1) => {
-    put("clay", new THREE.SphereGeometry(0.28 * s, 12, 10).scale(1, 1.15, 1), x, 0.32 * s, z);
-    put("clay", new THREE.CylinderGeometry(0.15 * s, 0.17 * s, 0.1 * s, 12), x, 0.66 * s, z);
+    put("clay", new THREE.SphereGeometry(0.28 * s, 12, 10).scale(1, 1.15, 1), x, 0.25 * s, z);
+    put("clay", new THREE.CylinderGeometry(0.15 * s, 0.17 * s, 0.1 * s, 12), x, 0.59 * s, z);
   };
   // cây chuối: thân + tàu lá dài cong ra ngoài
   const banana = (x: number, z: number, h = 1.6) => {
