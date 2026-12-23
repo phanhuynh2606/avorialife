@@ -19,3 +19,12 @@ it("checks rotated edges, occupied cells, door and mounting", () => {
   expect(check(1, 0, 0, "print")).toBeNull();
   expect(check(2, 2, 0, "light")).toBeNull();
 });
+
+it("checks floors, columns, kitchen and stairs", () => {
+  const piece = { code: "chair", x: 1, z: 1, rot: 0, floor: 1 };
+  expect(roomError(2, piece, START_ROOM)).toBeTruthy();
+  expect(roomError(3, piece, START_ROOM)).toBeNull();
+  expect(roomError(3, {...piece, z: 7}, [])).toBeTruthy();
+  for (const [level, x] of [[2, 5], [3, 12], [3, 16]] as const)
+    expect(roomError(level, {...piece, floor: 0, x, z: 2}, [])).toBeTruthy();
+});

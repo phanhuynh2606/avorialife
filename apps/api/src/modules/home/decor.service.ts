@@ -51,7 +51,13 @@ export class DecorService {
       home.room === null
         ? { owned: START_ROOM.map((p) => p.code), placed: START_ROOM }
         : RoomSchema.omit({ level: true }).parse(home.room);
-    return RoomSchema.parse({ ...data, level: home.level });
+    const state = RoomSchema.parse({ ...data, level: home.level });
+    const stored = state.placed.filter(p => roomError(home.level, p, [])).map(p => p.code);
+    if (stored.length) {
+      state.placed = state.placed.filter(p => !stored.includes(p.code));
+      state.stored = stored;
+    }
+    return state;
   }
 
   async room(me: string, owner?: string) {
@@ -92,7 +98,7 @@ export class DecorService {
         )
           throw denied;
         const state = await this.readRoom(tx, id);
-        return { ...state, owned: [] };
+        return { ...state, owned: [], stored: undefined };
       },
       { isolationLevel: "RepeatableRead" },
     );
@@ -130,7 +136,7 @@ export class DecorService {
             const { code, x, z, rot } = req;
             const error = roomError(state.level, req, state.placed);
             if (error) throw new BadRequestException(error);
-            state.placed.push({ code, x, z, rot });
+            state.placed.push({ code, x, z, rot, floor: req.floor });
           }
         }
         const json = JSON.stringify({

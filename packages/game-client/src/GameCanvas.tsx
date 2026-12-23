@@ -1,5 +1,7 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
+import { HomeInterior } from "./interior/HomeInterior";
+import type { RoomState } from "@avoria/contracts";
 import { Showroom } from "./interior/showroom";
 import { GameHallRoom } from "./interior/game-hall";
 import { DrivingGround } from "./interior/DrivingGround";
@@ -243,9 +245,12 @@ export const GameCanvas = memo(function GameCanvas({
   topDown = false,
   weather,
   labHour,
+  homeRoom, onLeaveHome,
   prepareSceneBackground,
 }: {
   bridge: GameBridge;
+  homeRoom?: RoomState;
+  onLeaveHome?: () => void;
   prepareSceneBackground?: () => Promise<void>;
   /** Mức đồ họa lưu sẵn từ localStorage để khởi tạo đúng ngay lần đầu, không phải compile lại 2 lần. */
   initialQuality?: QualityPreference;
@@ -595,6 +600,9 @@ export const GameCanvas = memo(function GameCanvas({
       <VehicleEffects.Provider value={quality !== "Thấp"}>
       <TireTrails rain={outdoorWeather?.weather.code === WEATHER.RAINY} enabled={place === "city" && quality !== "Thấp"}>
       <ContactShadows enabled={place === "city" || Q.shadow === 0}>
+      {homeRoom && onLeaveHome ? (
+        <HomeInterior room={homeRoom} character={character} night={night} bridge={bridge} leave={onLeaveHome} pet={walkingPet}/>
+      ) : <>
       {place === "interior" && !hangHanh && !drivingGround && <color attach="background" args={["#334252"]} />}
       {place !== "interior" && (
         <>
@@ -773,6 +781,7 @@ export const GameCanvas = memo(function GameCanvas({
         maxPolarAngle={Math.PI / 2.15}
       />
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
+      </>}
       {envEffects && (hangHanh && Q.grade ? <HangHanhPost colorPreset={colorPreset} hour={hour} bloomOn={quality === "Cao"} canRender={canRender} /> : (Q.ao || Q.grade) && <Post colorPreset={colorPreset} aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
       </TireTrails>

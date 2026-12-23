@@ -44,7 +44,9 @@ import { CityStatusSlot, DrivingExamHud, DrivingExamPanel, drivingExamOutcome } 
 import drivingExamStyles from "../../components/play/DrivingExam.module.css";
 import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
 import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
-import { HomeRoom } from "../../components/play/HomeRoom";
+import type { RoomState } from "@avoria/contracts";
+import { MobileWalkControls } from "../../components/play/MobileWalkControls";
+import homeStyles from "../../components/play/HomeRoom.module.css";
 import { UnlockCard } from "../../components/UnlockCard";
 import {
   GameCanvas, InventoryPanel, NpcShopPanel, GiftPanel, QuestPanel,
@@ -141,7 +143,18 @@ export default function PlayPage() {
   const tree = (visiting ? visiting.trees : farm?.trees)?.find((entry) => entry.code === selectedTree);
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
   const [playerCard, setPlayerCard] = useState<PlayerCardTarget | null>(null);
-  const [insideHome,setInsideHome]=useState(false);
+  const [insideHome, setInsideHome] = useState<RoomState>();
+  const leaveHome = useCallback(() => setInsideHome(undefined), []);
+  async function enterHome() {
+    try {
+      const room = await api<RoomState>("v1/home/room");
+      setInsideHome(room);
+      if (room.stored?.length) setToast(`${room.stored.length} món vướng vị trí mới đã được cất vào kho nội thất.`);
+      setHomeOpen(false);
+    } catch {
+      setToast("Không tải được phòng");
+    }
+  }
   const [homeOpen, setHomeOpen] = useState(false);
 
   const enterVisit = useCallback((visit: VisitFarmData) => {
@@ -668,7 +681,7 @@ export default function PlayPage() {
     inventory || npc || giftOpen || questOpen || friendsOpen || kitchenOpen || marketOpen ||
     ordersOpen || shipperOpen || mailOpen || notificationsOpen || barnOpen || selectedPlot !== null ||
     phoneOpen || mapOpen || vetOpen || drivingExamOpen || mgVenue || garageOpen || selectedTree || buyPlot !== null ||
-    sideOpen || insideHome || homeOpen || reportMsg || playerCard;
+    sideOpen || !!insideHome || homeOpen || reportMsg || playerCard;
   const cityIntroVisible = place === "city" && cityIntroOpen && !playPanelOpen &&
     !shipper.board?.active && !phoneBadge && !npcRide;
   const guidancePaused = playPanelOpen || cityIntroVisible;
@@ -941,6 +954,7 @@ export default function PlayPage() {
       </div>
       {canvasMountedRef.current && (
         <GameCanvas
+          homeRoom={insideHome} onLeaveHome={leaveHome}
           bridge={bridge}
           prepareSceneBackground={prepareSceneBackground}
           weather={weather}
@@ -1002,7 +1016,7 @@ export default function PlayPage() {
           }}
         />
       )}
-      {profile && (
+      {profile && !insideHome && (
         <Hud
           weather={weather}
           profile={profile}
@@ -1083,10 +1097,10 @@ export default function PlayPage() {
           Chọn bàn
         </button>
       )}
-      {place === "farm" && !visiting && farm && profile && (
+      {place === "farm" && !insideHome && !visiting && farm && profile && (
         <BatchBar season={weather?.season} plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
       )}
-      {place === "farm" && !visiting && farm && profile && (
+      {place === "farm" && !insideHome && !visiting && farm && profile && (
         <DecorBar onInscription={setInscription} bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
       )}
       {((place === "city" && interior !== HANG_HANH && !inDrivingGround) || (place === "farm" && mapOpen)) && (
@@ -1177,7 +1191,7 @@ export default function PlayPage() {
       {npc && createPortal(hudPanels[npc === "tin" ? PHONE_APP.SELL : PHONE_APP.SHOP](), document.body)}
       {giftOpen && createPortal(hudPanels[PHONE_APP.GIFTS](), document.body)}
       {questOpen && createPortal(hudPanels[PHONE_APP.QUESTS](), document.body)}
-      {dialogSceneReady && tutorialOpen && !roadExam && !drivingExamOpen && !vetOpen && activeTutorial && profile && createPortal(
+      {dialogSceneReady && !insideHome && tutorialOpen && !roadExam && !drivingExamOpen && !vetOpen && activeTutorial && profile && createPortal(
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={async () => {
           setToast(`✓ +${activeTutorial.rewardXu} Xu${activeTutorial.rewardXp ? ` · +${activeTutorial.rewardXp} XP` : ""}`);
           await refreshAll();
@@ -1307,9 +1321,15 @@ export default function PlayPage() {
           onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast}
           canDig={!visiting && !!farm && tree.code === "tree_starfruit" && DIG_CONFIG.pages.every((c) => farm.items.some((i) => i.code === c && i.quantity > 0))} />, document.body,
       )}
-      {insideHome && profile && createPortal(<HomeRoom key={visiting?.owner.username??"self-room"} level={profile.level} owner={visiting?.owner.username} onChanged={refreshAll} onClose={()=>setInsideHome(false)} />,document.body)}
+      {insideHome && <>
+        <MobileWalkControls bridge={bridge} prefs={initialSettings} outdoors={false}/>
+        <div className={homeStyles.bar}>
+          <button className="gpn-btn" onClick={leaveHome}>Ra vườn</button>
+          <strong>{["Nhà tranh", "Nhà ba gian", "Nhà hai tầng"][insideHome.level - 1]}</strong>
+        </div>
+      </>}
       {homeOpen && profile && createPortal(
-        <HomeSheet onEnter={()=>{setHomeOpen(false);setInsideHome(true)}} level={profile.level} offset={farm?.offset ?? 0} onClose={() => setHomeOpen(false)} onChanged={refreshAll}
+        <HomeSheet onEnter={enterHome} level={profile.level} offset={farm?.offset ?? 0} onClose={() => setHomeOpen(false)} onChanged={refreshAll}
           onHouseLevel={(l) => setHouseLevel(Math.min(3, Math.max(1, l)) as 1 | 2 | 3)} />, document.body,
       )}
       {buyPlot !== null && createPortal(

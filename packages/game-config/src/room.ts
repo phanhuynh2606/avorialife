@@ -34,13 +34,39 @@ export const FURNITURE = [
   item("clock", "Đồng hồ quả lắc", 37, 20000, 2, 1),
   item("light", "Đèn chùm", 39, 23200, 2, 2, "ceiling"),
 ];
-export type RoomPiece = { code: string; x: number; z: number; rot: number };
+export type RoomPiece = {
+  floor?: number;
+  code: string;
+  x: number;
+  z: number;
+  rot: number;
+};
 export const START_ROOM: RoomPiece[] = [
   { code: "bed", x: 1, z: 1, rot: 0 },
   { code: "table", x: 8, z: 4, rot: 0 },
   { code: "chair", x: 8, z: 6, rot: 0 },
 ];
-export const roomSize = (level: number) => 12 + 4 * (Math.min(3, level) - 1);
+export const roomSize = (level: number, floor = 0) => ({
+  width: level === 1 ? 12 : 18,
+  depth: floor ? 8 : level === 3 ? 14 : 12,
+});
+
+export function roomFixtures(level: number, floor = 0): DecorRect[] {
+  if (floor) return [[12, 1, 15, 7]];
+  if (level === 3)
+    return [
+      [12, 1, 15, 8],
+      [15, 1, 18, 4],
+    ];
+  if (level === 2)
+    return [
+      [5, 2, 7, 3],
+      [11, 2, 13, 3],
+      [5, 8, 7, 9],
+      [11, 8, 13, 9],
+    ];
+  return [[10, 0, 12, 2]];
+}
 export const furniture = (code: string) =>
   FURNITURE.find((i) => i.code === code);
 export function roomError(level: number, p: RoomPiece, placed: RoomPiece[]) {
@@ -49,16 +75,29 @@ export function roomError(level: number, p: RoomPiece, placed: RoomPiece[]) {
     return "Món đồ hoặc hướng không hợp lệ";
   if (i.surface === "wall" && (p.z !== 0 || p.rot !== 0))
     return "Treo tranh trên tường sau";
-  const n = roomSize(level);
+  const floor = p.floor ?? 0;
+  if (floor !== 0 && (floor !== 1 || level !== 3)) return "Tầng này chưa có";
+  const { width: n, depth } = roomSize(level, floor);
   const others: DecorRect[] =
-    i.surface === "floor" ? [[n / 2 - 2, n - 3, n / 2 + 2, n]] : [];
+    i.surface === "floor"
+      ? [
+          ...roomFixtures(level, floor),
+          [n / 2 - 1, 0, n / 2 + 1, 2],
+          [n / 2 - 2, depth - 3, n / 2 + 2, depth],
+        ]
+      : [];
   for (const q of placed) {
     const j = furniture(q.code);
-    if (j && q.code !== p.code && j.surface === i.surface)
+    if (
+      (q.floor ?? 0) === floor &&
+      j &&
+      q.code !== p.code &&
+      j.surface === i.surface
+    )
       others.push(decorRect(j, q.x, q.z, q.rot));
   }
   return decorPlaceError(decorRect(i, p.x, p.z, p.rot), others, {
     ...DECOR_CONFIG,
-    zones: [[0, 0, n, n]],
+    zones: [[0, 0, n, depth]],
   });
 }

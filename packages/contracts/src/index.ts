@@ -1080,8 +1080,8 @@ export const GardenCollectionSchema = z.object({
 export type GardenCollection = z.infer<typeof GardenCollectionSchema>;
 
 const roomCode=z.string().min(1).max(32)
-const roomPiece=z.object({code:roomCode,x:z.number().int(),z:z.number().int(),rot:z.number().int().min(0).max(3)}).strict()
-export const RoomSchema=z.object({level:z.number().int().positive(),owned:z.array(roomCode),placed:z.array(roomPiece)})
+const roomPiece=z.object({floor:z.number().int().min(0).max(1).optional(),code:roomCode,x:z.number().int(),z:z.number().int(),rot:z.number().int().min(0).max(3)}).strict()
+export const RoomSchema=z.object({stored:z.array(roomCode).optional(),level:z.number().int().positive(),owned:z.array(roomCode),placed:z.array(roomPiece)})
 export type RoomState=z.infer<typeof RoomSchema>
 export const RoomActionSchema=z.union([roomPiece.extend({action:z.literal("place")}),z.object({action:z.enum(["buy","store"]),code:roomCode}).strict()])
 export type RoomAction=z.infer<typeof RoomActionSchema>
