@@ -16,7 +16,6 @@ import {
   TOUCH_MODES,
   type PlayerSettings,
 } from "../../lib/settings";
-import { LATEST_NEWS, WHATS_NEW } from "../../lib/whats-new";
 import { ChangePasswordForm } from "../ChangePasswordForm";
 import { Icon } from "../icons";
 import { NotificationSettings } from "../notifications/NotificationSettings";
@@ -48,7 +47,7 @@ const QUALITIES = [
   "Cao",
 ] as const satisfies readonly QualityPreference[];
 
-type SettingsTabId = "play" | "controls" | "driving" | "audio" | "keys" | "notify" | "account" | "news";
+type SettingsTabId = "play" | "controls" | "driving" | "audio" | "keys" | "notify" | "account";
 
 interface GameSettingsProps {
   bridge?: GameBridge;
@@ -97,7 +96,6 @@ export function GameSettings({
 
   if (!open) return null;
 
-  const hasUnreadNews = prefs.seenNews !== LATEST_NEWS;
   const tabs: { id: SettingsTabId; label: string; badge?: number }[] = [
     { id: "play", label: "Đồ họa & Chơi" },
     { id: "controls", label: "Điều khiển" },
@@ -106,7 +104,6 @@ export function GameSettings({
     { id: "keys", label: "Phím tắt" },
     { id: "notify", label: "Thông báo" },
     { id: "account", label: "Tài khoản" },
-    { id: "news", label: "Có gì mới", badge: hasUnreadNews ? 1 : undefined },
   ];
 
   const canResetGroup = settingsTab === "play" || settingsTab === "controls" || settingsTab === "audio";
@@ -188,7 +185,6 @@ export function GameSettings({
           onTab={(id) => {
             const next = id as SettingsTabId;
             setSettingsTab(next);
-            if (next === "news") setPref({ seenNews: LATEST_NEWS });
           }}
           footer={footer}
         >
@@ -559,8 +555,6 @@ export function GameSettings({
 
           {settingsTab === "notify" && <NotificationSettings tutorialFinished={tutorialFinished} />}
 
-          {settingsTab === "news" && <WhatsNew />}
-
           {settingsTab === "account" && (
             <div className="gpn-qlist">
               <div className="gpn-section" style={{ overflowWrap: "anywhere" }}>
@@ -721,19 +715,3 @@ function DrivingSettings() {
   );
 }
 
-function WhatsNew() {
-  return (
-    <div className="set-news">
-      {WHATS_NEW.map((n) => (
-        <section key={n.version}>
-          <b className="gpn-label">{n.date}</b>
-          <ul>
-            {n.items.map((it) => (
-              <li key={it}>{it}</li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}

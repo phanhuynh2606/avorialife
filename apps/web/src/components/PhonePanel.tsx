@@ -191,6 +191,7 @@ interface PhonePanelProps {
   initialPos?: PhonePosition;
   targetCode: string | null;
   onTargetCodeChange: (code: string | null) => void;
+  onLeaveGarden?: () => void;
   onNotice: (msg: string) => void;
   onRideDestination?: (destination: RideDestination) => void;
   onEventsChanged?: () => void;
@@ -222,6 +223,7 @@ export function PhonePanel({
   initialPos = SPAWN_POINT,
   targetCode,
   onTargetCodeChange,
+  onLeaveGarden,
   onNotice,
   onRideDestination,
   onEventsChanged,
@@ -595,9 +597,11 @@ export function PhonePanel({
                         <PhoneEventsCard rainbowEndsAt={weather?.rainbowEndsAt} onChanged={onEventsChanged} />
                       </>
                     ) : screen === PHONE_APP.CAREERS ? (
-                      <CareerPhone navigate={(code) => {
-                        navigate(code);
-                        if (inCity) onClose();
+                      <CareerPhone level={level} daily={daily} inCity={inCity} navigate={(code) => {
+                        if (!inCity && !onLeaveGarden) return onNotice("Ra ngoài phố để bật chỉ đường.");
+                        onTargetCodeChange(code);
+                        onClose();
+                        if (!inCity) onLeaveGarden?.();
                       }} />
                     ) : screen === PHONE_APP.DISCOVERY ? (
                       <DiscoveryBook onNavigate={(code) => {

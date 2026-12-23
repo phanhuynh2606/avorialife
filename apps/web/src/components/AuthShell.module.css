@@ -1,0 +1,54 @@
+.screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px;
+  background: #aad6cf url("/images/farm-loading-bg.webp") center / cover;
+}
+
+.screen .card {
+  display: grid;
+  width: min(100%, 420px);
+  padding: 18px;
+  gap: 12px;
+  border-radius: 34px;
+  background: #fff;
+}
+
+.logo {
+  justify-self: center;
+  width: min(75%, 228px);
+}
+
+.logo img {
+  display: block;
+  width: 100%;
+  mix-blend-mode: multiply;
+}
+
+@media (min-width: 680px) and (max-height: 560px) {
+  .screen {
+    padding: 8px 16px;
+  }
+  .screen .card {
+    width: min(100%, 720px);
+    grid-template-columns: 150px 1fr;
+    align-items: center;
+    padding: 12px 18px;
+    gap: 8px;
+  }
+  .logo {
+    width: 100%;
+  }
+  .card > :not(.logo, header) {
+    grid-column: 1 / -1;
+  }
+  .card form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .card form > :not(:global(.field)) {
+    grid-column: 1 / -1;
+  }
+}

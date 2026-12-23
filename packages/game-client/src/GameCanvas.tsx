@@ -1,6 +1,7 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
 import { HomeInterior } from "./interior/HomeInterior";
+import { RoomWarmup } from "./interior/RoomWarmup";
 import type { RoomPiece } from "@avoria/game-config";
 import type { RoomState } from "@avoria/contracts";
 import { Showroom } from "./interior/showroom";
@@ -592,7 +593,8 @@ export const GameCanvas = memo(function GameCanvas({
       shadows="percentage"
       dpr={1}
       camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: GAME_CAMERA_FAR }}
-      style={{ background: L.fog }}
+      // Nhãn <Html> trong cảnh có z-index riêng; tách lớp để chúng luôn nằm dưới HUD.
+      style={{ background: L.fog, isolation: "isolate" }}
       gl={async (props) => {
         const r = new THREE.WebGPURenderer({
           ...(props as object),
@@ -801,6 +803,7 @@ export const GameCanvas = memo(function GameCanvas({
       </TireTrails>
       </VehicleEffects.Provider>
       </PhotoMode>
+      {place === "farm" && !homeRoom && warmedKey === rendered.key && !switchingArea && !paused && <RoomWarmup level={houseLevel} />}
       <DirectSceneRender active={!envEffects || (!Q.ao && !Q.grade)} canRender={canRender} />
       <SceneWarmup resumed={rendered.resumed} bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} indoor={place === "interior"} city={place === "city"} onDowngrade={onDowngrade} />
     </Canvas>

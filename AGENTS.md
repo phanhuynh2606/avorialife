@@ -82,7 +82,7 @@ Seed or adjust synthetic data for those accounts as needed, including level, XP,
 - Mandatory Gameplay Documentation: Whenever adding or modifying any gameplay mechanic (formulas, energy, farm/animal rules, crops, recipes, timers, pricing, drop rates), you MUST synchronize and update Notion page `27 — Cẩm Nang Thế Giới & Cơ Chế Gameplay (Player Wiki & Web Guide)` before marking the task Done.
 - Exception (ADR-026): Numeric-only changes published through Admin do not require manually editing Notion page 27. The public guide tables and wiki Markdown read the Published config. Changes to rules or mechanics still require updating page 27.
 - Config Domain Editorial Rule (ADR-026): Whenever adding or modifying a `ConfigDomain` in `packages/game-config/src/config.ts`, you MUST update its Vietnamese labels in `packages/game-config/src/patch-notes.ts`, classify/add its live tables in `packages/game-config/src/guide-tables.ts` (`GUIDE_DOMAIN_STATUS`), and wire Admin config editing where applicable in the same PR.
-- Player Changelog Rule: Every change a player can see (new feature, new content, behaviour change, notable bug fix) MUST add a short Vietnamese line, written for players, to the top entry of `apps/web/src/lib/whats-new.ts` in the same commit (create a new dated entry if the top one is older than today). Internal work (admin, CI, refactor, tests) is excluded.
+- Player changelog is paused (PO, 23/12/2026): the game has not been released, so everything is new. Do not recreate `whats-new.ts` or a "Có gì mới" screen. Record player-visible changes in the daily report only. The PO will restart the changelog at release.
 - Never claim a test passed unless it was executed. Include commands and results.
 
 ## 10. Git and operational safety

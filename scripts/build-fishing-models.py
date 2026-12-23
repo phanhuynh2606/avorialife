@@ -1,206 +1,175 @@
-"""Run blender --background --factory-startup --python-exit-code 1 --python scripts/build-fishing-models.py."""
+"""Build the caught-fish GLBs from their side-view portraits (fish_*.webp).
+
+Run blender --background --factory-startup --python-exit-code 1 --python scripts/build-fishing-models.py [-- <output folder>].
+"""
 import json
 import math
 import struct
+import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+import numpy as np
 
-OUT = Path(__file__).resolve().parents[1] / "apps/web/public/models/fishing"
+ART = Path(__file__).resolve().parents[1] / "apps/web/public/models/fishing"
+OUT = Path(sys.argv[sys.argv.index("--")+1]) if "--" in sys.argv else ART
 OUT.mkdir(exist_ok=True, parents=True)
-# Back, flank, belly, fins, fin rays, markings, iris, pupil, highlight.
+W, H, ZOOM = 320, 180, 3
+SCALE = .96/W  # The model spans .96 units; the length in game is set by the catch weight.
+# Width to height ratio, then the body outline without fins: portrait pixels (x, back, belly).
 SPECIES = {
-    "fish_ro_dong": ("314434 71854b d6d896 b17938 ddbd68 263934", .155, .079, "spines", 0),
-    "fish_chep": ("96512d e4a43c ffe1a1 b84725 f28334 f9c954", .169, .103, "carp", 2),
-    "fish_loc": ("27272b 59463a cab495 332d2a 856044 171a1b", .098, .09, "snake", 0),
-    "fish_chach_vang": ("c27014 f9af23 ffe39a df701d ffd95b 99511b", .059, .054, "loach", 3),
-    "fish_koi_gam": ("ede7d7 fffaf2 f8deca da542e ffe8ce 21262b", .126, .095, "koi", 2),
-    "fish_tra_khong_lo": ("293848 587387 e1e9e7 405362 a7c8d4 22374a", .135, .119, "cat", 2),
-    "fish_loc_bong": ("243e41 448987 e3d597 b24a2b ffad58 193a45", .103, .088, "stripe", 0),
+    "fish_ro_dong": (.56, "55,80,112 70,77,112 85,73,117 100,64,122 130,53,130 160,47,131 200,45,130 220,47,128 240,52,124 262,64,117 285,79,109 298,85,104 306,89,96"),
+    "fish_chep": (.62, "45,79,109 60,77,110 80,75,111 100,70,117 130,62,128 160,53,132 185,48,133 210,48,132 240,54,126 265,67,121 285,81,117 300,91,114 313,101,108"),
+    "fish_loc": (.9, "42,76,104 60,75,105 85,71,108 120,68,109 160,68,110 200,68,111 225,68,109 250,69,106 275,73,102 292,78,97 305,82,93 313,85,89"),
+    "fish_chach_vang": (.92, "40,81,101 60,82,101 80,82,102 110,80,104 145,76,106 190,75,107 230,77,105 260,75,102 275,77,101 290,82,99 300,87,96 306,91,94"),
+    "fish_koi_gam": (.68, "50,74,100 70,74,101 90,74,104 110,69,109 130,62,114 160,59,118 190,58,120 215,57,119 240,60,117 262,68,113 285,80,107 300,88,104 312,94,99"),
+    "fish_tra_khong_lo": (.78, "45,80,103 60,80,101 80,79,102 105,75,109 130,72,118 160,69,124 190,67,126 215,67,126 240,71,122 262,77,116 285,84,109 300,89,104 313,95,100"),
+    "fish_loc_bong": (.9, "42,77,104 60,75,105 85,71,108 120,68,111 160,67,114 200,66,114 228,67,113 250,70,109 275,76,105 295,82,99 308,86,94 316,88,91"),
 }
-# Use one palette image for every skinned mesh, including the small details.
-bpy.ops.wm.read_factory_settings(use_empty=True)
-scene = bpy.context.scene
-atlas = bpy.data.images.new("shoal", width=144, height=112, alpha=False)
-pixels = []
-for row in SPECIES.values():
-    colors = (row[0] + " ffb937 111727 ffffff").split()
-    line = [v for c in colors for _ in range(16) for v in [*(n/255 for n in bytes.fromhex(c)), 1]]
-    pixels.extend(line*16)
-atlas.pixels[:] = pixels
-atlas.filepath_raw = str(OUT / "shoal.png")
-atlas.file_format = "PNG"
-atlas.save()
-material = bpy.data.materials.new("Lake palette")
-material.use_nodes = True
-nodes = material.node_tree.nodes
-tex = nodes.new("ShaderNodeTexImage")
-tex.image = atlas
-tex.interpolation = "Closest"
-shader = nodes.get("Principled BSDF")
-material.node_tree.links.new(tex.outputs[0], shader.inputs["Base Color"])
-shader.inputs["Roughness"].default_value = .42
 
 
-def face(indices, color):
-    faces.append(indices)
-    swatches.append(color)
+def blur(a, r):
+    for axis in (0, 1):
+        pad = [(r, r) if i == axis else (0, 0) for i in range(a.ndim)]
+        c = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis)
+        c = np.concatenate([np.zeros_like(np.take(c, [0], axis)), c], axis)
+        n = a.shape[axis]
+        a = (np.take(c, range(2*r+1, 2*r+1+n), axis)-np.take(c, range(n), axis))/(2*r+1)
+    return a
 
 
-def ball(center, axes, color, sides=10):
-    start = len(vertices)
-    for i in range(7):
-        a = math.pi*(i/6-.5)
+def enlarge(a, axis):
+    """Catmull-Rom enlargement by ZOOM along one axis."""
+    n = a.shape[axis]
+    p = (np.arange(n*ZOOM)+.5)/ZOOM-.5
+    i = np.floor(p).astype(int)
+    t = (p-i).reshape([-1 if k == axis else 1 for k in range(a.ndim)])
+    s = [np.take(a, np.clip(i+k, 0, n-1), axis) for k in (-1, 0, 1, 2)]
+    return .5*(2*s[1]+(s[2]-s[0])*t+(2*s[0]-5*s[1]+4*s[2]-s[3])*t*t+(3*s[1]-s[0]-3*s[2]+s[3])*t**3)
+
+
+def skin(name):
+    source = bpy.data.images.load(str(ART/name)+".webp")
+    assert tuple(source.size) == (W, H)
+    pixels = np.empty(W*H*4, np.float32)
+    source.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(H, W, 4).astype(float)
+    color, alpha = pixels[..., :3], pixels[..., 3:]
+    # Spread fish colors under the transparent area so the cut edge has no dark halo.
+    solid = np.where(alpha > .9, 1., 0.)
+    fill, weight = color*solid, solid
+    for _ in range(6):
+        fill, weight = blur(fill, 4), blur(weight, 4)
+        fill, weight = np.where(solid > 0, color, fill), np.where(solid > 0, 1., weight)
+    color = np.where(solid > 0, color, fill/np.maximum(weight, 1e-6))
+    big = enlarge(enlarge(np.concatenate([color, alpha], 2), 0), 1)
+    big[..., :3] += (big[..., :3]-blur(big[..., :3], 2))*.8
+    grain = np.random.default_rng(7).normal(0, .012, big.shape[:2])
+    big[..., :3] += grain[..., None]
+    image = bpy.data.images.new(name, W*ZOOM, H*ZOOM, alpha=True)
+    image.pixels.foreach_set(np.clip(big, 0, 1).astype(np.float32).ravel())
+    image.pack()
+    return image
+
+
+def build(ratio, outline):
+    vertices, uvs, faces = [], [], []
+    stations = np.array([[float(v) for v in p.split(",")] for p in outline.split()])
+
+    def add(px, py, y, sample=None):
+        vertices.append((px*SCALE-.54, y, (H/2-py)*SCALE))
+        uvs.append((px/W, 1-(py if sample is None else sample)/H))
+
+    # Fins and tail: one sheet cut out by the portrait's own alpha, dense enough to bend with the tail.
+    columns, rows = 32, 6
+    for i in range(columns+1):
+        for j in range(rows+1):
+            px, py = i*W/columns, 14+j*(152/rows)
+            add(px, py, .007*math.sin(px/26)*min(1, abs(py-90)/45))
+            if i and j:
+                n = i*(rows+1)+j
+                faces.append((n-rows-2, n-1, n, n-rows-1))
+    # Body: elliptical rings that follow the outline, with the portrait projected from both sides.
+    xs = np.linspace(stations[0, 0], stations[-1, 0], 37)
+    back, belly = (blur(np.interp(xs, stations[:, 0], stations[:, k])[:, None], 1)[:, 0] for k in (1, 2))
+    sides, first = 24, len(vertices)
+    for i, x in enumerate(xs):
+        middle, half = (back[i]+belly[i])/2, (belly[i]-back[i])/2
+        along = i/(len(xs)-1)
+        girth = half*ratio*SCALE*(.12+.88*math.sin(min(1, along/.55)*math.pi/2))
         for j in range(sides):
-            b = math.tau*j/sides
-            vertices.append(tuple(p+r*d for p,r,d in zip(center, axes,
-                (math.cos(a)*math.cos(b), math.cos(a)*math.sin(b), math.sin(a)))))
+            a = math.tau*j/sides
+            # Sample a little inside the outline: the rim of the ring faces away from the camera.
+            add(x, middle-half*math.sin(a), girth*math.cos(a), middle-half*.93*math.sin(a))
             if i:
-                n = start+i*sides+j
-                m = start+i*sides+(j+1)%sides
-                face((n-sides,m-sides,m,n),color)
+                n, m = first+i*sides+j, first+i*sides+(j+1) % sides
+                faces.append((n-sides, m-sides, m, n))
+    last = first+(len(xs)-1)*sides
+    add(xs[-1]+2, (back[-1]+belly[-1])/2, 0)
+    for j in range(sides):
+        faces.append((last+j, last+(j+1) % sides, len(vertices)-1))
+    return vertices, uvs, faces
 
 
-def fin(anchor, outline, color=3):
-    start = len(vertices)
-    vertices.extend([anchor, *outline])
-    for i in range(len(outline)-1):
-        face((start,start+i+1,start+i+2),color if i%3 else 4)
-
-
-def tube(points, radius, color):
-    for i, point in enumerate(points):
-        axis = (Vector(points[min(i+1,len(points)-1)])-Vector(points[max(0,i-1)])).normalized()
-        u = axis.orthogonal().normalized()
-        v = axis.cross(u)
-        start = len(vertices)
-        for j in range(5):
-            angle = math.tau*j/5
-            vertices.append(Vector(point)+(u*math.cos(angle)+v*math.sin(angle))*radius*(1-.6*i/len(points)))
-            if i:
-                n,m = start+j,start+(j+1)%5
-                face((n-5,m-5,m,n),color)
-
-
-def paint(x,z,i,j):
-    if kind == "koi":
-        if (x-.155)**2+((z-.54)*.14)**2 < .011 or (x+.16)**2+((z-.35)*.17)**2 < .007 or x>.32 and z>.28:
-            return 3
-        if (x+.01)**2+((z-.34)*.11)**2 < .003 or -.29<x<-.23 and z>.25:
-            return 5
-    if kind == "stripe" and -.29<x<.21 and abs(z-.2*math.sin(x*24))<.37:
-        return 5 if i%5 else 4
-    if kind == "spines" and (abs(x+.23)<.022 and abs(z)<.26 or -.22<x<.19 and i%4==0 and z>-.28):
-        return 5
-    if kind == "snake" and -.26<x<.2 and (i+j)%4==0 and z>-.45:
-        return 5
-    if z>.59:
-        return 0
-    if z<-.38:
-        return 2
-    if kind=="carp" and x<.22 and (i+j)%3==1:
-        return 5
-    return 1
-
-
-def model():
-    broad = kind in ("cat","snake","stripe")
-    fork = kind in ("carp","koi","cat")
-    # Stations along the spine. Girth varies independently from the head profile.
-    profile = [(-.32,.19,.18),(-.25,.32,.27),(-.12,.67,.65),(.04,1,1),(.18,.91,1),
-               (.28,.71,.9),(.35,.53 if broad else .38,.82 if broad else .55),(.41,.23 if broad else .11,.45 if broad else .17)]
-    for i in range(33):
-        x = -.32+.73*i/32
-        a,b = next((a,b) for a,b in zip(profile,profile[1:]) if x <= b[0]+1e-6)
-        t = (x-a[0])/(b[0]-a[0])
-        h,w = (a[k]*(1-t)+b[k]*t for k in (1,2))
-        for j in range(20):
-            angle = math.tau*j/20
-            z = math.sin(angle)
-            vertices.append((x,width*w*math.cos(angle),height*h*z))
-            if i:
-                n,m = i*20+j,i*20+(j+1)%20
-                face((n-20,m-20,m,n),paint(x,math.sin(angle+.157),i,j))
-    face(tuple(reversed(range(20))),0)
-    face(tuple(range(640,660)),1)
-    tail = .135 if fork else .105 if kind=="spines" else .077
-    fin((-.29,0,0),[(-.31,0,tail*.21),(-.39,0,tail*.77),(-.52,0,tail),
-        (-.49,0,.52*tail),(-.42 if fork else -.54,0,0),(-.49,0,-.52*tail),(-.52,0,-tail),(-.385,0,-tail*.72),(-.31,0,-.21*tail)])
-    if kind=="spines":
-        for i in range(10):
-            x = -.195+i*.039
-            z = height*(1-10*(x-.055)**2)
-            fin((x,0,z-.03),[(x-.04,0,z), (x-.018,0,z+.056),(x+.025,0,z-.01)])
-    elif kind in ("snake","stripe"):
-        fin((0,0,height*.7),[(-.29,0,.015),(-.26,0,.08),(-.13,0,.109),(.05,0,.14),(.23,0,.105),(.25,0,.061)])
-    else:
-        fin((.075,0,height*.8),[(-.17,0,.02),(-.145,0,height*.98),(-.04,0,height*1.24),
-            (-.06,0,height*1.66 if kind=="cat" else height*1.39),(.1,0,height*.98)])
-    fin((-.09,0,-height*.46),[(-.25,0,-.02),(-.24,0,-height*1.14),(-.1,0,-height*1.03),(-.04,0,-height*.6)])
-    for side in (-1,1):
-        y = side*width
-        fin((.16,y*.83,-height*.14),[(.19,y*.87,-height*.22),(.11,y*1.25,-height*.61),
-            (-.035,y*1.53,-height*.98),(.01,y*1.57,-height*.43),(.12,y*1.04,-height*.11)])
-        eye = min(.027,height*.205)
-        for dy,r,color in [(0,1.17,0),(.27,1,6),(.61,.73,7)]:
-            ball((.305,y*.795+side*eye*dy,height*.17),(eye*r,eye*r*.66,eye*r),color)
-        ball((.312,y*.795+side*eye*1.09,height*.17+eye*.28),(eye*.22,)*3,8,6)
-        tube([(.414,0,-.004),(.398,y*.53,-.009),(.36,y*.69,-.005)],.004,7)
-        for n in range(whiskers):
-            reach = .24 if kind=="cat" else .072
-            tube([(.391,y*.4,-.01),(.425+n*.01,y*.87,-.026),(.402-reach*n*.47,y*(1.26+n*.3),-.03-reach*.5)],.0045,0)
-
-
-def rig_and_export(name,row):
+def export(name, ratio, outline):
+    vertices, uvs, faces = build(ratio, outline)
     mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(vertices,[],faces)
-    assert not mesh.validate() and len(mesh.polygons)==len(swatches)
-    mesh.materials.append(material)
-    uv = mesh.uv_layers.new()
-    for poly,c in zip(mesh.polygons,swatches):
+    mesh.from_pydata(vertices, [], faces)
+    assert not mesh.validate()
+    layer = mesh.uv_layers.new()
+    for loop in mesh.loops:
+        layer.data[loop.index].uv = uvs[loop.vertex_index]
+    for poly in mesh.polygons:
         poly.use_smooth = True
-        for loop in poly.loop_indices:
-            uv.data[loop].uv = ((c+.5)/9,(row+.5)/7)
-    obj = bpy.data.objects.new(name,mesh)
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    nodes = material.node_tree.nodes
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = skin(name)
+    shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    material.node_tree.links.new(tex.outputs[0], shader.inputs["Base Color"])
+    material.node_tree.links.new(tex.outputs[1], shader.inputs["Alpha"])
+    shader.inputs["Roughness"].default_value = .4
+    mesh.materials.append(material)
+    obj = bpy.data.objects.new(name, mesh)
     scene.collection.objects.link(obj)
     bpy.ops.object.armature_add(enter_editmode=True)
     arm = bpy.context.object
     root = arm.data.edit_bones[0]
     root.name = "Body"
-    root.head,root.tail = (.36,0,0),(-.14,0,0)
+    root.head, root.tail = (.36, 0, 0), (-.14, 0, 0)
     tail = arm.data.edit_bones.new("Tail")
-    tail.head,tail.tail,tail.parent = root.tail,(-.51,0,0),root
+    tail.head, tail.tail, tail.parent = root.tail, (-.51, 0, 0), root
     bpy.ops.object.mode_set(mode="OBJECT")
     obj.parent = arm
-    obj.modifiers.new("Swim","ARMATURE").object = arm
-    for bone in ("Body","Tail"):
+    obj.modifiers.new("Swim", "ARMATURE").object = arm
+    for bone in ("Body", "Tail"):
         group = obj.vertex_groups.new(name=bone)
         for v in mesh.vertices:
-            weight = min(1,max(0,(-v.co.x-.045)/.22))
-            group.add([v.index],weight if bone=="Tail" else 1-weight,"REPLACE")
+            weight = min(1, max(0, (-v.co.x-.045)/.22))
+            group.add([v.index], weight if bone == "Tail" else 1-weight, "REPLACE")
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     obj.select_set(True)
-    path = OUT / name
-    bpy.ops.export_scene.gltf(filepath=str(path)+".gltf",export_format="GLTF_SEPARATE",use_selection=True,
-        export_animations=False,export_image_format="AUTO",export_yup=True)
-    # Pack geometry only. Each GLB references the same external palette.
-    doc = json.loads(path.with_suffix(".gltf").read_text())
-    assert len(doc["skins"])==1 and len(doc["meshes"])==1 and doc["images"][0]["uri"]=="shoal.png"
-    binary = (OUT / doc["buffers"][0].pop("uri")).read_bytes()
-    header = json.dumps(doc,separators=(",",":")).encode()
-    header += b" "*(-len(header)%4)
-    binary += bytes(-len(binary)%4)
-    path.with_suffix(".glb").write_bytes(struct.pack("<4sIII4s",b"glTF",2,28+len(header)+len(binary),len(header),b"JSON")
-        + header + struct.pack("<I4s",len(binary),b"BIN\0") + binary)
-    for ext in (".gltf",".bin"):
-        path.with_suffix(ext).unlink()
-    bpy.data.objects.remove(obj,do_unlink=True)
-    bpy.data.objects.remove(arm,do_unlink=True)
+    path = OUT/(name+".glb")
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True, export_animations=False,
+        export_image_format="WEBP", export_image_quality=82, export_yup=True)
+    # A cutout needs no transparency sorting; the exporter would mark the material as blended.
+    data = path.read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20+size])
+    for m in doc["materials"]:
+        m.update(alphaMode="MASK", alphaCutoff=.45, doubleSided=True)
+    header = json.dumps(doc, separators=(",", ":")).encode()
+    header += b" "*(-len(header) % 4)
+    rest = data[20+size:]
+    path.write_bytes(struct.pack("<4sIII4s", b"glTF", 2, 20+len(header)+len(rest), len(header), b"JSON")+header+rest)
+    print(name, sum(len(p.vertices)-2 for p in mesh.polygons), "triangles", path.stat().st_size, "bytes")
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.objects.remove(arm, do_unlink=True)
 
 
-for row,(name,(_,height,width,kind,whiskers)) in enumerate(SPECIES.items()):
-    vertices,faces,swatches = [],[],[]
-    model()
-    rig_and_export(name,row)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+for name, (ratio, outline) in SPECIES.items():
+    export(name, ratio, outline)

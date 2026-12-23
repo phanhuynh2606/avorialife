@@ -45,6 +45,11 @@ export async function prepareLoadingBackground(src: string) {
   }
 }
 
+/** Tải trước phần 3D khi người chơi còn chờ đăng nhập hoặc đang chọn ngoại hình; lỗi thì trang game tự tải lại. */
+export function prefetchGame() {
+  void import("@avoria/game-client").catch(() => {});
+}
+
 export function rememberedLoadingBackground() {
   try {
     if (localStorage.getItem(LAST_LOADING_AREA) === "city")
@@ -72,6 +77,7 @@ export function prefetchOtherLoadingBackground(area: "farm" | "city") {
   if (typeof requestIdleCallback !== "function") return;
   const idle = requestIdleCallback(() => {
     void decodeBackground(src);
-  });
+    // Game vẽ liên tục nên không có timeout thì lúc rảnh không bao giờ tới.
+  }, { timeout: 3000 });
   return () => cancelIdleCallback(idle);
 }

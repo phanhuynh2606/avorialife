@@ -33,7 +33,6 @@ interface PlayPhoneProps extends Omit<
   crab: Omit<ComponentProps<typeof ShipperPanel>, "onClose" | "embedded" | "onNavigate">;
   ride?: Omit<ComponentProps<typeof NpcRidePanel>, "onPickMap">;
   garage: Omit<ComponentProps<typeof GaragePanel>, "onClose" | "embedded">;
-  onLeaveGarden?: () => void;
   onChanged: () => void;
 }
 
@@ -71,6 +70,7 @@ export function PlayPhone({
   return (
     <PhonePanel
       {...phone}
+      onLeaveGarden={onLeaveGarden}
       delivery={delivery}
       hudApps={{ ...phone.hudApps, [PHONE_APP.FRIENDS]: phone.hudApps?.friends ?? signIn, [PHONE_APP.MAIL]: phone.hudApps?.mail ?? signIn }}
       onAppOpen={(app) => {

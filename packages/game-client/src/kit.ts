@@ -135,6 +135,32 @@ export function tileSlope<P extends string>({ add, box }: Pick<Kit<P>, "add" | "
   add(ridge, box(width, 0.16, 0.08), top.clone().addScaledVector(d, len).addScaledVector(normal, 0.02), q);
 }
 
+/** Bó rơm khô [rộng, cao, sâu]: lõi hộp, cọng rơm tua ra ở mặt trên và mặt trước, hai vòng dây buộc. */
+export function strawBale<P extends string>({ add, box, rnd }: Pick<Kit<P>, "add" | "box" | "rnd">, [hay, light, band]: readonly [P, P, P], [x, y, z]: V3, [w, h, d]: V3, yaw = 0) {
+  const turn = E(0, yaw, 0);
+  const put = (part: P, g: THREE.BufferGeometry, lx: number, ly: number, lz: number, rot = E(0, 0, 0), tone = 0.1) =>
+    add(part, g, v(lx, ly, lz).applyEuler(turn).add(v(x, y, z)), new THREE.Quaternion().setFromEuler(turn).multiply(new THREE.Quaternion().setFromEuler(rot)), tone);
+  put(hay, box(w, h, d), 0, 0, 0);
+  for (let i = 0; i < 70; i++) {
+    const top = i % 2 === 0, lx = rnd() * w, t = rnd();
+    put(rnd() > 0 ? hay : light, box(0.16 + Math.abs(rnd()) * 0.24, 0.016, 0.016), lx, top ? h / 2 + 0.005 : t * h, top ? t * d : d / 2 + 0.005,
+      E(rnd() * 0.3, top ? rnd() * 1.4 : 0, rnd() * (top ? 0.2 : 1.2)), 0.22);
+  }
+  for (const side of [-1, 1]) put(band, box(0.03, h + 0.03, d + 0.03), side * w * 0.26, 0, 0);
+}
+
+/** Nền đất giẫm quanh chuồng: chữ nhật mép lượn, lấn ra cỏ chỗ nhiều chỗ ít thay vì cắt thẳng như tấm ván. */
+export function groundShape(w: number, d: number, rnd: () => number) {
+  const phase = rnd() * 6;
+  const pts = Array.from({ length: 72 }, (_, i) => {
+    const t = (i / 72) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    const k = Math.min(w / 2 / Math.max(1e-6, Math.abs(c)), d / 2 / Math.max(1e-6, Math.abs(s)));
+    const out = 0.12 + 0.06 * Math.sin(5 * t + phase) + 0.05 * Math.sin(13 * t + phase * 2) + rnd() * 0.05;
+    return new THREE.Vector2(c * (k + out), s * (k + out));
+  });
+  return new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2);
+}
+
 /** Mảng đất, vũng nước nằm sát mặt sân: mép lượn không đều để không thành hình đĩa. */
 export function puddleShape(r: number, rnd: () => number, stretch = 1.3) {
   const a = rnd() * 6, b = rnd() * 6;

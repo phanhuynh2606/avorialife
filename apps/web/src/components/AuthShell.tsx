@@ -1,7 +1,7 @@
 import Link from "next/link";
 import React from "react";
+import styles from "./AuthShell.module.css";
 
-/** Khung chung màn đăng nhập/đăng ký: logo chữ website_wordmark trên nền trắng, bảng nằm dưới logo, link chuyển qua lại. */
 export function AuthShell({
   title,
   subtitle,
@@ -14,33 +14,11 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <main
-      style={{
-        minHeight: "100dvh",
-        display: "grid",
-        // minmax(0,1fr): logo rộng không kéo cột vượt màn hình điện thoại
-        gridTemplateColumns: "minmax(0, 1fr)",
-        justifyItems: "center",
-        alignContent: "center",
-        gap: 16,
-        padding: "24px 16px",
-        background: "#fefefe", // trùng nền liền của website_wordmark để ảnh hòa vào trang
-      }}
-    >
-      <Link href="/" style={{ width: "100%", maxWidth: 560 }}>
-        <img src="/brand/website_wordmark.webp" alt="Avoria Life" style={{ width: "100%", height: "auto", display: "block" }} />
-      </Link>
-      <div
-        className="panel"
-        style={{
-          width: "100%",
-          maxWidth: 420,
-          padding: "20px 14px",
-          borderRadius: 34,
-          display: "grid",
-          gap: 18,
-        }}
-      >
+    <main className={styles.screen}>
+      <div className={`panel ${styles.card}`}>
+        <Link href="/" className={styles.logo}>
+          <img src="/brand/website_wordmark.webp" alt="Avoria Life" />
+        </Link>
         <header style={{ display: "grid", gap: 4, padding: "0 16px" }}>
           <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700, letterSpacing: 0.38 }}>{title}</h1>
           <p style={{ margin: 0, color: "var(--text-dim)", fontSize: 14 }}>

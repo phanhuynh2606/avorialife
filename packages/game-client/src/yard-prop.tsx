@@ -1,9 +1,8 @@
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { useDispose } from "./hooks/use-dispose";
-import { useDisposeMeshes } from "./hooks/use-dispose-meshes";
 import { makeKit } from "./kit";
-import { surfaceTexture, type Surface } from "./surface-textures";
+import { KitMeshes } from "./kit-meshes";
+import type { Surface } from "./surface-textures";
 
 const COLORS = {
   wood: "#9a6233",
@@ -30,21 +29,14 @@ export const propKit = (seed: number) => makeKit(COLORS, seed, SURFACES);
 /** Vẽ một món đồ sân dựng bằng `propKit`; `build` phải là hàm cố định ngoài component. */
 export function YardProp({ build }: { build: () => ReturnType<ReturnType<typeof propKit>["finish"]> }) {
   const geos = useMemo(build, [build]);
-  useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
-  const meshRefs = useRef<(THREE.Mesh | null)[]>([]);
-  useDisposeMeshes(() => meshRefs.current);
-  return geos.map(([p, g], index) => (
-    <mesh key={p} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={g} dispose={null} castShadow={p !== "water" && p !== "fire"} receiveShadow>
-      <meshStandardMaterial
-        vertexColors
-        map={SURFACES[p] ? surfaceTexture(SURFACES[p]) : null}
-        roughness={p === "water" ? 0.15 : p === "iron" || p === "brass" ? 0.45 : 0.88}
-        metalness={p === "iron" || p === "brass" ? 0.45 : 0}
-        flatShading={p === "tile"}
-        side={p === "tile" ? THREE.DoubleSide : THREE.FrontSide}
-        emissive={p === "fire" ? COLORS.fire : "#000000"}
-        emissiveIntensity={p === "fire" ? 0.7 : 0}
-      />
-    </mesh>
-  ));
+  return (
+    <KitMeshes geos={geos} surfaces={SURFACES} noShadow={["water", "fire"]} material={(p) => ({
+      roughness: p === "water" ? 0.15 : p === "iron" || p === "brass" ? 0.45 : 0.88,
+      metalness: p === "iron" || p === "brass" ? 0.45 : 0,
+      flatShading: p === "tile",
+      side: p === "tile" ? THREE.DoubleSide : THREE.FrontSide,
+      emissive: p === "fire" ? COLORS.fire : "#000000",
+      emissiveIntensity: p === "fire" ? 0.7 : 0,
+    })} />
+  );
 }

@@ -710,7 +710,7 @@ export const STORY_DIALOG: Record<
       "Anh Tín: Mấy quán trong phố đặt hàng qua anh. Giao đúng đơn thì giá cao hơn bán lẻ một nửa lận.",
       "Chờ cây lớn thì ra Công viên Bến Sen làm một ca Dọn rác, phường trả công liền.",
     ],
-    remind: ["Mỗi ngày có 6 đơn. Không ưng đơn nào thì đổi, được đổi 2 lần. Làm thêm thì bấm M mở Bản đồ tìm chỗ nhận việc."],
+    remind: ["Mỗi ngày có 6 đơn. Không ưng đơn nào thì đổi, được đổi 2 lần. Làm thêm thì ra Công viên Bến Sen nhận ca Dọn rác."],
     done: [
       "Anh Tín: Nhanh gọn! Làm ăn với em được đó. Mai có đơn mới anh báo.",
     ],
@@ -720,7 +720,7 @@ export const STORY_DIALOG: Record<
       "Chú Sáu: Bà Tư bữa nay đau lưng, vườn bà khô queo. Cháu qua tưới giùm bà mấy luống, chú bận ruộng quá.",
       "Xong rồi ra hồ câu giùm bà một con cá nấu canh. Ông Năm ở chòi câu cho mượn cần tre đó.",
     ],
-    remind: ["Vườn Bà Tư ở ngay bên cạnh. Bấm nút Bạn bè trên HUD để tìm vườn. Câu cá thì bấm M mở Bản đồ, tìm chòi câu."],
+    remind: ["Vườn Bà Tư ở ngay bên cạnh, mở Bạn bè rồi bấm nút tưới giúp. Câu cá thì ra Khu Câu Cá Bến Sen ngoài phố, mồi mua ngay ở chòi."],
     done: [
       "Chú Sáu: Bà Tư khen cháu quá trời. Hàng xóm là vậy đó, tối lửa tắt đèn có nhau. Mai mốt kết bạn với ai thì cũng qua lại vậy nghen.",
     ],

@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_GAMEPLAY_CONFIG, MARRIAGE_CONFIG, type GameplayConfig } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, MARRIAGE_CONFIG, NPCS, type GameplayConfig } from "@avoria/game-config";
 import type { FarmPlotView } from "@avoria/game-client/bridge";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GiCheckMark, GiFarmer, GiHearts, GiHouse, GiMagnifyingGlass, GiPerson, GiPresent } from "./icons";
@@ -62,6 +62,7 @@ export const countUnreadMessages = (d: FriendsData | null) =>
   d?.friends.reduce((sum, f) => sum + (f.unread ?? 0), 0) ?? 0;
 
 interface FriendsPanelProps {
+  gardenTask?: { filter?: string; progress: number; target: number };
   embedded?: boolean;
   level: number;
   onClose: () => void;
@@ -77,7 +78,8 @@ interface FriendsPanelProps {
 const SOCIAL = DEFAULT_GAMEPLAY_CONFIG.social;
 
 /** Bảng Bạn bè theo khung GamePanel: danh sách bạn (Thăm vườn / Thả tim / Tặng quà), Lời mời & Tìm theo ID. */
-export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarriageVisit, onChanged, onToast, mockData, initialTab = "friends" }: FriendsPanelProps) {
+export function FriendsPanel({ embedded = false, level, gardenTask, onClose, onVisit, onMarriageVisit, onChanged, onToast, mockData, initialTab = "friends" }: FriendsPanelProps) {
+  const neighbor = NPCS.find(npc => npc.code === gardenTask?.filter);
   const [tab, setTab] = useState(initialTab);
   const [data, setData] = useState<FriendsData | null>(mockData?.friends ?? null);
   const [crops, setCrops] = useState<RawCropItem[]>(mockData?.rawCrops ?? []);
@@ -331,6 +333,15 @@ export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarr
       )}
       {!loading && tab === "friends" && !chatWith && (
         <div className="gpn-qlist">
+          {unlocked && gardenTask && neighbor && (
+            <button type="button" className="gpn-btn" disabled={busy} onClick={() => void withLock(async () => {
+              await api(`v1/farms/${encodeURIComponent(neighbor.code)}/help`, { method: "POST", body: JSON.stringify({ action: "WATER" }) });
+              await onChanged();
+              onToast?.(`Đã tưới giúp vườn ${neighbor.name}`);
+            })}>
+              Tưới giúp vườn {neighbor.name} · {gardenTask.progress}/{gardenTask.target}
+            </button>
+          )}
           {data?.friends.length ? (
             data.friends.map((f) => (
               <div key={f.id} className="gpn-fcard-wrap">

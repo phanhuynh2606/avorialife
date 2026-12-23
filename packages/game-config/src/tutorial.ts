@@ -9,7 +9,7 @@ export const TUTORIAL_DIALOG = {
   gate: ["Trời đất, lớn quá bà nhận không ra! Vườn ông con bỏ lâu rồi, mà đất còn tốt lắm."],
   tut_plant: ["Dùng W A S D (điện thoại thì kéo cần điều khiển) để đi, kéo chuột để xoay camera. Lại gần ô đất bấm phím E cũng được.", "Bà để sẵn mấy hạt lúa mì trong túi con đó. Bấm vào ô đất, chọn hạt mà gieo."],
   tut_care: ["Một ô thì ăn thua gì con. Gieo kín mấy ô kia đi, lúa mì chín nhanh lắm, khỏi tưới.", "Cây trồng lâu ngày mới khô đất, lúc đó bấm vào ô mà tưới."],
-  wait: ["Hồi đó ông con trồng gì cũng chia cho cả xóm. Thôi, gieo nốt mấy ô kia đi, đứng chờ chi cho mỏi."],
+  wait: ["Trong lúc chờ lúa chín, con xem gợi ý ở thẻ Tân thủ nhé. Khi lúa chín, bấm vào thẻ để tới ô cần gặt."],
   tut_harvest: ["Chín rồi đó! Gặt đi con.", "Mỗi lần gặt là thêm kinh nghiệm."],
   tut_sell: ["Alo, Tín thu mua đây. Có lúa hả?", "Bán bao nhiêu anh lấy bấy nhiêu, trả tiền liền."],
   // Câu mở khoá cấp sau ghép từ LEVEL_MILESTONES lúc hiện (TutorialOverlay), không viết cứng

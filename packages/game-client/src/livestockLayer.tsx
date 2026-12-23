@@ -376,8 +376,8 @@ export const LivestockLayer = memo(function LivestockLayer({ bridge, sleeping = 
           <Clickable key={type} bridge={bridge} barn={type}>
             {type === "CHICKEN" ? <ChickenCoop position={pos} tier={tier} feedRatio={b.feedRatio} open={!sleeping} /> : <Barn kind={type === "COW" ? "cow" : "pig"} tier={tier} position={pos} rotY={rotY} feedRatio={b.feedRatio} />}
             <group position={pos} rotation-y={rotY}>
-              {/* Nền đất chuồng gà cao 0.08 m (coop.tsx), nền chuồng bò/lợn 0.04 m (barns.tsx) — nâng đàn lên mặt nền để khỏi lún chân. */}
-              <group position-y={type === "CHICKEN" ? 0.08 : 0.04}>
+              {/* Nền đất chuồng gà cao 0.05 m (coop.tsx), nền chuồng bò/lợn 0.04 m (barns.tsx) — nâng đàn lên mặt nền để khỏi lún chân. */}
+              <group position-y={type === "CHICKEN" ? 0.05 : 0.04}>
                 <FarmHerd species={b.animals} scales={b.scales} area={area} sleeping={sleeping} roam={roams[type]}
                   roamers={type === "CHICKEN" ? Math.ceil(b.animals.length / 2) : ROAMERS[type]}
                   speed={type === "CHICKEN" ? 0.45 : 0.4} body={type === "CHICKEN" ? 0.45 : type === "COW" ? 1.7 : 0.9} />

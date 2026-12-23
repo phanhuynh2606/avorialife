@@ -248,10 +248,11 @@ export function HomeInterior({
       )}
       {room.level === 2 &&
         [6, 12].map((x) => <FrontColumn key={x} x={x} body={body} />)}
-      {room.level === 3 && !floor && (
+      {room.level === 3 && (
         <pointLight
           color="#ff8434"
-          intensity={4}
+          // Tầng trên không có lò sưởi nhưng vẫn giữ đèn: bớt một đèn là phải biên dịch lại cả phòng.
+          intensity={floor ? 0 : 4}
           distance={3}
           position={[16 * CELL, 0.52, 4.2 * CELL]}
         />

@@ -21,13 +21,17 @@ Use the existing visual context in `apps/web`. For the separate dashboard, follo
    - Typography: headings `#fff4dc`, primary text `#f3e6cc`, muted `#cbb894`, gold highlight `#ffd45a`.
    - Actions: primary green `.gpn-btn` (`#4caf3a → #2f7f22`), secondary gold-rimmed `.gpn-btn.alt` (`#3a2e1c`, border `#c9a050`), destructive `.gpn-btn.danger` (`#d0503a → #9a2a1a`), compact `.gpn-btn.sm`.
 2. **HUD Overlays** (resource bar, clock, chat, story pin, vehicle dock, tutorial/story dialog):
+   - Defer tutorial dialogue while a play panel is open. Check the sale and food actions with the panel still open, then close it and verify the reward remains available.
+   - Size HUD images inside action buttons explicitly. Check the last dialogue step at 844×390 with the artwork loaded, including the close button.
    - Surface: dark slate glass `rgba(15, 23, 42, 0.72–0.84)` + `backdrop-filter: blur(8–12px)`, border `1–1.5px solid rgba(255, 230, 180, 0.18–0.28)`, text `#fff6e5` / `#f5e6c8`.
 3. **World-Anchored Farm Popups** (`.gp` PlotPanel/TreePanel, `.bb-menu` BatchBar):
    - Surface: warm parchment `linear-gradient(#fff6e0, #f5e3bd)`, wood border `3–4px solid #9a6434`, ink `#4a2e14`.
 
 4. **Phone** — Keep the phone shell, wallpaper and app-specific controls from `PhonePanel.tsx` and `PhonePanel.module.css`. Preserve the `.ph-inline-body` overrides in `game-select.css`. Check shared panels both inside and outside the phone.
+   - Check that a newly unlocked job is reachable from Việc làm before the player has a career. Verify navigation from both the garden and the city.
 5. **Mini-games** — Reuse the existing game board, lobby and control styles in `components/minigame/`. Shared dialogs still use their own primitives.
 6. **Public pages and guide** — Follow the existing site layout and typography in `components/public-site/` and `app/huong-dan/`.
+   - On sign-in and registration, check the submit button before scrolling at 1366×768, 844×390 and 390×844. Keep validation messages visible and allow the page to scroll.
 
 Use Vietnamese for all player-facing text. Use project artwork or generated icons instead of emoji or placeholders. Keep new styles scoped to their screen.
 

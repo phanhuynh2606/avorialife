@@ -698,7 +698,7 @@ export default function PlayPage() {
   const cityIntroVisible = place === "city" && cityIntroOpen && !playPanelOpen &&
     !shipper.board?.active && !phoneBadge && !npcRide;
   const guidancePaused = playPanelOpen || cityIntroVisible;
-  const onPhoneChanged = () => void refreshAll().catch(() => undefined);
+  const onPhoneChanged = () => refreshAll().catch(() => undefined);
   const vehicleSelectionBlock = place === "city" && riding
     ? "Xuống xe trước khi đổi xe"
     : shipper.board?.active
@@ -752,6 +752,13 @@ export default function PlayPage() {
     if (tutorialAction === "eat") return setInventory(true);
     if (tutorialAction === "gift") return setGiftOpen(true);
     reopenTutorial();
+  };
+  const goToStoryPlace = visiting || guest ? undefined : (code: string) => {
+    closeModals();
+    setStoryOpen(false);
+    setSideOpen(null);
+    setNavTarget(code);
+    if (place !== "city") joinCity();
   };
   const hudAppBadges = {
     [PHONE_APP.QUESTS]: badges.quest,
@@ -807,6 +814,7 @@ export default function PlayPage() {
     ),
     [PHONE_APP.FRIENDS]: (embedded = false) => profile && (
       <FriendsPanel initialTab={embedded ? undefined : propTab} level={profile.level}
+        gardenTask={story?.status === "ACTIVE" ? story.objectives.find(o => o.event === "farm_help" && o.filter && o.progress < o.target) : undefined}
         onClose={embedded ? closePhone : closeFriends} onVisit={visitFarm}
         onChanged={onPhoneChanged} onToast={setToast} embedded={embedded} />
     ),
@@ -1067,7 +1075,6 @@ export default function PlayPage() {
           orderBadge={badges.order}
           mailBadge={badges.mail}
           notificationBadge={hudAppBadges[PHONE_APP.NOTIFICATIONS]}
-          newsReady={dialogSceneReady && !guidancePaused && !tutorialOpen && !unlock && !(storyOpen && story)}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
           locationName={interior ? INTERIORS[interior]?.name : undefined}
           farmPhoto={place === "farm" && !interior}
@@ -1206,7 +1213,7 @@ export default function PlayPage() {
       {npc && createPortal(hudPanels[npc === "tin" ? PHONE_APP.SELL : PHONE_APP.SHOP](), document.body)}
       {giftOpen && createPortal(hudPanels[PHONE_APP.GIFTS](), document.body)}
       {questOpen && createPortal(hudPanels[PHONE_APP.QUESTS](), document.body)}
-      {dialogSceneReady && !insideHome && tutorialOpen && !roadExam && !drivingExamOpen && !vetOpen && activeTutorial && profile && createPortal(
+      {dialogSceneReady && !playPanelOpen && tutorialOpen && activeTutorial && profile && createPortal(
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={async () => {
           setToast(`✓ +${activeTutorial.rewardXu} Xu${activeTutorial.rewardXp ? ` · +${activeTutorial.rewardXp} XP` : ""}`);
           await refreshAll();
@@ -1221,12 +1228,12 @@ export default function PlayPage() {
         document.body,
       )}
       {dialogSceneReady && storyOpen && story && !activeTutorial && !unlock && !guidancePaused && createPortal(
-        <StoryDialog key={`${story.code}:${story.status}`} story={story} onClose={() => setStoryOpen(false)} onChanged={refreshAll} />,
+        <StoryDialog key={`${story.code}:${story.status}`} story={story} onClose={() => setStoryOpen(false)} onChanged={refreshAll} onNavigate={goToStoryPlace} />,
         document.body,
       )}
       {dialogSceneReady && (() => {
         const q = sideOpen && sideQuests.find((x) => x.code === sideOpen);
-        return q && createPortal(<StoryDialog key={`${q.code}:${q.status}`} story={q} onClose={() => setSideOpen(null)} onChanged={refreshAll} />, document.body);
+        return q && createPortal(<StoryDialog key={`${q.code}:${q.status}`} story={q} onClose={() => setSideOpen(null)} onChanged={refreshAll} onNavigate={goToStoryPlace} />, document.body);
       })()}
       {friendsOpen && profile && createPortal(hudPanels[PHONE_APP.FRIENDS](), document.body)}
       {ordersOpen && profile && createPortal(hudPanels[PHONE_APP.ORDERS](), document.body)}
@@ -1353,8 +1360,8 @@ export default function PlayPage() {
         <HomeSheet onEnter={enterHome} level={profile.level} offset={farm?.offset ?? 0} onClose={() => setHomeOpen(false)} onChanged={refreshAll}
           onHouseLevel={(l) => setHouseLevel(Math.min(3, Math.max(1, l)) as 1 | 2 | 3)} />, document.body,
       )}
-      {buyPlot !== null && createPortal(
-        <ExpandPlotSheet key={buyPlot} plotIndex={buyPlot} onClose={() => setBuyPlot(null)} onDone={refreshAll} />,
+      {buyPlot !== null && profile && createPortal(
+        <ExpandPlotSheet key={buyPlot} plotIndex={buyPlot} level={profile.level} onClose={() => setBuyPlot(null)} onDone={refreshAll} />,
         document.body,
       )}
       {place === "city" && minigameInvite && realtimeRef.current && createPortal(

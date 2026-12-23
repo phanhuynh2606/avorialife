@@ -11,6 +11,9 @@ import {
 import { PhoneWallet } from "../src/components/play/PhoneWallet";
 import { harvestHint } from "../src/components/play/PhoneToday";
 
+const careerBoard = vi.hoisted(() => vi.fn((): { board?: object } => ({})));
+vi.mock("../src/components/play/CareerCenter", () => ({ useCareerBoard: careerBoard }));
+
 vi.mock("react", async (importOriginal) => {
   const react = await importOriginal<typeof import("react")>();
   return { ...react, useState: vi.fn(react.useState) };
@@ -50,6 +53,14 @@ describe("Điện thoại", () => {
     expect(harvestHint(false, "2026-12-18T08:15:00Z", now)).toBe("Còn 15 phút");
     expect(harvestHint(false, "2026-12-18T08:00:00Z", now)).toBe("Đến giờ thu hoạch");
     expect(harvestHint(true, null, now)).toBe("Đã chín");
+  });
+  it("hiện điểm dọn rác từ cấp 3 dù chưa đăng ký nghề", () => {
+    careerBoard.mockReturnValueOnce({ board: {} }).mockReturnValueOnce({ board: {} });
+    const jobs = (level: number) => renderToStaticMarkup(
+      createElement(PhonePanel, { ...props, level, initialApp: PHONE_APP.CAREERS }),
+    );
+    expect(jobs(2)).not.toContain("Dọn rác");
+    expect(jobs(3)).toContain("Dọn rác · Quảng Trường Bến Sen");
   });
   it("chỉ cho đổi thứ tự từ 15 ứng dụng, tính cả app Góp ý", () => {
     // Bạn bè và Hộp thư nằm ở dock: lưới có 10 app trang chủ, cộng 4 app dock là 14.

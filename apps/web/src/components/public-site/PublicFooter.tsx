@@ -5,7 +5,6 @@ import styles from "./public-site.module.css";
 const LINKS = [
   { href: "/", label: "Trang chủ" },
   { href: "/huong-dan", label: "Cẩm nang" },
-  { href: "/#cap-nhat", label: "Có gì mới" },
   { href: "/huong-dan#so-lieu", label: "Bảng số liệu" },
   { href: "/huong-dan/do-hoa", label: "Game giật / đồ họa" },
   { href: "/gop-y", label: "Góp ý" },

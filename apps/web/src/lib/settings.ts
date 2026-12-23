@@ -14,8 +14,6 @@ export interface PlayerSettings {
   fovDeg: number;
   walkView: WalkView;
   invertY: boolean;
-  /** Phiên bản "Có gì mới" đã xem; khác bản mới nhất thì nút Cài đặt có chấm đỏ. */
-  seenNews: string;
   /** Điều khiển cảm ứng ngoài phố: nút bấm / vô lăng / joystick. */
   driveMode: DriveMode;
   /** Hiển thị cụm lái cảm ứng: tự động theo màn hình chạm / luôn bật / tắt. */
@@ -100,7 +98,6 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   fovDeg: CAMERA_FOV.default,
   walkView: "standard",
   invertY: false,
-  seenNews: "",
   driveMode: "buttons",
   autoCollapseDrivingHud: true,
   touchControls: "auto",

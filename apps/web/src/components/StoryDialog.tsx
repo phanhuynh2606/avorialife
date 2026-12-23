@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
-import { affinityKey, questItemName, FISHING_CONFIG, FIRST_JOB_STORY, PARK_POI_CODE, POIS, idleTip, type IdleTipConfig } from "@avoria/game-config";
+import { affinityKey, questItemName, FISHING_CONFIG, FIRST_JOB_STORY, PARK_POI_CODE, POI_SERVICE, POIS, idleTip, type IdleTipConfig } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { GiTiedScroll, Icon, type IconName } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
@@ -36,7 +36,18 @@ const STORY_HUD: Partial<Record<string, IconName>> = {
   fashion_buy: "phone", seat_sit: "phone", npc_talk: "phone", fish_catch: "phone", dog_adopt: "phone", job_done: "phone", ship_done: "phone",
 };
 const STORY_FARM_NPC = { ba_tu: "tu", chu_sau: "sau", anh_tin: "tin" } as const satisfies Record<string, "tu" | "sau" | "tin">;
-const FIRST_JOB_POI = POIS.find((p) => p.code === PARK_POI_CODE);
+const PARK_POI = POIS.find((p) => p.code === PARK_POI_CODE);
+const EVENT_SERVICE: Partial<Record<string, string>> = {
+  fish_catch: POI_SERVICE.FISHING, fashion_buy: POI_SERVICE.TAILOR, dog_adopt: POI_SERVICE.VET,
+};
+
+/** Nơi làm mục tiêu ngoài phố, để ghi tên chỗ và bật chỉ đường. */
+function stepPoi(storyCode: string, { event, filter }: Story["objectives"][number]) {
+  if (event === "job_done") return storyCode === FIRST_JOB_STORY ? PARK_POI : undefined;
+  if (event === "seat_sit") return filter ? POIS.find((p) => p.code === filter) : PARK_POI;
+  const service = EVENT_SERVICE[event];
+  return service ? POIS.find((p) => p.services?.some((s) => s === service)) : undefined;
+}
 
 /** Chỉ dẫn cho cốt truyện: mục tiêu dở đầu tiên → nút HUD; nhận/trả việc hoặc nộp đồ → mũi tên trên NPC trong vườn. */
 export function storyGuide(story: Story | null): { hud?: IconName; npc?: "tu" | "sau" | "tin" } {
@@ -77,10 +88,12 @@ function stepName({ event, filter, distinct }: Story["objectives"][number]) {
 export function storyStepList(story: Story) {
   return [
     ...story.objectives.map((o) => {
-      const poi = story.code === FIRST_JOB_STORY && o.event === "job_done" ? FIRST_JOB_POI : undefined;
-      const label = poi ? `Làm ${o.target} ca Dọn rác ở Công viên Bến Sen` : o.label ?? stepName(o);
+      const poi = stepPoi(story.code, o);
       const progress = `${Math.min(o.progress, o.target)}/${o.target}`;
-      return { text: poi ? `${label} (${progress})` : `${label} ${progress}`, done: o.progress >= o.target, poi };
+      const text = o.event === "job_done" && poi ? `Làm ${o.target} ca Dọn rác ở ${poi.name} (${progress})`
+        : poi && !o.filter && !o.label ? `${stepName(o)} ở ${poi.name} ${progress}`
+        : `${o.label ?? stepName(o)} ${progress}`;
+      return { text, done: o.progress >= o.target, poi };
     }),
     ...story.deliver.map((d) => ({ text: `Mang ${d.quantity} ${questItemName(d.itemCode)}`, done: false, poi: undefined })),
   ];
@@ -118,7 +131,7 @@ export function StoryPin({ story, level, tipConfig, onOpen }: StoryPinProps) {
 }
 
 /** Hộp thoại NPC cốt truyện: AVAILABLE nói lời mở + Nhận việc, ACTIVE nhắc việc, CLAIMABLE cảm ơn + nhận thưởng. */
-export function StoryDialog({ story, onClose, onChanged }: { story: Story; onClose: () => void; onChanged: () => Promise<void> }) {
+export function StoryDialog({ story, onClose, onChanged, onNavigate }: { story: Story; onClose: () => void; onChanged: () => Promise<void>; onNavigate?: (poiCode: string) => void }) {
   const who = NPC_NAME[story.npc] ?? story.npc;
   const portrait = story.npc === "chi_ngan"
     ? MASCOT_IMG
@@ -133,6 +146,7 @@ export function StoryDialog({ story, onClose, onChanged }: { story: Story; onClo
   const last = line + 1 >= lines.length;
   const action = last && (story.status === "AVAILABLE" || story.status === "CLAIMABLE") ? story.status : null;
   const steps = storySteps(story);
+  const nextPoi = story.status === "ACTIVE" ? storyStepList(story).find((s) => !s.done)?.poi : undefined;
 
   async function act() {
     if (lock.current) return;
@@ -174,6 +188,8 @@ export function StoryDialog({ story, onClose, onChanged }: { story: Story; onClo
             <button type="button" className="gpn-btn tut-claim" disabled={busy} onClick={(e) => { e.stopPropagation(); void act(); }}>
               {action === "CLAIMABLE" ? <><Icon.coin /><span>Nhận +{story.rewardXu} Xu</span></> : <span>Nhận việc</span>}
             </button>
+          ) : last && nextPoi && onNavigate ? (
+            <button type="button" className="gpn-btn sm" onClick={(e) => { e.stopPropagation(); onNavigate(nextPoi.code); }}>Chỉ đường tới {nextPoi.name}</button>
           ) : last ? (
             <button type="button" className="gpn-btn sm" onClick={(e) => { e.stopPropagation(); onClose(); }}>Đã hiểu</button>
           ) : (

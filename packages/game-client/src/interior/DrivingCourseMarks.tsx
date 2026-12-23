@@ -460,8 +460,9 @@ function buildCoursePaint(course: DrivingCourse) {
     });
     for (const offset of [-1.08, 1.08]) {
       props.push({
-        at: at(signSide + offset, 0.8, -1.38),
-        size: [0.09, 1.6, 0.09],
+        // Cột dừng ở mép dưới biển vì biển có chữ cả hai mặt
+        at: at(signSide + offset, 0.59, -1.5),
+        size: [0.09, 1.18, 0.09],
         color: "#52646a",
       });
     }

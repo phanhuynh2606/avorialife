@@ -21,8 +21,6 @@ import { loadSettings, playbackSettings, saveSettings, useSetting, type PlayerSe
 import { HudChat, type HudChatProps } from "./play/HudChat";
 import { MobileWalkControls } from "./play/MobileWalkControls";
 import { MobileContextAction } from "./play/MobileContextAction";
-import { NewsPopup } from "./settings/NewsPopup";
-import { LATEST_NEWS } from "../lib/whats-new";
 import { useCompactHud } from "../hooks/use-compact-hud";
 import { drivingPreferences } from "@avoria/game-client/drive-input";
 import { SupportPanel } from "./support/SupportPanel";
@@ -147,7 +145,6 @@ export function Hud({
   orderBadge,
   mailBadge,
   notificationBadge,
-  newsReady = false,
   tutorialFinished = false,
   hideTips,
   locationName = "Vườn nhà",
@@ -198,7 +195,6 @@ export function Hud({
   orderBadge?: number;
   mailBadge?: number;
   notificationBadge?: number;
-  newsReady?: boolean;
   tutorialFinished?: boolean;
   hideTips?: boolean;
   locationName?: string;
@@ -565,7 +561,6 @@ export function Hud({
               onClick={() => setSettings(true)}
             >
               <Icon.settings />
-              {prefs.seenNews !== LATEST_NEWS ? <b className="hb-badge">!</b> : null}
             </button>
           </div>
           <div className="hd2-col hd2-shortcuts">
@@ -636,9 +631,6 @@ export function Hud({
       )}
 
       {reporting && <SupportPanel bridge={bridge} reportBug onClose={() => setReporting(false)} />}
-      {newsReady && tutorialFinished && !settings && !reporting && (
-        <NewsPopup seenNews={prefs.seenNews} setPref={setPref} />
-      )}
       <GameSettings
         bridge={bridge}
         open={settings}

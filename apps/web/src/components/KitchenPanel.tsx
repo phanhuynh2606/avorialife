@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { DishProgress } from "./DishProgress";
 import { ApiRoutes, type DishMastery } from "@avoria/contracts";
-import { FISHING_SPECIES, LIVESTOCK_CONFIG, questItemName } from "@avoria/game-config";
+import { questItemName } from "@avoria/game-config";
 import { api } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { Icon, VehIcon } from "./icons";
@@ -70,8 +70,6 @@ export function KitchenPanel({ embedded = false, onClose, onChanged }: KitchenPa
 export function KitchenBody({ data, now, busy, act }: { data: KitchenData; now: number; busy: boolean; act: (path: string, body: object) => void }) {
   const K = ApiRoutes.KITCHEN;
 
-  // Một số sản phẩm chỉ có bản ghi vật phẩm sau lần thu hoạch đầu tiên.
-  const ingredients = [...FISHING_SPECIES, ...Object.values(LIVESTOCK_CONFIG).flatMap((animal) => [animal.product, animal.meat?.cut, animal.oldMeat])];
   const recipeOf = (code: string) => data.recipes.find((r) => r.code === code);
   const held = (ing: Recipe["ingredients"][number]) => ing.codes.reduce((n, c) => n + (data.have[c] ?? 0), 0);
   const enough = (r: Recipe) => r.ingredients.every((i) => held(i) >= i.quantity);
@@ -128,7 +126,10 @@ export function KitchenBody({ data, now, busy, act }: { data: KitchenData; now: 
             <ul className="kc-ings">
               {r.ingredients.map((i) => {
                 const n = held(i);
-                const names = i.codes.map((code) => data.names[code] ?? ingredients.find((item) => item?.code === code)?.name ?? questItemName(code));
+                const names = i.codes.map((code) => {
+                  const name = data.names[code]?.trim();
+                  return name && name !== code ? name : questItemName(code);
+                });
                 return <li key={i.codes.join("|")} className={n >= i.quantity ? "" : "short"} title={names.join(" hoặc ")}>
                   <ItemIcon code={i.codes[0]!} size={22} />
                   <span>{names.join(" / ")}</span>

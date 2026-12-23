@@ -29,7 +29,7 @@ import { NEEDS_CONFIG } from "./needs";
 import { CHEF_TITLE, COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
 import { SHIPPER_CONFIG } from "./shipper";
-import { FISHING_CONFIG, FISHING_PUBLISHED } from "./fishing";
+import { FISHING_CONFIG, FISHING_PUBLISHED, FISHING_SPECIES } from "./fishing";
 import { DEFAULT_JOB_RULES, JOBS_CONFIG } from "./jobs";
 import { CHAT_CONFIG } from "./chat";
 import { GUILD_CONFIG } from "./guild";
@@ -474,6 +474,9 @@ export function questItemName(code: string): string {
   return Object.values(CROPS_CONFIG).find((crop) => crop.productCode === code)?.name ??
     DEFAULT_GAMEPLAY_CONFIG.trees.trees.find((tree) => tree.productCode === code)?.productName ??
     Object.values(COOKING_CONFIG.recipes).find((recipe) => recipe.code === code)?.name ??
+    FISHING_SPECIES.find((fish) => fish.code === code)?.name ??
+    Object.values(LIVESTOCK_CONFIG).flatMap((animal) => [animal.product, animal.meat?.cut, animal.oldMeat])
+      .find((item) => item?.code === code)?.name ??
     code;
 }
 

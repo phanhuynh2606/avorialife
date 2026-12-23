@@ -8,8 +8,9 @@ import { PETS_CONFIG, SHIBA_PET_SPECIES } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { FarmAnimal } from "./FarmAnimal";
 import { bestieLine, Grow, PetHold, PetLabel, PetResponse, type PetReaction } from "./PetCompanion";
-import { useDispose } from "./hooks/use-dispose";
 import { E, makeKit } from "./kit";
+import { KitMeshes } from "./kit-meshes";
+import type { Surface } from "./surface-textures";
 import { Lot, Sign } from "./livestockLayer";
 import { useFarmHover } from "./farm/FarmLabels";
 
@@ -31,12 +32,13 @@ const COLORS = {
   water: "#8fb8d0",
 } as const;
 type P = keyof typeof COLORS;
+const SURFACES: Partial<Record<P, Surface>> = { wood: "wood", woodLight: "wood", post: "wood", tile: "plaster", tileOld: "plaster" };
 
 // Kích thước cũi (m): vừa con chó ~0,6 m cao nằm trong
 const W = 1.0, D = 1.2, H = 0.72, FEET = 0.1;
 
 function buildKennel() {
-  const k = makeKit(COLORS, 913);
+  const k = makeKit(COLORS, 913, SURFACES);
   const B = (p: P, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, tone = 0.08) =>
     k.add(p, k.box(w, h, d), [x, y, z], E(rx, ry, rz), tone);
   const plank = (w: number, h: number, d: number, x: number, y: number, z: number) => B(k.rnd() > 0.2 ? "wood" : "woodLight", w, h, d, x, y, z);
@@ -117,6 +119,9 @@ function buildKennel() {
     // gờ mép mái
     k.add("tileOld", new THREE.CylinderGeometry(0.035, 0.035, len, 8).rotateX(Math.PI / 2), [s * (run - 0.02), cy - (run / 2 - 0.02) * Math.tan(ang) - 0.01, 0], E(0, 0, 0));
   }
+  // ván gió che đầu ngói ở hai hồi
+  for (const s of [-1, 1]) for (const z of [-len / 2 - 0.02, len / 2 + 0.02])
+    B("post", slope + 0.03, 0.09, 0.03, (s * run) / 2, y0 + H + rise - (run / 2) * Math.tan(ang) + 0.045, z, 0, 0, -s * ang);
   // bờ nóc + 2 đầu đao cuộn (xoắn đất nung)
   const ridgeY = y0 + H + rise + 0.07;
   k.add("tile", new THREE.CylinderGeometry(0.05, 0.05, len + 0.04, 10).rotateX(Math.PI / 2), [0, ridgeY, 0], E(0, 0, 0));
@@ -128,7 +133,7 @@ function buildKennel() {
 }
 
 function buildBowls(full: boolean) {
-  const k = makeKit(COLORS, 77);
+  const k = makeKit(COLORS, 77, SURFACES);
   const B = (p: P, w: number, h: number, d: number, x: number, y: number, z: number) => k.add(p, k.box(w, h, d), [x, y, z], E(0, 0, 0), 0.06);
   // khay gỗ thấp 4 chân
   B("wood", 0.5, 0.035, 0.24, 0, 0.09, 0);
@@ -153,16 +158,8 @@ function buildBowls(full: boolean) {
 
 const MAT_ROUGH: Partial<Record<P, number>> = { steel: 0.3, water: 0.1, plaque: 0.6 };
 
-function Parts({ geos }: { geos: ReadonlyArray<readonly [string, THREE.BufferGeometry]> }) {
-  return (
-    <>
-      {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} castShadow={p !== "mat" && p !== "dark"} receiveShadow>
-          <meshStandardMaterial vertexColors roughness={MAT_ROUGH[p as P] ?? 0.85} metalness={p === "steel" ? 0.15 : 0} />
-        </mesh>
-      ))}
-    </>
-  );
+function Parts({ geos }: { geos: ReturnType<typeof buildKennel> }) {
+  return <KitMeshes geos={geos} surfaces={SURFACES} noShadow={["mat", "dark"]} material={(p) => ({ roughness: MAT_ROUGH[p] ?? 0.85, metalness: p === "steel" ? 0.15 : 0 })} />;
 }
 
 /** Cũi chó giữ nhà (tĩnh) + khay bát trước cửa; `fed` = bát có cơm/nước (chó còn no). */
@@ -170,7 +167,6 @@ export function Kennel({ position, rotY = 0, fed = true, bridge, petId }: {
   position: [number, number, number]; rotY?: number; fed?: boolean; bridge?: GameBridge; petId?: string;
 }) {
   const kennel = useMemo(buildKennel, []);
-  useDispose(kennel, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   return (
     <group position={position} rotation-y={rotY}>
       <Parts geos={kennel} />
@@ -183,7 +179,6 @@ export function Kennel({ position, rotY = 0, fed = true, bridge, petId }: {
 
 export function PetBowls({ fed, bridge, petId }: { fed: boolean; bridge?: GameBridge; petId?: string }) {
   const bowls = useMemo(() => buildBowls(fed), [fed]);
-  useDispose(bowls, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   const hover = useFarmHover("Bát ăn thú cưng", !!bridge && !!petId);
   return (
     <group onPointerMove={bridge && petId ? hover.show : undefined} onPointerOut={bridge && petId ? hover.clear : undefined}
