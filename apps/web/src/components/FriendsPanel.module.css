@@ -11,6 +11,10 @@
   background: rgba(255, 196, 77, 0.18);
   color: #ffd98a;
 }
+.message :global(.hud-img) {
+  width: 20px;
+  height: 20px;
+}
 .unread {
   display: inline-grid;
   place-items: center;

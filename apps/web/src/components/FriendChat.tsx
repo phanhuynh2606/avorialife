@@ -34,7 +34,10 @@ export function FriendChat({ friend, onBack, onToast }: { friend: FriendPlayer; 
     return () => clearInterval(timer);
   }, [load]);
 
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [last]);
+  // Có ngoặc nhọn: trình duyệt mới trả Promise từ scrollIntoView, React sẽ tưởng đó là hàm dọn dẹp và làm hỏng màn hình.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [last]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();

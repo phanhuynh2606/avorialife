@@ -365,7 +365,7 @@ export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarr
                     {!mockData && (
                       <button
                         type="button"
-                        className="gpn-btn sm"
+                        className={`gpn-btn sm ${styles.message}`}
                         disabled={busy || !unlocked}
                         onClick={() => setChatWith(f)}
                         aria-label={f.unread ? `Nhắn tin với ${f.displayName}, ${f.unread} tin chưa đọc` : `Nhắn tin với ${f.displayName}`}
