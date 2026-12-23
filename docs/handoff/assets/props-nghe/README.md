@@ -27,3 +27,7 @@ Kiểm tra cả hai ca ở 1440×900, 390×844 và 844×390. Kiểm tra khi gi�
 ## Tiệm cắt tóc
 
 `salon.py` tạo `apps/web/public/models/props/cat_toc/salon.glb` (776.316 byte). Dựng gương viền đèn, ghế tay vịn, khăn choàng, kéo động, lược và tông đơ. Mức Thấp bỏ khăn xếp, cây và chai phụ. Ở 1366×768, 18.908 → 69.484 tam giác, 54 → 12 lượt vẽ.
+
+## Nhà hàng và quầy ăn
+
+`food.py` tạo `apps/web/public/models/props/nha_hang/food.glb` (1.415.664 byte). Dựng bò xào, thịt kho, canh cà chua và gà luộc theo đơn khách, thêm hành đúng yêu cầu. Quầy ăn ghép sáu nguyên liệu theo công thức. Mức Thấp bỏ cây và hũ phụ. Ở 1366×768, phục vụ 31.063 → 96.263 tam giác và 65 → 40 lượt vẽ, bếp 7.195 → 61.633 và 66 → 21, quầy ăn 21.760 → 103.146 và 71 → 28.
