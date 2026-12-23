@@ -299,7 +299,7 @@ export function HomeContent() {
             chờ bạn ghé và ghi vào sổ khám phá. Đi bộ, đạp xe hay chở bạn phía sau đều được.
           </Intro>
           <div className={home.duo}>
-            <Place place="Phố cổ" name="pho-co" alt="Phố cổ ban ngày với cửa tiệm và người đi đường" sizes="(max-width: 800px) 100vw, 62vw" />
+            <Place place="Đông Kinh Nghĩa Thục" name="pho-co" alt="Lái xe cổ mui trần qua quảng trường Đông Kinh Nghĩa Thục" sizes="(max-width: 800px) 100vw, 62vw" />
             <Place place="Showroom Anh Khoa" name="showroom" alt="Dàn xe trong showroom" sizes="(max-width: 800px) 100vw, 36vw" />
           </div>
           <div className={home.garage}>
