@@ -118,17 +118,27 @@ export function roomGeometry(
     const plaster = hut ? 0xe09a5b : 0xffd57b,
       trim = hut ? 0x986332 : dark,
       fabric = 0xffedd0;
-    box(
-      n / 2,
-      -0.18,
-      depth / 2,
-      n + 0.6,
-      0.34,
-      depth + 0.6,
-      hut ? 0xb07543 : 0x864737,
-    );
+    // Sàn tầng trên chừa ô cầu thang x 12–15, z 2–7, khớp roomFixtures.
+    for (const [l, t, r, b] of floor
+      ? [
+          [-0.3, -0.3, 12, depth + 0.3],
+          [15, -0.3, n + 0.3, depth + 0.3],
+          [12, -0.3, 15, 2],
+          [12, 7, 15, depth + 0.3],
+        ]
+      : [[-0.3, -0.3, n + 0.3, depth + 0.3]])
+      box(
+        (l! + r!) / 2,
+        -0.18,
+        (t! + b!) / 2,
+        r! - l!,
+        0.34,
+        b! - t!,
+        hut ? 0xb07543 : 0x864737,
+      );
     for (let i = 0; i < depth; i++)
       for (let x = 0; x < n; x++) {
+        if (floor && x >= 12 && x < 15 && i >= 2 && i < 7) continue;
         if (hut) {
           if ((x * 5 + i * 3) % 7 === 0)
             oval(x + 0.45, -0.01, i + 0.21, 0.15, 0.009, 0.05, 0x996035);
@@ -328,13 +338,22 @@ export function roomGeometry(
           for (const y of [0.88, 5.42]) round(x, y, z, 0.36, 0.14, wood);
         }
     if (level === 3 && floor) {
-      box(13.5, 0.04, 4, 3, 0.09, 6, dark);
-      for (let k = 0; k < 9; k++)
-        box(13.5, 0.1, 1.4 + k * 0.61, 2.82, 0.04, 0.51, wood);
-      for (const x of [12, 15]) {
-        for (let z = 1; z <= 7; z++) round(x, 0.73, z, 0.065, 1.46, wood);
-        box(x, 1.51, 4, 0.12, 0.14, 6.2, dark);
+      // Bậc xuống dần về phía camera, đầu cầu thang ở sát cửa ban công.
+      for (let k = 0; k < 9; k++) {
+        const top = -0.44 * (k + 1);
+        box(13.5, (top - 4.7) / 2, 2.27 + k * 0.52, 2.98, top + 4.7, 0.54, k % 2 ? wood : 0x9c522b);
+        box(13.5, top + 0.02, 2.5 + k * 0.52, 2.98, 0.07, 0.1, gold);
       }
+      for (const x of [11.95, 15.05]) {
+        box(x, -2.5, 4.5, 0.1, 4.4, 5, plaster);
+        for (let z = 2; z <= 7; z++) round(x, 0.73, z, 0.065, 1.46, wood);
+        box(x, 1.51, 4.5, 0.12, 0.14, 5.2, dark);
+      }
+      for (const x of [13, 14]) round(x, 0.73, 7, 0.065, 1.46, wood);
+      box(13.5, 1.51, 7, 3.2, 0.14, 0.12, dark);
+      box(13.5, -4.65, 4.5, 3, 0.1, 5, 0xf5e5c8);
+      // Mặt trước che phần hốc cầu thang dưới sàn.
+      box(n / 2, -2.5, depth + 0.25, n + 0.6, 4.5, 0.1, plaster);
       for (let x = 0; x < n; x += 0.44)
         round(x, 0.83, -1.7, 0.09, 1.66, 0xffffee);
       box(n / 2, 1.72, -1.7, n, 0.19, 0.25, 0xffffee);

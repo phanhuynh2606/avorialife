@@ -142,6 +142,7 @@ export function HomeInterior({
       )
     );
   }
+  const shownFloor = useRef(floor);
   const start = useMemo(() => [mid, 0, edge - 1.45] as const, [edge, mid]);
   useFrame(({ camera, size }, dt) => {
     const player = body.current;
@@ -155,6 +156,12 @@ export function HomeInterior({
         camera.lookAt(mid, 0, edge * 0.5);
       }
       return;
+    }
+    if (shownFloor.current !== floor) {
+      // Đổi tầng thì đứng ngay đầu hoặc chân cầu thang.
+      shownFloor.current = floor;
+      player.position.set(13.5 * CELL, 0, (floor ? 0.9 : 9.2) * CELL);
+      player.rotation.y = floor ? Math.PI : 0;
     }
     if (!clear(player.position.x, player.position.z))
       player.position.set(...start);
@@ -182,11 +189,11 @@ export function HomeInterior({
     if (next !== clip) setClip(next);
     if (
       room.level === 3 &&
-      pos.x > 11.4 * CELL &&
-      pos.x < 15.5 * CELL &&
+      pos.x > 12 * CELL &&
+      pos.x < 15 * CELL &&
       (floor === 0
-        ? pos.z > 8 * CELL && pos.z < 8.58 * CELL
-        : pos.z > 7 * CELL && pos.z < 7.54 * CELL)
+        ? z < 0 && pos.z > 8 * CELL && pos.z < 8.58 * CELL
+        : z > 0 && pos.z > 1.4 * CELL && pos.z < 2 * CELL)
     )
       setFloor?.(1 - floor);
     if (pos.z < 0.68 && Math.abs(pos.x - mid) < 0.7 && !floor) leave();

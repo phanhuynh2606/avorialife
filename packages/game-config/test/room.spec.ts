@@ -27,4 +27,7 @@ it("checks floors, columns, kitchen and stairs", () => {
   expect(roomError(3, {...piece, z: 7}, [])).toBeTruthy();
   for (const [level, x] of [[2, 5], [3, 12], [3, 16]] as const)
     expect(roomError(level, {...piece, floor: 0, x, z: 2}, [])).toBeTruthy();
+  // Đầu và chân cầu thang luôn trống để lên xuống được.
+  expect(roomError(3, {...piece, x: 13, z: 0}, [])).toBeTruthy();
+  expect(roomError(3, {...piece, floor: 0, x: 13, z: 8}, [])).toBeTruthy();
 });

@@ -52,7 +52,7 @@ export const roomSize = (level: number, floor = 0) => ({
 });
 
 export function roomFixtures(level: number, floor = 0): DecorRect[] {
-  if (floor) return [[12, 1, 15, 7]];
+  if (floor) return [[12, 2, 15, 7]];
   if (level === 3)
     return [
       [12, 1, 15, 8],
@@ -82,6 +82,10 @@ export function roomError(level: number, p: RoomPiece, placed: RoomPiece[]) {
     i.surface === "floor"
       ? [
           ...roomFixtures(level, floor),
+          // Chừa đầu và chân cầu thang để luôn lên xuống được.
+          ...(level === 3
+            ? [(floor ? [12, 0, 15, 2] : [12, 8, 15, 10]) as DecorRect]
+            : []),
           [n / 2 - 1, 0, n / 2 + 1, 2],
           [n / 2 - 2, depth - 3, n / 2 + 2, depth],
         ]
