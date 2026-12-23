@@ -6,6 +6,7 @@ import React, { useEffect, useState } from "react";
 import { AuthShell, PasswordInput } from "../../components/AuthShell";
 import { EmbeddedBrowserBanner } from "../../components/public-site/EmbeddedBrowserBanner";
 import { ApiError, login } from "../../lib/api";
+import { prefetchGame } from "../../lib/loading-background";
 
 // Lỗi nói rõ nguyên nhân và cách xử lý (bài học Avatar, task 19)
 function explain(e: unknown): { text: string; fix?: React.ReactNode } {
@@ -48,11 +49,14 @@ export default function LoginPage() {
     ev.preventDefault();
     setBusy(true);
     setError(null);
+    // Chỉ nhận đích công khai đã biết để query đăng nhập không thể chuyển ra ngoài site.
+    const next = new URLSearchParams(window.location.search).get("next");
+    const target = next === "/gop-y" || next === "/tai-khoan" ? next : "/play";
+    router.prefetch(target);
+    if (target === "/play") prefetchGame();
     try {
       await login(email.trim(), password);
-      // Chỉ nhận đích công khai đã biết để query đăng nhập không thể chuyển ra ngoài site.
-      const next = new URLSearchParams(window.location.search).get("next");
-      router.replace(next === "/gop-y" || next === "/tai-khoan" ? next : "/play");
+      router.replace(target);
     } catch (e) {
       setError(explain(e));
       setBusy(false);

@@ -10,6 +10,7 @@ import { Segmented } from "../../components/Segmented";
 import { PaletteRow, Wardrobe } from "../../components/wardrobe/Wardrobe";
 import type { WardrobeProfile } from "../../components/wardrobe/profile";
 import { api, refreshSession } from "../../lib/api";
+import { prefetchGame } from "../../lib/loading-background";
 
 const Preview = dynamic(() => import("./Preview"), {
   ssr: false,
@@ -120,6 +121,12 @@ export default function CreatePage() {
       if (snap.config.wardrobe) setCfg(snap.config.wardrobe);
       setMe(profile);
     }).catch(() => setFailed(true));
+  }, [router]);
+  useEffect(() => {
+    router.prefetch("/play");
+    // Nhường mẫu nhân vật hiện ra trước rồi mới tải phần vườn
+    const id = setTimeout(prefetchGame, 1500);
+    return () => clearTimeout(id);
   }, [router]);
 
   if (!me) {
