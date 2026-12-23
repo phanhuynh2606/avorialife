@@ -1075,7 +1075,6 @@ export default function PlayPage() {
           orderBadge={badges.order}
           mailBadge={badges.mail}
           notificationBadge={hudAppBadges[PHONE_APP.NOTIFICATIONS]}
-          newsReady={dialogSceneReady && !guidancePaused && !tutorialOpen && !unlock && !(storyOpen && story)}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
           locationName={interior ? INTERIORS[interior]?.name : undefined}
           farmPhoto={place === "farm" && !interior}

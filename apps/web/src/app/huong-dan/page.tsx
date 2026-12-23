@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     title: TITLE,
     description: DESCRIPTION,
     locale: "vi_VN",
-    images: ["/images/landing/farm.webp"],
+    images: ["/images/landing/shot-vuon-sang.webp"],
   },
 };
 

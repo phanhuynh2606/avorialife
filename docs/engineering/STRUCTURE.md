@@ -332,11 +332,10 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 ```
 - `lib/minigame-rules.ts` chứa nội dung luật nhanh dùng chung giữa bàn chơi và trang công khai `/luat-board-game`.
 - `components/work/` là lớp HUD của các quầy 3D. Cảnh nằm ở `packages/game-client/src/work/`: `WorkStage.tsx` có khung camera, đồ vật bấm được và khách; `DrinkBar.tsx` là quầy Rót trà đá và Pha chế; `ShopCounter.tsx` là quầy Bán hàng; `BikeStand.tsx` là tiệm sửa xe đạp; `SalonMirror.tsx` là tiệm tóc; `WardDesk.tsx` là quầy Duyệt hồ sơ phường. `FoodShift.tsx` nối quầy Nhà hàng và Phụ quán với `FoodCounter.tsx` và `Ingredient.tsx`. Đề do `apps/realtime/src/jobs/papers.ts` soạn từ `game-config/src/ward-papers.ts`.
-- `lib/whats-new.ts` chứa nhật ký cập nhật dùng chung cho trang chủ và mục Có gì mới trong Cài đặt.
 - `lib/tutorial-target.ts` chọn hành động và ô đất cho cả mũi tên trong vườn và nút nhiệm vụ. Xem [chơi thử tân thủ](../handoff/gameplay/early-game/choi-thu-2026-12-23.md).
 - [Chơi thử cấp 3–12](../handoff/gameplay/mid-game/README.md) ghi lại thẻ mở khóa, các bảng trong vườn và Điện thoại.
 - [Chơi thử cấp 15–40](../handoff/gameplay/late-game/README.md) ghi lại thẻ lên cấp, nâng nhà, bạn bè, thú cưng và đi xe.
-- Ảnh bìa và minh họa trang chủ nằm tại `public/images/landing/avoria-*.webp`. Thư viện ảnh gameplay dùng các ảnh chụp trong cùng thư mục. `HeroWind.tsx` phát lặp `gio-qua-vuon.lottie.json`, có nút phát/dừng và dựa vào cài đặt giảm chuyển động để quyết định có tự phát hay không.
+- Trang chủ (`HomeContent.tsx`) kể một ngày trong game; số lượng cây, món, xe, trò chơi đếm từ `@avoria/game-config` lúc build. Ảnh chụp trong game là `public/images/landing/shot-*.webp` (1920) và `shot-*-sm.webp` (960); `avoria-key-art.webp` chỉ dùng cho ảnh chia sẻ.
 - `ShipperPanel.tsx` mở từ `PhonePanel`. `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với bảng Shipper và hiển thị chặng ngoài phố.
 - App Crab có năm tab: Đơn và ca, Hồ sơ, Vua Shipper (`play/ShipperCareer.tsx`), Nông dân và Cung Giải Trí (`play/WeeklyLeaderboard.tsx`, UPG-04: đọc `v1/leaderboards/:board`, hiện Top 10 và hạng của mình). Trong điện thoại, hàng tab xếp 3 + 2 bằng quy tắc trong `styles/phone/apps.css` (`.ph-inline-body[data-phone-app="crab"] .gpn .lg-seg`) để nhãn không bị cắt giữa từ. `hooks/use-city.ts` chuyển `weeklyBadge` từ realtime sang `RemotePlayerView`; `game-client/src/RemotePlayers.tsx` vẽ chữ và màu viền theo `nameBadgeStyle`. Test `apps/web/test/weekly-leaderboard.spec.tsx`.
 - `play/NpcRidePanel.tsx` báo giá và đặt xe trong Crab, cùng trạng thái chuyến trên HUD. `use-city.ts` chuyển vị trí hành khách và tài xế từ realtime đến cảnh phố. `packages/game-client/src/hanoi/NpcRideDrivers.tsx` vẽ tài xế bằng mẫu xe máy của giao thông AI.
@@ -450,7 +449,7 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Giám sát job worker | `apps/admin/src/app/monitoring/page.tsx` đọc Admin API `ops/queues`. Allowlist dùng chung với worker nằm trong `packages/contracts/src/ops.ts`. |
 | Thay đổi cơ chế hoặc thông số gameplay | Áp dụng [quy tắc Notion 27 và ngoại lệ ADR-026](../../AGENTS.md#9-testing-and-definition-of-done). |
-| Thay đổi người chơi thấy được | Thêm 1 dòng vào `apps/web/src/lib/whats-new.ts` trong cùng commit (bắt buộc, xem AGENTS.md §9) |
+| Thay đổi người chơi thấy được | Ghi trong báo cáo ngày; nhật ký Có gì mới tạm dừng tới khi phát hành (AGENTS.md §9) |
 
 ## 4. Dùng lại trước khi viết mới
 
@@ -489,7 +488,6 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 | `useFarmKitchen` (`hooks/`) | Lấy trạng thái lò cho nhãn 3D khi về vườn nhà hoặc đóng bảng Bếp |
 | `components/notifications/`, `public/sw.js` | Feed và cài đặt thông báo trong HUD. Service worker hiển thị Web Push và mở `/play`. `StaticAssetsWorker` đăng ký worker ở production. Nâng phiên bản `STATIC_CACHE` khi phát hành asset công khai có URL giữ nguyên. |
 | `components/notifications/NotificationFeedPanel.tsx` | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở bảng bằng nút chuông. |
-| Có gì mới | [whats-new.ts](../../apps/web/src/lib/whats-new.ts) cung cấp `WHATS_NEW` cho GameSettings và trang chủ. Hud dùng `LATEST_NEWS`. |
 | `components/play/MobileWalkControls.tsx`, `hooks/use-touch-controls.ts` | Nhận thao tác trên canvas và đổi giữa joystick đi bộ với cụm lái theo trạng thái lên xe. |
 | `components/hud-drag.ts` | Lưu vị trí bản đồ nhỏ, chat và tên đường theo máy khi màn hình rộng hơn 600 px. |
 | `hooks/use-compact-hud.ts`, `app/hud-responsive.css` | Media query chung cho bố cục HUD mobile, minimap và thời lượng thông báo trong `components/play/PlayToast.tsx`. |

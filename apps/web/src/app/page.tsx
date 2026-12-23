@@ -3,7 +3,7 @@ import { HomeContent } from "../components/public-site/HomeContent";
 
 const TITLE = "Avoria Life — Về vườn, ra phố";
 const DESCRIPTION =
-  "Chăm vườn, khám phá phố Hồ Gươm và gặp gỡ hàng xóm. Tìm hướng dẫn tân thủ, hoạt động và cẩm nang người chơi Avoria Life.";
+  "Game đời sống 3D Việt Nam trên trình duyệt: trồng rau, nuôi gà, làm Shipper, sắm xe dạo Hồ Gươm, câu cá và chơi cờ cùng bạn bè. Không cần cài.";
 
 export const metadata: Metadata = {
   title: TITLE,

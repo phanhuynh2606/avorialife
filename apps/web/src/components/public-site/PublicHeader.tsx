@@ -10,7 +10,7 @@ import styles from "./public-site.module.css";
 const NAV_LINKS = [
   { href: "/#kham-pha", label: "Khám phá" },
   { href: "/huong-dan", label: "Cẩm nang" },
-  { href: "/#cap-nhat", label: "Cập nhật" },
+  { href: "/faq", label: "Hỏi đáp" },
   { href: "/gop-y", label: "Góp ý" },
 ] as const;
 
