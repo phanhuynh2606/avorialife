@@ -64,8 +64,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         makePlayer("cu"),
         makePlayer("moi"),
       ]);
-      const sunday = new Date("2026-12-20T16:59:59Z");
-      const monday = new Date("2026-12-20T17:00:00Z");
+      // Tuần đã qua từ lâu: tuần hiện tại có điểm của các tệp test chạy song song.
+      const sunday = new Date("2020-12-20T16:59:59Z");
+      const monday = new Date("2020-12-20T17:00:00Z");
       const before = getGameWeekWindow(sunday);
       const after = getGameWeekWindow(monday);
       expect(before.end).toEqual(after.start);

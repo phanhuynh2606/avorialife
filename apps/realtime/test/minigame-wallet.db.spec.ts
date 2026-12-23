@@ -6,6 +6,7 @@ import {
   createPrismaMinigameWallet,
   WagerBlockedError,
 } from "../src/minigame/wallet-store";
+import { clearLedger } from "../../api/test/ledger-cleanup";
 
 // Postgres thật (khoá dòng, UNIQUE idempotency). Chạy: RUN_DB_TESTS=1 pnpm --filter @avoria/realtime test
 const RUN = !!process.env["RUN_DB_TESTS"];
@@ -52,17 +53,7 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
       await db.minigameMatchPlayer.findMany({ where: { playerId: { in: ids } } })
     ).map((r) => r.matchId);
     await db.minigameMatch.deleteMany({ where: { id: { in: matchIds } } });
-    // Sổ cái append-only: tạm tắt trigger để dọn dữ liệu test (giống apps/api/test/concurrency.db.spec.ts)
-    await db.$executeRawUnsafe(`ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`);
-    await db.$executeRawUnsafe(`ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`);
-    try {
-      const txs = await db.ledgerTransaction.findMany({ where: { playerId: { in: ids } } });
-      await db.ledgerEntry.deleteMany({ where: { transactionId: { in: txs.map((t) => t.id) } } });
-      await db.ledgerTransaction.deleteMany({ where: { playerId: { in: ids } } });
-    } finally {
-      await db.$executeRawUnsafe(`ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`);
-      await db.$executeRawUnsafe(`ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`);
-    }
+    await db.$transaction((tx) => clearLedger(tx, ids));
     await db.account.deleteMany({ where: { email: { startsWith: tag } } });
   });
 

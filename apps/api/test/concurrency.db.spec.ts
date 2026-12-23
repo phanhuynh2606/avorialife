@@ -43,6 +43,7 @@ import {
   WEATHER,
 } from "@avoria/game-config";
 import { PrismaPlayerOnboardingRepository } from "../src/modules/auth/repositories/prisma-player-onboarding.repository";
+import { clearLedger } from "./ledger-cleanup";
 
 // Test với Postgres thật cho các luồng đồng thời (khóa dòng, UNIQUE). Chạy: RUN_DB_TESTS=1 pnpm test
 const RUN = !!process.env["RUN_DB_TESTS"];
@@ -81,21 +82,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   });
 
   afterAll(async () => {
-    // Dọn dữ liệu test: tạm tắt trigger append-only của sổ cái
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`,
-    );
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`,
-    );
-    await p.$executeRaw`DELETE FROM ledger_entries WHERE transaction_id IN (SELECT id FROM ledger_transactions WHERE player_id=${playerId})`;
-    await p.$executeRaw`DELETE FROM ledger_transactions WHERE player_id=${playerId}`;
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`,
-    );
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`,
-    );
+    await p.$transaction((tx) => clearLedger(tx, [playerId]));
     await p.account.delete({ where: { id: accountId } });
   });
 
@@ -1012,20 +999,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       ).toBe(fine / 2n);
     } else expect(r.quantity).toBe(1);
 
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`,
-    );
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`,
-    );
-    await p.$executeRaw`DELETE FROM ledger_entries WHERE transaction_id IN (SELECT id FROM ledger_transactions WHERE player_id=${owner.id})`;
-    await p.$executeRaw`DELETE FROM ledger_transactions WHERE player_id=${owner.id}`;
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`,
-    );
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`,
-    );
+    await p.$transaction((tx) => clearLedger(tx, [owner.id]));
     await p.account.delete({ where: { id: acc2.id } });
   }, 60_000);
 
@@ -1165,20 +1139,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       market.npcBuy(buyer.id, item.code, 1, "npc-2"),
     ).rejects.toThrow(/tối đa 5/);
 
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`,
-    );
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`,
-    );
-    await p.$executeRaw`DELETE FROM ledger_entries WHERE transaction_id IN (SELECT id FROM ledger_transactions WHERE player_id=${buyer.id})`;
-    await p.$executeRaw`DELETE FROM ledger_transactions WHERE player_id=${buyer.id}`;
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`,
-    );
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`,
-    );
+    await p.$transaction((tx) => clearLedger(tx, [buyer.id]));
     await p.marketTrade.deleteMany({ where: { buyerId: buyer.id } });
     await p.account.delete({ where: { id: acc2.id } });
   }, 60_000);
@@ -1407,20 +1368,7 @@ describe.skipIf(!RUN)("DB đăng ký", () => {
 
   afterAll(async () => {
     if (!playerId) return;
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`,
-    );
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`,
-    );
-    await p.$executeRaw`DELETE FROM ledger_entries WHERE transaction_id IN (SELECT id FROM ledger_transactions WHERE player_id=${playerId})`;
-    await p.$executeRaw`DELETE FROM ledger_transactions WHERE player_id=${playerId}`;
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`,
-    );
-    await p.$executeRawUnsafe(
-      `ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`,
-    );
+    await p.$transaction((tx) => clearLedger(tx, [playerId]));
     await p.account.deleteMany({ where: { email: `${tag}@t.dev` } });
   });
 

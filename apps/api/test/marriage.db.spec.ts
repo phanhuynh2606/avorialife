@@ -23,6 +23,7 @@ import { MailService } from "../src/modules/mail/mail.service";
 import { MarriageService } from "../src/modules/marriage/marriage.service";
 import { QuestService } from "../src/modules/quest/quest.service";
 import { SocialService } from "../src/modules/social/social.service";
+import { clearLedger } from "./ledger-cleanup";
 
 describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.REDIS_URL)(
   "Marriage on PostgreSQL and Redis",
@@ -118,16 +119,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.REDIS_URL)(
         await tx.marriageChestItem.deleteMany({ where: { marriage: spouses } });
         await tx.marriageDaily.deleteMany({ where: { marriage: spouses } });
         await tx.marriage.deleteMany({ where: spouses });
-        await tx.$executeRaw`ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`;
-        await tx.$executeRaw`ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`;
-        await tx.ledgerEntry.deleteMany({
-          where: { transaction: { playerId: { in: ids } } },
-        });
-        await tx.ledgerTransaction.deleteMany({
-          where: { playerId: { in: ids } },
-        });
-        await tx.$executeRaw`ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`;
-        await tx.$executeRaw`ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`;
+        await clearLedger(tx, ids);
         await tx.account.deleteMany({
           where: { id: { in: participants.map((p) => p.accountId) } },
         });
