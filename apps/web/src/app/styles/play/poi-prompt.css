@@ -114,3 +114,7 @@
     text-align: center;
   }
 }
+/* Máy cảm ứng xoay ngang rộng hơn 780px vẫn không có phím E. */
+@media (hover: none) {
+  .poi-prompt kbd { display: none; }
+}

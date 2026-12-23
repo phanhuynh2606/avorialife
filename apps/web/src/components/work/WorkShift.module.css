@@ -154,6 +154,23 @@
     padding-inline-end: 24px;
   }
 }
+/* Điện thoại xoay ngang: lời nhắc nằm góc trái, nút phụ nằm mép phải, không che ly, đĩa và hàng đồ giữa quầy. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .note {
+    inset-block-start: max(10px, env(safe-area-inset-top));
+    inset-inline-start: max(12px, env(safe-area-inset-left));
+    transform: none;
+    max-width: calc(50vw - 200px);
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  .tools {
+    inset-block: 74px auto;
+    inset-inline: auto max(12px, env(safe-area-inset-right));
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
 @media (hover: none), (max-width: 600px) {
   .shift :global(.work-prop kbd) {
     display: none;

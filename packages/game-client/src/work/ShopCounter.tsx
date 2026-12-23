@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three/webgpu";
 import { WARD_RESIDENTS } from "@avoria/game-config";
 import { npcModelPath } from "@avoria/assets-manifest";
-import { Customer, Prop, WorkStage, type Mood } from "./WorkStage";
+import { Customer, Prop, useSpread, WorkStage, type Mood } from "./WorkStage";
 
 type Vec3 = [number, number, number];
 const GUESTS = WARD_RESIDENTS.map((r) => r.npc);
@@ -129,7 +129,7 @@ function Note({ value, index }: { value: number; index: number }) {
   );
 }
 
-function Shop() {
+function Shop({ spread }: { spread: number }) {
   return (
     <>
       <mesh position={[0, 1.8, -2]}>
@@ -165,11 +165,11 @@ function Shop() {
         <boxGeometry args={[4.7, 0.045, 1.44]} />
         <meshStandardMaterial color="#d8b483" roughness={0.45} />
       </mesh>
-      <mesh position={[-0.14, TOP, 0.3]}>
+      <mesh position={[-0.14 * spread, TOP, 0.3]} scale-x={spread}>
         <boxGeometry args={[0.92, 0.012, 0.05]} />
         <meshStandardMaterial color="#2f3a40" roughness={0.3} />
       </mesh>
-      <mesh position={[-0.14, TOP + 0.008, 0.3]}>
+      <mesh position={[-0.14 * spread, TOP + 0.008, 0.3]} scale-x={spread}>
         <boxGeometry args={[0.86, 0.004, 0.01]} />
         <meshBasicMaterial color="#ff5a4a" toneMapped={false} />
       </mesh>
@@ -178,17 +178,19 @@ function Shop() {
 }
 
 export default function ShopCounter({ guest, mood, items, crates, notes, change, phone, bag, onFailed }: ShopCounterProps) {
+  const spread = useSpread();
+  const bagAt: Vec3 = [BAG[0] * spread, BAG[1], BAG[2]];
   const [next, setNext] = useState<string>();
   useEffect(() => setNext(GUESTS[(guest + 1) % GUESTS.length]), [guest]);
   if (next) useGLTF.preload(npcModelPath(next));
   return (
     <WorkStage view={VIEW} background="#dcead9" onFailed={onFailed}>
-      <Shop />
+      <Shop spread={spread} />
       <Customer key={`guest-${guest}`} code={GUESTS[guest % GUESTS.length]!} position={[0, 0.12, -0.75]} mood={mood} />
       {items.map(({ good, state, ...item }, i) => {
-        const x = -0.43 + i * 0.29;
+        const x = (-0.43 + i * 0.29) * spread;
         const gone = state === "bagged" || state === "returned";
-        const to: Vec3 = state === "bagged" ? [BAG[0], TOP + 0.2, BAG[2]] : state === "returned" ? [x, TOP, -0.5] : [x, TOP, state === "scanned" ? 0.42 : 0.12];
+        const to: Vec3 = state === "bagged" ? [bagAt[0], TOP + 0.2, bagAt[2]] : state === "returned" ? [x, TOP, -0.5] : [x, TOP, state === "scanned" ? 0.42 : 0.12];
         return (
           <Glide key={`${guest}-${i}`} to={to} gone={gone}>
             {gone ? (
@@ -199,7 +201,7 @@ export default function ShopCounter({ guest, mood, items, crates, notes, change,
           </Glide>
         );
       })}
-      <Prop position={BAG} labelAt={[0, 0, 0.13]} hotkey="9" {...bag}>
+      <Prop position={bagAt} labelAt={[0, 0, 0.13]} hotkey="9" {...bag}>
         <mesh position-y={0.12}>
           <boxGeometry args={[0.2, 0.24, 0.13]} />
           <meshStandardMaterial color="#c99a62" roughness={0.95} />
@@ -210,7 +212,7 @@ export default function ShopCounter({ guest, mood, items, crates, notes, change,
         </mesh>
       </Prop>
       {crates?.map(({ good, count, ...crate }, i) => (
-        <Prop key={`crate-${good}`} position={[-0.38 + i * 0.38, TOP, 0.82]} labelAt={[0, -0.03, 0.13]} hotkey={String(i + 4)} {...crate}>
+        <Prop key={`crate-${good}`} position={[(-0.38 + i * 0.38) * spread, TOP, 0.82]} labelAt={[0, -0.03, 0.13]} hotkey={String(i + 4)} {...crate}>
           <mesh position-y={0.04}>
             <boxGeometry args={[0.27, 0.08, 0.15]} />
             <meshStandardMaterial color="#8a5a3a" roughness={0.85} />
@@ -221,7 +223,7 @@ export default function ShopCounter({ guest, mood, items, crates, notes, change,
         </Prop>
       ))}
       {notes?.map(({ value, ...note }, i) => (
-        <Prop key={`note-${value}`} position={[(i - (notes.length - 1) / 2) * 0.2, TOP, 0.84]} labelAt={[0, -0.03, 0.11]} hotkey={String(i + 4)} {...note}>
+        <Prop key={`note-${value}`} position={[(i - (notes.length - 1) / 2) * 0.2 * spread, TOP, 0.84]} labelAt={[0, -0.03, 0.11]} hotkey={String(i + 4)} {...note}>
           <Note value={value} index={i} />
         </Prop>
       ))}

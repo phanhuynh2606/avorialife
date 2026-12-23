@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three/webgpu";
 import { WARD_RESIDENTS } from "@avoria/game-config";
 import { npcModelPath } from "@avoria/assets-manifest";
-import { Customer, Prop, WorkStage, type Mood } from "./WorkStage";
+import { Customer, Prop, useSpread, WorkStage, type Mood } from "./WorkStage";
 
 const GUESTS = WARD_RESIDENTS.map((r) => r.npc);
 const COUNTER_Y = 0.92;
@@ -284,6 +284,7 @@ function Stall() {
 
 export default function DrinkBar({ guest, mood, color, levels, marks, pouring, ice, topping, mixed, tools, glass, onFailed }: DrinkBarProps) {
   const cup = <Glass color={color} levels={levels} marks={marks} pouring={pouring} ice={ice} topping={topping} mixed={mixed} />;
+  const spread = useSpread();
   const [next, setNext] = useState<string>();
   useEffect(() => setNext(GUESTS[(guest + 1) % GUESTS.length]), [guest]);
   // Tải sẵn khách kế tiếp để lúc đổi khách không bị trống quầy.
@@ -298,7 +299,8 @@ export default function DrinkBar({ guest, mood, color, levels, marks, pouring, i
         <group position={[0, COUNTER_Y + 0.035, 0.3]}>{cup}</group>
       )}
       {tools.map(({ kind, ...tool }, i) => (
-        <Prop key={kind} position={SPOT[kind]} labelAt={kind === "base" || kind === "milk" ? [0, -0.02, 0.2] : [0, -0.03, 0.13]} hotkey={String(i + 1)} {...tool}>
+        // Ấm và bình sữa đứng yên: chúng nghiêng rót đúng tầm với của ly.
+        <Prop key={kind} position={kind === "base" || kind === "milk" ? SPOT[kind] : [SPOT[kind][0] * spread, SPOT[kind][1], SPOT[kind][2]]} labelAt={kind === "base" || kind === "milk" ? [0, -0.02, 0.2] : [0, -0.03, 0.13]} hotkey={String(i + 1)} {...tool}>
           {kind === "base" || kind === "milk" ? <Pitcher kind={kind} pouring={pouring === kind} color={kind === "base" ? "#8c4a2f" : "#dfe9ee"} /> : TOPS[kind]}
         </Prop>
       ))}

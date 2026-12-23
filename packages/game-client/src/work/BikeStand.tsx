@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three/webgpu";
 import { WARD_RESIDENTS } from "@avoria/game-config";
-import { Customer, Prop, WorkStage, type Mood } from "./WorkStage";
+import { Customer, Prop, useSpread, WorkStage, type Mood } from "./WorkStage";
 
 type Vec3 = [number, number, number];
 export type RepairTool = "pump" | "oil" | "key";
@@ -209,11 +209,11 @@ function Garage() {
         </mesh>
       ))}
       <mesh position={[0, 0.24, 0.95]}>
-        <boxGeometry args={[1.5, 0.05, 0.34]} />
+        <boxGeometry args={[1.72, 0.05, 0.34]} />
         <meshStandardMaterial color="#c48c5c" roughness={0.5} />
       </mesh>
       <mesh position={[0, 0.11, 0.95]}>
-        <boxGeometry args={[1.42, 0.22, 0.28]} />
+        <boxGeometry args={[1.64, 0.22, 0.28]} />
         <meshStandardMaterial color="#8a5a3a" roughness={0.7} />
       </mesh>
     </>
@@ -221,13 +221,14 @@ function Garage() {
 }
 
 export default function BikeStand({ guest, mood, broken, fixed, used, onUse, onFailed }: BikeStandProps) {
+  const spread = useSpread();
   return (
     <WorkStage view={VIEW} background="#cdd9dc" onFailed={onFailed}>
       <Garage />
       <Customer key={`guest-${guest}`} code={WARD_RESIDENTS[guest % WARD_RESIDENTS.length]!.npc} position={[-0.06, 0, -0.85]} mood={mood} />
       <Bike key={`bike-${guest}`} broken={broken} fixed={fixed} />
       {TOOLS.map(({ kind, label }, i) => (
-        <Prop key={kind} position={[-0.42 + i * 0.42, 0.265, 0.93]} labelAt={[0, -0.03, 0.18]} label={label} hotkey={String(i + 1)} active={used === kind} disabled={!!used} onPress={() => onUse(kind)}>
+        <Prop key={kind} position={[(i - 1) * 0.42 * spread, 0.265, 0.93]} labelAt={[0, -0.03, 0.18]} label={label} hotkey={String(i + 1)} active={used === kind} disabled={!!used} onPress={() => onUse(kind)}>
           <ToolShape kind={kind} />
         </Prop>
       ))}

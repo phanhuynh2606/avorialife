@@ -1,7 +1,7 @@
 // Quầy 3D dùng chung cho các nghề: camera sát quầy, đồ vật bấm được, khách đi tới và phản ứng.
 import { Html } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as THREE from "three/webgpu";
 import { NPC_ACTION, type NpcAction } from "../npc-animation";
 import { NpcModel } from "../npcs";
@@ -20,6 +20,18 @@ interface StageView {
 const FOV = 38;
 /** Nửa bề ngang nhãn dài nhất (px): nhãn sát mép màn dọc được đẩy vào cho khỏi cụt chữ. */
 const LABEL_HALF = 58;
+
+const SHORT_WIDE = "(max-height: 480px) and (orientation: landscape)";
+const watchShortWide = (changed: () => void) => {
+  const query = window.matchMedia(SHORT_WIDE);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+
+/** Hệ số giãn ngang hàng đồ vật: điện thoại xoay ngang thu quầy theo chiều cao nên nhãn cạnh nhau đè lên nhau. */
+export function useSpread() {
+  return useSyncExternalStore(watchShortWide, () => window.matchMedia(SHORT_WIDE).matches, () => false) ? 1.6 : 1;
+}
 
 function labelPosition(el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) {
   const at = new THREE.Vector3().setFromMatrixPosition(el.matrixWorld).project(camera);
