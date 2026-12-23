@@ -25,7 +25,7 @@ export function TutorialOverlay({ quest, intro, level, harvestReady, onClose, on
   const code = quest.code as DialogKey;
   const steps: DialogKey[] = [
     ...(intro ? ["letter", "gate"] as DialogKey[] : []),
-    ...(code === "tut_eat_city" && level === 2 ? ["levelup"] as DialogKey[] : []),
+    ...(code === "tut_eat_city" && level === 2 && !quest.claimable ? ["levelup"] as DialogKey[] : []),
     code === "tut_harvest" && !harvestReady && !quest.claimable ? "wait" : code in TUTORIAL_DIALOG ? code : "gate",
   ];
   const [step, setStep] = useState(0);

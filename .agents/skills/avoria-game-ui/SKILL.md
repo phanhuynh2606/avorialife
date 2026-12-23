@@ -21,6 +21,7 @@ Use the existing visual context in `apps/web`. For the separate dashboard, follo
    - Typography: headings `#fff4dc`, primary text `#f3e6cc`, muted `#cbb894`, gold highlight `#ffd45a`.
    - Actions: primary green `.gpn-btn` (`#4caf3a → #2f7f22`), secondary gold-rimmed `.gpn-btn.alt` (`#3a2e1c`, border `#c9a050`), destructive `.gpn-btn.danger` (`#d0503a → #9a2a1a`), compact `.gpn-btn.sm`.
 2. **HUD Overlays** (resource bar, clock, chat, story pin, vehicle dock, tutorial/story dialog):
+   - Defer tutorial dialogue while a play panel is open. Check the sale and food actions with the panel still open, then close it and verify the reward remains available.
    - Size HUD images inside action buttons explicitly. Check the last dialogue step at 844×390 with the artwork loaded, including the close button.
    - Surface: dark slate glass `rgba(15, 23, 42, 0.72–0.84)` + `backdrop-filter: blur(8–12px)`, border `1–1.5px solid rgba(255, 230, 180, 0.18–0.28)`, text `#fff6e5` / `#f5e6c8`.
 3. **World-Anchored Farm Popups** (`.gp` PlotPanel/TreePanel, `.bb-menu` BatchBar):
