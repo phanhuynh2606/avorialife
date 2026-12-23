@@ -1,4 +1,5 @@
 import { GamePanel } from "../ui";
+import { useJobState } from "../../lib/job-state";
 import { LATEST_NEWS, WHATS_NEW } from "../../lib/whats-new";
 import type { PlayerSettings } from "../../lib/settings";
 
@@ -9,7 +10,8 @@ export function NewsPopup({
   seenNews: string;
   setPref: (patch: Partial<PlayerSettings>) => void;
 }) {
-  if (seenNews === LATEST_NEWS) return null;
+  const job = useJobState();
+  if (seenNews === LATEST_NEWS || job?.session || job?.finished?.reason === "done") return null;
   const dismissNews = () => setPref({ seenNews: LATEST_NEWS });
   return (
     <GamePanel
