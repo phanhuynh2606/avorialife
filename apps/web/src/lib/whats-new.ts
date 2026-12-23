@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Trong nhà, chọn Nội thất để mua, xoay, dời hoặc cất đồ. Khi thăm vườn bạn, bấm vào nhà để xem phòng.",
       "Bấm vào nhà trong vườn rồi chọn Vào nhà để xem phòng có sẵn giường, bàn và ghế.",
       "Nhắn tin riêng với bạn bè: mở Bạn bè rồi chọn Nhắn tin. Tin chưa đọc có số báo trên biểu tượng.",
       "Điện thoại xoay ngang: khung gần kín màn, các ứng dụng hiện đủ nội dung.",

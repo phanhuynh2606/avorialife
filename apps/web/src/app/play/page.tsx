@@ -560,6 +560,7 @@ export default function PlayPage() {
       closeModals(); setBarnOpen(event.barn);
     }
     if (event.type === "openFarmProp") {
+      if (event.prop === "home" && visitingRef.current) { closeModals(); setInsideHome(true); return; }
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       closeModals();
       if (event.prop === "home") setHomeOpen(true);
@@ -1307,7 +1308,7 @@ export default function PlayPage() {
           onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast}
           canDig={!visiting && !!farm && tree.code === "tree_starfruit" && DIG_CONFIG.pages.every((c) => farm.items.some((i) => i.code === c && i.quantity > 0))} />, document.body,
       )}
-      {insideHome && profile && createPortal(<HomeRoom onClose={()=>setInsideHome(false)} />,document.body)}
+      {insideHome && profile && createPortal(<HomeRoom key={visiting?.owner.username??"self-room"} level={profile.level} owner={visiting?.owner.username} onChanged={refreshAll} onClose={()=>setInsideHome(false)} />,document.body)}
       {homeOpen && profile && createPortal(
         <HomeSheet onEnter={()=>{setHomeOpen(false);setInsideHome(true)}} level={profile.level} offset={farm?.offset ?? 0} onClose={() => setHomeOpen(false)} onChanged={refreshAll}
           onHouseLevel={(l) => setHouseLevel(Math.min(3, Math.max(1, l)) as 1 | 2 | 3)} />, document.body,

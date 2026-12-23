@@ -134,7 +134,7 @@ export class CharacterService {
         character: true,
         wardrobe: true,
         wallet: true,
-        home: true,
+        home: { select: { id: true, playerId: true, houseLevel: true, createdAt: true, updatedAt: true } },
         pets: { where: { role: PET_ROLE.GUARD }, select: { id: true } },
         vehicles: { select: { kind: true, fuelM: true, customization: true, upgrades: true, platePrefix: true, plateNumber: true, registeredAt: true } },
         locationCheckpoint: { select: { inCity: true } },
