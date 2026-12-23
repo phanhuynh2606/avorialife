@@ -13,6 +13,7 @@ import { REFERRAL_CONFIG } from "@avoria/game-config";
 import { PrismaPlayerOnboardingRepository } from "../src/modules/auth/repositories/prisma-player-onboarding.repository";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { ReferralService } from "../src/modules/social/referral.service";
+import { clearLedger } from "./ledger-cleanup";
 
 describe.skipIf(!process.env.RUN_DB_TESTS)("Mời bạn trên PostgreSQL", () => {
   const db = createDatabaseClient();
@@ -44,17 +45,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mời bạn trên PostgreSQL", () =>
     try {
       await db.$transaction(async (tx) => {
         const email = { startsWith: `${tag}-` };
-        const ledger = await tx.ledgerTransaction.findMany({
-          where: { player: { account: { email } } },
-          select: { id: true },
-        });
-        const keys = { in: ledger.map(({ id }) => id) };
-        await tx.$executeRaw`ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`;
-        await tx.$executeRaw`ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`;
-        await tx.ledgerEntry.deleteMany({ where: { transactionId: keys } });
-        await tx.ledgerTransaction.deleteMany({ where: { id: keys } });
-        await tx.$executeRaw`ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`;
-        await tx.$executeRaw`ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`;
+        const players = await tx.player.findMany({ where: { account: { email } }, select: { id: true } });
+        await clearLedger(tx, players.map(({ id }) => id));
         await tx.account.deleteMany({ where: { email } });
       });
     } finally {

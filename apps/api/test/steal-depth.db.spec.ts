@@ -13,6 +13,7 @@ import { PrismaFarmingRepository } from "../src/modules/farming/repositories/pri
 import type { QuestService } from "../src/modules/quest/quest.service";
 import { SocialService } from "../src/modules/social/social.service";
 import { StealService } from "../src/modules/social/steal.service";
+import { clearLedger } from "./ledger-cleanup";
 
 // Chạy: RUN_DB_TESTS=1 pnpm --filter @avoria/api exec vitest run test/steal-depth.db.spec.ts (DB đã migrate đủ)
 describe.skipIf(!process.env.RUN_DB_TESTS)(
@@ -107,22 +108,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
     }, 60_000);
 
     afterAll(async () => {
-      await db.$executeRawUnsafe(
-        `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`,
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`,
-      );
-      for (const id of players) {
-        await db.$executeRaw`DELETE FROM ledger_entries WHERE transaction_id IN (SELECT id FROM ledger_transactions WHERE player_id=${id})`;
-        await db.$executeRaw`DELETE FROM ledger_transactions WHERE player_id=${id}`;
-      }
-      await db.$executeRawUnsafe(
-        `ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`,
-      );
-      await db.$executeRawUnsafe(
-        `ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`,
-      );
+      await db.$transaction((tx) => clearLedger(tx, players));
       for (const id of accounts) await db.account.delete({ where: { id } });
     }, 60_000);
 

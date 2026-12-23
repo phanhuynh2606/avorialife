@@ -21,6 +21,7 @@ import { RedisTokenService } from "../src/modules/auth/services/redis-token.serv
 import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 import { MarketService } from "../src/modules/market/market.service";
 import { QuestService } from "../src/modules/quest/quest.service";
+import { clearLedger } from "./ledger-cleanup";
 
 describe.skipIf(!process.env.RUN_DB_TESTS)(
   "Guild PostgreSQL transactions",
@@ -79,14 +80,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           await tx.marketTrade.deleteMany({
             where: { buyerId: { in: players } },
           });
-          await tx.$executeRaw`ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`;
-          await tx.$executeRaw`ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`;
-          await tx.$executeRaw`DELETE FROM ledger_entries WHERE transaction_id IN (SELECT id FROM ledger_transactions WHERE player_id IN (${Prisma.join(players)}))`;
-          await tx.ledgerTransaction.deleteMany({
-            where: { playerId: { in: players } },
-          });
-          await tx.$executeRaw`ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`;
-          await tx.$executeRaw`ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`;
+          await clearLedger(tx, players);
           await tx.account.deleteMany({ where: { id: { in: accounts } } });
         });
       } finally {

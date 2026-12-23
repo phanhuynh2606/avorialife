@@ -437,4 +437,15 @@
   .ph-inline-body :is(.gpn-mwrap, .gpn-shop) {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Ví và danh mục nằm ngang để thấy ngay mặt hàng. */
+  .ph-inline-body .gpn-wallet {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+  }
+  .ph-inline-body .gpn-cats {
+    display: flex;
+    flex-wrap: wrap;
+  }
 }
