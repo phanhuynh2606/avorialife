@@ -2,6 +2,8 @@
 
 ## Vòng 3 · Hình khối xe và hai điểm trưng bày
 
+**Đã bỏ phần 16 xe người chơi** theo quyết định của PO ngày 23/12/2026, xe về lại dáng gốc. Chỉ xe NPC, người đi xe, showroom và tiệm Chú Bảy còn dùng.
+
 Mốc gốc `98889f12`. Xe người chơi và ảnh mua xe, garage ở `3c49b149`. Xe phố và người lái ở `9307add0`. Tiệm Chú Bảy và showroom Anh Khoa ở `f88eb0bd`.
 
 ![Xe đạp, xe máy điện và sedan cạnh Strale](v3-pilot.webp)

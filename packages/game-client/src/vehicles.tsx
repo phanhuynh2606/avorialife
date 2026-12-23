@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useGLTF } from "@react-three/drei";
+import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import {
   VEHICLES, PAINT_COLORS, type VehiclePaint,
@@ -41,7 +41,10 @@ export const VEHICLE_RIDER: Record<VehicleKind, { y: number; z: number }> = {
   car: { y: 0.03, z: -0.28 },
 };
 
-// Giữ trục bánh X và đầu xe +Z để dùng chung chuyển động và đèn.
+/**
+ * Xe dựng từ Meshy (đã tách bánh, nén meshopt + WebP): node `wheel_*` quay quanh trục X theo tốc độ.
+ * logo: vị trí/độ nghiêng huy hiệu A trên yếm trước.
+ */
 const MODELS: Record<
   VehicleCode,
   {
@@ -52,8 +55,10 @@ const MODELS: Record<
     /** Measured on the bumper centre strip after grounding the GLB. */
     plateMount?: PlateMount;
     exhaust?: [number, number, number];
+    rimScale?: number;
     /** Tâm đèn đo trên GLB sau khi lấy đáy bánh làm y=0, +Z hướng về đầu xe. */
     lamps: VehicleLampPositions;
+    logo?: { pos: [number, number, number]; tilt: number; size: number };
     /** node `steer` (tay lái + phuộc + chắn bùn + bánh trước) xoay quanh trục cổ lái này */
     steeringLamp?: boolean;
     steerAxis?: [number, number, number];
@@ -78,20 +83,22 @@ const MODELS: Record<
   }
 > = {
   motorbike: {
-    lamps: { front: [0, 0.968, 0.575], rear: [0, 0.643, -0.979] },
+    lamps: { front: [0, 0.968, 0.531], rear: [0, 0.643, -0.936] },
     url: "/models/vehicles/moto_classic.glb",
-    plateMount: [[0, 0.54, -0.985]],
+    plateMount: [[0, 0.54, -0.934]],
     wheelRadius: 0.282,
+    logo: { pos: [0, 0.78, 0.512], tilt: -0.45, size: 0.05 },
     // cổ lái nghiêng 24° về sau (đo từ phuộc trên mô hình, scripts/vehicle-split-wheels + tách cụm lái)
     steeringLamp: true,
     steerAxis: [0, 0.915, -0.403],
   },
+  // Sketchfab CC-BY-4.0 (ghi công trong Cài đặt), sửa cỡ 0.84x + tay lái + bàn đạp + cổ phốt bằng Blender 5.3
   bicycle: {
     url: "/models/vehicles/bicycle.glb",
     wheelRadius: 0.2856,
     steeringLamp: true,
     steerAxis: [0, 0.9608, -0.2773],
-    lamps: { front: [0, 0.789, 0.268], rear: [0, 0.51, -0.701] },
+    lamps: { front: [0, 0.789, 0.224], rear: [0, 0.51, -0.658] },
   },
   ebike: {
     url: "/models/vehicles/ebike.glb",
@@ -99,15 +106,16 @@ const MODELS: Record<
     wheelRadius: 0.271,
     steeringLamp: true,
     steerAxis: [0, 0.976, -0.217],
-    lamps: { front: [0, 0.758, 0.574], rear: [0, 0.588, -0.783] },
+    lamps: { front: [0, 0.758, 0.53], rear: [0, 0.588, -0.74] },
   },
+  // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z)
+  // bánh tách thành node wheel_* bằng Blender (tâm trục, quay quanh X); wheelRadius đo từ file
   scooter_ev: {
     url: "/models/vehicles/scooter_ev.glb",
     plateMount: [[0, 0.54, -0.896]],
     wheelRadius: 0.268,
-    steeringLamp: true,
     steerAxis: [0, 0.915, -0.403],
-    lamps: { front: [0, 0.891, 0.626], rear: [0, 0.66, -0.869] },
+    lamps: { front: [0, 0.891, 0.582], rear: [0, 0.66, -0.826] },
   },
   supercar_ev: {
     url: "/models/vehicles/supercar_ev.glb",
@@ -127,14 +135,14 @@ const MODELS: Record<
     url: "/models/vehicles/adventure.glb",
     plateMount: [[0, 0.676, -1.06], undefined, 0.48],
     wheelRadius: 0.32,
-    lamps: { front: [0, 0.916, 0.777], rear: [0, 0.905, -0.965] },
+    lamps: { front: [0, 0.916, 0.733], rear: [0, 0.905, -0.922] },
   },
   // cửa lái tách bằng scripts/split-hatchback-driver-door.py, clip dựng theo xe này (scripts/build-car-transitions.py)
   car: {
     url: "/models/vehicles/car_hatchback.glb",
     plateMount: [
-      [0, 0.356, -2.013],
-      [0, 0.366, 2.022],
+      [0, 0.356, -2.006],
+      [0, 0.366, 2.012],
     ],
     wheelRadius: 0.31,
     driverDoor: { stand: CAR_CLIP_STAND },
@@ -142,14 +150,14 @@ const MODELS: Record<
     driverWheel: { center: [0.33, 1, 0.066], radius: 0.15, tilt: 0.242 },
     cabin: { family: "corsa", scale: [0.95, 0.9, 0.9], leather: "#303944", trim: "#a1acb5", stitch: "#e4b063" },
     windshield: [0.33, 1.29, -0.365],
-    lamps: { front: [0.579, 0.628, 2.053], rear: [0.579, 0.633, -2.044] },
+    lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] },
   },
   jeep: {
     url: "/models/vehicles/jeep.glb",
     exhaust: [0.49, 0.48, -1.81],
     plateMount: [
-      [-0.663, 0.671, -1.763],
-      [0, 0.644, 2.345],
+      [-0.663, 0.671, -1.723],
+      [0, 0.644, 2.328],
     ],
     wheelRadius: 0.46,
     driverDoor: { stand: [1.41, -0.61], seatShift: [0, 0.176, -0.024] },
@@ -157,7 +165,7 @@ const MODELS: Record<
     driverWheel: { center: [0.33, 1.176, 0.046], radius: 0.15, tilt: 0.242 },
     cabin: { family: "corsa", scale: [0.95, 1, 0.9], leather: "#555958", trim: "#373c39", stitch: "#b9ad85" },
     windshield: [0.33, 1.49, -0.38],
-    lamps: { front: [0.608, 1.01, 2.411], rear: [0.608, 1, -1.789] },
+    lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] },
   },
   muscle: {
     url: "/models/vehicles/muscle.glb",
@@ -177,9 +185,10 @@ const MODELS: Record<
   sedan_ev: {
     url: "/models/vehicles/sedan_ev.glb",
     exhaust: [0.5, 0.38, -2.54],
+    rimScale: 1.13, // Mâm vẽ trên atlas của Sedan chiếm gần 82% bán kính lốp.
     plateMount: [
-      [0, 0.768, -2.514],
-      [0, 0.466, 2.514],
+      [0, 0.768, -2.47],
+      [0, 0.466, 2.49],
     ],
     wheelRadius: 0.35,
     driverDoor: { stand: [1.41, -0.28], seatShift: [0, 0.026, 0.185] },
@@ -188,14 +197,14 @@ const MODELS: Record<
     driverWheel: { center: [0.33, 0.864, 0.196], radius: 0.15, tilt: 0.242 },
     cabin: { family: "corsa", scale: [0.95, 1, 0.92], leather: "#c6bcae", trim: "#121419", stitch: "#b27c4d" },
     windshield: [0.33, 1.185, -0.235],
-    lamps: { front: [0.579, 0.69, 2.545], rear: [0.579, 0.84, -2.545] },
+    lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] },
   },
   fullsize_suv: {
     url: "/models/vehicles/fullsize-suv.glb",
     exhaust: [0.49, 0.38, -2.30],
     plateMount: [
-      [0, 0.85, -2.32],
-      [0, 0.51, 2.32],
+      [0, 0.85, -2.245],
+      [0, 0.51, 2.316],
     ],
     wheelRadius: 0.376,
     driverDoor: { stand: [1.39, -0.3], seatShift: [0, 0.085, 0.185] },
@@ -204,14 +213,14 @@ const MODELS: Record<
     driverWheel: { center: [0.33, 1.078, 0.204], radius: 0.15, tilt: 0.242 },
     cabin: { family: "corsa", scale: [0.95, 0.96, 0.88], leather: "#824b31", trim: "#432820", stitch: "#f5cca0" },
     windshield: [0.33, 1.37, -0.18],
-    lamps: { front: [0.566, 0.94, 2.351], rear: [0.566, 0.91, -2.351] },
+    lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] },
   },
   suv: {
     url: "/models/vehicles/suv.glb",
     exhaust: [0.45, 0.43, -2.08],
     plateMount: [
-      [0, 0.568, -2.364],
-      [0, 0.733, 2.351],
+      [0, 0.568, -2.012],
+      [0, 0.733, 2.358],
     ],
     wheelRadius: 0.41,
     driverDoor: { stand: [1.36, -0.32], seatShift: [0, 0.111, 0.212] },
@@ -220,14 +229,14 @@ const MODELS: Record<
     driverWheel: { center: [0.33, 1.171, 0.251], radius: 0.15, tilt: 0.242 },
     cabin: { family: "corsa", scale: [0.95, 0.98, 0.91], leather: "#343438", trim: "#828687", stitch: "#cfd0ca" },
     windshield: [0.33, 1.5, -0.18],
-    lamps: { front: [0.569, 0.91, 2.382], rear: [0.569, 0.85, -2.395] },
+    lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] },
   },
   sport: {
     url: "/models/vehicles/sport.glb",
     exhaust: [0.241, 0.147, -1.99],
     plateMount: [
-      [0, 0.536, -2.06],
-      [0, 0.47, 2.37],
+      [0, 0.536, -1.954],
+      [0, 0.47, 2.317],
     ],
     wheelRadius: 0.34,
     driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] },
@@ -235,13 +244,13 @@ const MODELS: Record<
     driverWheel: { center: [0.33, 0.7, 0.181], radius: 0.15, tilt: 0.233 },
     cabin: { family: "falco", scale: [0.95, 0.78, 0.84], leather: "#302c30", trim: "#151419", stitch: "#d34039" },
     windshield: [0.33, 0.933, -0.25],
-    lamps: { front: [0.549, 0.568, 2.401], rear: [0.549, 0.593, -2.091] },
+    lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] },
   },
   supercar: {
     url: "/models/vehicles/supercar.glb",
     plateMount: [
-      [0, 0.561, -2.264],
-      [0, 0.47, 2.264],
+      [0, 0.561, -2.234],
+      [0, 0.47, 2.205],
     ],
     wheelRadius: 0.31,
     driverDoor: { stand: [1.38, -0.66], seatShift: [0, -0.026, -0.155] },
@@ -249,13 +258,13 @@ const MODELS: Record<
     driverWheel: { center: [0.33, 0.674, 0.146], radius: 0.15, tilt: 0.233 },
     cabin: { family: "falco", scale: [0.95, 0.92, 0.84], leather: "#372f2a", trim: "#f06a12", stitch: "#ffa04f" },
     windshield: [0.33, 0.95, -0.285],
-    lamps: { front: [0.559, 0.541, 2.295], rear: [0.559, 0.655, -2.295] },
+    lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] },
   },
   coupe: {
     url: "/models/vehicles/coupe.glb",
     plateMount: [
-      [0, 0.793, -2.314],
-      [0, 0.328, 2.312],
+      [0, 0.793, -2.27],
+      [0, 0.328, 2.313],
     ],
     wheelRadius: 0.32,
     driverDoor: { stand: [1.32, -0.92], seatShift: [0, 0.013, -0.535] },
@@ -264,14 +273,14 @@ const MODELS: Record<
     driverWheel: { center: [0.33, 0.835, -0.402], radius: 0.15, tilt: 0.321 },
     cabin: { family: "strale", scale: [0.95, 0.81, 0.8], leather: "#343847", trim: "#b8b9b8", stitch: "#d9e1f3" },
     windshield: [0.33, 1.08, -0.83],
-    lamps: { front: [0.569, 0.634, 2.343], rear: [0.569, 0.756, -2.345] },
+    lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] },
   },
   classic: {
-    lamps: { front: [0.419, 0.662, 1.97], rear: [0.419, 0.57, -1.995] },
+    lamps: { front: [0.318, 0.657, 1.839], rear: [0.285, 0.47, -1.884] },
     url: "/models/vehicles/classic.glb",
     plateMount: [
-      [0, 0.52, -1.964],
-      [0, 0.373, 1.939],
+      [0, 0.52, -1.954],
+      [0, 0.373, 1.918],
     ],
     wheelRadius: 0.35,
     // The shared clip ends with hips at y=0.67 m. Match the classic driving pose at y=0.70 m.
@@ -317,7 +326,10 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
   MODELS[code]?.driverDoor ?? null;
 
 export function vehicleModelUrl(code: VehicleCode) {
-  return `${MODELS[code]!.url}?v=shapes-3`;
+  const { url, plateMount, driverDoor } = MODELS[code]!;
+  if (driverDoor) return `${url}?v=materials-2`;
+  // Bypass cached GLBs that still have a sample plate baked into the body.
+  return plateMount ? `${url}?v=dynamic-plate-2` : url;
 }
 
 export const CAR_CLIP_DURATION = 2.4;
@@ -504,6 +516,8 @@ function displayShadow(wheels: THREE.Object3D[]) {
   return texture;
 }
 
+const LOGO_URL = "/brand/logo.webp";
+
 function GlbVehicle({
   kind,
   plate,
@@ -540,7 +554,9 @@ function GlbVehicle({
 }) {
   const def = MODELS[kind]!;
   const { scene, scenes } = useGLTF(vehicleModelUrl(kind));
+  const logo = useTexture(LOGO_URL);
   const gl = useThree((state) => state.gl);
+  logo.colorSpace = THREE.SRGBColorSpace;
   const {
     root,
     shell,
@@ -694,6 +710,17 @@ function GlbVehicle({
           <meshStandardMaterial color="#b4834d" roughness={0.9} />
         </mesh>
       )}
+      {def.logo && (
+        <mesh position={def.logo.pos} rotation-x={def.logo.tilt}>
+          <circleGeometry args={[def.logo.size, 24]} />
+          <meshStandardMaterial
+            map={logo}
+            roughness={0.4}
+            polygonOffset
+            polygonOffsetFactor={-2}
+          />
+        </mesh>
+      )}
     </>
   );
   return (
@@ -714,7 +741,7 @@ function GlbVehicle({
                   upgrades={upgrades}
                   root={root}
                   wheels={wheels}
-                  radius={def.wheelRadius}
+                  radius={def.wheelRadius * (def.rimScale ?? 1)}
                   mount={def.exhaust ?? [
                     def.lamps.rear[0] * 0.85,
                     def.wheelRadius * 0.85,
@@ -876,6 +903,7 @@ class VehicleLoadBoundary extends Component<VehicleLoadBoundaryProps> {
     // Loader giữ cả lỗi trong cache, nên xoá để lần bấm tiếp theo có thể thử lại.
     const message = error instanceof Error ? error.message : "";
     if (message.startsWith(`Could not load ${RIMS_URL}:`)) useGLTF.clear(RIMS_URL);
+    else if (message.startsWith(`Could not load ${LOGO_URL}:`)) useTexture.clear(LOGO_URL);
     else useGLTF.clear(vehicleModelUrl(this.props.kind));
     this.props.onLoadError();
   }
