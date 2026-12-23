@@ -29,8 +29,9 @@ it("đồ vườn khớp ô, ngân sách và không chiếm bậc thềm nhà", 
       triangles += (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3;
     });
     expect(triangles, code).toBeGreaterThan(0);
-    expect(triangles, code).toBeLessThan((item.priceXu ?? 0) >= 3000 ? 6000 : 4000);
-    expect(materials.size, code).toBeLessThanOrEqual(2);
+    expect(triangles, code).toBeLessThanOrEqual(6000);
+    expect(bytes.length, code).toBeLessThanOrEqual(150_000);
+    expect(materials.size, code).toBe(1);
     for (const level of [1, 2, 3]) {
       const rect = decorRect(item, FARM.house[0], Math.floor(potLine(level)), 0);
       expect(decorPlaceError(rect, []), code).not.toBeNull();
