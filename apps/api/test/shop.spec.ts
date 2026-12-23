@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import {
-  DECOR_OFFERS,
+  DECOR_OFFERS, DECOR_V3_ITEMS,
   parseStoredConfigPayload,
   DEFAULT_GAMEPLAY_CONFIG,
   POIS,
@@ -151,11 +151,13 @@ it("bán trang trí theo cấp, giữ giá Published và không mở lại suấ
   const offer = Object.values(DECOR_OFFERS)[0]!;
   const old = { meals, mealsDailyLimit, offers: { [offer.id]: { ...offer, price: 710 } } };
   const shop = parseStoredConfigPayload("shop", old);
-  expect(Object.keys(shop.offers)).toHaveLength(28);
+  expect(Object.keys(shop.offers)).toHaveLength(34);
   const upgraded = parseStoredConfigPayload("shop", { ...old, decorCatalogVersion: 1 });
-  expect(Object.keys(upgraded.offers)).toHaveLength(9);
+  expect(Object.keys(upgraded.offers)).toHaveLength(15);
   expect(upgraded.offers[offer.id]?.price).toBe(710);
-  expect(upgraded.decorCatalogVersion).toBe(2);
+  expect(upgraded.decorCatalogVersion).toBe(3);
+  const fromV2 = parseStoredConfigPayload("shop", { ...old, decorCatalogVersion: 2 });
+  expect(Object.keys(fromV2.offers).sort()).toEqual([offer.id, ...Object.keys(DECOR_V3_ITEMS)].sort());
   expect(parseStoredConfigPayload("shop", { ...shop, offers: {} }).offers).toEqual({});
   const tx = fakeTx({ level: offer.unlockLevel });
   const service = serviceFor(tx, fakeRedis(), testConfigReader({ ...DEFAULT_GAMEPLAY_CONFIG, shop }));

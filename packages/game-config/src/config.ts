@@ -1,4 +1,4 @@
-import { DECOR_OFFERS, DECOR_V2_ITEMS } from "./decor";
+import { DECOR_OFFERS, DECOR_V2_ITEMS, DECOR_V3_ITEMS } from "./decor";
 import { WardrobeSchema, WARDROBE_CONFIG } from "./wardrobe/config";
 // =============================================================
 // Config gameplay có version (ADR-026): số trong file này chỉ là bản mặc định để seed v1.
@@ -131,7 +131,7 @@ const ShopSchema = z.object({
     }),
   ),
   mealsDailyLimit: int,
-  decorCatalogVersion: z.literal(2).default(2),
+  decorCatalogVersion: z.literal(3).default(3),
   // Suất bán thêm ngoài giá Xu của hạt/phân (ADR-030): đồ Lượng, đồ sự kiện có hạn, giới hạn lượt
   offers: z
     .record(
@@ -795,11 +795,12 @@ export function parseStoredConfigPayload<D extends ConfigDomain>(domain: D, payl
   // Bổ sung cho snapshot cũ một lần, không khôi phục suất Admin đã xoá ở bản mới.
   if (domain === "shop" && payload && typeof payload === "object") {
     const version = "decorCatalogVersion" in payload ? payload.decorCatalogVersion : undefined;
-    if (version === undefined || version === 1) {
-      const shop = parseConfigPayload("shop", { ...payload, decorCatalogVersion: 2 });
-      const additions = version === 1
-        ? Object.fromEntries(Object.entries(DECOR_OFFERS).filter(([code]) => Object.hasOwn(DECOR_V2_ITEMS, code)))
-        : DECOR_OFFERS;
+    if (version === undefined || version === 1 || version === 2) {
+      const shop = parseConfigPayload("shop", { ...payload, decorCatalogVersion: 3 });
+      const fresh = version === 1 ? { ...DECOR_V2_ITEMS, ...DECOR_V3_ITEMS } : DECOR_V3_ITEMS;
+      const additions = version === undefined
+        ? DECOR_OFFERS
+        : Object.fromEntries(Object.entries(DECOR_OFFERS).filter(([code]) => Object.hasOwn(fresh, code)));
       return parseConfigPayload(domain, { ...shop, offers: { ...additions, ...shop.offers } });
     }
   }

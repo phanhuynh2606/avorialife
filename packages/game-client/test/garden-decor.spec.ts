@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { Box3, Mesh } from "three/webgpu";
+import { Box3, Mesh, Texture } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { DECOR_CONFIG, decorPlaceError, decorRect, PLAYER_HEIGHT } from "@avoria/game-config";
 import { FARM, potLine } from "../src/farm/layout";
 
 it("đồ vườn khớp ô, ngân sách và không chiếm bậc thềm nhà", async () => {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    // Node không giải mã được ảnh WebP; bài này chỉ đo lưới.
+    .register(() => ({ name: "EXT_texture_webp", loadTexture: async () => new Texture() }));
   const root = new URL("../../../apps/web/public/", import.meta.url);
   let total = 0;
   for (const [code, item] of Object.entries(DECOR_CONFIG.items)) {
@@ -37,5 +39,5 @@ it("đồ vườn khớp ô, ngân sách và không chiếm bậc thềm nhà", 
       expect(decorPlaceError(rect, []), code).not.toBeNull();
     }
   }
-  expect(total).toBeLessThan(2_500_000);
+  expect(total).toBeLessThan(3_100_000);
 });

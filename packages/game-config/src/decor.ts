@@ -25,6 +25,15 @@ export const DECOR_V2_ITEMS = {
   decor_ruong_bac_thang: { name: "Tiểu cảnh ruộng bậc thang", w: 2, d: 1, priceXu: 4200, unlockLevel: 19 },
 };
 
+export const DECOR_V3_ITEMS = {
+  decor_ech_hoa_sen: { name: "Ếch gốm ôm sen", w: 1, d: 1, priceXu: 1500, unlockLevel: 8 },
+  decor_ga_trong: { name: "Gà trống Đông Hồ", w: 1, d: 1, priceXu: 1900, unlockLevel: 10 },
+  decor_voi_gom: { name: "Đôn voi gốm hoa lam", w: 1, d: 1, priceXu: 2600, unlockLevel: 13 },
+  decor_nghe_da: { name: "Nghê đá", w: 1, d: 1, priceXu: 3600, unlockLevel: 17 },
+  decor_rua_doi_hac: { name: "Rùa đá đội hạc đồng", w: 1, d: 1, priceXu: 4800, unlockLevel: 20 },
+  decor_trau_da: { name: "Tượng trâu và mục đồng", w: 2, d: 2, priceXu: 5600, unlockLevel: 24 },
+};
+
 export const DECOR_CONFIG = {
   cell: 1,
   /** Vùng được đặt [x0, z0, x1, z1] (m, toạ độ vườn, mép nguyên). */
@@ -49,6 +58,7 @@ export const DECOR_CONFIG = {
     { name: "Sân quê", codes: ["decor_bu_nhin", "decor_coi_gio", "decor_chuong_chim", "decor_den_da", "decor_xe_hoa"] },
     { name: "Bên hiên", codes: ["decor_cong_tre", "decor_gian_thien_ly", "decor_choi_la", "decor_bep_cui"] },
     { name: "Đồng quê", codes: ["decor_ho_koi", "decor_cay_neu", "decor_cau_ao", "decor_ruong_bac_thang"] },
+    { name: "Tượng vườn", codes: Object.keys(DECOR_V3_ITEMS) },
   ],
   items: {
     decor_chong_tre: { name: "Chõng tre", w: 2, d: 1, priceXu: 1100, unlockLevel: 5 },
@@ -80,6 +90,7 @@ export const DECOR_CONFIG = {
     decor_den_long_giay: { name: "Đèn Lồng Giấy", w: 1, d: 1 },
     decor_nha_go_cho: { name: "Nhà Gỗ Cho Chó", w: 2, d: 1 },
     ...DECOR_V2_ITEMS,
+    ...DECOR_V3_ITEMS,
   } as Record<string, DecorItem>,
 };
 

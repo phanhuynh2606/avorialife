@@ -107,8 +107,8 @@ it.skipIf(!process.env.RUN_DB_TESTS)(
       });
     }
     expect(await service.collection(id)).toMatchObject({
-      points: 540,
-      maxPoints: 540,
+      points: 620,
+      maxPoints: 620,
       costXu: 500,
     });
     const buy = { inscription: "An Nhiên", previous: null };

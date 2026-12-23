@@ -526,7 +526,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   shop: {
     meals: SHOP_MEALS,
     mealsDailyLimit: SHOP_MEALS_DAILY_LIMIT,
-    decorCatalogVersion: 2,
+    decorCatalogVersion: 3,
     offers: DECOR_OFFERS,
   },
   // Parse để điền mặc định (minLevel, enabled, deliver…) cho bản seed

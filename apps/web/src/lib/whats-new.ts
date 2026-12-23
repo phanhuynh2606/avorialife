@@ -14,6 +14,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Xe máy điện cao cấp có màu xanh than, đèn trước rõ hơn, mâm 5 chấu kép và đĩa phanh khoét lỗ.",
       "Xe đạp có bánh tròn, nan hoa và ghi đông mới. Xe cub cổ hết vệt lem màu. Xe phượt gọn lại còn ba màu trắng, cam, đen. Showroom có bệ xanh và ánh đèn ấm.",
       "28 món trang trí vườn được làm lại chi tiết hơn: non bộ có thác chảy, giếng gạch rêu, chậu mai ra hoa. Tiệm Chú Sáu có thêm 8 món mới, từ chòi lá đến hồ cá koi.",
+      "Tiệm Chú Sáu có 6 tượng vườn mới: nghê đá, rùa đội hạc, trâu và mục đồng, ếch ôm sen, voi gốm hoa lam, gà trống Đông Hồ. Đủ bộ Tượng vườn được thêm điểm sưu tập.",
       "Lên cấp sẽ báo hạt giống mới, xe mới mua được, Kết hôn và Hợp tác xã.",
       "Điện thoại xoay ngang: Bản Đồ hiện to và có danh sách bên cạnh. Cửa hàng thấy ngay mặt hàng.",
       "Thẻ lên cấp cuộn được khi có nhiều mục và chỉ rõ cách mở rộng kho, nhận Cây Vàng và danh hiệu Phú Nông.",
