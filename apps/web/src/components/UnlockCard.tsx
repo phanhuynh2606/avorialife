@@ -21,7 +21,7 @@ const FEATURE: Record<string, { label: string; hud?: IconName }> = {
   flea_market_4_stalls: { label: "Chợ trời (4 sạp)", hud: "market" },
   guard_dog_tier1: { label: "Chó giữ vườn" },
   house_tier2: { label: "Nâng nhà cấp 2: bấm vào nhà trong vườn" },
-  home_chest_40: { label: "Nhà kho 40 ô" },
+  home_chest_40: { label: "Nhà kho 40 ô khi xây xong nhà cấp 2" },
   chicken_coop_tier2: { label: "Chuồng gà bậc 2" },
   fertilizer_premium: { label: "Phân bón cao cấp", hud: "shop" },
   steal_crops: { label: "Vặt trộm vườn bạn", hud: "friends" },
@@ -32,7 +32,7 @@ const FEATURE: Record<string, { label: string; hud?: IconName }> = {
   house_tier3: { label: "Nâng nhà cấp 3: bấm vào nhà trong vườn" },
   kitchen_1_stove: { label: "Bếp củi (1 lò)", hud: "kitchen" },
   kitchen_2_stoves: { label: "Lò thứ hai khi nâng nhà lên cấp 3", hud: "kitchen" },
-  home_chest_60: { label: "Nhà kho 60 ô" },
+  home_chest_60: { label: "Nhà kho 60 ô khi xây xong nhà cấp 3" },
   apple_tree: { label: "Cây táo: bấm vào nhà rồi chọn Vườn cây" },
   flea_market_6_stalls: { label: "Chợ trời (6 sạp)", hud: "market" },
   chicken_coop_tier3: { label: "Chuồng gà bậc 3" },
@@ -45,9 +45,9 @@ const FEATURE: Record<string, { label: string; hud?: IconName }> = {
   orange_tree: { label: "Cây cam: bấm vào nhà rồi chọn Vườn cây" },
   cow_barn_tier3: { label: "Chuồng bò bậc 3" },
   guard_dog_tier2: { label: "Chó giữ vườn bậc 2" },
-  golden_tree: { label: "Cây Vàng: bấm vào nhà rồi chọn Vườn cây" },
+  golden_tree: { label: "Theo cốt truyện đến nhiệm vụ Cây Vàng, gặp Cô Hòa ở Quảng trường Bến Sen để nhận cây" },
   pig_pen_tier3: { label: "Chuồng heo bậc 3" },
-  title_rich_farmer: { label: "Danh hiệu Phú Nông" },
+  title_rich_farmer: { label: "Danh hiệu Phú Nông khi hoàn thành nhiệm vụ Cây Vàng" },
 };
 
 /** Tính năng mở ở các cấp (from, to]; kèm nút HUD đầu tiên cần chỉ dẫn. */
