@@ -173,7 +173,8 @@
   color: #eef1ff;
 }
 
-.intro {
+.intro,
+.nest {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: end;
@@ -184,7 +185,8 @@
   display: block;
 }
 
-.intro p {
+.intro p,
+.nest p {
   max-inline-size: 58ch;
   font-size: 1.08rem;
 }
@@ -241,6 +243,10 @@
   min-block-size: 0;
 }
 
+.duo .statues img {
+  object-position: 92% 50%;
+}
+
 .goods {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -260,22 +266,6 @@
   font-weight: 600;
   line-height: 1.35;
   text-align: center;
-}
-
-.aside {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 24px clamp(24px, 5vw, 80px);
-}
-
-.aside img {
-  aspect-ratio: 16 / 9;
-}
-
-.aside > div {
-  display: grid;
-  gap: 12px;
 }
 
 .jobs {
@@ -569,7 +559,7 @@
 @media (max-width: 800px) {
   .story,
   .intro,
-  .aside,
+  .nest,
   .trio,
   .quests,
   .exams {

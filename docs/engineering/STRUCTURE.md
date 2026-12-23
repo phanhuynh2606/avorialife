@@ -425,7 +425,7 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 | Bảng/nút UI mới | `apps/web/src/components/<Tên>Panel.tsx` (dùng `Sheet`/`GamePanel`/`AlertDialog` trong `ui.tsx`; tuân thủ skill `avoria-game-ui` và `apps/web/AGENTS.md`) |
 | Logic state của màn hình | `apps/web/src/hooks/use-<việc>.ts` |
 | Web công khai & Góp ý | `apps/web/src/components/public-site/` giữ khung trang, Tài khoản và bảng cẩm nang. Hồ sơ Tài khoản đọc `apps/api/src/modules/account/`, ảnh preset tĩnh ở `apps/web/public/images/characters/`. Luồng Góp ý dùng `apps/web/src/components/feedback/` (có `FeedbackRoadmap.tsx` cho tab Lộ trình trong app Góp ý của điện thoại); hàng đợi duyệt dùng `apps/admin/src/components/feedback/`. |
-| Phần khách thử trên trang chủ | `apps/web/src/components/public-site/tryout/`: vườn, điện thoại, biển báo, thử đồ, sơn xe, thanh giờ |
+| Phần khách thử trên trang chủ | `apps/web/src/components/public-site/tryout/`: vườn, điện thoại, biển báo, thử đồ, sơn xe, dựng nhà và bày sân 3D (`YardTry`, `YardScene`), thanh giờ |
 | Phiếu hỗ trợ Admin | `apps/admin/src/components/support/` hiển thị danh sách, chi tiết và biểu mẫu xử lý qua Admin API. |
 | Polling của `/play` | `apps/web/src/hooks/use-play-polling.ts` giới hạn tải vườn và chuồng theo cảnh. `apps/web/src/lib/play-inventory.ts` đọc túi đồ để HUD và vườn dùng chung trong một lượt làm mới. |
 | Vật thể/cảnh 3D | `packages/game-client/src/<khu vực>/` — skill `avoria-game-client` |

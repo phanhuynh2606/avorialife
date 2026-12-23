@@ -2,6 +2,7 @@
 // Cấp 1 nhà tranh vách đất · Cấp 2 nhà ngói ba gian, hiên 4 cột gỗ, đèn lồng đỏ
 // · Cấp 3 nhà hai tầng: ban công, cửa chớp xanh, giàn hoa giấy, chái bếp có lò gạch và ống khói.
 import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import { useDispose } from "./hooks/use-dispose";
 import { useDisposeMeshes } from "./hooks/use-dispose-meshes";
 import * as THREE from "three/webgpu";
@@ -24,7 +25,6 @@ const COLORS = {
   jar: "#8a5230",
   fire: "#ff8a2a",
   lantern: "#e0322a",
-  smoke: "#d8d8d8",
   mud: "#c69a66",
   mudBase: "#94704a",
   straw: "#e0b65c",
@@ -65,7 +65,7 @@ function porchBeam(level: HouseLevel) {
 
 function build(level: HouseLevel) {
   const K = makeKit(COLORS, 11, SURFACES);
-  const { add, box, rnd, finish } = K;
+  const { add, box, finish } = K;
   const { W, D, porch, wing } = houseSize(level),
     front = D / 2 + porch,
     P = level === 1 ? 0.22 : 0.4, // cao nền
@@ -330,13 +330,11 @@ function build(level: HouseLevel) {
     add("brick", box(1.3, 0.9, 0.9), [sx, P + 0.45, sz], E(0, 0, 0), 0.1);
     add("dark", box(0.5, 0.4, 0.05), [sx, P + 0.32, sz + 0.45]);
     add("fire", new THREE.ConeGeometry(0.15, 0.3, 6), [sx, P + 0.27, sz + 0.42]);
-    // Ống khói gạch sau chái + 3 cụm khói
+    // Ống khói gạch sau chái
     const cx = ax0 + 1.0,
       czc = az0 + 0.25;
     add("chimney", box(0.5, ridgeY - P + 0.2, 0.5), [cx, (ridgeY + P + 0.2) / 2, czc], E(0, 0, 0), 0.1);
     add("dark", box(0.32, 0.04, 0.32), [cx, ridgeY + 0.22, czc]);
-    for (const [i, r] of [0.25, 0.33, 0.42].entries())
-      add("smoke", new THREE.IcosahedronGeometry(r, 1), [cx + i * 0.15, ridgeY + 0.55 + i * 0.5, czc - i * 0.1], E(rnd(), rnd(), 0), 0.04);
     // Củi xếp + chum sành ở góc trước chái
     for (let i = 0; i < 9; i++)
       add("wood", new THREE.CylinderGeometry(0.07, 0.07, 0.7, 6), [ax1 - 0.5 + (i % 3) * 0.14 - 0.14, P + 0.08 + Math.floor(i / 3) * 0.13, az1 - 0.4], E(0, 0, Math.PI / 2), 0.15);
@@ -359,23 +357,62 @@ export function House(props: { inscription?: string | null; position?: [number, 
     <group position={props.position ?? [-7, 0, -5]} rotation-y={props.rotationY ?? 0}>
       {props.inscription && <Plaque text={props.inscription} level={level} />}
       {geos.map(([p, g], index) => (
-        <mesh key={p} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={g} dispose={null} castShadow={p !== "smoke"} receiveShadow userData={{ camBlock: p !== "smoke" }}>
+        <mesh key={p} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={g} dispose={null} castShadow receiveShadow userData={{ camBlock: true }}>
           <meshStandardMaterial
             vertexColors
             map={SURFACES[p] ? surfaceTexture(SURFACES[p]) : null}
             roughness={p === "jar" || p === "gold" ? 0.4 : 0.85}
             metalness={p === "gold" ? 0.35 : 0}
-            flatShading={p === "tile" || p === "smoke" || p === "straw" || p === "strawDark"}
+            flatShading={p === "tile" || p === "straw" || p === "strawDark"}
             side={p === "tile" ? THREE.DoubleSide : THREE.FrontSide}
             emissive={GLOW[p] ? COLORS[p] : "#000000"}
             emissiveIntensity={GLOW[p] ?? 0}
-            transparent={p === "smoke"}
-            opacity={p === "smoke" ? 0.75 : 1}
           />
         </mesh>
       ))}
+      {level === 3 && <ChimneySmoke />}
       {level === 3 && BALCONY_POTS.map(([x, yaw, scale]) => (
         <Tree key={x} kind="bougainvillea" position={[x, BALCONY_Y, houseSize(3).D / 2 - 0.4]} rotationY={yaw} scale={scale} />
+      ))}
+    </group>
+  );
+}
+
+const PUFFS = 6;
+let puffTexture: THREE.CanvasTexture | undefined;
+function smokePuff() {
+  if (puffTexture) return puffTexture;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  const soft = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  soft.addColorStop(0, "rgba(255,255,255,.9)");
+  soft.addColorStop(0.5, "rgba(255,255,255,.4)");
+  soft.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = soft;
+  ctx.fillRect(0, 0, 64, 64);
+  return (puffTexture = new THREE.CanvasTexture(canvas));
+}
+
+/** Khói bếp nhà cấp 3: các cụm mờ bay lên, to dần rồi tan. */
+function ChimneySmoke() {
+  const group = useRef<THREE.Group>(null);
+  const { W, D } = houseSize(3);
+  const chimneyTop = 0.4 + GROUND_H3 + (D / 2) * Math.tan(PITCH) + 0.25;
+  useFrame(({ clock }) => {
+    group.current?.children.forEach((puff, i) => {
+      const age = (clock.elapsedTime * 0.14 + i / PUFFS) % 1;
+      puff.position.set(age * 0.9 + Math.sin(age * 5 + i) * 0.12, age * 2.4, -age * 0.4);
+      puff.scale.setScalar(0.45 + age * 1.3);
+      (puff as THREE.Sprite).material.opacity = 0.7 * Math.min(1, age * 6) * (1 - age);
+    });
+  });
+  return (
+    <group ref={group} position={[W / 2 + 1, chimneyTop, -D / 2 + 0.25]}>
+      {Array.from({ length: PUFFS }, (_, i) => (
+        <sprite key={i} raycast={() => null}>
+          <spriteMaterial map={smokePuff()} color="#a8a49e" transparent opacity={0} depthWrite={false} />
+        </sprite>
       ))}
     </group>
   );

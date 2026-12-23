@@ -28,6 +28,7 @@ import { DayDock, type DayStop } from "./tryout/DayDock";
 import { GardenTry } from "./tryout/GardenTry";
 import { PhoneTry } from "./tryout/PhoneTry";
 import { SignQuiz } from "./tryout/SignQuiz";
+import { YardTry } from "./tryout/YardTry";
 
 const display = Paytone_One({ subsets: ["vietnamese", "latin"], weight: "400" });
 
@@ -219,15 +220,17 @@ export function HomeContent() {
               </li>
             ))}
           </ul>
-          <div className={home.aside}>
-            <Place place="Trong nhà" name="trong-nha" alt="Phòng trong nhà đã bày nội thất" sizes="(max-width: 800px) 100vw, 58vw" />
-            <div>
-              <h3>Nhà là của bạn</h3>
-              <p>
-                Bắt đầu từ nếp nhà nhỏ, xây dần lên nhà có tầng và ban công. Bước vào trong, tự bày giường tủ, sập
-                gụ, bể cá. Ngoài sân đặt giếng, hòn non bộ, chòi trà rồi mời bạn sang chơi.
-              </p>
-            </div>
+          <div className={home.nest}>
+            <h2 className={display.className}>Dựng nhà, bày sân theo ý bạn</h2>
+            <p>
+              Đổi nhà tranh thành nhà hai tầng, thả tượng trâu, đài phun, xích đu xuống sân rồi bật trời tối xem đèn
+              lên. Đây là cảnh thật trong game.
+            </p>
+          </div>
+          <YardTry />
+          <div className={home.duo}>
+            <Place className={home.statues} place="Sân nhà" name="bay-san" alt="Sân bày tượng gốm, đài phun nước và cây cảnh bên ao" sizes="(max-width: 800px) 100vw, 62vw" />
+            <Place place="Trong nhà" name="trong-nha" alt="Phòng trong nhà đã bày nội thất" sizes="(max-width: 800px) 100vw, 36vw" />
           </div>
         </section>
 
