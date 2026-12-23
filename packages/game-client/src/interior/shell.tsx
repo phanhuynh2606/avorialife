@@ -213,9 +213,9 @@ export function RoomShell({
         </mesh>
       ))}
       {/* trần + dải đèn mỗi ~7 m (chỉ thấy từ dưới) */}
-      <mesh position={[w / 2, wallHeight + 0.1, d / 2]} userData={BLOCK}>
+      <mesh position={[w / 2, market ? 8.36 : wallHeight + 0.1, d / 2]} userData={BLOCK}>
         <boxGeometry args={[w, 0.2, d]} />
-        <meshStandardMaterial color={tailor ? "#eee1ca" : "#4c4140"} roughness={0.76} {...CEIL} />
+        <meshStandardMaterial color={market ? "#fff1cc" : tailor ? "#eee1ca" : "#4c4140"} roughness={0.76} {...CEIL} />
       </mesh>
       {!shop && [0.22, 0.78].flatMap((side) => [0.22, 0.68].map((depth) => (
         <group key={`${side}:${depth}`} position={[w * side, WALL_H, d * depth]}>
@@ -233,7 +233,7 @@ export function RoomShell({
       {/* cảnh phố đêm sau mặt kính (thay nền trời đen) */}
       <mesh position={[w / 2, wallHeight / 2, d + 3]}>
         <planeGeometry args={[w + 10, wallHeight + 4]} />
-        <meshBasicMaterial color="#2b3a4c" toneMapped={false} />
+        <meshBasicMaterial color={market ? "#fff1cb" : "#2b3a4c"} toneMapped={false} />
       </mesh>
       <mesh position={[w / 2, 0.5, d + 2.9]}>
         <planeGeometry args={[w + 10, 1]} />

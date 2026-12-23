@@ -171,7 +171,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `work/WorkStage.tsx` dùng `ModelPart` để lấy mesh theo tên trong GLB. Các script ở `docs/handoff/assets/props-nghe/` dùng chung `workshop.py`.
 - `work/SalonMirror.tsx` lấy mô hình từ `apps/web/public/models/props/cat_toc/`. [Dựng lại và đo](../handoff/assets/props-nghe/README.md).
 - `work/DrinkBar.tsx` dùng bộ quầy trà ở `apps/web/public/models/props/pha_che/`. [Nguồn Blender và số đo](../handoff/assets/props-nghe/README.md).
-- `interior/NpcShopRoom.tsx` tải sạp Chợ Trời từ `apps/web/public/models/props/cho/`. [Nguồn Blender và ngân sách](../handoff/assets/props-cho/README.md).
+- `interior/MarketDisplay.tsx` nhận hàng đang rao từ `watchMarket` qua `bridge.ts`, chọn mẫu bằng `market-stock.ts` và tải từ `apps/web/public/models/props/cho/`. [Nguồn Blender và ngân sách](../handoff/assets/props-cho/README.md).
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu); `gltf-ktx2.ts` (`initKtx2Loader`, `attachKtx2`): khởi tạo `KTX2Loader` với `/basis/` cho GLB nén Basis/KTX2.
 - `interior/HomeInterior.tsx` điều khiển phòng riêng trong GameCanvas, `interior/home-room.ts` gộp hình học vỏ phòng và nội thất.
 - Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).

@@ -66,6 +66,12 @@ const TINT: Record<string, string> = {
 
 const cropOf = (code: string) => code.replace(/^(seed|crop|tree)_/, "");
 
+export function exactItemIcon(code: string): string | undefined {
+  if (Object.hasOwn(ITEM_IMG, code)) return ITEM_IMG[code];
+  const key = cropOf(code);
+  return Object.hasOwn(CROP_IMG, key) ? CROP_IMG[key] : undefined;
+}
+
 /**
  * Icon vật phẩm dùng chung (túi đồ, bảng ô đất, NPC):
  * - Hạt giống (`seed_*`): gói hạt giấy viền màu, in ảnh cây ở giữa và nhãn "Hạt".
@@ -87,7 +93,7 @@ export function ItemIcon({ code, type, size = 40 }: { code: string; type?: strin
     );
   }
 
-  const directSrc = Object.hasOwn(DECOR_CONFIG.items, code) ? `/icons/decor/${code}.webp` : ITEM_IMG[code] ?? cropSrc ?? TYPE_IMG[type ?? ""] ?? DEFAULT_CROP_ICON;
+  const directSrc = Object.hasOwn(DECOR_CONFIG.items, code) ? `/icons/decor/${code}.webp` : exactItemIcon(code) ?? TYPE_IMG[type ?? ""] ?? DEFAULT_CROP_ICON;
   return (
     <span className="ii-img" style={style} aria-hidden>
       <img src={directSrc} alt="" width={size} height={size} draggable={false} />

@@ -1,9 +1,8 @@
-import { Html, useGLTF } from "@react-three/drei";
+import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import {
-  MARKET_STOCK,
   NPC_SHOP_FIXTURE,
   PET_SPECIES,
   POI_SERVICE,
@@ -12,9 +11,9 @@ import {
 import { CONTEXT_ACTION, type GameCommand, type GameBridge } from "../bridge";
 import { useContextInteraction } from "../hooks/use-context-interaction";
 import { HomePets } from "../PetCompanion";
+import { MarketDisplay } from "./MarketDisplay";
 import { TailorDecor } from "./TailorDecor";
 import {
-  MARKET_WALL_H,
   RoomShell,
   SHOP_WALL_H,
   ZoneSign,
@@ -65,6 +64,7 @@ const SHOP_STYLE = {
   },
 };
 
+const SIGN_HEIGHT = 2.54;
 const DISPLAY_COLORS = ["#b86662", "#669988", "#ebc277", "#8b7aa1"];
 const IVORY = "#f5e6d0";
 const METAL = "#c49a6a";
@@ -73,7 +73,7 @@ const COUNTER_RANGE = 2.1;
 const PLAYGROUND_HEIGHT = 0.29;
 
 type Vec3 = [number, number, number];
-type Shape = "box" | "sphere" | "cylinder" | "cone" | "lamp";
+type Shape = "box" | "sphere" | "cylinder" | "lamp";
 interface Part {
   position: Vec3;
   size: Vec3;
@@ -94,6 +94,7 @@ export function NpcShopRoom({
   bridge,
   lowQuality,
 }: NpcShopRoomProps) {
+  const inMarket = def.service === POI_SERVICE.MARKET;
   const player = useRoomDoor(bridge, code);
   const [nearCounter, setNearCounter] = useState(false);
   const [market, setMarket] = useState<Extract<GameCommand, { type: "marketStalls" }>>();
@@ -147,7 +148,18 @@ export function NpcShopRoom({
     distance: Math.hypot(player.x - def.counter.x, player.z - def.counter.y),
     activate: openService,
   } : null);
-  useFrame(() => {
+  const signs = useRef<({ button: HTMLButtonElement; height: number } | null)[]>([]);
+  useFrame(({ camera, size }) => {
+    // Keep the hanging signs in perspective and cap their size on short screens.
+    stalls.forEach(({ x, z }, index) => {
+      const sign = signs.current[index];
+      if (!sign) return;
+      const eye = camera.position;
+      const distance = Math.hypot(eye.x - x, eye.y - SIGN_HEIGHT, eye.z - z);
+      const scale = Math.min(1, (size.height * 0.118) / sign.height, 4.1 / distance, (size.width * 0.009) / distance);
+      const value = scale.toFixed(2);
+      if (sign.button.style.scale !== value) sign.button.style.scale = value;
+    });
     const i = closest();
     if (i !== nearStall) setNearStall(i);
     const near = isNearCounter();
@@ -156,12 +168,14 @@ export function NpcShopRoom({
 
   return (
     <>
-      <hemisphereLight args={["#fff2df", "#a89caf", lowQuality ? 1.9 : 1.35]} />
+      <hemisphereLight args={inMarket
+        ? ["#fff4dc", "#f4c4a3", lowQuality ? 2.95 : 2.31]
+        : ["#fff2df", "#a89caf", lowQuality ? 1.9 : 1.35]} />
       {!lowQuality && (
         <directionalLight
           position={[def.w * 0.7, 7, def.d]}
           color="#fff3e4"
-          intensity={1.25}
+          intensity={inMarket ? 1.55 : 1.25}
         />
       )}
       <RoomShell
@@ -172,7 +186,7 @@ export function NpcShopRoom({
         sideWall={style.side}
       />
       {def.service === POI_SERVICE.TAILOR && <TailorDecor def={def} />}
-      {def.service === POI_SERVICE.MARKET && (
+      {inMarket && (
         <ZoneSign name={def.name} x={def.w / 2} y={0.3} h={3.15} size={4.9} />
       )}
       <mesh
@@ -183,12 +197,8 @@ export function NpcShopRoom({
         <planeGeometry args={[def.w, def.d]} />
         <meshStandardMaterial color={style.floor} roughness={0.83} />
       </mesh>
-      {def.service === POI_SERVICE.MARKET && (
-        <Suspense fallback={null}>
-          {[MARKET_STOCK.PRODUCE, MARKET_STOCK.POTTERY].map((stock) => (
-            <MarketStalls key={stock} def={def} stock={stock} lowQuality={lowQuality} />
-          ))}
-        </Suspense>
+      {inMarket && (
+        <MarketDisplay def={def} market={market} low={lowQuality} />
       )}
       {furnishings.box.length > 0 && (
         <InstanceBatch shape="box" parts={furnishings.box} />
@@ -199,10 +209,9 @@ export function NpcShopRoom({
       {furnishings.cylinder.length > 0 && (
         <InstanceBatch shape="cylinder" parts={furnishings.cylinder} />
       )}
-      {furnishings.cone.length > 0 && (
-        <InstanceBatch shape="cone" parts={furnishings.cone} />
+      {furnishings.lamp.length > 0 && (
+        <InstanceBatch shape="lamp" parts={furnishings.lamp} />
       )}
-      <InstanceBatch shape="lamp" parts={furnishings.lamp} />
       {playground &&
         def.pets?.map((species, i, pets) => {
           const x = playground.x + (playground.w * (i + 0.5)) / pets.length;
@@ -223,16 +232,20 @@ export function NpcShopRoom({
           );
         })}
       {market && stalls.map(({ x, z }, i) => (
-        <Html key={i} center position={[x, 1.52, z]} distanceFactor={8} zIndexRange={[15, 0]}
+        <Html key={i} center position={[x, SIGN_HEIGHT, z]} zIndexRange={[15, 0]}
           style={{ pointerEvents: "none", width: "max-content" }}>
-          <button type="button" className="sr-prompt" disabled={i !== nearStall}
+          <button
+            ref={(button) => {
+              signs.current[i] = button ? { button, height: button.offsetHeight } : null;
+            }}
+            type="button" className="sr-prompt" disabled={i !== nearStall}
             style={{ animation: "none", pointerEvents: i === nearStall ? "auto" : "none" }} onClick={openService}>
             {i === nearStall && <kbd>E</kbd>}
             {market.stalls[i]?.label ?? "Treo bán ở đây"}
           </button>
         </Html>
       ))}
-      {market && <Html center position={[def.counter.x, 1.1, def.counter.y]} distanceFactor={5}
+      {market && <Html center position={[def.counter.x, 0.72, def.desk.y + def.desk.h]} distanceFactor={5}
         style={{ pointerEvents: "none", width: "max-content" }} zIndexRange={[14, 0]}>{market.counter}</Html>}
       {nearCounter && (
         <Html
@@ -246,55 +259,6 @@ export function NpcShopRoom({
         </Html>
       )}
     </>
-  );
-}
-
-function MarketStalls({
-  def,
-  stock,
-  lowQuality,
-}: Pick<NpcShopRoomProps, "def" | "lowQuality"> & { stock: string }) {
-  const fixtures = useMemo(
-    () => def.fixtures.filter((f) => f.stock === stock),
-    [def, stock],
-  );
-  const url = "/models/props/cho/" + stock;
-  return (
-    <>
-      <StallBatch fixtures={fixtures} width={def.w} url={url + ".glb"} />
-      {!lowQuality && (
-        <StallBatch fixtures={fixtures} width={def.w} url={url + "_extra.glb"} />
-      )}
-    </>
-  );
-}
-
-function StallBatch({
-  fixtures,
-  width,
-  url,
-}: { fixtures: NpcShopDef["fixtures"]; width: number; url: string }) {
-  const { scene } = useGLTF(url, false, true);
-  const model = scene.children[0] as THREE.Mesh;
-  const batch = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = batch.current!;
-    const pose = new THREE.Matrix4();
-    fixtures.forEach(({ x, y, w, h }, i) => {
-      pose.makeRotationY(x < width / 2 ? Math.PI / 2 : -Math.PI / 2);
-      pose.setPosition(x + w / 2, 0, y + h / 2);
-      // gltfpack stores the position decode transform on the mesh.
-      mesh.setMatrixAt(i, pose.multiply(model.matrix));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [fixtures, model, width]);
-  return (
-    <instancedMesh
-      ref={batch}
-      args={[model.geometry, model.material, fixtures.length]}
-      dispose={null}
-    />
   );
 }
 
@@ -320,7 +284,6 @@ function InstanceBatch({ shape, parts }: { shape: Shape; parts: Part[] }) {
     <instancedMesh ref={batch} args={[undefined, undefined, parts.length]}>
       {shape === "sphere" && <sphereGeometry args={[0.5, 12, 8]} />}
       {shape === "cylinder" && <cylinderGeometry args={[0.5, 0.5, 1, 12]} />}
-      {shape === "cone" && <cylinderGeometry args={[0.25, 0.5, 1, 12]} />}
       {(shape === "box" || shape === "lamp") && <boxGeometry />}
       {shape === "lamp" ? (
         <meshStandardMaterial
@@ -340,7 +303,6 @@ function buildFurnishings(def: NpcShopDef) {
     box: [],
     sphere: [],
     cylinder: [],
-    cone: [],
     lamp: [],
   };
   const add = (
@@ -353,18 +315,17 @@ function buildFurnishings(def: NpcShopDef) {
   const { w, d, desk, counter } = def;
   const { wood, accent, cushion, runner, floor } = SHOP_STYLE[def.service];
   const market = def.service === POI_SERVICE.MARKET;
-  const ceiling = market ? MARKET_WALL_H : SHOP_WALL_H;
-  const seam = `#${new THREE.Color(floor).multiplyScalar(0.85).getHexString()}`;
-  const floorSpacing = def.service === POI_SERVICE.TAILOR ? 0.75 : 1.6;
-  for (let x = floorSpacing; x < w; x += floorSpacing) {
-    add("box", seam, [x, 0.001, d / 2], [0.022, 0.002, d]);
-  }
-  if (def.service !== POI_SERVICE.TAILOR) {
-    for (let z = floorSpacing; z < d; z += floorSpacing) {
-      add("box", seam, [w / 2, 0.001, z], [w, 0.002, 0.022]);
-    }
-  }
   if (!market) {
+    const seam = `#${new THREE.Color(floor).multiplyScalar(0.85).getHexString()}`;
+    const floorSpacing = def.service === POI_SERVICE.TAILOR ? 0.75 : 1.6;
+    for (let x = floorSpacing; x < w; x += floorSpacing) {
+      add("box", seam, [x, 0.001, d / 2], [0.022, 0.002, d]);
+    }
+    if (def.service !== POI_SERVICE.TAILOR) {
+      for (let z = floorSpacing; z < d; z += floorSpacing) {
+        add("box", seam, [w / 2, 0.001, z], [w, 0.002, 0.022]);
+      }
+    }
     add("box", runner, [w / 2, 0.008, d * 0.6], [2.6, 0.012, d * 0.6]);
     for (const offset of [-1.19, 1.19]) {
       add(
@@ -374,31 +335,19 @@ function buildFurnishings(def: NpcShopDef) {
         [0.045, 0.003, d * 0.58],
       );
     }
-  }
-  for (const x of [w * 0.26, w * 0.74]) {
-    add("box", wood, [x, 2.92, 0.045], [2.45, 1.53, 0.09]);
-    add("box", "#bfcfc9", [x, 2.92, 0.093], [2.21, 1.3, 0.04]);
-    add("box", "#e1e3d1", [x, 3.13, 0.118], [2.18, 0.85, 0.018]);
-    add("box", wood, [x, 2.92, 0.136], [0.085, 1.3, 0.055]);
-    add("box", wood, [x, 2.92, 0.136], [2.21, 0.085, 0.055]);
-    add("box", wood, [x, 2.15, 0.14], [2.58, 0.12, 0.25]);
-  }
-  for (const x of [w * 0.29, w * 0.71]) {
-    for (const z of [d * 0.25, d * 0.53, d * 0.8]) {
-      add("box", wood, [x, ceiling - 0.045, z], [2.4, 0.09, 0.36]);
-      add("lamp", IVORY, [x, ceiling - 0.105, z], [2.2, 0.04, 0.24]);
+    for (const x of [w * 0.26, w * 0.74]) {
+      add("box", wood, [x, 2.92, 0.045], [2.45, 1.53, 0.09]);
+      add("box", "#bfcfc9", [x, 2.92, 0.093], [2.21, 1.3, 0.04]);
+      add("box", "#e1e3d1", [x, 3.13, 0.118], [2.18, 0.85, 0.018]);
+      add("box", wood, [x, 2.92, 0.136], [0.085, 1.3, 0.055]);
+      add("box", wood, [x, 2.92, 0.136], [2.21, 0.085, 0.055]);
+      add("box", wood, [x, 2.15, 0.14], [2.58, 0.12, 0.25]);
     }
-  }
-  if (market) {
-    add("box", accent, [w / 2, 4.35, 0.07], [5.5, 0.95, 0.14]);
-    for (let slat = -5; slat <= 5; slat += 1) {
-      add("box", IVORY, [w / 2 + slat * 0.47, 4.35, 0.16], [0.08, 0.82, 0.07]);
-    }
-    for (const z of [0.16, 0.38, 0.6, 0.82].map((row) => d * row)) {
-      add("box", accent, [w / 2, ceiling - 0.25, z], [w, 0.37, 0.24]);
-      add("cylinder", accent, [w / 2, ceiling - 0.73, z], [0.075, 0.65, 0.075]);
-      add("cone", accent, [w / 2, ceiling - 1.08, z], [0.76, 0.25, 0.76]);
-      add("lamp", IVORY, [w / 2, ceiling - 1.21, z], [0.42, 0.045, 0.42]);
+    for (const x of [w * 0.29, w * 0.71]) {
+      for (const z of [d * 0.25, d * 0.53, d * 0.8]) {
+        add("box", wood, [x, SHOP_WALL_H - 0.045, z], [2.4, 0.09, 0.36]);
+        add("lamp", IVORY, [x, SHOP_WALL_H - 0.105, z], [2.2, 0.04, 0.24]);
+      }
     }
   }
   for (const offset of [-0.32, 0, 0.32]) {
@@ -427,64 +376,8 @@ function buildFurnishings(def: NpcShopDef) {
     const base = (height: number, color = wood) =>
       add("box", color, [x, height / 2, z], [width, height, depth]);
 
-    if (kind === NPC_SHOP_FIXTURE.MARKET_STALL) {
-      if (
-        fixture.stock === MARKET_STOCK.PRODUCE ||
-        fixture.stock === MARKET_STOCK.POTTERY
-      ) continue;
-      const aisle = x < w / 2 ? 1 : -1;
-      const sellerSide = x - aisle * width * 0.41;
-      const counterX = x + aisle * width * 0.26;
-      base(0.15, "#a77750");
-      add("box", wood, [counterX, 0.51, z], [width * 0.37, 0.76, depth - 0.18]);
-      add(
-        "box",
-        IVORY,
-        [counterX, 0.92, z],
-        [width * 0.41, 0.11, depth - 0.12],
-      );
-      add("box", wood, [sellerSide, 0.9, z], [0.16, 1.54, depth - 0.3]);
-      for (const side of [-1, 1]) {
-        for (const across of [-1, 1]) {
-          add(
-            "box",
-            wood,
-            [x + across * width * 0.43, 1.38, z + side * depth * 0.43],
-            [0.12, 2.48, 0.12],
-          );
-        }
-      }
-      const canopy =
-        fixture.stock === MARKET_STOCK.FABRIC ? "#727c9f" : "#a85549";
-      for (let stripe = 0; stripe < 7; stripe += 1) {
-        add(
-          "box",
-          stripe % 2 ? IVORY : canopy,
-          [x, 2.64, fixture.y + ((stripe + 0.5) * depth) / 7],
-          [width - 0.15, 0.09, depth / 7],
-          -aisle * 0.06,
-        );
-      }
-      for (let batch = 0; batch < 4; batch += 1) {
-        const itemZ = z + (batch - 1.5) * 0.49;
-        const color = DISPLAY_COLORS[batch]!;
-        switch (fixture.stock) {
-          case MARKET_STOCK.FABRIC:
-            add("box", color, [counterX, 1.05, itemZ], [0.59, 0.14, 0.36]);
-            add("box", runner, [counterX, 1.16, itemZ], [0.46, 0.1, 0.31]);
-            break;
-          case MARKET_STOCK.BASKETS:
-            add(
-              "cylinder",
-              "#c49b62",
-              [counterX, 1.1, itemZ],
-              [0.39, 0.23, 0.36],
-            );
-            add("cylinder", wood, [counterX, 1.22, itemZ], [0.32, 0.04, 0.29]);
-            break;
-        }
-      }
-    } else if (kind === NPC_SHOP_FIXTURE.PET_PLAYGROUND) {
+    if (kind === NPC_SHOP_FIXTURE.MARKET_STALL) continue;
+    if (kind === NPC_SHOP_FIXTURE.PET_PLAYGROUND) {
       base(0.2);
       add("box", "#8eaf76", [x, 0.245, z], [width, 0.09, depth]);
       add("box", IVORY, [x, 0.66, fixture.y + 0.12], [width, 0.13, 0.14]);

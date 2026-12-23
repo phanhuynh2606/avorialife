@@ -1,18 +1,29 @@
-﻿# Sạp rau quả và gốm Chợ Trời
+# Chợ Trời theo hàng đang rao
 
-Bản mẫu chờ duyệt theo tranh `apps/web/public/images/flea-market-loading-bg.webp`. Mỗi loại có hai vị trí đối diện trong `INTERIORS`. `NpcShopRoom` xoay mẫu theo phía lối đi và nhân với ma trận giải lượng tử của GLB. Không sửa vùng va chạm hay điểm treo hàng.
+`watchMarket` đọc danh sách bán và quầy Bác Ba khi vào chợ, khi đóng bảng mua bán và sau mỗi 30 giây. Dùng đúng các dòng API trả về, tối đa 50 dòng và không gồm hàng của chính người xem. Mỗi người bán giữ một sạp trong tám sạp theo thứ tự kết quả. Biển và phím E lấy dòng đầu tiên. Bốn mã khác nhau đầu tiên được lên kệ, cộng số lượng cùng mã kể cả ở các dòng sau. Bác Ba bày theo hạn mức còn mua được của người xem trong ngày.
 
-## Dựng lại
-
-Chép `stalls.py` ra thư mục tạm, chạy Blender 5.3 ở đó bằng `blender -b -t 2 -P stalls.py`. Mẫu có trục Z hướng lên, mặt trước hướng về -Y. Mỗi GLB xuất ra có một mesh và một vật liệu màu đỉnh. Với từng tên trong bảng, chạy `gltfpack -i ten.glb -o <repo>/apps/web/public/models/props/cho/ten.glb -c -vp 14` bằng gltfpack 1.3.0. Giữ bản gốc và .blend ngoài Git.
-
-| Tên | Tam giác mỗi mẫu | Byte tải |
+| Số lượng còn bán | Cụm hiện trên khay | Mức Thấp |
 | --- | ---: | ---: |
-| produce | 15.730 | 183.884 |
-| produce_extra | 1.206 | 23.140 |
-| pottery | 14.416 | 138.532 |
-| pottery_extra | 4.864 | 38.040 |
+| 0 | 0 | 0 |
+| 1–4 | 1 | 1 |
+| 5–19 | 3 | 2 |
+| Từ 20 | 5 | 3 |
 
-Cả bốn sạp dùng 72.432 tam giác, 4 lượt vẽ và 383.596 byte. Mức Thấp bỏ lớp quả trên cùng và bát nhỏ phía trước, còn 60.292 tam giác, 2 lượt vẽ và 322.416 byte. Sạp cũ dùng hình cơ bản trong lô chung, không tải GLB.
+Đây là mật độ minh họa. Giá và số lượng giao dịch vẫn theo API. Không dùng `fixture.stock` để suy ra hàng. Khi danh sách trống, sạp chỉ còn thùng, giỏ úp, vải phủ và cây trang trí.
 
-Đo riêng cảnh phòng ở 1366 × 768 bằng bộ đếm WebGPU, gồm cả đồ cũ còn lại. Góc rau quả tăng từ 8.789 lên 65.757 tam giác, 12 lên 14 lượt vẽ. Góc gốm tăng từ 8.815 lên 75.511 tam giác, 15 lên 18 lượt vẽ. Số lô nhìn thấy phụ thuộc góc máy.
+## Mẫu và biểu tượng
+
+- Có mẫu cho 19 mã thu hoạch trong `CROPS_CONFIG` và khế (`crop_starfruit`).
+- Truy vấn danh mục local theo `isTradeable` và giá bán dương cho hai mã FOOD (`dish_grilled_corn`, `dish_banh_mi_nuong`) và bốn mã MATERIAL (`prod_egg`, `prod_duck_egg`, `fish_chep`, `fish_ro_dong`). Cả sáu đã có mẫu. Danh mục local có thể khác bản phát hành.
+- Mã khác dùng khay và 1–3 thẻ gỗ có ảnh riêng của món trong `ItemIcon`. Nếu không có ảnh hoặc ảnh lỗi, thẻ in tên món. Không dùng ảnh chung của nhóm làm hàng thay thế.
+- `MarketDisplay` chỉ tải GLB được sử dụng. Mỗi mẫu có một mesh màu đỉnh, nhân với ma trận giải lượng tử khi đặt vào InstancedMesh. Khung và mái không chứa nông sản. Chậu cây, đèn mây và cửa chớp thuộc phần kiến trúc.
+
+## Dựng lại và đo
+
+Chép `stalls.py` ra thư mục tạm, chạy Blender 5.3 bằng `blender -b -t 2 -P stalls.py`. Trục Z hướng lên, mặt sạp hướng về -Y. Với mỗi GLB xuất ra, dùng gltfpack 1.3.0 và chạy `gltfpack -i ten.glb -o <repo>/apps/web/public/models/props/cho/ten.glb -c -vp 14`. Giữ bản gốc và .blend ngoài Git.
+
+Trước lần này, riêng bốn sạp mẫu cố định ở 665f4c47 dùng 72.432 tam giác, 4 lượt vẽ và 383.596 byte. Sau thay đổi, 32 GLB của toàn chợ có tổng dung lượng 609.972 byte. Đếm chỉ số tam giác trong GLB nén, không tính nhân vật hay đồ có sẵn trong phòng.
+
+- Nhà chợ 23.156 tam giác, mỗi khung 4.804, mỗi bộ giỏ úp 768. Chợ trống chưa tính Bác Ba dùng 67.732 tam giác và 4 lượt vẽ.
+- Cận trên với tám sạp, mỗi sạp bốn mã nặng nhất ở độ đầy tối đa, cộng năm khay Bác Ba theo hạn mức mặc định là 142.778 tam giác, mức Thấp 115.132. Mỗi mẫu là một lượt vẽ. Với 37 mã khác nhau trên 37 khay, tối đa 42 lượt cho khung, nhà chợ, khay, hàng và thẻ. Kiểm tra toàn bộ GLB có đúng một mesh, một primitive, COLOR_0 và EXT_meshopt_compression.
+- Ảnh duyệt dùng game local, dữ liệu phản hồi danh sách bán giả lập cho 8, 2 và 0 người bán, quầy NPC lấy từ API local. Khung máy 1366 × 768, 1440 × 900, 390 × 844 và 844 × 390. Không đổi vị trí tương tác hoặc vùng chặn của sạp.
