@@ -342,7 +342,7 @@ export default function VehicleLab() {
     : strada
       ? `/models/vehicles/lab/imported/${id}.glb`
       : current.includes(id)
-        ? `/models/vehicles/${id}.glb${Object.hasOwn(finishSamples, id) ? "?v=materials-1" : ""}`
+        ? `/models/vehicles/${id}.glb${Object.hasOwn(finishSamples, id) ? "?v=materials-2" : ""}`
         : `/models/vehicles/lab/${id}.glb`;
   // ?cam=x,y,z để chụp kiểm cùng một góc (vd. nhìn ngang từ +X kiểm đầu xe hướng +Z)
   // ?shot=1: chỉ còn xe trên nền trơn để render ảnh thẻ xe cho cửa hàng

@@ -28,7 +28,7 @@ interface GlbPropProps {
 
 function GlbProp({ code, castShadow, animate, night }: GlbPropProps) {
   const { scene } = useGLTF(`/models/decor/${code}.glb`);
-  const { obj, rotor, swing, water, glow } = useMemo(() => {
+  const { obj, rotor, swing, water, glow, foam, peck, flies } = useMemo(() => {
     const obj = scene.clone(true);
     let glow: THREE.MeshStandardMaterial | undefined;
     obj.traverse((mesh) => {
@@ -42,7 +42,16 @@ function GlbProp({ code, castShadow, animate, night }: GlbPropProps) {
         mesh.material = glow;
       }
     });
+    const flies = obj.getObjectByName("Flies");
+    // Dùng chung ánh sáng chao đèn, không thêm point light cho từng đom đóm.
+    flies?.traverse((mesh) => {
+      if (mesh instanceof THREE.Mesh && glow) {
+        mesh.material = glow;
+        mesh.castShadow = false;
+      }
+    });
     return {
+      flies, foam: obj.getObjectByName("Foam"), peck: obj.getObjectByName("Peck"),
       obj, glow, rotor: obj.getObjectByName("Rotor"),
       swing: obj.getObjectByName("Swing"), water: obj.getObjectByName("Water"),
     };
@@ -51,13 +60,20 @@ function GlbProp({ code, castShadow, animate, night }: GlbPropProps) {
   useEffect(() => () => glow?.dispose(), [glow]);
   useEffect(() => {
     if (glow) glow.emissiveIntensity = night * 1.8;
-  }, [glow, night]);
+    if (flies) flies.visible = animate && night > 0.5;
+  }, [glow, flies, animate, night]);
   useFrame(({ clock }) => {
     if (!animate) return;
     const time = clock.elapsedTime;
     if (rotor) rotor.rotation.z = time * 0.65;
     if (swing) swing.rotation.x = Math.sin(time * 1.65) * 0.085;
     if (water) water.rotation.y = time * 0.16;
+    if (foam) foam.position.y = -((time * 0.32) % 0.08);
+    if (peck) peck.rotation.x = 1.25 * Math.max(0, Math.sin(time * 4)) ** 4;
+    if (flies?.visible) {
+      flies.rotation.y = time * 0.7;
+      flies.position.y = Math.sin(time * 2) * 0.07;
+    }
   });
   return <primitive object={obj} />;
 }

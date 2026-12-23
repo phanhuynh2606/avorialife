@@ -133,17 +133,30 @@ it("gộp từng dáng lái và xe thành một draw, chỉ nhuộm áo", async 
     Uint8Array.from(bytes).buffer,
     "",
   );
-  for (const bicycle of [true, false]) {
-    const bike = scene(true);
-    if (bicycle) {
-      const crank = new THREE.Group();
-      crank.name = "crank";
-      bike.add(crank);
-    }
+  for (const url of AMBIENT_VEHICLE_MODELS.motorbike) {
+    const bytes = readFileSync(
+      new URL("../../../apps/web/public" + url, import.meta.url),
+    );
+    const { scene: bike } = await loader.parseAsync(
+      Uint8Array.from(bytes).buffer,
+      "",
+    );
     const batch = createAmbientVehicleMesh(bike, 12, riders);
-    const triangles = batch.geometry.index!.count / 3 - 36;
-    expect(triangles).toBeGreaterThanOrEqual(2500);
-    expect(triangles).toBeLessThanOrEqual(4000);
+    let bikeTriangles = 0;
+    bike.traverse((node) => {
+      if (node instanceof THREE.Mesh)
+        bikeTriangles += node.geometry.index.count / 3;
+    });
+    const riderTriangles = batch.geometry.index!.count / 3 - bikeTriangles;
+    expect(bikeTriangles).toBeGreaterThan(0);
+    expect(bikeTriangles).toBeLessThan(1200);
+    expect(riderTriangles).toBeGreaterThan(0);
+    expect(riderTriangles).toBeLessThan(1500);
+    const joints = batch.geometry.getAttribute("ambientJoint");
+    const axles = new Set<number>();
+    for (let i = 0; i < joints.count; i++)
+      if (joints.getZ(i)) axles.add(joints.getY(i));
+    expect(axles.size).toBe(2);
     expect(batch.geometry.groups).toHaveLength(0);
     expect(batch.paint?.count).toBe(12);
     expect(batch.mesh.instanceColor).toBeNull();
@@ -205,7 +218,8 @@ it.each(AMBIENT_VEHICLE_MODELS.car)(
       axes.set(key, (axes.get(key) ?? 0) + 1);
     }
     expect(axes.size).toBe(4);
-    expect(Math.min(...axes.values())).toBeGreaterThan(400);
+    expect(Math.min(...axes.values())).toBeGreaterThan(100);
+    expect(batch.geometry.index!.count / 3).toBeLessThan(1500);
     expect(batch.motion.itemSize).toBe(3);
     const surface = batch.geometry.getAttribute("ambientSurface");
     expect(batch.paint?.count).toBe(2);

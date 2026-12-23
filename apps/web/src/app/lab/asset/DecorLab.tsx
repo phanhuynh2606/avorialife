@@ -12,7 +12,7 @@ function previewItems(yard: boolean) {
     const item = DECOR_CONFIG.items[itemCode]!;
     const entry = { id: String(index), itemCode, rot: 0 };
     if (!yard) {
-      return { ...entry, x: (index % 7 - 3) * 3.2 - item.w / 2, z: (Math.floor(index / 7) - 1.5) * 3.4 - item.d / 2 };
+      return { ...entry, x: (index % 6 - 2.5) * 3.2 - item.w / 2, z: (Math.floor(index / 6) - 2.5) * 3.2 - item.d / 2 };
     }
     for (const [left, top, right, bottom] of DECOR_CONFIG.zones) {
       for (let z = top; z < bottom; z++) {
@@ -43,7 +43,7 @@ export function DecorLab({ query }: { query: URLSearchParams }) {
       <Canvas
         dpr={1}
         shadows={!low}
-        camera={{ position: yard ? [9, 17, 9] : [0, 17, 19], fov: 42 }}
+        camera={{ position: yard ? [9, 17, 9] : [0, 20, 21], fov: 42 }}
         onCreated={({ camera }) => camera.lookAt(0, 0.6, yard ? -9 : 0)}
         gl={async (props) => {
           const renderer = new THREE.WebGPURenderer({ ...(props as object), antialias: true, forceWebGL: query.has("gl") });
