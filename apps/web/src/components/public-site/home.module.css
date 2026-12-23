@@ -306,6 +306,7 @@
 
 .cars img {
   inline-size: 100%;
+  block-size: auto;
   margin-block-end: 8px;
   aspect-ratio: 4 / 3;
   object-fit: cover;
@@ -443,6 +444,13 @@
 }
 
 @media (max-width: 560px) {
+  .plate {
+    inset: auto auto 12px 12px;
+    padding: 3px 10px 4px;
+    outline-width: 3px;
+    font-size: 0.82rem;
+  }
+
   .goods {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px 6px;
@@ -468,12 +476,29 @@
   }
 }
 
-@media (max-width: 700px) and (orientation: portrait) {
+/* Điện thoại xoay ngang: chữ gọn trong nửa trái để không đè lên nhà */
+@media (max-height: 520px) and (orientation: landscape) {
+  .heroCopy {
+    gap: 12px;
+    max-inline-size: 54%;
+    padding-block: 20px;
+  }
+
+  .heroCopy h1 {
+    font-size: 2.6rem;
+  }
+
+  .heroCopy p {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
   .hero {
     align-items: start;
   }
 
   .hero::after {
-    background: linear-gradient(180deg, rgb(8 34 20 / 80%), rgb(8 34 20 / 52%) 48%, transparent 74%);
+    background: linear-gradient(180deg, rgb(8 34 20 / 84%), rgb(8 34 20 / 62%) 52%, transparent 78%);
   }
 }

@@ -107,7 +107,7 @@ export function HomeContent() {
       <main>
         <section className={home.hero} aria-labelledby="home-title">
           <picture>
-            <source media="(max-width: 700px) and (orientation: portrait)" srcSet="/images/landing/shot-vuon-doc.webp" />
+            <source media="(max-width: 900px) and (orientation: portrait)" srcSet="/images/landing/shot-vuon-doc.webp" />
             <img
               src="/images/landing/shot-vuon-sang.webp"
               srcSet="/images/landing/shot-vuon-sang-sm.webp 960w, /images/landing/shot-vuon-sang.webp 1920w"
