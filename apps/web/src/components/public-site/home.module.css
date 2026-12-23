@@ -28,6 +28,10 @@
   text-wrap: balance;
 }
 
+.home > header {
+  background: rgb(255 255 255 / 94%);
+}
+
 .home p,
 .home dd {
   margin: 0;
@@ -136,6 +140,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: clamp(24px, 3vw, 44px);
   padding: clamp(48px, 7vw, 104px) var(--gutter);
+  scroll-margin-top: 72px;
 }
 
 .morning {
@@ -150,6 +155,11 @@
   padding-block-start: 0;
   background: var(--dusk);
   color: #2b1206;
+}
+
+.tailor {
+  background: #f5b8c8;
+  color: #3d0a20;
 }
 
 .night {
@@ -277,8 +287,7 @@
   list-style: none;
 }
 
-.jobs li,
-.phones li {
+.jobs li {
   display: grid;
   align-content: start;
   gap: 8px;
@@ -295,28 +304,6 @@
 .pocket {
   background: var(--plate);
   color: #fff;
-}
-
-.phones {
-  display: flex;
-  gap: clamp(20px, 3vw, 44px);
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 4px var(--gutter) 20px;
-  overflow-x: auto;
-  list-style: none;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: var(--gutter);
-}
-
-.phones li {
-  flex: 0 0 clamp(200px, 19vw, 270px);
-  scroll-snap-align: start;
-}
-
-.phones img {
-  inline-size: 100%;
-  block-size: auto;
-  margin-block-end: 10px;
 }
 
 .quests {
@@ -367,11 +354,6 @@
   object-fit: cover;
 }
 
-.exams .theory {
-  inline-size: min(100%, 420px);
-  aspect-ratio: auto;
-}
-
 .exams ol {
   display: grid;
   gap: 0 24px;
@@ -396,21 +378,25 @@
 }
 
 .places li {
+  position: relative;
   display: grid;
-  grid-column: span 2;
+  grid-column: span 3;
   align-content: start;
   gap: 14px;
 }
 
-/* Bốn cảnh đầu to, ba cảnh sau nhỏ hơn */
-.places li:nth-child(-n + 4) {
-  grid-column: span 3;
+/* Nhịp to nhỏ xen kẽ: 4-2, 2-4, 3-3 */
+.places li:is(:nth-child(1), :nth-child(4)) {
+  grid-column: span 4;
+}
+
+.places li:is(:nth-child(2), :nth-child(3)) {
+  grid-column: span 2;
 }
 
 .places img {
   inline-size: 100%;
-  block-size: auto;
-  aspect-ratio: 16 / 9;
+  block-size: clamp(260px, 30vw, 480px);
   object-fit: cover;
 }
 
@@ -435,32 +421,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px 32px;
-}
-
-.cars {
-  display: flex;
-  gap: 12px;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 4px var(--gutter) 14px;
-  overflow-x: auto;
-  list-style: none;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: var(--gutter);
-}
-
-.cars li {
-  flex: 0 0 clamp(170px, 19vw, 250px);
-  scroll-snap-align: start;
-  font-weight: 700;
-  text-align: center;
-}
-
-.cars img {
-  inline-size: 100%;
-  block-size: auto;
-  margin-block-end: 8px;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
 }
 
 .games {
@@ -513,40 +473,72 @@
 
 /* Câu hỏi và lối sang cẩm nang */
 .ask {
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   background: #fff;
 }
 
 .ask dl {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 28px 40px;
   margin: 28px 0 0;
 }
 
 .ask dt {
   margin-block-end: 6px;
-  font-size: 1.08rem;
+  font-size: 1.15rem;
   font-weight: 700;
 }
 
 .ask nav {
   display: grid;
-  align-content: end;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .ask nav a {
-  display: flex;
-  align-items: center;
-  min-block-size: 48px;
-  border-block-end: 1px solid #cfd8cb;
-  color: var(--plate);
-  font-weight: 700;
+  position: relative;
+  display: grid;
+  grid-column: span 2;
+  align-content: end;
+  min-block-size: 240px;
+  padding: 20px;
+  overflow: hidden;
+  color: #fff;
+  line-height: 1.5;
 }
 
-.ask nav a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.ask nav a:nth-child(-n + 2) {
+  grid-column: span 3;
+  min-block-size: 300px;
+}
+
+.ask nav img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  transition: scale 0.4s ease-out;
+}
+
+.ask nav a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 30%, rgb(8 34 20 / 88%));
+}
+
+.ask nav :is(strong, span) {
+  position: relative;
+  z-index: 1;
+}
+
+.ask nav strong {
+  font-size: clamp(1.25rem, 2vw, 1.7rem);
+}
+
+.ask nav a:hover img {
+  scale: 1.05;
 }
 
 .last {
@@ -580,8 +572,7 @@
   .aside,
   .trio,
   .quests,
-  .exams,
-  .ask {
+  .exams {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -595,12 +586,17 @@
     aspect-ratio: 4 / 3;
   }
 
+  .ask nav a:nth-child(n) {
+    grid-column: 1 / -1;
+    min-block-size: 180px;
+  }
+
   .story > img {
     grid-area: auto;
   }
 
   .places li,
-  .places li:nth-child(-n + 4) {
+  .places li:nth-child(n) {
     grid-column: 1 / -1;
   }
 }
@@ -627,8 +623,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .jobs,
-  .ask dl {
+  .jobs {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
@@ -674,5 +669,17 @@
     grid-row: 2;
     min-block-size: 46svh;
     object-position: 72% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.home) {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask nav img {
+    transition: none;
   }
 }
