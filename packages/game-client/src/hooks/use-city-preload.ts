@@ -10,7 +10,8 @@ export function canPreloadCity(fps: number, frameP95Ms: number) {
 
 /** Chỉ dựng dữ liệu worker khi vườn đã ổn định; dừng nếu tranh CPU với khung hình. */
 export function useCityPreload(bridge: GameBridge, enabled: boolean) {
-  const attempted = useRef(false);
+  // Vào nhà ngó một lát cũng làm nhịp vườn đổi và dừng việc dựng, nên cho thử lại vài lần.
+  const triesLeft = useRef(3);
   useEffect(() => {
     const { connection, deviceMemory } = navigator as Navigator & {
       connection?: { saveData?: boolean };
@@ -18,7 +19,7 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
     };
     if (
       !enabled ||
-      attempted.current ||
+      !triesLeft.current ||
       connection?.saveData ||
       (deviceMemory !== undefined && deviceMemory < 8) ||
       typeof Worker === "undefined"
@@ -29,18 +30,20 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
     let slow = 0;
     let resource: ReturnType<typeof loadHanoiGeometry> | undefined;
     const start = () => {
-      attempted.current = true;
+      triesLeft.current--;
       try {
         resource = loadHanoiGeometry(HANOI_MAP, "street", true, false, true);
         void resource.promise.then(
           ({ bytes, buildMs }) => {
             resource = undefined;
+            triesLeft.current = 0;
             performance.mark("hanoi-geometry-preloaded", {
               detail: { bytes, buildMs },
             });
           },
           () => {
             resource = undefined;
+            samples = slow = 0;
           },
         );
       } catch {
@@ -54,7 +57,7 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
         if (slow >= 2) resource.cancel();
         return;
       }
-      if (attempted.current) return;
+      if (!triesLeft.current) return;
       if (!canPreloadCity(event.fps, event.frameP95Ms)) {
         samples = 0;
         return;
