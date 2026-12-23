@@ -1,3 +1,4 @@
+export { roomGeometry } from './interior/home-room';
 export { ChickenCoop, type CoopTier } from "./coop";
 export { DecorLayer } from "./decor";
 export { House, type HouseLevel } from "./house";

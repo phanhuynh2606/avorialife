@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Bấm vào nhà trong vườn rồi chọn Vào nhà để xem phòng có sẵn giường, bàn và ghế.",
       "Bàn Tỷ Phú không còn bị nút rời bàn che khuất. Các nút góc nhìn và âm thanh đã tách rõ.",
       "Sảnh trò chơi dễ cuộn hơn trên điện thoại. Nút bật nghe không còn che bàn chơi, các lá bài trên tay dễ chọn hơn.",
       "Caro có ô phóng to lớn hơn. Ô Ăn Quan hiện rõ lượt chơi và hai hướng rải. Nút ở chòi câu cá cũng dễ chạm hơn.",
