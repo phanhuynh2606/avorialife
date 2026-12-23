@@ -326,10 +326,10 @@ export const vehicleDriverDoor = (code: VehicleCode) =>
   MODELS[code]?.driverDoor ?? null;
 
 export function vehicleModelUrl(code: VehicleCode) {
-  const { url, plateMount, driverDoor } = MODELS[code]!;
+  const { url, driverDoor } = MODELS[code]!;
   if (driverDoor) return `${url}?v=materials-2`;
-  // Bypass cached GLBs that still have a sample plate baked into the body.
-  return plateMount ? `${url}?v=dynamic-plate-2` : url;
+  // Đổi số khi thay GLB xe hai bánh, để máy người chơi không giữ bản cũ.
+  return `${url}?v=hai-banh-3`;
 }
 
 export const CAR_CLIP_DURATION = 2.4;
