@@ -1,0 +1,21 @@
+import { VEHICLES } from "@avoria/game-config";
+import { describe, expect, it } from "vitest";
+import { unlocksBetween } from "../src/components/UnlockCard";
+
+const labels = (level: number) => unlocksBetween(level - 1, level).items.map((i) => i.label).join("\n");
+
+describe("Thẻ mở khoá khi lên cấp", () => {
+  it("giới thiệu mọi xe phải mua đúng cấp mở; xe đạp miễn phí chỉ có một dòng", () => {
+    for (const v of Object.values(VEHICLES).filter((x) => x.priceXu > 0))
+      expect(labels(v.unlockLevel)).toContain(`${v.name} ở `);
+    expect(labels(VEHICLES.bicycle!.unlockLevel).match(/xe đạp/gi)).toHaveLength(1);
+  });
+
+  it("báo hạt giống mới, Kết hôn và Hợp tác xã; không hứa tính năng chưa làm", () => {
+    expect(labels(13)).toContain("Hạt giống Bí Đỏ ở tiệm Chú Sáu");
+    expect(labels(8)).not.toContain("Sen Hồ Tây");
+    expect(labels(30)).toContain("Kết Hôn");
+    expect(labels(35)).toContain("Hợp tác xã");
+    expect(unlocksBetween(25, 27).items).toEqual([]);
+  });
+});
