@@ -329,7 +329,7 @@ export function vehicleModelUrl(code: VehicleCode) {
   const { url, driverDoor } = MODELS[code]!;
   if (driverDoor) return `${url}?v=materials-2`;
   // Đổi số khi thay GLB xe hai bánh, để máy người chơi không giữ bản cũ.
-  return `${url}?v=hai-banh-3`;
+  return `${url}?v=hai-banh-4`;
 }
 
 export const CAR_CLIP_DURATION = 2.4;
