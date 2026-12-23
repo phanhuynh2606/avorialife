@@ -80,6 +80,8 @@ function MarkerBatch({ points, mark, height }: MarkerBatchProps) {
     transform.quaternion.copy(camera.quaternion);
     for (const [index, position] of positions.entries()) {
       transform.position.copy(position);
+      // Thu nhỏ dần rồi ẩn khi camera tới gần, nếu không biển che cả màn hình.
+      transform.scale.setScalar(THREE.MathUtils.clamp((camera.position.distanceTo(position) - 3) / 5, 0, 1));
       transform.updateMatrix();
       mesh.setMatrixAt(index, transform.matrix);
     }

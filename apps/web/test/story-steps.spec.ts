@@ -79,4 +79,7 @@ it("ghi rõ hành động và đối tượng cho mọi bước truyện và chu
   expect(steps.join(" ")).not.toMatch(/Mục tiêu|crop_|dish_/);
   expect(steps).toContain("Nói chuyện với Bác sĩ Tâm 0/3");
   expect(steps).toContain("Câu Cá Tra Khổng Lồ 0/1");
+  expect(steps).toContain("Câu cá ở Khu Câu Cá Bến Sen 0/1");
+  expect(steps).toContain("Nhận nuôi chó ở Phòng khám Thú y 0/1");
+  expect(steps).toContain("Làm 1 ca Dọn rác ở Công Viên Bến Sen (0/1)");
 });

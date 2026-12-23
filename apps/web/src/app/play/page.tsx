@@ -753,6 +753,13 @@ export default function PlayPage() {
     if (tutorialAction === "gift") return setGiftOpen(true);
     reopenTutorial();
   };
+  const goToStoryPlace = visiting || guest ? undefined : (code: string) => {
+    closeModals();
+    setStoryOpen(false);
+    setSideOpen(null);
+    setNavTarget(code);
+    if (place !== "city") joinCity();
+  };
   const hudAppBadges = {
     [PHONE_APP.QUESTS]: badges.quest,
     [PHONE_APP.GIFTS]: badges.gift,
@@ -1222,12 +1229,12 @@ export default function PlayPage() {
         document.body,
       )}
       {dialogSceneReady && storyOpen && story && !activeTutorial && !unlock && !guidancePaused && createPortal(
-        <StoryDialog key={`${story.code}:${story.status}`} story={story} onClose={() => setStoryOpen(false)} onChanged={refreshAll} />,
+        <StoryDialog key={`${story.code}:${story.status}`} story={story} onClose={() => setStoryOpen(false)} onChanged={refreshAll} onNavigate={goToStoryPlace} />,
         document.body,
       )}
       {dialogSceneReady && (() => {
         const q = sideOpen && sideQuests.find((x) => x.code === sideOpen);
-        return q && createPortal(<StoryDialog key={`${q.code}:${q.status}`} story={q} onClose={() => setSideOpen(null)} onChanged={refreshAll} />, document.body);
+        return q && createPortal(<StoryDialog key={`${q.code}:${q.status}`} story={q} onClose={() => setSideOpen(null)} onChanged={refreshAll} onNavigate={goToStoryPlace} />, document.body);
       })()}
       {friendsOpen && profile && createPortal(hudPanels[PHONE_APP.FRIENDS](), document.body)}
       {ordersOpen && profile && createPortal(hudPanels[PHONE_APP.ORDERS](), document.body)}
