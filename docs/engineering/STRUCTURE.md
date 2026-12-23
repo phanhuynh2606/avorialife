@@ -100,7 +100,8 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
 - `admin.ts`: schema Admin, gồm phản hồi publish config và xuất Markdown wiki. `ids.ts`: schema định danh dùng chung.
-- `auth.ts`: hợp đồng đăng ký, đăng nhập và tiến độ/nhận thưởng mời bạn.
+- `auth.ts` chứa hợp đồng đăng ký, đăng nhập, đặt lại mật khẩu và tiến độ/nhận thưởng mời bạn.
+- Web dùng `RecoveryForm` cho `/forgot-password` và `/reset-password`. API gửi thư qua `auth/services/reset-mail.ts` và dùng chung `revokeSessions` với Admin.
 - `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
 - `shipper.ts` khai báo bảng đơn, snapshot đơn đang chạy, lệnh và biên nhận của `/v1/shipper`.
 - `weather.ts` định nghĩa phản hồi `GET /v1/world/weather` cho HUD và cảnh 3D.

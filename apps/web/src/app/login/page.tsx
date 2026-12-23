@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { AuthShell, PasswordInput } from "../../components/AuthShell";
 import { EmbeddedBrowserBanner } from "../../components/public-site/EmbeddedBrowserBanner";
-import { ApiError, login } from "../../lib/api";
+import { ApiError, login, recoveryEnabled } from "../../lib/api";
 import { prefetchGame } from "../../lib/loading-background";
 
 // Lỗi nói rõ nguyên nhân và cách xử lý (bài học Avatar, task 19)
@@ -32,12 +32,14 @@ function explain(e: unknown): { text: string; fix?: React.ReactNode } {
 
 export default function LoginPage() {
   const router = useRouter();
+  const [canReset, setCanReset] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReturnType<typeof explain> | null>(null);
   // Bị máy khác đăng nhập đè (api.ts chuyển về đây kèm ?replaced=1)
   useEffect(() => {
+    void recoveryEnabled().then(setCanReset, () => setCanReset(false));
     if (new URLSearchParams(window.location.search).has("replaced"))
       setError({
         text: "Tài khoản vừa đăng nhập ở máy khác.",
@@ -113,6 +115,9 @@ export default function LoginPage() {
         >
           {busy ? "Đang vào…" : "Đăng nhập"}
         </button>
+        <Link href={canReset ? "/forgot-password" : "/lien-he"}>
+          {canReset ? "Quên mật khẩu?" : "Liên hệ hỗ trợ"}
+        </Link>
       </form>
     </AuthShell>
   );
