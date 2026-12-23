@@ -1,6 +1,6 @@
-import { Html } from "@react-three/drei";
+import { Html, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import {
   MARKET_STOCK,
@@ -183,6 +183,13 @@ export function NpcShopRoom({
         <planeGeometry args={[def.w, def.d]} />
         <meshStandardMaterial color={style.floor} roughness={0.83} />
       </mesh>
+      {def.service === POI_SERVICE.MARKET && (
+        <Suspense fallback={null}>
+          {[MARKET_STOCK.PRODUCE, MARKET_STOCK.POTTERY].map((stock) => (
+            <MarketStalls key={stock} def={def} stock={stock} lowQuality={lowQuality} />
+          ))}
+        </Suspense>
+      )}
       {furnishings.box.length > 0 && (
         <InstanceBatch shape="box" parts={furnishings.box} />
       )}
@@ -239,6 +246,55 @@ export function NpcShopRoom({
         </Html>
       )}
     </>
+  );
+}
+
+function MarketStalls({
+  def,
+  stock,
+  lowQuality,
+}: Pick<NpcShopRoomProps, "def" | "lowQuality"> & { stock: string }) {
+  const fixtures = useMemo(
+    () => def.fixtures.filter((f) => f.stock === stock),
+    [def, stock],
+  );
+  const url = "/models/props/cho/" + stock;
+  return (
+    <>
+      <StallBatch fixtures={fixtures} width={def.w} url={url + ".glb"} />
+      {!lowQuality && (
+        <StallBatch fixtures={fixtures} width={def.w} url={url + "_extra.glb"} />
+      )}
+    </>
+  );
+}
+
+function StallBatch({
+  fixtures,
+  width,
+  url,
+}: { fixtures: NpcShopDef["fixtures"]; width: number; url: string }) {
+  const { scene } = useGLTF(url, false, true);
+  const model = scene.children[0] as THREE.Mesh;
+  const batch = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = batch.current!;
+    const pose = new THREE.Matrix4();
+    fixtures.forEach(({ x, y, w, h }, i) => {
+      pose.makeRotationY(x < width / 2 ? Math.PI / 2 : -Math.PI / 2);
+      pose.setPosition(x + w / 2, 0, y + h / 2);
+      // gltfpack stores the position decode transform on the mesh.
+      mesh.setMatrixAt(i, pose.multiply(model.matrix));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [fixtures, model, width]);
+  return (
+    <instancedMesh
+      ref={batch}
+      args={[model.geometry, model.material, fixtures.length]}
+      dispose={null}
+    />
   );
 }
 
@@ -372,6 +428,10 @@ function buildFurnishings(def: NpcShopDef) {
       add("box", color, [x, height / 2, z], [width, height, depth]);
 
     if (kind === NPC_SHOP_FIXTURE.MARKET_STALL) {
+      if (
+        fixture.stock === MARKET_STOCK.PRODUCE ||
+        fixture.stock === MARKET_STOCK.POTTERY
+      ) continue;
       const aisle = x < w / 2 ? 1 : -1;
       const sellerSide = x - aisle * width * 0.41;
       const counterX = x + aisle * width * 0.26;
@@ -409,24 +469,9 @@ function buildFurnishings(def: NpcShopDef) {
         const itemZ = z + (batch - 1.5) * 0.49;
         const color = DISPLAY_COLORS[batch]!;
         switch (fixture.stock) {
-          case MARKET_STOCK.PRODUCE:
-            add("box", "#b28a61", [counterX, 1.02, itemZ], [0.51, 0.09, 0.4]);
-            for (const offset of [-0.125, 0.125]) {
-              add(
-                "sphere",
-                color,
-                [counterX + offset, 1.12, itemZ],
-                [0.24, 0.23, 0.25],
-              );
-            }
-            break;
           case MARKET_STOCK.FABRIC:
             add("box", color, [counterX, 1.05, itemZ], [0.59, 0.14, 0.36]);
             add("box", runner, [counterX, 1.16, itemZ], [0.46, 0.1, 0.31]);
-            break;
-          case MARKET_STOCK.POTTERY:
-            add("sphere", color, [counterX, 1.13, itemZ], [0.31, 0.34, 0.3]);
-            add("cylinder", color, [counterX, 1.3, itemZ], [0.16, 0.13, 0.16]);
             break;
           case MARKET_STOCK.BASKETS:
             add(
