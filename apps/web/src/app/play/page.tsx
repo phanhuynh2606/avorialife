@@ -560,7 +560,6 @@ export default function PlayPage() {
       closeModals(); setBarnOpen(event.barn);
     }
     if (event.type === "openFarmProp") {
-      if (event.prop === "home" && visitingRef.current) { closeModals(); setInsideHome(true); return; }
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       closeModals();
       if (event.prop === "home") setHomeOpen(true);

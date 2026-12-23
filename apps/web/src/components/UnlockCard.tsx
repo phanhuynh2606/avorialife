@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import { playSound } from "@avoria/game-client/audio";
-import { DECOR_CONFIG, FURNITURE, CROPS_CONFIG, MINIGAME_QUEST_GUIDE, NEEDS_CONFIG, VEHICLES, VEHICLE_SHOP_POI, getLevelMilestone } from "@avoria/game-config";
+import { DECOR_CONFIG, CROPS_CONFIG, MINIGAME_QUEST_GUIDE, NEEDS_CONFIG, VEHICLES, VEHICLE_SHOP_POI, getLevelMilestone } from "@avoria/game-config";
 import type { IconName } from "./icons";
 
 // Chưa làm (Ao cá, Làm thêm, ô lưu bộ đồ) thì không khai ở đây để thẻ không hứa suông.
@@ -59,9 +59,6 @@ export function unlocksBetween(from: number, to: number) {
     // Thanh nhu cầu mở theo cấp (số mặc định; Admin đổi cấp mở thì thẻ báo lệch cấp nhưng server vẫn đúng)
     for (const decor of Object.values(DECOR_CONFIG.items)) {
       if (decor.unlockLevel === lv) items.push({ level: lv, label: `${decor.name} để trang trí vườn` });
-    }
-    for (const piece of FURNITURE) {
-      if (piece.xu && piece.level === lv) items.push({ level: lv, label: `${piece.name} trong Nhà → Nội thất` });
     }
     if (lv === NEEDS_CONFIG.hunger.unlockLevel) items.push({ level: lv, label: "Thanh No bụng: làm việc sẽ đói, ăn để no, đói thì Thể lực hồi chậm" });
     if (lv === NEEDS_CONFIG.mood.unlockLevel) items.push({ level: lv, label: "Thanh Tâm trạng: trà đá, giúp vườn bạn… để vui, vui thì thêm XP" });
