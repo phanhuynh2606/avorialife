@@ -3,8 +3,9 @@ import { HANOI_MAP } from "@avoria/game-config";
 import type { GameBridge } from "../bridge";
 import { loadHanoiGeometry } from "../hanoi/geometry-resource";
 
+/** Máy tầm trung chạy vườn khoảng 25–40 khung hình/giây cũng phải được dựng sẵn; vườn tụt 20% thì phần dưới tự dừng. */
 export function canPreloadCity(fps: number, frameP95Ms: number) {
-  return fps >= 30 && frameP95Ms <= 40;
+  return fps >= 24 && frameP95Ms <= 60;
 }
 
 /** Chỉ dựng dữ liệu worker khi vườn đã ổn định; dừng nếu tranh CPU với khung hình. */
@@ -26,11 +27,8 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
     let baseline = 0;
     let samples = 0;
     let slow = 0;
-    let idle: number | undefined;
     let resource: ReturnType<typeof loadHanoiGeometry> | undefined;
     const start = () => {
-      idle = undefined;
-      if (document.hidden) return;
       attempted.current = true;
       try {
         resource = loadHanoiGeometry(HANOI_MAP, "street", true, false, true);
@@ -59,21 +57,13 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
       if (attempted.current) return;
       if (!canPreloadCity(event.fps, event.frameP95Ms)) {
         samples = 0;
-        if (idle !== undefined) cancelIdleCallback(idle);
-        idle = undefined;
         return;
       }
-      if (idle !== undefined) return;
       // The first FPS sample may still include the loading overlay.
       baseline = samples ? Math.min(baseline, event.fps) : event.fps;
-      if (++samples < 3) return;
-      if (typeof requestIdleCallback === "function")
-        idle = requestIdleCallback(start);
-      else start();
+      // Không chờ requestIdleCallback: vườn vẽ liên tục nên lúc rảnh không bao giờ tới; phần dựng đã nằm ở worker.
+      if (++samples >= 3) start();
     });
-    return () => {
-      unsubscribe();
-      if (idle !== undefined) cancelIdleCallback(idle);
-    };
+    return unsubscribe;
   }, [bridge, enabled]);
 }

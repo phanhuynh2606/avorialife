@@ -72,6 +72,7 @@ export function prefetchOtherLoadingBackground(area: "farm" | "city") {
   if (typeof requestIdleCallback !== "function") return;
   const idle = requestIdleCallback(() => {
     void decodeBackground(src);
-  });
+    // Game vẽ liên tục nên không có timeout thì lúc rảnh không bao giờ tới.
+  }, { timeout: 3000 });
   return () => cancelIdleCallback(idle);
 }

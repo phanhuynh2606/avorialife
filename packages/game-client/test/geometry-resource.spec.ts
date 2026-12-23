@@ -4,9 +4,9 @@ import type { HanoiGeometryResponse } from "../src/hanoi/hanoi-geometry-data";
 import { canPreloadCity } from "../src/hooks/use-city-preload";
 
 it("requires both farm frame budgets before scheduling a city preload", () => {
-  expect(canPreloadCity(30, 40)).toBe(true);
-  expect(canPreloadCity(29, 20)).toBe(false);
-  expect(canPreloadCity(60, 41)).toBe(false);
+  expect(canPreloadCity(24, 60)).toBe(true);
+  expect(canPreloadCity(23, 20)).toBe(false);
+  expect(canPreloadCity(60, 61)).toBe(false);
 });
 
 class FakeWorker {
