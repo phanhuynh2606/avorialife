@@ -1,21 +1,23 @@
 // Nhà của người chơi, mỗi cấp một dáng khác hẳn (số đo ở farm/layout.ts):
 // Cấp 1 nhà tranh vách đất · Cấp 2 nhà ngói ba gian, hiên 4 cột gỗ, đèn lồng đỏ
 // · Cấp 3 nhà hai tầng: ban công, cửa chớp xanh, giàn hoa giấy, chái bếp có lò gạch và ống khói.
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useDispose } from "./hooks/use-dispose";
+import { useDisposeMeshes } from "./hooks/use-dispose-meshes";
 import * as THREE from "three/webgpu";
 import { YARD_LAMP, houseSize } from "./farm/layout";
-import { E, makeKit, slopeFrame, strawSlope, v } from "./kit";
+import { E, makeKit, strawSlope, tileSlope, v } from "./kit";
+import { surfaceTexture, type Surface } from "./surface-textures";
 import { Tree } from "./trees";
 
 // Bảng màu lấy từ ô màu của bản vẽ
 const COLORS = {
   wall: "#f6c24e",
-  stone: "#8c8a86",
+  stone: "#a5a199",
   tile: "#b9542f",
   ridge: "#9a4427",
-  wood: "#8a5230",
-  door: "#6e3f22",
+  wood: "#a3653c",
+  door: "#94572f",
   dark: "#2e2620",
   brick: "#d98a62",
   chimney: "#b55a3c",
@@ -29,10 +31,16 @@ const COLORS = {
   strawDark: "#cc9f49",
   bamboo: "#b89a55",
   trim: "#f7ecd0",
-  shutter: "#3f8268",
+  shutter: "#4a9678",
   lamp: "#ffe3a6",
+  gold: "#d9a441",
 } as const;
 type Part = keyof typeof COLORS;
+const SURFACES: Partial<Record<Part, Surface>> = {
+  wall: "plaster", mud: "plaster", mudBase: "plaster", trim: "plaster", tile: "plaster", ridge: "plaster",
+  stone: "stone", brick: "brick", chimney: "brick",
+  wood: "wood", door: "wood", shutter: "wood", bamboo: "wood",
+};
 
 export type HouseLevel = 1 | 2 | 3;
 type Opening = { x: number; w: number; y0: number; h: number; door?: boolean };
@@ -47,8 +55,16 @@ const BALCONY_POTS = [[-4.45, 0.4, 1.05], [-3.5, 2.3, 0.9], [3.5, 1.2, 0.9], [4.
 const T = 0.2; // dày tường
 const BASE = 0.55; // chân tường đá
 
+/** Tâm hàng cột hiên theo z và cao độ mép mái trên đầu cột (nhà cấp 2, 3). */
+function porchBeam(level: HouseLevel) {
+  const { D, porch } = houseSize(level),
+    z = D / 2 + porch - 0.25,
+    beamAt = level === 2 ? D / 2 : D / 2 - 0.1;
+  return { z, beamAt, y: 0.4 + (level === 2 ? 2.5 : GROUND_H3) - (z - beamAt) * Math.tan(PORCH_PITCH) - 0.05 };
+}
+
 function build(level: HouseLevel) {
-  const K = makeKit(COLORS, 11);
+  const K = makeKit(COLORS, 11, SURFACES);
   const { add, box, rnd, finish } = K;
   const { W, D, porch, wing } = houseSize(level),
     front = D / 2 + porch,
@@ -64,6 +80,8 @@ function build(level: HouseLevel) {
   add(FOOT, box(W + 0.4, P, D + porch + 0.4), [0, P / 2, porch / 2], E(0, 0, 0), 0.04);
   for (const [i, h] of (level === 1 ? [0.11] : [0.14, 0.27]).entries())
     add("stone", box(level === 1 ? 1.8 : 2.9, h, 0.32), [0, h / 2, front + 0.2 + 0.3 * (1 - i) + 0.02], E(0, 0, 0), 0.05);
+  // Gờ đá chìa mép nền, tạo bóng ngang tách thềm khỏi sân
+  if (level > 1) add("stone", box(W + 0.52, 0.07, 0.12), [0, P - 0.035, front + 0.2], E(0, 0, 0), 0.03);
 
   type Put = (p: Part, g: THREE.BufferGeometry, lx: number, y: number, lz?: number) => void;
   /** Khung gỗ quanh lỗ; cửa sổ có chấn song + nền tối phía trong, cửa đi 2 cánh ô pa-nô. */
@@ -77,10 +95,27 @@ function build(level: HouseLevel) {
     if (o.door) {
       for (const s of [-1, 1]) {
         const cx = o.x + (s * o.w) / 4;
-        put("door", box(o.w / 2 - 0.02, o.h - 0.02, 0.06), cx, y0 + o.h / 2, -0.02);
-        // Hai ô pa-nô nổi mỗi cánh
-        for (const y of [o.h * 0.3, o.h * 0.72])
-          put("wood", box(o.w / 2 - 0.2, o.h * 0.3, 0.03), cx, y0 + y, 0.025);
+        const lw = o.w / 2 - 0.02,
+          pw = lw - 0.2;
+        put("door", box(lw, o.h - 0.02, 0.06), cx, y0 + o.h / 2, -0.02);
+        // Cửa bức bàn: ô dưới pa-nô nổi hai lớp, ô giữa hẹp, ô trên song con tiện trên nền tối
+        put("wood", box(pw, o.h * 0.3, 0.03), cx, y0 + o.h * 0.22, 0.025);
+        put("door", box(pw - 0.14, o.h * 0.3 - 0.14, 0.03), cx, y0 + o.h * 0.22, 0.04);
+        put("wood", box(pw, o.h * 0.07, 0.03), cx, y0 + o.h * 0.44, 0.025);
+        put("dark", box(pw, o.h * 0.38, 0.02), cx, y0 + o.h * 0.73, 0.015);
+        for (const y of [0.54, 0.92]) put("wood", box(pw, 0.04, 0.05), cx, y0 + o.h * y, 0.03);
+        for (let i = 0, n = Math.max(3, Math.round(pw / 0.11)); i <= n; i++)
+          put("wood", new THREE.CylinderGeometry(0.014, 0.02, o.h * 0.38, 6), cx - pw / 2 + (i * pw) / n, y0 + o.h * 0.73, 0.035);
+        // Vòng đồng tay nắm sát mép hai cánh
+        const hx = o.x + s * 0.09;
+        put("gold", new THREE.CylinderGeometry(0.035, 0.035, 0.02, 10).rotateX(Math.PI / 2), hx, y0 + o.h * 0.47, 0.025);
+        put("gold", new THREE.TorusGeometry(0.045, 0.009, 5, 14), hx, y0 + o.h * 0.47 - 0.045, 0.045);
+      }
+      // Ngạch cửa gỗ + đôi mắt cửa tròn trên lanh tô
+      put("wood", box(o.w + 2 * f, 0.09, 0.16), o.x, y0 + 0.045, 0.06);
+      for (const s of [-1, 1]) {
+        put("wood", new THREE.CylinderGeometry(0.075, 0.075, 0.05, 14).rotateX(Math.PI / 2), o.x + s * o.w * 0.2, y0 + o.h + f / 2 + 0.01, fz + 0.05);
+        put("gold", new THREE.CylinderGeometry(0.03, 0.03, 0.02, 10).rotateX(Math.PI / 2), o.x + s * o.w * 0.2, y0 + o.h + f / 2 + 0.01, fz + 0.08);
       }
       return;
     }
@@ -117,7 +152,7 @@ function build(level: HouseLevel) {
     if (cur < len / 2) put(WALL, box(len / 2 - cur, h, T), (cur + len / 2) / 2, floor + h / 2);
     if (floor !== P) return;
     // Chân tường đá: chừa lỗ cửa đi để không chắn lối
-    const doors = holes.filter((o) => o.door);
+    const doors = holes.filter((o) => o.door).sort((a, b) => a.x - b.x);
     let c2 = -len / 2;
     for (const o of [...doors, { x: len / 2 + 1, w: 0 } as Opening]) {
       const l = Math.min(o.x - o.w / 2, len / 2);
@@ -146,26 +181,8 @@ function build(level: HouseLevel) {
       add(WALL, new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false }).rotateY(Math.PI / 2), [s > 0 ? w / 2 - T : -w / 2, y, cz], E(0, 0, 0), 0.03);
   };
 
-  /** Mặt mái ngói: tấm mái, gân ngói ống dọc mỗi 0,26 m, hàng ngói ngang so le mỗi 0,38 m, ván diềm mép dưới. */
-  const tiles = (topEdge: THREE.Vector3, down: THREE.Vector3, across: THREE.Vector3, len: number, width: number) => {
-    const { q, normal, across: ax } = slopeFrame(down, across);
-    const d = down.clone().normalize();
-    add("tile", box(width, 0.08, len), topEdge.clone().addScaledVector(d, len / 2), q, 0.03);
-    const n = Math.round(width / 0.26);
-    const qRib = q.clone().multiply(new THREE.Quaternion().setFromEuler(E(Math.PI / 2, 0, 0)));
-    for (let i = 0; i <= n; i++) {
-      const p = topEdge
-        .clone()
-        .addScaledVector(ax, -width / 2 + (i * width) / n)
-        .addScaledVector(d, len / 2)
-        .addScaledVector(normal, 0.07);
-      add("tile", new THREE.CylinderGeometry(0.07, 0.07, len, 6, 1, true), p, qRib, 0.12);
-    }
-    // Hàng ngói ngang: mỗi hàng là một gờ nhô thấp tạo bậc
-    for (let s = 0.38; s < len; s += 0.38)
-      add("tile", box(width, 0.05, 0.12), topEdge.clone().addScaledVector(d, s).addScaledVector(normal, 0.1), q, 0.06);
-    add("ridge", box(width, 0.16, 0.08), topEdge.clone().addScaledVector(d, len).addScaledVector(normal, 0.02), q);
-  };
+  const tiles = (topEdge: THREE.Vector3, down: THREE.Vector3, across: THREE.Vector3, len: number, width: number) =>
+    tileSlope(K, ["tile", "ridge"], topEdge, down, across, len, width);
   /** Mái ngói hai dốc + bờ nóc cuộn đầu cho khối nhà `w` × `d`; `eave` là phần chìa mái trước và sau. */
   const gableRoof = (w: number, d: number, y: number, cz: number, eave: [number, number]) => {
     const rw = w + 0.8,
@@ -199,21 +216,35 @@ function build(level: HouseLevel) {
     return finish();
   }
 
+  /** Đèn lồng Hội An: bầu lụa đỏ, nan tre dọc, đai vàng hai đầu và tua rua. */
+  const lantern = (x: number, y: number, z: number) => {
+    add("dark", box(0.012, 0.16, 0.012), [x, y + 0.3, z]);
+    add("lantern", new THREE.SphereGeometry(0.19, 16, 10).scale(1, 1.1, 1), [x, y, z], E(0, 0, 0), 0.05);
+    for (let k = 0; k < 6; k++) add("gold", new THREE.TorusGeometry(0.192, 0.005, 3, 20).scale(1, 1.1, 1), [x, y, z], E(0, (k * Math.PI) / 6, 0), 0.03);
+    for (const dy of [-0.2, 0.2]) add("gold", new THREE.CylinderGeometry(0.085, 0.085, 0.045, 12), [x, y + dy, z], E(0, 0, 0), 0.03);
+    add("gold", new THREE.SphereGeometry(0.028, 8, 6), [x, y - 0.26, z], E(0, 0, 0), 0);
+    add("lantern", new THREE.CylinderGeometry(0.014, 0.034, 0.2, 8), [x, y - 0.38, z], E(0, 0, 0), 0.05);
+  };
+
   // ── Hiên: 4 cột gỗ kê bệ đá, xà ngang, đèn lồng đỏ
-  const cz = front - 0.25,
-    beamAt = level === 2 ? D / 2 : D / 2 - 0.1,
-    roofAt = top - (cz - beamAt) * Math.tan(PORCH_PITCH) - 0.05;
+  const { z: cz, beamAt, y: roofAt } = porchBeam(level);
   const xs = [-W / 2 + 0.3, -W / 6, W / 6, W / 2 - 0.3];
   for (const x of xs) {
-    add("stone", box(0.4, 0.45, 0.4), [x, P + 0.225, cz], E(0, 0, 0), 0.05);
+    add("stone", box(0.42, 0.3, 0.42), [x, P + 0.15, cz], E(0, 0, 0), 0.05);
+    add("stone", new THREE.CylinderGeometry(0.17, 0.2, 0.16, 14), [x, P + 0.37, cz], E(0, 0, 0), 0.04); // chân tảng tròn
     add("wood", new THREE.CylinderGeometry(0.13, 0.14, roofAt - P - 0.45, 10), [x, (roofAt + P + 0.45) / 2, cz]);
   }
   add("wood", box(W - 0.3, 0.18, 0.16), [0, roofAt - 0.09, cz]);
-  for (const x of level === 2 ? [-3.7, -2.3, 2.3, 3.7] : [-0.95, 0.95]) {
-    add("dark", box(0.02, 0.22, 0.02), [x, roofAt - 0.28, cz]);
-    add("lantern", new THREE.SphereGeometry(0.17, 10, 8).scale(1, 1.25, 1), [x, roofAt - 0.56, cz], E(0, 0, 0), 0.05);
-    for (const dy of [-0.21, 0.21]) add("dark", new THREE.CylinderGeometry(0.075, 0.075, 0.04, 8), [x, roofAt - 0.56 + dy, cz]);
+  // Diềm gỗ con tiện giữa các cột: hai thanh ngang kẹp hàng song ngắn, nẹp góc cong đỡ hai đầu
+  for (let i = 0; i < xs.length - 1; i++) {
+    const x0 = xs[i]! + 0.14,
+      x1 = xs[i + 1]! - 0.14,
+      n = Math.round((x1 - x0) / 0.13);
+    add("wood", box(x1 - x0, 0.045, 0.06), [(x0 + x1) / 2, roofAt - 0.4, cz], E(0, 0, 0), 0.04);
+    for (let k = 1; k < n; k++) add("wood", new THREE.CylinderGeometry(0.015, 0.022, 0.2, 6), [x0 + ((x1 - x0) * k) / n, roofAt - 0.28, cz]);
+    for (const [x, s] of [[x0, 1], [x1, -1]] as const) add("wood", box(0.05, 0.34, 0.05), [x + s * 0.1, roofAt - 0.52, cz], E(0, 0, -s * 0.75), 0.04);
   }
+  for (const x of level === 2 ? [-3.7, -2.3, 2.3, 3.7] : [-1.28, 1.28]) lantern(x, roofAt - 0.72, cz);
   porchRoof(beamAt, top);
 
   if (level === 2) {
@@ -269,6 +300,9 @@ function build(level: HouseLevel) {
         z = front + YARD_LAMP.out;
       add("stone", box(0.3, 0.2, 0.3), [x, 0.1, z], E(0, 0, 0), 0.04);
       add("dark", new THREE.CylinderGeometry(0.045, 0.06, 1.7, 8), [x, 1, z]);
+      // vòng đai chân, thân và cổ đèn
+      for (const [y, r] of [[0.24, 0.1], [0.95, 0.07], [1.78, 0.09]] as const) add("dark", new THREE.CylinderGeometry(r * 0.75, r, 0.07, 10), [x, y, z]);
+      for (let k = 0; k < 4; k++) add("dark", new THREE.TorusGeometry(0.176, 0.008, 4, 12, Math.PI).rotateZ(-Math.PI / 2), [x, 1.98, z], E(0, (k * Math.PI) / 2, 0));
       add("lamp", new THREE.SphereGeometry(0.17, 10, 8), [x, 1.98, z], E(0, 0, 0), 0);
       add("dark", new THREE.ConeGeometry(0.2, 0.12, 8), [x, 2.18, z]);
     }
@@ -319,14 +353,18 @@ export function House(props: { inscription?: string | null; position?: [number, 
   const level = props.level ?? 1;
   const geos = useMemo(() => build(level), [level]);
   useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
+  const meshRefs = useRef<(THREE.Mesh | null)[]>([]);
+  useDisposeMeshes(() => meshRefs.current);
   return (
     <group position={props.position ?? [-7, 0, -5]} rotation-y={props.rotationY ?? 0}>
-      {props.inscription && <Plaque text={props.inscription} porch={level !== 1} />}
-      {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} castShadow={p !== "smoke"} receiveShadow userData={{ camBlock: p !== "smoke" }}>
+      {props.inscription && <Plaque text={props.inscription} level={level} />}
+      {geos.map(([p, g], index) => (
+        <mesh key={p} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={g} dispose={null} castShadow={p !== "smoke"} receiveShadow userData={{ camBlock: p !== "smoke" }}>
           <meshStandardMaterial
             vertexColors
-            roughness={p === "jar" ? 0.4 : 0.85}
+            map={SURFACES[p] ? surfaceTexture(SURFACES[p]) : null}
+            roughness={p === "jar" || p === "gold" ? 0.4 : 0.85}
+            metalness={p === "gold" ? 0.35 : 0}
             flatShading={p === "tile" || p === "smoke" || p === "straw" || p === "strawDark"}
             side={p === "tile" ? THREE.DoubleSide : THREE.FrontSide}
             emissive={GLOW[p] ? COLORS[p] : "#000000"}
@@ -343,7 +381,7 @@ export function House(props: { inscription?: string | null; position?: [number, 
   );
 }
 
-function Plaque({ text, porch }: { text: string; porch: boolean }) {
+function Plaque({ text, level }: { text: string; level: HouseLevel }) {
   const face = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 960;
@@ -376,8 +414,10 @@ function Plaque({ text, porch }: { text: string; porch: boolean }) {
     return texture;
   }, [text]);
   useDispose(face, texture => texture.dispose());
+  // Có hiên thì treo trước hàng con tiện dưới xà, không bị gỗ che chữ
+  const beam = porchBeam(level);
   return (
-    <group position={porch ? [0, 2.08, 4.02] : [0, 2.08, 2.87]}>
+    <group position={level === 1 ? [0, 2.08, 2.87] : [0, beam.y - 0.36, beam.z + 0.13]}>
       <mesh>
         <boxGeometry args={[2.12, 0.49, 0.11]} />
         <meshStandardMaterial color="#811b12" />

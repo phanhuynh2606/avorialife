@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Nhà, sân và lán xe được làm lại chi tiết hơn: cửa gỗ chạm, đèn lồng có tua, bếp củi, giếng đá, bộ ấm trà. Quán Chú Sáu, Anh Tín và nhà hàng xóm cũng có diện mạo mới.",
       "Bấm nhà trong vườn để vào phòng, sắp xếp nội thất và xem nhà bạn khi thăm vườn. Nhà cấp 3 có thêm tầng trên và ban công.",
       "Nhắn tin riêng với bạn bè: mở Bạn bè rồi chọn Nhắn tin. Tin chưa đọc có số báo trên biểu tượng.",
       "Điện thoại xoay ngang: khung gần kín màn, các ứng dụng hiện đủ nội dung.",

@@ -2,6 +2,7 @@
 // màu từng thanh lệch nhẹ qua vertex color, hạt giống cố định nên công trình nào cũng y hệt nhau.
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { surfaceUV, type Surface } from "./surface-textures";
 
 export type V3 = [number, number, number];
 export const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -25,7 +26,8 @@ export function slopeFrame(down: THREE.Vector3, across: THREE.Vector3) {
   return { q, normal: y, across: x };
 }
 
-export function makeKit<P extends string>(colors: Record<P, string>, seed = 7) {
+/** `surfaces`: vật liệu nào có vân (gỗ, vữa, đá, gạch) thì hình được ghi lại UV theo mét cho ảnh `surfaceTexture`. */
+export function makeKit<P extends string>(colors: Record<P, string>, seed = 7, surfaces: Partial<Record<P, Surface>> = {}) {
   const parts = Object.fromEntries(
     Object.keys(colors).map((p) => [p, [] as THREE.BufferGeometry[]]),
   ) as Record<P, THREE.BufferGeometry[]>;
@@ -44,8 +46,12 @@ export function makeKit<P extends string>(colors: Record<P, string>, seed = 7) {
   ) => {
     const q = rot instanceof THREE.Quaternion ? rot : new THREE.Quaternion().setFromEuler(rot);
     m.compose(Array.isArray(pos) ? v(...pos) : pos, q, new THREE.Vector3(1, 1, 1));
-    const transformed = g.applyMatrix4(m);
-    const geo = transformed.index ? transformed.toNonIndexed() : transformed;
+    const surface = surfaces[part];
+    const geo = g.index ? g.toNonIndexed() : g;
+    // lệch vân theo chỗ đặt để các thanh cạnh nhau không trùng thớ gỗ
+    if (surface === "wood") surfaceUV(geo, surface, m.elements[12]! * 0.37 + m.elements[13]! * 0.53 + m.elements[14]! * 0.71);
+    geo.applyMatrix4(m);
+    if (surface && surface !== "wood") surfaceUV(geo, surface);
     // Hình đùn (Extrude) có thêm nhóm/thuộc tính khác; chỉ giữ vị trí + pháp tuyến + uv để gộp được
     for (const k of Object.keys(geo.attributes))
       if (!["position", "normal", "uv"].includes(k)) geo.deleteAttribute(k);
@@ -108,6 +114,25 @@ export function strawSlope<P extends string>({ add, box, rnd }: Pick<Kit<P>, "ad
       const tuft = new THREE.CylinderGeometry(0.035, 0.07, l, 3, 1, true).rotateX(-Math.PI / 2).rotateX(0.07).rotateY(rnd() * 0.16);
       add(rnd() > 0.2 ? dark : light, tuft, at, q, 0.2);
     }
+}
+
+/**
+ * Mặt mái ngói: tấm mái, gân ngói ống dọc mỗi `pitch` mét, hàng ngói ngang mỗi 0,38 m, ván diềm mép dưới.
+ * Gân ngói là ống hở nên vật liệu ngói phải vẽ hai mặt. `top` là giữa mép trên.
+ */
+export function tileSlope<P extends string>({ add, box }: Pick<Kit<P>, "add" | "box">, [tile, ridge]: readonly [P, P], top: THREE.Vector3, down: THREE.Vector3, along: THREE.Vector3, len: number, width: number, pitch = 0.26) {
+  const { q, normal, across } = slopeFrame(down, along);
+  const d = down.clone().normalize();
+  add(tile, box(width, 0.08, len), top.clone().addScaledVector(d, len / 2), q, 0.03);
+  const n = Math.round(width / pitch);
+  const qRib = q.clone().multiply(new THREE.Quaternion().setFromEuler(E(Math.PI / 2, 0, 0)));
+  for (let i = 0; i <= n; i++) {
+    const p = top.clone().addScaledVector(across, -width / 2 + (i * width) / n).addScaledVector(d, len / 2).addScaledVector(normal, 0.07);
+    add(tile, new THREE.CylinderGeometry(0.07, 0.07, len, 6, 1, true), p, qRib, 0.12);
+  }
+  // Mỗi hàng ngói ngang là một gờ nhô thấp tạo bậc
+  for (let s = 0.38; s < len; s += 0.38) add(tile, box(width, 0.05, 0.12), top.clone().addScaledVector(d, s).addScaledVector(normal, 0.1), q, 0.06);
+  add(ridge, box(width, 0.16, 0.08), top.clone().addScaledVector(d, len).addScaledVector(normal, 0.02), q);
 }
 
 /** Mảng đất, vũng nước nằm sát mặt sân: mép lượn không đều để không thành hình đĩa. */

@@ -16,7 +16,8 @@ import { QUALITY, type Quality } from "./world";
 // không cắt mảng có viền (cách cũ trông như giấy dán). Texture chỉ là vân xám (nét lá + hạt), màu do đỉnh quyết định.
 // Luật dựng cảnh 29: không dùng ảnh chụp thật.
 import { BAMBOO_SPOTS, FARM, HD, HOUSE_TREES, HW, PATH, PLOT, courtyard, houseSize, potLine, pondFloor, plotCenters, pondEdge, pondInset, smooth } from "./farm/layout";
-import { buildYardGeometry } from "./farm/yard-geometry";
+import { YARD_SURFACES, buildYardGeometry } from "./farm/yard-geometry";
+import { surfaceTexture } from "./surface-textures";
 import { restoreGeometry } from "./geometry-transfer";
 import type { FarmGeometryResponse } from "./farm/farm-geometry";
 import { keepYardWorkerForCity } from "./hanoi/geometry-resource";
@@ -529,7 +530,8 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
         <mesh key={p} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={g} dispose={null} castShadow={p !== "lily" && p !== "straw"} receiveShadow material={FLOAT.has(p) ? floatMat(p) : undefined} userData={{ camBlock: p === "roof" || p === "tileRib" }}>
           {!FLOAT.has(p) && <meshStandardMaterial
             vertexColors
-            roughness={p === "pot" ? 0.6 : 0.9}
+            map={YARD_SURFACES[p] ? surfaceTexture(YARD_SURFACES[p]) : null}
+            roughness={p === "pot" || p === "porcelain" ? 0.35 : p === "jar" ? 0.5 : 0.9}
             flatShading={p === "stone" || p === "bush" || p === "mound"}
             side={p === "leaf" || p === "lily" ? THREE.DoubleSide : THREE.FrontSide}
           />}

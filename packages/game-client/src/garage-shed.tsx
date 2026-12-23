@@ -6,7 +6,8 @@ import type { VehicleCode } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { useDispose } from "./hooks/use-dispose";
 import { useDisposeMeshes } from "./hooks/use-dispose-meshes";
-import { E, makeKit, v } from "./kit";
+import { E, makeKit, tileSlope, v } from "./kit";
+import { surfaceTexture, type Surface } from "./surface-textures";
 import { lampLevel } from "./lamps";
 import { curveTube } from "./trees";
 import { VehicleMesh, vehicleKindOf } from "./vehicles";
@@ -38,7 +39,7 @@ export function garageFoot(hasCar: boolean): [number, number, number, number] {
 const COLORS = {
   stone: "#9a968c",
   stoneLight: "#b4afa4",
-  pad: "#c9c1b2",
+  pad: "#c98f70",
   wood: "#8f5528",
   woodLight: "#bd7b3d",
   woodDark: "#5e3619",
@@ -48,7 +49,11 @@ const COLORS = {
   redCan: "#c93b2e",
   metal: "#6f7780",
   lampCap: "#3c3a36",
+  rubber: "#2b2927",
 } as const;
+const SURFACES: Partial<Record<keyof typeof COLORS, Surface>> = {
+  stone: "stone", stoneLight: "stone", pad: "stone", wood: "wood", woodLight: "wood", woodDark: "wood", roof: "plaster", ridge: "plaster", tileRib: "plaster",
+};
 
 let signTexCache: THREE.CanvasTexture | null = null;
 function garageSignTex() {
@@ -77,7 +82,8 @@ function garageSignTex() {
 }
 
 function buildShed(wide: boolean) {
-  const { add, box, rod, finish } = makeKit(COLORS, wide ? 83 : 79);
+  const K = makeKit(COLORS, wide ? 83 : 79, SURFACES);
+  const { add, box, rod, finish } = K;
   const { W, D, H, rise } = wide ? SHED_SIZE.wide : SHED_SIZE.normal;
 
   // ── Nền bê tông bo viền đá xám + mép vát cho xe lên xuống
@@ -129,6 +135,25 @@ function buildShed(wide: boolean) {
   add("redCan", box(0.18, 0.26, 0.12), [shelfX - 0.18, 1.11, shelfZ], E(0, 0.15, 0), 0.04);
   add("metal", box(0.32, 0.16, 0.18), [shelfX + 0.14, 1.06, shelfZ], E(0, -0.08, 0), 0.05);
 
+  // Can xăng có quai và nắp, hộp đồ nghề có quai xách
+  add("redCan", new THREE.TorusGeometry(0.045, 0.013, 5, 10, Math.PI), [shelfX - 0.2, 1.24, shelfZ], E(0, 0.15, 0), 0.03);
+  add("lampCap", new THREE.CylinderGeometry(0.022, 0.022, 0.05, 8), [shelfX - 0.11, 1.26, shelfZ], E(0, 0, 0), 0.03);
+  add("lampCap", new THREE.TorusGeometry(0.06, 0.012, 5, 10, Math.PI), [shelfX + 0.14, 1.14, shelfZ], E(0, -0.08, 0), 0.03);
+  add("lampCap", box(0.33, 0.012, 0.19), [shelfX + 0.14, 1.09, shelfZ], E(0, -0.08, 0), 0.03);
+  // Bảng treo đồ nghề và hai lốp dự phòng áp vách sau, không lấn chỗ đỗ xe
+  const toolX = shelfX + 1.25;
+  add("wood", box(0.9, 0.6, 0.03), [toolX, 1.2, backZ + 0.04], E(0, 0, 0), 0.05);
+  for (let i = 0; i < 4; i++) {
+    const tx = toolX - 0.3 + i * 0.2, h = 0.3 - i * 0.04;
+    add("metal", box(0.028, h, 0.018), [tx, 1.36 - h / 2, backZ + 0.07], E(0, 0, 0), 0.08);
+    add("metal", new THREE.TorusGeometry(0.032, 0.013, 5, 10, Math.PI * 1.5), [tx, 1.36 - h - 0.02, backZ + 0.07], E(0, 0, 0.8), 0.08);
+  }
+  for (const [i, y] of [0.72, 1.28].entries()) {
+    const wx = W / 2 - 0.75 - i * 0.12;
+    add("rubber", new THREE.TorusGeometry(0.21, 0.075, 8, 20), [wx, y, backZ + 0.1], E(0, 0, 0), 0.05);
+    add("metal", new THREE.TorusGeometry(0.135, 0.02, 6, 18), [wx, y, backZ + 0.1], E(0, 0, 0), 0.05);
+  }
+
   // ── Mái ngói đỏ 2 dốc + hàng ngói ống nổi + bờ nóc + 2 đầu đao cong
   const ovX = 0.42;
   const ovZ = 0.45;
@@ -136,23 +161,8 @@ function buildShed(wide: boolean) {
   const pitch = Math.atan2(rise, D / 2);
   const slope = halfSpan / Math.cos(pitch);
   const roofW = W + ovX * 2;
-  const ribs = Math.max(7, Math.round(roofW / 0.46));
 
-  for (const sz of [-1, 1]) {
-    const cz = (sz * halfSpan) / 2;
-    const cy = H + rise - (halfSpan / 2) * Math.tan(pitch) + 0.05;
-    add("roof", box(roofW, 0.07, slope), [0, cy, cz], E(sz * pitch, 0, 0), 0.05);
-    for (let i = 0; i <= ribs; i++) {
-      const rx = -roofW / 2 + 0.12 + (i * (roofW - 0.24)) / ribs;
-      add(
-        "tileRib",
-        new THREE.CylinderGeometry(0.042, 0.042, slope + 0.04, 6).rotateX(Math.PI / 2),
-        [rx, cy + 0.045, cz],
-        E(sz * pitch, 0, 0),
-        0.07,
-      );
-    }
-  }
+  for (const sz of [-1, 1]) tileSlope(K, ["roof", "ridge"], v(0, H + rise + 0.05, 0), v(0, -Math.tan(pitch), sz), v(1, 0, 0), slope, roofW);
   // Bờ nóc + đầu đao cong 2 bên giống cổng "VƯỜN NHÀ"
   const ridgeY = H + rise + 0.1;
   rod("ridge", v(-roofW / 2, ridgeY, 0), v(roofW / 2, ridgeY, 0), 0.075);
@@ -236,7 +246,7 @@ export const GarageShed = memo(function GarageShed({
     >
       {geos.map(([part, geo], index) => (
         <mesh key={part} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={geo} dispose={null} castShadow={castShadow} receiveShadow>
-          <meshStandardMaterial vertexColors roughness={part === "metal" ? 0.45 : 0.85} metalness={part === "metal" ? 0.35 : 0} />
+          <meshStandardMaterial vertexColors map={SURFACES[part] ? surfaceTexture(SURFACES[part]) : null} roughness={part === "metal" ? 0.45 : 0.85} metalness={part === "metal" ? 0.35 : 0} flatShading={part === "roof"} side={part === "roof" ? THREE.DoubleSide : THREE.FrontSide} />
         </mesh>
       ))}
       {/* Biển gỗ "LÁN XE" treo ngay mép ngoài diềm mái trước để không bị mái che khuất */}

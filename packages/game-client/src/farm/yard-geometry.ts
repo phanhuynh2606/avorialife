@@ -1,5 +1,6 @@
 import * as THREE from "three/webgpu";
 import { E, makeKit, v } from "../kit";
+import type { Surface } from "../surface-textures";
 import { curveTube } from "../trees";
 import { CLOTHESLINE, FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, HD, HW, PATH, PLOT, POND_LEVEL, courtyard, houseSize, innerFences, plotCenters, pondEdge, pondFloor, yardJars } from "./layout";
 
@@ -43,9 +44,10 @@ const COLORS = {
   flowerP: "#f29ab8",
   flowerY: "#f5d04a",
 } as const;
+export const YARD_SURFACES: Partial<Record<string, Surface>> = { wood: "wood", woodLight: "wood", rim: "wood", roof: "plaster", tileRib: "plaster" };
 
 export function buildYardGeometry(unlocked: number, houseLevel: number) {
-  const { add, box, rod, rnd, finish } = makeKit(COLORS, 23);
+  const { add, box, rod, rnd, finish } = makeKit(COLORS, 23, YARD_SURFACES);
   const UP = v(0, 1, 0);
   // Chum sành: thân phình, cổ thắt, miệng loe (dùng ở sân nhà và bờ ao)
   // Vai xuôi, cổ ngắn: cổ thắt sâu cũ nhìn từ trên thành 2 vòng tròn chồng nhau (hình số 8)
@@ -177,7 +179,12 @@ export function buildYardGeometry(unlocked: number, houseLevel: number) {
     const w = table ? 1.2 : 1.4,
       h = table ? 0.72 : 0.45,
       d = table ? 0.7 : 0.38;
-    add("woodLight", box(w, 0.07, d), [x, h, z]);
+    // Mặt ghép ván hở khe, diềm dưới mặt và thanh giằng chân
+    const planks = table ? 4 : 2;
+    for (let k = 0; k < planks; k++) add("woodLight", box(w, 0.055, d / planks - 0.012), [x, h, z - d / 2 + ((k + 0.5) * d) / planks], E(0, 0, 0), 0.09);
+    for (const sz of [-1, 1]) add("wood", box(w - 0.14, 0.09, 0.03), [x, h - 0.07, z + sz * (d / 2 - 0.06)]);
+    add("wood", box(w - 0.16, 0.05, 0.05), [x, h * 0.35, z]);
+    for (const sx of [-1, 1]) add("wood", box(0.05, 0.05, d - 0.12), [x + sx * (w / 2 - 0.08), h * 0.35, z]);
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) add("wood", box(0.07, h, 0.07), [x + sx * (w / 2 - 0.08), h / 2, z + sz * (d / 2 - 0.06)]);
   };
@@ -187,11 +194,23 @@ export function buildYardGeometry(unlocked: number, houseLevel: number) {
     seatZ = tz + 2.6;
   bench(seatX, seatZ, true);
   bench(seatX, seatZ - 0.75);
-  add("woodLight", box(1.4, 0.45, 0.06), [seatX, 0.75, seatZ - 0.95], E(-0.15, 0, 0), 0.06); // tựa lưng
+  // Tựa lưng: hai trụ, tay vịn trên và hàng nan đứng
+  for (const y of [0.62, 0.98]) add("woodLight", box(1.4, 0.08, 0.045), [seatX, y, seatZ - 0.95 - (y - 0.6) * 0.15], E(-0.15, 0, 0), 0.06);
+  for (let k = 0; k <= 8; k++) add("wood", box(k % 8 ? 0.045 : 0.07, 0.56, 0.035), [seatX - 0.66 + k * 0.165, 0.73, seatZ - 0.97], E(-0.15, 0, 0), 0.08);
   bench(seatX, seatZ + 0.7);
-  add("porcelain", new THREE.SphereGeometry(0.11, 10, 8).scale(1, 0.8, 1), [seatX - 0.15, 0.84, seatZ]);
-  for (const k of [0, 1, 2]) add("porcelain", new THREE.CylinderGeometry(0.04, 0.03, 0.05, 8), [seatX + 0.15 + k * 0.12, 0.78, seatZ + 0.1]);
-
+  // Khay trà: ấm có nắp, vòi, quai và bốn chén trên đĩa lót
+  const teaX = seatX - 0.12, teaY = 0.755;
+  add("wood", box(0.62, 0.025, 0.36), [teaX + 0.1, teaY, seatZ], E(0, 0, 0), 0.05);
+  add("porcelain", new THREE.LatheGeometry([[0, 0], [0.06, 0], [0.105, 0.055], [0.09, 0.115], [0.045, 0.14], [0.05, 0.15], [0.02, 0.17], [0, 0.17]].map(([r, y]) => new THREE.Vector2(r, y)), 18), [teaX, teaY + 0.013, seatZ], E(0, 0, 0), 0.02);
+  add("clothBlue", new THREE.SphereGeometry(0.018, 8, 6), [teaX, teaY + 0.195, seatZ], E(0, 0, 0), 0.02);
+  add("clothBlue", new THREE.TorusGeometry(0.103, 0.006, 5, 20).rotateX(Math.PI / 2), [teaX, teaY + 0.075, seatZ], E(0, 0, 0), 0.02);
+  add("porcelain", curveTube(v(-0.09, 0.05, 0), v(-0.15, 0.07, 0), v(-0.17, 0.14, 0), 0.02, 0.01, 6, 6), [teaX, teaY + 0.013, seatZ], E(0, 0, 0), 0.02);
+  add("porcelain", new THREE.TorusGeometry(0.045, 0.009, 6, 12, Math.PI).rotateZ(-Math.PI / 2), [teaX + 0.095, teaY + 0.085, seatZ], E(0, 0, 0), 0.02);
+  for (const [dx, dz] of [[0.2, -0.09], [0.33, -0.09], [0.2, 0.08], [0.33, 0.08]] as const) {
+    add("porcelain", new THREE.CylinderGeometry(0.05, 0.035, 0.01, 14), [teaX + dx, teaY + 0.018, seatZ + dz], E(0, 0, 0), 0.02);
+    add("porcelain", new THREE.CylinderGeometry(0.036, 0.024, 0.045, 14, 1, true), [teaX + dx, teaY + 0.045, seatZ + dz], E(0, 0, 0), 0.02);
+    add("jar", new THREE.CircleGeometry(0.033, 12).rotateX(-Math.PI / 2), [teaX + dx, teaY + 0.058, seatZ + dz], E(0, 0, 0), 0.02);
+  }
 
   // 2 chum men nâu hông trái nhà (hông phải là chái bếp cấp 3)
   for (const [x, z] of yardJars(houseLevel)) jar(x, z, 1.15);
@@ -200,11 +219,24 @@ export function buildYardGeometry(unlocked: number, houseLevel: number) {
   const { W: houseW, porch } = houseSize(houseLevel);
   const stepZ = yard.z0 + porch + 0.75; // mép ngoài bậc thềm
   for (const [dx, part] of [[-0.35, "slipper"], [0.25, "slipperRed"]] as const)
-    for (const k of [0, 1]) add(part, box(0.1, 0.03, 0.25), [hx + dx + k * 0.13, 0.03, stepZ + 0.2 + k * 0.03], E(0, (k - 0.5) * 0.25 + dx, 0), 0.05);
+    for (const k of [0, 1]) {
+      // Đế thon ở gót, bè ở mũi; hai quai chụm về kẽ ngón
+      const at: [number, number, number] = [hx + dx + k * 0.14, 0.012, stepZ + 0.2 + k * 0.03];
+      const turn = E(0, (k - 0.5) * 0.25 + dx, 0);
+      const sole = new THREE.Shape();
+      sole.moveTo(-0.035, 0.13);
+      sole.bezierCurveTo(-0.055, 0.02, -0.045, 0, -0.056, -0.07);
+      sole.bezierCurveTo(-0.06, -0.15, 0.05, -0.16, 0.056, -0.07);
+      sole.bezierCurveTo(0.05, 0, 0.05, 0.02, 0.035, 0.13);
+      sole.bezierCurveTo(0.03, 0.155, -0.03, 0.155, -0.035, 0.13);
+      add(part, new THREE.ExtrudeGeometry(sole, { depth: 0.022, bevelEnabled: false, curveSegments: 6 }).rotateX(Math.PI / 2).translate(0, 0.022, 0), at, turn, 0.04);
+      for (const s of [-1, 1]) add("cloth", curveTube(v(0, 0.022, -0.075), v(s * 0.035, 0.075, -0.03), v(s * 0.05, 0.022, 0.03), 0.008, 0.008, 6, 5), at, turn, 0.03);
+    }
   const wallX = hx + houseW / 2 - 0.5;
   add("wood", box(0.04, 1.5, 0.04), [wallX, 0.72, yard.z0 + 0.25], E(-0.22, 0, 0), 0.05);
   add("bolt", box(0.22, 0.2, 0.025), [wallX, 0.08, yard.z0 + 0.42], E(-0.22, 0, 0), 0.05);
   add("basket", new THREE.CylinderGeometry(0.26, 0.2, 0.18, 12, 1, true), [hx - 2.6, 0.09, stepZ + 0.1], E(0, 0, 0), 0.06);
+  for (const [y, r] of [[0.03, 0.21], [0.1, 0.235], [0.18, 0.262]] as const) add("basket", new THREE.TorusGeometry(r, 0.014, 5, 18).rotateX(Math.PI / 2), [hx - 2.6, y, stepZ + 0.1], E(0, 0, 0), 0.12);
   for (let i = 0; i < 7; i++)
     add("veg", new THREE.IcosahedronGeometry(0.09, 0).scale(1, 0.6, 1.4), [hx - 2.6 + rnd() * 0.3, 0.17, stepZ + 0.1 + rnd() * 0.3], E(0, rnd() * 3, 0), 0.12);
   {

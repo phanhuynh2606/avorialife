@@ -1,6 +1,7 @@
 import { FARM_NPCS } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
 import { E, makeKit, v } from "../kit";
+import type { Surface } from "../surface-textures";
 import { card, foliage, type TreeKind } from "../trees";
 
 const HW = 22,
@@ -23,8 +24,8 @@ const COLORS = {
   hedgeCards: "#bfe09a",
   hedgeCore: "#456f2c",
   hibiscusCards: "#ffffff",
-  wall: "#efd9a0",
-  wallB: "#e7c58e",
+  wall: "#fbe3a6",
+  wallB: "#f8cf74",
   tile: "#b65a35",
   bamboo: "#9fb53c",
   leaf: "#6aa338",
@@ -34,7 +35,7 @@ const COLORS = {
   far: "#a9b8bf",
   farRoof: "#9aa9b0",
   oldRoof: "#a8705a",
-  pillar: "#e9e2d2",
+  pillar: "#f6efdf",
   pillarBase: "#b9b0a0",
   gate: "#2f5a46",
   gateBlue: "#35607a",
@@ -43,8 +44,12 @@ const COLORS = {
   stoneBench: "#b8b2a6",
 } as const;
 
+export const SURROUNDINGS_SURFACES: Partial<Record<string, Surface>> = {
+  wall: "plaster", wallB: "plaster", tile: "plaster", oldRoof: "plaster", pillar: "plaster", pillarBase: "stone", post: "wood", stoneBench: "stone",
+};
+
 export function buildSurroundingsGeometry() {
-  const { add, box, rod, rnd, finish } = makeKit(COLORS, 53);
+  const { add, box, rod, rnd, finish } = makeKit(COLORS, 53, SURROUNDINGS_SURFACES);
   const plants: {
     kind: TreeKind;
     x: number;
@@ -124,7 +129,8 @@ export function buildSurroundingsGeometry() {
       d = 5,
       h = 3;
     const R = E(0, yaw, 0);
-    add(r01() > 0.5 ? "wall" : "wallB", box(w, h, d), [x, h / 2, z], R, 0.06);
+    const body = r01() > 0.5 ? "wall" : "wallB";
+    add(body, box(w, h, d), [x, h / 2, z], R, 0.06);
     const roof = r01() > 0.3 ? "tile" : "oldRoof";
     // 2 mái dốc 0,5 rad gặp nhau ở nóc; mép ngoài hạ đúng đỉnh tường, chìa 0,6 m
     for (const s of [-1, 1]) {
@@ -150,7 +156,7 @@ export function buildSurroundingsGeometry() {
         0,
       ).applyEuler(R);
       add(
-        "wall",
+        body,
         new THREE.ExtrudeGeometry(gable, {
           depth: 0.1,
           bevelEnabled: false,
@@ -174,6 +180,21 @@ export function buildSurroundingsGeometry() {
         }
       add("post", box(w + 0.08, 0.35, d + 0.08), [x, 0.17, z], R, 0); // chân tường
       add(roof, box(w + 0.6, 0.16, 0.3), [x, h + 1.44, z], R, 0); // bờ nóc
+      const at = (dx: number, y: number, dz: number) => {
+        const o = new THREE.Vector3(dx, 0, dz).applyEuler(R);
+        return v(x + o.x, y, z + o.z);
+      };
+      // Gân ngói thưa cho mái nhìn từ xa, mái hiên trước trên ba cột, ô thoáng đầu hồi
+      const ribs = Math.round(w / 0.45);
+      for (const s of [-1, 1])
+        for (let i = 0; i <= ribs; i++)
+          add(roof, new THREE.CylinderGeometry(0.07, 0.07, d / 2 + 0.6, 5, 1, true).rotateX(Math.PI / 2), at(-w / 2 + (i * w) / ribs, h + 0.7 + 0.08 * Math.cos(0.5), s * (d / 4 + 0.08 * Math.sin(0.5))), new THREE.Euler(s * 0.5, yaw, 0, "YXZ"), 0.12);
+      add(roof, box(w * 0.8, 0.1, 1.7), at(0, 2.5, d / 2 + 0.75), new THREE.Euler(0.24, yaw, 0, "YXZ"), 0.05);
+      for (let i = 0; i <= ribs - 3; i++)
+        add(roof, new THREE.CylinderGeometry(0.06, 0.06, 1.7, 5, 1, true).rotateX(Math.PI / 2), at(-w * 0.4 + (i * w * 0.8) / (ribs - 3), 2.57, d / 2 + 0.75), new THREE.Euler(0.24, yaw, 0, "YXZ"), 0.12);
+      for (const dx of [-w * 0.37, 0.75, w * 0.37]) add("post", box(0.12, 2.3, 0.12), at(dx, 1.15, d / 2 + 1.42), R, 0.06);
+      add("pillarBase", box(w * 0.84, 0.16, 1.7), at(0, 0.08, d / 2 + 0.8), R, 0.04);
+      for (const s of [-1, 1]) add("gate", box(0.03, 0.3, 0.6), at(s * (w / 2 + 0.01), h + 0.5, 0), R, 0);
     });
   };
 
@@ -242,6 +263,19 @@ export function buildSurroundingsGeometry() {
       E(0, 0, 0),
       0.05,
     );
+    trims.push(() => {
+      // Chân tường đá, trụ gạch mũ ngói cách đều, vài đám dây leo rủ từ đỉnh tường
+      add("pillarBase", box(bx - ax + 0.04, 0.28, 0.3), [(ax + bx) / 2, 0.14, zf], E(0, 0, 0), 0.04);
+      const n = Math.max(1, Math.round((bx - ax) / 2.4));
+      for (let i = 0; i <= n; i++) {
+        const x = ax + ((bx - ax) * i) / n;
+        add("pillar", box(0.32, 1.28, 0.32), [x, 0.64, zf], E(0, 0, 0), 0.05);
+        add("tile", new THREE.ConeGeometry(0.33, 0.2, 4).rotateY(Math.PI / 4), [x, 1.38, zf], E(0, 0, 0), 0.05);
+      }
+      for (let x = ax + 0.8; x < bx - 0.5; x += 1.8 + r01() * 2.2)
+        for (const [dx, y, R] of [[0, 1.12, 0.42], [0.28, 0.86, 0.34], [-0.2, 0.66, 0.26]] as const)
+          foliage(add, rnd, v(x + dx, y, zf - 0.12), R, { core: "hedgeCore", cards: "hedgeCards" }, 0.8, 2);
+    });
   };
   const bambooFence = (ax: number, bx: number) => {
     for (let x = ax; x < bx; x += 0.12 + r01() * 0.05)

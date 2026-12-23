@@ -12,7 +12,9 @@ import { CardsMesh, Tree, type TreeKind } from "./trees";
 import { restoreGeometry } from "./geometry-transfer";
 import type { FarmGeometryResponse } from "./farm/farm-geometry";
 
-import { BANYAN, LANE, buildSurroundingsGeometry } from "./farm/surroundings-geometry";
+import { useDisposeMeshes } from "./hooks/use-dispose-meshes";
+import { surfaceTexture } from "./surface-textures";
+import { BANYAN, LANE, SURROUNDINGS_SURFACES, buildSurroundingsGeometry } from "./farm/surroundings-geometry";
 export { CITY_GATE, GARDEN_BENCH_SEATS, LANE } from "./farm/surroundings-geometry";
 
 type PlantSpot = {
@@ -358,6 +360,9 @@ function SurroundingsScene({ data: { geos, plants }, low, night }: {
   const skyTex = useMemo(skylineTexture, []);
   useDispose(laneTex, (texture) => texture.dispose());
   useDispose(skyTex, (texture) => texture.dispose());
+  useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
+  const meshRefs = useRef<(THREE.Mesh | null)[]>([]);
+  useDisposeMeshes(() => meshRefs.current);
   return (
     <>
       <mesh
@@ -373,7 +378,7 @@ function SurroundingsScene({ data: { geos, plants }, low, night }: {
         {/* không nhận nắng: mặt trong trụ quay lưng với mặt trời nên vật liệu thường ra màu đen */}
         <meshBasicMaterial map={skyTex} alphaTest={0.5} side={THREE.BackSide} color={new THREE.Color().setScalar(1 - 0.86 * night)} />
       </mesh>
-      {geos.map(([p, g]) =>
+      {geos.map(([p, g], index) =>
         p.endsWith("Cards") ? (
           <Suspense key={p} fallback={null}>
             <CardsMesh g={g} part={p} castShadow={false} />
@@ -382,7 +387,9 @@ function SurroundingsScene({ data: { geos, plants }, low, night }: {
           // Đồ ở xa và nhà hàng xóm không đổ bóng: vùng bóng chỉ bao vườn, bóng xa bị cắt cạnh
           <mesh
             key={p}
+            ref={(mesh) => { meshRefs.current[index] = mesh; }}
             geometry={g}
+            dispose={null}
             castShadow={
               p === "hedgeCore" ||
               p === "pillar" ||
@@ -393,6 +400,7 @@ function SurroundingsScene({ data: { geos, plants }, low, night }: {
           >
             <meshStandardMaterial
               vertexColors
+              map={SURROUNDINGS_SURFACES[p] ? surfaceTexture(SURROUNDINGS_SURFACES[p]) : null}
               roughness={0.9}
               flatShading={p !== "far" && p !== "farRoof"}
             />

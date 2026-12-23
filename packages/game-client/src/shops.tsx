@@ -1,10 +1,12 @@
 // Tiệm vật tư Chú Sáu + lán thu mua Anh Tín (dựng theo bảng mẫu .img2threejs/shop_sau, stall_tin), bên kia ngõ sau lưng NPC.
 // Dựng trong hệ "mặt tiền nhìn +z" như bảng mẫu; ngoài thế giới xoay π để mặt tiền quay ra ngõ. Có bóng điện sáng theo đêm.
 import { useDispose } from "./hooks/use-dispose";
-import { useMemo } from "react";
+import { useDisposeMeshes } from "./hooks/use-dispose-meshes";
+import { useMemo, useRef } from "react";
 import { FARM_NPCS } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
-import { E, makeKit, v } from "./kit";
+import { E, makeKit, tileSlope, v } from "./kit";
+import { surfaceTexture, type Surface } from "./surface-textures";
 import { lampLevel } from "./lamps";
 
 export const TIN_SHOP_STOOL = [0.55, -0.1] as const;
@@ -47,8 +49,11 @@ const COLORS = {
   trikeBlue: "#35588a",
 } as const;
 type P = keyof typeof COLORS;
-// Tôn lượn sóng: mặt đơn, vẽ cả 2 mặt
-const DOUBLE: P[] = ["roofBlue", "sheet"];
+// Tôn lượn sóng và gân ngói là mặt đơn, vẽ cả 2 mặt
+const DOUBLE: P[] = ["roofBlue", "sheet", "tile"];
+const SURFACES: Partial<Record<P, Surface>> = {
+  wall: "plaster", wallDirt: "stone", tile: "plaster", tileRib: "plaster", floor: "stone", wood: "wood", woodDark: "wood", bamboo: "wood", roofBlue: "plaster", sheet: "plaster",
+};
 
 /** Tấm tôn lượn sóng w×l nằm ngang (sóng chạy dọc l). */
 function corrugated(w: number, l: number) {
@@ -60,7 +65,7 @@ function corrugated(w: number, l: number) {
 }
 
 function kit(seed: number) {
-  const k = makeKit(COLORS, seed);
+  const k = makeKit(COLORS, seed, SURFACES);
   const put = (p: P, g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => k.add(p, g, [x, y, z], E(rx, ry, rz), 0.06);
   const B = (p: P, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0) => put(p, k.box(w, h, d), x, y, z, 0, ry);
   const ball = (p: P, r: number, x: number, y: number, z: number, sy = 1) => put(p, new THREE.SphereGeometry(r, 9, 7).scale(1, sy, 1), x, y, z);
@@ -72,27 +77,46 @@ function kit(seed: number) {
   };
   // giỏ/sọt tre đầy nông sản
   const produce = (p: P, x: number, y: number, z: number, r: number) => {
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      if (p === "carrot") put("carrot", new THREE.ConeGeometry(0.035, 0.22, 6), x + Math.cos(a) * r * 0.5, y + 0.05, z + Math.sin(a) * r * 0.5, 0.4, a, 0);
-      else if (p === "corn") put("corn", new THREE.CapsuleGeometry(0.04, 0.16, 3, 6), x + Math.cos(a) * r * 0.5, y + 0.04, z + Math.sin(a) * r * 0.5, Math.PI / 2, a, 0);
-      else ball(p, p === "cabbage" ? r * 0.55 : r * 0.32, x + Math.cos(a) * r * 0.45, y + 0.04, z + Math.sin(a) * r * 0.45);
+    // Vòng ngoài sát mép, vòng trong chất cao hơn thành ngọn
+    for (let i = 0; i < 11; i++) {
+      const inner = i > 6;
+      const a = (i / (inner ? 4 : 7)) * Math.PI * 2 + (inner ? 0.4 : 0),
+        d = r * (inner ? 0.24 : 0.58),
+        px = x + Math.cos(a) * d,
+        pz = z + Math.sin(a) * d,
+        py = y + (inner ? 0.11 : 0.03);
+      if (p === "carrot") {
+        put("carrot", new THREE.ConeGeometry(0.035, 0.22, 7), px, py + 0.03, pz, 0.4, a, 0);
+        put("leaf", new THREE.ConeGeometry(0.03, 0.12, 4), px, py - 0.06, pz, Math.PI + 0.4, a, 0);
+      } else if (p === "corn") put("corn", new THREE.CapsuleGeometry(0.04, 0.16, 3, 8), px, py + 0.02, pz, Math.PI / 2, a, 0);
+      else if (p === "cabbage") {
+        if (i % 2) continue;
+        ball(p, r * 0.42, px, py + 0.02, pz, 0.85);
+        put("leaf", new THREE.SphereGeometry(r * 0.44, 9, 5, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), px, py + 0.02, pz);
+      } else {
+        ball(p, r * 0.27, px, py + 0.02, pz, 0.92);
+        if (p === "tomato") put("leaf", new THREE.ConeGeometry(0.03, 0.012, 5), px, py + 0.02 + r * 0.25, pz);
+      }
     }
-    if (p === "cabbage" || p === "tomato") ball(p, p === "cabbage" ? r * 0.6 : r * 0.34, x, y + 0.1, z);
   };
   const basket = (x: number, y: number, z: number, r: number, fill?: P) => {
     cyl("burlap", r, r * 0.8, 0.24, x, y + 0.12, z);
+    for (const [h, k] of [[0.05, 0.85], [0.14, 0.93], [0.24, 1.01]] as const) put("bambooNode", new THREE.TorusGeometry(r * k, 0.013, 5, 18).rotateX(Math.PI / 2), x, y + h, z);
     if (fill) produce(fill, x, y + 0.24, z, r * 1.2);
   };
   const crate = (x: number, y: number, z: number, fill?: P) => {
-    B("crate", 0.5, 0.26, 0.36, x, y + 0.13, z);
+    B("crate", 0.46, 0.24, 0.32, x, y + 0.13, z);
+    // Nẹp ngang và góc nổi như két nhựa thật
+    for (const h of [0.03, 0.13, 0.24]) B("crate", 0.5, 0.045, 0.36, x, y + h, z);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B("crate", 0.05, 0.26, 0.05, x + sx * 0.225, y + 0.13, z + sz * 0.155);
     if (fill) produce(fill, x, y + 0.26, z, 0.26);
   };
   return { ...k, put, B, ball, cyl, stool, basket, crate };
 }
 
 function buildSau() {
-  const { put, B, ball, cyl, stool, rod, finish, box } = kit(71);
+  const K = kit(71);
+  const { put, B, ball, cyl, stool, rod, finish, box } = K;
   const W = 4,
     D = 3.5,
     H = 2.8,
@@ -116,13 +140,7 @@ function buildSau() {
   // mái ngói 2 mái + sóng ngói ống chạy xuôi dốc
   const a = Math.atan2(RH, D / 2),
     L = Math.hypot(D / 2, RH) + 0.5;
-  for (const s of [-1, 1]) {
-    const cz = -D / 2 + s * Math.cos(a) * (L / 2),
-      cy = H + RH - Math.sin(a) * (L / 2);
-    put("tile", box(W + 0.5, 0.1, L), 0, cy, cz, s * a);
-    for (let x = -W / 2 - 0.15; x <= W / 2 + 0.2; x += 0.26)
-      put("tileRib", new THREE.CylinderGeometry(0.06, 0.06, L, 6).rotateX(Math.PI / 2), x, cy + 0.07 * Math.cos(a), cz + s * 0.07 * Math.sin(a), s * a);
-  }
+  for (const s of [-1, 1]) tileSlope(K, ["tile", "tileRib"], v(0, H + RH, -D / 2), v(0, -Math.sin(a), s * Math.cos(a)), v(1, 0, 0), L, W + 0.5);
   put("tileRib", new THREE.CylinderGeometry(0.11, 0.11, W + 0.6, 8).rotateZ(Math.PI / 2), 0, H + RH + 0.06, -D / 2);
   for (const s of [-1, 1]) ball("tile", 0.15, s * (W / 2 + 0.3), H + RH + 0.12, -D / 2);
   // mái hiên trước 1,6 m trên 2 cột gỗ
@@ -130,9 +148,8 @@ function buildSau() {
     al = 2.15,
     AL = 1.75,
     aa = Math.atan2(ah - al, AL);
-  put("tile", box(W + 0.5, 0.08, AL + 0.25), 0, (ah + al) / 2 + 0.05, AL / 2, aa);
-  for (let x = -W / 2 - 0.15; x <= W / 2 + 0.2; x += 0.26)
-    put("tileRib", new THREE.CylinderGeometry(0.05, 0.05, AL + 0.25, 6).rotateX(Math.PI / 2), x, (ah + al) / 2 + 0.11, AL / 2, aa);
+  const porchL = AL + 0.25;
+  tileSlope(K, ["tile", "tileRib"], v(0, (ah + al) / 2 + 0.05 + (porchL / 2) * Math.sin(aa), AL / 2 - (porchL / 2) * Math.cos(aa)), v(0, -Math.sin(aa), Math.cos(aa)), v(1, 0, 0), porchL, W + 0.5);
   for (const s of [-1, 1]) B("wood", 0.12, al, 0.12, s * (W / 2 - 0.15), al / 2, AL - 0.15);
   B("wood", W, 0.12, 0.12, 0, al, AL - 0.15);
   // cánh cửa gỗ xếp mở sát 2 bên
@@ -298,10 +315,10 @@ function signTexture(title: string, sub: string, art: "rice" | "veg") {
     }
   g.textAlign = "center";
   g.fillStyle = art === "rice" ? "#3a2412" : "#fff4d8";
-  g.font = "700 34px 'Be Vietnam Pro', sans-serif";
-  g.fillText(title, 220, 52);
-  g.font = "500 24px 'Be Vietnam Pro', sans-serif";
-  g.fillText(sub, 220, 86);
+  g.font = "800 42px 'Be Vietnam Pro', sans-serif";
+  g.fillText(title, 220, 56, 400);
+  g.font = "600 27px 'Be Vietnam Pro', sans-serif";
+  g.fillText(sub, 220, 94, 400);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -330,6 +347,8 @@ const BULB: Record<keyof typeof BUILD, [number, number, number]> = { sau: [0, 2.
 export function Shop({ id, night = 0 }: { id: keyof typeof BUILD; night?: number }) {
   const geos = useMemo(BUILD[id], [id]);
   useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
+  const meshRefs = useRef<(THREE.Mesh | null)[]>([]);
+  useDisposeMeshes(() => meshRefs.current);
   const sg = SIGN[id];
   const sign = useMemo(() => signTexture(sg.title, sg.sub, sg.art), [sg]);
   useDispose(sign, (sign) => sign.dispose());
@@ -343,17 +362,17 @@ export function Shop({ id, night = 0 }: { id: keyof typeof BUILD; night?: number
   }, [pz]);
   return (
     <group>
-      {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} castShadow receiveShadow>
-          <meshStandardMaterial vertexColors roughness={p === "steel" ? 0.45 : 0.85} metalness={p === "steel" ? 0.5 : 0} side={DOUBLE.includes(p) ? THREE.DoubleSide : THREE.FrontSide} />
+      {geos.map(([p, g], index) => (
+        <mesh key={p} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={g} dispose={null} castShadow receiveShadow>
+          <meshStandardMaterial vertexColors map={SURFACES[p] ? surfaceTexture(SURFACES[p]) : null} flatShading={p === "tile"} roughness={p === "steel" ? 0.45 : 0.85} metalness={p === "steel" ? 0.5 : 0} side={DOUBLE.includes(p) ? THREE.DoubleSide : THREE.FrontSide} />
         </mesh>
       ))}
       {(
-        // nhô cao để từ ngõ nhìn lên vẫn thấy; ban đêm tự sáng nhẹ
+        // nhô cao để từ ngõ nhìn lên vẫn thấy; mặt biển quay lưng về nắng nên ban ngày cũng tự sáng nhẹ
         <group position={sg.pos as unknown as [number, number, number]}>
           <mesh>
             <boxGeometry args={[sg.w, sg.w / 4, 0.06]} />
-            <meshStandardMaterial map={sign} roughness={0.8} emissive="#ffffff" emissiveMap={sign} emissiveIntensity={k * 0.6} />
+            <meshStandardMaterial map={sign} roughness={0.8} emissive="#ffffff" emissiveMap={sign} emissiveIntensity={Math.max(0.35, k * 0.6)} />
           </mesh>
           {[-1, 1].map((s) => (
             <mesh key={s} position={[s * (sg.w / 2 - 0.2), -sg.leg / 2 - 0.15, -0.05]}>
