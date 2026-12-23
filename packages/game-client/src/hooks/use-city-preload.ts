@@ -3,9 +3,9 @@ import { HANOI_MAP } from "@avoria/game-config";
 import type { GameBridge } from "../bridge";
 import { loadHanoiGeometry } from "../hanoi/geometry-resource";
 
-/** Máy tầm trung chạy vườn khoảng 25–40 khung hình/giây cũng phải được dựng sẵn; vườn tụt 20% thì phần dưới tự dừng. */
-export function canPreloadCity(fps: number, frameP95Ms: number) {
-  return fps >= 24 && frameP95Ms <= 60;
+/** Vườn chậm thường do card đồ họa, còn worker chỉ cần nhân CPU trống; máy yếu lại là máy chờ ra phố lâu nhất. Vườn tụt 20% thì phần dưới tự dừng. */
+export function canPreloadCity(fps: number, cores: number) {
+  return fps >= 12 && cores >= 4;
 }
 
 /** Chỉ dựng dữ liệu worker khi vườn đã ổn định; dừng nếu tranh CPU với khung hình. */
@@ -58,7 +58,7 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
         return;
       }
       if (!triesLeft.current) return;
-      if (!canPreloadCity(event.fps, event.frameP95Ms)) {
+      if (!canPreloadCity(event.fps, navigator.hardwareConcurrency)) {
         samples = 0;
         return;
       }

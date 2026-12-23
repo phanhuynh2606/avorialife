@@ -3,10 +3,10 @@ import { HANOI_MAP } from "@avoria/game-config";
 import type { HanoiGeometryResponse } from "../src/hanoi/hanoi-geometry-data";
 import { canPreloadCity } from "../src/hooks/use-city-preload";
 
-it("requires both farm frame budgets before scheduling a city preload", () => {
-  expect(canPreloadCity(24, 60)).toBe(true);
-  expect(canPreloadCity(23, 20)).toBe(false);
-  expect(canPreloadCity(60, 61)).toBe(false);
+it("dựng sẵn phố cả khi vườn chạy chậm, trừ máy ít nhân CPU", () => {
+  expect(canPreloadCity(15, 4)).toBe(true);
+  expect(canPreloadCity(11, 8)).toBe(false);
+  expect(canPreloadCity(60, 2)).toBe(false);
 });
 
 class FakeWorker {
