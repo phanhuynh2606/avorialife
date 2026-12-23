@@ -36,16 +36,16 @@ PALETTE = {
     "sill": ("865d4c", .81, 0, .16, 0),
     "tile": ("b8a795", .78, 0, .14, .07),
     "tile_alt": ("c7b5a3", .76, 0, .14, .07),
-    "teal": ("396d62", .72, .08, .18, 0),
+    "teal": ("42988c", .72, .08, .18, 0),
     "teal_edge": ("568879", .68, .07, .13, 0),
-    "sign": ("244c48", .58, .10, .14, .10),
+    "sign": ("213e41", .58, .10, .14, .10),
     "iron": ("3e4a4a", .67, .38, .15, 0),
     "silver": ("b8b4a5", .55, .43, .13, .08),
     "rust": ("924e37", .87, .12, .24, 0),
-    "red": ("b94d39", .73, 0, .12, 0),
-    "fabric_red": ("b95140", .95, 0, .15, 0),
+    "red": ("dd785d", .73, 0, .12, 0),
+    "fabric_red": ("305657", .95, 0, .15, 0),
     "fabric_cream": ("f5dfac", .95, 0, .10, 0),
-    "yellow": ("d8a34d", .61, 0, .11, .05),
+    "yellow": ("c69c65", .61, 0, .11, .05),
     "wood": ("89604b", .82, 0, .18, .13),
     "shopwall": ("d3a36b", .82, 0, .22, .27),
     "pegboard": ("a16e4a", .90, 0, .16, .15),
@@ -309,29 +309,31 @@ def sign_and_awning(m):
 
 def bicycle(m, x, y, angle, key, size):
     yaw = Matrix.Rotation(angle, 3, "Z")
-    origin = Vector((x, y, PAVEMENT))
+    origin = Vector((x, y, PAVEMENT + .092))
     def at(a, b, z, offset=0):
         return origin + yaw @ Vector((a * size, (b + offset) * size, z * size))
 
     rear, front = (-.52, 0, .31), (.52, 0, .31)
     pedal, seat, stem, head = (0, 0, .34), (-.22, 0, .78), (.31, 0, .80), (.41, 0, .54)
     for hub in (rear, front):
-        m.ring("rubber", at(*hub), .277 * size, .032 * size, angle, 24)
-        m.ring("silver", at(*hub), .246 * size, .013 * size, angle, 24)
+        m.ring("rubber", at(*hub), .264 * size, .045 * size, angle, 24)
+        m.ring("silver", at(*hub), .225 * size, .018 * size, angle, 24)
         m.tube("silver", at(*hub, offset=-.055), at(*hub, offset=.055), .037 * size)
-        for i in range(10):
-            t = math.tau * i / 10
+        for i in range(8):
+            t = math.tau * i / 8
             m.tube("silver", at(*hub, offset=(-1) ** i * .031),
-                   at(hub[0] + .244 * math.cos(t), 0, hub[2] + .244 * math.sin(t)), .005 * size, 4)
+                   at(hub[0] + .244 * math.cos(t), 0, hub[2] + .244 * math.sin(t)), .012 * size, 4)
     for a, b in ((rear, pedal), (rear, seat), (pedal, seat), (pedal, head), (head, stem), (seat, stem), (head, front)):
-        m.tube(key, at(*a), at(*b), .027 * size)
+        m.tube(key, at(*a), at(*b), .034 * size)
     m.tube("silver", at(*stem), at(.28, 0, .96), .022 * size)
     m.tube("iron", at(.29, -.21, .96), at(.29, .21, .96), .018 * size)
     m.tube("rubber", at(.29, -.26, .96), at(.29, -.14, .96), .030 * size)
     m.tube("rubber", at(.29, .14, .96), at(.29, .26, .96), .030 * size)
-    m.tube("rubber", at(-.35, 0, .81), at(-.13, 0, .81), .050 * size)
+    m.tube("rubber", at(-.35, 0, .81), at(-.13, 0, .81), .062 * size)
     m.tube("iron", at(*pedal), at(.12, .13, .27), .022 * size)
     m.tube("iron", at(-.16, 0, .36), at(-.26, .17, .016), .013 * size)
+    m.tube("iron", at(.31, 0, .79), at(.41, 0, .79), .057 * size)
+    m.tube("bulb", at(.41, 0, .79), at(.43, 0, .79), .044 * size)
     for d in (-.07, 0, .07):
         m.tube("silver", at(-.66, d, .67), at(-.29, d, .67), .013 * size)
     if key == "teal":
@@ -348,10 +350,14 @@ def pavement_props(m):
     # The first 1.5 m are shop display space. The remaining metre of the
     # 2.5 m sidewalk stays clear, as does the central POI at x=0, out=1.22 m.
     for x, out, angle, key, scale in (
-        (-1.63, .76, 1.33, "yellow", .90),
-        (.88, .76, 1.33, "teal", .94),
-        (1.46, .76, 1.33, "red", .96),
+        (-1.63, .76, 1.17, "blue", .88),
+        (1.18, .79, 1.26, "teal", .88),
+        (1.96, .79, 1.26, "red", .88),
     ):
+        # Keep the raised displays inside the existing fixtures and clear of the entrance.
+        m.box("sign", (x, FRONT - out, PAVEMENT + .04), (.66, 1.5, .08))
+        m.box("yellow", (x, FRONT - out, PAVEMENT + .086), (.67, 1.51, .012))
+        m.box("bulb", (x, FRONT - out, 2.78), (.52, .132, .05))
         bicycle(m, x, FRONT - out, angle, key, scale)
     x, y = -2.27, FRONT - .94
     m.box("red", (x, y, .59), (.35, .33, .061))

@@ -11,9 +11,9 @@ const SIDE_DEPTH = 10.4;
 const ENTRY_HALF = 1.8;
 const OUTER = 11.6;
 const RECESS = -0.85;
-const GRAPHITE = "#363134";
-const BRONZE = "#9b7049";
-const WINE = "#692f39";
+const GRAPHITE = "#213e41";
+const BRONZE = "#c69c65";
+const WINE = "#305657";
 const STONE = "#85786b";
 const DISPLAY_CARS = ["coupe", "sedan_ev"] as const;
 
@@ -41,7 +41,7 @@ export function makeShowroomFrontage() {
   const parts: I2tPart[] = [
     box("fascia", GRAPHITE, 0, 5.73, -0.02, 23.9, 2.16, 1.02),
     box("cornice", BRONZE, 0, 6.69, 0.54, 24.05, 0.105, 0.16),
-    box("sign_mount", "#252225", 0, 5.63, 0.52, 13.3, 1.43, 0.14),
+    box("sign_mount", "#213e41", 0, 5.63, 0.52, 13.3, 1.43, 0.14),
     box("threshold", STONE, 0, 0.4125, 0.77, 3.84, 0.345, 1.8),
     box("lower_step", STONE, 0, 0.3375, 2.0, 3.84, 0.175, 0.66),
     box("entry_lintel", GRAPHITE, 0, LINTEL - 0.17, RECESS, 3.86, 0.34, 0.3),
@@ -266,7 +266,7 @@ export function ShowroomFacade() {
       </mesh>
       <mesh position={[0, LINTEL - 0.342, RECESS]} rotation-x={Math.PI / 2}>
         <planeGeometry args={[3.42, 0.13]} />
-        <meshBasicMaterial color="#ffe3b7" toneMapped={false} />
+        <meshBasicMaterial color="#ffe2a2" toneMapped={false} />
       </mesh>
       {DISPLAY_CARS.map((car, index) => {
         const side = index === 0 ? -1 : 1;
@@ -278,11 +278,11 @@ export function ShowroomFacade() {
             </group>
             <mesh position={[0, LINTEL, -2.6]} rotation-x={Math.PI / 2}>
               <planeGeometry args={[5.2, 0.24]} />
-              <meshBasicMaterial color="#ffe3b7" toneMapped={false} />
+              <meshBasicMaterial color="#ffe2a2" toneMapped={false} />
             </mesh>
             <pointLight
               position={[0, LINTEL - 0.12, -2.6]}
-              color="#ffe3bd"
+              color="#ffe2a2"
               intensity={95}
               distance={10}
             />

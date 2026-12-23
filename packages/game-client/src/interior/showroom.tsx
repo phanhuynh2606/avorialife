@@ -1,6 +1,6 @@
 // Showroom ô tô trong nhà 44 × 30 m: 5 khu (Phổ thông, Tầm trung, Hạng sang, Huyền thoại giữa phòng, Thể thao trên sân khấu cuối),
 // lễ tân có Anh Khoa, góc chờ sofa. Toạ độ phòng (x, y) vẽ ra 3D là (x, 0, y). Gần xe hiện bảng giá, E mở bảng mua; ra cửa thì về phố.
-import { Environment, useEnvironment } from "@react-three/drei";
+import { Environment, RoundedBoxGeometry, useEnvironment } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { use, useCallback, useMemo, useRef, useState } from "react";
 import { useShowroomReady } from "../hooks/use-showroom-ready";
@@ -36,10 +36,10 @@ const STAGE_H = 0.26;
 const HERO_H = 0.48;
 const BRASS = "#c69c65";
 const STONE = "#8c8275";
-const PLINTH = "#292729";
+const PLINTH = "#213e41";
 const WALNUT = "#744633";
-const CARPET = "#672632";
-const DIFFUSER = "#fff2d8";
+const CARPET = "#305657";
+const DIFFUSER = "#ffe2a2";
 // đứng trong bán kính này quanh tâm bục thì bảng giá sáng lên, E mở bảng mua
 const NEAR = 4.2;
 const vnd = (n: number) => n.toLocaleString("vi-VN");
@@ -54,7 +54,7 @@ function makeSpecBoard(car: string) {
   c.width = 512;
   c.height = 320;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#202a29";
+  g.fillStyle = PLINTH;
   g.beginPath();
   g.roundRect(0, 0, 512, 320, 22);
   g.fill();
@@ -174,8 +174,13 @@ function Car({
       ) : (
         <mesh position={[0, 0.08, 0]} rotation-y={slot.yaw} receiveShadow>
           {/* dài theo thân xe (xe hướng +Z) */}
-          <boxGeometry args={[platform.w, 0.16, platform.h]} />
-          <meshStandardMaterial color={STONE} roughness={0.52} />
+          <RoundedBoxGeometry
+            args={[platform.w, 0.16, platform.h]}
+            radius={0.07}
+            smoothness={2}
+            bevelSegments={2}
+          />
+          <meshStandardMaterial color={PLINTH} roughness={0.52} />
         </mesh>
       )}
       <group
@@ -197,7 +202,7 @@ function Car({
           </mesh>
           <mesh position-y={HERO_H + 0.004} rotation-x={-Math.PI / 2}>
             <ringGeometry args={[2.91, 2.965, 56]} />
-            <meshBasicMaterial color="#c89457" />
+            <meshBasicMaterial color={BRASS} />
           </mesh>
           <HeroLight />
         </group>
@@ -364,7 +369,7 @@ export function Showroom({
         </mesh>
         <pointLight
           position-y={-0.23}
-          color="#ffe6cf"
+          color={DIFFUSER}
           intensity={225}
           distance={13}
         />
@@ -404,7 +409,7 @@ export function Showroom({
             >
               <boxGeometry args={[z.w, 0.05, z.d]} />
               <meshStandardMaterial
-                color={z.name === "Huyền thoại" ? "#584047" : "#aaa098"}
+                color={z.name === "Huyền thoại" ? "#315455" : "#c7b5a3"}
                 roughness={0.72}
               />
             </mesh>
