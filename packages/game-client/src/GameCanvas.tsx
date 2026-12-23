@@ -593,7 +593,8 @@ export const GameCanvas = memo(function GameCanvas({
       shadows="percentage"
       dpr={1}
       camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: GAME_CAMERA_FAR }}
-      style={{ background: L.fog }}
+      // Nhãn <Html> trong cảnh có z-index riêng; tách lớp để chúng luôn nằm dưới HUD.
+      style={{ background: L.fog, isolation: "isolate" }}
       gl={async (props) => {
         const r = new THREE.WebGPURenderer({
           ...(props as object),

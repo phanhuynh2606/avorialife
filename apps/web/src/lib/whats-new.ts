@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Nhãn thời gian của cây không còn đè lên thẻ nhiệm vụ và các nút trên điện thoại.",
       "Bảng Có gì mới không còn che màn hình khi bạn đang làm ca hoặc xem kết quả.",
       "Bảng khai hoang cho biết cần đạt cấp nào để mở ô đất tiếp theo.",
       "Khi nhận việc giúp Bà Tư, mở Bạn bè để tưới vườn cho bà và xem số lượt đã giúp.",
