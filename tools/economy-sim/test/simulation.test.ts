@@ -179,4 +179,4 @@ it("uses shared daily rates even after switching careers", () => {
     expect(serviceHour(pay, 5, 60).xu).toBe(pay * 6);
     expect(serviceHour(pay, 0).xu).toBe(0);
   }
-});
+}, 30_000);

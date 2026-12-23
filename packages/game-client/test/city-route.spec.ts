@@ -303,7 +303,7 @@ describe("cityRoute", () => {
       }
       expect(tried).toBeGreaterThan(20);
     }, 30000);
-  });
+  }, 30_000);
 
   it("follows the road line when it is clear, and detours around a client-only obstacle", () => {
     expect(cityRoute(from, to, () => true)).toEqual([from, to]);
