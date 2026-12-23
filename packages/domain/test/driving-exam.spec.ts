@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { DRIVING_THEORY_RESULT } from "@avoria/contracts";
-import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, type DrivingCourse } from "@avoria/game-config";
 import {
   drivingExamStart,
-  gradeDrivingPractice,
+  drivingGrader,
   gradeDrivingTheory,
+  type DrivingPoint,
 } from "../src/driving-exam";
+
+/** Chạy cả chuỗi vị trí qua bộ chấm; hết chuỗi mà quá hạn thì tính là hết giờ. */
+function grade(points: readonly DrivingPoint[], course: DrivingCourse, deadline: number, now = 0) {
+  const step = drivingGrader(course, deadline);
+  let graded = points.map((point) => step(point)).at(-1)!;
+  if (now > deadline) graded = step({ ...points.at(-1)!, at: now });
+  return graded;
+}
+
 
 const questions = [
   { correct: 0, critical: true },
@@ -50,89 +60,72 @@ describe("sát hạch bằng lái", () => {
     checkpointRadiusM: 1,
     laneRadiusM: 2,
   };
-  const exam = { course, start: 100, deadline: 2000, cityVisit: "visit" };
-  const sample = (at: number, x: number, y: number) => ({
-    at,
-    x,
-    y,
-    cityVisit: "visit",
-    correctVehicle: true,
-    trail: [],
-  });
-  const start = sample(200, 0, 0);
-  const turn = sample(700, 8, 0);
-  const finish = sample(1200, 8, 8);
+  const at = (time: number, x: number, y: number) => ({ at: time, x, y });
+  const start = at(200, 0, 0);
+  const turn = at(700, 8, 0);
+  const finish = at(1200, 8, 8);
 
-  it("chấm tiếp từ cọc xuất phát đã xác nhận khi mẫu đầu nằm trên đoạn kế tiếp", () => {
-    expect(
-      gradeDrivingPractice([sample(300, 3, 0), turn, finish], exam, 1200),
-    ).toMatchObject({ result: "passed", next: 3 });
+  it("đậu khi qua các cọc theo thứ tự", () => {
+    expect(grade([start, turn, finish], course, 2000)).toEqual({
+      result: "passed",
+      next: 3,
+      faults: [],
+    });
+  });
+
+  it("đi sát mép làn, không chạm vòng đích, vẫn tính là đã qua cọc", () => {
+    const straight = { ...course, checkpoints: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 16, y: 0 }] };
+    const edge = [0, 4, 7.9, 8.2, 12, 15.9].map((x, i) => at(i * 100, x, 1.6));
+    expect(grade([...edge, at(900, 16, 0)], straight, 2000)).toMatchObject({
+      result: "passed",
+      faults: [],
+    });
+  });
+
+  it("ra vạch chỉ trừ điểm một lần rồi chạy tiếp, quay lại làn là đi tiếp được", () => {
+    const wobble = [at(300, 3, 0), at(400, 4, 2.1), at(500, 5, 1.9), at(550, 5, 2.1), at(600, 6, 0)];
+    expect(grade([start, ...wobble, turn, finish], course, 2000)).toEqual({
+      result: "passed",
+      next: 3,
+      faults: ["off_course"],
+    });
+  });
+
+  it("chỉ trượt khi còn dưới 80 điểm", () => {
+    const exits = (count: number) =>
+      Array.from({ length: count }, (_, i) => [
+        at(300 + i * 40, 3, 0),
+        at(320 + i * 40, 3, 5),
+      ]).flat();
+    expect(grade([start, ...exits(4)], course, 2000).result).toBe("running");
+    expect(grade([start, ...exits(5), turn], course, 2000)).toMatchObject({
+      result: "score",
+      next: 1,
+    });
+  });
+
+  it("tải lại trang thì chạy tiếp từ cọc và số lỗi đã lưu, không trừ điểm khi đang ở ngoài làn", () => {
+    const step = drivingGrader(course, 2000, { next: 2, faults: ["off_course"] });
+    expect(step(at(300, 20, 20))).toMatchObject({ result: "running", next: 2, faults: ["off_course"] });
+    expect(step(at(400, 8, 4)).faults).toHaveLength(1);
+    expect(step(finish).result).toBe("passed");
+  });
+
+  it("hết giờ trước khi tới đích thì trượt, đã về đích thì giữ kết quả", () => {
+    expect(grade([start, turn, at(2100, 8, 8)], course, 2000).result).toBe("timeout");
+    expect(grade([start, turn, finish], course, 2000, 2200).result).toBe("passed");
+    expect(grade([start, turn], course, 2000)).toMatchObject({ result: "running", next: 2 });
   });
 
   it.each(Object.entries(DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses))(
-    "chấm đậu sa hình %s theo tọa độ bãi",
-    (_license, course) => {
-      const samples = course.checkpoints.map((p, index) =>
-        sample(100 + 500 * index, p.x, p.y),
-      );
-      const deadline = samples.at(-1)!.at;
-      // Sân B mới bắt dừng trước vạch nên lướt qua cọc là trượt ngay bài 2.
-      expect(
-        gradeDrivingPractice(samples, { ...exam, course, deadline }, deadline),
-      ).toMatchObject(
-        course.layout && _license === "B"
-          ? { result: "no_stop", next: 1 }
-          : { result: "passed", next: course.checkpoints.length },
-      );
+    "sa hình %s: lướt thẳng qua mọi cọc",
+    (license, course) => {
+      const points = course.checkpoints.map((p, i) => at(500 * i, p.x, p.y));
+      const graded = grade(points, course, 1e6);
+      // Sân B bắt dừng, đỗ và lùi nên lướt qua hết là mất điểm; sân A1 chỉ cần bám cọc.
+      if (course.layout && license === "B")
+        expect(graded.faults).toContain("no_stop");
+      else expect(graded).toMatchObject({ result: "passed", faults: [] });
     },
   );
-
-  it("đậu khi đi qua các cọc theo thứ tự, kể cả khi qua cọc giữa hai lần ghi", () => {
-    expect(
-      gradeDrivingPractice([start, turn, finish], exam, 1200),
-    ).toMatchObject({ result: "passed", next: 3 });
-    expect(
-      gradeDrivingPractice(
-        [start, { ...turn, y: 1.5, trail: [turn] }, finish],
-        exam,
-        1200,
-      ),
-    ).toMatchObject({ result: "passed" });
-  });
-
-  it("trượt nếu bỏ cọc, vượt vạch giữa hai mẫu, đổi xe hoặc đổi phiên phố", () => {
-    expect(gradeDrivingPractice([start, finish], exam, 1200)).toMatchObject({
-      result: "off_course",
-    });
-    expect(
-      gradeDrivingPractice(
-        [start, { ...turn, trail: [sample(550, 4, 3)] }, finish],
-        exam,
-        1200,
-      ),
-    ).toMatchObject({ result: "off_course" });
-    expect(
-      gradeDrivingPractice(
-        [start, { ...turn, correctVehicle: false }],
-        exam,
-        700,
-      ),
-    ).toMatchObject({ result: "interrupted" });
-    expect(
-      gradeDrivingPractice([start, { ...turn, cityVisit: "other" }], exam, 700),
-    ).toMatchObject({ result: "interrupted" });
-  });
-
-  it("trượt nếu hết giờ trước khi đến đích và giữ kết quả đã về đích đúng giờ", () => {
-    expect(
-      gradeDrivingPractice([start, turn, { ...finish, at: 2100 }], exam, 2200),
-    ).toMatchObject({ result: "timeout" });
-    expect(
-      gradeDrivingPractice([start, turn, finish], exam, 2200),
-    ).toMatchObject({ result: "passed" });
-    expect(gradeDrivingPractice([start, turn], exam, 800)).toMatchObject({
-      result: "running",
-      next: 2,
-    });
-  });
 });

@@ -26,6 +26,8 @@ import { clipFitter, posedClips } from "./retarget";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = PLAYER_HEIGHT;
+// Measuring a skinned mesh transforms every vertex. Clones share the same rest pose.
+const restBounds = new WeakMap<THREE.Object3D, { height: number; spheres: THREE.Sphere[] }>();
 const BICYCLE_AUTHOR_HEIGHT = 1.7;
 const SHOE_OFFSETS = /(?:Toe_End|ToeBase|Foot)\.(?:position|scale)$/;
 const TOE_ROTATION = /ToeBase\.quaternion$/;
@@ -190,13 +192,27 @@ function useBaseClips(
   return use(batch.ready);
 }
 
-/** Phóng theo chiều cao bbox để khớp chuẩn HEIGHT bất kể đơn vị gốc. */
-function fitHeight(model: THREE.Object3D) {
-  model.scale.setScalar(1);
-  model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model);
-  const h = box.max.y - box.min.y;
-  if (h > 0.1) model.scale.setScalar(HEIGHT / h);
+/** Phóng theo chiều cao bbox để khớp chuẩn HEIGHT; đo một lần cho mỗi thân `source`, các bản sao dùng lại. */
+function fitHeight(copy: THREE.Object3D, source: THREE.Object3D) {
+  copy.scale.setScalar(1);
+  copy.updateMatrixWorld(true);
+  let bounds = restBounds.get(source);
+  if (!bounds) {
+    const box = new THREE.Box3().setFromObject(copy);
+    bounds = { height: box.max.y - box.min.y, spheres: [] };
+    restBounds.set(source, bounds);
+  }
+  // SkeletonUtils preserves traversal order. Reuse the local boxes populated by setFromObject.
+  const { height, spheres } = bounds;
+  let index = 0;
+  copy.traverse((node) => {
+    const mesh = node as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const sphere = (spheres[index] ??= mesh.boundingBox!.getBoundingSphere(new THREE.Sphere()));
+    mesh.boundingSphere = sphere.clone();
+    index++;
+  });
+  if (height > 0.1) copy.scale.setScalar(HEIGHT / height);
 }
 
 function useAvatarMotion(
@@ -261,7 +277,7 @@ function OutfitAvatar({ outfit: wanted, benchHeight, raincoat, shipperOnDuty, sh
   const ref = useGLTF(MALE_REF, true, true, trackAvatarLoader).scene;
   const { model, fit, seated } = useMemo(() => {
     const model = clone(mergedBody(scene, clone));
-    fitHeight(model);
+    fitHeight(model, scene);
     relaxHands(model, ref);
     model.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = true)));
     return { model, fit: clipFitter(model, ref), seated: posedClips(model, true, benchHeight) };
@@ -323,8 +339,11 @@ function Preset({
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
   const { scene } = useGLTF(presetModelUrl(preset), true, true, trackAvatarLoader);
   const idleFeet = useGLTF(IDLE_FEET_URL).animations.find((a) => a.name === preset);
-  const model = useMemo(() => clone(scene), [scene]);
-  useMemo(() => fitHeight(model), [model]);
+  const model = useMemo(() => {
+    const copy = clone(scene);
+    fitHeight(copy, scene);
+    return copy;
+  }, [scene]);
 
   const baseClips = useBaseClips(scene, model, idleFeet);
   const u = useMemo(

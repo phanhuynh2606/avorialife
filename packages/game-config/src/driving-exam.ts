@@ -420,6 +420,11 @@ export const DRIVING_B_RULES = {
   signal: { redMs: 6000, greenMs: 8000, yellowMs: 2000, graceMs: 500 },
 } as const;
 
+/** Sa hình tính như thi thật: đủ 100 điểm, mỗi lỗi trừ 5, từ 80 điểm là đậu. */
+export const DRIVING_SCORE = { full: 100, fault: 5, pass: 80 } as const;
+export const drivingScore = (faults: number) =>
+  Math.max(0, DRIVING_SCORE.full - faults * DRIVING_SCORE.fault);
+
 export const DRIVING_SIGNAL_LAMP = { RED: 0, YELLOW: 1, GREEN: 2 } as const;
 export type DrivingSignalLamp =
   (typeof DRIVING_SIGNAL_LAMP)[keyof typeof DRIVING_SIGNAL_LAMP];

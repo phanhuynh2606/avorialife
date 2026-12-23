@@ -650,6 +650,9 @@ function buildCircle2FStoreGeometry() {
   };
 }
 
+/** Tường tiệm chắn camera, để lùi vào tiệm không chỉ thấy mặt sau bức tường. */
+const CAMERA_BLOCK = { camBlock: true };
+
 /** Tiệm tiện lợi bước thẳng vào bên trong (Cách 1): tự trượt mở cửa kính khi lại gần & tự ẩn mái/tầng 2 khi ở trong tiệm. */
 export const WalkInConvenienceStore = memo(function WalkInConvenienceStore({
   store,
@@ -708,7 +711,7 @@ export const WalkInConvenienceStore = memo(function WalkInConvenienceStore({
   return (
     <group position={[store.x, floorY, store.y]} rotation-y={store.rotY}>
       {geos.base && (
-        <mesh geometry={geos.base} castShadow receiveShadow>
+        <mesh geometry={geos.base} castShadow receiveShadow userData={CAMERA_BLOCK}>
           <meshStandardMaterial vertexColors roughness={0.82} />
         </mesh>
       )}
@@ -724,7 +727,7 @@ export const WalkInConvenienceStore = memo(function WalkInConvenienceStore({
       {/* Mái, biển hiệu & tầng 2 tự ẩn khi người chơi bước vào bên trong tiệm */}
       <group ref={upperRef}>
         {geos.upper && (
-          <mesh geometry={geos.upper} castShadow receiveShadow>
+          <mesh geometry={geos.upper} castShadow receiveShadow userData={CAMERA_BLOCK}>
             <meshStandardMaterial vertexColors roughness={0.8} />
           </mesh>
         )}

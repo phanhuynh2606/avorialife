@@ -57,6 +57,7 @@ import { HangHanhDistrict } from "./hanoi/hang-hanh/HangHanhDistrict";
 import { HangHanhPost, HangHanhSun } from "./hanoi/hang-hanh/HangHanhScene";
 import { WeatherRain } from "./WeatherRain";
 import { Post, GAME_CAMERA_FAR, cityCameraFar, renderQuality, type Quality, Sky, lightAt, vnHour } from "./world";
+import { canKeepStreet } from "./CityRoot";
 import { SceneWarmup } from "./SceneWarmup";
 import { retainPipelines } from "./retain-pipelines";
 export { rendererInfo } from "./SceneWarmup";
@@ -311,7 +312,7 @@ export const GameCanvas = memo(function GameCanvas({
     () => ({ place: nextPlace, interior: nextInterior, room: nextInteriorRoom, quality: nextQuality }),
     [nextPlace, nextInterior, nextInteriorRoom, nextQuality],
   );
-  const [rendered, setRendered] = useState(() => ({ scene: nextScene, key: 0 }));
+  const [rendered, setRendered] = useState(() => ({ scene: nextScene, key: 0, parked: false, resumed: false }));
   const { place, interior, room: interiorRoom, quality } = rendered.scene;
   const interiorDef = place === "interior" && interior ? INTERIORS[interior] : undefined;
   const gameHall = interiorDef?.kind === "game_hall";
@@ -372,17 +373,30 @@ export const GameCanvas = memo(function GameCanvas({
     if (percent !== undefined) reportProgress(key, percent, description);
   }, [preparationProgress, reportProgress]);
   useEffect(() => {
-    if (assetsReady) return;
+    if (assetsReady || rendered.resumed) return;
     const avatarReady = avatarKey === readyAvatarKey;
     const farmParts = Number(readyYardKey === rendered.key) + Number(readyLaneKey === rendered.key);
     const building = place === "farm" ? "Đang dựng vườn…" : place === "city" ? "Đang dựng phố…" : "Đang dựng khu vực…";
     const percent = preparationProgress(rendered.key, { avatar: avatarReady, ...(place === "farm" ? { geometry: farmParts / 2 } : place !== "city" ? { geometry: 1 } : {}) });
     if (percent !== undefined) reportProgress(rendered.key, percent, avatarReady || farmParts ? building : "Đang tải nhân vật…");
-  }, [assetsReady, avatarKey, place, readyAvatarKey, readyLaneKey, readyYardKey, rendered.key, reportProgress, preparationProgress]);
+  }, [assetsReady, rendered.resumed, avatarKey, place, readyAvatarKey, readyLaneKey, readyYardKey, rendered.key, reportProgress, preparationProgress]);
   const downgradeNotice = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (rendered.scene === nextScene) return;
     const key = ++latestWarmup.current;
+    const sameQuality = rendered.scene.quality === nextScene.quality;
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    const parked = sameQuality && nextScene.place === "interior" &&
+      canKeepStreet(nextScene.interior, mobile, memory) &&
+      (rendered.parked || (place === "city" && warmedKey === rendered.key));
+    if (sameQuality && rendered.parked && nextScene.place === "city") {
+      setRendered({ scene: nextScene, key, parked: false, resumed: true });
+      setReadyGeometryKey(key);
+      onWarmFrames(key);
+      setWarmedKey(key);
+      bridge.emit({ type: "sceneLoading", active: false });
+      return;
+    }
     let label = "Đang đổi đồ họa…";
     let description = `Áp dụng chế độ ${nextScene.quality}`;
     if (switchingArea) {
@@ -409,7 +423,7 @@ export const GameCanvas = memo(function GameCanvas({
     const cancelPaint = schedulePreparation(() => {
       cancelApply = schedulePreparation(async () => {
         if (switchingArea) await prepareSceneBackground?.().catch(() => {});
-        if (!cancelled) setRendered({ scene: nextScene, key });
+        if (!cancelled) setRendered({ scene: nextScene, key, parked, resumed: false });
       });
     });
     return () => {
@@ -417,7 +431,7 @@ export const GameCanvas = memo(function GameCanvas({
       cancelPaint();
       cancelApply();
     };
-  }, [prepareSceneBackground, rendered.scene, nextScene, switchingArea, reportProgress]);
+  }, [prepareSceneBackground, rendered, nextScene, switchingArea, reportProgress, mobile, place, warmedKey, bridge, onWarmFrames]);
   const cancelClose = useRef<(() => void) | null>(null);
   const onWarmed = useCallback((key: number, painted: boolean) => {
     if (key !== latestWarmup.current) return;
@@ -515,7 +529,7 @@ export const GameCanvas = memo(function GameCanvas({
       const key = ++latestWarmup.current;
       loadingLabel.current = "Đang khôi phục đồ họa…";
       reportProgress(key, 12, "Đang tải nhân vật…");
-      setRendered((r) => ({ scene: r.scene, key }));
+      setRendered((r) => ({ scene: r.scene, key, parked: false, resumed: false }));
       setCanvasKey((k) => k + 1);
     }, 1000);
   }, [bridge, reportProgress]);
@@ -535,6 +549,8 @@ export const GameCanvas = memo(function GameCanvas({
     return () => clearInterval(id);
   }, []);
 
+  // Three caches the fog shader node by object identity across room visits.
+  const [fog] = useState(() => new THREE.Fog("#ffffff"));
   const outdoorWeather = place === "interior" ? undefined : weather;
   const L = lightAt(hour, outdoorWeather?.season, outdoorWeather?.weather.code);
   // độ tối làm tròn 0,02: ban ngày luôn 0 nên đèn/NPC/ao không vẽ lại; chạng vạng chỉ đổi theo bậc nhỏ
@@ -583,7 +599,7 @@ export const GameCanvas = memo(function GameCanvas({
       {place !== "interior" && (
         <>
           <color attach="background" args={[L.fog]} />
-          <fog attach="fog" args={["#ffffff"]} color={L.fog} near={place === "city" ? (topDown ? 110 : Q.cityFog[0]) : 65} far={place === "city" ? (topDown ? 380 : Q.cityFog[1]) : 280} />
+          <primitive object={fog} attach="fog" color={L.fog} near={place === "city" ? (topDown ? 110 : Q.cityFog[0]) : 65} far={place === "city" ? (topDown ? 380 : Q.cityFog[1]) : 280} />
           {envEffects && outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} city={place === "city"} />}
         </>
       )}
@@ -600,6 +616,23 @@ export const GameCanvas = memo(function GameCanvas({
       <group visible={hangHanh}>
         <HangHanhSun hour={hour} offset={HANG_HANH_ORIGIN} shadowSize={Q.shadow} />
       </group>
+      {(place === "city" || rendered.parked) && (
+        <MCity
+          active={place === "city"}
+          bridge={bridge}
+          rain={outdoorWeather?.weather.code === WEATHER.RAINY}
+          night={night}
+          maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 28 : 24}
+          lampLights={quality === "Thấp" ? 0 : quality === "Cao" ? 6 : 2}
+          landmarkRange={Q.landmarkRange}
+          landmarkShadow={Q.landmarkShadow}
+          streamLandmarks={rendered.parked || warmedKey === rendered.key}
+          deferDetails={mobile && quality === "Thấp"}
+          ambientTier={quality}
+          onGeometryReady={onCityGeometryReady}
+          onGeometryProgress={onCityGeometryProgress}
+        />
+      )}
       {place === "interior" && interior ? (
         <>
           {hangHanh ? (
@@ -634,20 +667,6 @@ export const GameCanvas = memo(function GameCanvas({
         </>
       ) : place === "city" ? (
         <>
-          <MCity
-            bridge={bridge}
-            rain={outdoorWeather?.weather.code === WEATHER.RAINY}
-            night={night}
-            maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 28 : 24}
-            lampLights={quality === "Thấp" ? 0 : quality === "Cao" ? 6 : 2}
-            landmarkRange={Q.landmarkRange}
-            landmarkShadow={Q.landmarkShadow}
-            streamLandmarks={warmedKey === rendered.key}
-            deferDetails={mobile && quality === "Thấp"}
-            ambientTier={quality}
-            onGeometryReady={onCityGeometryReady}
-            onGeometryProgress={onCityGeometryProgress}
-          />
           <JobMarkers />
           <MPlayer
             fovDeg={cam.fovDeg}
@@ -760,7 +779,7 @@ export const GameCanvas = memo(function GameCanvas({
       </VehicleEffects.Provider>
       </PhotoMode>
       <DirectSceneRender active={!envEffects || (!Q.ao && !Q.grade)} canRender={canRender} />
-      <SceneWarmup bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} indoor={place === "interior"} city={place === "city"} onDowngrade={onDowngrade} />
+      <SceneWarmup resumed={rendered.resumed} bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} onWarmFrames={onWarmFrames} onProgress={reportProgress} onAssetProgress={onAssetProgress} warmed={warmedKey === rendered.key} quality={quality} mobile={mobile} cameraFar={cameraFar} indoor={place === "interior"} city={place === "city"} onDowngrade={onDowngrade} />
     </Canvas>
   );
 });

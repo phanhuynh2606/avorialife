@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CareerIntent, CareerView } from "@avoria/contracts";
 import { DiningRoom } from "./DiningRoom";
+import { DiningShift } from "./work/FoodShift";
 import { Checkout } from "./Checkout";
+import { BaristaShift } from "./work/DrinkShift";
+import { ShopShift } from "./work/ShopShift";
 import styles from "./Barista.module.css";
 
 type Props = {
@@ -17,6 +21,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
   const [confirmQuit, confirm] = useState(false);
   const [minimized, minimize] = useState(false);
   const [hidden, hide] = useState("");
+  const [plain, setPlain] = useState(false);
   const [now, setNow] = useState(serverNow);
   const released = useRef(false);
   useEffect(() => {
@@ -106,8 +111,44 @@ export function Barista({ view: v, serverNow, send }: Props) {
   const card = dining ? v.restaurant : retail ? v.retail : v;
   const unit = dining ? "phiếu" : retail ? "giỏ" : "ly";
   const total = c?.endsAt ? v.cups : 1;
+  if (c?.dining && !plain && !c.replaced && c.completed < total)
+    return <DiningShift key={c.id} shift={c} tables={c.dining} now={now} total={total} send={send}
+      onMinimize={() => minimize(true)} onFailed={() => setPlain(true)} />;
+  if (c?.register && !plain && !c.replaced && c.completed < total)
+    return (
+      <ShopShift
+        shift={c}
+        register={c.register}
+        total={total}
+        left={Math.max(0, Math.ceil((c.deadline - now) / 1000))}
+        now={now}
+        send={send}
+        onMinimize={() => minimize(true)}
+        onFailed={() => setPlain(true)}
+      />
+    );
+  if (c && t && !dining && !retail && !plain && !c.replaced && c.completed < total)
+    return (
+      <BaristaShift
+        view={v}
+        shift={c}
+        total={total}
+        serverNow={serverNow}
+        left={Math.max(0, Math.ceil((c.deadline - now) / 1000))}
+        onAct={(action) => {
+          released.current = false;
+          send({ id: c.id, version: c.version, action });
+        }}
+        onStop={stop}
+        onMinimize={() => minimize(true)}
+        onFailed={() => setPlain(true)}
+      />
+    );
+  const share = (result?.completed ?? 0) / v.cups;
+  const stars = share >= 1 ? 3 : share >= 0.6 ? 2 : share > 0 ? 1 : 0;
   const topping = (a: string) => (a === "pearls" ? "Trân châu" : "Pudding");
-  return (
+  // Đưa ra body để bảng nằm trên lời thoại hướng dẫn, không bị che nút.
+  return createPortal(
     <div className={styles.backdrop} onKeyDown={(e) => e.stopPropagation()}>
       <section className={styles.panel} role="dialog" aria-label={title}>
         <header>
@@ -220,7 +261,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
               </>
             ) : (
               <p>
-                Đã giao đủ {total} {unit}. Máy chủ trả công khi hết giờ.
+                Đã giao đủ {total} {unit}. Chờ bạn cùng ca xong là nhận công.
               </p>
             )}
             <div className={styles.actions}>
@@ -252,6 +293,12 @@ export function Barista({ view: v, serverNow, send }: Props) {
         ) : (
           result && (
             <>
+              {!result.quit && !result.practice && (
+                <p className={styles.stars} role="img" aria-label={`${stars} trên 3 sao`}>
+                  {"★".repeat(stars)}
+                  {"☆".repeat(3 - stars)}
+                </p>
+              )}
               <p>
                 {result.quit
                   ? "Đã bỏ ca"
@@ -273,6 +320,9 @@ export function Barista({ view: v, serverNow, send }: Props) {
                   ? "Ca thử để học nghề. Nhận ca chính thức để kiếm Xu và XP."
                   : `+${result.paid} Xu · +${result.xp} XP · ${card.points} điểm nghề`}
               </p>
+              {!result.quit && !result.practice && !!v.nextAt && v.nextAt > now && (
+                <p>Quầy mở ca mới sau {Math.ceil((v.nextAt - now) / 60000)} phút. Trong lúc chờ bạn cứ đi chơi hoặc làm việc khác.</p>
+              )}
               <button className="gpn-btn" onClick={() => hide(result.id)}>
                 Đóng
               </button>
@@ -280,6 +330,7 @@ export function Barista({ view: v, serverNow, send }: Props) {
           )
         )}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

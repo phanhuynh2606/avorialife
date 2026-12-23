@@ -185,7 +185,7 @@ export function NgocSonTemple({ guest, onToast, onChanged }: Props) {
       <button
         type="button"
         className="poi-prompt"
-        onClick={() => onToast("Bạn kính cẩn vái lễ")}
+        onClick={() => onToast("✓ Bạn kính cẩn vái lễ")}
       >
         <span>Vái lễ</span>
       </button>

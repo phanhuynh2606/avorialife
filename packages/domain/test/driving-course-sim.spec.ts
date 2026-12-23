@@ -15,13 +15,17 @@ import {
   type Point,
   type VehicleCode,
 } from "@avoria/game-config";
-import {
-  gradeDrivingPractice,
-  type DrivingTraceSample,
-} from "../src/driving-exam";
+import { drivingGrader, type DrivingPoint } from "../src/driving-exam";
+
+/** Chạy cả chuỗi vị trí qua bộ chấm; hết chuỗi mà quá hạn thì tính là hết giờ. */
+function grade(points: readonly DrivingPoint[], course: DrivingCourse, deadline: number, now = 0) {
+  const step = drivingGrader(course, deadline);
+  let graded = points.map((point) => step(point)).at(-1)!;
+  if (now > deadline) graded = step({ ...points.at(-1)!, at: now });
+  return graded;
+}
 
 const EXAM = DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam;
-const VISIT = "driving-course-sim";
 
 type Hold = (at: number) => number;
 
@@ -98,7 +102,7 @@ function driveCourse(
   // Góc cua có điểm dừng thì ôm cua chậm như người lái vừa nhả phanh.
   const holdSpeed = Math.min(speed, 2.5);
   const accel = max / (car ? 2.4 : 1.6);
-  const samples: DrivingTraceSample[] = [];
+  const samples: DrivingPoint[] = [];
   let at = 0;
   let pos = course.checkpoints[0]!;
   const append = (point: Point, ms: number) => {
@@ -113,9 +117,6 @@ function driveCourse(
         (point.y - pos.y) * (backing ? -1 : 1),
       ),
       at,
-      cityVisit: VISIT,
-      correctVehicle: true,
-      trail: [],
     });
     pos = point;
   };
@@ -236,17 +237,12 @@ describe("lái hết sa hình với giới hạn quay và tốc độ của xe",
       );
       expect(at).toBeLessThanOrEqual(seconds * 700);
       expect(
-        gradeDrivingPractice(
-          samples,
-          {
-            course,
-            start: 0,
-            deadline: seconds * 1000,
-            cityVisit: VISIT,
-          },
-          at,
-        ),
-      ).toEqual({ result: "passed", next: course.checkpoints.length });
+        grade(samples, course, seconds * 1000, at),
+      ).toEqual({
+        result: "passed",
+        next: course.checkpoints.length,
+        faults: [],
+      });
       console.info(
         `${license}: ${(at / 1000).toFixed(1)} giây trên ${seconds} giây`,
       );
@@ -267,17 +263,8 @@ it("sân A1 bắt lỗi chạy thẳng qua vạch cản", () => {
       : sample,
   );
   expect(
-    gradeDrivingPractice(
-      cutAcross,
-      {
-        course,
-        start: 0,
-        deadline: EXAM.practicalSeconds * 1000,
-        cityVisit: VISIT,
-      },
-      at,
-    ).result,
-  ).toBe("off_course");
+    grade(cutAcross, course, EXAM.practicalSeconds * 1000, at).faults,
+  ).toContain("off_course");
 });
 
 it.each([
@@ -285,7 +272,7 @@ it.each([
   ["vượt đèn đỏ", { skip: "signal" }, "red_light"],
   ["không dừng trong ô đỗ", { skip: "park" }, "no_park"],
   ["chạy dưới 20 km/h ở bài tăng tốc", { climb: 4.5 }, "too_slow"],
-] as const)("sân B trượt khi %s", (_name, options, result) => {
+] as const)("sân B trừ điểm khi %s", (_name, options, result) => {
   const course = EXAM.courses.B;
   const deadline = EXAM.practicalSecondsB * 1000;
   const { samples, at } = driveCourse(
@@ -297,17 +284,12 @@ it.each([
     options,
   );
   expect(
-    gradeDrivingPractice(
-      samples,
-      { course, start: 0, deadline, cityVisit: VISIT },
-      at,
-    ).result,
-  ).toBe(result);
+    grade(samples, course, deadline, at).faults,
+  ).toContain(result);
 });
 
 it.each([
   ["tiến vào chuồng", "no_reverse"],
-  ["thiếu hướng xe", "update_required"],
   ["tụt dốc", "rollback"],
   ["lệch vệt bánh phải", "wheel_track"],
 ] as const)("sân B phát hiện %s", (_, result) => {
@@ -315,7 +297,6 @@ it.each([
   const deadline = EXAM.practicalSecondsB * 1000;
   const { samples, at } = driveCourse(course, "car", 3.7, deadline);
   for (const sample of samples) {
-    if (result === "update_required") delete sample.yaw;
     if (result === "no_reverse")
       sample.yaw = Math.atan2(-Math.sin(sample.yaw!), -Math.cos(sample.yaw!));
     if (
@@ -334,12 +315,8 @@ it.each([
       sample.y += 0.6;
   }
   expect(
-    gradeDrivingPractice(
-      samples,
-      { course, start: 0, deadline, cityVisit: VISIT },
-      at,
-    ).result,
-  ).toBe(result);
+    grade(samples, course, deadline, at).faults,
+  ).toContain(result);
 });
 
 it("ôm cua sát phía trong mà không ra vạch thì vẫn tính đã qua vòng ở góc", () => {
@@ -361,14 +338,11 @@ it("ôm cua sát phía trong mà không ra vạch thì vẫn tính đã qua vòn
         x: from.x + ((to.x - from.x) * (k + 1)) / 40,
         y: from.y + ((to.y - from.y) * (k + 1)) / 40,
         at: (i * 40 + k) * 100,
-        cityVisit: VISIT,
-        correctVehicle: true,
-        trail: [],
       }));
     });
     const course = { checkpoints: [before, corner, after], checkpointRadiusM, laneRadiusM };
     expect(
-      gradeDrivingPractice(samples, { course, start: 0, deadline: 1e6, cityVisit: VISIT }, 20_000),
-    ).toEqual({ result: "passed", next: 3 });
+      grade(samples, course, 1e6, 20_000),
+    ).toEqual({ result: "passed", next: 3, faults: [] });
   }
 });

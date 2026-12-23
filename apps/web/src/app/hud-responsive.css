@@ -455,18 +455,30 @@
 }
 
 @media (width <= 700px) and (orientation: portrait) {
-  /* Chừa lối mở Điện thoại khi hướng dẫn tân thủ đang hiện. */
+  .gt.play-toast {
+    top: calc(var(--safe-top) + 100px);
+  }
+
+  /* Chừa nút hành động góc phải dưới khi lời thoại đang hiện. */
   .tut-wrap {
     left: var(--safe-left);
-    right: calc(var(--safe-right) + 136px);
+    right: calc(var(--safe-right) + 92px);
     width: auto;
     transform: none;
     animation: none;
   }
-  .tut-npc {
-    flex-basis: 52px;
-    height: 76px;
-    margin: -18px 0 -4px -4px;
+  /* Hình nhân vật lên góc khung để lời thoại dùng hết bề ngang. */
+  .tut-wrap :is(.tut-npc, .tut-npc.mail) {
+    position: absolute;
+    top: -22px;
+    left: 10px;
+    width: 56px;
+    height: 56px;
+    margin: 0;
+  }
+  .tut-wrap .tut-npc + .tut-body .tut-head {
+    min-height: 28px;
+    padding-left: 62px;
   }
 }
 

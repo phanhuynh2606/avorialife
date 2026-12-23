@@ -174,3 +174,10 @@
   border-radius: 14px;
   padding: 8px;
 }
+.stars {
+  margin: 0;
+  font-size: 36px;
+  letter-spacing: 6px;
+  color: #ffce4a;
+  text-align: center;
+}

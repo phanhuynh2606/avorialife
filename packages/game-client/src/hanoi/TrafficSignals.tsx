@@ -88,7 +88,7 @@ export function TrafficSignals({
   bridge,
   children,
 }: {
-  bridge: GameBridge;
+  bridge?: GameBridge;
   children: ReactNode;
 }) {
   const stopped = useMemo(() => [false, false], []);
@@ -96,7 +96,7 @@ export function TrafficSignals({
   const clock = useRef({ config: SHIPPER_CONFIG.trafficSignals, offset: 0 });
   useEffect(
     () =>
-      bridge.onCommand((cmd) => {
+      bridge?.onCommand((cmd) => {
         if (cmd.type === "trafficSignals") clock.current = cmd;
       }),
     [bridge],

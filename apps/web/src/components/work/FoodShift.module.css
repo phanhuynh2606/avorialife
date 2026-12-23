@@ -1,0 +1,69 @@
+.food :global(.food-ticket) {
+  display: block;
+  text-align: center;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 2px solid #a36332;
+  background: #fff1ca;
+  font-size: 14px;
+  font-weight: 700;
+  color: #482710;
+  line-height: 1.25;
+  box-shadow: 0 3px 6px #36180836;
+}
+/* Cùng màu với nút Có hành (đỏ) và Không hành (xanh) ở bếp. */
+.food :global(.food-ticket strong) {
+  color: #a82c25;
+}
+.food :global(.food-ticket[data-plain="true"] strong) {
+  color: #1f4f9c;
+}
+.food :global(.gpn-btn) {
+  min-height: 44px;
+}
+.food :global(.work-prop:disabled) {
+  opacity: 0.88;
+}
+.time {
+  display: block;
+  width: 100%;
+  height: 10px;
+  accent-color: #8fdb6f;
+  margin: 4px auto;
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+.steps span {
+  padding: 4px 6px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.steps [aria-current] {
+  background: #ffd45a;
+  color: #412615;
+  font-weight: 800;
+}
+@media (min-width: 1000px) {
+  .food [role="status"] {
+    inset: 14px auto auto 14px;
+    transform: none;
+    max-width: calc(50vw - 200px);
+  }
+}
+@media (max-width: 500px) {
+  .food :global(.food-ticket) {
+    font-size: 13px;
+    padding: 4px 6px;
+  }
+  .food :global(.gpn-btn.sm) {
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  .food :global(.work-prop) {
+    font-size: 13px;
+  }
+}

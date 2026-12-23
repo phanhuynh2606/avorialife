@@ -15,7 +15,7 @@ const FEATURE: Record<string, { label: string; hud?: IconName }> = {
   gifts: { label: "Quà tặng", hud: "gifts" },
   starfruit_tree: { label: "Cây khế của ông" },
   batch_actions: { label: "Làm nhanh cả vườn" },
-  bicycle: { label: "Xe đạp ở tiệm Chú Bảy", hud: "phone" },
+  bicycle: { label: "Nhận xe đạp miễn phí ở cửa hàng Chú Bảy. Mở Điện thoại → Lán Xe để tìm đường.", hud: "phone" },
   tailor_shop: { label: "Tiệm may Chị Lan", hud: "phone" },
   chicken_duck_coop_tier1: { label: "Chuồng gà: bấm vào chuồng góc vườn để dựng chuồng, mua gà con và thức ăn ngay trong đó" },
   flea_market_4_stalls: { label: "Chợ trời (4 sạp)", hud: "market" },

@@ -82,6 +82,7 @@ export type CapturedFrame = {
 };
 
 export type GameCommand =
+  | { type: "marketStalls"; stalls: { id: string; label: React.ReactNode }[]; counter: React.ReactNode }
   | { type: "kioskNames"; names: {slot:number;name:string}[] }
   | { type: "captureFrame"; done: (frame: CapturedFrame | null) => void }
   | { type: "setPhoto"; session: PhotoSession | null }
@@ -338,7 +339,7 @@ export type GameEvent =
   // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E); game: bàn trong Cung Giải Trí chọn sẵn trò
   /** Bấm vào người chơi khác ngoài phố: HUD mở thẻ người chơi (kết bạn, thăm vườn, chặn). */
   | { type: "openPlayer"; playerId: string; username: string; guildTag?: string | null; spouse?: string | null }
-  | { type: "openCityPoi"; code: string; minigame?: true; game?: MinigameCode; /** chỉ số bàn 3D trong Cung Giải Trí */ slot?: number }
+  | { type: "openCityPoi"; code: string; marketTarget?: string; minigame?: true; game?: MinigameCode; /** chỉ số bàn 3D trong Cung Giải Trí */ slot?: number }
   /** Đi hết cầu thang Cung Giải Trí: dir 1 = lên tầng trên, -1 = xuống tầng dưới. */
   | { type: "changeFloor"; dir: 1 | -1 }
   /** Tắt góc nhìn từ trên xuống: tâm camera lúc đó (toạ độ cảnh) để trang lab đưa nhân vật tới đúng chỗ đang nhìn. */
@@ -412,6 +413,7 @@ export function createGameBridge() {
       if (cmd.type === "setPhoto") photo = cmd.session;
       if (
         cmd.type === "kioskNames" ||
+        cmd.type === "marketStalls" ||
         cmd.type === "setColorPreset" ||
         cmd.type === "setFarm" ||
         cmd.type === "fishing" ||

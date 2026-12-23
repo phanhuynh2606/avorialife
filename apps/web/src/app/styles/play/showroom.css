@@ -173,6 +173,8 @@
 .job-tracker { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 800; }
 .job-tracker > span, .stall-head > span { min-width: 0; overflow-wrap: break-word; }
 .job-tracker small { display: block; font-weight: 500; }
+.job-roles { display: flex; flex-wrap: wrap; gap: 8px; }
+.job-roles p { flex-basis: 100%; margin: 0; }
 .job-tracker button, .stall-head button { flex: none; }
 .stall-panel { display: grid; gap: 8px; }
 .stall-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; }
@@ -228,3 +230,13 @@
 .job-gauge i:last-of-type { background: #32c990; border-inline: 2px dashed white; }
 .job-gauge b { width: 4px; transform: translateX(-50%); background: white; box-shadow: 0 0 3px black; inset-block: -4px; }
 .job-hold { touch-action: none; user-select: none; }
+
+body:has(.job-tracker) .hd2-tip { display: none; }
+/* Lời cảm ơn sau mỗi điểm giao nằm dưới bảng ca, không che số điểm và đồng hồ. */
+@media (min-width: 601px) {
+  body:has(.job-tracker) .play-toast { top: 176px; }
+}
+@media (max-width: 600px) {
+  .job-tracker { top: calc(env(safe-area-inset-top) + 184px); }
+  .job-tracker .job-bike-tip { display: none; }
+}

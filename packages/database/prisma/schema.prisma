@@ -1494,6 +1494,8 @@ model DrivingExamAttempt {
   cityVisit   String?          @map("city_visit")
   retryAt     DateTime?        @map("retry_at")
   result      String?
+  /// Lỗi sa hình do client chấm; mỗi lỗi trừ 5 điểm.
+  faults      String[]         @default([])
 
   @@unique([playerId, requestKey])
   @@index([playerId, license, createdAt(sort: Desc)])

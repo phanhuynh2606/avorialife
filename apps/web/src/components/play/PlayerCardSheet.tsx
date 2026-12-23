@@ -72,7 +72,7 @@ export function PlayerCardSheet({ canInviteConvoy, canInvitePassenger, target, r
   });
   const block = () => run(async () => {
     await api(ApiRoutes.SOCIAL.BLOCKS, { method: "POST", body: JSON.stringify({ username: target.username }) });
-    onToast(`Đã chặn @${target.username}`);
+    onToast(`✓ Đã chặn @${target.username}`);
     onClose();
   });
 

@@ -8,6 +8,7 @@ import {
   jobAt, jobGauge,
   STALL_INGREDIENTS,
   STALL_RECIPES,
+  WARD_RESIDENTS,
   type JobCode,
 } from "@avoria/game-config";
 import type { createRealtimeClient } from "../lib/realtime";
@@ -15,6 +16,10 @@ import { useJobState } from "../lib/job-state";
 import { Barista } from "./Barista";
 import { InviteButton } from "./play/VoiceDock";
 import { AlertDialog } from "./ui";
+import { WardShift, WorkResult } from "./work/WardShift";
+import { StallShift } from "./work/FoodShift";
+import { TeaShift } from "./work/DrinkShift";
+import { RepairShift, SnipShift } from "./work/CraftShift";
 
 type Rt = ReturnType<typeof createRealtimeClient> | null;
 
@@ -33,12 +38,12 @@ export function paperNavTarget(session: JobStateEvent["session"] | undefined): s
 
 const HOW: Record<JobCode, string> = {
   pour: "Giữ để rót, thả khi mực trà vào vùng xanh.",
-  snip: "Bấm khi kim vào vùng xanh. Đủ "+J.snip.hits+" nhịp đúng để phục vụ một khách.",
-  repair: "Chọn dụng cụ phù hợp với chỗ hỏng trên xe.",
-  papers: "Chỉ duyệt khi có cả đơn và căn cước.",
-  cleanup: `Đi ngang qua túi rác để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
+  snip: "Bấm khi kéo lướt vào vùng xanh. Đủ "+J.snip.hits+" nhịp đúng để phục vụ một khách.",
+  repair: "Nhìn vòng vàng trên xe xem hỏng gì rồi lấy đúng đồ nghề. Lấy sai bị trừ một xe.",
+  papers: "So đơn với căn cước và người trước quầy. Khớp hết thì duyệt, có chỗ sai thì trả lại.",
+  cleanup: `Đi ngang qua chai lọ, thùng giấy để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
   paper: `Đi qua cột sáng vàng để giao báo. Cột tiếp theo hiện sau mỗi lần giao, tổng cộng ${J.paper.stops} điểm. Giao càng nhanh, thưởng càng cao (${J.paper.xuMin}–${J.paper.xuMax} Xu và ${J.ticketPerShift} Phiếu).`,
-  stall: `Bấm nguyên liệu theo thứ tự món khách gọi. Món sau có ít thời gian hơn. Bấm sai vừa mất thời gian vừa quay về bước đầu. Hết ${J.stall.timeLimitSec} giây với ít nhất một món đúng, bạn nhận ${J.stall.xuMin}–${J.stall.xuMax} Xu và ${J.ticketPerShift} Phiếu.`,
+  stall: `Bấm nguyên liệu theo thứ tự món khách gọi. Món sau có ít thời gian hơn. Bấm sai vừa mất thời gian vừa quay về bước đầu. Đủ ${J.stall.targetOrders} món là nhận công ngay, hết ${J.stall.timeLimitSec} giây thì cần ít nhất một món đúng. Thưởng ${J.stall.xuMin}–${J.stall.xuMax} Xu và ${J.ticketPerShift} Phiếu.`,
 };
 
 const PAPER_BIKE_TIP = "Đi xe đạp sẽ nhanh hơn";
@@ -95,8 +100,8 @@ export function JobPanel({
   const role=dining?{restaurant:true as const,...(chef?{chef:true as const}:{})}:retail?{retail:true as const}:{};
   const enrollment=view&&v&&(dining||retail||job==="pour")&&<>
     <b>Nghề {title} · {v.trained?v.title:"Chưa học"} · {v.points} điểm</b>
-    <p>{view.cups} {unit} trong {view.seconds}s · {v.pay} Xu gốc và {view.cupXp} XP/{unit}. Công giảm dần theo tổng phiếu dịch vụ trong ngày. {v.next}</p>
-    {dining&&v.applied&&!view.invitation&&<div role="group" aria-label="Vị trí trong ca">
+    <p>Mỗi ca {view.cups} {unit}, tối đa {Math.round(view.seconds/60)} phút. Mỗi {unit} {v.pay} Xu và {view.cupXp} XP, làm càng nhiều trong ngày thì công mỗi {unit} giảm dần. {v.next}</p>
+    {dining&&v.applied&&!view.invitation&&<div className="job-roles" role="group" aria-label="Vị trí trong ca">
       <button className={chef?"gpn-btn alt":"gpn-btn"} aria-pressed={!chef} onClick={()=>setChef(false)}>Phục vụ bàn</button>
       <button className={chef?"gpn-btn":"gpn-btn alt"} aria-pressed={chef} onClick={()=>setChef(true)}>Đứng bếp</button>
       <p>{chef?"Nhận phiếu, đợi sơ chế rồi chọn nấu có hành hoặc không hành. Ra món khi chuông reo.":"Gọi món ở hai bàn trước để bưng chung khay. Nếu khách đổi ý, xem lại phiếu và chờ bếp làm lại."} Hai vị trí dùng chung thẻ và điểm Nhà hàng.</p>
@@ -134,7 +139,7 @@ export function JobPanel({
         <b>Làm thêm · {rule.name}</b>
       </p>
       <p>{HOW[job]}</p>
-      {"sweepMs" in rule && <p>Ca {rule.timeLimitSec} giây · Đạt từ 1 đến {rule.targetOrders} lượt nhận {rule.xuMin}–{rule.xuMax} Xu và {J.ticketPerShift} Phiếu.</p>}
+      {"sweepMs" in rule && <p>Ca {rule.timeLimitSec} giây · Đạt từ 1 đến {rule.targetOrders} lượt nhận {rule.xuMin}–{rule.xuMax} Xu và {J.ticketPerShift} Phiếu. Đủ {rule.targetOrders} lượt thì được về sớm.</p>}
       {job === "cleanup" && !full && !st?.session && st?.cleanupBagsNext !== undefined && <p>Ca tiếp theo có {st.cleanupBagsNext} túi rác.</p>}
       {job === "paper" && <p>{PAPER_BIKE_TIP}.{paperMeters !== undefined && ` Tuyến phát báo dài ${paperMeters} m.`}</p>}
       <p>Không tốn Thể lực. {today
@@ -165,8 +170,10 @@ export function JobTracker({ rt }: { rt: Rt }) {
   const [clockOffset, setClockOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const endsAt = s?.endsAt;
-  const moving = !!s?.challenge?.sweepMs;
   const [held, setHeld] = useState<number>();
+  const [plain, setPlain] = useState(false);
+  // Quầy 3D tự vẽ mực nước; chỉ bảng 2D mới cần nhịp 16 ms.
+  const moving = !!s?.challenge?.sweepMs && plain;
   useEffect(() => {
     if (st?.serverNow !== undefined) setClockOffset(st.serverNow - Date.now());
   }, [st]);
@@ -176,6 +183,27 @@ export function JobTracker({ rt }: { rt: Rt }) {
     const t = setInterval(() => setNow(Date.now()), moving ? 16 : 250);
     return () => clearInterval(t);
   }, [endsAt, moving]);
+  const last = useRef<typeof s>(undefined);
+  const [closed, setClosed] = useState<typeof finished>();
+  const finished = st?.finished;
+  const ended = last.current;
+  useEffect(() => {
+    if (s) last.current = s;
+  }, [s]);
+  if (!s && finished?.reason === "done" && finished !== closed && ended)
+    return (
+      <WorkResult
+        name={J[ended.job].name}
+        done={(ended.challenge ?? ended.stall)?.completed ?? ended.done.length}
+        goal={ended.stall?.targetOrders ?? J.papers.targetOrders}
+        time={ended.challenge || ended.stall ? undefined : {
+          left: Math.max(0, Math.round((ended.endsAt - (st?.serverNow ?? Date.now())) / 1000)),
+          total: (ended.endsAt - ended.startedAt) / 1000,
+        }}
+        finished={finished}
+        onClose={() => setClosed(finished)}
+      />
+    );
   if (!s) return st?.career && rt ? <Barista view={st.career} send={rt.careerAct} serverNow={st.serverNow??Date.now()}/> : null;
   const serverNow = now + clockOffset;
   const left = Math.max(0, Math.ceil((s.endsAt - Math.max(serverNow, s.startedAt)) / 1000));
@@ -183,6 +211,40 @@ export function JobTracker({ rt }: { rt: Rt }) {
 
   const c = s.challenge;
   const rule = J[s.job];
+  if (c?.dossier && !plain)
+    return (
+      <WardShift
+        challenge={c}
+        left={left}
+        serverNow={() => Date.now() + clockOffset}
+        onAct={(round, action) => rt?.actJob({ round, action })}
+        onQuit={() => rt?.quitJob()}
+        onFailed={() => setPlain(true)}
+      />
+    );
+  if (c && s.job === "pour" && !plain)
+    return (
+      <TeaShift
+        challenge={c}
+        left={left}
+        onAct={(round, action) => rt?.actJob({ round, action })}
+        onQuit={() => rt?.quitJob()}
+        onFailed={() => setPlain(true)}
+      />
+    );
+  if (c && (s.job === "repair" || s.job === "snip") && !plain) {
+    const Shift = s.job === "repair" ? RepairShift : SnipShift;
+    return (
+      <Shift
+        challenge={c}
+        left={left}
+        serverNow={() => Date.now() + clockOffset}
+        onAct={(round, action) => rt?.actJob({ round, action })}
+        onQuit={() => rt?.quitJob()}
+        onFailed={() => setPlain(true)}
+      />
+    );
+  }
   if (c && "sweepMs" in rule) {
     const pour = s.job === "pour";
     const elapsed = pour ? (held === undefined ? 0 : now - held) : serverNow - c.startedAt;
@@ -275,6 +337,17 @@ export function JobTracker({ rt }: { rt: Rt }) {
           ) : (
             <>
               <strong aria-live="polite">{c.prompt}</strong>
+              {c.dossier && (
+                <p>
+                  Người tới: {WARD_RESIDENTS.find((r) => r.npc === c.dossier!.person)?.name}.{" "}
+                  {c.dossier.form
+                    ? `Đơn: ${c.dossier.form.name}, sinh ${c.dossier.form.born}, ${c.dossier.form.signed ? "đã ký" : "chưa ký"}.`
+                    : "Không có đơn."}{" "}
+                  {c.dossier.card
+                    ? `Căn cước: ${c.dossier.card.name}, sinh ${c.dossier.card.born}, ảnh ${WARD_RESIDENTS.find((r) => r.npc === c.dossier!.card!.photo)?.name}, hạn hết năm ${c.dossier.card.expires}.`
+                    : "Không có căn cước."}
+                </p>
+              )}
               <div className="gpn-row-wrap">
                 {choices.map(([action, label]) => (
                   <button
@@ -296,6 +369,8 @@ export function JobTracker({ rt }: { rt: Rt }) {
 
   if (s.job === "stall" && s.stall) {
     const stall = s.stall;
+    if (!plain) return <StallShift stall={stall} now={serverNow} left={left} onAct={(code) => rt?.actJob(code)}
+      onQuit={() => rt?.quitJob()} onFailed={() => setPlain(true)} />;
     const recipe = STALL_RECIPES.find((r) => r.code === stall.orderCode) ?? STALL_RECIPES[0]!;
     const orderRemaining = Math.max(0, stall.orderEndsAt - Math.max(serverNow, stall.orderStartedAt));
     return (
@@ -355,9 +430,9 @@ export function JobTracker({ rt }: { rt: Rt }) {
     <div className="job-tracker" role="region" aria-label="Ca làm thêm">
       <span>
         <span aria-live="polite">{J[s.job].name}: {n}/{s.points.length}</span> · {timerText}
-        <small>{s.job === "cleanup" ? "Đi ngang qua túi rác để nhặt." : "Đi qua cột sáng vàng để giao báo."}</small>
+        <small>{s.job === "cleanup" ? "Theo mũi tên vàng tới chai, hộp gần nhất." : "Đi qua cột sáng vàng để giao báo."}</small>
         {nextStop && <small>Điểm giao kế tiếp: <b>{nextStop}</b></small>}
-        {s.job === "paper" && <small>{PAPER_BIKE_TIP}.{s.routeMeters !== undefined && ` Tuyến phát báo dài ${s.routeMeters} m.`}</small>}
+        {s.job === "paper" && <small className="job-bike-tip">{PAPER_BIKE_TIP}.{s.routeMeters !== undefined && ` Tuyến phát báo dài ${s.routeMeters} m.`}</small>}
       </span>
       <button type="button" className="gpn-btn sm alt" onClick={() => rt?.quitJob()}>
         Bỏ ca

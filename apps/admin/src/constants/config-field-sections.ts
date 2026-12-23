@@ -273,7 +273,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Suất bán & thời gian mở bán",
       desc: "Loại tiền tệ, số lượng, giới hạn mỗi người và cửa sổ mở bán.",
-      keys: ["offers"],
+      keys: ["offers", "decorCatalogVersion"],
     },
   ],
   market: [

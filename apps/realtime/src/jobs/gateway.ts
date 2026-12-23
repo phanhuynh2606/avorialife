@@ -35,7 +35,7 @@ function cancelInvite(id: string) {
 
 const PAY_RETRY_DELAYS_MS = [250, 750] as const;
 
-type JobSocket = Socket<any, any, any, { playerId: string; pos?: { x: number; y: number }; zoneId?: string; passengerVehicle?: string; interior?: unknown }>;
+type JobSocket = Socket<any, any, any, { playerId: string; pos?: { x: number; y: number }; zoneId?: string; passengerVehicle?: string; interior?: { door: { x: number; y: number } } }>;
 
 export interface JobDeps<S extends JobSocket> {
   store: JobStore;
@@ -54,6 +54,8 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
   let cityVisit = 0;
   let career: CareerView | undefined;
   const hasShift = () => !!career?.shift;
+  // Trong tiệm thì tính theo cửa ngoài phố: bảng việc Gội đầu chỉ mở được ở quầy bên trong.
+  const workPos = () => socket.data.interior?.door ?? socket.data.pos;
   let careerTimer: NodeJS.Timeout | undefined;
   let pending = false;
   let disposed = false;
@@ -101,7 +103,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     if (!s || settling) return;
     const finishedAt = Date.now();
     clearTimeout(timer);
-    // Ca tại quầy chỉ trả thưởng khi hết giờ và có ít nhất một lượt đạt.
+    // Ca tại quầy trả thưởng khi đủ chỉ tiêu, hoặc hết giờ mà có ít nhất một lượt đạt.
     const outcome = reason === "quit" && finishedAt >= s.endsAt ? "timeout" : reason;
     const effectiveReason = outcome === "timeout" && (s.challenge?.completed ?? s.stall?.completed ?? 0) >= 1 ? "done" : outcome;
     if (effectiveReason !== "done") {
@@ -443,7 +445,8 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     const parse = JobStartIntentSchema.safeParse(raw);
     if (!parse.success) return deps.fail(socket, "BAD_JOB", "Gói nhận việc không hợp lệ");
     const d = socket.data;
-    if (!d.pos || !d.zoneId || d.interior) return deps.fail(socket, "NOT_IN_ZONE", "Ra phố rồi nhận việc");
+    const outside = () => !!d.pos && !!d.zoneId && (!d.interior || !["cleanup", "paper"].includes(parse.data.job));
+    if (!outside()) return deps.fail(socket, "NOT_IN_ZONE", "Ra phố rồi nhận việc");
     if (settling) return deps.fail(socket, "JOB_SETTLING", "Đang xác nhận thưởng ca trước");
     if (pending || hasShift() || session) return deps.fail(socket, "JOB_ACTIVE", "Đang làm dở một ca");
     const visit = cityVisit;
@@ -458,9 +461,9 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       const job = J[parse.data.job];
       if (level < job.unlockLevel) return deps.fail(socket, "LEVEL_LOCKED", `${job.name} mở ở Cấp ${job.unlockLevel}`);
       if (today.shifts >= J.shiftsPerDay) return deps.fail(socket, "DAILY_LIMIT_REACHED", `Hôm nay đã làm đủ ${J.shiftsPerDay} ca`);
-      if (pending || career?.shift || d.passengerVehicle || visit !== cityVisit || session || settling || !d.pos || !d.zoneId || d.interior) return;
+      if (pending || career?.shift || d.passengerVehicle || visit !== cityVisit || session || settling || !outside()) return;
       rules = config;
-      const s = startSession(parse.data.job, parse.data.area, d.pos, Date.now(), Math.random, today.shifts, config, preparedRoute);
+      const s = startSession(parse.data.job, parse.data.area, workPos()!, Date.now(), Math.random, today.shifts, config, preparedRoute);
       if (typeof s === "string") return deps.fail(socket, "NOT_IN_RANGE", s);
       if (s.job === "paper") preparedRoute = null;
       session = s;
@@ -472,6 +475,12 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     }
   });
 
+  // Gửi lượt vừa đạt trước rồi mới chốt, để bảng kết ca đếm đủ.
+  const progress = async () => {
+    await emit(undefined, lastToday);
+    if (session && sessionComplete(session)) await end("done");
+  };
+
   const actions: number[] = [];
   socket.on(RealtimeEvents.JOB_ACT, (raw: unknown) => {
     const now = Date.now();
@@ -482,17 +491,17 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     if (!parse.success) return deps.fail(socket, "BAD_JOB_ACT", "Thao tác không hợp lệ");
     if (!session || settling || (!session.stall && !session.challenge)) return;
     if (now >= session.endsAt) return void safe(end("timeout"));
-    const { pos, zoneId, interior } = socket.data;
-    if (!pos || !zoneId || interior || !session.area || !isNearPoi(pos, session.area))
+    const pos = workPos();
+    if (!pos || !socket.data.zoneId || !session.area || !isNearPoi(pos, session.area))
       return deps.fail(socket, "NOT_IN_RANGE", "Hãy trở lại nơi nhận việc để tiếp tục ca");
     if (session.challenge) {
-      if (actChallenge(session, parse.data, now, Math.random)) void safe(emit(undefined, lastToday));
+      if (actChallenge(session, parse.data, now, Math.random)) void safe(progress());
       return;
     }
     if (!("ingredient" in parse.data)) return;
     if (expireStallOrder(session, now, Math.random) || actStallSession(session, parse.data.ingredient, Math.random, now)) {
       scheduleDeadline(session);
-      void safe(emit(undefined, lastToday));
+      void safe(progress());
     }
   });
 

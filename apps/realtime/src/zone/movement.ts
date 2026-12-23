@@ -291,19 +291,6 @@ export function registerMovement(
             ),
           );
       }
-    } else if (examId && d.cityVisit && (distance > 0 || d.riding !== riding)) {
-      deps.shipper?.license?.moved(
-        d.playerId,
-        {
-          ...target,
-          at: now,
-          meters: 0,
-          cityVisit: d.cityVisit,
-          attemptId: examId,
-          yaw: parse.data.vehicleYaw,
-        },
-        riding ? (driveVehicle ?? null) : null,
-      );
     }
     d.vehicleYaw = vehicleYaw;
     const ridingChanged = !!d.riding !== riding;

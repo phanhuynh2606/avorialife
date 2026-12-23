@@ -855,3 +855,4 @@ export function titleDefinitions(titles: { code: string; name: string }[]) {
   return [...titles, ...builtins.filter(t => !titles.some(entry => entry.code === t.code))];
 }
 export * from "./wardrobe";
+export * from "./ward-papers";

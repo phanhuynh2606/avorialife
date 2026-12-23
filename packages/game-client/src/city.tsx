@@ -39,6 +39,7 @@ import {
 import { CONTEXT_ACTION, type GameBridge, type GameCommand } from "./bridge";
 import { NAV_TRAIL_NAME, brakeWarning, distanceToNextTurn, offsetNavTrail, routeTurns } from "./hanoi/nav-trail-lanes";
 import { useContextInteraction } from "./hooks/use-context-interaction";
+import { CityRoot } from "./CityRoot";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
 import { HanoiPerimeter } from "./hanoi/HanoiPerimeter";
@@ -444,6 +445,9 @@ const interactionSpots = POIS.flatMap((poi) => {
     return { ...area, code: poi.code, y };
   });
   if (INTERIORS[poi.code]) return [];
+  // Vạch lô cho thuê xoay theo mặt tiền và nằm gọn trên vỉa hè, không tràn xuống lòng đường.
+  const site = SHOP_SITES.find(({ code }) => code === poi.code);
+  if (site) return [{ at: site.at, code: poi.code, yaw: site.yaw, halfWidth: 1.7, halfDepth: 1.1, y: citySurfaceHeight(site.at.x, site.at.y) + 0.05 }];
   return poiLocations(poi).map((at) => ({
     at, code: poi.code, yaw: 0, halfWidth: poi.radius, halfDepth: poi.radius,
     y: citySurfaceHeight(at.x, at.y) + 0.05,
@@ -682,6 +686,7 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
 }
 
 export function City({
+  active = true,
   bridge,
   rain = false,
   night = 0,
@@ -695,6 +700,7 @@ export function City({
   onGeometryReady,
   onGeometryProgress,
 }: {
+  active?: boolean;
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
@@ -708,7 +714,6 @@ export function City({
   night: number;
   maxNear?: number;
 }) {
-  const takingPhoto = useContext(TakingPhoto);
   const ambientEnabled = ambientTier !== undefined;
   const walkReady = useCityWalkReady();
   const readiness = useMemo(() => ({ geometry: false, details: false }), [ambientEnabled]);
@@ -722,23 +727,34 @@ export function City({
   }, [readiness, onGeometryReady]);
   return (
     <>
-      <TrafficSignals bridge={bridge}>
-        <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
-          <HanoiGeometry rain={rain} map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
-          <HanoiPerimeter bounds={HANOI_MAP.bounds} />
-          {walkReady && <HanoiDetails
-            fallingLeaves={ambientEnabled && ambientTier !== "Thấp"}
-            bridge={bridge}
-            night={night}
-            lampLights={lampLights}
-            landmarkRange={landmarkRange}
-            landmarkShadow={landmarkShadow}
-            deferDetails={deferDetails}
-            streamLandmarks={streamLandmarks}
-            onReady={detailsReady}
-          />}
-        </group>
-      </TrafficSignals>
+      <CityRoot active={active}>
+        <TrafficSignals bridge={active ? bridge : undefined}>
+          <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
+            <HanoiGeometry rain={rain} map={HANOI_MAP} night={night} labDetail="street" ambientTier={ambientTier} onReady={geometryReady} onPartProgress={onGeometryProgress} />
+            <HanoiPerimeter bounds={HANOI_MAP.bounds} />
+            {walkReady && <HanoiDetails
+              fallingLeaves={ambientEnabled && ambientTier !== "Thấp"}
+              bridge={active ? bridge : undefined}
+              night={night}
+              lampLights={lampLights}
+              landmarkRange={landmarkRange}
+              landmarkShadow={landmarkShadow}
+              deferDetails={deferDetails}
+              streamLandmarks={streamLandmarks}
+              onReady={detailsReady}
+            />}
+          </group>
+        </TrafficSignals>
+      </CityRoot>
+      {active && <CityActors bridge={bridge} rain={rain} night={night} maxNear={maxNear} />}
+    </>
+  );
+}
+
+function CityActors({ bridge, rain, night, maxNear }: { bridge: GameBridge; rain: boolean; night: number; maxNear: number }) {
+  const takingPhoto = useContext(TakingPhoto);
+  return (
+    <>
       <CityNpcs bridge={bridge} rain={rain} />
       <group visible={!takingPhoto}><CityWorkMarkers /></group>
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />

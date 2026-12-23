@@ -11,7 +11,7 @@ import { WalkingStreet } from "../../components/minigame/WalkingStreet";
 import type { Drill } from "../../components/play/drill-route";
 import { DrivingDrill } from "../../components/play/DrivingDrill";
 import { ConvoyStatus } from "../../components/play/ConvoyStatus";
-import { walkingStopAt, RAINBOW, RAINBOW_TITLE, RAINBOW_CARD, LAKE_RAINBOW_SPOT, DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { TEA_SHOP_POI, walkingStopAt, RAINBOW, RAINBOW_TITLE, RAINBOW_CARD, LAKE_RAINBOW_SPOT, DRIVING_LICENSE, EXAM_VEHICLES, DRIVING_GROUND, isDrivingInterior, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { isHudPhoneApp, PHONE_APP, type PhoneApp } from "../../components/PhonePanel";
@@ -100,6 +100,7 @@ export default function PlayPage() {
   // Tab mở sẵn khi bấm rương/bảng nhật ký ngoài vườn; đóng panel thì về mặc định
   const [propTab, setPropTab] = useState<string | undefined>();
   const [marketOpen, setMarketOpen] = useState(false);
+  const [marketTarget, setMarketTarget] = useState<string>();
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [shipperOpen, setShipperOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
@@ -245,7 +246,11 @@ export default function PlayPage() {
     closePhone();
     homeAction.current = null;
     // Chỉ lưu sau khi đã rời phố hoặc kết thúc chuyến thăm.
-    if (place === "city") return leaveCity(() => { homeAction.current = run; });
+    if (place === "city") return leaveCity(() => {
+      // Chặn lệnh đi khi React đã đổi nơi nhưng canvas vẫn đang hiển thị phố.
+      setSceneLoading({});
+      homeAction.current = run;
+    });
     if (place !== "farm") return;
     if (!visiting) return run();
     goHome();
@@ -289,12 +294,12 @@ export default function PlayPage() {
     run();
   }, [place, visiting, dialogSceneReady, farm]);
   const {
-    story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide,
+    story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide, tutorialLabel, action: tutorialAction, plotIndex: tutorialPlot,
     guide, mapMarks, lastHighlight,
     tutorialOpen, setTutorialOpen, tutorialIntro, markIntroSeen, reopenTutorial,
     cityIntroOpen, triggerCityIntro, closeCityIntro,
     storyOpen, setStoryOpen, unlock, closeUnlock, unlockGuide, setUnlockGuide,
-  } = useGuidance({ bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, dialogSceneReady, refreshFarm });
+  } = useGuidance({ inCity: place === "city", giftReady: badges.gift > 0, bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, dialogSceneReady, refreshFarm });
   const [lakeStop, setLakeStop] = useState<ReturnType<typeof walkingStopAt>>();
   const [nearLake, setNearLake] = useState(false);
   const [claimedRainbow, setClaimedRainbow] = useState<string>();
@@ -312,6 +317,13 @@ export default function PlayPage() {
     return () => window.removeEventListener("keydown", leave, true);
   }, [driver, realtimeRef]);
   const [riding, setRiding] = useState(false);
+  useEffect(() => {
+    if (!interior || INTERIORS[interior]?.poi !== "cho_troi" || guest || marketOpen) return;
+    const controller = new AbortController();
+    void import("../../components/MarketPanel").then(({ watchMarket }) =>
+      watchMarket(bridge, controller.signal));
+    return () => controller.abort();
+  }, [bridge, interior, guest, marketOpen]);
   const outdoors = place === "city" && !interior && !cityReconnecting;
   useEffect(() => {
     if (!outdoors || guest || phoneOpen) return;
@@ -455,7 +467,12 @@ export default function PlayPage() {
       sendMove(event.x, event.y, event.riding, event.vehicleYaw, event.vault);
       return;
     }
-    if (event.type === "returnFarm") { leaveCity(); return; }
+    if (event.type === "returnFarm") {
+      // Tuyến phát báo đi sát cổng; đang làm ca thì chạm cổng không cắt ngang, muốn về bấm nút Về vườn.
+      if (getJobState()?.session) setToast("Đang làm ca. Muốn về vườn thì bấm nút Về vườn nhé");
+      else leaveCity();
+      return;
+    }
     if (event.type === "leaveInterior") {
       closeModals();
       const room = interior ? INTERIORS[interior] : undefined;
@@ -510,7 +527,7 @@ export default function PlayPage() {
       const only = services.length === 1 ? services[0] : undefined;
       if (only === POI_SERVICE.SEED_SHOP) { setNpc("sau"); return; }
       if (only === POI_SERVICE.BUY_PRODUCE) { setNpc("tin"); return; }
-      if (only === POI_SERVICE.MARKET) { setMarketOpen(true); return; }
+      if (only === POI_SERVICE.MARKET) { setMarketTarget(event.marketTarget); setMarketOpen(true); return; }
       if (only === POI_SERVICE.VET) { setVetOpen("clinic"); return; }
       if ((only === POI_SERVICE.MINIGAME || event.minigame || event.slot !== undefined || event.game) && isMinigameVenue(event.code)) {
         setMgGame(event.game);
@@ -531,7 +548,7 @@ export default function PlayPage() {
       if (visitingRef.current) return setToast("Giếng nhà bạn bè, về vườn mình rồi tắm nhé");
       const spot = event.spot ?? "well";
       void api("v1/characters/me/wash", { method: "POST", body: JSON.stringify({ spot }) })
-        .then(() => { setToast(spot === "bath" ? "Dội mấy gáo nước chum mát lạnh, khoan khoái hẳn!" : "Múc gầu nước giếng mát rượi, sạch sẽ thơm tho rồi!"); return refreshAll(); })
+        .then(() => { setToast(spot === "bath" ? "✓ Dội mấy gáo nước chum mát lạnh, khoan khoái hẳn!" : "✓ Múc gầu nước giếng mát rượi, sạch sẽ thơm tho rồi!"); return refreshAll(); })
         .catch((e: unknown) => setToast(e instanceof Error ? e.message : "Chưa tắm được, thử lại nhé"));
       return;
     }
@@ -566,7 +583,7 @@ export default function PlayPage() {
         void idempotentApi<Partial<Pick<PetView, "id" | "fedUntil">>>(`${ApiRoutes.PETS}/${event.petId}/${action}`, { method: "POST" })
           .then((pet) => {
             if (pet.id && pet.fedUntil !== undefined) reactToPet(pet.id, pet.fedUntil);
-            if (action === "street-care") setToast("Hai bé vừa giao lưu và thêm thân mật!");
+            if (action === "street-care") setToast("✓ Hai bé vừa giao lưu và thêm thân mật!");
             void refreshAll().catch(() => undefined);
           })
           .catch((error: unknown) => setToast(error instanceof Error ? error.message : "Chưa vuốt ve được thú cưng."))
@@ -685,13 +702,27 @@ export default function PlayPage() {
   };
 
   const hudGuide = unlockGuide ?? tutorialHudGuide ?? guide.hud;
+  const openPlotAtHome = (plotIndex: number) => openAtHome(() => walkThen(() => {
+    setPlotAt([window.innerWidth / 2, window.innerHeight / 2]);
+    setSelectedPlot(plotIndex);
+  }, { plotIndex }));
   const trackedQuest = !roadExam && !visiting
     ? activeTutorial?.name ?? (story?.status !== "LOCKED" ? story?.name : undefined)
     : undefined;
   const openTrackedQuest = () => {
     closeModals();
-    if (activeTutorial) reopenTutorial();
-    else setStoryOpen(true);
+    if (!activeTutorial) return setStoryOpen(true);
+    if (activeTutorial.claimable) return reopenTutorial();
+    if (tutorialPlot !== undefined) return openPlotAtHome(tutorialPlot);
+    if (tutorialAction === "city") {
+      if (place === "city") return setNavTarget(TEA_SHOP_POI);
+      return joinCity();
+    }
+    if (tutorialAction === "sell") return setNpc("tin");
+    if (tutorialAction === "buy") return setNpc("sau");
+    if (tutorialAction === "eat") return setInventory(true);
+    if (tutorialAction === "gift") return setGiftOpen(true);
+    reopenTutorial();
   };
   const hudAppBadges = {
     [PHONE_APP.QUESTS]: badges.quest,
@@ -715,6 +746,7 @@ export default function PlayPage() {
   const hudPanels = {
     [PHONE_APP.BAG]: (embedded = false) => (
       <InventoryPanel
+        foodConfig={tipConfig}
         onClose={embedded ? closePhone : closeInventory}
         onSell={(item, quantity) => {
           if (embedded) openPhone(PHONE_APP.SELL);
@@ -759,6 +791,7 @@ export default function PlayPage() {
     ),
     [PHONE_APP.MARKET]: (embedded = false) => (
       <MarketPanel onClose={embedded ? closePhone : () => setMarketOpen(false)}
+        target={embedded ? undefined : marketTarget}
         onChanged={onPhoneChanged} embedded={embedded} />
     ),
     [PHONE_APP.NOTIFICATIONS]: (embedded = false) => (
@@ -775,6 +808,7 @@ export default function PlayPage() {
 
   const renderPhone = (chatApp: React.ReactNode, chatBadge: boolean) => phoneOpen && createPortal(
     <PlayPhone
+      onLeaveGarden={place === "farm" && !visiting && profile && !guest ? joinCity : undefined}
       weather={weather}
       serverOffset={serverOffset}
       today={{
@@ -784,10 +818,7 @@ export default function PlayPage() {
         onEvents: () => openPhone(PHONE_APP.EVENTS),
         onBarn: (type) => openAtHome(() => setBarnOpen(type)),
         onTree: (tree) => openAtHome(() => walkThen(() => setSelectedTree(tree), { tree })),
-        onPlot: (plotIndex) => openAtHome(() => walkThen(() => {
-          setPlotAt([window.innerWidth / 2, window.innerHeight / 2]);
-          setSelectedPlot(plotIndex);
-        }, { plotIndex })),
+        onPlot: openPlotAtHome,
       }}
       onUpgrade={(barn) => openAtHome(() => barn ? setBarnOpen(barn) : setHomeOpen(true))}
       key={String(phoneScreen)}
@@ -983,7 +1014,7 @@ export default function PlayPage() {
                 step={tutorialStep}
                 total={tutorialTotal}
                 hint={tutorialHint}
-                onOpen={() => { closeModals(); reopenTutorial(); }}
+                onOpen={openTrackedQuest}
               />
             ) : story && !activeTutorial && !visiting ? (
               <StoryPin story={story} level={profile.level} tipConfig={tipConfig} onOpen={() => { closeModals(); setStoryOpen(true); }} />
@@ -1025,10 +1056,11 @@ export default function PlayPage() {
             ops.markRead(ops.unread.map((a) => a.id));
           }}
           onKitchen={() => { closeModals(); setKitchenOpen(true); }}
-          onMarket={() => { closeModals(); setMarketOpen(true); }}
+          onMarket={() => { closeModals(); setMarketTarget(undefined); setMarketOpen(true); }}
           onPhone={() => openPhone()}
-          trackedQuest={trackedQuest}
-          onMobileQuests={() => openPhone(PHONE_APP.QUESTS)}
+          hideTips={!!activeTutorial || !!unlock || storyOpen || cityIntroOpen}
+          trackedQuest={trackedQuest && (activeTutorial?.claimable ? "Nhận thưởng" : tutorialLabel ?? trackedQuest)}
+          onMobileQuests={activeTutorial ? openTrackedQuest : () => openPhone(PHONE_APP.QUESTS)}
           renderPhone={renderPhone}
           guidedPhoneApp={hudGuide === "phone" || isHudPhoneApp(hudGuide)}
           mobilePhoneBadge={Object.values(hudAppBadges).some((count) => count > 0)}
@@ -1072,6 +1104,7 @@ export default function PlayPage() {
           shipperStop={shipper.arrival}
           shipperParcelPoint={shipper.parcelPoint}
           npcRideRoute={npcRide?.route}
+          indoorPoi={interior ? INTERIORS[interior]?.poi : undefined}
         />
       )}
       {place === "city" && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
@@ -1142,7 +1175,10 @@ export default function PlayPage() {
       {giftOpen && createPortal(hudPanels[PHONE_APP.GIFTS](), document.body)}
       {questOpen && createPortal(hudPanels[PHONE_APP.QUESTS](), document.body)}
       {dialogSceneReady && tutorialOpen && !roadExam && !drivingExamOpen && !vetOpen && activeTutorial && profile && createPortal(
-        <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
+        <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={async () => {
+          setToast(`✓ +${activeTutorial.rewardXu} Xu${activeTutorial.rewardXp ? ` · +${activeTutorial.rewardXp} XP` : ""}`);
+          await refreshAll();
+        }} />,
         document.body,
       )}
       {dialogSceneReady && cityIntroVisible && !tutorialOpen && (

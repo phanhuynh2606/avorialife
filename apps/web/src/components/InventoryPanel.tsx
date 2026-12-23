@@ -1,6 +1,6 @@
 "use client";
 
-import { FOOD_CONFIG, isFishingCatch, LETTERS } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, type GameplayConfig, isFishingCatch, LETTERS } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GiCardboardBox, GiMeal, GiPadlock, GiPlantSeed, GiSparkles, GiWheat } from "./icons";
 import { api, idempotentApi, ApiError } from "../lib/api";
@@ -22,6 +22,7 @@ type Storage = { capacity: number; items: InvItem[] };
 export type InventoryData = { bag: Storage & { deliveryItems?: InvItem[] }; chest?: Storage };
 
 interface InventoryPanelProps {
+  foodConfig?: Pick<GameplayConfig, "food" | "cooking">;
   embedded?: boolean;
   onClose: () => void;
   onSell?: (item: InvItem, quantity: number) => void;
@@ -56,6 +57,7 @@ function groupOf(item: InvItem): GroupKey {
 
 /** Túi đồ dùng khung GamePanel: nhóm theo loại, ô vuông ItemCard, thanh chi tiết ở đáy với nút theo loại. */
 export function InventoryPanel({
+  foodConfig = DEFAULT_GAMEPLAY_CONFIG,
   embedded = false,
   onClose,
   onSell,
@@ -140,7 +142,7 @@ export function InventoryPanel({
     }
   }
 
-  const rawGain = selected ? FOOD_CONFIG.raw[selected.code] : undefined;
+  const energyGain = selected ? (foodConfig.food.raw[selected.code] ?? foodConfig.cooking.recipes[selected.code]?.energy) : undefined;
   const chestCap = inv?.chest?.capacity ?? 0;
 
   // Cất/lấy cả chồng sang ô trống đầu tiên của bên kia (server gộp nếu trùng món)
@@ -224,8 +226,8 @@ export function InventoryPanel({
           actionDisabled={busy || !onSell}
           onAction={() => onSell?.(selected, Math.min(saleQty, selected.quantity))}
           extraAction={
-            rawGain
-              ? { label: `Dùng (+${rawGain} Thể lực)`, disabled: busy, onClick: () => void eat(selected) }
+            energyGain
+              ? { label: `Dùng (+${energyGain} Thể lực)`, disabled: busy, onClick: () => void eat(selected) }
               : undefined
           }
         />
@@ -245,13 +247,13 @@ export function InventoryPanel({
         />
       );
     }
-    if (rawGain) {
+    if (energyGain) {
       return (
         <DetailBar
           icon={icon}
           name={selected.name}
           meta={meta}
-          actionLabel={busy ? "Đang dùng…" : `Dùng (+${rawGain} Thể lực)`}
+          actionLabel={busy ? "Đang dùng…" : `Dùng (+${energyGain} Thể lực)`}
           actionDisabled={busy}
           onAction={() => void eat(selected)}
         />

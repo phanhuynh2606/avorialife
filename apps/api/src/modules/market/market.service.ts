@@ -138,6 +138,7 @@ export class MarketService {
       id: r.id,
       itemCode: r.itemCode,
       itemName: r.itemName,
+      itemType: r.itemType,
       unitPrice: Number(r.unitPrice),
       npcPrice: Number(r.npcPrice),
       quantity: r.quantity,
@@ -158,7 +159,16 @@ export class MarketService {
       where: { sellerId: meId, status: "ACTIVE" },
       orderBy: { createdAt: "asc" },
     });
+    const benefits = await guildBenefits(this.prisma, meId, this.config);
     return {
+      level: me.level,
+      unlockLevel: cfg.unlockLevel,
+      itemTypes: cfg.itemTypes,
+      maxQuantity: cfg.maxQuantity,
+      floorRatio: cfg.floorRatio,
+      ceilRatio: cfg.ceilRatio,
+      feeRatio: cfg.feeRatio,
+      discountBps: benefits?.marketDiscountBps ?? 0,
       stalls: this.stalls(me.level, cfg),
       listings: rows.map((r) => this.view(r)),
     };
@@ -377,6 +387,11 @@ export class MarketService {
             flagged: atCeil && pairCeil >= cfg.flagCeilTradesPerPair,
           },
         });
+        await sendMail(tx, l.sellerId, {
+          kind: "MARKET",
+          title: `Đã bán ${quantity} × ${l.itemName}`,
+          body: `Bạn đã nhận ${total - fee} Xu vào ví sau khi trừ ${fee} Xu phí chợ.`,
+        }, (await this.config.get("mail")).data, now);
         await this.quest.track(meId, "market_buy", 1, l.itemCode, tx);
         await this.quest.track(l.sellerId, "market_sold", 1, l.itemCode, tx);
         return { itemCode: l.itemCode, quantity, paid: Number(total) };
@@ -398,11 +413,12 @@ export class MarketService {
         code: c.productCode,
         name: c.name,
         npcPrice: c.sellXuPerUnit,
-        price: Number(priceAt(BigInt(c.sellXuPerUnit), cfg.npc.priceRatio)),
+        price: Number(priceAt(BigInt(c.sellXuPerUnit), Math.max(1, cfg.npc.priceRatio))),
         rank: hashUnit(`${day}:${c.productCode}`),
       }))
       .sort((a, b) => a.rank - b.rank)
       .slice(0, cfg.npc.itemsPerDay)
+      .sort((a, b) => a.price - b.price)
       .map(({ rank: _rank, ...item }) => ({
         ...item,
         perPlayer: cfg.npc.perPlayerPerItem,

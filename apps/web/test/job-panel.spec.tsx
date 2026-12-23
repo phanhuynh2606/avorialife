@@ -91,7 +91,8 @@ it("thời gian món Phụ quán cũng theo giờ server", async () => {
     },
   };
   await render();
-  expect(container.textContent).toContain("Thời gian món · 20 giây");
+  // Quầy 3D gắn vào body, ngoài container.
+  expect(document.body.textContent).toContain(`${STALL_RECIPES[0]!.name} · 20s`);
 });
 
 it("ca Phát báo ghi tên điểm giao kế tiếp", async () => {

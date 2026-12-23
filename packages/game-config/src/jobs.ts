@@ -170,7 +170,7 @@ export const JOBS_CONFIG = {
   pour: counterJob("Rót trà đá", "tra_da_ba_tu", 50, 3000),
   snip: counterJob("Gội đầu / cắt tóc", "tiem_goi_dau", 50, 1600, 3),
   repair: counterJob("Sửa xe đạp", "tiem_xe_dap", 60, 0),
-  papers: counterJob("Duyệt hồ sơ phường", "van_phong_phuong", 60, 0),
+  papers: counterJob("Duyệt hồ sơ phường", "van_phong_phuong", 90, 0),
   ...DEFAULT_JOB_RULES,
   unlockLevel: FIRST_JOB_LEVEL,
   shiftsPerDay: 3,

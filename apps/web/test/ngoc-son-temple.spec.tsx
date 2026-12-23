@@ -123,7 +123,7 @@ it("khách chỉ có đọc bia, vái lễ và thỉnh chuông; vái lễ báo t
   ]);
   expect(api).not.toHaveBeenCalled();
   await click(button("Vái lễ"));
-  expect(toast).toHaveBeenCalledExactlyOnceWith("Bạn kính cẩn vái lễ");
+  expect(toast).toHaveBeenCalledExactlyOnceWith("✓ Bạn kính cẩn vái lễ");
   expect(playSound).not.toHaveBeenCalled();
   expect(changed).not.toHaveBeenCalled();
   await click(button("Đọc bia"));

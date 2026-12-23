@@ -61,6 +61,7 @@ export function CityPoiNav({
   shipperStop,
   shipperParcelPoint,
   npcRideRoute,
+  indoorPoi,
 }: {
   bridge: GameBridge;
   inCity: boolean;
@@ -80,6 +81,8 @@ export function CityPoiNav({
   shipperStop?: Point | null;
   shipperParcelPoint?: Point | null;
   npcRideRoute?: Point[];
+  /** Mã địa điểm khi người chơi đang ở trong phòng của nó. */
+  indoorPoi?: string;
 }) {
   const [fullMode, setFullMode] = useState<MapMode>("all");
   const pinned = useCityPin();
@@ -104,13 +107,18 @@ export function CityPoiNav({
   const [selectedPoi, setSelectedPoi] = useState<PoiDef | null>(null);
   const [pinnedSelection, setPinnedSelection] = useState(false);
   const [routedPoi, setRoutedPoi] = useState<PoiDef | null>(null);
-  const [pos, setPos] = useState({
+  const [streetPos, setPos] = useState({
     x: initialPos.x,
     y: initialPos.y,
     heading: 0,
     riding: false,
     rotation: { at: initialPos, degrees: 0 },
   });
+  // Toạ độ trong phòng không thuộc phố: bản đồ và chỉ đường tính từ cửa tiệm.
+  const pos = useMemo(() => {
+    const at = CITY_NAVIGATION_POIS.find((p) => p.code === indoorPoi)?.at;
+    return at ? { x: at.x, y: at.y, heading: 0, riding: false, rotation: { at, degrees: 0 } } : streetPos;
+  }, [indoorPoi, streetPos]);
 
   const targetCode =
     controlledTarget !== undefined ? controlledTarget : localTarget;

@@ -18,8 +18,8 @@ const POSTS: [number, number][] = [
   [-HW + 4, HD - 1.2],
   [HW - 4, HD - 1.2],
 ];
-// Cột điện ngõ cách nhau 25 m
-const POLES = [-50, -25, 0, 25, 50];
+// Cột điện ngõ cách nhau khoảng 25 m; cột giữa lệch sang bên để không chắn cổng vườn khi kéo xa góc nhìn
+const POLES = [-50, -25, -5, 25, 50];
 const WARM = "#ffe2b0";
 // Đèn bật khi độ tối > 0,15 (chạng vạng) và sáng đủ khi tối hẳn
 export const lampLevel = (night: number) =>

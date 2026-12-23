@@ -53,7 +53,6 @@ function fixture(
       vi.fn(),
       undefined,
       undefined,
-      undefined,
       syncBadges,
     );
     await flushed();

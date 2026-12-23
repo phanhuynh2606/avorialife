@@ -96,7 +96,7 @@ export function CityMinimap({
       <div className={`cm-mini-head ${styles.dragHandle}`} ref={minimapHandle}>
         <span className="cm-mini-dot" aria-hidden />
         <div className="cm-mini-title">
-          <b>Bản đồ nhỏ</b>
+          <b>{jobsOnly ? "Chỉ việc làm" : "Bản đồ nhỏ"}</b>
           <small>{subtitle}</small>
         </div>
         <button
@@ -145,7 +145,7 @@ export function CityMinimap({
           </div>
           {compactHud && <button type="button" className="cm-mini-mobile-open" aria-label="Mở bản đồ lớn" onClick={onOpenMap} />}
           <div className={`cm-mini-foot ${styles.miniFooter}`}>
-            <button type="button" className="gpn-btn sm alt" aria-pressed={jobsOnly} onClick={() => setJobsOnly(!jobsOnly)}>Việc làm</button>
+            <button type="button" className="gpn-btn sm alt" aria-label="Chỉ hiện việc làm" aria-pressed={jobsOnly} onClick={() => setJobsOnly(!jobsOnly)}>{jobsOnly ? "✓ Việc làm" : "Việc làm"}</button>
             <button
               type="button"
               className={`cm-mini-mode ${styles.miniMode}`}

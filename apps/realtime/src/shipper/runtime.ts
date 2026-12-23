@@ -57,7 +57,7 @@ import {
 } from "@avoria/game-config";
 import type Redis from "ioredis";
 import type { ConfigSource } from "../minigame/config-source";
-import type { ExamDriver, LicenseRuntime } from "./license-runtime";
+import type { LicenseRuntime } from "./license-runtime";
 
 const { EXPIRED, FAILED, OFFERED, RETURNING } = ShipperOrderStatus;
 const running = { in: [...SHIPPER_RUNNING] };
@@ -145,7 +145,6 @@ export function createShipperRuntime(
       driver: (playerId: string) => CityDriver | null,
       emit: (playerId: string, offer: ShipperOfferEvent) => void,
       shiftEnded: (playerId: string) => void,
-      examDriver?: (playerId: string) => ExamDriver | null,
       syncDuty?: (visits: Map<string, ShipperDuty>) => void,
       practicing?: () => Iterable<readonly [string, CityDriver]>,
       syncBadges?: (badges: Map<string, NameBadge>) => void,
@@ -170,9 +169,6 @@ export function createShipperRuntime(
           .catch((error) => console.error("[Realtime] Không đọc được huy hiệu BXH tuần:", error));
       }
       const [cfg, fleet] = await Promise.all([config.get(), vehicles.get()]);
-      if (examDriver) await license?.sample(examDriver, fleet).catch((error) => {
-        console.error("[Realtime] Không ghi được đường thi bằng lái:", error);
-      });
       const [shifts, orders] = await Promise.all([
         db.shipperShift.findMany({
           where: { endedAt: null },

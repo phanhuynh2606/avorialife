@@ -112,7 +112,7 @@ export function GaragePanel({
         {selectionBlock && <p className="gpn-hint">{selectionBlock}</p>}
         {state.vehicles.length === 0 ? (
           <p className="gpn-empty">
-            Bạn chưa sở hữu xe nào. Đạt <b>Cấp 5</b> rồi ra <b>Tiệm Xe Đạp</b> ngoài phố để nhận Xe Đạp miễn phí!
+            Bạn chưa có xe. Từ <b>cấp {VEHICLES.bicycle!.unlockLevel}</b>, ghé cửa hàng xe ngoài phố để nhận {VEHICLES.bicycle!.name} miễn phí.
           </p>
         ) : (
           <>

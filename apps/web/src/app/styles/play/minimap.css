@@ -113,8 +113,8 @@
   border-top: 1px solid rgba(255, 224, 160, 0.1);
 }
 .cm-mini-foot button[aria-pressed="true"] {
-  background: #64451d;
-  color: #fff4dc;
+  background: #ffe390;
+  color: #392609;
 }
 .cm-mini-foot .gpn-btn {
   min-width: 0;

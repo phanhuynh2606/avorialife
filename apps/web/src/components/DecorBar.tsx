@@ -93,7 +93,7 @@ export function DecorBar({ bridge, items, onInscription, onChanged, onToast }: {
       });
       onInscription(result.inscription);
       setGarden(null);
-      onToast("Đã khắc Hoành Phi trước nhà");
+      onToast("✓ Đã khắc Hoành Phi trước nhà");
       await onChanged().catch(() => onToast("Đã khắc chữ. Hãy tải lại để cập nhật số dư."));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Chưa khắc được, hãy thử lại.");

@@ -24,7 +24,8 @@ export const DISTRICT_SURFACE_SCALE = {
   repeatMetres: 4,
 } as const;
 // Màu nhân với texture gạch lát để mặt ngõ tối hơn nền đất và viền vẫn rõ.
-export const ALLEY_TINT = { paving: "#99918b", edge: "#b2aaa2" } as const;
+// Nhân lên ảnh gạch vốn đã xám, nên phải gần trắng; tô xám nữa là ngõ thành vệt đen.
+export const ALLEY_TINT = { paving: "#dcd4ca", edge: "#eee7dd" } as const;
 const TILE_SIZE = 256;
 const DISTRICT_REACH = SIDEWALK_WIDTH + 10;
 

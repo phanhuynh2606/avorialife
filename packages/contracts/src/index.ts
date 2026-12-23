@@ -753,6 +753,14 @@ export interface CareerView {
   shift?: Cup & {slot?:number;id:string; endsAt:number|null; deadline:number};
   result?: {mistakes?:number;shortages?:number;restaurant:boolean;retail:boolean;id:string; paid:number; xp:number; completed:number; fixes:number; quit:boolean; practice:boolean};
 }
+/** Hồ sơ người dân đưa ở quầy phường; người chơi tự soi, máy chủ không báo chỗ sai trước khi chốt. */
+export interface WardDossier {
+  person: string;
+  purpose: string;
+  form: { name: string; born: number; signed: boolean } | null;
+  card: { name: string; born: number; expires: number; photo: string } | null;
+}
+
 export interface JobStateEvent {
   career?: CareerView;
   /** Hôm nay đã làm bao nhiêu ca / nhận bao nhiêu Xu & Phiếu (trần trong JOBS_CONFIG / MINIGAME_CONFIG). */
@@ -781,6 +789,9 @@ export interface JobStateEvent {
       completed: number;
       hits: number;
       correct?: boolean;
+      dossier?: WardDossier;
+      /** Lỗi thật của hồ sơ vừa chốt, để giải thích khi duyệt nhầm. */
+      lastFault?: string;
     };
     stall?: {
       orderCode: string;

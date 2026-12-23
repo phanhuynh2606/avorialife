@@ -162,6 +162,8 @@ export function poiPinColor(code: string) {
 
 /** Icon tròn 2D (sinh bằng GPT Image, `/icons/map/`) cho chỗ không vẽ ảnh công trình: minimap, cây xăng/trạm sạc. */
 export function mapIcon(code: string) {
+  // Điểm khám phá không có icon riêng: dùng chung ghim huy hiệu của Sổ khám phá.
+  if (code.startsWith("discovery_") || code === "walking_street") return "/icons/hud/ui_map_pin_medal.webp";
   const base = code.split(":").pop()!;
   const key =
     base === "gate" ? "cong_xom_vuon"

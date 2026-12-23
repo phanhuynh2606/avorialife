@@ -1,8 +1,9 @@
 // Túi rác / điểm giao báo của ca làm thêm đang làm (web đẩy vào từ job:state), vẽ ngay trên mặt phố.
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Matrix4, type Group, type InstancedMesh, type MeshBasicMaterial } from "three";
+import { Color, Matrix4, type Group, type InstancedMesh, type MeshBasicMaterial } from "three";
 import { citySurfaceHeight } from "./city-surface";
+import { usePlayerPos } from "./hooks/use-player-pos";
 
 export interface JobMarkerState {
   job: "cleanup" | "paper";
@@ -34,19 +35,43 @@ const useJobMarkers = () =>
     () => null,
   );
 
-// túi rác đen buộc miệng; điểm giao báo là cột sáng nhấp nháy để thấy từ xa
-function Bag({ x, z }: { x: number; z: number }) {
+// Mỗi vật có ba phần, dùng chung một lượt vẽ. Giữ loại theo vị trí gốc trong ca.
+function Litter({ session }: { session: JobMarkerState }) {
+  const batch = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = batch.current;
+    if (!mesh) return;
+    const matrix = new Matrix4();
+    const color = new Color();
+    let count = 0;
+    session.points.forEach(({ x, y }, i) => {
+      if (session.done[i]) return;
+      const ground = citySurfaceHeight(x, y);
+      const part = (height: number, width: number, h: number, depth: number, tint: string) => {
+        matrix.makeScale(width, h, depth).setPosition(x, ground + height, y);
+        mesh.setMatrixAt(count, matrix);
+        mesh.setColorAt(count++, color.set(tint));
+      };
+      if (i % 2) {
+        part(0.19, 0.58, 0.38, 0.46, "#bb6939");
+        part(0.39, 0.6, 0.06, 0.48, "#edaa65");
+        part(0.34, 0.12, 0.17, 0.49, "#ffe1a5");
+      } else {
+        part(0.26, 0.28, 0.52, 0.28, "#278995");
+        part(0.25, 0.29, 0.19, 0.29, "#a6eddf");
+        part(0.58, 0.15, 0.12, 0.15, "#ff684c");
+      }
+    });
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [session]);
   return (
-    <group position={[x, citySurfaceHeight(x, z), z]}>
-      <mesh position={[0, 0.22, 0]} castShadow>
-        <sphereGeometry args={[0.26, 10, 8]} />
-        <meshStandardMaterial color="#1d1f22" roughness={0.45} />
-      </mesh>
-      <mesh position={[0, 0.5, 0]}>
-        <coneGeometry args={[0.09, 0.16, 6]} />
-        <meshStandardMaterial color="#1d1f22" roughness={0.45} />
-      </mesh>
-    </group>
+    <instancedMesh ref={batch} args={[undefined, undefined, session.points.length * 3]}>
+      <boxGeometry />
+      <meshBasicMaterial toneMapped={false} />
+    </instancedMesh>
   );
 }
 
@@ -100,6 +125,29 @@ function BagLights({ points }: BagLightsProps) {
   );
 }
 
+// Rác hay nằm sau lưng lúc nhận ca: mũi tên quanh chân người chơi chỉ món gần nhất.
+function NearestPointer({ points }: BagLightsProps) {
+  const ref = useRef<Group>(null);
+  const player = usePlayerPos();
+  useFrame(() => {
+    const group = ref.current;
+    if (!group) return;
+    const away = (p: { x: number; y: number }) => Math.hypot(p.x - player.x, p.y - player.z);
+    const near = points.reduce((a, b) => (away(b) < away(a) ? b : a));
+    group.visible = away(near) > 3;
+    group.position.set(player.x, citySurfaceHeight(player.x, player.z) + 0.12, player.z);
+    group.rotation.y = Math.atan2(near.x - player.x, near.y - player.z);
+  });
+  return (
+    <group ref={ref}>
+      <mesh position={[0, 0, 1.9]} rotation-x={Math.PI / 2} scale={[1, 1, 0.12]} renderOrder={2}>
+        <coneGeometry args={[0.42, 0.95, 3]} />
+        <meshBasicMaterial color="#ffdc68" transparent opacity={0.92} depthWrite={false} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
 /** Mount trong cảnh phố: Dọn rác hiện các túi chưa nhặt, Phát báo chỉ hiện điểm cần giao kế tiếp. */
 export function JobMarkers() {
   const s = useJobMarkers();
@@ -112,8 +160,13 @@ export function JobMarkers() {
   const remaining = s.points.filter((_, i) => !s.done[i]);
   return (
     <>
-      {remaining.map((p) => <Bag key={`${p.x}:${p.y}`} x={p.x} z={p.y} />)}
-      {remaining.length > 0 && <BagLights points={remaining} />}
+      <Litter session={s} />
+      {remaining.length > 0 && (
+        <>
+          <BagLights points={remaining} />
+          <NearestPointer points={remaining} />
+        </>
+      )}
     </>
   );
 }

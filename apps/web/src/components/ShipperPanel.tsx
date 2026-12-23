@@ -125,7 +125,7 @@ export function ShipperPanel({
         const { rewardXu, firstTrip, dailyXpMilestone } = receipt.data;
         playSound("ship_done");
         if (receipt.data.stars !== undefined) setDelivery(receipt.data);
-        if (dailyXpMilestone) onToast(`Đạt mốc ${dailyXpMilestone.orders} đơn hôm nay · +${dailyXpMilestone.xp} XP`);
+        if (dailyXpMilestone) onToast(`✓ Đạt mốc ${dailyXpMilestone.orders} đơn hôm nay · +${dailyXpMilestone.xp} XP`);
         else if (receipt.data.stars === undefined) onToast(
           `${firstTrip ? "Hoàn thành chuyến đầu tiên" : "Đã giao đơn"} · +${formatXu(rewardXu)} Xu · ${deliveryXpLabel(receipt.data)}`,
         );

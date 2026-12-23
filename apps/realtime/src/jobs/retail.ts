@@ -51,14 +51,16 @@ export function sell(
     return;
   }
   const i = "index" in intent ? intent.index : -1;
-  if (!s.counter) {
-    if (a === "stock" && i < s.goods.length && s.shelf[i]! < 3) {
+  // Quầy 3D có thùng hàng ngay bên cạnh, nên đứng ở quầy vẫn xếp kệ được.
+  if (a === "stock") {
+    if (i < s.goods.length && s.shelf[i]! < 3) {
       s.shelf[i] = s.shelf[i]! + 1;
       s.stocked = true;
-      c.message = "Đã xếp hàng. Có thể sang quầy.";
+      c.message = s.counter ? "Đã xếp hàng." : "Đã xếp hàng. Có thể sang quầy.";
     }
     return;
   }
+  if (!s.counter) return;
   const product = s.basket[i];
   if (a === "scan" && product !== undefined) {
     if (i === s.cancelled && s.returned) return;
@@ -97,7 +99,8 @@ export function sell(
       s.bag.length === s.basket.length - Number(s.returned)
     )
       s.transferAt = now + r.transferSeconds * 1000;
-    c.fixes++;
+    // Hủy món khách đổi ý là làm đúng việc, không phải sửa lỗi.
+    if (id !== s.cancelled || s.scanned.includes(id)) c.fixes++;
     c.message = "Đã hủy một dòng.";
     return;
   }
@@ -109,7 +112,6 @@ export function sell(
     s.returned = true;
     if (s.transferAt !== null && s.bag.length === s.basket.length - 1)
       s.transferAt = now + r.transferSeconds * 1000;
-    c.fixes++;
     c.message = "Đã trả món lên kệ.";
     return;
   }

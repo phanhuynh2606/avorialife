@@ -93,7 +93,7 @@ export function VehicleShop({
         if (!vehicle?.plate) throw new Error("Thiếu biển số");
         onRegistered(vehicle);
         playSound("ui_reward");
-        onToast("Đã lắp biển " + vehicle.plate);
+        onToast("✓ Đã lắp biển " + vehicle.plate);
       } finally {
         setDrawing(null);
       }
@@ -349,7 +349,7 @@ export function VehicleGauge({
         body: JSON.stringify({ kind }),
       }));
       setCallerOpen(false);
-      if (kind) onToast(`Đã chọn ${VEHICLES[kind]?.name ?? kind}. Bấm B hoặc nút Lên xe.`);
+      if (kind) onToast(`✓ Đã chọn ${VEHICLES[kind]?.name ?? kind}. Bấm B hoặc nút Lên xe.`);
     }, "Chưa đổi được xe");
   useEffect(() => bridge.onEvent((event) => {
     if (event.type !== "cityMove") return;

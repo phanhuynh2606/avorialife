@@ -1,6 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Barista } from "../src/components/Barista";
+
+// Bảng kết quả vẽ qua portal ra body, còn renderToStaticMarkup không có DOM.
+vi.mock("react-dom", () => ({ createPortal: (node: unknown) => node }));
+vi.stubGlobal("document", { body: null });
 
 it("phân biệt ca thử mở thẻ với tiền công ca chính thức", () => {
   const card = {

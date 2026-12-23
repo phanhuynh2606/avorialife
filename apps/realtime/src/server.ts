@@ -149,12 +149,7 @@ export function createRealtimeServer(
       return { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.riding ? d.vehicle ?? null : null };
     }, (playerId, offer) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_OFFER, offer),
     (playerId) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_SHIFT_END),
-    (playerId) => {
-      const d = online.get(playerId)?.data;
-      const attemptId = d?.interior?.exam?.id;
-      if (!attemptId || !d?.cityVisit || !d.pos || d.zoneId !== drivingGroundZone(playerId, d.interior?.code)) return null;
-      return { ...d.pos, attemptId, cityVisit: d.cityVisit, meters: 0, vehicle: d.riding ? d.interior?.exam?.vehicle ?? null : null };
-    }, (nextDuty) => {
+    (nextDuty) => {
       const previous = shipperDuty;
       shipperDuty = nextDuty;
       for (const playerId of new Set([...previous.keys(), ...nextDuty.keys()])) {
