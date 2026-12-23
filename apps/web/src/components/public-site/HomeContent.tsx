@@ -61,7 +61,7 @@ const TOWN = [
   ["cho-troi", "Chợ Trời", "Mở quầy, bày hàng nhà mình, tự đặt giá rồi chờ người chơi khác mua. Hoặc đi săn hàng rẻ."],
   ["tiem-may", "Tiệm May Chị Lan", "Áo dài, vest, nón lá, cánh bướm: thử từng món rồi phối lại theo ý mình."],
   ["thu-y", "Phòng khám Thú y", "Nhận nuôi một bé, sắm nơ, vòng cổ, áo. Thân rồi thì dạy nó ngồi, bắt tay, lăn một vòng."],
-  ["ngoc-son", "Đền Ngọc Sơn", "Qua cầu Thê Húc, vào đền xin một lời chúc cho ngày hôm nay."],
+  ["ngoc-son", "Đền Ngọc Sơn", "Qua cầu Thê Húc, tới trước đền xin một lời chúc cho ngày hôm nay."],
   ["mua-pho", "Mưa và cầu vồng", "Phố có nắng, có mưa, có bốn mùa. Thấy cầu vồng thì ra bờ hồ nhận bưu thiếp."],
   ["ket-hon", "Kết hôn", "Thân nhau đủ lâu thì trao nhẫn, có rương chung và chăm vườn cùng nhau."],
   ["hop-tac-xa", "Hợp tác xã", "Góp công góp vốn với bạn bè, trồng Lúa Thần Kim Cương và Sen Ngọc Hoàng."],
@@ -287,6 +287,15 @@ export function HomeContent() {
                 <ol>
                   {DRIVING_DRILLS[license].stages?.map(({ kind, at }) => <li key={at}>{DRIVING_STAGE_NAMES[kind]}</li>)}
                 </ol>
+                {license === DRIVING_LICENSE.A1 && (
+                  <img
+                    className={home.theory}
+                    src="/images/landing/ui-ly-thuyet.webp"
+                    alt="Đề thi lý thuyết có câu hỏi biển báo"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
               </article>
             ))}
           </div>

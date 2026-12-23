@@ -367,6 +367,11 @@
   object-fit: cover;
 }
 
+.exams .theory {
+  inline-size: min(100%, 420px);
+  aspect-ratio: auto;
+}
+
 .exams ol {
   display: grid;
   gap: 0 24px;
