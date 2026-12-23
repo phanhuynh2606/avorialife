@@ -30,6 +30,7 @@ Use the existing visual context in `apps/web`. For the separate dashboard, follo
 4. **Phone** — Keep the phone shell, wallpaper and app-specific controls from `PhonePanel.tsx` and `PhonePanel.module.css`. Preserve the `.ph-inline-body` overrides in `game-select.css`. Check shared panels both inside and outside the phone.
 5. **Mini-games** — Reuse the existing game board, lobby and control styles in `components/minigame/`. Shared dialogs still use their own primitives.
 6. **Public pages and guide** — Follow the existing site layout and typography in `components/public-site/` and `app/huong-dan/`.
+   - On sign-in and registration, check the submit button before scrolling at 1366×768, 844×390 and 390×844. Keep validation messages visible and allow the page to scroll.
 
 Use Vietnamese for all player-facing text. Use project artwork or generated icons instead of emoji or placeholders. Keep new styles scoped to their screen.
 

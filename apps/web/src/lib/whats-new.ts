@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
+      "Đăng nhập và tạo tài khoản trên nền vườn. Nút tạo tài khoản dễ thấy hơn cả khi xoay ngang điện thoại.",
       "Bà Tư chỉ cách gặt lúa, đợi bạn đóng Túi hoặc sạp hàng rồi mới nói tiếp và không nhắc lại lời chúc cấp 2 khi bạn ăn xong.",
       "Lần đầu ra phố, nút Mở Bản đồ và nút đóng hướng dẫn đã vừa màn hình điện thoại ngang.",
       "Nhà, sân và lán xe được làm lại chi tiết hơn: cửa gỗ chạm, sân đất và sân gạch, đèn lồng có tua, bếp củi, giếng đá, bộ ấm trà. Quán Chú Sáu, Anh Tín và nhà hàng xóm cũng có diện mạo mới.",
