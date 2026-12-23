@@ -130,7 +130,7 @@ body:has(.tut-wrap) .poi-prompt-wrap { visibility: hidden; }
   color: #3f2204;
   box-shadow: 0 3px 0 #8a520a;
 }
-.tut-claim .hud-img {
+.tut-foot .hud-img {
   width: 18px;
   height: 18px;
   flex: none;
