@@ -30,6 +30,13 @@ export type PlaqueRequest = z.infer<typeof PlaqueRequestSchema>;
 
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 
+export const ForgotPasswordSchema = RegisterRequestSchema.pick({ email: true }).strict();
+export const ResetPasswordSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+  newPassword: RegisterRequestSchema.shape.password,
+}).strict();
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordSchema>;
+
 export const ReferralClaimRequestSchema = z
   .object({
     milestoneLevel: z.number().int().positive(),

@@ -179,15 +179,15 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
         x: (a.x + b.x) / 2 + offset * Math.cos(yaw) + Math.sin(yaw),
         z: (a.y + b.y) / 2 - offset * Math.sin(yaw) + Math.cos(yaw) });
     };
-    board("HSBC", 0.5, 4.34, 6.8, 1.08, "#f6f4ec", "#272727");
-    board("KFC", 2, 4.34, 3.42, 1.12, "#b61920", "#ffffff");
-    board("KFC", 2, 7.38, 2.08, 1.86, "#fff8ee", "#b51920");
-    board("COFFEE CLUB", 3, 7.3, 3.43, 0.98, "#fffce9", "#195133");
-    board("DAO NIU GUO", 3, 5.91, 3.34, 0.93, "#922922", "#fff7dc");
+    board("NGÂN HÀNG SEN", 0.5, 4.34, 6.8, 1.08, "#f6f4ec", "#272727");
+    board("GÀ RÁN", 2, 4.34, 3.42, 1.12, "#b61920", "#ffffff");
+    board("GÀ RÁN", 2, 7.38, 2.08, 1.86, "#fff8ee", "#b51920");
+    board("CÀ PHÊ SEN", 3, 7.3, 3.43, 0.98, "#fffce9", "#195133");
+    board("LẨU BÒ PHỐ", 3, 5.91, 3.34, 0.93, "#922922", "#fff7dc");
     board("BÁN TRẢ GÓP", 4, 4.34, 3.31, 0.94, "#fff9e8", "#ac2422");
-    board("di động việt", 5.5, 4.34, 6.96, 1.08, "#fff9e8", "#81221f");
+    board("ĐIỆN THOẠI PHỐ HỒ", 5.5, 4.34, 6.96, 1.08, "#fff9e8", "#81221f");
     board("THU CŨ ĐỔI MỚI", 7, 4.34, 3.34, 0.93, "#fff9e8", "#ac2422");
-    board("COFFEE CLUB", 5, 17.3, 11.2, 1.48, "#f7f2de", "#194930");
+    board("CÀ PHÊ SEN", 5, 17.3, 11.2, 1.48, "#f7f2de", "#194930");
   }
   // Biển gắn trên diềm, pháp tuyến theo cạnh Ngô Quyền và Tràng Tiền.
   if (map.buildings.some(h => h.mappedFacade === "international")) {

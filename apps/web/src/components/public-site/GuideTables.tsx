@@ -8,6 +8,7 @@ import {
   guideTables,
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
+import { foldVi } from "../city-map-view";
 import { api } from "../../lib/api";
 import { GuideTableAccordion } from "./GuideTableAccordion";
 import styles from "./guide-tables.module.css";
@@ -75,39 +76,90 @@ interface GuideTableProps {
 }
 
 function GuideTable({ label, columns, rows }: GuideTableProps) {
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState({ index: -1, descending: false });
+  const needle = foldVi(query.trim());
+  const visible = rows.filter(
+    (row) =>
+      !needle ||
+      row.some((cell) =>
+        foldVi(String(formatGuideCell(cell))).includes(needle),
+      ),
+  );
+  if (sort.index >= 0) {
+    visible.sort((a, b) => {
+      const x = a[sort.index],
+        y = b[sort.index];
+      const diff =
+        typeof x === "number" && typeof y === "number"
+          ? x - y
+          : String(x).localeCompare(String(y), "vi", { numeric: true });
+      return sort.descending ? -diff : diff;
+    });
+  }
   return (
-    <div
-      className={styles.tableScroll}
-      role="region"
-      aria-label={label}
-      tabIndex={0}
-    >
-      <table>
-        <caption className={styles.srOnly}>{label}</caption>
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([name, ...cells], index) => (
-            <tr key={index}>
-              <th scope="row">
-                {name === undefined ? null : formatGuideCell(name)}
-              </th>
-              {cells.map((cell, i) => (
-                <td key={columns[i + 1]} data-label={columns[i + 1]}>
-                  {formatGuideCell(cell)}
-                </td>
+    <>
+      <input
+        type="search"
+        placeholder="Tìm trong bảng"
+        aria-label={"Tìm trong bảng " + label}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {!visible.length && <p role="status">Không có dòng phù hợp.</p>}
+      <div
+        className={styles.tableScroll}
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+      >
+        <table>
+          <caption className={styles.srOnly}>{label}</caption>
+          <thead>
+            <tr>
+              {columns.map((column, index) => (
+                <th
+                  key={column}
+                  scope="col"
+                  aria-sort={
+                    index === sort.index
+                      ? sort.descending
+                        ? "descending"
+                        : "ascending"
+                      : "none"
+                  }
+                >
+                  <button
+                    onClick={() =>
+                      setSort({
+                        index,
+                        descending: sort.index === index && !sort.descending,
+                      })
+                    }
+                  >
+                    {column}{" "}
+                    {index === sort.index ? (sort.descending ? "▼" : "▲") : "⇅"}
+                  </button>
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {visible.map(([name, ...cells], index) => (
+              <tr key={index}>
+                <th scope="row">
+                  {name === undefined ? null : formatGuideCell(name)}
+                </th>
+                {cells.map((cell, i) => (
+                  <td key={columns[i + 1]} data-label={columns[i + 1]}>
+                    {formatGuideCell(cell)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

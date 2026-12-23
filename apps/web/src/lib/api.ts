@@ -1,5 +1,5 @@
 // Gọi API người chơi (ADR-043): access token chỉ giữ trong bộ nhớ, refresh token nằm trong cookie httpOnly do API đặt.
-import { ApiRoutes, type ChangePasswordRequest, type RegisterRequest } from "@avoria/contracts";
+import { ApiRoutes, type ChangePasswordRequest, type RegisterRequest, type ResetPasswordRequest } from "@avoria/contracts";
 
 const CHANGE_PASSWORD_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.CHANGE_PASSWORD}`;
 const REFRESH_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.REFRESH}`;
@@ -183,6 +183,16 @@ export async function idempotentApi<T = unknown>(path: string, init: RequestInit
     if (e instanceof ApiError && e.status > 0 && e.status < 500 && e.code !== "IDEMPOTENCY_PENDING") retryKeys.delete(sig);
     throw e;
   }
+}
+
+const forgotPath = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.FORGOT_PASSWORD}`;
+export async function recoveryEnabled(): Promise<boolean> {
+  return (await send(forgotPath, { cache: "no-store" })).enabled === true;
+}
+
+export function recoverPassword(body: { email: string } | ResetPasswordRequest): Promise<{ message: string }> {
+  const path = "email" in body ? forgotPath : `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.RESET_PASSWORD}`;
+  return send(path, { method: "POST", body: JSON.stringify(body) });
 }
 
 export async function login(email: string, password: string) {

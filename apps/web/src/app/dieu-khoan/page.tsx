@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { PublicArticle } from "../../components/public-site/PublicArticle";
+import { HelpPage } from "../../components/public-site/HelpPage";
 
 export const metadata = { title: "Điều khoản — Avoria Life" };
 
 export default function TermsPage() {
   return (
-    <PublicArticle title="Điều khoản sử dụng">
+    <HelpPage title="Điều khoản sử dụng">
       <h2>Tài khoản</h2>
       <p>
         Giữ an toàn cho thông tin đăng nhập của bạn và tôn trọng người chơi khác
@@ -22,6 +22,6 @@ export default function TermsPage() {
         Xu và Kim cương chỉ dùng trong Avoria Life và không quy đổi thành tiền
         thật.
       </p>
-    </PublicArticle>
+    </HelpPage>
   );
 }

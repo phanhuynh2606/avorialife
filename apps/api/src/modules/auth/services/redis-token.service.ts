@@ -5,6 +5,10 @@ import { REFRESH_TOKEN_TTL_SECONDS } from "../../../common/constants";
 
 export const sessionKey = (accountId: string) => `auth:sid:${accountId}`;
 
+export async function revokeSessions(redis: Pick<RedisTokenService, "revokeRefreshToken" | "del">, accountId: string) {
+  await Promise.all([redis.revokeRefreshToken(accountId), redis.del(sessionKey(accountId))]);
+}
+
 @Injectable()
 export class RedisTokenService implements OnModuleDestroy {
   private readonly redis: Redis;

@@ -100,7 +100,8 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
 - `admin.ts`: schema Admin, gồm phản hồi publish config và xuất Markdown wiki. `ids.ts`: schema định danh dùng chung.
-- `auth.ts`: hợp đồng đăng ký, đăng nhập và tiến độ/nhận thưởng mời bạn.
+- `auth.ts` chứa hợp đồng đăng ký, đăng nhập, đặt lại mật khẩu và tiến độ/nhận thưởng mời bạn.
+- Web dùng `RecoveryForm` cho `/forgot-password` và `/reset-password`. API gửi thư qua `auth/services/reset-mail.ts` và dùng chung `revokeSessions` với Admin.
 - `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
 - `shipper.ts` khai báo bảng đơn, snapshot đơn đang chạy, lệnh và biên nhận của `/v1/shipper`.
 - `weather.ts` định nghĩa phản hồi `GET /v1/world/weather` cho HUD và cảnh 3D.
@@ -424,6 +425,7 @@ Phố đi bộ Hồ Gươm dùng các điểm thế giới trong `packages/game-
 | Bảng/nút UI mới | `apps/web/src/components/<Tên>Panel.tsx` (dùng `Sheet`/`GamePanel`/`AlertDialog` trong `ui.tsx`; tuân thủ skill `avoria-game-ui` và `apps/web/AGENTS.md`) |
 | Logic state của màn hình | `apps/web/src/hooks/use-<việc>.ts` |
 | Web công khai & Góp ý | `apps/web/src/components/public-site/` giữ khung trang, Tài khoản và bảng cẩm nang. Hồ sơ Tài khoản đọc `apps/api/src/modules/account/`, ảnh preset tĩnh ở `apps/web/public/images/characters/`. Luồng Góp ý dùng `apps/web/src/components/feedback/` (có `FeedbackRoadmap.tsx` cho tab Lộ trình trong app Góp ý của điện thoại); hàng đợi duyệt dùng `apps/admin/src/components/feedback/`. |
+| Phần khách thử trên trang chủ | `apps/web/src/components/public-site/tryout/`: vườn, điện thoại, biển báo, thử đồ, sơn xe, thanh giờ |
 | Phiếu hỗ trợ Admin | `apps/admin/src/components/support/` hiển thị danh sách, chi tiết và biểu mẫu xử lý qua Admin API. |
 | Polling của `/play` | `apps/web/src/hooks/use-play-polling.ts` giới hạn tải vườn và chuồng theo cảnh. `apps/web/src/lib/play-inventory.ts` đọc túi đồ để HUD và vườn dùng chung trong một lượt làm mới. |
 | Vật thể/cảnh 3D | `packages/game-client/src/<khu vực>/` — skill `avoria-game-client` |

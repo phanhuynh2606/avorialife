@@ -21,6 +21,9 @@ import {
   ApiRoutes,
   ChangePasswordRequest,
   ChangePasswordRequestSchema,
+  ForgotPasswordSchema,
+  ResetPasswordSchema,
+  ResetPasswordRequest,
 } from "@avoria/contracts";
 import { AuthService } from "./auth.service";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
@@ -53,6 +56,29 @@ function withCookie<T extends { refreshToken: string }>(
 @Controller(ApiRoutes.AUTH.BASE)
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Get(ApiRoutes.AUTH.FORGOT_PASSWORD)
+  public recoveryEnabled() {
+    return this.authService.recoveryEnabled();
+  }
+
+  @Post(ApiRoutes.AUTH.FORGOT_PASSWORD)
+  @HttpCode(HttpStatus.OK)
+  public forgotPassword(
+    @Body(new ZodValidationPipe(ForgotPasswordSchema)) body: { email: string },
+    @ClientIp() ip: string,
+  ) {
+    return this.authService.forgotPassword(body.email, ip);
+  }
+
+  @Post(ApiRoutes.AUTH.RESET_PASSWORD)
+  @HttpCode(HttpStatus.OK)
+  public resetPassword(
+    @Body(new ZodValidationPipe(ResetPasswordSchema)) body: ResetPasswordRequest,
+    @ClientIp() ip: string,
+  ) {
+    return this.authService.resetPassword(body, ip);
+  }
 
   @Post(ApiRoutes.AUTH.REGISTER)
   public async register(

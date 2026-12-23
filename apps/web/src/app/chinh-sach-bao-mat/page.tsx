@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { PublicArticle } from "../../components/public-site/PublicArticle";
+import { HelpPage } from "../../components/public-site/HelpPage";
 
 export const metadata = { title: "Chính sách bảo mật — Avoria Life" };
 
 export default function PrivacyPage() {
   return (
-    <PublicArticle title="Chính sách bảo mật">
+    <HelpPage title="Chính sách bảo mật">
       <h2>Dữ liệu tài khoản và trò chơi</h2>
       <p>
         Avoria Life lưu email, mật khẩu đã băm, tên nhân vật và tiến độ trong
@@ -28,6 +28,6 @@ export default function PrivacyPage() {
         che email, mật khẩu và dữ liệu riêng tư trước khi đăng. Xem cách gửi yêu
         cầu về dữ liệu tại trang <Link href="/lien-he">Liên hệ</Link>.
       </p>
-    </PublicArticle>
+    </HelpPage>
   );
 }

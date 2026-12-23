@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { PublicFooter } from "../../../components/public-site/PublicFooter";
-import { PublicHeader } from "../../../components/public-site/PublicHeader";
+
+import { HelpPage } from "../../../components/public-site/HelpPage";
 import styles from "../../../components/public-site/public-site.module.css";
 
 export const metadata: Metadata = {
@@ -13,27 +13,30 @@ export const metadata: Metadata = {
 
 export default function GraphicsGuidePage() {
   return (
-    <div className={styles.site}>
-      <PublicHeader />
+    <HelpPage>
       <main className={styles.guideSingle}>
         <Link className={styles.backLink} href="/huong-dan" prefetch={false}>
-          ← Quay lại Cẩm nang
+          Quay lại Cẩm nang
         </Link>
         <h1>Game giật hoặc chạy chậm</h1>
         <p className={styles.guideLead}>
-          Trong game, mở <strong>Cài đặt → Chơi → Đồ họa</strong> và chọn{" "}
-          <strong>Thấp</strong> (tắt đổ bóng công trình và thu gọn tầm hiển thị).
-          Nếu máy Windows có card đồ họa rời, hãy chọn card đó cho trình duyệt.
+          Trong game, mở <strong>Cài đặt → Đồ họa &amp; Chơi</strong> và chọn{" "}
+          <strong>Thấp</strong> (tắt đổ bóng công trình và thu gọn tầm hiển
+          thị). Nếu máy Windows có card đồ họa rời, hãy chọn card đó cho trình
+          duyệt.
         </p>
         <figure className={styles.figureCard}>
-          <Image
-            src="/images/landing/graphics-settings.webp"
-            alt="Bảng Cài đặt trong game, tab Chơi có các mức đồ họa Thấp, Trung và Cao"
-            width={504}
-            height={506}
-            sizes="(max-width: 550px) 100vw, 504px"
-          />
-          <figcaption>Mức đồ họa Thấp · Trung · Cao trong tab Chơi của game.</figcaption>
+          <a href="/images/landing/settings-graphics-play.webp">
+            <Image
+              src="/images/landing/settings-graphics-play.webp"
+              alt="Bảng Cài đặt trong game, tab Đồ họa &amp; Chơi có các mức đồ họa Thấp, Trung và Cao"
+              width={1530}
+              height={306}
+            />
+          </a>
+          <figcaption>
+            Mức đồ họa Thấp · Trung · Cao trong tab Đồ họa &amp; Chơi của game.
+          </figcaption>
         </figure>
         <section className={styles.guideSection}>
           <h2>Chọn card đồ họa trên Windows 10/11</h2>
@@ -93,12 +96,13 @@ export default function GraphicsGuidePage() {
           <h2>Nếu vẫn còn giật</h2>
           <ul className={styles.bulletList}>
             <li>
-              Đóng các tab video và ứng dụng nặng. Cắm sạc khi chơi trên laptop để
-              máy không hạ xung GPU.
+              Đóng các tab video và ứng dụng nặng. Cắm sạc khi chơi trên laptop
+              để máy không hạ xung GPU.
             </li>
             <li>
               Trong cài đặt Hệ thống của Chrome hoặc Edge, bật tùy chọn tăng tốc
-              phần cứng (Hardware acceleration), sau đó khởi động lại trình duyệt.
+              phần cứng (Hardware acceleration), sau đó khởi động lại trình
+              duyệt.
             </li>
             <li>
               Trên MacBook Pro có hai GPU, kiểm tra tùy chọn chuyển đổi đồ họa
@@ -116,7 +120,6 @@ export default function GraphicsGuidePage() {
           </p>
         </section>
       </main>
-      <PublicFooter />
-    </div>
+    </HelpPage>
   );
 }

@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   },
   images: { unoptimized: true },
   reactStrictMode: true,
+  // Chỉ dùng khi chạy dev: cho điện thoại cùng Wi-Fi mở bản xem thử.
+  allowedDevOrigins: ["127.0.0.1", "192.168.*.*"],
   transpilePackages: ["@avoria/contracts", "@avoria/game-client"],
 };
 

@@ -17,6 +17,8 @@ enum AccountStatus {
 }
 
 model Account {
+  resetHash String? @unique @map("reset_hash")
+  resetExpiresAt DateTime? @map("reset_expires_at")
   id           String        @id @default(uuid())
   email        String        @unique
   passwordHash String        @map("password_hash")

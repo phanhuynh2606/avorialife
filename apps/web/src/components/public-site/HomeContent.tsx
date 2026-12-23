@@ -1,5 +1,4 @@
 import {
-  CROPS_CONFIG,
   DAILY_QUESTS_PER_DAY,
   DEFAULT_GAMEPLAY_CONFIG,
   DRIVING_DRILLS,
@@ -23,6 +22,12 @@ import { PublicFooter } from "./PublicFooter";
 import { PublicHeader } from "./PublicHeader";
 import home from "./home.module.css";
 import styles from "./public-site.module.css";
+import { CarTry } from "./tryout/CarTry";
+import { ClothesTry } from "./tryout/ClothesTry";
+import { DayDock, type DayStop } from "./tryout/DayDock";
+import { GardenTry } from "./tryout/GardenTry";
+import { PhoneTry } from "./tryout/PhoneTry";
+import { SignQuiz } from "./tryout/SignQuiz";
 
 const display = Paytone_One({ subsets: ["vietnamese", "latin"], weight: "400" });
 
@@ -41,17 +46,6 @@ const JOBS = [
   ["ho-so", "Hồ sơ phường", "Soi đơn, căn cước, khuôn mặt rồi tự tay đóng dấu."],
 ] as const;
 
-const PHONE_SCREENS = [
-  ["home", "Màn hình chính", "Đổi hình nền, xếp lại ứng dụng theo ý mình."],
-  ["today", "Hôm nay", "Chưa biết làm gì thì mở ra xem."],
-  ["map", "Avoria Maps", "Tìm quán, chạm để chỉ đường tới tận cửa."],
-  ["crab", "Crab", "Nhận đơn giao hàng, xem cước và sao của mình."],
-  ["careers", "Việc làm", "Xem nghề đang tuyển và hạng nghề của bạn."],
-  ["garage", "Lán Xe", "Xe của bạn còn bao nhiêu xăng, bao nhiêu pin."],
-  ["discovery", "Sổ khám phá", "Dấu Hà Nội và món ăn đã thử."],
-  ["farm", "Nhà Vườn", "Cây nào chín, con nào đói, xem từ xa."],
-] as const;
-
 const EXAMS = [
   [DRIVING_LICENSE.A1, "thi-xe-may", "Hạng A1, xe máy", "Xe máy đang thi vòng số 8 ở sân sát hạch"],
   [DRIVING_LICENSE.B, "thi-o-to", "Hạng B, ô tô", "Ô tô đang làm bài thi sa hình"],
@@ -59,12 +53,29 @@ const EXAMS = [
 
 const TOWN = [
   ["cho-troi", "Chợ Trời", "Mở quầy, bày hàng nhà mình, tự đặt giá rồi chờ người chơi khác mua. Hoặc đi săn hàng rẻ."],
-  ["tiem-may", "Tiệm May Chị Lan", "Áo dài, vest, nón lá, cánh bướm: thử từng món rồi phối lại theo ý mình."],
   ["thu-y", "Phòng khám Thú y", "Nhận nuôi một bé, sắm nơ, vòng cổ, áo. Thân rồi thì dạy nó ngồi, bắt tay, lăn một vòng."],
   ["ngoc-son", "Đền Ngọc Sơn", "Qua cầu Thê Húc, tới trước đền xin một lời chúc cho ngày hôm nay."],
   ["mua-pho", "Mưa và cầu vồng", "Phố có nắng, có mưa, có bốn mùa. Thấy cầu vồng thì ra bờ hồ nhận bưu thiếp."],
   ["ket-hon", "Kết hôn", "Thân nhau đủ lâu thì trao nhẫn, có rương chung và chăm vườn cùng nhau."],
   ["hop-tac-xa", "Hợp tác xã", "Góp công góp vốn với bạn bè, trồng Lúa Thần Kim Cương và Sen Ngọc Hoàng."],
+] as const;
+
+const DAY: readonly DayStop[] = [
+  { id: "gio-6", hour: "6h", name: "Ra vườn" },
+  { id: "gio-7", hour: "7h", name: "Điện thoại" },
+  { id: "gio-9", hour: "9h", name: "Đi làm" },
+  { id: "gio-14", hour: "14h", name: "Thi lái xe" },
+  { id: "gio-15", hour: "15h", name: "Thử đồ" },
+  { id: "gio-17", hour: "17h", name: "Dạo phố" },
+  { id: "gio-20", hour: "20h", name: "Bạn bè" },
+];
+
+const READ_MORE = [
+  ["/huong-dan", "cot-truyen", "Cẩm nang người chơi", "Từ luống lúa đầu tiên tới chiếc xe đầu tiên."],
+  ["/huong-dan#so-lieu", "chuong-trai", "Bảng số liệu", "Giá, thời gian chín, cấp mở của cây, vật nuôi và xe."],
+  ["/luat-board-game", "ban-co", "Luật các trò trên bàn", "Ô ăn quan, cá ngựa, tiến lên, cờ tỷ phú."],
+  ["/faq", "hang-xom", "Hỏi đáp", "Tài khoản, thiết bị, chơi cùng bạn."],
+  ["/huong-dan/do-hoa", "pho-dem", "Máy chạy giật?", "Chỉnh vài nút là mượt hơn."],
 ] as const;
 
 const MORE = [
@@ -87,6 +98,7 @@ const MILESTONES: [level: number, text: string][] = [
 ];
 
 const QUESTIONS = [
+  ["Có mất tiền không?", "Không. Game miễn phí."],
   ["Có phải cài gì không?", "Không. Mở trang này, bấm Chơi ngay, tạo tài khoản là vào vườn."],
   ["Chơi trên điện thoại được không?", "Được. Nên xoay ngang máy để nhìn rộng và dễ chạm hơn."],
   ["Không có bạn chơi cùng thì sao?", "Vẫn chơi được. Vườn, nghề, cốt truyện và chuyện của hàng xóm đều làm một mình được."],
@@ -141,6 +153,7 @@ export function HomeContent() {
   return (
     <div className={`${styles.site} ${home.home}`}>
       <PublicHeader />
+      <DayDock stops={DAY} />
       <EmbeddedBrowserBanner />
       <main>
         <section className={home.hero} aria-labelledby="home-title">
@@ -162,7 +175,7 @@ export function HomeContent() {
               và kết bạn với cả phố trong một Hà Nội 3D.
             </p>
             <PlayLink />
-            <small>Chơi ngay trên trình duyệt, máy tính hoặc điện thoại. Không cần cài.</small>
+            <small>Miễn phí. Chơi trên trình duyệt máy tính hoặc điện thoại, không cần cài.</small>
           </div>
         </section>
 
@@ -187,24 +200,16 @@ export function HomeContent() {
           </blockquote>
         </section>
 
-        <section className={`${home.part} ${home.morning}`} aria-labelledby="garden-title">
+        <section id="gio-6" className={`${home.part} ${home.morning}`} aria-labelledby="garden-title">
           <Intro id="garden-title" hour="6 giờ sáng." title="Ra vườn">
             Cuốc đất, gieo hạt, tưới cây rồi chờ chín. Trứng, sữa và rau trong vườn đem vào bếp nấu, bán cho
             thương lái hoặc giao theo đơn của hàng xóm.
           </Intro>
+          <GardenTry />
           <div className={home.duo}>
             <Place place="Xóm Vườn" name="vuon-tren-cao" alt="Khu vườn với luống cây, chuồng trại và nhà nhìn từ trên cao" sizes="(max-width: 800px) 100vw, 62vw" />
             <Place place="Chuồng trại" name="chuong-trai" alt="Vật nuôi trong chuồng ở vườn" sizes="(max-width: 800px) 100vw, 36vw" />
           </div>
-          <h3>{count(CROPS_CONFIG)} loại cây để trồng, có loại chỉ mọc đúng mùa</h3>
-          <ul className={home.goods}>
-            {Object.entries(CROPS_CONFIG).map(([code, crop]) => (
-              <li key={code}>
-                <ItemIcon code={code.replace("seed_", "crop_")} size={52} />
-                {crop.name}
-              </li>
-            ))}
-          </ul>
           <h3>{count(CONFIG.cooking.recipes)} món để nấu trong bếp nhà mình</h3>
           <ul className={home.goods}>
             {Object.entries(CONFIG.cooking.recipes).map(([code, dish]) => (
@@ -226,20 +231,12 @@ export function HomeContent() {
           </div>
         </section>
 
-        <section className={`${home.part} ${home.pocket}`} aria-labelledby="phone-title">
+        <section id="gio-7" className={`${home.part} ${home.pocket}`} aria-labelledby="phone-title">
           <Intro id="phone-title" hour="7 giờ." title="Mở điện thoại xem hôm nay làm gì">
             Nhân vật của bạn có một chiếc điện thoại thật sự dùng được: xem bản đồ, nhận đơn, gọi xe, nhắn tin, đọc
             thư và ngó vườn khi đang ở ngoài phố.
           </Intro>
-          <ul className={home.phones} tabIndex={0} aria-label="Các ứng dụng trong điện thoại">
-            {PHONE_SCREENS.map(([name, title, text]) => (
-              <li key={name}>
-                <img src={`/images/landing/phone-${name}.webp`} alt={`Màn hình ${title}`} loading="lazy" decoding="async" />
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ul>
+          <PhoneTry />
           <div className={home.quests}>
             <img src="/images/landing/ui-nhiem-vu.webp" alt="Bảng nhiệm vụ hằng ngày trong game" loading="lazy" decoding="async" />
             <dl>
@@ -259,7 +256,7 @@ export function HomeContent() {
           </div>
         </section>
 
-        <section className={`${home.part} ${home.noon}`} aria-labelledby="jobs-title">
+        <section id="gio-9" className={`${home.part} ${home.noon}`} aria-labelledby="jobs-title">
           <Intro id="jobs-title" hour="9 giờ." title="Đi làm kiếm Xu">
             Mỗi nghề có quầy riêng và cách làm riêng. Làm khéo thì được nhiều sao, khách vui, lên hạng nghề.
           </Intro>
@@ -274,11 +271,12 @@ export function HomeContent() {
           </ul>
         </section>
 
-        <section className={`${home.part} ${home.exam}`} aria-labelledby="exam-title">
+        <section id="gio-14" className={`${home.part} ${home.exam}`} aria-labelledby="exam-title">
           <Intro id="exam-title" hour="2 giờ chiều." title="Thi bằng lái">
             Muốn chạy xe máy, ô tô thì phải có bằng. Học biển báo, thi lý thuyết, rồi ra sân sát hạch đi từng bài sa
             hình. Chưa tự tin thì cứ tập trước, trượt thì thi lại.
           </Intro>
+          <SignQuiz />
           <div className={home.exams}>
             {EXAMS.map(([license, shot, title, alt]) => (
               <article key={license}>
@@ -287,21 +285,19 @@ export function HomeContent() {
                 <ol>
                   {DRIVING_DRILLS[license].stages?.map(({ kind, at }) => <li key={at}>{DRIVING_STAGE_NAMES[kind]}</li>)}
                 </ol>
-                {license === DRIVING_LICENSE.A1 && (
-                  <img
-                    className={home.theory}
-                    src="/images/landing/ui-ly-thuyet.webp"
-                    alt="Đề thi lý thuyết có câu hỏi biển báo"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                )}
               </article>
             ))}
           </div>
         </section>
 
-        <section className={`${home.part} ${home.dusk}`} aria-labelledby="street-title">
+        <section id="gio-15" className={`${home.part} ${home.tailor}`} aria-labelledby="tailor-title">
+          <Intro id="tailor-title" hour="3 giờ chiều." title="Vào Tiệm May thử đồ">
+            Áo dài, vest, đầm dạ hội, nón lá, cánh bướm: phối từng món theo ý mình. Bạn thử luôn ở đây cũng được.
+          </Intro>
+          <ClothesTry />
+        </section>
+
+        <section id="gio-17" className={`${home.part} ${home.dusk}`} aria-labelledby="street-title">
           <Place className={home.wide} place="Hồ Gươm" name="ho-guom" alt="Hồ Gươm buổi chiều trong game" />
           <Intro id="street-title" hour="5 giờ chiều." title="Dạo phố Hồ Gươm">
             Tháp Rùa, cầu Thê Húc, Nhà thờ Lớn, kem Tràng Tiền: {HANOI_DISCOVERIES.length} địa danh thật của Hà Nội
@@ -315,14 +311,7 @@ export function HomeContent() {
             <h3>Từ xe đạp tới siêu xe: {count(VEHICLES)} chiếc để sắm</h3>
             <p>Đổ xăng, sạc pin, thay màu sơn, nâng máy và chở bạn đi cùng.</p>
           </div>
-          <ul className={home.cars} tabIndex={0} aria-label="Các loại xe trong game">
-            {Object.entries(VEHICLES).map(([code, vehicle]) => (
-              <li key={code}>
-                <img src={`/images/vehicles/${code}.webp`} alt="" width={240} height={150} loading="lazy" decoding="async" />
-                {vehicle.name}
-              </li>
-            ))}
-          </ul>
+          <CarTry />
         </section>
 
         <section className={`${home.part} ${home.town}`} aria-labelledby="town-title">
@@ -342,7 +331,7 @@ export function HomeContent() {
           </ul>
         </section>
 
-        <section className={`${home.part} ${home.night}`} aria-labelledby="friends-title">
+        <section id="gio-20" className={`${home.part} ${home.night}`} aria-labelledby="friends-title">
           <Place className={home.wide} place="Phố đêm" name="pho-dem" alt="Phố ban đêm lên đèn" />
           <Intro id="friends-title" hour="8 giờ tối." title="Phố lên đèn, bạn bè tụ tập">
             Rủ bạn làm một ván ở bàn đá Công Viên hoặc trong Cung Giải Trí. Bật mic nói chuyện, thả biểu cảm, chở
@@ -416,11 +405,13 @@ export function HomeContent() {
             </dl>
           </div>
           <nav aria-label="Đọc thêm">
-            <Link href="/huong-dan" prefetch={false}>Cẩm nang người chơi</Link>
-            <Link href="/huong-dan#so-lieu" prefetch={false}>Bảng số liệu cây, vật nuôi, xe</Link>
-            <Link href="/luat-board-game" prefetch={false}>Luật các trò trên bàn</Link>
-            <Link href="/faq" prefetch={false}>Câu hỏi thường gặp</Link>
-            <Link href="/huong-dan/do-hoa" prefetch={false}>Máy chạy giật thì làm gì</Link>
+            {READ_MORE.map(([href, shot, name, text]) => (
+              <Link key={href} href={href} prefetch={false}>
+                <Shot name={shot} alt="" sizes="(max-width: 800px) 100vw, 40vw" />
+                <strong>{name}</strong>
+                <span>{text}</span>
+              </Link>
+            ))}
           </nav>
         </section>
 

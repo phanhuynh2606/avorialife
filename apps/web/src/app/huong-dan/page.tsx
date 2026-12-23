@@ -9,16 +9,21 @@ import {
 } from "@avoria/game-config";
 import { GuideTables } from "../../components/public-site/GuideTables";
 import { PlayLink } from "../../components/public-site/PlayLink";
-import { PublicFooter } from "../../components/public-site/PublicFooter";
-import { PublicHeader } from "../../components/public-site/PublicHeader";
+import { GuideIndex, Controls } from "../../components/public-site/GuideIndex";
+import ui from "../../components/public-site/help.module.css";
+import { HelpPage } from "../../components/public-site/HelpPage";
 import styles from "../../components/public-site/public-site.module.css";
 
 const TITLE = "Cẩm nang người chơi — Avoria Life";
 const DESCRIPTION =
   "Hướng dẫn bắt đầu ở xóm vườn, trồng trọt, chăn nuôi, quản lý Thể lực, dạo phố Hồ Gươm và tra bảng số liệu trong Avoria Life.";
-const tableGames = Object.values(MINIGAME_CONFIG.games).filter((game) => game.enabled);
+const tableGames = Object.values(MINIGAME_CONFIG.games).filter(
+  (game) => game.enabled,
+);
 const FISHING_AREA = POIS.find((poi) => poi.code === FISHING_CONFIG.poi);
-const EAST_FISHING_AREA = POIS.find((poi) => poi.code === FISHING_CONFIG.eastPoi);
+const EAST_FISHING_AREA = POIS.find(
+  (poi) => poi.code === FISHING_CONFIG.eastPoi,
+);
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -32,61 +37,25 @@ export const metadata: Metadata = {
   },
 };
 
-const TOC = [
-  { href: "#bat-dau", label: "Bắt đầu & Điều khiển" },
-  { href: "#nhiem-vu", label: "Nhiệm vụ & Lên cấp" },
-  { href: "#nhan-vat", label: "Trang phục & Túi đồ" },
-  { href: "#vuon-nha", label: "Vườn nhà & Vật nuôi" },
-  { href: "#thoi-tiet", label: "Thời tiết" },
-  { href: "#the-luc", label: "Thể lực & Sinh hoạt" },
-  { href: "#ngoai-pho", label: "Bản đồ & Phương tiện" },
-  { href: "#mua-ban", label: "Mua bán & Đơn hàng" },
-  { href: "#shipper", label: "Nghề Shipper Crab" },
-  { href: "#giai-tri", label: "Làm thêm & Giải trí" },
-  { href: "#doi-song", label: "Đời sống & cộng đồng" },
-  { href: "#thu-cung", label: "Thú cưng" },
-  { href: "#su-kien", label: "Sự kiện, Thư & Mã quà" },
-  { href: "#so-lieu", label: "Bảng số liệu trong game" },
-] as const;
+function TopicBanner({ photo, title }: { photo: string; title: string }) {
+  return (
+    <div
+      className={ui.banner}
+      style={{ backgroundImage: `url(/images/landing/shot-${photo}.webp)` }}
+    >
+      <h2>{title}</h2>
+    </div>
+  );
+}
 
 export default function GuidePage() {
   return (
-    <div className={styles.site}>
-      <PublicHeader />
-      <div className={styles.guideHero}>
-        <div className={styles.guideHeroInner}>
-          <h1>Cẩm nang người chơi</h1>
-          <p className={styles.guideLead}>
-            Từ vụ thu hoạch đầu tiên đến việc đi lại, làm ăn và kết bạn ngoài
-            phố. Chọn mục bạn muốn tìm hoặc mở bảng số liệu để tra cấp mở khóa
-            và giá.
-          </p>
-        </div>
-      </div>
-
-      <div className={styles.guideShell}>
-        <aside className={styles.guideAside} aria-label="Mục lục cẩm nang">
-          <p className={styles.asideLabel}>Trong trang này</p>
-          <nav className={styles.toc}>
-            {TOC.map((item) => (
-              <a key={item.href} href={item.href}>
-                {item.label}
-              </a>
-            ))}
-            <Link
-              className={styles.tocHighlight}
-              href="/huong-dan/do-hoa"
-              prefetch={false}
-            >
-              Game giật / đồ họa →
-            </Link>
-            <Link href="/gop-y" prefetch={false}>Góp ý →</Link>
-          </nav>
-        </aside>
-
-        <main className={styles.guideMain}>
+    <HelpPage>
+      <main className={ui.guide}>
+        <GuideIndex />
+        <div className={styles.guideMain}>
           <section id="bat-dau" className={styles.guideSection}>
-            <h2>Bắt đầu ở xóm vườn</h2>
+            <TopicBanner photo="vuon-sang" title="Bắt đầu ở xóm vườn" />
             <p>
               Chọn <strong>Chơi ngay</strong>, tạo tài khoản và đặt tên nhân
               vật. Khi vào vườn, mở bảng <strong>Nhiệm vụ</strong> để làm quen
@@ -100,78 +69,25 @@ export default function GuidePage() {
               </li>
               <li>Thu hoạch khi cây chín rồi xem nhiệm vụ tiếp theo.</li>
             </ol>
-            <div className={styles.keyGrid}>
-              <div className={styles.keyCard}>
-                <div className={styles.keyRow}>
-                  <kbd>W</kbd>
-                  <kbd>A</kbd>
-                  <kbd>S</kbd>
-                  <kbd>D</kbd>
-                </div>
-                <h3>Di chuyển</h3>
-                <p>
-                  Đi bộ bằng phím mũi tên, WASD hoặc bấm thẳng vào điểm muốn
-                  đến.
-                </p>
-              </div>
-              <div className={styles.keyCard}>
-                <div className={styles.keyRow}>
-                  <kbd>E</kbd>
-                </div>
-                <h3>Tương tác</h3>
-                <p>
-                  Đứng gần ô đất, chuồng nuôi, bếp hoặc NPC rồi bấm E để mở thao
-                  tác.
-                </p>
-              </div>
-              <div className={styles.keyCard}>
-                <div className={styles.keyRow}><kbd>H</kbd></div>
-                <h3>Bấm còi / chuông</h3>
-                <p>Khi đang lái xe, bấm H để phát còi hoặc chuông xe đạp.</p>
-              </div>
-              <div className={styles.keyCard}>
-                <div className={styles.keyRow}>
-                  <kbd>M</kbd>
-                </div>
-                <h3>Mở bản đồ</h3>
-                <p>Bấm phím M ngoài phố để mở hoặc đóng bản đồ dẫn đường.</p>
-              </div>
-              <div className={styles.keyCard}>
-                <div className={styles.keyRow}><kbd>B</kbd></div>
-                <h3>Lên xe và đi cùng nhau</h3>
-                <p>Bấm B ngoài phố để lên hoặc xuống xe. Khi xe còn chỗ, chọn bạn bè hoặc vợ chồng ở gần rồi bấm Mời đi cùng xe. Người đi cùng có thể chạm Xuống xe bất cứ lúc nào.</p>
-              </div>
-              <div className={styles.keyCard}>
-                <div className={styles.keyRow}><kbd>O</kbd></div>
-                <h3>Radio trên xe</h3>
-                <p>Khi ngồi trên xe ngoài phố, bấm O hoặc nút Radio cạnh đồng hồ xe để chuyển Tắt → Sáng Hà Nội → Phố Đêm → Tắt. Âm lượng theo thanh Nhạc. Xuống xe hoặc vào nhà sẽ tắt; lần lên xe sau cần tự bật lại.</p>
-              </div>
-              <div className={styles.keyCard}>
-                <div className={styles.keyRow}>
-                  <kbd>Thấp</kbd>
-                  <kbd>Trung</kbd>
-                  <kbd>Cao</kbd>
-                </div>
-                <h3>Mức đồ họa</h3>
-                <p>
-                  Đổi trong <strong>Cài đặt → Chơi</strong> cho hợp cấu hình
-                  máy.{" "}
-                  <Link href="/huong-dan/do-hoa" prefetch={false}>
-                    Xem hướng dẫn tối ưu
-                  </Link>
-                  .
-                </p>
-              </div>
-            </div>
+            <Controls />
+            <h3>Mức đồ họa</h3>
+            <p>
+              Đổi trong <strong>Cài đặt → Đồ họa &amp; Chơi</strong> cho hợp cấu
+              hình máy.{" "}
+              <Link href="/huong-dan/do-hoa" prefetch={false}>
+                Xem hướng dẫn tối ưu
+              </Link>
+              .
+            </p>
           </section>
 
           <section id="nhiem-vu" className={styles.guideSection}>
-            <h2>Nhiệm vụ và lên cấp</h2>
+            <TopicBanner photo="cot-truyen" title="Nhiệm vụ và lên cấp" />
             <p>
               Mở Nhiệm vụ → Hằng ngày, tìm dòng Cốt truyện để xem việc đang làm
-              hoặc cấp cần đạt. Muốn nghe chuyện hàng xóm, chuyển sang Ngoài phố,
-              tìm Chuyện riêng NPC rồi chạm tên người bạn muốn gặp để chỉ đường.
-              Nếu họ đang vắng mặt, hãy quay lại sau.
+              hoặc cấp cần đạt. Muốn nghe chuyện hàng xóm, chuyển sang Ngoài
+              phố, tìm Chuyện riêng NPC rồi chạm tên người bạn muốn gặp để chỉ
+              đường. Nếu họ đang vắng mặt, hãy quay lại sau.
             </p>
             <ul className={styles.bulletList}>
               <li>
@@ -190,7 +106,7 @@ export default function GuidePage() {
           </section>
 
           <section id="nhan-vat" className={styles.guideSection}>
-            <h2>Trang phục và túi đồ</h2>
+            <TopicBanner photo="tiem-may" title="Trang phục và túi đồ" />
             <ul className={styles.bulletList}>
               <li>
                 Thay đồ trong Tủ đồ hoặc ở Tiệm May Chị Lan. Bấm món nào thử món
@@ -204,7 +120,7 @@ export default function GuidePage() {
           </section>
 
           <section id="vuon-nha" className={styles.guideSection}>
-            <h2>Chăm vườn và vật nuôi</h2>
+            <TopicBanner photo="chuong-trai" title="Chăm vườn và vật nuôi" />
             <div className={styles.splitCards}>
               <div className={styles.infoCard}>
                 <h3>Trồng trọt theo vụ</h3>
@@ -255,9 +171,9 @@ export default function GuidePage() {
               <div className={styles.infoCard}>
                 <h3>Vào nhà và bày nội thất</h3>
                 <p>
-                  Chọn Nhà rồi bấm Vào nhà. Mở Nội thất, chọn món trong kho
-                  hoặc mua món đã mở khóa. Bấm Đặt rồi chạm vào chỗ muốn đặt.
-                  Muốn sắp lại, chọn món đó và bấm Dời hoặc Cất.
+                  Chọn Nhà rồi bấm Vào nhà. Mở Nội thất, chọn món trong kho hoặc
+                  mua món đã mở khóa. Bấm Đặt rồi chạm vào chỗ muốn đặt. Muốn
+                  sắp lại, chọn món đó và bấm Dời hoặc Cất.
                 </p>
               </div>
               <div
@@ -279,7 +195,7 @@ export default function GuidePage() {
           </section>
 
           <section id="the-luc" className={styles.guideSection}>
-            <h2>Thể lực và sinh hoạt</h2>
+            <TopicBanner photo="tra-da" title="Thể lực và sinh hoạt" />
             <p>
               Theo dõi các chỉ số của nhân vật để biết khi nào nên nghỉ, ăn hoặc
               tắm.
@@ -318,13 +234,13 @@ export default function GuidePage() {
           </section>
 
           <section id="ngoai-pho" className={styles.guideSection}>
-            <h2>Bản đồ và phương tiện</h2>
+            <TopicBanner photo="ho-guom" title="Bản đồ và phương tiện" />
             <p>
-              <strong>Thi bằng lái.</strong> Đến Trung tâm Sát hạch Lái xe,
-              chọn hạng A1 cho xe máy hoặc B cho ô tô. Xem lệ phí trước khi vào
-              thi lý thuyết. Nhớ trả lời đúng câu điểm liệt. Khi đỗ, theo lối
-              ra sân, dùng xe của trung tâm và dừng trong vòng vàng để bắt đầu
-              bài thực hành.
+              <strong>Thi bằng lái.</strong> Đến Trung tâm Sát hạch Lái xe, chọn
+              hạng A1 cho xe máy hoặc B cho ô tô. Xem lệ phí trước khi vào thi
+              lý thuyết. Nhớ trả lời đúng câu điểm liệt. Khi đỗ, theo lối ra
+              sân, dùng xe của trung tâm và dừng trong vòng vàng để bắt đầu bài
+              thực hành.
             </p>
             <p>
               Đi qua <strong>Cổng Xóm Vườn</strong> để bước ra khu phố 3D quanh
@@ -333,9 +249,9 @@ export default function GuidePage() {
             </p>
             <ul className={styles.bulletList}>
               <li>
-                <strong>Địa điểm trên bản đồ.</strong> Tìm Tiệm May Chị Lan,
-                Chợ Trời Hoa Sữa, Nhà Văn Hóa Phường, Quán Ăn Vặt, Phòng khám
-                Thú y, Cửa Hàng Xe Chú Bảy hoặc Showroom Ô Tô Anh Khoa.
+                <strong>Địa điểm trên bản đồ.</strong> Tìm Tiệm May Chị Lan, Chợ
+                Trời Hoa Sữa, Nhà Văn Hóa Phường, Quán Ăn Vặt, Phòng khám Thú y,
+                Cửa Hàng Xe Chú Bảy hoặc Showroom Ô Tô Anh Khoa.
               </li>
               <li>
                 <strong>Đường đi:</strong> Chọn địa điểm trên bản đồ điện thoại
@@ -351,11 +267,12 @@ export default function GuidePage() {
           </section>
 
           <section id="mua-ban" className={styles.guideSection}>
-            <h2>Mua bán và đơn hàng</h2>
+            <TopicBanner photo="cho-troi" title="Mua bán và đơn hàng" />
             <ul className={styles.bulletList}>
               <li>
-                <strong>Sạp Anh Tín.</strong> Bấm dấu + cạnh Xu để bán nông sản. Kiểm tra yêu
-                cầu ở Bảng Đơn Hàng trước khi bán hết vật phẩm đang có.
+                <strong>Sạp Anh Tín.</strong> Bấm dấu + cạnh Xu để bán nông sản.
+                Kiểm tra yêu cầu ở Bảng Đơn Hàng trước khi bán hết vật phẩm đang
+                có.
               </li>
               <li>
                 <strong>Chợ Trời.</strong> Chọn sạp để xem hàng của người bán.
@@ -367,41 +284,41 @@ export default function GuidePage() {
           </section>
 
           <section id="shipper" className={styles.guideSection}>
-            <h2>Nghề Shipper Crab</h2>
+            <TopicBanner photo="shipper" title="Nghề Shipper Crab" />
             <h3>Đăng ký và chạy thử</h3>
             <p>
               Ra phố, mở Crab trên điện thoại trong game và bấm dẫn đường tới
-              Văn phòng Phường. Khi đủ cấp và có xe, đọc các cam kết rồi nộp
-              phí đăng ký để vào Hạng Đạp. Chưa có xe thì ghé Cửa Hàng Xe
-              Chú Bảy. Đăng ký xong, quay lại gặp Chú Bảy để nhận đồng phục, mũ
-              và thùng hàng.
+              Văn phòng Phường. Khi đủ cấp và có xe, đọc các cam kết rồi nộp phí
+              đăng ký để vào Hạng Đạp. Chưa có xe thì ghé Cửa Hàng Xe Chú Bảy.
+              Đăng ký xong, quay lại gặp Chú Bảy để nhận đồng phục, mũ và thùng
+              hàng.
             </p>
             <p>
-              Lên xe đạp trước tiệm Chú Bảy, chạy theo vạch tới cọc tiêu và
-              dừng hẳn trong ô đỗ đến khi vòng xanh đầy. Crab tự xác nhận từng
-              bước. Sau đó, mở Crab và bật <strong>Đang nhận đơn</strong> để
-              bắt đầu ca tập sự.
+              Lên xe đạp trước tiệm Chú Bảy, chạy theo vạch tới cọc tiêu và dừng
+              hẳn trong ô đỗ đến khi vòng xanh đầy. Crab tự xác nhận từng bước.
+              Sau đó, mở Crab và bật <strong>Đang nhận đơn</strong> để bắt đầu
+              ca tập sự.
             </p>
 
             <h3>Nhiệm vụ nhập môn</h3>
             <ul className={styles.bulletList}>
               <li>
-                <strong>M1 · Chuyến rau đầu tiên.</strong> Lấy và kiểm bao rau
-                ở Tiệm Hạt Giống Chú Sáu, đổi bao lỗi, buộc hàng rồi giao cho
-                Bà Tư.
+                <strong>M1 · Chuyến rau đầu tiên.</strong> Lấy và kiểm bao rau ở
+                Tiệm Hạt Giống Chú Sáu, đổi bao lỗi, buộc hàng rồi giao cho Bà
+                Tư.
               </li>
               <li>
-                <strong>M2 · Món của Dì Út.</strong> Chờ quán làm món, chọn
-                túi khớp phiếu, đóng gói nước và món ăn rồi gọi khách, chọn mã
-                khách đọc khi giao.
+                <strong>M2 · Món của Dì Út.</strong> Chờ quán làm món, chọn túi
+                khớp phiếu, đóng gói nước và món ăn rồi gọi khách, chọn mã khách
+                đọc khi giao.
               </li>
               <li>
                 <strong>M3 · Chuỗi sao.</strong> Giao liên tiếp các đơn đạt
                 ngưỡng sao trong bảng. Đơn dưới ngưỡng làm chuỗi về lại từ đầu.
               </li>
               <li>
-                <strong>M4 · Ca đầu có lãi.</strong> Kết một ca có lãi và có
-                đơn tập sự đã giao để nhận thùng hàng cam và mở đơn thường.
+                <strong>M4 · Ca đầu có lãi.</strong> Kết một ca có lãi và có đơn
+                tập sự đã giao để nhận thùng hàng cam và mở đơn thường.
               </li>
               <li>
                 <strong>M5 · Chở Ông Năm đi câu.</strong> Khi lên Hạng Máy, đón
@@ -418,29 +335,29 @@ export default function GuidePage() {
               đến khi vòng xanh đầy. Crab tự mở bảng giao nhận cạnh nhân vật.
               Các nhiệm vụ có thao tác tập nghề được liệt kê trong bảng cước và
               quy định bên dưới. Với đơn giao nhận một chạm, bấm lấy hoặc giao
-              hàng sau khi đã dừng. Đơn chở khách có bước đưa và thu mũ.
-              Khi giao tận cửa, hãy đỗ xe, xuống xe rồi đi bộ tới cửa.
+              hàng sau khi đã dừng. Đơn chở khách có bước đưa và thu mũ. Khi
+              giao tận cửa, hãy đỗ xe, xuống xe rồi đi bộ tới cửa.
             </p>
             <p>
               Khi Crab báo tình huống, đọc phần thay đổi trước khi chọn nhận
-              hoặc từ chối. Nếu khách vắng, chờ và gọi theo hướng dẫn. Bạn có thể
-              giữ suất ăn đã lấy, còn đơn hàng cần hoàn về điểm lấy để được
-              bồi hoàn. Tắt nhận đơn để xem lãi ròng, phí Crab, chi phí đi xe
-              và tải ảnh báo cáo trong mục kết ca.
+              hoặc từ chối. Nếu khách vắng, chờ và gọi theo hướng dẫn. Bạn có
+              thể giữ suất ăn đã lấy, còn đơn hàng cần hoàn về điểm lấy để được
+              bồi hoàn. Tắt nhận đơn để xem lãi ròng, phí Crab, chi phí đi xe và
+              tải ảnh báo cáo trong mục kết ca.
             </p>
             <h3>Cước, XP và sao</h3>
             <p>
               Crab tính cước gốc theo loại đơn và quãng đường. Cước thực nhận
-              còn phụ thuộc hạng xe, giờ chạy và thời tiết, sau đó trừ phí
-              dịch vụ. Đơn từ vườn tính riêng giá trị hàng. Với đơn ngoài
-              nhập môn, số đơn đã giao trong ngày quyết định bậc cước và
-              các mốc thưởng XP. Mở Crab để xem bậc hiện tại và tiến độ.
+              còn phụ thuộc hạng xe, giờ chạy và thời tiết, sau đó trừ phí dịch
+              vụ. Đơn từ vườn tính riêng giá trị hàng. Với đơn ngoài nhập môn,
+              số đơn đã giao trong ngày quyết định bậc cước và các mốc thưởng
+              XP. Mở Crab để xem bậc hiện tại và tiến độ.
             </p>
             <p>
-              Cách lái, giờ đến, độ êm và điểm lịch sự cùng quyết định số sao
-              và tiền boa. Chọn sai mã hoặc từ chối tình huống rồi tiếp tục
-              đơn làm giảm điểm lịch sự. Khi khách gọi lại nhắc mã, hãy chọn
-              đúng mã để giao xong.
+              Cách lái, giờ đến, độ êm và điểm lịch sự cùng quyết định số sao và
+              tiền boa. Chọn sai mã hoặc từ chối tình huống rồi tiếp tục đơn làm
+              giảm điểm lịch sự. Khi khách gọi lại nhắc mã, hãy chọn đúng mã để
+              giao xong.
             </p>
             <p>
               Giao thành công tiêu Thể lực và làm giảm No bụng. Khi thiếu Thể
@@ -450,30 +367,46 @@ export default function GuidePage() {
 
             <h3>Nâng hạng và tra số liệu</h3>
             <p>
-              Hạng Đạp nhận đơn nông sản và đồ ăn. Cô Hòa gửi thư khi bạn sắp
-              đủ cấp lên Hạng Máy. Để dùng xe máy hoặc xe điện chạy đơn chở
-              khách, thi bằng A1 ở Trung Tâm Sát Hạch Lái Xe rồi nộp phí nâng
-              Hạng Máy ở Văn phòng Phường. Hạng Ô tô cần bằng B.
-              Tra cước, mốc XP, cách chấm sao và lệ phí thi trong bảng{" "}
-              <a href="#nghe-shipper">Nghề Shipper giao hàng</a>. Xem tốc độ
-              và tầm đi của từng xe trong bảng <a href="#xe-co">Xe cộ</a>.
+              Hạng Đạp nhận đơn nông sản và đồ ăn. Cô Hòa gửi thư khi bạn sắp đủ
+              cấp lên Hạng Máy. Để dùng xe máy hoặc xe điện chạy đơn chở khách,
+              thi bằng A1 ở Trung Tâm Sát Hạch Lái Xe rồi nộp phí nâng Hạng Máy
+              ở Văn phòng Phường. Hạng Ô tô cần bằng B. Tra cước, mốc XP, cách
+              chấm sao và lệ phí thi trong bảng{" "}
+              <a href="#nghe-shipper">Nghề Shipper giao hàng</a>. Xem tốc độ và
+              tầm đi của từng xe trong bảng <a href="#xe-co">Xe cộ</a>.
             </p>
           </section>
 
           <section id="giai-tri" className={styles.guideSection}>
-            <h2>Làm thêm, chơi cùng bạn và đổi quà</h2>
+            <TopicBanner
+              photo="nghe-quay"
+              title="Làm thêm, chơi cùng bạn và đổi quà"
+            />
             <h3>Nhận ca ở quầy</h3>
             <p>
               Gặp chị Thu ở Trung tâm Giới thiệu Việc làm để ứng tuyển rồi theo
               chỉ đường đến ca thử. Chạm trực tiếp vào đồ trên quầy.
             </p>
             <ul className={styles.bulletList}>
-              <li><strong>Nhà hàng.</strong> Chạm bàn để ghi món, xem khách gọi gì rồi mang đúng món đến bàn.</li>
-              <li><strong>Pha chế.</strong> Đọc phiếu của khách, chọn nguyên liệu và canh mực nước khi rót.</li>
-              <li><strong>Bán hàng.</strong> Bấm từng món để quét, bấm lần nữa để bỏ túi. Nếu khách chuyển khoản, kiểm tra điện thoại trước khi giao hàng.</li>
+              <li>
+                <strong>Nhà hàng.</strong> Chạm bàn để ghi món, xem khách gọi gì
+                rồi mang đúng món đến bàn.
+              </li>
+              <li>
+                <strong>Pha chế.</strong> Đọc phiếu của khách, chọn nguyên liệu
+                và canh mực nước khi rót.
+              </li>
+              <li>
+                <strong>Bán hàng.</strong> Bấm từng món để quét, bấm lần nữa để
+                bỏ túi. Nếu khách chuyển khoản, kiểm tra điện thoại trước khi
+                giao hàng.
+              </li>
             </ul>
             <h3>Việc làm thêm và trò chơi</h3>
-            <p>Mở Nhiệm vụ → Ngoài phố để tìm chỗ nhận ca. Khi rót trà đá, giữ ấm rồi nhả tay lúc nước tới vạch xanh.</p>
+            <p>
+              Mở Nhiệm vụ → Ngoài phố để tìm chỗ nhận ca. Khi rót trà đá, giữ ấm
+              rồi nhả tay lúc nước tới vạch xanh.
+            </p>
             <ul className={styles.bulletList}>
               <li>
                 <strong>Dọn rác:</strong> Nhận ca tại điểm dọn rồi đi qua từng
@@ -490,43 +423,53 @@ export default function GuidePage() {
                 món đang chuẩn bị.
               </li>
               <li>
-                <strong>Đuổi Chuột Đồng:</strong> Từ Cấp {MOLE_MIN_LEVEL}, vào sảnh
-                Cung Giải Trí, bấm vào chuột đồng khi chúng trồi lên và tránh bấm nhầm gà con.
-                Rời lượt sớm sẽ không nhận Phiếu.
+                <strong>Đuổi Chuột Đồng:</strong> Từ Cấp {MOLE_MIN_LEVEL}, vào
+                sảnh Cung Giải Trí, bấm vào chuột đồng khi chúng trồi lên và
+                tránh bấm nhầm gà con. Rời lượt sớm sẽ không nhận Phiếu.
               </li>
               {FISHING_AREA && (
-                <li>
+                <li id="cau-ca">
                   <strong>
-                    {FISHING_AREA.name}{EAST_FISHING_AREA && ` và ${EAST_FISHING_AREA.name}`} (Lv {FISHING_CONFIG.unlockLevel})
+                    {FISHING_AREA.name}
+                    {EAST_FISHING_AREA &&
+                      ` và ${EAST_FISHING_AREA.name}`} (Lv{" "}
+                    {FISHING_CONFIG.unlockLevel})
                   </strong>
-                  <p>Lên sàn gỗ vòng quanh hồ ở lối phía Bến Sen. Đi trên sàn vòng rồi rẽ vào cầu nhánh dẫn đến chòi câu.</p>
                   <p>
-                    Mở bảng câu tại một trong hai bờ để mua gói {FISHING_CONFIG.bait.packSize}{" "}
-                    {FISHING_CONFIG.bait.name} giá{" "}
-                    {FISHING_CONFIG.bait.packPriceXu} Xu. Bấm{" "}
+                    Lên sàn gỗ vòng quanh hồ ở lối phía Bến Sen. Đi trên sàn
+                    vòng rồi rẽ vào cầu nhánh dẫn đến chòi câu.
+                  </p>
+                  <p>
+                    Mở bảng câu tại một trong hai bờ để mua gói{" "}
+                    {FISHING_CONFIG.bait.packSize} {FISHING_CONFIG.bait.name}{" "}
+                    giá {FISHING_CONFIG.bait.packPriceXu} Xu. Bấm{" "}
                     <strong>Quăng câu</strong>, chờ phao giật rồi bấm ngay{" "}
-                    <strong>Giật cần</strong>. Giữ nút Kéo cá để đưa cá vào bờ, nhả khi dây đỏ rồi kéo tiếp khi dây chùng.
-                    Để trống một ô túi đồ trước khi câu. Mỗi lần quăng tốn mồi và{" "}
+                    <strong>Giật cần</strong>. Giữ nút Kéo cá để đưa cá vào bờ,
+                    nhả khi dây đỏ rồi kéo tiếp khi dây chùng. Để trống một ô
+                    túi đồ trước khi câu. Mỗi lần quăng tốn mồi và{" "}
                     {FISHING_CONFIG.energyCost} Thể lực.
                   </p>
                   <p>
-                    Cả cá thường và cá hiếm đều bán được cho Anh Tín hoặc Ông Năm để lấy Xu. Cá thường (
+                    Cả cá thường và cá hiếm đều bán được cho Anh Tín hoặc Ông
+                    Năm để lấy Xu. Cá thường (
                     {FISHING_CONFIG.common.map(({ name }) => name).join(", ")})
                     có thể đăng bán lấy Xu ở Chợ Trời hoặc đem về bếp nấu{" "}
                     <strong>
                       {COOKING_CONFIG.recipes.dish_sour_fish_soup.name}
                     </strong>{" "}
-                    để ăn hồi Thể lực. Cá hiếm xuất hiện từ cấp {FISHING_CONFIG.rareUnlockLevel} và không thể đăng bán ở Chợ Trời.
-                    Khi bắt được cá, thẻ kết quả hiện cân nặng và hạng cỡ theo loài. Sổ Cá ghi các loài đã câu và cân nặng lớn nhất của từng loài.
+                    để ăn hồi Thể lực. Cá hiếm xuất hiện từ cấp{" "}
+                    {FISHING_CONFIG.rareUnlockLevel} và không thể đăng bán ở Chợ
+                    Trời. Khi bắt được cá, thẻ kết quả hiện cân nặng và hạng cỡ
+                    theo loài. Sổ Cá ghi các loài đã câu và cân nặng lớn nhất
+                    của từng loài.
                   </p>
                 </li>
               )}
               <li>
                 <strong>{tableGames.length} trò trên bàn.</strong>{" "}
-                {tableGames.map((game) => game.name).join(", ")}.
-                Hẹn bạn ở bàn đá Công Viên hoặc Khu Trò Chơi Anh Phúc.
-                Nhập mã vào ô Mã bàn bạn bè rồi bấm Vào. Chọn Chơi vui nếu
-                muốn tùy chỉnh luật.{" "}
+                {tableGames.map((game) => game.name).join(", ")}. Hẹn bạn ở bàn
+                đá Công Viên hoặc Khu Trò Chơi Anh Phúc. Nhập mã vào ô Mã bàn
+                bạn bè rồi bấm Vào. Chọn Chơi vui nếu muốn tùy chỉnh luật.{" "}
                 <Link href="/luat-board-game" prefetch={false}>
                   Xem cách vào bàn và luật từng trò
                 </Link>
@@ -541,7 +484,7 @@ export default function GuidePage() {
           </section>
 
           <section id="doi-song" className={styles.guideSection}>
-            <h2>Đời sống và cộng đồng</h2>
+            <TopicBanner photo="hang-xom" title="Đời sống và cộng đồng" />
             <div className={styles.splitCards}>
               <div className={styles.infoCard}>
                 <h3>Bạn bè và hàng xóm</h3>
@@ -549,7 +492,10 @@ export default function GuidePage() {
                   <li>
                     Mở mục Bạn bè để gửi lời mời, ghé vườn hoặc giúp chăm cây.
                   </li>
-                  <li>Trong Bạn bè → Tìm, nhập ID dưới tên trên hồ sơ của bạn ấy. Khi đã kết bạn, bấm Nhắn tin cạnh tên để trò chuyện riêng.</li>
+                  <li>
+                    Trong Bạn bè → Tìm, nhập ID dưới tên trên hồ sơ của bạn ấy.
+                    Khi đã kết bạn, bấm Nhắn tin cạnh tên để trò chuyện riêng.
+                  </li>
                 </ul>
               </div>
               <div className={styles.infoCard}>
@@ -590,7 +536,7 @@ export default function GuidePage() {
           </section>
 
           <section id="su-kien" className={styles.guideSection}>
-            <h2>Sự kiện, hộp thư và mã quà</h2>
+            <TopicBanner photo="pho-dem" title="Sự kiện, hộp thư và mã quà" />
             <ul className={styles.bulletList}>
               <li>
                 Khi có sự kiện, mở bảng sự kiện trong game để xem thời hạn,
@@ -608,7 +554,7 @@ export default function GuidePage() {
           </section>
 
           <section id="so-lieu" className={styles.guideSection}>
-            <h2>Bảng số liệu trong game</h2>
+            <TopicBanner photo="hop-tac-xa" title="Bảng số liệu trong game" />
             <GuideTables />
           </section>
 
@@ -619,10 +565,8 @@ export default function GuidePage() {
             </div>
             <PlayLink />
           </div>
-        </main>
-      </div>
-
-      <PublicFooter />
-    </div>
+        </div>
+      </main>
+    </HelpPage>
   );
 }

@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  Logger,
+  ServiceUnavailableException,
   HttpException,
   HttpStatus,
   Inject,
@@ -21,11 +23,13 @@ import {
   RegisterRequest,
   RegisterRequestSchema,
   LoginRequest,
+  ResetPasswordRequest,
 } from "@avoria/contracts";
 import { PrismaPlayerOnboardingRepository } from "./repositories/prisma-player-onboarding.repository";
 import { BcryptPasswordHasher } from "./services/bcrypt-password.hasher";
-import { RedisTokenService, sessionKey } from "./services/redis-token.service";
-import { randomUUID } from "node:crypto";
+import { RedisTokenService, revokeSessions, sessionKey } from "./services/redis-token.service";
+import { resetMailer } from "./services/reset-mail";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { JwtPayload, sessionReplaced } from "./strategies/jwt.strategy";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -37,6 +41,8 @@ import {
 import { recordEvent } from "../analytics/record-event";
 import { OpsStatusService } from "../ops/ops-status.service";
 
+const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+
 export interface TokenPair {
   accessToken: string;
   refreshToken: string;
@@ -45,6 +51,53 @@ export interface TokenPair {
 
 @Injectable()
 export class AuthService {
+  private readonly mail = resetMailer();
+
+  public recoveryEnabled() {
+    return { enabled: !!this.mail };
+  }
+
+  private async limitRecovery(key: string, max: number) {
+    if (!this.mail) throw new ServiceUnavailableException("Chưa bật đặt lại mật khẩu qua email. Hãy liên hệ hỗ trợ.");
+    if (await this.redisTokenService.incr(`auth:recovery:${key}`, PLAYER_LOGIN_FAIL_WINDOW_SECONDS) > max)
+      throw new HttpException("Quá nhiều yêu cầu. Thử lại sau 15 phút.", HttpStatus.TOO_MANY_REQUESTS);
+  }
+
+  public async forgotPassword(raw: string, ip: string) {
+    const email = raw.trim().toLowerCase();
+    await this.limitRecovery(`ip:${ip}`, 10);
+    await this.limitRecovery(`email:${digest(email)}`, 3);
+    // Cả truy vấn tài khoản lẫn SMTP đều chạy sau khi trả lời.
+    setImmediate(() => {
+      void this.issueReset(email).catch(() => Logger.error("Không gửi được thư đặt lại mật khẩu", "AuthService"));
+    });
+    return { message: "Nếu email đã đăng ký, bạn sẽ nhận được liên kết trong ít phút. Hãy kiểm tra cả thư rác." };
+  }
+
+  private async issueReset(email: string) {
+    const token = randomBytes(32).toString("hex");
+    const result = await this.prisma.account.updateMany({
+      where: { email },
+      data: { resetHash: digest(token), resetExpiresAt: new Date(Date.now() + 30 * 60_000) },
+    });
+    if (result.count) await this.mail?.(email, token);
+  }
+
+  public async resetPassword(dto: ResetPasswordRequest, ip: string) {
+    await this.limitRecovery(`reset:${ip}`, 10);
+    const passwordHash = await this.hasher.hash(dto.newPassword);
+    await this.prisma.$transaction(async (tx) => {
+      const [account] = await tx.account.updateManyAndReturn({
+        where: { resetHash: digest(dto.token), resetExpiresAt: { gt: new Date() } },
+        data: { passwordHash, resetHash: null, resetExpiresAt: null },
+        select: { id: true },
+      });
+      if (!account) throw new BadRequestException("Liên kết đã hết hạn hoặc đã dùng. Hãy yêu cầu liên kết mới.");
+      await revokeSessions(this.redisTokenService, account.id);
+    });
+    return { message: "Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới." };
+  }
+
   private readonly onboardingUseCase: RegisterPlayerUseCase;
 
   constructor(
@@ -230,7 +283,7 @@ export class AuthService {
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.account.updateMany({
         where: { id: user.sub, status: "ACTIVE", passwordHash: account.passwordHash },
-        data: { passwordHash },
+        data: { passwordHash, resetHash: null, resetExpiresAt: null },
       });
       if (!updated.count) throw new ConflictException("Tài khoản vừa thay đổi, hãy thử lại");
       await this.redisTokenService.del(failKey);

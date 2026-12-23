@@ -39,6 +39,8 @@ export const ApiRoutes = {
     REGISTER: "register",
     LOGIN: "login",
     CHANGE_PASSWORD: "change-password",
+    FORGOT_PASSWORD: "forgot-password",
+    RESET_PASSWORD: "reset-password",
     REFRESH: "refresh",
     DISPLAY_NAME_AVAILABLE: "display-name-available",
     LOGOUT: "logout",

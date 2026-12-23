@@ -37,7 +37,7 @@ import {
   ZONES,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
-import { RedisTokenService, sessionKey } from "../auth/services/redis-token.service";
+import { RedisTokenService, revokeSessions } from "../auth/services/redis-token.service";
 import { BcryptPasswordHasher } from "../auth/services/bcrypt-password.hasher";
 import { GiftcodeService } from "../giftcode/giftcode.service";
 import { MailItem, sendMail } from "../mail/mail.service";
@@ -264,7 +264,7 @@ export class AdminService {
       if (!player) throw new NotFoundException("Không tìm thấy người chơi");
       await tx.account.update({
         where: { id: player.accountId },
-        data: { passwordHash },
+        data: { passwordHash, resetHash: null, resetExpiresAt: null },
         select: { id: true },
       });
       await writeAudit(tx, {
@@ -278,10 +278,7 @@ export class AdminService {
     });
 
     // Mật khẩu đã đổi trong DB: Redis lỗi vẫn phải trả mật khẩu tạm, chỉ báo phiên cũ chưa thu hồi được
-    const sessionsRevoked = await Promise.all([
-      this.redis.revokeRefreshToken(accountId),
-      this.redis.del(sessionKey(accountId)),
-    ]).then(() => true, () => false);
+    const sessionsRevoked = await revokeSessions(this.redis, accountId).then(() => true, () => false);
     return { tempPassword, sessionsRevoked };
   }
 

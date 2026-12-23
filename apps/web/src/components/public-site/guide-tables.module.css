@@ -193,53 +193,25 @@
   background: #f3efe0;
 }
 
-@container (width < 540px) {
-  .tableScroll {
-    max-block-size: none;
-    padding: 12px;
-  }
-
-  .tableScroll table,
-  .tableScroll thead,
-  .tableScroll tbody,
-  .tableScroll tr,
-  .tableScroll th,
-  .tableScroll td {
-    display: block;
-    white-space: normal;
-  }
-
-  .tableScroll thead {
-    display: none;
-  }
-
-  .tableScroll tr {
-    margin-block-end: 12px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-    background: #fffdf7;
-  }
-
+.tableScroll th button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  min-height: 44px;
+}
+.accordionGroup input {
+  margin: 12px;
+  max-width: calc(100% - 24px);
+}
+.toggleAllBtn {
+  min-height: 44px;
+}
+@media (max-width: 600px) {
   .tableScroll tbody th {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 2;
-    background: #e8edd9;
-    color: var(--forest);
-    border-block-end: 1px solid var(--border);
-  }
-
-  .tableScroll td {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 8px 12px;
-  }
-
-  .tableScroll td::before {
-    content: attr(data-label) ": ";
-    font-weight: 600;
-    color: var(--muted);
+    max-width: 40vw;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

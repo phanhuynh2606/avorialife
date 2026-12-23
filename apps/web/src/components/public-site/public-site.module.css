@@ -13,13 +13,7 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(
-      1100px 460px at 86% -6%,
-      rgba(232, 190, 106, 0.16),
-      transparent 65%
-    ),
-    var(--paper);
+  background: white;
   color: var(--ink);
   user-select: text;
   -webkit-user-select: text;
@@ -44,7 +38,7 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 30;
-  background: rgba(251, 248, 239, 0.88);
+  background: rgb(255 255 255 / 94%);
   backdrop-filter: blur(12px);
   border-block-end: 1px solid var(--border);
 }
@@ -52,8 +46,7 @@
 .nav,
 .container,
 .footerInner,
-.guideHeroInner,
-.guideShell {
+.guideHeroInner {
   inline-size: min(1220px, calc(100% - 64px));
   margin-inline: auto;
 }
@@ -228,8 +221,10 @@
 
 /* Footer */
 .footer {
-  border-block-start: 1px solid var(--border);
-  background: var(--paper-soft);
+  --ink: white;
+  --muted: white;
+  --forest: #ffd353;
+  background: #123c24;
 }
 
 .footerInner {
@@ -266,14 +261,6 @@
   text-underline-offset: 3px;
 }
 
-/* Guide Layout (2-Column Desktop + Sticky TOC) */
-.guideHero {
-  background: var(--paper-tint);
-  border-block-end: 1px solid var(--border);
-  padding-block: clamp(36px, 5vw, 60px);
-}
-
-.guideHero h1,
 .guideSingle h1 {
   margin: 0 0 14px;
   font-size: clamp(2.15rem, 4.6vw, 3.6rem);
@@ -289,61 +276,6 @@
   font-size: 1.04rem;
   line-height: 1.68;
   text-wrap: pretty;
-}
-
-.guideShell {
-  display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
-  gap: clamp(28px, 4vw, 56px);
-  padding-block: clamp(32px, 4.5vw, 56px);
-  align-items: start;
-}
-
-.guideAside {
-  position: sticky;
-  inset-block-start: 96px;
-  max-block-size: calc(100dvh - 116px);
-  overflow-y: auto;
-  padding: 4px;
-}
-
-.asideLabel {
-  margin: 0 0 12px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-}
-
-.toc {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.toc a {
-  display: block;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--muted);
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease;
-}
-
-.toc a:hover {
-  background: var(--paper-tint);
-  color: var(--forest);
-}
-
-.tocHighlight {
-  margin-block-start: 10px;
-  border: 1px solid var(--border);
-  background: var(--paper-soft);
-  color: var(--forest) !important;
 }
 
 .guideMain {
@@ -472,13 +404,6 @@
 }
 
 /* Controls & Info Cards */
-.keyGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.keyCard,
 .infoCard,
 .statCard {
   padding: 20px;
@@ -487,36 +412,11 @@
   border: 1px solid var(--border);
 }
 
-.keyRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-block-end: 12px;
-}
-
-.keyRow kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 30px;
-  padding: 4px 8px;
-  border-radius: 7px;
-  border: 1px solid #cfc6ae;
-  border-block-end-width: 3px;
-  background: #fffdf7;
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--forest);
-}
-
-.keyCard h3,
 .infoCard h3 {
   margin: 0 0 8px;
   font-size: 1.04rem;
 }
 
-.keyCard p,
 .statCard p {
   margin: 0;
   font-size: 0.92rem;
@@ -576,7 +476,6 @@
   border-radius: 16px;
   background: var(--paper-soft);
   border: 1px solid var(--border);
-  max-inline-size: 536px;
 }
 
 .figureCard img {
@@ -611,38 +510,13 @@
   .statGrid {
     grid-template-columns: 1fr;
   }
-
-  .guideShell {
-    grid-template-columns: 1fr;
-  }
-
-  .guideAside {
-    position: static;
-    max-block-size: none;
-  }
-
-  .toc {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .toc a {
-    border: 1px solid var(--border);
-    background: var(--paper-soft);
-  }
-
-  .tocHighlight {
-    margin-block-start: 0;
-  }
 }
 
 @media (max-width: 640px) {
   .nav,
   .container,
   .footerInner,
-  .guideHeroInner,
-  .guideShell {
+  .guideHeroInner {
     inline-size: calc(100% - 32px);
   }
 
@@ -701,7 +575,6 @@
     font-size: 0.84rem;
   }
 
-  .keyGrid,
   .splitCards {
     grid-template-columns: 1fr;
   }
