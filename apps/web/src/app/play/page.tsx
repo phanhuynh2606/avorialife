@@ -1354,8 +1354,8 @@ export default function PlayPage() {
         <HomeSheet onEnter={enterHome} level={profile.level} offset={farm?.offset ?? 0} onClose={() => setHomeOpen(false)} onChanged={refreshAll}
           onHouseLevel={(l) => setHouseLevel(Math.min(3, Math.max(1, l)) as 1 | 2 | 3)} />, document.body,
       )}
-      {buyPlot !== null && createPortal(
-        <ExpandPlotSheet key={buyPlot} plotIndex={buyPlot} onClose={() => setBuyPlot(null)} onDone={refreshAll} />,
+      {buyPlot !== null && profile && createPortal(
+        <ExpandPlotSheet key={buyPlot} plotIndex={buyPlot} level={profile.level} onClose={() => setBuyPlot(null)} onDone={refreshAll} />,
         document.body,
       )}
       {place === "city" && minigameInvite && realtimeRef.current && createPortal(
