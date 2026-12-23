@@ -26,7 +26,7 @@ const fmt = (n: number) => n.toLocaleString("vi-VN");
 const Img = ({ src, size = 64 }: { src: string; size?: number }) => <img src={src} alt="" width={size} height={size} draggable={false} />;
 
 /** Nhà & Vườn: tab Nhà (các cấp nhà dạng thẻ, nâng cấp xây theo giờ) và tab Vườn cây (mua cây giống, hái quả). */
-export function HomeSheet({ onEnter, level, offset, onClose, onChanged, onHouseLevel }: {
+export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
   onEnter(): void;
   level: number;
   offset: number;
