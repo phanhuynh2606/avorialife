@@ -37,7 +37,7 @@ const COLORS = {
 } as const;
 type Part = keyof typeof COLORS;
 const SURFACES: Partial<Record<Part, Surface>> = {
-  wall: "plaster", mud: "plaster", mudBase: "plaster", trim: "plaster", tile: "plaster", ridge: "plaster",
+  wall: "plaster", mud: "mud", mudBase: "mud", trim: "plaster", tile: "plaster", ridge: "plaster",
   stone: "stone", brick: "brick", chimney: "brick",
   wood: "wood", door: "wood", shutter: "wood", bamboo: "wood",
 };

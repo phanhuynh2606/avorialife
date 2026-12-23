@@ -364,5 +364,17 @@ export function buildYardGeometry(unlocked: number, houseLevel: number) {
   }
   for (let i = 0; i < 12; i++) add("straw", box(0.45, 0.012, 0.04), [6.6 + rnd() * 2.6, 0.022, 12.4 + rnd() * 1.8], E(0, rnd() * 3, 0), 0.15);
 
+  // Sân đất cấp 1: sỏi, cục đất và cọng rơm nổi hẳn lên mặt sân, dồn về hai mép, chừa lối mòn giữa sân.
+  // Dựng sau cùng vì add() tiêu số ngẫu nhiên, chen lên trên sẽ xáo mọi thứ phía sau.
+  if (houseLevel === 1)
+    for (let i = 0; i < 70; i++) {
+      const side = i % 2 ? 1 : -1;
+      const x = hx + side * (1.3 + Math.sqrt(Math.abs(rnd()) * 2) * (yard.x1 - hx - 1.4)),
+        z = yard.z0 + 1.6 + (rnd() + 0.5) * (yard.z1 - yard.z0 - 1.7),
+        k = 0.018 + Math.abs(rnd()) * 0.05;
+      if (i % 5 === 0) add("straw", box(0.16 + Math.abs(rnd()) * 0.2, 0.01, 0.014), [x, 0.012, z], E(0, rnd() * 6, 0), 0.15);
+      else add(i % 3 ? "stone" : "soil", new THREE.DodecahedronGeometry(k, 0).scale(1.2, 0.65, 1), [x, k * 0.3, z], E(rnd() * 0.4, rnd() * 6, 0), 0.18);
+    }
+
   return finish();
 }

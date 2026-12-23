@@ -17,6 +17,7 @@ import { QUALITY, type Quality } from "./world";
 // Luật dựng cảnh 29: không dùng ảnh chụp thật.
 import { BAMBOO_SPOTS, FARM, HD, HOUSE_TREES, HW, PATH, PLOT, courtyard, houseSize, potLine, pondFloor, plotCenters, pondEdge, pondInset, smooth } from "./farm/layout";
 import { YARD_SURFACES, buildYardGeometry } from "./farm/yard-geometry";
+import { earthYard } from "./farm/earth-yard";
 import { surfaceTexture } from "./surface-textures";
 import { restoreGeometry } from "./geometry-transfer";
 import type { FarmGeometryResponse } from "./farm/farm-geometry";
@@ -178,26 +179,63 @@ function groundColor(x: number, z: number, out: THREE.Color) {
   return out;
 }
 
-// Gạch đỏ xây so le, mạch vữa sáng; mỗi viên 0,4 × 0,2 m nên lặp texture theo kích thước sân
+// Gạch đỏ lát so le 0,4 × 0,2 m; một ô ảnh phủ 3,2 m để từng viên khác màu, sứt cạnh, mạch bám rêu mà không lộ lặp
+const BRICK_TILE = 3.2;
 let brickCanvas: HTMLCanvasElement | null = null;
 function brickTex(w: number, d: number) {
   if (!brickCanvas) {
     brickCanvas = document.createElement("canvas");
-    brickCanvas.width = brickCanvas.height = 128;
+    const S = (brickCanvas.width = brickCanvas.height = 768);
     const g = brickCanvas.getContext("2d")!;
-    g.fillStyle = "#e6b08f";
-    g.fillRect(0, 0, 128, 128);
-    for (let r = 0; r < 4; r++)
-      for (let c = -1; c < 2; c++) {
-        const tone = 200 + ((r * 7 + c * 13) % 5) * 6;
-        g.fillStyle = `rgb(${tone + 15},${tone - 95},${tone - 125})`;
-        g.fillRect(c * 64 + (r % 2) * 32 + 2, r * 32 + 2, 60, 28);
+    let seed = 611;
+    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    g.fillStyle = "#c39a7d";
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 130; i++) {
+      g.fillStyle = i % 3 ? "rgba(96,78,58,0.3)" : "rgba(104,122,62,0.4)";
+      g.beginPath();
+      g.arc(r() * S, r() * S, 6 + r() * 22, 0, 6.3);
+      g.fill();
+    }
+    const bw = S / 8, bh = S / 16;
+    for (let row = 0; row < 16; row++)
+      for (let col = 0; col < 8; col++) {
+        const tone = 0.8 + r() * 0.26, warm = r();
+        const x0 = col * bw + (row % 2) * (bw / 2), y = row * bh;
+        const skew = r() * 1.6 - 0.8, chip = r(), chipX = r() * bw, spots = Array.from({ length: 14 }, () => [r() * bw, r() * bh, 0.6 + r() * 2.2, r()] as const);
+        // viên vắt mép phải vẽ lại bên trái để ô ảnh ghép liền
+        for (const x of [x0, x0 - S]) {
+          g.fillStyle = `rgb(${(208 + warm * 14) * tone},${(104 + warm * 22) * tone},${(76 + warm * 20) * tone})`;
+          g.beginPath();
+          g.roundRect(x + 2.5 + skew, y + 2.5, bw - 5, bh - 5, 3);
+          g.fill();
+          g.save();
+          g.clip();
+          for (const [sx, sy, k, a] of spots) {
+            g.fillStyle = a > 0.45 ? `rgba(70,30,18,${0.1 + a * 0.16})` : `rgba(255,214,180,${0.12 + a * 0.3})`;
+            g.beginPath();
+            g.arc(x + sx, y + sy, k, 0, 6.3);
+            g.fill();
+          }
+          g.fillStyle = "rgba(255,224,196,0.24)";
+          g.fillRect(x, y + 2, bw, 2.5);
+          g.fillStyle = "rgba(60,26,14,0.28)";
+          g.fillRect(x, y + bh - 5.5, bw, 3);
+          if (chip > 0.8) {
+            g.fillStyle = "#b08a6c";
+            g.beginPath();
+            g.arc(x + chipX, y + (chip > 0.9 ? 2 : bh - 2), 4 + chip * 4, 0, 6.3);
+            g.fill();
+          }
+          g.restore();
+        }
       }
   }
   const t = new THREE.CanvasTexture(brickCanvas);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(w / 0.8, d / 0.8); // 1 ô texture = 2 viên ngang × 4 hàng = 0,8 × 0,8 m
+  t.anisotropy = 8;
+  t.repeat.set(w / BRICK_TILE, d / BRICK_TILE);
   return t;
 }
 
@@ -467,6 +505,8 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
     l.tex.dispose();
   });
   const bricks = useMemo(() => {
+    // Nhà tranh cấp 1: sân đất nện, từ cấp 2 mới lát gạch
+    if (houseLevel === 1) return [earthYard()];
     const y = courtyard(houseLevel);
     return (
       [
@@ -513,12 +553,11 @@ function YardScene({ geos, unlocked, houseLevel, quality }: {
           </>
         );
       })()}
-      {/* Sân gạch trước thềm + ngõ gạch thẳng ra khe rào (theo ảnh mẫu khu nhà) */}
+      {/* Sân trước thềm + ngõ thẳng ra khe rào (theo ảnh mẫu khu nhà) */}
       {bricks.map(({ x, z, w, d, tex }, i) => (
         <mesh key={`b${i}`} rotation-x={-Math.PI / 2} position={[x, 0.003 + i * 0.001, z]} receiveShadow>
           <planeGeometry args={[w, d]} />
-          {/* nhà tranh cấp 1: sân đất nện, từ cấp 2 mới lát gạch */}
-          {houseLevel === 1 ? <meshStandardMaterial color="#b58a5e" roughness={1} /> : <meshStandardMaterial map={tex} roughness={0.9} />}
+          <meshStandardMaterial key={houseLevel === 1 ? "earth" : "brick"} map={tex} roughness={houseLevel === 1 ? 1 : 0.9} transparent={houseLevel === 1} depthWrite={houseLevel !== 1} />
         </mesh>
       ))}
       {geos.map(([p, g], index) =>

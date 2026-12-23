@@ -1,12 +1,13 @@
 // Vân bề mặt vẽ bằng canvas cho công trình trong vườn: ảnh xám sáng nhân với màu đỉnh, nên một ảnh dùng cho mọi màu.
 import * as THREE from "three/webgpu";
 
-export type Surface = "wood" | "plaster" | "stone" | "brick";
+export type Surface = "wood" | "plaster" | "mud" | "stone" | "brick";
 
 /** Kích thước thật (mét) mà một ô ảnh phủ: ngang × dọc. */
 const TILE: Record<Surface, readonly [number, number]> = {
   wood: [0.6, 2],
   plaster: [3, 3],
+  mud: [1.8, 1.8],
   stone: [1.2, 0.8],
   brick: [0.5, 0.32],
 };
@@ -78,6 +79,53 @@ const PAINT: Record<Surface, (g: CanvasRenderingContext2D, r: () => number) => v
       }
     }
     speckle(g, r, 900, 0.09);
+  },
+  mud(g, r) {
+    PAINT.plaster(g, r);
+    // Vách đất trộn rơm: mảng trát đậm nhạt, cọng rơm lộ ra và vết nứt chân chim; vẽ lặp qua mép để ghép ô không lộ
+    const wrap = (draw: () => void) => {
+      for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) {
+        g.save();
+        g.translate(dx, dy);
+        draw();
+        g.restore();
+      }
+    };
+    for (let i = 0; i < 34; i++) {
+      const x = r() * S, y = r() * S, w = 18 + r() * 40, a = r() * 0.7 - 0.35, ink = r() > 0.5 ? "255,255,255" : "70,42,20", k = 0.06 + r() * 0.1;
+      wrap(() => {
+        g.fillStyle = `rgba(${ink},${k})`;
+        g.beginPath();
+        g.ellipse(x, y, w, w * 0.32, a, 0, 6.3);
+        g.fill();
+      });
+    }
+    for (let i = 0; i < 190; i++) {
+      const x = r() * S, y = r() * S, a = r() * 6.3, l = 4 + r() * 11, light = r() > 0.4;
+      wrap(() => {
+        g.strokeStyle = light ? "rgba(255,246,210,0.75)" : "rgba(80,50,22,0.4)";
+        g.lineWidth = 0.8 + (light ? 0.5 : 0);
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+        g.stroke();
+      });
+    }
+    for (let i = 0; i < 9; i++) {
+      let x = r() * S, y = r() * S, a = r() * 6.3;
+      const pts = [[x, y]];
+      for (let k = 0; k < 9; k++) {
+        a += (r() - 0.5) * 1.5;
+        pts.push([(x += Math.cos(a) * 9), (y += Math.sin(a) * 9)]);
+      }
+      wrap(() => {
+        g.strokeStyle = "rgba(50,28,12,0.5)";
+        g.lineWidth = 1;
+        g.beginPath();
+        for (const [px, py] of pts) g.lineTo(px!, py!);
+        g.stroke();
+      });
+    }
   },
   stone(g, r) {
     masonry(g, r, 2, 2, 5, "#a5a29c", 218, 36);
