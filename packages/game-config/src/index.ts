@@ -765,6 +765,7 @@ export * from "./fishing";
 export * from "./affinity";
 export * from "./side-quests";
 export * from "./decor";
+export * from "./room";
 
 export * from "./characters";
 export * from "./farm-npcs";

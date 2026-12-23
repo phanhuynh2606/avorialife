@@ -83,7 +83,7 @@ export const DECOR_OFFERS = Object.fromEntries(
 export type DecorRect = [number, number, number, number];
 
 /** Hình chữ nhật món chiếm khi góc ô (x, z) và xoay rot (0–3, mỗi bậc 90°). */
-export function decorRect(item: DecorItem, x: number, z: number, rot: number): DecorRect {
+export function decorRect(item: Pick<DecorItem,"w"|"d">, x: number, z: number, rot: number): DecorRect {
   const [w, d] = rot % 2 ? [item.d, item.w] : [item.w, item.d];
   return [x, z, x + w, z + d];
 }

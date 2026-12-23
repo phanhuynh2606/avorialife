@@ -593,6 +593,7 @@ enum PlotStatus {
 }
 
 model Home {
+  room Json?
   id         String   @id @default(uuid())
   playerId   String   @unique @map("player_id")
   player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
