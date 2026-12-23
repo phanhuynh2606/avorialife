@@ -41,7 +41,7 @@ export const VEHICLE_RIDER: Record<VehicleKind, { y: number; z: number }> = {
   car: { y: 0.03, z: -0.28 },
 };
 
-// Gi? tr?c b?nh X v? ??u xe +Z ?? d?ng chung chuy?n ??ng v? ??n.
+// Giữ trục bánh X và đầu xe +Z để dùng chung chuyển động và đèn.
 const MODELS: Record<
   VehicleCode,
   {
@@ -101,8 +101,6 @@ const MODELS: Record<
     steerAxis: [0, 0.976, -0.217],
     lamps: { front: [0, 0.758, 0.574], rear: [0, 0.588, -0.783] },
   },
-  // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z)
-  // bánh tách thành node wheel_* bằng Blender (tâm trục, quay quanh X); wheelRadius đo từ file
   scooter_ev: {
     url: "/models/vehicles/scooter_ev.glb",
     plateMount: [[0, 0.54, -0.896]],
