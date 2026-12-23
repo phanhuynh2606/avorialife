@@ -4,7 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.23",
     date: "23/12/2026",
     items: [
-      "Xe phượt gọn lại còn ba màu kem, cam, đen. Moto cổ và xe máy điện tải nhanh hơn. Showroom có bệ xanh và ánh đèn ấm.",
+      "Xe đạp có bánh tròn, nan hoa và ghi đông mới. Xe cub cổ hết vệt lem màu. Xe máy điện về màu xám than. Xe phượt gọn lại còn ba màu trắng, cam, đen. Showroom có bệ xanh và ánh đèn ấm.",
       "28 món trang trí vườn được làm lại chi tiết hơn: non bộ có thác chảy, giếng gạch rêu, chậu mai ra hoa. Tiệm Chú Sáu có thêm 8 món mới, từ chòi lá đến hồ cá koi.",
       "Lên cấp sẽ báo hạt giống mới, xe mới mua được, Kết hôn và Hợp tác xã.",
       "Điện thoại xoay ngang: Bản Đồ hiện to và có danh sách bên cạnh. Cửa hàng thấy ngay mặt hàng.",
