@@ -43,7 +43,7 @@ export default function CaroBoard({
   const canPlace = canAct && mySeat !== null;
   const confirm = useConfirmMove();
   const win = winLine(board, size, lastMove);
-  // Bàn 15×15/19×19 trên điện thoại ô chỉ ~20 px: chế độ ô lớn (≥ 36 px) rồi kéo cuộn để đặt quân chính xác
+  // Bàn 15×15/19×19 trên điện thoại ô chỉ ~20 px, cho phép phóng to và kéo để đặt quân.
   const [big, setBig] = useState(false);
 
   return (
@@ -53,7 +53,7 @@ export default function CaroBoard({
         role="group"
         aria-label="Bàn cờ Caro"
         data-big={big}
-        style={{ gridTemplateColumns: `repeat(${size}, minmax(${big ? "36px" : "0"}, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${size}, minmax(${big ? "44px" : "0"}, 1fr))` }}
       >
         {board.map((cell, index) => {
           const row = Math.floor(index / size);

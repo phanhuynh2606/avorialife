@@ -136,6 +136,7 @@ export function PlayerController({
   freeCam = false,
   rain = false,
   onAvatarReady,
+  immediateAvatar,
   night = 0,
   fovDeg,
   walkView,
@@ -151,6 +152,7 @@ export function PlayerController({
   /** Nhân vật chọn sẵn + màu (GET /characters/me). */
   character?: RealtimeLook;
   onAvatarReady?: () => void;
+  immediateAvatar?: boolean;
   night?: number;
   fovDeg?: number;
   walkView?: WalkView;
@@ -1092,6 +1094,7 @@ export function PlayerController({
               onFinished={finishAvatarClip}
               onFootstep={playFootstep}
               onReady={onAvatarReady}
+              immediate={immediateAvatar}
               raincoat={raincoat === "car" ? undefined : raincoat}
               shipperOnDuty={outdoor && shipperDuty.active} shipperCareerTier={shipperDuty.careerTier}
             />

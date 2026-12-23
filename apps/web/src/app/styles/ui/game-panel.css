@@ -35,9 +35,7 @@
 }
 /* sảnh minigame chỉ cần rộng, cao theo nội dung (khổ rộng mặc định cao cả màn hình cho bàn Tỷ Phú) */
 .gpn-wide:has(.lb) { height: auto; }
-.gpn-wide .gpn-body,
-.gpn-wide .mg-room,
-.gpn-wide [data-mg-board] {
+.gpn-wide .gpn-body {
   display: flex;
   flex-direction: column;
   min-height: 0;

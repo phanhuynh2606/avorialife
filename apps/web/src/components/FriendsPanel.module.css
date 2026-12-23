@@ -11,3 +11,92 @@
   background: rgba(255, 196, 77, 0.18);
   color: #ffd98a;
 }
+.message :global(.hud-img) {
+  width: 20px;
+  height: 20px;
+}
+.unread {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #d9352b;
+  color: #fff;
+  font-size: 12px;
+  text-shadow: none;
+}
+.chat {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.chat header,
+.chat form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chat header strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px; /* nhỏ hơn 16px thì iPhone tự phóng to trang khi gõ */
+}
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: clamp(110px, 38dvh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.log > p { margin: auto; }
+.bubble {
+  align-self: flex-start;
+  display: grid;
+  gap: 2px;
+  max-width: 80%;
+  padding: 7px 11px;
+  border-radius: 14px 14px 14px 4px;
+  background: #ffffff24;
+  overflow-wrap: anywhere;
+}
+.bubble[data-mine] {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+  background: #17784f;
+  color: #fff;
+}
+.bubble small {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+  opacity: 0.85;
+}
+.bubble button {
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Xoay ngang: bỏ hàng thẻ khi đang trò chuyện để ô nhập không bị đẩy khỏi màn hình (đã có nút Danh sách). */
+@media (orientation: landscape) and (max-height: 480px) {
+  :global(.gpn):has(.chat) > :global(.gpn-tabs) {
+    display: none;
+  }
+}

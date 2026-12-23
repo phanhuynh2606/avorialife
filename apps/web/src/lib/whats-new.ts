@@ -5,6 +5,12 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "23/12/2026",
     items: [
       "Xe đạp có bánh tròn, nan hoa và ghi đông mới. Xe cub cổ hết vệt lem màu. Xe máy điện về màu xám than. Xe phượt gọn lại còn ba màu trắng, cam, đen. Showroom có bệ xanh và ánh đèn ấm.",
+      "Bấm nhà trong vườn để vào phòng, sắp xếp nội thất và xem nhà bạn khi thăm vườn. Nhà cấp 3 có thêm tầng trên và ban công.",
+      "Nhắn tin riêng với bạn bè: mở Bạn bè rồi chọn Nhắn tin. Tin chưa đọc có số báo trên biểu tượng.",
+      "Điện thoại xoay ngang: khung gần kín màn, các ứng dụng hiện đủ nội dung.",
+      "Bàn Tỷ Phú không còn bị nút rời bàn che khuất. Các nút góc nhìn và âm thanh đã tách rõ.",
+      "Sảnh trò chơi dễ cuộn hơn trên điện thoại. Nút bật nghe không còn che bàn chơi, các lá bài trên tay dễ chọn hơn.",
+      "Caro có ô phóng to lớn hơn. Ô Ăn Quan hiện rõ lượt chơi và hai hướng rải. Nút ở chòi câu cá cũng dễ chạm hơn.",
       "28 món trang trí vườn được làm lại chi tiết hơn: non bộ có thác chảy, giếng gạch rêu, chậu mai ra hoa. Tiệm Chú Sáu có thêm 8 món mới, từ chòi lá đến hồ cá koi.",
       "Lên cấp sẽ báo hạt giống mới, xe mới mua được, Kết hôn và Hợp tác xã.",
       "Điện thoại xoay ngang: Bản Đồ hiện to và có danh sách bên cạnh. Cửa hàng thấy ngay mặt hàng.",

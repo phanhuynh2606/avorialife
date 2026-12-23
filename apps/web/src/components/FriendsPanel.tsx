@@ -10,6 +10,7 @@ import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
 import { FarmSocial } from "./FarmSocial";
+import { FriendChat } from "./FriendChat";
 import { MarriagePanel } from "./MarriagePanel";
 import { ReferralPanel } from "./ReferralPanel";
 import type { TreeView } from "./PlotPanel";
@@ -23,6 +24,8 @@ export type FriendPlayer = {
   /** Chỉ có ở danh sách bạn: độ thân mật (mốc cầu hôn MARRIAGE_CONFIG.minIntimacy) và đã thả tim hôm nay. */
   intimacy?: number;
   heartedToday?: boolean;
+  /** Số tin nhắn riêng chưa đọc. */
+  unread?: number;
   /** Tai tiếng (UPG-06): điểm và bậc lấy từ config Published, hiện trên thẻ bạn. */
   notoriety?: number;
   notorietyTier?: { index: number; name: string };
@@ -55,6 +58,9 @@ export function countFriendInvites(d: FriendsData | null): number {
   return d?.incoming.length ?? 0;
 }
 
+export const countUnreadMessages = (d: FriendsData | null) =>
+  d?.friends.reduce((sum, f) => sum + (f.unread ?? 0), 0) ?? 0;
+
 interface FriendsPanelProps {
   embedded?: boolean;
   level: number;
@@ -76,6 +82,7 @@ export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarr
   const [data, setData] = useState<FriendsData | null>(mockData?.friends ?? null);
   const [crops, setCrops] = useState<RawCropItem[]>(mockData?.rawCrops ?? []);
   const [searchId, setSearchId] = useState("");
+  const [chatWith, setChatWith] = useState<FriendPlayer | null>(null);
   const [giftTarget, setGiftTarget] = useState<FriendPlayer | null>(null);
   const [giftCode, setGiftCode] = useState("");
   const [giftQty, setGiftQty] = useState(1);
@@ -286,9 +293,10 @@ export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarr
       tab={tab}
       onTab={(id) => {
         setTab(id);
+        setChatWith(null);
         setError(null);
       }}
-      footer={showFriendsStatus && (
+      footer={showFriendsStatus && !chatWith && (
         <div className="gpn-rules num">
           Giới hạn ngày: {SOCIAL.heartsPerDay} tim (1/vườn) · {SOCIAL.helpsPerDay} giúp ({SOCIAL.helpsPerFarmPerDay}/vườn) ·{" "}
           {SOCIAL.giftSendPerDay} quà gửi (tối đa {SOCIAL.giftMaxQuantity} nông sản thô/lần) · Tối đa {SOCIAL.maxFriends} bạn
@@ -314,7 +322,14 @@ export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarr
         onClose();
       }} />}
 
-      {!loading && tab === "friends" && (
+      {tab === "friends" && chatWith && (
+        <FriendChat key={chatWith.id} friend={chatWith} onToast={onToast} onBack={() => {
+          setChatWith(null);
+          void load().catch(() => setError("Không tải được danh sách bạn bè."));
+          onChanged();
+        }} />
+      )}
+      {!loading && tab === "friends" && !chatWith && (
         <div className="gpn-qlist">
           {data?.friends.length ? (
             data.friends.map((f) => (
@@ -347,6 +362,17 @@ export function FriendsPanel({ embedded = false, level, onClose, onVisit, onMarr
                     </div>
                   </div>
                   <div className="gpn-factions">
+                    {!mockData && (
+                      <button
+                        type="button"
+                        className={`gpn-btn sm ${styles.message}`}
+                        disabled={busy || !unlocked}
+                        onClick={() => setChatWith(f)}
+                        aria-label={f.unread ? `Nhắn tin với ${f.displayName}, ${f.unread} tin chưa đọc` : `Nhắn tin với ${f.displayName}`}
+                      >
+                        <Icon.chat /> Nhắn tin{f.unread ? <b className={styles.unread}>{f.unread}</b> : null}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="gpn-btn sm"

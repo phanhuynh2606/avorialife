@@ -179,6 +179,15 @@ export class SocialService {
         })
       ).map((h) => h.ownerId),
     );
+    const unread = new Map(
+      (
+        await this.prisma.chatLog.groupBy({
+          by: ["playerId"],
+          where: { recipientId: meId, readAt: null },
+          _count: true,
+        })
+      ).map((m) => [m.playerId, m._count]),
+    );
     const view = rows.map((r) => ({
       player: r.playerAId === meId ? r.playerB : r.playerA,
       state: r.state,
@@ -192,6 +201,7 @@ export class SocialService {
           ...v.player,
           intimacy: v.intimacy,
           heartedToday: hearted.has(v.player.id),
+          unread: unread.get(v.player.id) ?? 0,
           // Bậc Tai tiếng tính từ config Published để client không tự chia ngưỡng
           notorietyTier: notorietyTier(v.player.notoriety, steal.notorietyTiers),
         })),

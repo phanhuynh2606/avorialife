@@ -41,6 +41,8 @@ packages/database           → contracts, game-config
 
 ### `packages/game-config` — số liệu & nội dung game
 
+- `room.ts` chứa danh mục nội thất, phòng mặc định và kiểm tra vị trí dùng chung với DecorService.
+
 - `src/achievements.ts` định nghĩa mã, nhóm, danh hiệu và mốc mặc định của `retention.achievements`. Domain giới hạn tiến độ bằng `achievementProgress`. Retention API tổng hợp dữ liệu cũ và cấp thưởng một lần qua ledger. `GiftPanel` mở `Achievements` trong Quà.
 - `src/lucky-spin.ts` định nghĩa tám ô, kiểm tỉ lệ và ánh xạ số ngẫu nhiên sang phần thưởng của `retention.luckySpin`. API Retention ghi biên nhận theo ngày game. `GiftPanel` mở `LuckySpin` từ Quà. `titleDefinitions` dùng chung cho danh sách chọn và bảng tên realtime.
 Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh sách nội dung (cây, vật nuôi, POI, NPC, xe, minigame…).
@@ -166,6 +168,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `avatar/sole-height.ts` dùng lại danh sách đỉnh giày theo geometry và tính cao độ từng tư thế từ ma trận xương. `gait-lanes.spec.ts` đối chiếu với Three.js trên bốn preset.
 - `PetCompanion.tsx` dùng `PET_MODELS` trong assets manifest cho Mèo Mướp, Corgi và Thỏ Trắng. `scripts/optimize-pets.py` xuất các GLB tải trong game vào `apps/web/public/models/animals/` từ nguồn Meshy, với texture WebP 1024 px, mesh Draco và clip chuyển động riêng từng rig.
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu); `gltf-ktx2.ts` (`initKtx2Loader`, `attachKtx2`): khởi tạo `KTX2Loader` với `/basis/` cho GLB nén Basis/KTX2.
+- `interior/HomeInterior.tsx` điều khiển phòng riêng trong GameCanvas, `interior/home-room.ts` gộp hình học vỏ phòng và nội thất.
 - Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
 - [PetCompanion.tsx](../../packages/game-client/src/PetCompanion.tsx) dùng mẫu `DOG` từ `FARM_ANIMAL_MODELS` cho Shiba. Mèo, Corgi và thỏ dùng `PET_MODELS`. Các GLB nằm trong `apps/web/public/models/animals/`.
 - [pet-stride.ts](../../packages/game-client/src/pet-stride.ts) căn thời điểm keyframe cho thú theo chủ. Khi đổi GLB, chạy [pet-stride.spec.ts](../../packages/game-client/test/pet-stride.spec.ts) để so nhịp với chuyển động đế chân. [Kết quả kiểm tra](../handoff/qa/ui-2026-12-15/README.md#nhịp-chân-thú-cưng).

@@ -97,7 +97,7 @@ export function LobbyBoard({
     <div className={styles.lb}>
       <section className={styles.hero}>
         <div className={styles.heroInfo}>
-          <h3>Cung Giải Trí</h3>
+          <h3>Chọn trò chơi</h3>
           <p>
             <b>{playing}</b> người đang chơi <span className={styles.sep} /> <b>{openCount}</b> bàn đang chờ người
             {topStake > 0 && (

@@ -9,7 +9,7 @@ import { NPC_NAME } from "../components/StoryDialog";
 import type { FarmItem } from "../components/PlotPanel";
 import type { RetentionData } from "../components/GiftPanel";
 import { countDailyClaimable, countWeeklyClaimable, type DailyQuestResponse, type WeeklyQuestResponse } from "../components/QuestPanel";
-import { countFriendInvites, type FriendsData } from "../components/FriendsPanel";
+import { countFriendInvites, countUnreadMessages, type FriendsData } from "../components/FriendsPanel";
 import { countDeliverableOrders, type OrdersBoardData } from "../components/OrdersPanel";
 import { countUnclaimedMail, type MailView } from "../components/MailPanel";
 
@@ -87,7 +87,7 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
     setBadges((b) => ({
       gift: ret ? (ret.login.claimable ? 1 : 0) : b.gift,
       quest: dailyRes || weekly ? countDailyClaimable(dailyRes) + countWeeklyClaimable(weekly) : b.quest,
-      friend: friendsRes ? countFriendInvites(friendsRes) : b.friend,
+      friend: friendsRes ? countFriendInvites(friendsRes) + countUnreadMessages(friendsRes) : b.friend,
       order: order ?? b.order,
       mail: currentMail ? countUnclaimedMail(currentMail) : b.mail,
     }));

@@ -26,7 +26,8 @@ const fmt = (n: number) => n.toLocaleString("vi-VN");
 const Img = ({ src, size = 64 }: { src: string; size?: number }) => <img src={src} alt="" width={size} height={size} draggable={false} />;
 
 /** Nhà & Vườn: tab Nhà (các cấp nhà dạng thẻ, nâng cấp xây theo giờ) và tab Vườn cây (mua cây giống, hái quả). */
-export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
+export function HomeSheet({ onEnter, level, offset, onClose, onChanged, onHouseLevel }: {
+  onEnter(): void;
   level: number;
   offset: number;
   onClose(): void;
@@ -100,12 +101,13 @@ export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
     <GamePanel title="Nhà & Vườn" icon={<Img src={HOUSE_IMG(house?.level ?? 1)} size={72} />} onClose={onClose}
       tabs={[{ id: "house", label: "Nhà" }, { id: "trees", label: "Vườn cây", badge: trees.filter((t) => t.ripe).length || undefined }]}
       tab={tab} onTab={(id) => { setTab(id as "house" | "trees"); setPick(null); }} footer={footer()}>
+      {tab === "house" && <button className="gpn-btn" onClick={onEnter}>Vào nhà</button>}
       {error && <div className="gpn-alert" role="alert">{error}</div>}
       {!house ? <div className="gpn-empty">Đang tải…</div> : (
         <div className="gpn-grid">
           {tab === "house"
             ? LEVELS.map((l) => (
-              <ItemCard key={l.level} icon={<Img src={HOUSE_IMG(l.level)} />} name={`Nhà cấp ${l.level}`}
+              <ItemCard key={l.level} icon={<Img src={HOUSE_IMG(l.level)} />} name={["Nhà tranh một gian", "Nhà ba gian, phòng rộng hơn", "Hai tầng, có bếp và ban công"][l.level - 1]!}
                 sub={house.building?.toLevel === l.level ? <><StatusIcon.hourglass /> {remaining(house.building.finishAt, offset, now)}</>
                   : l.level <= house.level ? (l.level === house.level ? "Đang ở" : "Đã xây")
                   : <><Icon.coin /> {fmt(l.costXu)}</>}

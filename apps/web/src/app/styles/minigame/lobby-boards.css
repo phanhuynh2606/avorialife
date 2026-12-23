@@ -20,6 +20,14 @@
 .mg-form label, .mg-presets { display: grid; gap: 6px; font-weight: 800; }
 .gpn-body:has(.mg-room) { min-width: 0; }
 .mg-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (any-pointer: coarse) {
+  .gpn-body:has(.mg-room, .mg-form) .gpn-btn,
+  .mg-confirm-toggle, .mg-room .cn-tool, .mg-room .tp-chip, .mg-room .tp-btn,
+  .mg-room .tp-close-x, .mg-room .tp-rc-x, .mg-room .tp-rc-main, .mg-room .tp-deed header button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .mg-room-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .mg-room-head b { font-size: 18px; }
 .mg-clock { margin-left: auto; font-weight: 900; }
@@ -54,12 +62,12 @@
 .mg-25d .mg-piece { box-shadow: inset 0 0 0 3px #f6e2b8, inset 0 0 0 5px currentColor, inset 0 -3px 4px rgba(90, 55, 15, 0.35), 0 4px 0 #8a6128, 0 8px 8px rgba(0, 0, 0, 0.35); }
 @media (prefers-reduced-motion: no-preference) { .mg-25d .mg-chesspc, .mg-25d .mg-piece { transition: transform 0.15s; } }
 /* Ô Ăn Quan: sân hình viên thuốc mặt gỗ, vạch kem như kẻ phấn; 2 đầu bán nguyệt là ô quan */
-.oq-wrap { display: grid; gap: 10px; max-width: 760px; margin: 0 auto; }
+.oq-wrap { container-type: inline-size; display: grid; gap: 10px; max-width: 760px; margin: 0 auto; }
 .oq-player { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 14px; background: #fffaf0; border: 1px solid #ead9b8; box-shadow: 0 2px 0 #e2cfa8; }
 .oq-player.turn { border-color: #e0a040; box-shadow: 0 0 0 2px #f5c46a, 0 2px 0 #e2cfa8; }
 .oq-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 900; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2); }
-.oq-pname { display: grid; line-height: 1.2; }
-.oq-pname small { color: #8a7a5c; font-size: 12px; }
+.oq-pname { color: #4a2e14; overflow-wrap: anywhere; display: grid; line-height: 1.2; }
+.oq-pname small { color: #6a5636; font-size: 12px; }
 .oq-score { margin-left: auto; font-size: 22px; color: #b0562a; }
 .oq-stadium { display: grid; grid-template-columns: 1.25fr 5fr 1.25fr; aspect-ratio: 3.1 / 1; padding: 10px; border-radius: 999px;
   background: #b5653a url("/minigames/oanquan/board.webp") center / cover; box-shadow: inset 0 0 0 3px rgba(255, 240, 210, 0.9), inset 0 0 0 10px #a5552d, inset 0 0 0 12px rgba(255, 240, 210, 0.55), 0 8px 0 #7a3a1a, 0 16px 24px rgba(60, 25, 5, 0.35); }
@@ -78,12 +86,21 @@
 .oq-quanstone { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 46%; aspect-ratio: 1; object-fit: contain; filter: saturate(1.4) brightness(1.1) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45)); z-index: 1; }
 /* Nút ◀ ▶ nằm 2 bên mép ô, to để bấm trên điện thoại */
 .oq-dirs { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.oq-dir { position: absolute; top: 50%; translate: 0 -50%; width: 32px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: #fff3d6; color: #7a3a1a; font-size: 16px; font-weight: 900; box-shadow: 0 3px 0 #b07a3a; cursor: pointer; pointer-events: auto; }
+.oq-dir { position: absolute; top: 50%; translate: 0 -50%; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: #fff3d6; color: #7a3a1a; font-size: 16px; font-weight: 900; box-shadow: 0 3px 0 #b07a3a; cursor: pointer; pointer-events: auto; }
 .oq-dir.l { left: 3px; }
 .oq-dir.r { right: 3px; }
+@container (max-width: 759px) {
+  .oq-stadium { aspect-ratio: auto; height: clamp(212px, 36cqi, 260px); grid-template-columns: 1fr minmax(246px, 6fr) 1fr; }
+  .oq-rows { grid-template-rows: 1fr 122px; }
+  .oq-end .oq-count { bottom: 28%; }
+  .oq-dir.l, .oq-dir.r { left: 50%; right: auto; translate: -50% 0; }
+  .oq-dir.l { top: 2px; }
+  .oq-dir.r { top: auto; bottom: 5px; }
+  .oq-cell.can .oq-count { top: 50%; bottom: auto; translate: 0 -50%; }
+}
 .oq-dir:hover { background: #ffe0a0; }
-.oq-status { margin: 0; text-align: center; color: #6a5636; font-size: 13px; }
-@media (max-width: 520px) { .oq-stadium { aspect-ratio: 2.2 / 1; padding: 6px; } .oq-soi { width: 13px; height: 10px; } .oq-dir { width: 26px; height: 38px; font-size: 13px; } }
+.oq-status { margin: 0; text-align: center; color: #f3e6cc; font-size: 13px; }
+@media (max-width: 520px) { .oq-stadium { padding: 6px; } .oq-soi { width: 13px; height: 10px; } }
 /* Cờ Thú 2.5D: nghiêng bàn, tượng dựng đứng; vòng elip dưới chân = màu phe */
 .ct-25d { padding: 4px; background: #6a4a18; border-radius: 8px; box-shadow: 0 20px 24px -10px rgba(40, 25, 5, 0.5); }
 .ct-25d > button { overflow: visible; }

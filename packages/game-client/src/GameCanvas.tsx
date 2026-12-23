@@ -1,5 +1,8 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
+import { HomeInterior } from "./interior/HomeInterior";
+import type { RoomPiece } from "@avoria/game-config";
+import type { RoomState } from "@avoria/contracts";
 import { Showroom } from "./interior/showroom";
 import { GameHallRoom } from "./interior/game-hall";
 import { DrivingGround } from "./interior/DrivingGround";
@@ -10,6 +13,7 @@ import { FarmChest, FarmClick, FarmLogBoard, GardenBenches, FarmStove, HOUSE_UNL
 import { Highlight } from "./highlight";
 import { House } from "./house";
 import { FARM, houseSize } from "./farm";
+import { potLine } from "./farm/layout";
 import { FarmCountdown, FarmHoverLabels } from "./farm/FarmLabels";
 import { FarmLayer } from "./farm/FarmLayer";
 import { FarmMount } from "./farm/FarmMount";
@@ -243,9 +247,17 @@ export const GameCanvas = memo(function GameCanvas({
   topDown = false,
   weather,
   labHour,
+  homeRoom, onLeaveHome, homeFloor, onHomeFloor, roomShop, roomDraft, onRoomDraft,
   prepareSceneBackground,
 }: {
   bridge: GameBridge;
+  homeRoom?: RoomState;
+  homeFloor?: number;
+  onHomeFloor?: (floor: number) => void;
+  roomShop?: boolean;
+  roomDraft?: RoomPiece;
+  onRoomDraft?: (piece: RoomPiece) => void;
+  onLeaveHome?: () => void;
   prepareSceneBackground?: () => Promise<void>;
   /** Mức đồ họa lưu sẵn từ localStorage để khởi tạo đúng ngay lần đầu, không phải compile lại 2 lần. */
   initialQuality?: QualityPreference;
@@ -461,9 +473,13 @@ export const GameCanvas = memo(function GameCanvas({
 
   // vào vườn lần đầu: giữa sân; vào lại từ phố: đứng cạnh luồng sáng ngoài ngõ
   const [wasCity, setWasCity] = useState(false);
+  // vừa ra khỏi nhà: đứng trước hiên, tới khi rời vườn
+  const [wasHome, setWasHome] = useState(false);
   useEffect(() => {
     if (place === "city") setWasCity(true);
-  }, [place]);
+    if (place !== "farm") setWasHome(false);
+    else if (homeRoom) setWasHome(true);
+  }, [place, homeRoom]);
   const [cam, setCam] = useState({ speed: 1, invertY: false, fovDeg: initialFovDeg, walkView: initialWalkView });
   const [liveHour, setHour] = useState(vnHour);
   const hour = labHour ?? liveHour;
@@ -571,7 +587,7 @@ export const GameCanvas = memo(function GameCanvas({
     <Canvas
       key={canvasKey}
       resize={{ polyfill: CanvasResizeObserver }}
-      data-walk-surface={!drivingGround && !topDown ? "" : undefined}
+      data-walk-surface={!roomShop && !drivingGround && !topDown ? "" : undefined}
       frameloop="never"
       shadows="percentage"
       dpr={1}
@@ -595,8 +611,13 @@ export const GameCanvas = memo(function GameCanvas({
       <VehicleEffects.Provider value={quality !== "Thấp"}>
       <TireTrails rain={outdoorWeather?.weather.code === WEATHER.RAINY} enabled={place === "city" && quality !== "Thấp"}>
       <ContactShadows enabled={place === "city" || Q.shadow === 0}>
+      {homeRoom && onLeaveHome && (
+        <HomeInterior onAvatarReady={onAvatarReady} floor={homeFloor} setFloor={onHomeFloor} shop={roomShop} draft={roomDraft} move={onRoomDraft} room={homeRoom} character={character} night={night} bridge={bridge} leave={onLeaveHome} pet={walkingPet}/>
+      )}
+      {/* Ở trong nhà thì ẩn vườn chứ không tháo, để bước ra là thấy ngay. */}
+      <group visible={!homeRoom}>
       {place === "interior" && !hangHanh && !drivingGround && <color attach="background" args={["#334252"]} />}
-      {place !== "interior" && (
+      {place !== "interior" && !homeRoom && (
         <>
           <color attach="background" args={[L.fog]} />
           <primitive object={fog} attach="fog" color={L.fog} near={place === "city" ? (topDown ? 110 : Q.cityFog[0]) : 65} far={place === "city" ? (topDown ? 380 : Q.cityFog[1]) : 280} />
@@ -705,7 +726,7 @@ export const GameCanvas = memo(function GameCanvas({
                 <MHouse inscription={inscription} position={FARM.house} level={houseLevel} />
               </FarmClick>
               {/* giàn giáo bao khung nhà của cấp sắp xây */}
-              {!visiting && houseBuildAt !== null && (
+              {!homeRoom && !visiting && houseBuildAt !== null && (
                 <>
                   <HouseScaffold position={FARM.house} size={houseSize(houseLevel + 1)} />
                   <FarmCountdown position={[FARM.house[0], FARM.house[1] + houseSize(houseLevel + 1).height + 0.4, FARM.house[2]]} entries={[{ label: "Đang xây", finishAt: houseBuildAt }]} />
@@ -719,7 +740,7 @@ export const GameCanvas = memo(function GameCanvas({
               {houseLevel >= HOUSE_UNLOCK.kitchen && (
                 <FarmClick bridge={bridge} prop="kitchen" label="Bếp nấu">
                   <FarmStove position={FARM.stove} />
-                  {!visiting && !!stoveCountdowns?.length && (
+                  {!homeRoom && !visiting && !!stoveCountdowns?.length && (
                     <FarmCountdown position={[FARM.stove[0], FARM.stove[1] + 1.55, FARM.stove[2]]} entries={stoveCountdowns} />
                   )}
                 </FarmClick>
@@ -731,8 +752,8 @@ export const GameCanvas = memo(function GameCanvas({
             <group>
               <LivestockLayer bridge={bridge} sleeping={night > 0.6} />
               <MNpcs bridge={bridge} night={night} />
-              {guardDog && <FarmKennel bridge={!visiting || canCareVisitPets ? bridge : undefined} {...guardDog} reaction={petReaction} />}
-              {homePets?.length ? (
+              {!homeRoom && guardDog && <FarmKennel bridge={!visiting || canCareVisitPets ? bridge : undefined} {...guardDog} reaction={petReaction} />}
+              {!homeRoom && homePets?.length ? (
                 <HomePets pets={homePets} ownerName={homePetsOwner} bridge={!visiting || canCareVisitPets ? bridge : undefined}
                   reaction={petReaction} clockOffset={guardDog?.clockOffset}
                   renderBowl={(petId, fed) => <PetBowls petId={petId} fed={fed} bridge={!visiting || canCareVisitPets ? bridge : undefined} />} />
@@ -744,26 +765,27 @@ export const GameCanvas = memo(function GameCanvas({
               <GarageShed vehiclePaint={vehiclePaint} vehiclePlate={vehiclePlate} bridge={bridge} vehicle={vehicle} hasCar={hasCar} night={night} castShadow={Q.shadow > 0} />
               <Highlight bridge={bridge} />
               <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
-              <MPlayer
+              {!homeRoom && <MPlayer
                 fovDeg={cam.fovDeg}
                 walkView={cam.walkView}
                 key="farm"
+                immediateAvatar={wasHome}
                 kennel={!!guardDog}
                 hasCar={hasCar}
-                spawn={wasCity ? FARM_RETURN : undefined}
+                spawn={wasHome ? [FARM.house[0], potLine(houseLevel) + 0.9] : wasCity ? FARM_RETURN : undefined}
                 spawnYaw={Math.PI}
                 character={character}
                 onAvatarReady={onAvatarReady}
                 houseLevel={houseLevel}
                 bridge={bridge}
-              />
+              />}
             </group>
           </FarmMount>
         </FarmHoverLabels>
       )}
-      {envEffects && dirty && <Flies />}
+      {!homeRoom && envEffects && dirty && <Flies />}
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
-      <CameraControls
+      {!homeRoom && <CameraControls
         makeDefault
         minDistance={2.5}
         azimuthRotateSpeed={cam.speed}
@@ -771,8 +793,9 @@ export const GameCanvas = memo(function GameCanvas({
         // trong phòng lùi tối đa 10 m; chế độ từ trên xuống cho zoom cao tới 260 m
         maxDistance={place === "interior" && !hangHanh ? 10 : topDown ? 260 : 20}
         maxPolarAngle={Math.PI / 2.15}
-      />
+      />}
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
+      </group>
       {envEffects && (hangHanh && Q.grade ? <HangHanhPost colorPreset={colorPreset} hour={hour} bloomOn={quality === "Cao"} canRender={canRender} /> : (Q.ao || Q.grade) && <Post colorPreset={colorPreset} aoOn={Q.ao} grade={Q.grade} canRender={canRender} />)}
       </ContactShadows>
       </TireTrails>

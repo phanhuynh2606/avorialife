@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ApiRoutes,
   RealtimeEvents as E,
@@ -29,6 +30,7 @@ export function InviteButton() {
 const venueName = (code: string) =>
   POIS.find((p) => p.code === code)?.name ?? code;
 type Props = {
+  tableHost: HTMLDivElement | null;
   socket: Socket;
   channel: string | null;
   toast: (msg: string) => void;
@@ -37,6 +39,7 @@ type Props = {
   navigate: (code: string) => void;
 };
 export function VoiceDock({
+  tableHost,
   socket,
   channel,
   toast,
@@ -139,6 +142,7 @@ export function VoiceDock({
       )}
       {channel && (
         <Controls
+          host={table ? tableHost : null}
           key={channel + socket.id}
           channel={channel}
           socket={socket}
@@ -150,6 +154,7 @@ export function VoiceDock({
 }
 
 function Controls({
+  host,
   channel,
   socket,
   toast,
@@ -157,6 +162,7 @@ function Controls({
   channel: string;
   socket: Socket;
   toast: Props["toast"];
+  host: Props["tableHost"];
 }) {
   const session = useRef<ReturnType<typeof listen> | null>(null);
   const [peers, show] = useState<VoicePeer[]>([]);
@@ -224,7 +230,7 @@ function Controls({
     }
   }
   const stop = () => session.current?.stop();
-  return (
+  const controls = (
     <section className={channel === "street" && !on ? css.idleStreet : undefined}>
       <button aria-pressed={on} onClick={on ? exit : start}>
         {on ? "Tắt nghe" : "Bật nghe"} · {channel === "street" ? "Phố" : "Bàn"}
@@ -286,4 +292,5 @@ function Controls({
       )}
     </section>
   );
+  return host ? createPortal(<div className={`${css.dock} ${css.inline}`}>{controls}</div>, host) : controls;
 }

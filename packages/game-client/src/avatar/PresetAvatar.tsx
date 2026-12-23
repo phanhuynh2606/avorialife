@@ -91,6 +91,8 @@ interface Play {
   onFinished?: () => void;
   onFootstep?: () => void;
   onReady?: () => void;
+  /** Cảnh nhỏ như phòng trong nhà: hiện ngay, chờ biên dịch nền lâu hơn lần vẽ đầu. */
+  immediate?: boolean;
   raincoat?: RaincoatFit;
   shipperOnDuty?: boolean;
   shipperCareerTier?: number;
@@ -302,7 +304,7 @@ function OutfitAvatar({ outfit: wanted, benchHeight, raincoat, shipperOnDuty, sh
       if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
     }),
   );
-  const ready = usePrecompiled(model);
+  const ready = usePrecompiled(play.immediate ? null : model);
   return (
     <group visible={ready}>
       <primitive object={model} dispose={null}>
@@ -433,7 +435,7 @@ function Preset({
       }
     });
   }, [model, compressHair]);
-  const ready = usePrecompiled(model);
+  const ready = usePrecompiled(play.immediate ? null : model);
 
   return (
     <group visible={ready}>

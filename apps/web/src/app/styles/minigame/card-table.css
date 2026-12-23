@@ -167,3 +167,23 @@
   .ctb-row .ctb-c.mini + .ctb-c.mini { margin-left: -12px; }
   .ctb-c.big .pc-card { --pc-w: 50px; }
 }
+@media (any-pointer: coarse) {
+  .mg-hand.mine, .mg-hand.mine .ctb-grp { flex-wrap: wrap; row-gap: 18px; }
+  .mg-hand.mine .pc-card { --pc-w: 44px; }
+  .mg-hand.mine .pc-card + .pc-card, .mg-hand.mine .ctb-c + .ctb-c { margin-left: 0; }
+}
+/* Điện thoại xoay ngang: đang chơi thì bảng kín màn, bỏ tên khu và hàng ghế (bàn đã có tên từng người) để bàn và bài trên tay cùng hiện. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .gpn-overlay:has([data-mg-board]) { padding: 4px; }
+  .gpn:has([data-mg-board]) { width: 100%; height: calc(100dvh - 8px); max-height: none; grid-template-rows: minmax(0, 1fr); }
+  .gpn:has([data-mg-board]) > :is(.gpn-icon, .gpn-head) { display: none; }
+  .gpn-body:has([data-mg-board]) { padding: 6px; }
+  .mg-room:has([data-mg-board]) { gap: 6px; }
+  .mg-room:has([data-mg-board]) > .mg-seats { display: none; }
+  .mg-room:has([data-mg-board]) > .mg-room-head { padding-right: 52px; }
+  [data-mg-board] { scroll-margin-top: 14px; }
+  .ctb { min-height: 0; height: calc(100dvh - 38px); }
+  .ctb-felt { min-height: 0; }
+  .ctb-foot { gap: 2px; padding: 2px 8px 4px; }
+  .mg-hand.mine { flex-wrap: nowrap; min-height: 0; padding: 12px 4px 2px; }
+}

@@ -60,9 +60,10 @@ export class ChatService {
         if (req.chatLogId) {
           const log = await tx.chatLog.findUnique({
             where: { id: req.chatLogId },
-            select: { id: true, playerId: true },
+            select: { id: true, playerId: true, recipientId: true },
           });
-          if (!log || log.playerId !== req.targetId) {
+          // Tin riêng chỉ người nhận mới báo cáo được.
+          if (!log || log.playerId !== req.targetId || (log.recipientId && log.recipientId !== reporterId)) {
             throw new BadRequestException("Tin nhắn báo cáo không hợp lệ");
           }
         } else {

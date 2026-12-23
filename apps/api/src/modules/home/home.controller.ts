@@ -1,6 +1,16 @@
-import { Body, Controller, Get, Headers, Post, UseGuards } from "@nestjs/common";
+import {
+  Query,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import {
   ApiRoutes,
+  RoomActionSchema,
+  type RoomAction,
   GardenCollectionSchema,
   PlaqueRequestSchema,
   type PlaqueRequest,
@@ -24,6 +34,23 @@ export class HomeController {
     private readonly decor: DecorService,
   ) {}
 
+  @Get(ApiRoutes.HOME.ROOM)
+  room(@CurrentUser() user: JwtPayload, @Query("owner") owner?: string) {
+    return this.decor.room(user.playerId, owner);
+  }
+  @Post(ApiRoutes.HOME.ROOM)
+  changeRoom(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(RoomActionSchema)) body: RoomAction,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.decor.changeRoom(
+      user.playerId,
+      body,
+      requireIdempotencyKey(key),
+    );
+  }
+
   @Get(ApiRoutes.HOME.HOUSE)
   public async getHouse(@CurrentUser() user: JwtPayload) {
     return this.home.getHouse(user.playerId);
@@ -39,7 +66,9 @@ export class HomeController {
 
   @Get(ApiRoutes.HOME.GARDEN)
   public async garden(@CurrentUser() user: JwtPayload) {
-    return GardenCollectionSchema.parse(await this.decor.collection(user.playerId));
+    return GardenCollectionSchema.parse(
+      await this.decor.collection(user.playerId),
+    );
   }
 
   @Post(ApiRoutes.HOME.PLAQUE)
@@ -59,7 +88,8 @@ export class HomeController {
   @Post(ApiRoutes.HOME.DECOR_PLACE)
   public async placeDecor(
     @CurrentUser() user: JwtPayload,
-    @Body(new ZodValidationPipe(DecorPlaceRequestSchema)) body: DecorPlaceRequest,
+    @Body(new ZodValidationPipe(DecorPlaceRequestSchema))
+    body: DecorPlaceRequest,
   ): Promise<unknown> {
     return this.decor.place(user.playerId, body);
   }

@@ -432,6 +432,15 @@
   .kc-ings li.short em { color: #ffcebc; }
 }
 
+/* Góp ý trong điện thoại dùng bảng màu của app, không mang màu giấy nâu của trang web. */
+.ph-screen[data-app="feedback"] {
+  --fb-paper: #fff;
+  --fb-paper-2: #fff;
+  --fb-line: var(--phone-line);
+  --fb-ink: var(--phone-ink);
+  --fb-action: var(--phone-action);
+}
+
 /* Khung điện thoại vẫn hẹp khi cửa sổ máy tính đủ rộng cho hai cột. */
 @container (width <= 680px) {
   .ph-inline-body :is(.gpn-mwrap, .gpn-shop) {

@@ -91,7 +91,12 @@ export function PlayPhone({
             <Segmented value={crabScreen} options={ride ? Object.values(CRAB_SCREEN) : [CRAB_SCREEN.PARCEL, CRAB_SCREEN.DRIVER]}
               onChange={setCrabScreen} label="Dịch vụ Crab" />
             {ride && crabScreen === CRAB_SCREEN.RIDE ? (
-              <NpcRidePanel {...ride} onPickMap={onPickMap} />
+              <>
+                <NpcRidePanel {...ride} onPickMap={onPickMap} />
+                {onLeaveGarden && (
+                  <button className="gpn-btn" type="button" onClick={() => { phone.onClose(); onLeaveGarden(); }}>Ra phố</button>
+                )}
+              </>
             )
               : crabScreen === CRAB_SCREEN.PARCEL ? <ShipperParcelPanel inCity={crab.inCity} onChanged={crab.onChanged} />
               : <ShipperPanel {...crab} onClose={phone.onClose} onNavigate={navigateToPoi} embedded />}
