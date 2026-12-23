@@ -29,6 +29,12 @@
 .header {
   padding: max(10px, env(safe-area-inset-top)) 14px;
 }
+@media (any-pointer: coarse) {
+  .mode .header button,
+  .mode .tools button {
+    min-height: 44px;
+  }
+}
 .panel {
   position: absolute;
   right: max(14px, env(safe-area-inset-right));

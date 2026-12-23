@@ -14,6 +14,14 @@ body:has([role="dialog"], :global(.ls)) .idleStreet {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+.dock.inline {
+  position: static;
+  max-width: 100%;
+  max-height: none;
+}
+.dock.inline button {
+  min-height: 44px;
+}
 .dock:has(.idleStreet) {
   left: max(12px, env(safe-area-inset-left));
   right: auto;

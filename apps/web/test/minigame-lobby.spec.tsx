@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { io } from "socket.io-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MINIGAME_CONFIG } from "@avoria/game-config";
 import { MoleGame } from "../src/components/minigame/MoleGame";
 import { LobbyBoard } from "../src/components/minigame/LobbyBoard";
+import { VoiceDock } from "../src/components/play/VoiceDock";
 import { TicketShopPanel } from "../src/components/TicketShopPanel";
 import { api } from "../src/lib/api";
 
@@ -20,6 +22,31 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
+});
+
+it("đưa nút nghe vào bàn đang mở và trả về HUD khi đóng bảng", async () => {
+  const host = document.createElement("div");
+  const socket = io({ autoConnect: false });
+  const render = (tableHost: HTMLDivElement | null) =>
+    act(async () =>
+      root.render(
+        <VoiceDock
+          socket={socket}
+          channel="table-1"
+          tableHost={tableHost}
+          open={false}
+          setOpen={vi.fn()}
+          toast={vi.fn()}
+          navigate={vi.fn()}
+        />,
+      ),
+    );
+  await render(host);
+  expect(host.textContent).toContain("Bật nghe · Bàn");
+  expect(container.querySelector("button")).toBeNull();
+  await render(null);
+  expect(host.textContent).toBe("");
+  expect(container.textContent).toContain("Bật nghe · Bàn");
 });
 
 it("không vào nhanh Bầu Cua bằng Xu", async () => {

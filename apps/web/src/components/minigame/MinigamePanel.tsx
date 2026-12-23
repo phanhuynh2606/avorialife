@@ -32,6 +32,7 @@ const NONE = "__none";
 
 
 export function MinigamePanel({
+  voiceHostRef,
   venue,
   rt,
   table,
@@ -44,6 +45,7 @@ export function MinigamePanel({
   room,
   onRoom,
 }: {
+  voiceHostRef: (host: HTMLDivElement | null) => void;
   venue: MinigameVenue;
   rt: Rt;
   table: TableView | null;
@@ -116,7 +118,12 @@ export function MinigamePanel({
     <GamePanel title={room ? `${VENUE_NAME[venue]} · Tầng ${room}` : VENUE_NAME[venue]} icon={<GiGame />} size={!table || (table.game === "typhu" && table.status === "playing") ? "wide" : "lg"} onClose={onClose}>
       {table ? (
         <>
-          {table.mySeat !== null && table.status === "waiting" && <InviteButton />}
+          {table.mySeat !== null && (
+            <div className="mg-actions">
+              {table.status === "waiting" && <InviteButton />}
+              <div ref={voiceHostRef} />
+            </div>
+          )}
           <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
         </>
       ) : quick ? (

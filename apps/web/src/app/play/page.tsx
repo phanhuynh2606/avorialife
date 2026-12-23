@@ -131,6 +131,7 @@ export default function PlayPage() {
   const [mgSpot, setMgSpot] = useState<TableSpot | undefined>();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [mgTable, setMgTable] = useState<TableView | null>(null);
+  const [tableVoiceHost, setTableVoiceHost] = useState<HTMLDivElement | null>(null);
   const [garageOpen, setGarageOpen] = useState(false);
   const [autoRideCity, setAutoRideCity] = useState(false);
   const activeVehicle = vehicleState.vehicles.find((v) => v.kind === vehicleState.active);
@@ -1221,6 +1222,7 @@ export default function PlayPage() {
           onNavigate={(code) => { setNavTarget(code); setShipperOpen(false); }} />, document.body)}
       {mgVenue && realtimeRef.current && createPortal(
         <MinigamePanel
+          voiceHostRef={setTableVoiceHost}
           venue={mgVenue}
           game={mgGame}
           spot={mgSpot}
@@ -1383,6 +1385,7 @@ export default function PlayPage() {
       />
       {!guest && place === "city" && !cityReconnecting && realtimeRef.current && createPortal(
         <VoiceDock
+          tableHost={tableVoiceHost}
           socket={realtimeRef.current.voiceSocket()}
           channel={mgTable ? (mgTable.mySeat === null ? null : mgTable.id) : outdoors ? "street" : null}
           open={inviteOpen}

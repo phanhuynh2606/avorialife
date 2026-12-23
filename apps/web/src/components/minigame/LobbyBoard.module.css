@@ -84,9 +84,13 @@
 .offer { padding: 10px 16px; border-radius: 12px; border: 2px solid var(--lb-gold); background: #3a1d14; color: #fff3d0; font-weight: 800; font-size: 14px; cursor: pointer; }
 .offer:hover { background: #5a2a1c; }
 .offer.ecoWager { border-color: #e8743b; }
-@media (max-width: 760px) {
+@media (any-pointer: coarse) {
+  .hero button, .tabs button, .offer, .lb button:global(.gpn-btn), .code input { min-height: 44px; }
+}
+@media (max-width: 760px), (max-height: 500px) {
   .hero p { display: none; }
-  .main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); height: calc(86dvh - 230px); }
+  .main { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; }
+  .content > .grid, .content > .empty { flex: none; overflow: visible; }
   .games { display: flex; overflow-x: auto; overflow-y: hidden; padding: 8px 2px 2px; }
   .games button { flex: none; width: 76px; }
   .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -94,7 +98,8 @@
   .tabs :global(.game-select-trigger):focus-visible { outline-offset: -3px; }
   .quickbtn { flex: 1 1 auto; }
   .code input { flex: 1; width: auto; }
-  .empty { flex-direction: column; text-align: center; }
+  .empty { text-align: center; justify-content: center; }
+  .emptyFelt { display: none; }
   .offers { justify-content: center; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }

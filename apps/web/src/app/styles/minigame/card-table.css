@@ -167,3 +167,8 @@
   .ctb-row .ctb-c.mini + .ctb-c.mini { margin-left: -12px; }
   .ctb-c.big .pc-card { --pc-w: 50px; }
 }
+@media (any-pointer: coarse) {
+  .mg-hand.mine, .mg-hand.mine .ctb-grp { flex-wrap: wrap; row-gap: 18px; }
+  .mg-hand.mine .pc-card { --pc-w: 44px; }
+  .mg-hand.mine .pc-card + .pc-card, .mg-hand.mine .ctb-c + .ctb-c { margin-left: 0; }
+}

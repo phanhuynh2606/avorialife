@@ -270,7 +270,7 @@ export function QuickGame({
           )}
         </>
       )}
-      <button className="gpn-btn sm alt" onClick={onBack}>
+      <button className="gpn-btn alt" onClick={onBack}>
         {view && !done ? "Bỏ ván" : "Về sảnh"}
       </button>
     </section>
