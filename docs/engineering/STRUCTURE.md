@@ -168,6 +168,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - [avatar/asset-progress.ts](../../packages/game-client/src/avatar/asset-progress.ts) theo dõi tiến độ tải GLB và thử lại yêu cầu model, ảnh mask khi trình duyệt có mạng trở lại. Xem [QA khôi phục phiên](../handoff/qa/session-resume-1209/README.md).
 - `avatar/sole-height.ts` dùng lại danh sách đỉnh giày theo geometry và tính cao độ từng tư thế từ ma trận xương. `gait-lanes.spec.ts` đối chiếu với Three.js trên bốn preset.
 - `PetCompanion.tsx` dùng `PET_MODELS` trong assets manifest cho Mèo Mướp, Corgi và Thỏ Trắng. `scripts/optimize-pets.py` xuất các GLB tải trong game vào `apps/web/public/models/animals/` từ nguồn Meshy, với texture WebP 1024 px, mesh Draco và clip chuyển động riêng từng rig.
+- `work/WorkStage.tsx` dùng `ModelPart` để lấy mesh theo tên trong GLB. Các script ở `docs/handoff/assets/props-nghe/` dùng chung `workshop.py`.
 - `work/DrinkBar.tsx` dùng bộ quầy trà ở `apps/web/public/models/props/pha_che/`. [Nguồn Blender và số đo](../handoff/assets/props-nghe/README.md).
 - `interior/NpcShopRoom.tsx` tải sạp Chợ Trời từ `apps/web/public/models/props/cho/`. [Nguồn Blender và ngân sách](../handoff/assets/props-cho/README.md).
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu); `gltf-ktx2.ts` (`initKtx2Loader`, `attachKtx2`): khởi tạo `KTX2Loader` với `/basis/` cho GLB nén Basis/KTX2.

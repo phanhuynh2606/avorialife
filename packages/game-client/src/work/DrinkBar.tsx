@@ -1,7 +1,7 @@
 // Quầy nước 3D cho Rót trà đá và Pha chế: giữ ấm để rót tới vạch, thêm đồ, lắc rồi đưa ly.
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import { WARD_RESIDENTS } from "@avoria/game-config";
 import { npcModelPath } from "@avoria/assets-manifest";
@@ -34,6 +34,7 @@ interface DrinkBarProps {
   /** Số thứ tự khách; đổi số thì khách mới bước tới. */
   guest: number;
   low: boolean;
+  drink?: string;
   mood?: Mood;
   color: string;
   /** Mực nước cốt và sữa hiện tại (0–1), đọc mỗi khung hình. */
@@ -221,6 +222,33 @@ function Glass({
   );
 }
 
+function Menu({ title }: { title: string }) {
+  const map = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 384;
+    const ctx = canvas.getContext("2d")!;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fff4cf";
+    ctx.font = "italic bold 72px Georgia";
+    const words = title.split(" ");
+    const lines = words.length > 3 ? [words.slice(0, 2).join(" "), words.slice(2).join(" ")] : [title];
+    lines.forEach((line, i) => ctx.fillText(line, 256, 218 + (i - (lines.length - 1) / 2) * 80, 472));
+    ctx.fillStyle = "#efc478";
+    for (const y of [68, 316]) ctx.fillRect(92, y, 328, 5);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }, [title]);
+  useEffect(() => () => map.dispose(), [map]);
+  return (
+    <mesh position={[1.38, 1.49, -1.253]}>
+      <planeGeometry args={[0.94, 0.72]} />
+      <meshBasicMaterial map={map} transparent />
+    </mesh>
+  );
+}
+
 function Stall({ low }: { low: boolean }) {
   const mug = useTeaMesh("mug");
   const cups = useRef<THREE.InstancedMesh>(null);
@@ -256,6 +284,7 @@ function Stall({ low }: { low: boolean }) {
 
 export default function DrinkBar({
   low,
+  drink,
   guest,
   mood,
   color,
@@ -289,7 +318,8 @@ export default function DrinkBar({
     <WorkStage view={VIEW} background="#e9c98f" onFailed={onFailed}>
       <Stall low={low} />
       <TeaMesh name="contact" />
-      {tools.length === 1 && <TeaMesh name="teaTray" />}
+      <Menu title={drink ?? "Trà đá"} />
+      <TeaMesh name={drink ? "barGear" : "teaTray"} />
       {!low && <TeaMesh name="sideShade" />}
       <Customer
         key={`guest-${guest}`}
@@ -322,7 +352,7 @@ export default function DrinkBar({
           }
           labelAt={
             kind === "base" || kind === "milk"
-              ? [0, -0.02, 0.2]
+              ? [0, 0.043, 0.112]
               : [0, -0.03, 0.13]
           }
           hotkey={String(i + 1)}

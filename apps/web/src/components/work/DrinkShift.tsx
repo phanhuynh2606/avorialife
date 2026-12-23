@@ -174,6 +174,7 @@ export function BaristaShift({
       stage={
         <DrinkBar
           low={low}
+          drink={t.drink}
           guest={guest}
           mood={mood}
           color={COLORS[t.drink] ?? "#a8622f"}
