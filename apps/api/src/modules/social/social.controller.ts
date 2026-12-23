@@ -13,6 +13,8 @@ import {
 } from "@nestjs/common";
 import {
   ApiRoutes,
+  DirectMessageSend,
+  DirectMessageSendSchema,
   TreeRevive,
   TreeReviveSchema,
   FarmHelp,
@@ -38,6 +40,7 @@ import { requireIdempotencyKey } from "../../common/idempotency";
 import { SocialService } from "./social.service";
 import { StealService } from "./steal.service";
 import { ReferralService } from "./referral.service";
+import { MessageService } from "./message.service";
 
 // Bạn bè, chặn, thăm/giúp/thả tim vườn, tặng quà (PD-28). Thả tim/giúp idempotent theo giới hạn ngày nên không cần Idempotency-Key
 @Controller()
@@ -47,6 +50,7 @@ export class SocialController {
     private readonly social: SocialService,
     private readonly stealing: StealService,
     private readonly referrals: ReferralService,
+    private readonly messages: MessageService,
   ) {}
 
   @Get(ApiRoutes.SOCIAL.FRIENDS)
@@ -92,6 +96,20 @@ export class SocialController {
     @Param("id", ParseUUIDPipe) id: string,
   ) {
     return this.social.unfriend(u.playerId, id);
+  }
+
+  @Get(`${ApiRoutes.SOCIAL.FRIENDS}/:id/messages`)
+  public async directMessages(@CurrentUser() u: JwtPayload, @Param("id", ParseUUIDPipe) id: string) {
+    return this.messages.list(u.playerId, id);
+  }
+
+  @Post(`${ApiRoutes.SOCIAL.FRIENDS}/:id/messages`)
+  public async sendDirectMessage(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(DirectMessageSendSchema)) b: DirectMessageSend,
+  ) {
+    return this.messages.send(u.playerId, id, b.message);
   }
 
   @Get(ApiRoutes.SOCIAL.BLOCKS)

@@ -445,6 +445,15 @@ export const FriendRespondSchema = z.object({
   accept: z.boolean(),
 });
 export type FriendRespond = z.infer<typeof FriendRespondSchema>;
+/** Tin nhắn riêng: máy chủ mới kiểm độ dài sau chuẩn hóa, link và từ cấm. */
+export const DirectMessageSendSchema = z.object({ message: z.string().min(1).max(512) });
+export type DirectMessageSend = z.infer<typeof DirectMessageSendSchema>;
+export interface DirectMessage {
+  id: string;
+  senderId: string;
+  message: string;
+  createdAt: string;
+}
 export const FarmHelpSchema = z.object({
   plotIndex: z.number().int().min(0).default(0),
   action: z.enum(["WATER", "CURE_BUG", "WEED"]).default("WATER"),

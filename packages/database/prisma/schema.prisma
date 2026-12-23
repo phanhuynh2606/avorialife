@@ -241,6 +241,7 @@ model Player {
   cookingJobs        CookingJob[]
   locationCheckpoint CharacterLocationCheckpoint?
   chatLogs           ChatLog[]
+  directMessages     ChatLog[] @relation("DirectMessageRecipient")
   chatReportsSent    ChatReport[]         @relation("ChatReporter")
   chatReportsTarget  ChatReport[]         @relation("ChatReportTarget")
   moderationActions  ModerationAction[]
@@ -1737,11 +1738,16 @@ model ChatLog {
   player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
   username  String   @db.VarChar(32)
   message   String   @db.VarChar(200)
+  /// Chỉ có ở tin nhắn riêng; khi đó zoneId và channel là khóa cặp người chơi.
+  recipientId String?   @map("recipient_id")
+  recipient   Player?   @relation("DirectMessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  readAt      DateTime? @map("read_at")
   createdAt DateTime @default(now()) @map("created_at")
 
   reports ChatReport[]
 
   @@index([createdAt])
+  @@index([recipientId, readAt])
   @@index([zoneId, channel, createdAt])
   @@index([playerId, createdAt])
   @@map("chat_logs")
