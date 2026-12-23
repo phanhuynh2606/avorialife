@@ -347,8 +347,9 @@ function build(level: HouseLevel) {
 const GLOW: Partial<Record<Part, number>> = { fire: 2.2, lantern: 0.6, lamp: 0.9 };
 
 /** Nhà người chơi theo cấp; đặt theo tâm nền nhà, cửa chính hướng +z. */
-export function House(props: { inscription?: string | null; position?: [number, number, number]; rotationY?: number; level?: HouseLevel }) {
+export function House(props: { inscription?: string | null; position?: [number, number, number]; rotationY?: number; level?: HouseLevel; cooking?: boolean }) {
   const level = props.level ?? 1;
+  const cooking = props.cooking ?? false;
   const geos = useMemo(() => build(level), [level]);
   useDispose(geos, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   const meshRefs = useRef<(THREE.Mesh | null)[]>([]);
@@ -359,6 +360,7 @@ export function House(props: { inscription?: string | null; position?: [number, 
       {geos.map(([p, g], index) => (
         <mesh key={p} ref={(mesh) => { meshRefs.current[index] = mesh; }} geometry={g} dispose={null} castShadow receiveShadow userData={{ camBlock: true }}>
           <meshStandardMaterial
+            visible={p !== "fire" || cooking}
             vertexColors
             map={SURFACES[p] ? surfaceTexture(SURFACES[p]) : null}
             roughness={p === "jar" || p === "gold" ? 0.4 : 0.85}
@@ -370,7 +372,7 @@ export function House(props: { inscription?: string | null; position?: [number, 
           />
         </mesh>
       ))}
-      {level === 3 && <ChimneySmoke />}
+      {level === 3 && cooking && <ChimneySmoke />}
       {level === 3 && BALCONY_POTS.map(([x, yaw, scale]) => (
         <Tree key={x} kind="bougainvillea" position={[x, BALCONY_Y, houseSize(3).D / 2 - 0.4]} rotationY={yaw} scale={scale} />
       ))}
@@ -394,7 +396,7 @@ function smokePuff() {
   return (puffTexture = new THREE.CanvasTexture(canvas));
 }
 
-/** Khói bếp nhà cấp 3: các cụm mờ bay lên, to dần rồi tan. */
+/** Khói bếp nhà cấp 3 lúc đang nấu: các cụm mờ bay lên, to dần rồi tan. */
 function ChimneySmoke() {
   const group = useRef<THREE.Group>(null);
   const { W, D } = houseSize(3);

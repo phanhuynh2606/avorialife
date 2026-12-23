@@ -316,6 +316,14 @@ export const GameCanvas = memo(function GameCanvas({
     () => cooking?.map((dish) => ({ ...dish, done: "Món đã chín" })),
     [cooking],
   );
+  const [stoveLit, setStoveLit] = useState(false);
+  useEffect(() => {
+    const left = Math.max(0, ...(cooking ?? []).map((dish) => dish.finishAt)) - Date.now();
+    setStoveLit(left > 0);
+    if (left <= 0) return;
+    const out = setTimeout(() => setStoveLit(false), left);
+    return () => clearTimeout(out);
+  }, [cooking]);
   const [nextQuality, setQuality] = useState(() => savedQuality(initialQuality, fallbackKey));
   const [limitFps, setLimitFps] = useState(initialLimitFps);
   const [colorPreset, setColorPreset] = useState<ColorPreset>("default");
@@ -725,7 +733,7 @@ export const GameCanvas = memo(function GameCanvas({
             </group>
             <group>
               <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn" homeLevel={visiting ? undefined : houseLevel}>
-                <MHouse inscription={inscription} position={FARM.house} level={houseLevel} />
+                <MHouse inscription={inscription} position={FARM.house} level={houseLevel} cooking={stoveLit} />
               </FarmClick>
               {/* giàn giáo bao khung nhà của cấp sắp xây */}
               {!homeRoom && !visiting && houseBuildAt !== null && (
@@ -741,7 +749,7 @@ export const GameCanvas = memo(function GameCanvas({
               )}
               {houseLevel >= HOUSE_UNLOCK.kitchen && (
                 <FarmClick bridge={bridge} prop="kitchen" label="Bếp nấu">
-                  <FarmStove position={FARM.stove} />
+                  <FarmStove position={FARM.stove} cooking={stoveLit} />
                   {!homeRoom && !visiting && !!stoveCountdowns?.length && (
                     <FarmCountdown position={[FARM.stove[0], FARM.stove[1] + 1.55, FARM.stove[2]]} entries={stoveCountdowns} />
                   )}

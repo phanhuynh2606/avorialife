@@ -27,10 +27,11 @@ const SURFACES: Partial<Record<Part, Surface>> = { wood: "wood", woodLight: "woo
 export const propKit = (seed: number) => makeKit(COLORS, seed, SURFACES);
 
 /** Vẽ một món đồ sân dựng bằng `propKit`; `build` phải là hàm cố định ngoài component. */
-export function YardProp({ build }: { build: () => ReturnType<ReturnType<typeof propKit>["finish"]> }) {
+export function YardProp({ build, lit = true }: { build: () => ReturnType<ReturnType<typeof propKit>["finish"]>; lit?: boolean }) {
   const geos = useMemo(build, [build]);
   return (
     <KitMeshes geos={geos} surfaces={SURFACES} noShadow={["water", "fire"]} material={(p) => ({
+      visible: p !== "fire" || lit,
       roughness: p === "water" ? 0.15 : p === "iron" || p === "brass" ? 0.45 : 0.88,
       metalness: p === "iron" || p === "brass" ? 0.45 : 0,
       flatShading: p === "tile",
