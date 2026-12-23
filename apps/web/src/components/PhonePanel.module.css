@@ -207,7 +207,8 @@
     grid-area: 1 / 2 / 3;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     /* Gom các hàng ở giữa thay vì dàn đều làm trống một khoảng lớn giữa hai hàng. */
-    align-content: center;
+    /* safe: thiếu chỗ thì xếp từ trên xuống, không thì hàng đầu bị cắt mà không cuộn tới được. */
+    align-content: safe center;
     row-gap: clamp(10px, 3cqw, 22px);
     overflow-y: auto;
     overscroll-behavior: contain;

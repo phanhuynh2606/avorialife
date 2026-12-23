@@ -1,3 +1,4 @@
+import { Lora } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 import { WHATS_NEW } from "../../lib/whats-new";
@@ -8,6 +9,9 @@ import { PublicFooter } from "./PublicFooter";
 import { PublicHeader } from "./PublicHeader";
 import home from "./home.module.css";
 import styles from "./public-site.module.css";
+
+// Georgia có sẵn trên Windows thiếu chữ Việt hai dấu ("Về", "phố") nên dấu bị rời; phải nhúng phông.
+const headline = Lora({ subsets: ["vietnamese", "latin"], weight: "700", style: ["normal", "italic"] });
 
 const GUIDE_TOPICS = [
   {
@@ -91,7 +95,7 @@ export function HomeContent() {
           <div className={home.hero}>
             <div className={home.heroCopy}>
               <p className={home.kicker}>Game mô phỏng đời sống 3D</p>
-              <h1 id="home-title">
+              <h1 id="home-title" className={headline.className}>
                 Về vườn,
                 <br />
                 <em>ra phố.</em>

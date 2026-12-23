@@ -166,7 +166,7 @@ export default function CreatePage() {
     >
       <div className="cc-layout">
         <div className="cc-stage">
-          <Preview preset={{ id: look.preset, colors: look.colors, clip: "idle" }} orbit height={340} />
+          <Preview preset={{ id: look.preset, colors: look.colors, clip: "idle" }} orbit height={340} view={[1.5, 1.25, 2.75]} />
         </div>
         <div className="cc-controls">
           <div className="gpn-section">
