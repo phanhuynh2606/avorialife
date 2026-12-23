@@ -7,8 +7,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { QUICK_RULES } from "../../lib/minigame-rules";
 import { PlayLink } from "./PlayLink";
-import { PublicHeader } from "./PublicHeader";
-import { PublicFooter } from "./PublicFooter";
+import { HelpPage } from "./HelpPage";
+
+import ui from "./help.module.css";
 import styles from "./public-site.module.css";
 
 const GAME_BASICS: Record<MinigameCode, string> = {
@@ -37,10 +38,9 @@ const GAME_BASICS: Record<MinigameCode, string> = {
 
 export function BoardGameGuide() {
   return (
-    <div className={styles.site}>
-      <PublicHeader />
+    <HelpPage>
       <main>
-        <div className={styles.guideHero}>
+        <div className={ui.board}>
           <div className={styles.guideHeroInner}>
             <h1>Luật board game</h1>
             <p className={styles.guideLead}>
@@ -113,13 +113,12 @@ export function BoardGameGuide() {
               href="/huong-dan#giai-tri"
               prefetch={false}
             >
-              ← Làm thêm và giải trí
+              Làm thêm và giải trí
             </Link>
             <PlayLink />
           </div>
         </div>
       </main>
-      <PublicFooter />
-    </div>
+    </HelpPage>
   );
 }

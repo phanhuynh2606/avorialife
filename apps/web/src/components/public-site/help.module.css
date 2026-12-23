@@ -1,0 +1,446 @@
+.help.help {
+  --dawn: #cfe8a0;
+  --noon: #ffd353;
+  --dusk: #f58a4b;
+  --night: #17244f;
+  --plate: #174a9c;
+  --leaf: #123c24;
+  --paper-soft: white;
+  --paper-tint: var(--dawn);
+  --border: #c8d4df;
+  --ink: var(--night);
+  --muted: #344460;
+  --gap: max(5vw, 20px);
+  --top: 73px;
+  background: white;
+  color: var(--night);
+}
+.help main :is(h1, h2) {
+  font-family: var(--display), sans-serif;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.24;
+  text-wrap: balance;
+}
+.help main h1 {
+  font-size: clamp(2rem, 4vw, 3.7rem);
+  margin: 0;
+}
+.help main h2 {
+  font-size: clamp(1.5rem, 2.6vw, 2.2rem);
+}
+.help main :where(button, summary, a, input) {
+  min-height: 44px;
+}
+.help main :focus-visible {
+  outline: 3px solid #e74209;
+  outline-offset: 2px;
+}
+.help main [id] {
+  scroll-margin-top: calc(var(--top) + 74px);
+}
+.help main input {
+  background: white;
+  color: var(--night);
+  border: 2px solid var(--night);
+  border-radius: 30px;
+  font: inherit;
+  padding: 12px 20px;
+  width: min(100%, 400px);
+  min-width: 0;
+}
+.heading,
+.columns {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.heading {
+  background: var(--dawn);
+  padding: clamp(28px, 4vw, 64px) var(--gap);
+  color: var(--leaf);
+}
+.heading input {
+  box-shadow: 0 4px var(--night);
+}
+.directory {
+  background: var(--dawn);
+  padding-bottom: 40px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 var(--gap);
+}
+.tiles a,
+.photo,
+.banner,
+.board {
+  background-size: cover;
+  background-position: center;
+}
+.tiles a {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  min-height: clamp(140px, 12vw, 220px);
+  border-radius: 18px;
+  background-color: var(--leaf);
+}
+.tiles a:first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+.tiles a:nth-child(11),
+.tiles a:last-child:not(:first-child) {
+  grid-column: span 2;
+}
+.tiles span,
+.faq aside a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 14px;
+  background: var(--plate);
+  color: white;
+  border: 2px solid white;
+  border-radius: 7px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 var(--night);
+}
+.tiles a:hover span,
+.faq aside a:hover,
+.nav a:hover,
+.nav a[aria-current] {
+  background: var(--noon);
+  color: var(--night);
+}
+.directory > p {
+  margin: 0 var(--gap);
+}
+.nav {
+  position: sticky;
+  top: var(--top);
+  z-index: 8;
+  display: flex;
+  overflow: auto;
+  background: var(--night);
+  color: white;
+  padding: 6px var(--gap);
+  scrollbar-width: thin;
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 0 14px;
+  border-radius: 22px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.guide section,
+.guide {
+  min-width: 0;
+}
+.guide section {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 24px 32px;
+  line-height: 1.7;
+}
+.guide section > p {
+  max-inline-size: none;
+}
+.banner {
+  display: flex;
+  align-items: center;
+  margin: 0 -24px 28px;
+  padding: 24px;
+  min-height: clamp(170px, 20vw, 290px);
+  background-color: var(--dawn);
+  background-size: 56% auto;
+  background-repeat: no-repeat;
+  background-position: right center;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.guide section:nth-child(4n + 2) .banner {
+  background-color: var(--noon);
+}
+.guide section:nth-child(4n + 3) .banner {
+  background-color: var(--dusk);
+}
+.guide section:nth-child(4n) .banner {
+  background-color: var(--plate);
+  color: white;
+}
+.guide section:first-child .banner {
+  margin-top: 32px;
+}
+.guide section .banner h2 {
+  width: 41%;
+  margin: 0;
+}
+.guide section h3 {
+  font-size: 1.25rem;
+}
+.guide section li::marker {
+  color: var(--plate);
+  font-weight: 800;
+}
+.guide section > div:not(.banner, .controls) > div:has(> h3) {
+  border: none;
+  border-radius: 0;
+  border-top: 4px solid var(--dawn);
+  padding: 16px 0;
+}
+.controls {
+  background: var(--night);
+  color: white;
+  border-radius: 18px;
+  padding: 20px;
+  text-align: center;
+  margin-block: 24px;
+}
+.controls button {
+  font: inherit;
+  font-weight: 700;
+  background: white;
+  color: var(--night);
+  border: 0;
+  border-radius: 10px;
+  min-width: 44px;
+  padding: 6px 12px;
+  margin: 3px;
+  cursor: pointer;
+}
+.controls button[aria-pressed="true"] {
+  background: var(--noon);
+}
+.keyboard button {
+  box-shadow: 0 4px #97a7ca;
+  margin: 5px;
+}
+.keyboard div:first-child {
+  padding-left: 54px;
+}
+.controls p {
+  max-width: 64ch;
+  margin: 16px auto;
+}
+.faq .heading {
+  background: var(--noon);
+  color: var(--night);
+}
+.columns {
+  align-items: start;
+  max-width: 1280px;
+  margin: auto;
+  padding: 44px var(--gap);
+  gap: 6%;
+}
+.columns > div {
+  flex: 1;
+  min-width: 0;
+}
+.columns section {
+  margin-bottom: 40px;
+}
+.columns h2 {
+  margin: 0 0 16px;
+}
+.columns aside {
+  position: sticky;
+  top: calc(var(--top) + 24px);
+  width: 34%;
+  background: var(--dawn);
+  text-align: center;
+  border-radius: 22px;
+  overflow: hidden;
+  padding-bottom: 24px;
+}
+.photo {
+  aspect-ratio: 1.35;
+  background-image: url(/images/landing/shot-hang-xom.webp);
+  margin-bottom: 20px;
+}
+.columns aside a {
+  margin: 6px;
+}
+.columns details {
+  border-bottom: 1px solid var(--border);
+  line-height: 1.7;
+}
+.columns summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 16px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.columns summary::after {
+  content: "+";
+  color: var(--plate);
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+.columns details[open] summary::after {
+  content: "−";
+}
+.columns details[open] summary,
+.columns summary:hover {
+  color: var(--plate);
+}
+.columns details a,
+.help article a {
+  color: var(--plate);
+  text-decoration: underline;
+}
+.columns details > a {
+  display: inline-block;
+}
+.board {
+  background:
+    linear-gradient(90deg, #17244f 12%, #17244fcc 48%, transparent),
+    url(/images/landing/shot-ban-co.webp) center/cover;
+  color: white;
+  padding: 6vw 0;
+}
+.board p {
+  color: white;
+  max-width: min(50%, 52ch);
+  margin-top: 16px;
+}
+.help main:has(> h1),
+.help main:has(article) {
+  line-height: 1.75;
+}
+.help.help:has(article, figure) {
+  background: linear-gradient(var(--dawn) 0 250px, white 250px);
+}
+.help article,
+.help main:has(> figure) {
+  background: white;
+  padding: clamp(18px, 4vw, 48px);
+  border-radius: 22px;
+  margin-top: 28px;
+}
+.help article h1,
+.help main:has(> figure) h1 {
+  margin-bottom: 28px;
+}
+@media (max-width: 980px) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tiles a:nth-child(11),
+  .tiles a:last-child:not(:first-child) {
+    grid-column: auto;
+  }
+  .heading {
+    flex-direction: column;
+    align-items: start;
+  }
+  .columns aside {
+    width: 38%;
+  }
+  .banner {
+    border-radius: 0;
+  }
+}
+@media (max-width: 700px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .tiles a {
+    padding: 7px;
+    min-height: 126px;
+  }
+  .tiles a:first-child {
+    min-height: 190px;
+    grid-row: auto;
+  }
+  .tiles span {
+    padding: 5px 8px;
+    font-size: 0.86rem;
+  }
+  .columns {
+    display: block;
+    padding-block: 28px;
+  }
+  .columns aside {
+    width: 100%;
+    position: static;
+  }
+  .banner {
+    background-size: 100% auto;
+    background-position: center top;
+    align-items: end;
+    padding: 0;
+  }
+  .guide section .banner h2 {
+    width: 100%;
+    background-color: inherit;
+    margin-top: 50vw;
+    padding: 18px 22px;
+  }
+  .board {
+    background:
+      linear-gradient(#17244fba, #17244fd9),
+      url(/images/landing/shot-ban-co.webp) center/cover;
+    padding: 32px 0;
+  }
+  .board p {
+    max-width: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tiles span {
+    transition: transform 0.18s;
+  }
+  .tiles a:hover span {
+    transform: translateY(-4px);
+  }
+}
+@media (scripting: none) {
+  .help main input,
+  .controls button,
+  .keyboard,
+  .controls > div:not(.touch) > p:first-child {
+    display: none;
+  }
+  .controls .touch[hidden] {
+    display: block;
+  }
+}
+@media (max-width: 640px) {
+  .help.help {
+    --top: 97px;
+  }
+}
+@media (min-width: 701px) and (max-width: 980px) {
+  .tiles a:last-child {
+    grid-column: span 2;
+  }
+}
+@media (max-height: 480px) {
+  .heading {
+    padding-block: 16px;
+    gap: 12px;
+    flex-direction: row;
+    align-items: center;
+  }
+  .heading input {
+    width: 42%;
+  }
+  .columns aside {
+    position: static;
+  }
+}

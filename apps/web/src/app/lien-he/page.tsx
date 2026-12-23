@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { PublicArticle } from "../../components/public-site/PublicArticle";
+import { HelpPage } from "../../components/public-site/HelpPage";
 
 export const metadata = { title: "Liên hệ — Avoria Life" };
 
 export default function ContactPage() {
   return (
-    <PublicArticle title="Liên hệ">
+    <HelpPage title="Liên hệ">
       <p>
         Nếu cần hỗ trợ riêng tư về tài khoản, mất đồ hoặc mất tiền, hãy{" "}
         <Link href="/play">vào game</Link>, mở <strong>Cài đặt → Hỗ trợ</strong>{" "}
@@ -17,6 +17,6 @@ export default function ContactPage() {
         trị sẽ xuất hiện dưới bài đăng. Giữ email, mật khẩu và thông tin riêng
         tư ngoài nội dung và ảnh công khai.
       </p>
-    </PublicArticle>
+    </HelpPage>
   );
 }
