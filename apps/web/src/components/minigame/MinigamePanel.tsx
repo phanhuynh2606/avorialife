@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WinBurst } from "./WinBurst";
 import { MinigameFxLayer, useTurnTitle } from "./fx";
 import type { EconomyMode, LobbyAck, MinigameCode, MinigameVenue, TableSpot, TableView } from "@avoria/contracts";
@@ -314,6 +314,13 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
   const isHost = me?.kind === "human" && me.playerId === t.hostId;
   const canAct = t.status === "playing" && t.mySeat !== null && t.actors.includes(t.mySeat);
   useTurnTitle(canAct);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const boardOpen = t.view !== null;
+  // Điện thoại xoay ngang chỉ đủ chỗ cho bàn: vào ván là cuộn thẳng tới bàn.
+  useEffect(() => {
+    if (boardOpen && matchMedia("(orientation: landscape) and (max-height: 480px)").matches)
+      boardRef.current?.scrollIntoView({ block: "start" });
+  }, [boardOpen]);
   const left = t.deadline ? Math.max(0, Math.ceil((t.deadline - now) / 1000)) : null;
   const r = t.result;
   // Khán giả ngồi được ghế trống khi bàn chờ, hoặc thế chỗ Bot khi đang chơi (bàn Bot luôn là Chơi vui)
@@ -371,7 +378,7 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
 
       {t.view !== null ? (
         Board ? (
-          <div data-mg-board className={canAct ? "my-turn" : undefined}>
+          <div ref={boardRef} data-mg-board className={canAct ? "my-turn" : undefined}>
           <Board
             view={t.view}
             tableId={t.id}
