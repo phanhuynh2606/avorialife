@@ -28,6 +28,10 @@ Chạy lệnh từ gốc repo. Khi đổi máy, có thể kiểm tra ngay các G
 | Export      | `scripts/export-wardrobe.py` đang chọn item theo danh sách và ghi `base-male.glb`. Đọc lại trước khi dùng cho rig hoặc base khác                                                 |
 | Chuyển động | `apps/web/public/models/characters/anims.glb` cung cấp clip. `male_01.glb` là tham chiếu retarget của Lab ở mốc này                                                              |
 
+### Nguồn chưa nằm trong `LatestFile`
+
+Kiểm ngày 24/12/2026: áo mưa chỉ có ở `game-v3/ao-mua-20261223` (dựng bằng `coat.py`), và bản nam trong `LatestFile` lưu trước lần nới vạt áo dài Hạc Vân (`nam-hac.blend` cùng thư mục). Đối chiếu trước khi xuất lại áo dài nam, tránh đưa lỗi cũ trở lại. Không xóa `ao-mua-20261223` khi dọn ổ.
+
 ### File gốc và món dùng chung
 
 `LatestFile` nằm trong `../Assest/nhanvat/Base_Preview/Base_v2/game-v3/` và chỉ chứa bản đã kiểm, mỗi nhân vật một file kèm toàn bộ tủ đồ:
@@ -114,7 +118,7 @@ Với file vừa xuất thay `$models` bằng `$out`. Truyền `--base` trỏ đ
 
 - Vải là hai ảnh lặp theo mét (màu trung tính, sần) cộng màu đỉnh `Đường may`, không bake cả món. Thêm món mới thì chọn loại vải trong bảng `USE` của `fabric22.py`, không dựng noise bằng node vì GLB không mang theo.
 - Driver ô nhuộm cần hệ số thì phải là `SCRIPTED`; kiểu `AVERAGE` bỏ qua biểu thức mà không báo lỗi. Đo lại màu sau driver, không chỉ đọc giá trị trong node.
-- Đầu ra gồm `nam/`, `nu/` và `wardrobe-<nam|nu>.generated.ts`. Sau khi chép, chạy Prettier cho thư mục Lab và tăng `VERSION` trong `Avatar.tsx`. Không sửa tay file sinh ra. Món mới cần thêm nhãn ở `catalog.ts` và bộ màu; `wardrobe-catalog.spec.ts` báo nếu thiếu.
+- Đầu ra gồm `nam/`, `nu/` và `wardrobe-<nam|nu>.generated.ts`. Sau khi chép, đặt hai file generated vào `packages/game-config/src/wardrobe/`, chạy Prettier cho thư mục đó và tăng `VERSION` trong `packages/game-client/src/avatar/OutfitParts.tsx`. Không sửa tay file sinh ra. Món mới cần thêm nhãn ở `packages/game-config/src/wardrobe/catalog.ts` và bộ màu; `wardrobe-catalog.spec.ts` báo nếu thiếu.
 - Morph được ghi thưa kiểu float. Không đổi sang số nguyên 16 bit: `useGLTF` của drei dùng `three-stdlib`, bản này đọc sai morph thưa kiểu số nguyên và làm vỡ hình khi morph chạy.
 - `hands.ts` đưa hướng lòng bàn tay của base về giống male_01 trước khi retarget. Clip chỉ xoay thêm từ tư thế nghỉ, nên base mới có tay nghỉ khác hướng sẽ lệch ở mọi động tác nếu bỏ bước này.
 - Mỗi material mang `extras.dye`: `slot` và `gain`, hoặc `layers` với ảnh phân vùng R chỉ thêu, G ngọc hay chỉ tơ, B chuyển sắc (đi nhờ ô metallicRoughness, xuất không mất dữ liệu). Đồ có màu nằm sẵn trong ảnh dùng `photo`: mỗi vùng tách theo sắc độ (`ZONES` trong exporter) được nhuộm theo độ sáng của ảnh.

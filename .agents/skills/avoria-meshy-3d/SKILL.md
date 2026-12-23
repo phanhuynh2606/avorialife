@@ -18,6 +18,7 @@ Generate stylized Vietnamese 3D game assets matching Avoria Life's Art Bible (so
 | Category | Target Triangles | Runtime Folder |
 |---|---|---|
 | Small props / crops | ≤ 500 | `apps/web/public/models/city/` |
+| Garden decor / statues | ≤ 6,000, ≤ 150 KB per GLB | `apps/web/public/models/decor/` |
 | Trees / vehicles | ≤ 3,000 | `apps/web/public/models/city/` |
 | Buildings / houses | ≤ 8,000 | `apps/web/public/models/city/` |
 | Characters (base) / NPCs | ≤ 10,000 (1 mesh) | `apps/web/public/models/characters/` or `npcs/` |
@@ -77,6 +78,29 @@ Register `<code>` in `packages/game-config/src/characters.ts` (set `basePreset: 
 
 - **Prompt format:** `"Stylized cozy Vietnamese 3D game asset, [object], soft rounded edges, matte hand-painted PBR texture, warm natural colors, clean silhouette, solid white background, no pedestal, no text."`
 - **Before exporting to repo:** Check real-world scale (`1 unit = 1 m`), set origin to bottom center `(0, 0, 0)`, apply transforms, compress textures to WebP (`1024 px` default, `2048 px` only for large hero buildings) + Draco.
+
+---
+
+## Mode 3 — Đồ trang trí vườn, tượng và xe
+
+1. **Ảnh mẫu, duyệt trước khi chi credit.** Một vật một ảnh, nền trơn. Duyệt cả màu, không chỉ hình: đá xám nhìn ổn trong ảnh nhưng chìm hẳn khi đặt vào vườn. Mỗi bộ phận nên có màu riêng.
+2. **Meshy.** Dùng Smart Topology với `target_polycount` khoảng 6.000 ngay từ đầu, không tạo bản nặng rồi giảm. Báo giá và chờ đồng ý. Giữ GLB thô và một bản sao ở `D:/Project/game/Assest/<việc>-<ngày>/`, ngoài repo.
+3. **Đóng gói** bằng [tuong-pack.mjs](scripts/tuong/tuong-pack.mjs): xoay mặt trước, co theo ô đất, đặt đáy ở `y = 0`, giảm lưới, ảnh WebP 512, nén meshopt. Script in cảnh báo khi vượt ngân sách.
+4. **Giảm lưới phải khóa mép** (`lockBorder: true`). Thiếu bước này mép UV bị kéo và ảnh lem sang mảng khác, như từng xảy ra với `moto_classic`.
+5. **Xe:** giữ các node `wheel_*` để bánh quay. Soi hướng càng, lốp và lòng bánh ở cả hai bên trước khi bàn giao. Đổi xe thì đồng bộ showroom, xe người chơi và xe NPC.
+6. **Xem trước khi báo xong.** Chụp bốn hướng, rồi chụp trong vườn ban ngày và ban đêm ở `/lab/asset?m=decor&only=<mã>&yard` (thêm `&night`).
+7. **Đưa vào game:** GLB ở `models/decor/`, icon ở `icons/decor/`, giá và cấp ở `packages/game-config/src/decor.ts`. Thêm món vào danh mục đã phát hành thì tăng `decorCatalogVersion` và giữ đường nâng cấp cho các bản config cũ. Chạy `decor.spec.ts` và `garden-decor.spec.ts`.
+
+### Tô lại màu, không tốn credit
+
+Dùng khi hình khối đạt nhưng mẫu chỉ có một màu. Script nằm ở `scripts/tuong/to-mau/`. Chép thư mục đó vào thư mục làm việc, cạnh `meshy-goc-backup/<tên>.glb`, rồi chạy từ thư mục làm việc:
+
+1. `tach.py` xuất lưới, UV và ảnh ra `.npz`. Đọc đầu file để biết tham số.
+2. `python to-mau/manh.py <tên> 18` tách mảng theo nếp lõm và vẽ ảnh đánh số từng mảng.
+3. Khai mảng nào thuộc bộ phận nào trong bảng `C` của `to.py`, màu trong bảng `R`. Các nhánh `if k==...` là phần sửa riêng cho từng tượng cũ, không áp cho mẫu mới.
+4. `to.py` tô theo dải tối, giữa, sáng nên giữ được nét chạm. `xem.py` và `luoi.py` chụp và ghép ảnh kiểm tra.
+
+`tuong-pack.mjs`, `icon.py` và `kiem.py` là bản lưu của lần làm 6 tượng. Sửa danh sách món và đường dẫn trước khi dùng cho việc mới. `tuong-pack.mjs` cần `@gltf-transform/*`, `meshoptimizer` và `sharp` ở thư mục chạy.
 
 ---
 
