@@ -28,6 +28,7 @@ Use the existing visual context in `apps/web`. For the separate dashboard, follo
    - Surface: warm parchment `linear-gradient(#fff6e0, #f5e3bd)`, wood border `3–4px solid #9a6434`, ink `#4a2e14`.
 
 4. **Phone** — Keep the phone shell, wallpaper and app-specific controls from `PhonePanel.tsx` and `PhonePanel.module.css`. Preserve the `.ph-inline-body` overrides in `game-select.css`. Check shared panels both inside and outside the phone.
+   - Check that a newly unlocked job is reachable from Việc làm before the player has a career. Verify navigation from both the garden and the city.
 5. **Mini-games** — Reuse the existing game board, lobby and control styles in `components/minigame/`. Shared dialogs still use their own primitives.
 6. **Public pages and guide** — Follow the existing site layout and typography in `components/public-site/` and `app/huong-dan/`.
    - On sign-in and registration, check the submit button before scrolling at 1366×768, 844×390 and 390×844. Keep validation messages visible and allow the page to scroll.

@@ -9,6 +9,9 @@ import {
 } from "@avoria/game-config";
 import { mapIcon } from "../city-map-view";
 import { useCareerBoard } from "./CareerCenter";
+import { useJobPins } from "../../hooks/use-job-pins";
+import type { DailyQuestResponse } from "../QuestPanel";
+import { JobButton } from "./JobBoard";
 import styles from "./Careers.module.css";
 
 const when = new Intl.DateTimeFormat("vi-VN", {
@@ -53,10 +56,17 @@ function Progress({
 
 export function CareerPhone({
   navigate,
+  level,
+  daily,
+  inCity,
 }: {
   navigate: (code: string) => void;
+  level: number;
+  daily: DailyQuestResponse | null;
+  inCity: boolean;
 }) {
   const { board, failed, retry } = useCareerBoard();
+  const jobs = useJobPins(level, daily).filter((job) => !job.locked);
   if (failed)
     return (
       <button className="gpn-btn" onClick={retry}>
@@ -144,6 +154,14 @@ export function CareerPhone({
             Tới Văn phòng Phường
           </button>
         </article>
+      )}
+      {jobs.length > 0 && (
+        <div className="gpn-qlist">
+          <b>{inCity ? "Chọn nơi làm thêm để chỉ đường" : "Chọn nơi làm thêm để ra phố và chỉ đường"}</b>
+          {jobs.map((job) => (
+            <JobButton key={job.poi.code} job={job} onPin={(poi) => navigate(poi.code)} />
+          ))}
+        </div>
       )}
       <button className="gpn-btn alt" onClick={() => navigate(JOB_CENTER)}>
         Tới Trung tâm Việc làm
