@@ -13,6 +13,18 @@ export interface DecorItem {
   unlockLevel?: number;
 }
 
+// Tách đợt bán để nâng snapshot cũ mà không mở lại món Admin đã gỡ.
+export const DECOR_V2_ITEMS = {
+  decor_cong_tre: { name: "Cổng tre leo hoa", w: 3, d: 1, priceXu: 3400, unlockLevel: 15 },
+  decor_ho_koi: { name: "Hồ cá koi mini có cầu", w: 3, d: 1, priceXu: 5500, unlockLevel: 23 },
+  decor_gian_thien_ly: { name: "Giàn thiên lý", w: 2, d: 2, priceXu: 2800, unlockLevel: 12 },
+  decor_choi_la: { name: "Chòi lá ngồi trà", w: 2, d: 2, priceXu: 6000, unlockLevel: 25 },
+  decor_cay_neu: { name: "Cây nêu", w: 1, d: 1, priceXu: 650, unlockLevel: 3 },
+  decor_cau_ao: { name: "Cầu ao rửa chân", w: 2, d: 1, priceXu: 1050, unlockLevel: 6 },
+  decor_bep_cui: { name: "Bếp củi nướng ngoài trời", w: 1, d: 1, priceXu: 1800, unlockLevel: 9 },
+  decor_ruong_bac_thang: { name: "Tiểu cảnh ruộng bậc thang", w: 2, d: 1, priceXu: 4200, unlockLevel: 19 },
+};
+
 export const DECOR_CONFIG = {
   cell: 1,
   /** Vùng được đặt [x0, z0, x1, z1] (m, toạ độ vườn, mép nguyên). */
@@ -35,6 +47,8 @@ export const DECOR_CONFIG = {
     { name: "Nước và đá", codes: ["decor_chum_sung", "decor_non_bo", "decor_gieng", "decor_dai_phun"] },
     { name: "Sắc vườn", codes: ["decor_mai", "decor_dao", "decor_hoa_giay", "decor_gian_bau", "decor_bon_hoa", "decor_sanh"] },
     { name: "Sân quê", codes: ["decor_bu_nhin", "decor_coi_gio", "decor_chuong_chim", "decor_den_da", "decor_xe_hoa"] },
+    { name: "Bên hiên", codes: ["decor_cong_tre", "decor_gian_thien_ly", "decor_choi_la", "decor_bep_cui"] },
+    { name: "Đồng quê", codes: ["decor_ho_koi", "decor_cay_neu", "decor_cau_ao", "decor_ruong_bac_thang"] },
   ],
   items: {
     decor_chong_tre: { name: "Chõng tre", w: 2, d: 1, priceXu: 1100, unlockLevel: 5 },
@@ -65,6 +79,7 @@ export const DECOR_CONFIG = {
     decor_bo_am_tra: { name: "Bộ Ấm Trà Đất", w: 1, d: 1 },
     decor_den_long_giay: { name: "Đèn Lồng Giấy", w: 1, d: 1 },
     decor_nha_go_cho: { name: "Nhà Gỗ Cho Chó", w: 2, d: 1 },
+    ...DECOR_V2_ITEMS,
   } as Record<string, DecorItem>,
 };
 
