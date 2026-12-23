@@ -104,6 +104,27 @@ async function mount(node: React.ReactElement) {
   await act(async () => root!.render(node));
 }
 
+it("tưới vườn Bà Tư theo nhiệm vụ khi chưa có bạn", async () => {
+  const changed = vi.fn();
+  vi.mocked(api).mockResolvedValueOnce({ xpGained: 0 });
+  await mount(
+    <FriendsPanel
+      level={4}
+      gardenTask={{ filter: "npc_ba_tu", progress: 2, target: 3 }}
+      mockData={{ friends: { friends: [], incoming: [], outgoing: [] } }}
+      onVisit={vi.fn()}
+      onClose={vi.fn()}
+      onChanged={changed}
+    />,
+  );
+  await click(button("Tưới giúp vườn Bà Tư · 2/3"));
+  expect(api).toHaveBeenCalledWith("v1/farms/npc_ba_tu/help", {
+    method: "POST",
+    body: JSON.stringify({ action: "WATER" }),
+  });
+  expect(changed).toHaveBeenCalledOnce();
+});
+
 /** API giả theo đường dẫn; `state` đổi được giữa các lần tải lại. */
 function mockApi(state: { logs?: unknown[]; queue?: FarmHelpQueue }) {
   vi.mocked(api).mockImplementation(((path: string) => {

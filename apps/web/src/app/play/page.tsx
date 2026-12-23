@@ -698,7 +698,7 @@ export default function PlayPage() {
   const cityIntroVisible = place === "city" && cityIntroOpen && !playPanelOpen &&
     !shipper.board?.active && !phoneBadge && !npcRide;
   const guidancePaused = playPanelOpen || cityIntroVisible;
-  const onPhoneChanged = () => void refreshAll().catch(() => undefined);
+  const onPhoneChanged = () => refreshAll().catch(() => undefined);
   const vehicleSelectionBlock = place === "city" && riding
     ? "Xuống xe trước khi đổi xe"
     : shipper.board?.active
@@ -807,6 +807,7 @@ export default function PlayPage() {
     ),
     [PHONE_APP.FRIENDS]: (embedded = false) => profile && (
       <FriendsPanel initialTab={embedded ? undefined : propTab} level={profile.level}
+        gardenTask={story?.status === "ACTIVE" ? story.objectives.find(o => o.event === "farm_help" && o.filter && o.progress < o.target) : undefined}
         onClose={embedded ? closePhone : closeFriends} onVisit={visitFarm}
         onChanged={onPhoneChanged} onToast={setToast} embedded={embedded} />
     ),
