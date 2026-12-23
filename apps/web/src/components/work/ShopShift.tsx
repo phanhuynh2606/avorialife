@@ -1,5 +1,6 @@
 "use client";
 
+import { useSetting } from "../../lib/settings";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { CareerIntent, CareerView, Register } from "@avoria/contracts";
@@ -25,6 +26,7 @@ interface ShopShiftProps {
 
 /** Ca Bán hàng ở quầy 3D. Mỗi món bấm một lần để quét, bấm lần nữa để bỏ túi; máy chủ chấm. */
 export function ShopShift({ shift, register: s, total, left, now, send, onMinimize, onFailed }: ShopShiftProps) {
+  const low = useSetting("quality") === "Thấp";
   const [quitting, setQuitting] = useState(false);
   const { guest, mood } = useGuest(shift.completed);
   const key = { id: shift.id, version: shift.version };
@@ -111,6 +113,9 @@ export function ShopShift({ shift, register: s, total, left, now, send, onMinimi
       }
       stage={
         <ShopCounter
+          low={low}
+          goods={s.goods}
+          shelf={s.shelf}
           guest={guest}
           mood={mood}
           items={items}

@@ -1,11 +1,12 @@
 // Quầy thu ngân 3D: quét món, bỏ túi, bổ sung kệ, trả tiền thừa bằng tờ tiền.
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three/webgpu";
+import type { Register } from "@avoria/contracts";
 import { WARD_RESIDENTS } from "@avoria/game-config";
 import { npcModelPath } from "@avoria/assets-manifest";
-import { Customer, Prop, useSpread, WorkStage, type Mood } from "./WorkStage";
+import { Customer, ModelPart, Prop, useSpread, WorkStage, type Mood } from "./WorkStage";
 
 type Vec3 = [number, number, number];
 const GUESTS = WARD_RESIDENTS.map((r) => r.npc);
@@ -28,7 +29,8 @@ export interface ShopButton {
   disabled?: boolean;
   onPress(): void;
 }
-interface ShopCounterProps {
+interface ShopCounterProps extends Pick<Register, "goods" | "shelf"> {
+  low: boolean;
   guest: number;
   mood?: Mood;
   items: readonly ShopItem[];
@@ -42,55 +44,28 @@ interface ShopCounterProps {
   onFailed(): void;
 }
 
-function Good({ kind }: { kind: number }) {
-  if (kind === 0)
-    return (
-      <group>
-        <mesh position-y={0.075}>
-          <boxGeometry args={[0.1, 0.15, 0.1]} />
-          <meshStandardMaterial color="#f4fbff" roughness={0.6} />
-        </mesh>
-        <mesh position-y={0.075}>
-          <boxGeometry args={[0.102, 0.06, 0.102]} />
-          <meshStandardMaterial color="#4f8fc0" roughness={0.6} />
-        </mesh>
-        <mesh position-y={0.172} rotation-y={Math.PI / 4}>
-          <cylinderGeometry args={[0.012, 0.07, 0.045, 4]} />
-          <meshStandardMaterial color="#f4fbff" roughness={0.6} />
-        </mesh>
-      </group>
-    );
-  if (kind === 1)
-    return (
-      <group position-y={0.055}>
-        <mesh scale={[1.25, 0.8, 0.8]}>
-          <sphereGeometry args={[0.07, 20, 14]} />
-          <meshStandardMaterial color="#d9913f" roughness={0.75} />
-        </mesh>
-        {[-0.035, 0, 0.035].map((x) => (
-          <mesh key={x} position={[x, 0.05, 0]} rotation-z={0.5}>
-            <boxGeometry args={[0.01, 0.014, 0.06]} />
-            <meshStandardMaterial color="#f7d9a0" roughness={0.8} />
-          </mesh>
-        ))}
-      </group>
-    );
-  return (
-    <group>
-      <mesh position-y={0.07}>
-        <cylinderGeometry args={[0.045, 0.045, 0.14, 20]} />
-        <meshStandardMaterial color="#e2574c" roughness={0.25} />
-      </mesh>
-      <mesh position-y={0.16}>
-        <cylinderGeometry args={[0.018, 0.04, 0.05, 16]} />
-        <meshStandardMaterial color="#e2574c" roughness={0.25} />
-      </mesh>
-      <mesh position-y={0.192}>
-        <cylinderGeometry args={[0.022, 0.022, 0.02, 16]} />
-        <meshStandardMaterial color="#3f7a6c" roughness={0.5} />
-      </mesh>
-    </group>
-  );
+const SHOP = "/models/props/ban_hang/shop.glb";
+
+function Products({ icon, row, count }: { icon: string; row?: number; count: number }) {
+  const { geometry, material } = useGLTF(SHOP).nodes[icon] as THREE.Mesh;
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current!;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) {
+      if (row === undefined) {
+        m.makeScale(0.46, 0.68, 0.72).setPosition((i - 1) * 0.085, 0.029, 0);
+      } else {
+        m.makeRotationY(Math.sin(i + row) * 0.23);
+        m.scale(new THREE.Vector3(1.22, 1.22, 1.22));
+        m.setPosition((i % 2 ? -1 : 1) * (1.044 + Math.floor(i / 2) * 0.343), 0.709 + row * 0.418, -1.57);
+      }
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [row, count]);
+  return <instancedMesh ref={ref} args={[geometry, material, count]} />;
 }
 
 /** Trượt mượt tới chỗ mới; món vào túi thì thu nhỏ rồi biến mất. */
@@ -132,39 +107,8 @@ function Note({ value, index }: { value: number; index: number }) {
 function Shop({ spread }: { spread: number }) {
   return (
     <>
-      <mesh position={[0, 1.8, -2]}>
-        <planeGeometry args={[10, 4]} />
-        <meshStandardMaterial color="#dcead9" roughness={0.95} />
-      </mesh>
-      {[-1.3, 1.3].map((x) => (
-        <group key={x} position={[x, 0, -1.6]}>
-          <mesh position={[0, 1, -0.14]}>
-            <boxGeometry args={[1.2, 2.3, 0.05]} />
-            <meshStandardMaterial color="#8fb3a0" roughness={0.8} />
-          </mesh>
-          {[0.75, 1.2, 1.65].map((y, row) => (
-            <group key={y} position-y={y}>
-              <mesh>
-                <boxGeometry args={[1.2, 0.04, 0.3]} />
-                <meshStandardMaterial color="#6b4226" roughness={0.7} />
-              </mesh>
-              {[-0.42, -0.14, 0.14, 0.42].map((gx) => (
-                <group key={gx} position={[gx, 0.02, 0]} scale={1.35}>
-                  <Good kind={row} />
-                </group>
-              ))}
-            </group>
-          ))}
-        </group>
-      ))}
-      <mesh position={[0, TOP / 2 - 0.02, 0.42]}>
-        <boxGeometry args={[4.6, TOP - 0.03, 1.36]} />
-        <meshStandardMaterial color="#5f8f7c" roughness={0.6} />
-      </mesh>
-      <mesh position={[0, TOP - 0.025, 0.42]}>
-        <boxGeometry args={[4.7, 0.045, 1.44]} />
-        <meshStandardMaterial color="#d8b483" roughness={0.45} />
-      </mesh>
+      <ModelPart src={SHOP} name="shop" />
+      <ModelPart src={SHOP} name="shade" />
       <mesh position={[-0.14 * spread, TOP, 0.3]} scale-x={spread}>
         <boxGeometry args={[0.92, 0.012, 0.05]} />
         <meshStandardMaterial color="#2f3a40" roughness={0.3} />
@@ -177,7 +121,7 @@ function Shop({ spread }: { spread: number }) {
   );
 }
 
-export default function ShopCounter({ guest, mood, items, crates, notes, change, phone, bag, onFailed }: ShopCounterProps) {
+export default function ShopCounter({ low, goods, shelf, guest, mood, items, crates, notes, change, phone, bag, onFailed }: ShopCounterProps) {
   const spread = useSpread();
   const bagAt: Vec3 = [BAG[0] * spread, BAG[1], BAG[2]];
   const [next, setNext] = useState<string>();
@@ -186,6 +130,10 @@ export default function ShopCounter({ guest, mood, items, crates, notes, change,
   return (
     <WorkStage view={VIEW} background="#dcead9" onFailed={onFailed}>
       <Shop spread={spread} />
+      {!low && <ModelPart src={SHOP} name="extras" />}
+      {goods.map(({ icon }, i) => shelf[i] ? (
+        <Products key={icon} icon={icon} row={i} count={low ? 2 : 8} />
+      ) : null)}
       <Customer key={`guest-${guest}`} code={GUESTS[guest % GUESTS.length]!} position={[0, 0.12, -0.75]} mood={mood} />
       {items.map(({ good, state, ...item }, i) => {
         const x = (-0.43 + i * 0.29) * spread;
@@ -194,32 +142,20 @@ export default function ShopCounter({ guest, mood, items, crates, notes, change,
         return (
           <Glide key={`${guest}-${i}`} to={to} gone={gone}>
             {gone ? (
-              <Good kind={good} />
+              <ModelPart src={SHOP} name={goods[good]!.icon} />
             ) : (
-              <Prop position={[0, 0, 0]} labelAt={[0, -0.02, 0.1]} hotkey={String(i + 1)} {...item}><Good kind={good} /></Prop>
+              <Prop position={[0, 0, 0]} labelAt={[0, -0.02, 0.1]} hotkey={String(i + 1)} {...item}><ModelPart src={SHOP} name={goods[good]!.icon} /></Prop>
             )}
           </Glide>
         );
       })}
       <Prop position={bagAt} labelAt={[0, 0, 0.13]} hotkey="9" {...bag}>
-        <mesh position-y={0.12}>
-          <boxGeometry args={[0.2, 0.24, 0.13]} />
-          <meshStandardMaterial color="#c99a62" roughness={0.95} />
-        </mesh>
-        <mesh position={[0, 0.241, 0]} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[0.18, 0.11]} />
-          <meshStandardMaterial color="#5f4326" roughness={1} />
-        </mesh>
+        <ModelPart src={SHOP} name="bag" />
       </Prop>
       {crates?.map(({ good, count, ...crate }, i) => (
         <Prop key={`crate-${good}`} position={[(-0.38 + i * 0.38) * spread, TOP, 0.82]} labelAt={[0, -0.03, 0.13]} hotkey={String(i + 4)} {...crate}>
-          <mesh position-y={0.04}>
-            <boxGeometry args={[0.27, 0.08, 0.15]} />
-            <meshStandardMaterial color="#8a5a3a" roughness={0.85} />
-          </mesh>
-          {Array.from({ length: count }, (_, n) => (
-            <group key={n} position={[-0.085 + n * 0.085, 0.05, 0]} scale={0.72}><Good kind={good} /></group>
-          ))}
+          <ModelPart src={SHOP} name="crate" />
+          {count > 0 && <Products icon={goods[good]!.icon} count={count} />}
         </Prop>
       ))}
       {notes?.map(({ value, ...note }, i) => (

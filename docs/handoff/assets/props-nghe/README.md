@@ -31,3 +31,7 @@ Kiểm tra cả hai ca ở 1440×900, 390×844 và 844×390. Kiểm tra khi gi�
 ## Nhà hàng và quầy ăn
 
 `food.py` tạo `apps/web/public/models/props/nha_hang/food.glb` (1.415.664 byte). Dựng bò xào, thịt kho, canh cà chua và gà luộc theo đơn khách, thêm hành đúng yêu cầu. Quầy ăn ghép sáu nguyên liệu theo công thức. Mức Thấp bỏ cây và hũ phụ. Ở 1366×768, phục vụ 31.063 → 96.263 tam giác và 65 → 40 lượt vẽ, bếp 7.195 → 61.633 và 66 → 21, quầy ăn 21.760 → 103.146 và 71 → 28.
+
+## Quầy bán hàng
+
+`shop.py` tạo `apps/web/public/models/props/ban_hang/shop.glb` (557.844 byte). Dùng biểu tượng trong dữ liệu ca để chọn sữa, bánh và nước ép dưa hấu. Kệ ẩn hàng hết, thùng theo số còn lại. Mức Thấp giảm số mẫu trên kệ. Thêm túi giấy, máy quét, giỏ và máy tính tiền có ngăn kéo. Ở 1366×768 với ba mặt hàng, 24.632 → 107.832 tam giác, 132 → 21 lượt vẽ.
