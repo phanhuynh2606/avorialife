@@ -25,7 +25,6 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
   inventory: "wiki",
   shop: "wiki",
   wardrobe: "wiki",
-  characters: "wiki",
   minigame: "wiki",
   weather: "wiki",
   shipper: "wiki",

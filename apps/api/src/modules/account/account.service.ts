@@ -41,7 +41,7 @@ export class AccountService {
 
   public async identity(user: JwtPayload) {
     const [row] = await this.prisma.$queryRaw<unknown[]>`
-      SELECT p.display_name AS "displayName", c.preset
+      SELECT p.display_name AS "displayName", c.outfit->>'body' AS body
       FROM players p
       LEFT JOIN characters c ON c.player_id = p.id
       WHERE p.id = ${user.playerId} AND p.account_id = ${user.sub}
@@ -53,7 +53,7 @@ export class AccountService {
   public async overview(user: JwtPayload, now = new Date()) {
     // Mỗi danh sách được gom riêng để số đếm không bị nhân lên khi người chơi có nhiều tài sản.
     const [row] = await this.prisma.$queryRaw<AccountRow[]>`
-      SELECT p.display_name AS "displayName", p.username, c.preset, a.email,
+      SELECT p.display_name AS "displayName", p.username, c.outfit->>'body' AS body, a.email,
              p.level, p.current_xp::text AS "currentXp", p.energy,
              p.max_energy AS "maxEnergy", p.energy_updated_at AS "energyUpdatedAt",
              p.rest_until AS "restUntil", p.hunger, w.gold::text, w.gems,

@@ -187,7 +187,6 @@ model Player {
 
   // Ownership Invariants: Player owns Character, Wallet, Inventory, Home
   character          Character?
-  presets            PlayerPreset[]
   wardrobe           PlayerWardrobe[]
   wallet             Wallet?
   inventoryItems     InventoryItem[]
@@ -278,14 +277,9 @@ model Character {
   id        String   @id @default(uuid())
   playerId  String   @unique @map("player_id")
   player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  // Nhân vật chọn sẵn đang dùng (mã trong config domain "characters")
-  preset    String   @default("male_01") @db.VarChar(32)
-  // Màu áo/quần/tóc nhớ riêng từng nhân vật: { "<preset>": { top, bottom, hair } }
-  colors    Json     @default("{}")
+  // Bộ đồ đang mặc, gồm cả nam/nữ (OutfitSchema); trống = chưa chọn nhân vật
   outfit    Json?
   appearanceSetAt DateTime? @map("appearance_set_at") @db.Timestamptz(3)
-  // Lần đổi nhân vật gần nhất, để tính thời gian chờ đổi (config change.cooldownSec)
-  presetChangedAt DateTime? @map("preset_changed_at") @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -300,17 +294,6 @@ model PlayerWardrobe {
 
   @@id([playerId, kind, code])
   @@map("player_wardrobe")
-}
-
-// Nhân vật tính phí đã mua (nhân vật miễn phí không cần dòng ở đây)
-model PlayerPreset {
-  playerId   String   @map("player_id")
-  player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  preset     String   @db.VarChar(32)
-  acquiredAt DateTime @default(now()) @map("acquired_at") @db.Timestamptz(3)
-
-  @@id([playerId, preset])
-  @@map("player_presets")
 }
 
 // -------------------------------------------------------------

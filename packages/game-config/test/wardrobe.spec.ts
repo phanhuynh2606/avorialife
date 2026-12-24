@@ -4,8 +4,6 @@ import {
   resolveOutfit,
   starterOutfit,
   WARDROBE_CONFIG as cfg,
-  nearestPalette,
-  legacyOutfit,
   WardrobeSchema,
   parseStoredConfigPayload,
 } from "../src";
@@ -29,12 +27,6 @@ describe("Tủ đồ", () => {
     expect(
       outfitError({ ...base, colors: { "tee-base": "fake" } }),
     ).toBeTruthy();
-  });
-  it("chọn màu gần nhất và bộ áo dài cũ", () => {
-    expect(nearestPalette("hair-bun", "#211d21")).toBe("den");
-    expect(
-      legacyOutfit("female_01_aodai", { top: "", hair: "", bottom: "" }).items,
-    ).toContain("aodai-mai");
   });
   it("bộ đắt hơn tổng giá từng món và mặc được", () => {
     expect(WardrobeSchema.safeParse(cfg).success).toBe(true);

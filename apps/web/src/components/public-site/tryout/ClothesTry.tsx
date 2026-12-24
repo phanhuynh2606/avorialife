@@ -53,7 +53,7 @@ export function ClothesTry() {
           <>
             <SceneBoundary message="Máy này chưa mở được phòng thử đồ 3D.">
               <Preview
-                preset={{ id: "outfit", colors: { top: "", bottom: "", hair: "" }, clip: waving ? "waving" : "idle", outfit }}
+                preset={{ clip: waving ? "waving" : "idle", outfit }}
                 view={[1.1, 1.3, 3.1, 0, 0.88, 0]}
                 orbit
                 height={520}

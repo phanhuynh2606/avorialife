@@ -11,9 +11,8 @@ import {
   readVehiclePaint,
   readVehicleUpgrades,
   formatPlate,
-  legacyOutfit,
+  starterOutfit,
   resolveOutfit,
-  CharacterColorsSchema,
   EVENT_QUEST_METRIC,
   MARRIAGE_CONFIG,
   isPetSpecies,
@@ -88,7 +87,6 @@ const chatStore = createPrismaChatStore(db, redis);
 const rateLimiter = createRedisChatRateLimiter(redis);
 const minigameConfig = createMinigameConfigSource(db, redis);
 const wardrobeConfig = createConfigSource("wardrobe", db, redis);
-const characters = createConfigSource("characters", db, redis);
 const vehicleConfig = createConfigSource("vehicles", db, redis);
 const retention = createConfigSource("retention", db, redis);
 const shipperConfig = createConfigSource("shipper", db, redis);
@@ -224,18 +222,11 @@ const rt = createRealtimeServer(server, {
     load: async (playerId) => {
       const c = await db.character.findUnique({
         where: { playerId },
-        select: { preset: true, colors: true, outfit: true },
+        select: { outfit: true },
       });
       if (!c) return null;
-      const [chars, cfg] = await Promise.all([characters.get(), wardrobeConfig.get()]);
-      const def = chars.presets[c.preset] ?? chars.presets[chars.defaultPreset]!;
-      const parsed = CharacterColorsSchema.safeParse(
-        (c.colors as Record<string, unknown> | null)?.[c.preset],
-      );
-      const colors = parsed.success && def.recolor ? parsed.data : def.defaultColors;
       const saved = OutfitSchema.safeParse(c.outfit);
-      const outfit = saved.success ? resolveOutfit(saved.data, cfg) : legacyOutfit(c.preset, colors, cfg);
-      return { preset: c.preset, colors, outfit };
+      return { outfit: saved.success ? resolveOutfit(saved.data, await wardrobeConfig.get()) : starterOutfit("nam") };
     },
   },
   pets: {

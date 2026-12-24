@@ -17,7 +17,6 @@ import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
 import { MarriageConfigSchema } from "./marriage";
 import { NEEDS_CONFIG } from "./needs";
-import { CharactersSchema } from "./characters";
 import { LIVESTOCK_CONFIG } from "./livestock";
 import { COOKING_CONFIG } from "./cooking";
 import { ShipperSchema } from "./shipper";
@@ -771,7 +770,6 @@ export const CONFIG_SCHEMAS = {
   guild: GuildConfigSchema,
   chat: ChatSchema,
   wardrobe: WardrobeSchema,
-  characters: CharactersSchema,
   minigame: MinigameSchema,
   events: EventsSchema,
   vehicles: VehiclesSchema,

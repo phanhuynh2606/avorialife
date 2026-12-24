@@ -23,7 +23,7 @@ const user = {
 const row = {
   displayName: "Bà Tư",
   username: "tu",
-  preset: "female_01",
+  body: "nu",
   email: "nha.vuon@example.com",
   titleCode: "title_1",
   publishedTitle: "Nhà vườn",
@@ -120,14 +120,14 @@ describe("Tổng quan tài khoản", () => {
     expect(query).toHaveBeenCalledOnce();
   });
 
-  it("trả riêng tên và preset cho header, không nhận view tùy ý", async () => {
+  it("trả riêng tên và nam/nữ cho header, không nhận view tùy ý", async () => {
     const { controller, query } = setup([row]);
     expect(
       AccountOverviewQuerySchema.safeParse({ view: "other" }).success,
     ).toBe(false);
     expect(await controller.overview(user, { view: "identity" })).toEqual({
       displayName: row.displayName,
-      preset: row.preset,
+      body: row.body,
     });
     expect(query).toHaveBeenCalledOnce();
     const sql = query.mock.calls[0]?.[0] as TemplateStringsArray;

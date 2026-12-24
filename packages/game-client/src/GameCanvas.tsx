@@ -339,7 +339,7 @@ export const GameCanvas = memo(function GameCanvas({
   const gameHall = interiorDef?.kind === "game_hall";
   const drivingGround = interiorDef?.kind === DRIVING_GROUND.kind;
   const examVehicle = drivingGround && interior !== DRIVING_GROUND.code;
-  const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
+  const avatarKey = `${rendered.key}:${character?.outfit.body ?? ""}`;
   const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
   const [readyGeometryKey, setReadyGeometryKey] = useState<number>();
   const [readyYardKey, setReadyYardKey] = useState<number>();
@@ -367,7 +367,7 @@ export const GameCanvas = memo(function GameCanvas({
     (!gameHall || readyHallKey === rendered.key) &&
     (place !== "interior" || interiorDef?.kind !== "showroom" || readyShowroomKey === rendered.key) &&
     (interior !== HANG_HANH || place !== "interior" || readyDistrictKey === rendered.key);
-  useEffect(() => preloadPresetAvatar(character?.preset, character?.outfit), [character?.preset, character?.outfit]);
+  useEffect(() => preloadPresetAvatar(character?.outfit), [character?.outfit]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
   const [sceneProgress] = useState(createSceneProgress);

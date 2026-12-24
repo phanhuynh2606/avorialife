@@ -1,18 +1,15 @@
-// Nhân vật mẫu Meshy (xương Mixamo): 1 mesh + 1 material, đổi màu áo/quần/tóc bằng mask (R áo, G quần, B tóc) thay cho đồ rời.
-// Động tác dùng chung mọi nhân vật trong anims.glb (scripts/build-anim-library.py), nhân vật chỉ chứa mesh + xương.
-import { Suspense, use, useDeferredValue, useEffect, useLayoutEffect, useMemo, type RefObject } from "react";
+// Nhân vật mặc đồ rời trên một thân nam hoặc nữ (xương Mixamo).
+// Động tác dùng chung trong anims.glb (scripts/build-anim-library.py).
+import { Suspense, use, useDeferredValue, useLayoutEffect, useMemo, type RefObject } from "react";
 import { useAnimations, useGLTF } from "@react-three/drei";
-import { useLoader } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { dot, mix, texture, uniform, vec3 } from "three/tsl";
-import { CHARACTERS_CONFIG, FOOTSTEP_PHASES, PLAYER_HEIGHT, WORLD_CONFIG, presetModelUrl, type VehicleCode } from "@avoria/game-config";
+import { FOOTSTEP_PHASES, PLAYER_HEIGHT, WORLD_CONFIG, type VehicleCode } from "@avoria/game-config";
 import { useClipPlayback } from "../hooks/use-clip-playback";
 import { shoeCandidates, soleHeight } from "./sole-height";
 import { useDispose } from "../hooks/use-dispose";
 import { usePrecompiled } from "../hooks/use-precompiled";
 import { BENCH_CLIP, FOOT_CLIP, SIT_CLIP, VEHICLE_ANIMATIONS_URL, isMountClip } from "./constants";
-import { createNpcPoseClips } from "../npc-animation";
 import { Raincoat, type RaincoatFit } from "../raincoat";
 import { ShipperUniform } from "../ShipperGear";
 import { trackAvatarFiles, trackAvatarLoader } from "./asset-progress";
@@ -24,7 +21,6 @@ import { mergedBody } from "./merge-parts";
 import { relaxHands } from "./relax-hands";
 import { clipFitter, posedClips } from "./retarget";
 
-export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = PLAYER_HEIGHT;
 // Measuring a skinned mesh transforms every vertex. Clones share the same rest pose.
 const restBounds = new WeakMap<THREE.Object3D, { height: number; spheres: THREE.Sphere[] }>();
@@ -34,7 +30,6 @@ const TOE_ROTATION = /ToeBase\.quaternion$/;
 const RUN_PLANT_START = 0.012;
 const RUN_PLANT_END = 0.04;
 const SWING_SHOE_FREEDOM = 0.35;
-const sourceMaterials = new WeakMap<THREE.SkinnedMesh, THREE.MeshStandardMaterial>();
 const GROUNDED_CLIPS = new Set([
   "idle",
   "walk",
@@ -52,35 +47,8 @@ const preparedClips = new WeakMap<THREE.Object3D, {
   ready: Promise<THREE.AnimationClip[]>;
 }>();
 
-/** Độ sáng trung bình ảnh gốc trong từng vùng mask (R áo, G quần, B tóc), đo trên bản thu nhỏ 128 px. */
-function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, number, number] {
-  const N = 128;
-  const read = (img: CanvasImageSource) => {
-    const c = document.createElement("canvas");
-    c.width = c.height = N;
-    const g = c.getContext("2d", { willReadFrequently: true })!;
-    g.drawImage(img, 0, 0, N, N);
-    return g.getImageData(0, 0, N, N).data;
-  };
-  const b = read(base);
-  const m = read(mask);
-  const sum = [0, 0, 0];
-  const w = [0, 0, 0];
-  for (let i = 0; i < b.length; i += 4) {
-    // ảnh sRGB → tuyến tính gần đúng (mũ 2,2) cho khớp giá trị shader đọc ra
-    const l = 0.2126 * (b[i]! / 255) ** 2.2 + 0.7152 * (b[i + 1]! / 255) ** 2.2 + 0.0722 * (b[i + 2]! / 255) ** 2.2;
-    for (let k = 0; k < 3; k++) {
-      const a = m[i + k]! / 255;
-      sum[k]! += l * a;
-      w[k]! += a;
-    }
-  }
-  return [0, 1, 2].map((k) => Math.max(sum[k]! / Math.max(w[k]!, 1), 0.02)) as [number, number, number];
-}
 const ANIMATIONS_URL = "/models/characters/anims.glb?v=jog-20261210-2";
-const IDLE_FEET_URL = "/models/characters/idle-feet.glb?v=posture-20261211";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
-const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb(?:\?.*)?$/, "_mask.png");
 interface Play {
   transitionVehicle?: VehicleCode;
   benchHeight?: number;
@@ -98,13 +66,13 @@ interface Play {
   shipperCareerTier?: number;
 }
 
-export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset, outfit?: Outfit) {
+export function preloadPresetAvatar(outfit?: Outfit) {
+  if (!outfit) return;
   // Khởi động các request trước khi từng Suspense phải chờ asset trước đó.
-  const catalog = outfit && CATALOG[outfit.body === "nu" ? "Nữ" : "Nam"]!;
-  const files = [...(catalog ? [MALE_REF, wardrobeUrl(catalog, "base"), ...outfit!.items.map((item) => wardrobeUrl(catalog, item))] : [presetModelUrl(preset)]), ANIMATIONS_URL, IDLE_FEET_URL, BICYCLE_ANIMATIONS_URL, VEHICLE_ANIMATIONS_URL];
+  const catalog = CATALOG[outfit.body === "nu" ? "Nữ" : "Nam"]!;
+  const files = [MALE_REF, wardrobeUrl(catalog, "base"), ...outfit.items.map((item) => wardrobeUrl(catalog, item)), ANIMATIONS_URL, BICYCLE_ANIMATIONS_URL, VEHICLE_ANIMATIONS_URL];
   trackAvatarFiles(files);
   for (const url of files) useGLTF.preload(url, true, true, trackAvatarLoader);
-  if (!outfit && CHARACTERS_CONFIG.presets[preset]?.recolor) useLoader.preload(THREE.TextureLoader, maskUrl(preset), trackAvatarLoader);
 }
 
 interface Library {
@@ -118,8 +86,7 @@ interface Library {
 async function prepareClips(
   model: THREE.Object3D,
   { animations, bicycleAnimations, carAnimations }: Library,
-  idleFeet?: THREE.AnimationClip,
-  fit?: (clip: THREE.AnimationClip) => THREE.AnimationClip,
+  fit: (clip: THREE.AnimationClip) => THREE.AnimationClip,
 ) {
   const result: THREE.AnimationClip[] = [];
   for (const a of [...animations, ...bicycleAnimations, ...carAnimations]) {
@@ -128,13 +95,7 @@ async function prepareClips(
     const grounded = running || GROUNDED_CLIPS.has(a.name);
     const airborne = a.name === FOOT_CLIP.JUMP || a.name === FOOT_CLIP.VAULT;
     if (grounded || airborne) await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    const c = fit ? fit(a) : a.clone();
-    if (a.name === "idle" && idleFeet) {
-      for (const correction of idleFeet.tracks) {
-        const index = c.tracks.findIndex((track) => track.name === correction.name);
-        if (index >= 0) c.tracks[index] = correction.clone();
-      }
-    }
+    const c = fit(a);
     // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng
     // Giày của mọi preset bị kéo méo khi clip dùng chung ghi đè offset xương bàn chân hoặc bẻ mũi giày.
     c.tracks = c.tracks.filter((t) =>
@@ -178,17 +139,16 @@ async function prepareClips(
 function useBaseClips(
   scene: THREE.Object3D,
   model: THREE.Object3D,
-  idleFeet?: THREE.AnimationClip,
-  fit?: (clip: THREE.AnimationClip) => THREE.AnimationClip,
+  fit: (clip: THREE.AnimationClip) => THREE.AnimationClip,
 ) {
   const { animations } = useGLTF(ANIMATIONS_URL);
   const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);
   const { animations: carAnimations } = useGLTF(VEHICLE_ANIMATIONS_URL);
   // Chia việc đo đế giày giữa các tác vụ, giữ cùng promise qua các lần Suspense thử lại.
-  const sources = [animations, idleFeet, bicycleAnimations, carAnimations];
+  const sources = [animations, bicycleAnimations, carAnimations];
   let batch = preparedClips.get(scene);
   if (!batch || sources.some((source, i) => source !== batch!.sources[i])) {
-    batch = { sources, ready: prepareClips(model, { animations, bicycleAnimations, carAnimations }, idleFeet, fit) };
+    batch = { sources, ready: prepareClips(model, { animations, bicycleAnimations, carAnimations }, fit) };
     preparedClips.set(scene, batch);
   }
   return use(batch.ready);
@@ -231,19 +191,11 @@ function useAvatarMotion(
   useLayoutEffect(() => onReady?.(), [model, onReady]);
 }
 
-export function PresetAvatar({
-  preset = CHARACTERS_CONFIG.defaultPreset,
-  colors,
-  outfit,
-  ...play
-}: { preset?: string; colors: PresetColors; outfit?: Outfit } & Play) {
-  if (outfit) return <OutfitAvatar key={outfit.body} outfit={outfit} {...play} />;
-  // có mask (<code>_mask.png) mới đổi màu được: theo cờ recolor của nhân vật (đi kèm file, không chỉnh ở Admin)
-  return CHARACTERS_CONFIG.presets[preset]?.recolor ? (
-    <MaskedPreset preset={preset} colors={colors} {...play} />
-  ) : (
-    <Preset preset={preset} {...play} />
-  );
+// Người chưa có ngoại hình từ máy chủ thì mặc bộ cho sẵn.
+export const DEFAULT_OUTFIT: Outfit = starterOutfit("nam");
+
+export function PresetAvatar({ outfit = DEFAULT_OUTFIT, ...play }: { outfit?: Outfit } & Play) {
+  return <OutfitAvatar key={outfit.body} outfit={outfit} {...play} />;
 }
 
 // Tư thế nghỉ mà các động tác được làm theo; chỉ có xương (scripts/build-rest-skeleton.py).
@@ -285,7 +237,7 @@ function OutfitAvatar({ outfit: wanted, benchHeight, raincoat, shipperOnDuty, sh
     model.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = true)));
     return { model, fit: clipFitter(model, ref), seated: posedClips(model, true, benchHeight) };
   }, [scene, ref, benchHeight]);
-  const base = useBaseClips(scene, model, undefined, fit);
+  const base = useBaseClips(scene, model, fit);
   const clips = useMemo(
     () => base.concat(seated.filter((c) => c.name === SIT_CLIP || (Object.values(BENCH_CLIP) as string[]).includes(c.name))),
     [base, seated],
@@ -317,139 +269,6 @@ function OutfitAvatar({ outfit: wanted, benchHeight, raincoat, shipperOnDuty, sh
         )}
       </primitive>
       {shipperOnDuty && <ShipperUniform avatar={model} careerTier={shipperCareerTier} fit={HELMET_FIT[outfit.body]} />}
-    </group>
-  );
-}
-
-function MaskedPreset({
-  preset,
-  colors,
-  ...play
-}: { preset: string; colors: PresetColors } & Play) {
-  const mask = useLoader(THREE.TextureLoader, maskUrl(preset), trackAvatarLoader);
-  return <Preset preset={preset} mask={mask} colors={colors} {...play} />;
-}
-
-function Preset({
-  preset,
-  benchHeight,
-  raincoat,
-  shipperOnDuty,
-  shipperCareerTier,
-  mask,
-  colors,
-  ...play
-}: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
-  const { scene } = useGLTF(presetModelUrl(preset), true, true, trackAvatarLoader);
-  const idleFeet = useGLTF(IDLE_FEET_URL).animations.find((a) => a.name === preset);
-  const model = useMemo(() => {
-    const copy = clone(scene);
-    fitHeight(copy, scene);
-    return copy;
-  }, [scene]);
-
-  const baseClips = useBaseClips(scene, model, idleFeet);
-  const u = useMemo(
-    () => ({
-      top: uniform(new THREE.Color()),
-      bottom: uniform(new THREE.Color()),
-      hair: uniform(new THREE.Color()),
-      avg: uniform(new THREE.Vector3(0.2, 0.2, 0.2)),
-    }),
-    [],
-  );
-
-  const recolorMaterials = useMemo(() => {
-    const created: THREE.MeshStandardNodeMaterial[] = [];
-    model.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = true)));
-    if (!mask) return created;
-    // mask là dữ liệu, không phải màu: đọc tuyến tính, cùng UV (glTF không lật Y)
-    mask.colorSpace = THREE.NoColorSpace;
-    mask.flipY = false;
-    model.traverse((o) => {
-      const m = o as THREE.SkinnedMesh;
-      if (!m.isMesh) return;
-      // Giữ material gốc qua Strict Mode mà không mã hóa texture khi SkeletonUtils clone userData.
-      const src = sourceMaterials.get(m) ?? (m.material as THREE.MeshStandardMaterial);
-      sourceMaterials.set(m, src);
-      const mat = new THREE.MeshStandardNodeMaterial();
-      mat.normalMap = src.normalMap;
-      mat.roughnessMap = src.roughnessMap;
-      mat.metalnessMap = src.metalnessMap;
-      mat.roughness = src.roughness;
-      mat.metalness = src.metalness;
-      const base = texture(src.map!).rgb;
-      const k = texture(mask);
-      // giữ nếp vải: độ sáng gốc chia trung bình của vùng → màu trung bình của vùng đúng màu chọn (đồ gốc tối vẫn lên màu sáng)
-      const luma = dot(base, vec3(0.2126, 0.7152, 0.0722));
-      // giảm tương phản 40% + chặn 0,55–1,15: giữ nếp vải, ép vệt xước sáng li ti có sẵn trong texture Meshy
-      const shade = (avg: typeof u.avg.x) => luma.div(avg).sub(1).mul(0.6).add(1).clamp(0.55, 1.15);
-      if (src.map?.image && mask.image) u.avg.value.fromArray(regionLuma(src.map.image as CanvasImageSource, mask.image as CanvasImageSource));
-      let c = mix(base, u.top.mul(shade(u.avg.x)), k.r);
-      c = mix(c, u.bottom.mul(shade(u.avg.y)), k.g);
-      c = mix(c, u.hair.mul(shade(u.avg.z)), k.b);
-      mat.colorNode = c;
-      m.material = mat;
-      created.push(mat);
-    });
-    return created;
-  }, [model, mask, u]);
-
-  useDispose(recolorMaterials, (materials) => {
-    for (const mat of materials) mat.dispose();
-  });
-
-  useDispose(model, (copy) => {
-    copy.traverse((object) => {
-      const mesh = object as THREE.SkinnedMesh;
-      if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
-      if ((object as THREE.Mesh).isMesh) (object as THREE.Object3D & { dispose?: () => void }).dispose?.();
-    });
-  });
-
-  useEffect(() => {
-    if (!colors) return;
-    u.top.value.set(colors.top);
-    u.bottom.value.set(colors.bottom);
-    u.hair.value.set(colors.hair);
-  }, [colors, u]);
-
-  // Dựng tư thế ngồi + clip ngồi xuống/đứng dậy khỏi ghế 1 lần lúc mô hình vừa clone (còn tư thế gốc);
-  // dựng lại khi mixer đã chạy sẽ lấy nhầm dáng đang diễn làm gốc
-  const sitClip = useMemo(
-    () =>
-      createNpcPoseClips(model, true, benchHeight).filter(
-        (c) => c.name === SIT_CLIP || (Object.values(BENCH_CLIP) as string[]).includes(c.name),
-      ),
-    [model, benchHeight],
-  );
-
-  const clips = useMemo(() => baseClips.concat(sitClip), [baseClips, sitClip]);
-  useAvatarMotion(model, clips, play);
-  const compressHair = !!(shipperOnDuty || raincoat);
-  useLayoutEffect(() => {
-    model.traverse((object) => {
-      const mesh = object as THREE.SkinnedMesh;
-      const hair = mesh.morphTargetDictionary?.HelmetHair;
-      if (hair !== undefined && mesh.morphTargetInfluences) {
-        mesh.morphTargetInfluences[hair] = compressHair ? 1 : 0;
-      }
-    });
-  }, [model, compressHair]);
-  const ready = usePrecompiled(play.immediate ? null : model);
-
-  return (
-    <group visible={ready}>
-      <primitive object={model}>
-        {raincoat && (
-          <Suspense fallback={null}>
-            <Raincoat avatar={model} fit={raincoat} helmet={shipperOnDuty} />
-          </Suspense>
-        )}
-      </primitive>
-      {shipperOnDuty && (
-        <ShipperUniform avatar={model} careerTier={shipperCareerTier} />
-      )}
     </group>
   );
 }

@@ -54,11 +54,8 @@ export const ApiRoutes = {
   CHARACTERS: {
     BASE: "v1/characters",
     ME: "me",
-    // Chọn nhân vật + màu; mua nhân vật tính phí
     ME_OUTFIT: "me/outfit",
     ME_WARDROBE_BUY: "me/wardrobe/buy",
-    ME_LOOK: "me/look",
-    ME_PRESET_BUY: "me/presets/buy",
     // Tắm ở giếng sân nhà: Sạch sẽ về đầy (miễn phí, 28.6 mục 9b)
     ME_WASH: "me/wash",
     // Ai được xem hồ sơ và vườn (UPG-13b): GET đọc, PUT đặt lại
@@ -248,8 +245,6 @@ export const ApiRoutes = {
 // Dùng hex để renderer và API diễn giải màu thống nhất.
 export const ColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
 
-// Nhân vật chọn sẵn + màu áo/quần/tóc (mã preset kiểm theo config domain "characters" ở server)
-export const PresetCodeSchema = z.string().regex(/^[a-z0-9_]{1,32}$/);
 export const OUTFIT_CHANGED_CHANNEL = "outfit:changed";
 const wardrobeCode = z.string().regex(/^[a-z0-9-]{1,64}$/);
 export const OutfitSchema = z
@@ -276,16 +271,6 @@ export const WardrobeOwnershipSchema = z.object({
 }).strict();
 export type Wardrobe = z.infer<typeof WardrobeOwnershipSchema>;
 
-export const CharacterLookSchema = z
-  .object({
-    preset: PresetCodeSchema,
-    colors: z.object({ top: ColorSchema, bottom: ColorSchema, hair: ColorSchema }).strict(),
-  })
-  .strict();
-export type CharacterLook = z.infer<typeof CharacterLookSchema>;
-export const BuyPresetSchema = z.object({ preset: PresetCodeSchema }).strict();
-export type BuyPreset = z.infer<typeof BuyPresetSchema>;
-
 export const PlayerProfileSchema = z.object({
   player: z.object({
     id: PlayerIdSchema,
@@ -298,12 +283,10 @@ export const PlayerProfileSchema = z.object({
     reputation: z.number().int(),
     drivingLicenses: z.array(z.string()).optional(),
   }),
-  character: CharacterLookSchema.extend({
+  character: z.object({
     outfit: OutfitSchema,
     wardrobe: WardrobeOwnershipSchema,
     appearanceSetAt: z.string().datetime().nullable().optional(),
-    owned: z.array(PresetCodeSchema).optional(),
-    savedColors: z.record(CharacterLookSchema.shape.colors).optional(),
   }).nullable().optional(),
   wallet: z
     .object({
@@ -910,9 +893,8 @@ export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   vehicle?: PlayerVehicleView["kind"] | null;
   /** Ngoại hình để người khác vẽ đúng nhân vật; chỉ gửi ở snapshot/spawn (player:moved bỏ qua cho nhẹ gói). */
   outfit?: Outfit;
-  look?: RealtimeLook;
 }
-export type RealtimeLook = CharacterLook & { outfit?: Outfit };
+export type RealtimeLook = { outfit: Outfit };
 /** Gửi khi ra phố và mỗi lần đi qua ranh giới sang zone khác. */
 export interface ZoneSnapshotEvent {
   zoneId: string;

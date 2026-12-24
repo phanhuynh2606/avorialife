@@ -8,7 +8,7 @@ export type AccountOverviewQuery = z.infer<typeof AccountOverviewQuerySchema>;
 
 export const AccountIdentitySchema = z.object({
   displayName: z.string(),
-  preset: z.string().nullable(),
+  body: z.enum(["nam", "nu"]).nullable(),
 });
 export type AccountIdentity = z.infer<typeof AccountIdentitySchema>;
 

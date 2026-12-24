@@ -32,7 +32,6 @@ export interface PlayerEntity {
 export interface CharacterEntity {
   id: string;
   playerId: string;
-  preset: string;
 }
 
 export interface WalletEntity {
@@ -94,7 +93,7 @@ export interface CreatePlayerData {
     maxEnergy: number;
     reputation: number;
   };
-  // Nhân vật nhận preset mặc định (DB), người chơi chọn ở màn tạo nhân vật
+  // Nhân vật chưa có bộ đồ, người chơi chọn ở màn tạo nhân vật
   character: Record<string, never>;
   wallet: {
     initialGold: bigint;

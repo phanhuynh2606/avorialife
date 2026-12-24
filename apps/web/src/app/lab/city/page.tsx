@@ -25,7 +25,7 @@ import { floorArrival,
   WORLD_CONFIG,
   type PoiDef,
   type Point,
-  type VehicleCode, CHARACTERS_CONFIG, starterOutfit } from "@avoria/game-config";
+  type VehicleCode, starterOutfit } from "@avoria/game-config";
 import { CityMap2D } from "../../../components/CityPoiNav";
 import styles from "./city-lab.module.css";
 
@@ -33,12 +33,10 @@ const GameCanvas = dynamic(
   () => import("@avoria/game-client").then((module) => module.GameCanvas),
   { ssr: false },
 );
-// ?o=nam|nu&items=a,b: người chơi mặc đồ rời, bỏ trống là nhân vật cũ
+// ?o=nam|nu&items=a,b: người chơi mặc đồ rời, bỏ trống là bộ cho sẵn
 const labQuery = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
 const labBody = labQuery?.get("o") === "nu" ? "nu" : labQuery?.get("o") === "nam" ? "nam" : undefined;
 const outfitLook = labBody && {
-  preset: CHARACTERS_CONFIG.defaultPreset,
-  colors: CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors,
   outfit: { ...starterOutfit(labBody), ...(labQuery!.get("items") && { items: labQuery!.get("items")!.split(",") }) },
 };
 const entrances = HANOI_GATES.map((g) => ({
@@ -278,7 +276,7 @@ export default function CityLab() {
         players: Array.from({ length: count }, (_, i) => ({
           playerId: `crowd-${i}`, username: `Người ${i + 1}`,
           x: x + (i % 5) * 1.3 - 2.6, y: y - 3 - Math.floor(i / 5) * 1.4,
-          look: outfitLook ? { ...outfitLook, outfit: starterOutfit(i % 2 ? "nu" : "nam") } : { preset: i % 2 ? "female_01" : "male_01", colors: CHARACTERS_CONFIG.presets.male_01!.defaultColors },
+          look: { outfit: starterOutfit(i % 2 ? "nu" : "nam") },
         })),
       });
     }, 4000);

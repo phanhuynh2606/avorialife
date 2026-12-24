@@ -340,7 +340,7 @@ export function createRealtimeServer(
       vehicleUpgrades: d.riding && !d.interior?.exam ? d.vehicleUpgrades : undefined,
       vehiclePlate: d.riding && !d.interior?.exam ? d.vehiclePlate : undefined,
       guildTag: d.guildTag, guildBadge: d.guildBadge,
-      ...(d.look ? { look: { preset: d.look.preset, colors: d.look.colors }, outfit: d.look.outfit } : {}),
+      outfit: d.look?.outfit,
       ...(d.marriage ? d.marriage : {}),
       petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
       petName: d.interior ? null : d.walkingPet?.name ?? null,

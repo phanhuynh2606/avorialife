@@ -287,7 +287,7 @@ function CharacterCard({ account }: AccountCardProps) {
     >
       <img
         className={styles.portrait}
-        src={characterPortrait(account.preset)}
+        src={characterPortrait(account.body)}
         alt=""
         width={185}
         height={185}

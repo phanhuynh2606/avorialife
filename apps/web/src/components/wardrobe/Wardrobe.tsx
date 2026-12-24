@@ -157,7 +157,7 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
   return (
     <div className={styles.wardrobe}>
       <div className={styles.stage}>
-        <Preview preset={{ id: "outfit", colors: { top: "", bottom: "", hair: "" }, clip: "idle", outfit }} view={[1.5, 1.35, 2.9, 0, 0.9, 0]} orbit height={stageHeight} />
+        <Preview preset={{ clip: "idle", outfit }} view={[1.5, 1.35, 2.9, 0, 0.9, 0]} orbit height={stageHeight} />
       </div>
       <div className={styles.controls}>
         <div className={styles.tabs} role="tablist" aria-label="Loại đồ">

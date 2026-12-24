@@ -46,7 +46,6 @@ import {
   sweepHanoiVehicle,
   vehicleYawDelta,
   PLAYER_COLLISION_RADIUS,
-  CHARACTERS_CONFIG,
   type EmoteCode,
   type VehicleKind,
   type VehicleCode,
@@ -1069,7 +1068,7 @@ export function PlayerController({
           <group key={activeCode} visible={riding || !!rideTransition}>
             {driverActive && driverWheel && (
               <Suspense fallback={null}>
-                <LocalDriver wheel={driverWheel} preset={character?.preset ?? CHARACTERS_CONFIG.defaultPreset} outfit={character?.outfit} steer={steer} />
+                <LocalDriver wheel={driverWheel} outfit={character?.outfit} steer={steer} />
               </Suspense>
             )}
             <LocalRide suspensionRef={carCode ? suspension : undefined} customization={vehiclePaint} upgrades={vehicleUpgrades} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
@@ -1083,8 +1082,6 @@ export function PlayerController({
           <Suspense fallback={null}>
             <PresetAvatar
               benchHeight={benchHeight}
-              preset={character?.preset}
-              colors={character?.colors ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors}
               outfit={character?.outfit}
               clip={act}
               transitionVehicle={rideTransition?.vehicle}

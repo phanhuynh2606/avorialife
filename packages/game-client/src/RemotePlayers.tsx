@@ -1,6 +1,6 @@
 // Người chơi khác ngoài phố: trong NEAR_R vẽ nhân vật đủ (tối đa maxNear người gần nhất), xa hơn ẩn hẳn.
 // Bỏ tầng khối viên nang tô màu áo: nhìn như cột đỏ giữa đường, lộ rõ trước khi tới vùng sương.
-// Ngoại hình thật do server gửi (r.look); người chưa có thì dùng màu mặc định.
+// Ngoại hình thật do server gửi (r.look); người chưa có thì mặc bộ cho sẵn.
 import { PetCompanion } from "./PetCompanion";
 import { useDispose } from "./hooks/use-dispose";
 import { useContactShadow } from "./ContactShadows";
@@ -11,11 +11,10 @@ import { benchFront, nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benc
 import { stepRemoteBench, type BenchSpot, type RemoteBench } from "./bench-transition";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { CHARACTERS_CONFIG, GUILD_BADGE, HANOI_VEHICLE_FOOTPRINTS, SHIPPER_TIER_STYLES, VEHICLES, WEEKLY_BADGE_BOARDS, WORLD_CONFIG, nameBadgeStyle, type EmoteCode } from "@avoria/game-config";
+import { GUILD_BADGE, HANOI_VEHICLE_FOOTPRINTS, SHIPPER_TIER_STYLES, VEHICLES, WEEKLY_BADGE_BOARDS, WORLD_CONFIG, nameBadgeStyle, type EmoteCode } from "@avoria/game-config";
 import { setDynamicGroup, type DynamicCollider } from "./dynamic-colliders";
 import { countStreetPlayers, streetPlayers } from "./hanoi/ambient-traffic";
 
-const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors;
 import type { GameBridge, RemotePlayerView } from "./bridge";
 import { namePlate } from "./npcs";
 import { usePlayerPos } from "./hooks/use-player-pos";
@@ -290,8 +289,6 @@ const RemoteAvatar = memo(function RemoteAvatar({
         <Suspense fallback={null}>
           {/* server chưa gửi ngoại hình thì hiện nhân vật mặc định */}
           <PresetAvatar
-            preset={r.look?.preset}
-            colors={r.look?.colors ?? DEFAULT_COLORS}
             outfit={r.look?.outfit}
             clip={transitionClip || benchClip || (npcPassenger ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle")}
             nonce={transition?.startedAt}
