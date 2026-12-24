@@ -133,7 +133,7 @@ export function AccountPage() {
           <h1>Tài khoản</h1>
           {account && (
             <Link className={publicStyles.button} href="/play" prefetch={false}>
-              Vào game <span aria-hidden="true">↗</span>
+              Vào game
             </Link>
           )}
         </div>

@@ -252,7 +252,13 @@
 .footerLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
+  gap: 0 24px;
+}
+
+.footerLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 40px;
 }
 
 .footerLinks a:hover {
@@ -289,16 +295,21 @@
 }
 
 .backLink {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   margin-block-end: 18px;
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--forest);
 }
 
-.backLink:hover {
+.site a.backLink {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.site a.backLink:hover {
+  text-decoration-thickness: 2px;
 }
 
 .guideSection,
@@ -459,6 +470,10 @@
   border: 1px solid var(--border);
 }
 
+.guideEndBox .backLink {
+  margin: 0;
+}
+
 .guideEndBox h3 {
   margin: 0 0 6px;
   font-size: 1.12rem;
@@ -524,7 +539,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0 10px;
-    padding-block-end: 8px;
+    padding-block: 6px 2px;
   }
 
   .headerActions {

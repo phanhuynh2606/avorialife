@@ -113,7 +113,7 @@ export function BoardGameGuide() {
               href="/huong-dan#giai-tri"
               prefetch={false}
             >
-              Làm thêm và giải trí
+              Xem các trò và việc làm thêm khác
             </Link>
             <PlayLink />
           </div>

@@ -49,6 +49,21 @@
   width: min(100%, 400px);
   min-width: 0;
 }
+/* Bảng góp ý dùng chung với điện thoại trong game, ở web thì theo màu trang cẩm nang */
+.feedback {
+  --fb-paper: white;
+  --fb-paper-2: white;
+  --fb-line: var(--border);
+  --fb-ink: var(--night);
+  --fb-action: var(--plate);
+  margin-top: 16px;
+}
+.help .feedback h2 {
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
 .heading,
 .columns {
   display: flex;

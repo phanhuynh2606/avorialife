@@ -122,11 +122,11 @@ const groups = [
         question: "Quên mật khẩu thì làm sao?",
         answer: (
           <p>
-            Nếu trang <Link href="/login">đăng nhập</Link> có mục Quên mật khẩu,
-            chọn mục đó và nhập email đã đăng ký để nhận liên kết. Nếu còn đăng
-            nhập trên máy khác, mở Cài đặt → Hỗ trợ để gửi phiếu. Nếu đã đăng
-            xuất hết, xem <Link href="/lien-he">cách liên hệ</Link> và nhớ giữ
-            kín email, mật khẩu khi hỏi công khai.
+            Mở trang <Link href="/login">đăng nhập</Link>, bấm Quên mật khẩu rồi
+            nhập email đã đăng ký. Liên kết trong thư dùng được 30 phút. Không
+            thấy thư thì xem cả mục thư rác. Nếu email không còn dùng được mà
+            máy khác vẫn đăng nhập, mở Cài đặt → Hỗ trợ để gửi phiếu, hoặc xem{" "}
+            <Link href="/lien-he">cách liên hệ</Link>.
           </p>
         ),
       },

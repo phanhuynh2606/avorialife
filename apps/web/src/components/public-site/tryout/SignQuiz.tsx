@@ -54,7 +54,7 @@ export function SignQuiz() {
         ))}
       </div>
       <p className={styles.result} role="status">
-        {picked !== undefined && (picked === question.correct ? "Đúng rồi." : `Chưa đúng, phải là biển ${question.correct + 1}.`)}
+        {picked === undefined ? "Bấm biển bạn chọn." : picked === question.correct ? "Đúng rồi." : `Chưa đúng, phải là biển ${question.correct + 1}.`}
       </p>
       {picked !== undefined && (
         <button type="button" className={styles.next} onClick={() => setAt(at + 1)}>

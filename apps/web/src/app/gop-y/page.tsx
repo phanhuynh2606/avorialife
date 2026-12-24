@@ -1,5 +1,6 @@
 import { FeedbackBoard } from "../../components/feedback/FeedbackBoard";
-import { PublicArticle } from "../../components/public-site/PublicArticle";
+import { HelpPage } from "../../components/public-site/HelpPage";
+import ui from "../../components/public-site/help.module.css";
 
 export const metadata = {
   title: "Góp ý",
@@ -9,8 +10,10 @@ export const metadata = {
 
 export default function FeedbackPage() {
   return (
-    <PublicArticle title="Góp ý">
-      <FeedbackBoard />
-    </PublicArticle>
+    <HelpPage title="Góp ý">
+      <div className={ui.feedback}>
+        <FeedbackBoard />
+      </div>
+    </HelpPage>
   );
 }

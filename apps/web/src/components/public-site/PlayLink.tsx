@@ -31,13 +31,7 @@ export function PlayLink({ compact = false }: { compact?: boolean }) {
         }
       }}
     >
-      {checking ? (
-        "Đang vào…"
-      ) : (
-        <>
-          Chơi ngay <span aria-hidden="true">↗</span>
-        </>
-      )}
+      {checking ? "Đang vào…" : "Chơi ngay"}
     </Link>
   );
 }
