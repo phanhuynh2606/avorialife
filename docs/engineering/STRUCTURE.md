@@ -218,7 +218,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `avatar/VaultHand.tsx` căn tay trái lên bề mặt chống tay tính từ viền vật cản, đồng bộ với nhịp chống của clip vượt rào.
 - `npcs.tsx` tải GLB NPC và phát clip `walk` hoặc `Walking` đã có trong model. `npc-animation.ts` tạo tư thế và cử chỉ theo rig. Thử từng động tác tại `/lab/asset?m=npc` và thử Anh Tín đi từ ghế ra chào tại `/lab/asset?m=npcs&pilot=1`.
 - `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`, `use-camera-colliders` (đồng bộ vật cản camera), `use-nearby-instances` (giữ instance gần camera và chỉ cập nhật các ô thay đổi trong buffer).
-- `farm/layout.ts` giữ mặt bằng vườn dùng chung. `farm/yard-geometry.ts` và `farm/surroundings-geometry.ts` dựng hình tĩnh để `scene-geometry.worker.ts` chuyển buffer sang cảnh.
+- `farm/layout.ts` giữ mặt bằng vườn dùng chung. `farm/yard-geometry.ts` và `farm/surroundings-geometry.ts` dựng hình tĩnh để `light-geometry.worker.ts` chuyển buffer sang cảnh. Luồng này và ngõ Hàng Hành không nạp bản đồ Hà Nội: tệp nó dùng phải nhập từ đường dẫn con của `game-config` (`/farm-npcs`, `/hang-hanh`), không nhập từ gốc gói.
 - `geometry-transfer.ts` đóng gói và phục hồi thuộc tính lưới, chỉ mục, nhóm vật liệu và cầu bao cho worker vườn/phố.
 - `scene-geometry.worker.ts` tạo pixel mặt đường để dùng lại trong phiên và dựng hình phố. `hooks/use-hanoi-geometry.ts` gắn các phần lưới qua nhiều khung hình.
 - `hooks/use-city-preload.ts` chuẩn bị phố khi vườn ổn định. `hanoi/geometry-resource.ts` giữ yêu cầu đang chạy cho lúc vào phố. [Đo trên Intel Gen-9](../handoff/qa/igpu-preload-2026-12-21/README.md). [Đối chiếu production và QA xe](../handoff/qa/highvale-t9-2026-12-21/README.md).

@@ -2,7 +2,7 @@
 // và toạ độ đặt cây thật (StreetTrees), đồ phố thật (buildStreetProp) + Tháp Rùa GLB của dự án.
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { h01, HANG_HANH_ORIGIN, HANG_HANH_SHORE } from "@avoria/game-config";
+import { h01, HANG_HANH_ORIGIN, HANG_HANH_SHORE } from "@avoria/game-config/hang-hanh";
 import type { StreetTreeInstance, TreeKind } from "../../trees";
 import { foliageBuilder } from "../nha-ong";
 import { STONE_BENCH, type StreetPropId } from "../street-props";

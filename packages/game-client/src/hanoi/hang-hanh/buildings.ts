@@ -3,7 +3,7 @@
 // Toàn bộ ~65 căn nhà gộp chung thành 5 BufferGeometry (walls, details, glass, lit, signs) → ~5 draw calls.
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { h01, isHangHanhShop, hangHanhShopDepth, type PlotDef } from "@avoria/game-config";
+import { h01, isHangHanhShop, hangHanhShopDepth, type PlotDef } from "@avoria/game-config/hang-hanh";
 import { LAB_SIGNS } from "./textures";
 
 // Bảng 11 màu vữa chuẩn Phố Có Hẹn (WALLW, 62% vàng mù tạt/ochre, L_avg = 0.786, C_avg = 0.100)

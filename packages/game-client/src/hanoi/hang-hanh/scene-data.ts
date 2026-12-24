@@ -1,4 +1,4 @@
-import { buildCompactLayout } from "@avoria/game-config";
+import { buildCompactLayout } from "@avoria/game-config/hang-hanh";
 import type { BufferGeometry } from "three/webgpu";
 import {
   geometryArrays,

@@ -1,4 +1,4 @@
-import { FARM_NPCS } from "@avoria/game-config";
+import { FARM_NPCS } from "@avoria/game-config/farm-npcs";
 import * as THREE from "three/webgpu";
 import { E, makeKit, v } from "../kit";
 import type { Surface } from "../surface-textures";

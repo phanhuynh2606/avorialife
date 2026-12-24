@@ -35,7 +35,7 @@ function prepare() {
     };
     try {
       worker = new Worker(
-        new URL("../scene-geometry.worker.js", import.meta.url),
+        new URL("../light-geometry.worker.js", import.meta.url),
         { type: "module" },
       );
       worker.onmessage = ({ data }: MessageEvent<{ hangHanh: HangHanhData }>) =>
