@@ -38,3 +38,4 @@ Từ thư mục gốc chạy `blender -b -t 2 -P docs/handoff/assets/props-cho/s
 | --- | ---: | ---: | ---: | --- |
 | Tiệm tóc, `salon.py` | 7.173 → 127.675 | 19 → 21 | 744.064 | Bộ dụng cụ bàn gương |
 | Thú y, `vet.py` | 37.282 → 147.696 | 29 → 32 | 767.464 | Bóng, xương, bát nước |
+| Tiệm May, `tailor.py` | 11.907 → 110.393 | 26 → 27 | 689.624 | Lớp vải cuộn phụ và hoa thêu |

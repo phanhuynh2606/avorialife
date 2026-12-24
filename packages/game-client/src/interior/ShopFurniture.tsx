@@ -24,19 +24,28 @@ export function arrangeShopFurniture(def: NpcShopDef, low: boolean) {
     const batch = batches.get(model);
     if (batch) batch.push(pose);
     else batches.set(model, [pose]);
+    return pose;
   }
   const { w, d, counter, desk } = def;
   place("panels", 0, 0, 0, w / 16, d / 12);
   const vet = def.service === POI_SERVICE.VET;
-  place(vet ? "vet_desk" : "reception", counter.x, counter.y, 0, desk.w / 3.6);
+  const tailor = def.service === POI_SERVICE.TAILOR;
+  const reception = vet ? "vet_desk" : tailor ? "tailor_desk" : "reception";
+  place(reception, counter.x, counter.y, 0, desk.w / 3.6);
   for (const side of [-1, 1]) {
     const x = side === 1 ? 0.12 : w - 0.12;
     for (const z of [d * 0.27, d * 0.71])
       place("garden_window", x, z, (side * Math.PI) / 2);
-    place("lantern", w / 2 + side * w * 0.24, d * 0.43, 0, 1, 1, 4.05);
+    if (!tailor)
+      place("lantern", w / 2 + side * w * 0.24, d * 0.43, 0, 1, 1, 4.05);
   }
   if (vet) {
     for (const x of [8.61, 13.18, 17.73]) place("garden_window", x, 0.13);
+  } else if (tailor) {
+    // The existing shop sign sits above the mannequin arches at 3.45 m.
+    for (const x of [8.22, 12.19]) {
+      place("garden_window", x, 0.13).scale(new THREE.Vector3(1, 0.802, 1));
+    }
   } else {
     place("garden_window", 9.35, 0.13, 0, 0.35);
   }
@@ -53,6 +62,13 @@ export function arrangeShopFurniture(def: NpcShopDef, low: boolean) {
         break;
       case NPC_SHOP_FIXTURE.PET_FOOD:
         place("cabinet", x, z);
+        break;
+      case NPC_SHOP_FIXTURE.FABRIC:
+        place("bolts", x, z);
+        if (!low) place("fabric_detail", x, z);
+        break;
+      case NPC_SHOP_FIXTURE.FITTING_MIRROR:
+        place("fitting", x, z);
         break;
       case NPC_SHOP_FIXTURE.SOFA:
         place("sofa", x, z, Math.PI, f.w / 3.5);

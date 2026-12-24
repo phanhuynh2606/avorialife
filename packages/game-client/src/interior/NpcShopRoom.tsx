@@ -1,7 +1,6 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import * as THREE from "three/webgpu";
 import {
   NPC_SHOP_FIXTURE,
   PET_SPECIES,
@@ -15,8 +14,8 @@ import { MarketDisplay } from "./MarketDisplay";
 import { ShopFurniture } from "./ShopFurniture";
 import { TailorDecor } from "./TailorDecor";
 import {
+  Plant,
   RoomShell,
-  SHOP_WALL_H,
   ZoneSign,
   useKeyE,
   useRoomDoor,
@@ -27,60 +26,31 @@ const SHOP_STYLE = {
     wall: "#ffeccf",
     side: "#fff0d4",
     floor: "#e7d3b6",
-    runner: "#b5d6bb",
-    wood: "#ac7549",
-    accent: "#447e6e",
-    cushion: "#78a99c",
     action: "Mở dịch vụ thú y",
   },
   [POI_SERVICE.TAILOR]: {
     wall: "#e5c7b9",
     side: "#f8f0df",
     floor: "#cfad87",
-    runner: "#e8d7ba",
-    wood: "#87664d",
-    accent: "#a66a79",
-    cushion: "#82988a",
     action: "Xem trang phục",
   },
   [POI_SERVICE.SALON]: {
     wall: "#ffe4bb",
     side: "#ffedcc",
     floor: "#d4b8a6",
-    runner: "#c2b3cf",
-    wood: "#92694f",
-    accent: "#6e658c",
-    cushion: "#8f80a5",
     action: "Mở dịch vụ gội đầu",
   },
   [POI_SERVICE.MARKET]: {
     wall: "#e4bd89",
     side: "#e8ce9e",
     floor: "#bc8a6a",
-    runner: "#d4a775",
-    wood: "#83593f",
-    accent: "#706f54",
-    cushion: "#c27d52",
     action: "Xem hàng của Bác Ba",
   },
 };
 
 const SIGN_HEIGHT = 2.54;
-const DISPLAY_COLORS = ["#b86662", "#669988", "#ebc277", "#8b7aa1"];
-const IVORY = "#f5e6d0";
-const METAL = "#c49a6a";
-const MIRROR_COLOR = "#b6cdd2";
 const COUNTER_RANGE = 2.1;
 const PLAYGROUND_HEIGHT = 0.29;
-
-type Vec3 = [number, number, number];
-type Shape = "box" | "sphere" | "cylinder" | "lamp";
-interface Part {
-  position: Vec3;
-  size: Vec3;
-  color: string;
-  tilt: number;
-}
 
 interface NpcShopRoomProps {
   code: string;
@@ -96,7 +66,6 @@ export function NpcShopRoom({
   lowQuality,
 }: NpcShopRoomProps) {
   const inMarket = def.service === POI_SERVICE.MARKET;
-  const furnished = def.service === POI_SERVICE.SALON || def.service === POI_SERVICE.VET;
   const player = useRoomDoor(bridge, code);
   const [nearCounter, setNearCounter] = useState(false);
   const [market, setMarket] = useState<Extract<GameCommand, { type: "marketStalls" }>>();
@@ -121,7 +90,6 @@ export function NpcShopRoom({
     return index;
   };
   const style = SHOP_STYLE[def.service];
-  const furnishings = useMemo(() => buildFurnishings(def), [def]);
   const playground = def.fixtures.find(
     (fixture) => fixture.kind === NPC_SHOP_FIXTURE.PET_PLAYGROUND,
   );
@@ -170,9 +138,7 @@ export function NpcShopRoom({
 
   return (
     <>
-      <hemisphereLight args={inMarket || furnished
-        ? ["#fff4dc", "#f4c4a3", lowQuality ? 2.95 : 2.31]
-        : ["#fff2df", "#a89caf", lowQuality ? 1.9 : 1.35]} />
+      <hemisphereLight args={["#fff4dc", "#f4c4a3", lowQuality ? 2.95 : 2.31]} />
       {!lowQuality && (
         <directionalLight
           position={[def.w * 0.7, 7, def.d]}
@@ -199,21 +165,15 @@ export function NpcShopRoom({
         <planeGeometry args={[def.w, def.d]} />
         <meshStandardMaterial color={style.floor} roughness={0.83} />
       </mesh>
-      {furnished && <ShopFurniture def={def} low={lowQuality} />}
-      {inMarket && (
-        <MarketDisplay def={def} market={market} low={lowQuality} />
-      )}
-      {furnishings.box.length > 0 && (
-        <InstanceBatch shape="box" parts={furnishings.box} />
-      )}
-      {furnishings.sphere.length > 0 && (
-        <InstanceBatch shape="sphere" parts={furnishings.sphere} />
-      )}
-      {furnishings.cylinder.length > 0 && (
-        <InstanceBatch shape="cylinder" parts={furnishings.cylinder} />
-      )}
-      {furnishings.lamp.length > 0 && (
-        <InstanceBatch shape="lamp" parts={furnishings.lamp} />
+      {inMarket ? (
+        <>
+          <MarketDisplay def={def} market={market} low={lowQuality} />
+          <group position={[def.desk.x + 0.4, 1.15, def.counter.y]} scale={0.29}>
+            <Plant x={0} y={0} />
+          </group>
+        </>
+      ) : (
+        <ShopFurniture def={def} low={lowQuality} />
       )}
       {playground &&
         def.pets?.map((species, i, pets) => {
@@ -263,192 +223,4 @@ export function NpcShopRoom({
       )}
     </>
   );
-}
-
-function InstanceBatch({ shape, parts }: { shape: Shape; parts: Part[] }) {
-  const batch = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = batch.current!;
-    const matrix = new THREE.Object3D();
-    const color = new THREE.Color();
-    parts.forEach((part, index) => {
-      matrix.position.set(...part.position);
-      matrix.scale.set(...part.size);
-      matrix.rotation.z = part.tilt;
-      matrix.updateMatrix();
-      mesh.setMatrixAt(index, matrix.matrix);
-      mesh.setColorAt(index, color.set(part.color));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [parts]);
-  return (
-    <instancedMesh ref={batch} args={[undefined, undefined, parts.length]}>
-      {shape === "sphere" && <sphereGeometry args={[0.5, 12, 8]} />}
-      {shape === "cylinder" && <cylinderGeometry args={[0.5, 0.5, 1, 12]} />}
-      {(shape === "box" || shape === "lamp") && <boxGeometry />}
-      {shape === "lamp" ? (
-        <meshStandardMaterial
-          emissive="#ffe4b5"
-          emissiveIntensity={0.85}
-          roughness={0.55}
-        />
-      ) : (
-        <meshStandardMaterial roughness={0.66} />
-      )}
-    </instancedMesh>
-  );
-}
-
-function buildFurnishings(def: NpcShopDef) {
-  const parts: Record<Shape, Part[]> = {
-    box: [],
-    sphere: [],
-    cylinder: [],
-    lamp: [],
-  };
-  if (def.service === POI_SERVICE.SALON || def.service === POI_SERVICE.VET) return parts;
-  const add = (
-    shape: Shape,
-    color: string,
-    position: Vec3,
-    size: Vec3,
-    tilt = 0,
-  ) => parts[shape].push({ position, size, color, tilt });
-  const { w, d, desk, counter } = def;
-  const { wood, accent, cushion, runner, floor } = SHOP_STYLE[def.service];
-  const market = def.service === POI_SERVICE.MARKET;
-  if (!market) {
-    const seam = `#${new THREE.Color(floor).multiplyScalar(0.85).getHexString()}`;
-    const floorSpacing = def.service === POI_SERVICE.TAILOR ? 0.75 : 1.6;
-    for (let x = floorSpacing; x < w; x += floorSpacing) {
-      add("box", seam, [x, 0.001, d / 2], [0.022, 0.002, d]);
-    }
-    if (def.service !== POI_SERVICE.TAILOR) {
-      for (let z = floorSpacing; z < d; z += floorSpacing) {
-        add("box", seam, [w / 2, 0.001, z], [w, 0.002, 0.022]);
-      }
-    }
-    add("box", runner, [w / 2, 0.008, d * 0.6], [2.6, 0.012, d * 0.6]);
-    for (const offset of [-1.19, 1.19]) {
-      add(
-        "box",
-        accent,
-        [w / 2 + offset, 0.015, d * 0.6],
-        [0.045, 0.003, d * 0.58],
-      );
-    }
-    for (const x of [w * 0.26, w * 0.74]) {
-      add("box", wood, [x, 2.92, 0.045], [2.45, 1.53, 0.09]);
-      add("box", "#bfcfc9", [x, 2.92, 0.093], [2.21, 1.3, 0.04]);
-      add("box", "#e1e3d1", [x, 3.13, 0.118], [2.18, 0.85, 0.018]);
-      add("box", wood, [x, 2.92, 0.136], [0.085, 1.3, 0.055]);
-      add("box", wood, [x, 2.92, 0.136], [2.21, 0.085, 0.055]);
-      add("box", wood, [x, 2.15, 0.14], [2.58, 0.12, 0.25]);
-    }
-    for (const x of [w * 0.29, w * 0.71]) {
-      for (const z of [d * 0.25, d * 0.53, d * 0.8]) {
-        add("box", wood, [x, SHOP_WALL_H - 0.045, z], [2.4, 0.09, 0.36]);
-        add("lamp", IVORY, [x, SHOP_WALL_H - 0.105, z], [2.2, 0.04, 0.24]);
-      }
-    }
-  }
-  if (!market) for (const offset of [-0.32, 0, 0.32]) {
-    add(
-      "box",
-      accent,
-      [counter.x + desk.w * offset, 0.55, desk.y + desk.h - 0.024],
-      [desk.w * 0.27, 0.72, 0.05],
-    );
-  }
-  add("cylinder", IVORY, [desk.x + 0.4, 1.29, counter.y], [0.27, 0.28, 0.27]);
-  for (const tilt of [-0.4, 0.1, 0.55]) {
-    add(
-      "sphere",
-      "#5d906c",
-      [desk.x + 0.4, 1.53, counter.y],
-      [0.12, 0.32, 0.14],
-      tilt,
-    );
-  }
-  for (const fixture of def.fixtures) {
-    const { w: width, h: depth, kind } = fixture;
-    if (kind === NPC_SHOP_FIXTURE.MANNEQUINS) continue;
-    const x = fixture.x + width / 2;
-    const z = fixture.y + depth / 2;
-    const base = (height: number, color = wood) =>
-      add("box", color, [x, height / 2, z], [width, height, depth]);
-
-    if (kind === NPC_SHOP_FIXTURE.MARKET_STALL) continue;
-    if (kind === NPC_SHOP_FIXTURE.FITTING_MIRROR) {
-      const mirrorZ = fixture.y + 0.22;
-      base(0.13);
-      add("box", METAL, [x, 1.43, mirrorZ], [width - 0.38, 2.45, 0.17]);
-      add(
-        "box",
-        MIRROR_COLOR,
-        [x, 1.54, mirrorZ + 0.09],
-        [width - 0.57, 2.05, 0.05],
-      );
-      add(
-        "box",
-        "#dce8e7",
-        [x - 0.18, 1.59, mirrorZ + 0.12],
-        [0.09, 1.13, 0.02],
-        -0.4,
-      );
-    } else if (kind === NPC_SHOP_FIXTURE.SOFA) {
-      base(0.29, accent);
-      add("box", accent, [x, 0.78, fixture.y + 0.2], [width, 0.82, 0.4]);
-      for (const side of [-1, 1]) {
-        add(
-          "sphere",
-          cushion,
-          [x + side * width * 0.21, 0.45, z + 0.05],
-          [width * 0.43, 0.32, depth * 0.8],
-        );
-        add(
-          "sphere",
-          accent,
-          [x + side * (width / 2 - 0.17), 0.63, z],
-          [0.34, 0.46, depth * 0.94],
-        );
-        add(
-          "box",
-          runner,
-          [x + side * width * 0.27, 0.88, z - 0.18],
-          [0.44, 0.44, 0.15],
-          side * 0.15,
-        );
-      }
-    } else {
-      base(0.21);
-      add("box", wood, [x, 1.19, fixture.y + 0.12], [width, 2, 0.24]);
-      for (const tier of [0.45, 1.03, 1.61]) {
-        add("box", wood, [x, tier, z], [width, 0.13, depth]);
-        for (let i = 0; i < 8; i++) {
-          const itemX = fixture.x + (width * (i + 0.5)) / 8;
-          const color = DISPLAY_COLORS[i % DISPLAY_COLORS.length]!;
-          if (kind === NPC_SHOP_FIXTURE.FABRIC) {
-            add(
-              "cylinder",
-              color,
-              [itemX, tier + 0.24, z],
-              [0.35, 0.48, 0.35],
-              Math.PI / 2,
-            );
-            add(
-              "cylinder",
-              IVORY,
-              [itemX + 0.13, tier + 0.24, z],
-              [0.11, 0.25, 0.11],
-              Math.PI / 2,
-            );
-          }
-        }
-      }
-    }
-  }
-  return parts;
 }
