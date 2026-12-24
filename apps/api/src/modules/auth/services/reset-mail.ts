@@ -30,9 +30,9 @@ export function resetMailer() {
   });
   return (to: string, token: string) =>
     smtp.sendMail({
-      from: env.SMTP_FROM,
+      from: { name: "Xóm Vườn", address: env.SMTP_FROM },
       to,
-      subject: "Đặt lại mật khẩu Avoria Life",
+      subject: "Đặt lại mật khẩu Xóm Vườn",
       text: `Mở liên kết sau trong 30 phút để đặt mật khẩu mới. Chỉ liên kết mới nhất dùng được một lần.\n\n${origin.origin}/reset-password#${token}\n\nNếu bạn không yêu cầu, hãy bỏ qua thư này và đừng chia sẻ liên kết.`,
     });
 }

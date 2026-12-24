@@ -88,7 +88,7 @@ const groups = [
         question: "Xu và Kim cương dùng ở đâu?",
         answer: (
           <p>
-            Đây là tiền tệ trong Avoria Life, không quy đổi thành tiền thật.
+            Đây là tiền tệ trong Xóm Vườn, không quy đổi thành tiền thật.
           </p>
         ),
       },

@@ -19,10 +19,18 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
 
 export const metadata: Metadata = {
   ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
-  title: "Avoria Life",
-  icons: { icon: "/brand/icon.webp", apple: "/brand/icon.webp" },
+  title: { default: "Xóm Vườn", template: "%s | Xóm Vườn" },
+  icons: { icon: "/brand/xomvuon-icon.webp", apple: "/brand/xomvuon-icon.png" },
   description:
     "Trồng trọt, chăn nuôi và sống cùng hàng xóm trong một xóm vườn 3D ngay trên trình duyệt",
+  // "./" lấy theo đường dẫn từng trang, nên mỗi trang tự trỏ về đúng địa chỉ của mình.
+  alternates: { canonical: "./" },
+  openGraph: {
+    type: "website",
+    locale: "vi_VN",
+    siteName: "Xóm Vườn",
+    images: [{ url: "/brand/xomvuon-chia-se.jpg", width: 1200, height: 630, alt: "Xóm Vườn, game nông trại và dạo phố Hà Nội" }],
+  },
 };
 
 export const viewport: Viewport = {

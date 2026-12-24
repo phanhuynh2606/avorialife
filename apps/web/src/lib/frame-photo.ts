@@ -1,7 +1,7 @@
 export async function framePhoto(blob: Blob | null) {
   if (!blob) throw new Error("Không có ảnh");
   const badge = new Image();
-  badge.src = "/brand/photo-avoria.webp";
+  badge.src = "/brand/xomvuon-logo.webp";
   await badge.decode();
   const photo = await createImageBitmap(blob);
   const canvas = document.createElement("canvas");
@@ -35,7 +35,7 @@ export async function framePhoto(blob: Blob | null) {
   if (!result) throw new Error("Không thể lưu PNG");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(result);
-  link.download = `Avoria-${Date.now()}.png`;
+  link.download = `XomVuon-${Date.now()}.png`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }

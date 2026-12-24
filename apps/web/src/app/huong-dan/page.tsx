@@ -14,9 +14,9 @@ import ui from "../../components/public-site/help.module.css";
 import { HelpPage } from "../../components/public-site/HelpPage";
 import styles from "../../components/public-site/public-site.module.css";
 
-const TITLE = "Cẩm nang người chơi — Avoria Life";
+const TITLE = "Cẩm nang người chơi";
 const DESCRIPTION =
-  "Hướng dẫn bắt đầu ở xóm vườn, trồng trọt, chăn nuôi, quản lý Thể lực, dạo phố Hồ Gươm và tra bảng số liệu trong Avoria Life.";
+  "Hướng dẫn bắt đầu ở xóm vườn, trồng trọt, chăn nuôi, quản lý Thể lực, dạo phố Hồ Gươm và tra bảng số liệu trong Xóm Vườn.";
 const tableGames = Object.values(MINIGAME_CONFIG.games).filter(
   (game) => game.enabled,
 );

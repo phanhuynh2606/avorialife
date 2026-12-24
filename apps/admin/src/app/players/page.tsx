@@ -331,7 +331,7 @@ export default function PlayersPage() {
                             : "…"
                           : detail.presence
                             ? `Trực tuyến · ${detail.presence.name}`
-                            : "Không ở ngoài phố hoặc đã ngoại tuyến"}
+                            : "Đang ngoại tuyến"}
                       </span>
                     </div>
                     <CodeDetails title="Mã người chơi" code={selectedPlayer.id} />

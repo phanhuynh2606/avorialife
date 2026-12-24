@@ -19,8 +19,8 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Avoria Life — Admin Console",
-  description: "Hệ thống vận hành nội bộ, cấu hình gameplay & kiểm toán Avoria Life",
+  title: "Xóm Vườn — Quản trị",
+  description: "Hệ thống vận hành nội bộ, cấu hình gameplay & kiểm toán Xóm Vườn",
 };
 
 // Gắn class dark trước khi hydrate để tránh nháy màu nền lúc tải trang

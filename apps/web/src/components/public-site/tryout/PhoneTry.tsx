@@ -6,7 +6,7 @@ import styles from "./tryout.module.css";
 // x, y là tâm biểu tượng trên ảnh phone-home.webp, tính theo phần trăm.
 const APPS = [
   { id: "today", name: "Hôm nay", text: "Chưa biết làm gì thì mở ra xem.", x: 81, y: 56.5 },
-  { id: "map", name: "Avoria Maps", text: "Tìm quán, chạm để chỉ đường tới tận cửa.", x: 39.5, y: 88.6 },
+  { id: "map", name: "Xóm Maps", text: "Tìm quán, chạm để chỉ đường tới tận cửa.", x: 39.5, y: 88.6 },
   { id: "crab", name: "Crab", text: "Nhận đơn giao hàng, xem cước và sao của mình.", x: 19, y: 88.6 },
   { id: "careers", name: "Việc làm", text: "Xem nghề đang tuyển và hạng nghề của bạn.", x: 60, y: 56.5 },
   { id: "garage", name: "Lán Xe", text: "Xe của bạn còn bao nhiêu xăng, bao nhiêu pin.", x: 81, y: 68.3 },

@@ -164,7 +164,7 @@ export function HomeContent() {
             sizes="100vw"
             width={1920}
             height={1080}
-            alt="Vườn nhà buổi sáng trong game Avoria Life"
+            alt="Vườn nhà buổi sáng trong game Xóm Vườn"
             fetchPriority="high"
           />
           <div className={home.heroCopy}>
@@ -172,7 +172,7 @@ export function HomeContent() {
               Về vườn, ra phố
             </h1>
             <p>
-              Ông để lại cho bạn một mảnh vườn, ngoài cổng là phố Hồ Gươm. Trồng rau, nuôi gà, đi làm, mua xe
+              Ở Xóm Vườn, ông để lại cho bạn một mảnh vườn, ngoài cổng là phố Hồ Gươm. Trồng rau, nuôi gà, đi làm, mua xe
               và kết bạn với cả phố trong một Hà Nội 3D.
             </p>
             <PlayLink />

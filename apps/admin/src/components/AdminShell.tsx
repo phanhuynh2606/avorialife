@@ -80,7 +80,7 @@ function SidebarBody({
           {!collapsed && (
             <div className="min-w-0">
               <div className="truncate text-[14px] font-bold tracking-tight text-sidebar-strong">
-                Avoria Admin
+                Xóm Vườn Admin
               </div>
               <div className="truncate text-[11px] text-sidebar-muted font-mono">
                 LIVE-OPS CONSOLE

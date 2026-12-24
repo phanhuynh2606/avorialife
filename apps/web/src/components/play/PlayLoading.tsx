@@ -68,7 +68,7 @@ export function PlayLoading({
     task,
     cityStoryStart: cityStoryStart ?? 0,
   });
-  let label = "Đang mở Avoria Life…";
+  let label = "Đang mở Xóm Vườn…";
   if (destinationKnown) {
     if (interiorName) label = `Đang vào ${interiorName}…`;
     else label = place === "city" ? "Đang vào phố…" : "Đang vào vườn…";

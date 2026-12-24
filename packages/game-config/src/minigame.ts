@@ -445,7 +445,7 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     },
     typhu: {
       ...boardGame,
-      name: "Cờ Tỷ Phú Phố Avoria", enabled: true,
+      name: "Cờ Tỷ Phú Xóm Vườn", enabled: true,
       venues: ["khu_tro_choi"],
       players: [2, 6],
       turnSec: 60,

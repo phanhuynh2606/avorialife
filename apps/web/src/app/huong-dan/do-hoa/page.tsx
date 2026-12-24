@@ -6,7 +6,7 @@ import { HelpPage } from "../../../components/public-site/HelpPage";
 import styles from "../../../components/public-site/public-site.module.css";
 
 export const metadata: Metadata = {
-  title: "Khắc phục game giật — Avoria Life",
+  title: "Khắc phục game giật",
   description:
     "Cách giảm chất lượng đồ họa và chọn card đồ họa hiệu năng cao cho trình duyệt trên Windows.",
 };

@@ -17,7 +17,7 @@ export function AuthShell({
     <main className={styles.screen}>
       <div className={`panel ${styles.card}`}>
         <Link href="/" className={styles.logo}>
-          <img src="/brand/website_wordmark.webp" alt="Avoria Life" />
+          <img src="/brand/xomvuon-logo.webp" alt="Xóm Vườn" />
         </Link>
         <header style={{ display: "grid", gap: 4, padding: "0 16px" }}>
           <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700, letterSpacing: 0.38 }}>{title}</h1>

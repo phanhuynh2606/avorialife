@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { HelpPage } from "../../components/public-site/HelpPage";
 
-export const metadata = { title: "Liên hệ — Avoria Life" };
+export const metadata = {
+  title: "Liên hệ",
+  description:
+    "Cách liên hệ Ban quản trị game Xóm Vườn khi cần hỗ trợ tài khoản, báo lỗi hoặc góp ý.",
+};
 
 export default function ContactPage() {
   return (

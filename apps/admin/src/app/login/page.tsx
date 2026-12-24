@@ -104,7 +104,7 @@ export default function LoginPage() {
             </div>
             <div>
               <div className="text-[15px] font-bold tracking-tight text-white">
-                Avoria Admin
+                Xóm Vườn Admin
               </div>
               <div className="text-xs text-emerald-300/75 font-mono">
                 LIVE-OPS CONSOLE
@@ -122,7 +122,7 @@ export default function LoginPage() {
         <div className="relative z-10 my-auto max-w-xl space-y-8 py-10">
           <div className="space-y-4">
             <h1 className="text-3xl xl:text-[42px] font-bold tracking-tight leading-[1.15] text-white">
-              Điều phối &amp; vận hành thế giới Avoria Life
+              Điều phối &amp; vận hành thế giới Xóm Vườn
             </h1>
             <p className="text-[15px] leading-relaxed text-[#9BB0A5] max-w-[52ch]">
               Tra cứu người chơi, kiểm duyệt cộng đồng, đối soát sổ cái kinh tế
@@ -158,7 +158,7 @@ export default function LoginPage() {
 
         {/* Footer metadata */}
         <div className="relative z-10 flex items-center justify-between text-xs text-[#6F8479] border-t border-white/[0.07] pt-5">
-          <span>Avoria Life · Quản trị vận hành</span>
+          <span>Xóm Vườn · Quản trị vận hành</span>
           <span className="font-mono">TLS 1.3 · MFA Required</span>
         </div>
       </aside>
@@ -177,7 +177,7 @@ export default function LoginPage() {
               <Sprout className="h-4 w-4" />
             </div>
             <span className="text-sm font-bold tracking-tight">
-              Avoria Admin
+              Xóm Vườn Admin
             </span>
           </div>
 
@@ -247,7 +247,7 @@ export default function LoginPage() {
                   autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ten@avoria.vn"
+                  placeholder="ten@xomvuon.online"
                   required
                   className="h-11 rounded-lg pl-10 bg-background/60"
                 />
@@ -354,7 +354,7 @@ export default function LoginPage() {
 
         {/* Footer nhỏ dưới cùng mobile/desktop */}
         <div className="relative z-10 text-center text-xs text-muted-foreground/80">
-          © {new Date().getFullYear()} Avoria Life Studio · Cổng quản trị nội bộ
+          © {new Date().getFullYear()} Xóm Vườn · Cổng quản trị nội bộ
         </div>
       </main>
     </div>

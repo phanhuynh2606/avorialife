@@ -128,7 +128,7 @@ const MAP_APP: AppSpec = {
   icon: Icon.map,
   tone: "ph-t-teal",
   label: "Bản Đồ",
-  brand: "Avoria Maps",
+  brand: "Xóm Maps",
   tagline: "Tìm đường quanh phố",
 };
 const DOCK_APPS: PhoneApp[] = [PHONE_APP.CRAB, PHONE_APP.MAP, PHONE_APP.FRIENDS, PHONE_APP.MAIL];

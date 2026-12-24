@@ -19,7 +19,8 @@ export function PublicFooter() {
     <footer className={styles.footer}>
       <div className={styles.footerInner}>
         <div className={styles.footerBrand}>
-          <strong>Avoria Life</strong>
+          <strong>Xóm Vườn</strong>
+          <span>xomvuon.online</span>
         </div>
         <nav className={styles.footerLinks} aria-label="Liên kết cuối trang">
           {LINKS.map(({ href, label }) => (

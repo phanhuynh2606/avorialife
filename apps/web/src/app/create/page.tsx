@@ -40,7 +40,7 @@ function CreateShell({
         <div className="ls-hill front" />
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- logo tĩnh trong public/brand */}
-      <img className="cc-logo" src="/brand/official.webp" alt="Avoria Life" decoding="async" />
+      <img className="cc-logo" src="/brand/xomvuon-logo.webp" alt="Xóm Vườn" decoding="async" />
       <section className={`gpn ${wide ? "cc-panel-wide" : "gpn-sm"} cc-panel${onClose ? " has-close" : ""}`} aria-label={title}>
         <span className="gpn-icon" aria-hidden>
           <Icon.avatar />

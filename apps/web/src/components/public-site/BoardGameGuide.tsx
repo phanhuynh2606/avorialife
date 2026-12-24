@@ -45,7 +45,7 @@ export function BoardGameGuide() {
             <h1>Luật board game</h1>
             <p className={styles.guideLead}>
               Tìm bàn chơi cùng bạn bè và xem mục tiêu, cách đi cùng các luật
-              riêng của từng trò trong Avoria Life.
+              riêng của từng trò trong Xóm Vườn.
             </p>
           </div>
         </div>
