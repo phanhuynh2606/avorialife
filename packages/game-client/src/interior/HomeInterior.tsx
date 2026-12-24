@@ -3,7 +3,6 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as T from "three/webgpu";
 import type { RealtimeLook, RoomState } from "@avoria/contracts";
 import {
-  CHARACTERS_CONFIG,
   roomSize,
   roomFixtures,
   decorRect,
@@ -276,12 +275,6 @@ export function HomeInterior({
           <PresetAvatar
             immediate
             onReady={onAvatarReady}
-            preset={character?.preset}
-            colors={
-              character?.colors ??
-              CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!
-                .defaultColors
-            }
             outfit={character?.outfit}
             clip={clip}
           />

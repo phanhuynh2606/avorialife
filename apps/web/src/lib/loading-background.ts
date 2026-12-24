@@ -45,8 +45,9 @@ export async function prepareLoadingBackground(src: string) {
   }
 }
 
-/** Tải trước phần 3D khi người chơi còn chờ đăng nhập hoặc đang chọn ngoại hình; lỗi thì trang game tự tải lại. */
+/** Tải trước phần 3D khi khách sắp vào chơi (rê vào nút, đăng nhập, chọn ngoại hình); lỗi thì trang game tự tải lại. */
 export function prefetchGame() {
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
   void import("@avoria/game-client").catch(() => {});
 }
 

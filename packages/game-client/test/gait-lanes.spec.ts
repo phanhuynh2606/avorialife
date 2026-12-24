@@ -13,22 +13,24 @@ import {
   groundClipShoes,
   plantMovingShoes,
 } from "../src/avatar/PresetAvatar";
-import { loadGaitGlb, MODELS, shoeVertices } from "./gait-mesh";
+import { loadBody, loadGaitGlb, MODELS, shoeVertices } from "./gait-mesh";
 import { matchGaitPhase } from "../src/avatar/gait-phase";
 import { soleHeight } from "../src/avatar/sole-height";
 import { FOOTSTEP_PHASES, WORLD_CONFIG } from "@avoria/game-config";
 import { alignGaitHead } from "../src/avatar/gait-posture";
 
 describe("vệt chân đo bằng mesh giày đã skin", () => {
-  it.each(["male_01", "male_02", "female_01", "female_02"])(
+  it.each(["nam", "nu"] as const)(
     "giày không chạm nhau và bước không bị kẹp trên ray: %s",
     async (preset) => {
-      const { animations } = await loadGaitGlb(
-        process.env.GAIT_LIBRARY
-          ? new URL(process.env.GAIT_LIBRARY)
-          : new URL("anims.glb", MODELS),
-      );
-      const { scene } = await loadGaitGlb(new URL(`${preset}.glb`, MODELS));
+      const { scene, fit } = await loadBody(preset);
+      const animations = (
+        await loadGaitGlb(
+          process.env.GAIT_LIBRARY
+            ? new URL(process.env.GAIT_LIBRARY)
+            : new URL("anims.glb", MODELS),
+        )
+      ).animations.map(fit);
       const mesh = scene.getObjectByProperty(
         "isSkinnedMesh",
         true,
@@ -256,9 +258,6 @@ describe("vệt chân đo bằng mesh giày đã skin", () => {
       }
       if (!process.env.GAIT_BASELINE) {
         const idle = animations.find((a) => a.name === "idle")!.clone();
-        const idleFeet = (
-          await loadGaitGlb(new URL("idle-feet.glb", MODELS))
-        ).animations.find((a) => a.name === preset)!;
         idle.tracks = idle.tracks.filter(
           (t) =>
             !/(?:Toe_End|ToeBase|Foot)\.(?:position|scale)$/.test(t.name) &&
@@ -266,10 +265,6 @@ describe("vệt chân đo bằng mesh giày đã skin", () => {
               t.name,
             ),
         );
-        for (const ankle of idleFeet.tracks) {
-          const index = idle.tracks.findIndex((t) => t.name === ankle.name);
-          if (index >= 0) idle.tracks[index] = ankle.clone();
-        }
         for (const track of idle.tracks)
           if (track.name.endsWith("Hips.position")) {
             for (let i = 0; i < track.values.length; i += 3) {

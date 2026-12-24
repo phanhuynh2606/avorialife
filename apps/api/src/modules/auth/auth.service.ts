@@ -241,7 +241,6 @@ export class AuthService {
       },
       // màu lấy ở GET /characters/me (cần config); đây chỉ báo đã chọn nhân vật chưa
       character: account.player.character && {
-        preset: account.player.character.preset,
         appearanceSetAt: account.player.character.appearanceSetAt,
       },
       wallet: account.player.wallet

@@ -655,11 +655,7 @@ describe("Zone Gateway (task 21)", () => {
     await join(b);
     await initial;
     const outfit = (await import("@avoria/game-config")).starterOutfit("nu");
-    looks.set("wearer", {
-      preset: "female_01",
-      colors: { top: "#123456", bottom: "#123456", hair: "#123456" },
-      outfit,
-    });
+    looks.set("wearer", { outfit });
     const changed = once<RealtimePlayerState>(a, RealtimeEvents.PLAYER_SPAWN);
     await rtHandle.reloadOutfit("wearer");
     expect((await changed).outfit).toEqual(outfit);

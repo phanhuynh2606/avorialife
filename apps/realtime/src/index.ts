@@ -11,9 +11,8 @@ import {
   readVehiclePaint,
   readVehicleUpgrades,
   formatPlate,
-  legacyOutfit,
+  starterOutfit,
   resolveOutfit,
-  CharacterColorsSchema,
   EVENT_QUEST_METRIC,
   MARRIAGE_CONFIG,
   isPetSpecies,
@@ -37,6 +36,7 @@ import { createBotPool } from "./minigame/bot-worker";
 import { createPrismaMinigameWallet } from "./minigame/wallet-store";
 import { createRealtimeServer } from "./server";
 import { createPrismaJobStore } from "./jobs/store";
+import { startPresenceSampling } from "./presence-sampling";
 
 const PORT = Number(process.env["REALTIME_PORT"] || 4001);
 const JWT_SECRET =
@@ -64,6 +64,7 @@ function createRedisClient() {
 
 const redis = createRedisClient();
 const subscriber = redis.duplicate();
+const stopPresenceSampling = startPresenceSampling(redis);
 
 const server = http.createServer((req, res) => {
   if (req.url === "/health" && req.method === "GET") {
@@ -86,7 +87,6 @@ const chatStore = createPrismaChatStore(db, redis);
 const rateLimiter = createRedisChatRateLimiter(redis);
 const minigameConfig = createMinigameConfigSource(db, redis);
 const wardrobeConfig = createConfigSource("wardrobe", db, redis);
-const characters = createConfigSource("characters", db, redis);
 const vehicleConfig = createConfigSource("vehicles", db, redis);
 const retention = createConfigSource("retention", db, redis);
 const shipperConfig = createConfigSource("shipper", db, redis);
@@ -167,6 +167,16 @@ const rt = createRealtimeServer(server, {
     const entries = ids.map((playerId) => JSON.stringify({ playerId, playedAt }));
     redis.lpush(MINIGAME_PLAYED_TIMED_QUEUE, ...entries).catch((e) => console.error("[Avoria Realtime] Không ghi được ván đã chơi", e));
   },
+  freeMatchFinished: ({ startedAt, forfeited, ...match }, endedAt) => {
+    // Ván miễn phí dừng sớm dùng cùng trạng thái kết thúc gián đoạn với ván Xu được hoàn cược.
+    void db.minigameMatch.create({
+      data: {
+        ...match, economy: "free_chips", stake: 0, status: forfeited ? "REFUNDED" : "SETTLED",
+        startedAt: new Date(startedAt), endedAt,
+      },
+      select: { id: true },
+    }).catch((error: unknown) => console.error("[Realtime] Không lưu được kết quả ván miễn phí", error));
+  },
   rateLimiter,
   jobs: createPrismaJobStore(db, minigameConfig, createConfigSource("quest", db, redis), createConfigSource("jobs", db, redis)),
   loadMarriage: async (playerId) => {
@@ -212,18 +222,11 @@ const rt = createRealtimeServer(server, {
     load: async (playerId) => {
       const c = await db.character.findUnique({
         where: { playerId },
-        select: { preset: true, colors: true, outfit: true },
+        select: { outfit: true },
       });
       if (!c) return null;
-      const [chars, cfg] = await Promise.all([characters.get(), wardrobeConfig.get()]);
-      const def = chars.presets[c.preset] ?? chars.presets[chars.defaultPreset]!;
-      const parsed = CharacterColorsSchema.safeParse(
-        (c.colors as Record<string, unknown> | null)?.[c.preset],
-      );
-      const colors = parsed.success && def.recolor ? parsed.data : def.defaultColors;
       const saved = OutfitSchema.safeParse(c.outfit);
-      const outfit = saved.success ? resolveOutfit(saved.data, cfg) : legacyOutfit(c.preset, colors, cfg);
-      return { preset: c.preset, colors, outfit };
+      return { outfit: saved.success ? resolveOutfit(saved.data, await wardrobeConfig.get()) : starterOutfit("nam") };
     },
   },
   pets: {
@@ -322,6 +325,7 @@ subscriber.on("message", (channel, message) => {
 });
 
 server.once("close", () => {
+  stopPresenceSampling();
   subscriber.disconnect();
   redis.disconnect();
 });

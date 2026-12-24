@@ -1,4 +1,3 @@
-import { LEGACY_BUNDLES } from "@avoria/game-config";
 import { Controller, Get } from "@nestjs/common";
 import { ApiRoutes } from "@avoria/contracts";
 import { GameConfigService } from "./game-config.service";
@@ -13,24 +12,10 @@ export class GameConfigController {
     const snapshot = await this.config.snapshot();
     const { questions: _questions, ...drivingExam } =
       snapshot.config.shipper.drivingExam;
-    const { characters, wardrobe } = snapshot.config;
-    const presets = { ...characters.presets };
-    for (const [old, code] of Object.entries(LEGACY_BUNDLES)) {
-      const bundle = wardrobe.presets[code];
-      const original = presets[old];
-      if (original && bundle)
-        presets[old] = {
-          ...original,
-          priceXu: bundle.priceXu,
-          unlockLevel: bundle.unlockLevel,
-          enabled: bundle.enabled && original.enabled,
-        };
-    }
     return {
       ...snapshot,
       config: {
         ...snapshot.config,
-        characters: { ...characters, presets },
         shipper: { ...snapshot.config.shipper, drivingExam },
       },
     };

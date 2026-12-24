@@ -46,7 +46,6 @@ import {
   sweepHanoiVehicle,
   vehicleYawDelta,
   PLAYER_COLLISION_RADIUS,
-  CHARACTERS_CONFIG,
   type EmoteCode,
   type VehicleKind,
   type VehicleCode,
@@ -95,6 +94,7 @@ import { farmPropFeet } from "./farm-props";
 import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
 import { MOVEMENT_KEYS, useHeldMovementKeys, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
+import { walkPace } from "./walk-pace";
 import { bodyLean, LEVEL_BODY } from "./vehicles/body-lean";
 import { createDrivePadReader, drivingPreferences } from "./hanoi/drive-controls";
 import { applyDrift, leavesDriftMarks } from "./hanoi/drift";
@@ -310,6 +310,9 @@ export function PlayerController({
   const engine = useRef<ReturnType<typeof createEngine> | null>(null);
   const lastBrakeSound = useRef(-Infinity);
   const footstepMoving = useRef(false);
+  const pace = useRef(0);
+  // Hướng đang đi bằng phím hoặc cần; đi tới điểm bấm thì để 0 vì đã tự chậm trước đích
+  const glide = useMemo(() => new THREE.Vector3(), []);
   useEffect(() => {
     preloadSounds(["step_dirt", "step_road", "step_wood", "veh_start", "veh_brake", "door_open", "door_close"]);
   }, []);
@@ -789,6 +792,17 @@ export function PlayerController({
       } else dir.normalize();
     }
     const go = dir.lengthSq() > 0;
+    let gliding = false;
+    if (canJump && !inAir) {
+      const last = target.current && !walkRoute.current.length && !walk.current?.route.length ? target.current : null;
+      pace.current = walkPace(pace.current, go, Math.min(dt, 0.05), last ? Math.hypot(last.x - pos.x, last.z - pos.z) : undefined);
+      if (go) {
+        if (target.current) glide.set(0, 0, 0);
+        else glide.copy(dir);
+      }
+      else gliding = pace.current > 0 && glide.lengthSq() > 0;
+      stepNow *= pace.current;
+    } else if (!inAir) pace.current = 0;
     let contactSpeed: number | undefined;
     if (go && mountedCode.current) {
       const from = { x: pos.x, y: pos.z, yaw: oldYaw };
@@ -849,6 +863,11 @@ export function PlayerController({
           Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) *
           Math.min(1, dt * 10);
       }
+    }
+    if (gliding) {
+      const nx = pos.x + glide.x * stepNow, nz = pos.z + glide.z * stepNow;
+      if (ok(nx, nz)) pos.set(nx, 0, nz);
+      else pace.current = 0;
     }
     // kẹt (đi ~0,6 giây không nhích được bao nhiêu) thì bỏ target → huỷ bên dưới
     if (walk.current && onRoute(walk.current) && !benchLock) {
@@ -1069,7 +1088,7 @@ export function PlayerController({
           <group key={activeCode} visible={riding || !!rideTransition}>
             {driverActive && driverWheel && (
               <Suspense fallback={null}>
-                <LocalDriver wheel={driverWheel} preset={character?.preset ?? CHARACTERS_CONFIG.defaultPreset} outfit={character?.outfit} steer={steer} />
+                <LocalDriver wheel={driverWheel} outfit={character?.outfit} steer={steer} />
               </Suspense>
             )}
             <LocalRide suspensionRef={carCode ? suspension : undefined} customization={vehiclePaint} upgrades={vehicleUpgrades} plate={vehiclePlate} bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} throttleRef={throttle} steerRef={steer} doorRef={doorAngle} driverViewRef={riding && !rideTransition && !freeCam ? firstPersonRef : undefined} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
@@ -1083,8 +1102,6 @@ export function PlayerController({
           <Suspense fallback={null}>
             <PresetAvatar
               benchHeight={benchHeight}
-              preset={character?.preset}
-              colors={character?.colors ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors}
               outfit={character?.outfit}
               clip={act}
               transitionVehicle={rideTransition?.vehicle}

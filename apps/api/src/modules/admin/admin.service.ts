@@ -16,6 +16,8 @@ import {
   AdminBannedWordRequest,
   AdminGiftcodeCreate,
   AdminModerateRequest,
+  type AdminLive,
+  AdminPresenceSampleSchema,
   AdminPublishResponseSchema,
   AdminReportsQuery,
   AdminResolveReportRequest,
@@ -24,6 +26,8 @@ import {
 } from "@avoria/contracts";
 import {
   CONFIG_DOMAINS,
+  API_PRESENCE_PREFIX,
+  CITY_PRESENCE_PREFIX,
   DEFAULT_GAMEPLAY_CONFIG,
   ConfigDomain,
   diffPaths,
@@ -32,9 +36,13 @@ import {
   getGameDayStart,
   getRequiredXpForLevel,
   patchNotesTitle,
+  PLAYER_PLACES,
+  PRESENCE_SAMPLE_MS,
+  PRESENCE_SAMPLE_PREFIX,
+  playerPlace,
   renderGuideMarkdown,
   WORLD_CONFIG,
-  ZONES,
+  summarizePresence,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService, revokeSessions } from "../auth/services/redis-token.service";
@@ -78,8 +86,7 @@ export class AdminService {
 
   // ---------------- Sức khỏe hệ thống ----------------
 
-  /** Số liệu sống cho Tổng quan/Giám sát/Thế giới: ping DB, Redis và người online theo zone (presence do realtime ghi). */
-  public async live() {
+  public async live(): Promise<AdminLive> {
     const timed = async (fn: () => Promise<unknown>) => {
       const start = performance.now();
       try {
@@ -93,24 +100,17 @@ export class AdminService {
     const redis = this.redis
       ? await timed(() => this.redis!.ping())
       : { ok: false, ms: null };
-    const byZone: Record<string, number> = {};
-    let indoors = 0;
-    const values = redis.ok ? await this.redis!.scanValues("presence:*") : [];
-    for (const raw of values) {
-      try {
-        const p = JSON.parse(raw) as { zoneId?: string | null; indoors?: boolean };
-        const zone = p.zoneId ?? "unknown";
-        byZone[zone] = (byZone[zone] ?? 0) + 1;
-        if (p.indoors) indoors++;
-      } catch {
-        byZone.unknown = (byZone.unknown ?? 0) + 1;
-      }
-    }
+    const presence = this.redis && redis.ok
+      ? await Promise.all([
+          this.redis.scanEntries(CITY_PRESENCE_PREFIX + "*"),
+          this.redis.scanEntries(API_PRESENCE_PREFIX + "*"),
+        ]).then(([city, api]) => summarizePresence(new Map([...city, ...api]))).catch(() => null)
+      : null;
     return {
       at: new Date().toISOString(),
       db,
       redis,
-      online: { total: values.length, indoors },
+      online: presence ? { total: presence.total, indoors: presence.indoors } : null,
       // Tiến trình API đang trả lời request này (máy chủ chứa container), không phải cả cụm
       api: {
         uptimeSec: Math.round(process.uptime()),
@@ -121,7 +121,7 @@ export class AdminService {
         memTotalMb: Math.round(totalmem() / 2 ** 20),
         memFreeMb: Math.round(freemem() / 2 ** 20),
       },
-      zones: Object.entries(ZONES).map(([id, z]) => ({ id, name: z.name, online: byZone[id] ?? 0 })),
+      places: presence?.places ?? PLAYER_PLACES.map((place) => ({ ...place, online: 0 })),
       // Tham số realtime lấy từ game-config để Admin không gõ cứng
       world: {
         walkSpeed: WORLD_CONFIG.walkSpeed,
@@ -130,6 +130,24 @@ export class AdminService {
         zoneSwitchMargin: WORLD_CONFIG.zoneSwitchMargin,
       },
     };
+  }
+
+  public async presenceHistory() {
+    if (!this.redis) throw new ServiceUnavailableException("Chưa có dữ liệu trực tuyến");
+    const now = Date.now();
+    const last = Math.floor(now / PRESENCE_SAMPLE_MS) * PRESENCE_SAMPLE_MS;
+    const buckets = Array.from({ length: DAY_MS / PRESENCE_SAMPLE_MS }, (_, i) => last - i * PRESENCE_SAMPLE_MS).reverse();
+    const raw = await this.redis.getMany(buckets.map((at) => PRESENCE_SAMPLE_PREFIX + at))
+      .catch(() => { throw new ServiceUnavailableException("Không tải được lịch sử trực tuyến"); });
+    return raw.flatMap((value, index) => {
+      if (!value) return [];
+      try {
+        const sample = AdminPresenceSampleSchema.safeParse(JSON.parse(value));
+        return sample.success && sample.data.at === buckets[index] ? [sample.data] : [];
+      } catch {
+        return [];
+      }
+    });
   }
 
   /** Ma trận quyền thật của server + số tài khoản đang bật mỗi vai trò (trang Phân quyền). */
@@ -235,19 +253,12 @@ export class AdminService {
       },
     });
     if (!player) throw new NotFoundException("Không tìm thấy người chơi");
-    // Vị trí lấy từ presence realtime (chỉ có khi đang online ngoài phố/trong nhà)
-    const raw = await this.redis?.get(`presence:${id}`).catch(() => null);
-    let presence: { zoneId: string | null; indoors: boolean } | null = null;
-    try {
-      const p = raw ? (JSON.parse(raw) as { zoneId?: string | null; indoors?: boolean }) : null;
-      presence = p ? { zoneId: p.zoneId ?? null, indoors: !!p.indoors } : null;
-    } catch {
-      presence = null;
-    }
+    const places = await this.redis?.getMany([CITY_PRESENCE_PREFIX + id, API_PRESENCE_PREFIX + id])
+      .catch(() => null);
     return {
       ...player,
       xpToNextLevel: getRequiredXpForLevel(player.level),
-      presence,
+      presence: places ? playerPlace(places[0] ?? null, places[1] != null) : null,
     };
   }
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { hasSession, refreshSession } from "../../lib/api";
+import { prefetchGame } from "../../lib/loading-background";
 import styles from "./public-site.module.css";
 
 export function PlayLink({ compact = false }: { compact?: boolean }) {
@@ -16,6 +17,8 @@ export function PlayLink({ compact = false }: { compact?: boolean }) {
       href="/register"
       prefetch={false}
       aria-busy={checking}
+      onPointerEnter={prefetchGame}
+      onFocus={prefetchGame}
       onNavigate={async (event) => {
         event.preventDefault();
         if (checking) return;
@@ -31,13 +34,7 @@ export function PlayLink({ compact = false }: { compact?: boolean }) {
         }
       }}
     >
-      {checking ? (
-        "Đang vào…"
-      ) : (
-        <>
-          Chơi ngay <span aria-hidden="true">↗</span>
-        </>
-      )}
+      {checking ? "Đang vào…" : "Chơi ngay"}
     </Link>
   );
 }

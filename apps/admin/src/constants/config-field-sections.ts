@@ -599,18 +599,6 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     { label: "Bộ trang phục", desc: "Giá Xu và cấp mở từng bộ.", keys: ["presets"] },
     { label: "Bộ màu", desc: "Giá Xu theo nhóm màu.", keys: ["palettePriceXu", "specialPaletteItems"] },
   ],
-  characters: [
-    {
-      label: "Danh mục & nhân vật mặc định",
-      desc: "Mã mẫu, màu mặc định và lựa chọn ban đầu.",
-      keys: ["presets", "defaultPreset"],
-    },
-    {
-      label: "Đổi ngoại hình",
-      desc: "Điều kiện đổi, chi phí theo Xu và thời gian chờ tính bằng giây.",
-      keys: ["change"],
-    },
-  ],
   minigame: [
     {
       label: "Trò chơi & địa điểm",

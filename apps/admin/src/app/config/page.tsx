@@ -39,7 +39,6 @@ import {
   PageHeader,
   Textarea,
 } from "../../components/ui";
-import { CharactersEditor } from "./CharactersEditor";
 import { VehiclesEditor } from "./VehiclesEditor";
 import { cn } from "../../lib/utils";
 
@@ -51,7 +50,6 @@ const SPECIALIZED_DOMAINS: ReadonlySet<ConfigDomain> = new Set([
   "energy",
   "care",
   "home",
-  "characters",
   "vehicles",
 ]);
 
@@ -494,7 +492,6 @@ function ConfigManagementContent() {
               />
               <CropsConfigEditor />
               <OtherConfigEditors />
-              {activeDomain === "characters" && <CharactersEditor />}
               {activeDomain === "vehicles" && <VehiclesEditor />}
               {!isSpecializedDomain && (
                 <StructuredConfig

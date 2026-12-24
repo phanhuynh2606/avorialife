@@ -563,6 +563,10 @@ export class MinigameHub {
       for (const seat of table.seats) if (isHuman(seat)) seat.cancelHold?.();
       const players = table.seats.filter(isHuman).map((seat) => seat.playerId);
       this.deps.played?.(players);
+      if (!match.id) this.deps.freeMatchFinished?.({
+        tableId: table.id, game: table.game, venue: table.venue,
+        startedAt: match.startedAt, forfeited: match.forfeited,
+      }, finishedAt);
       const refreshBalances = () => players.forEach((id) => this.deps.balanceChanged?.(id));
       if (match.id && this.deps.wallet) {
         const wallet = this.deps.wallet;

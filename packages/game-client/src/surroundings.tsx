@@ -327,7 +327,7 @@ export function Surroundings({ low, night = 0, onReady }: { low?: boolean; night
       setData((built ??= buildSurroundingsGeometry()));
     };
     try {
-      worker = new Worker(new URL("./scene-geometry.worker.js", import.meta.url), { type: "module" });
+      worker = new Worker(new URL("./light-geometry.worker.js", import.meta.url), { type: "module" });
       worker.onmessage = ({ data }: MessageEvent<FarmGeometryResponse>) => {
         if (data.kind !== "surroundings") return;
         setData((built ??= {

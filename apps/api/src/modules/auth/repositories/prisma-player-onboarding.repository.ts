@@ -186,7 +186,6 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
           character: {
             id: character.id,
             playerId: character.playerId,
-            preset: character.preset,
           },
           wallet: {
             gold: wallet.gold,

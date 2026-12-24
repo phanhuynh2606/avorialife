@@ -93,25 +93,39 @@ export function retarget(animations: THREE.AnimationClip[], model: THREE.Object3
 export function posedClips(model: THREE.Object3D, bench = false, seatHeight?: number) {
   const clips = createNpcPoseClips(model, bench, seatHeight);
   const saved: [THREE.Object3D, THREE.Quaternion, THREE.Vector3][] = [];
-  const feet: [THREE.Object3D, THREE.Quaternion][] = [];
+  const feet: { foot: THREE.Object3D; flat: THREE.Quaternion; y: number; length: number }[] = [];
   model.updateMatrixWorld(true);
   model.traverse((o) => {
     saved.push([o, o.quaternion.clone(), o.position.clone()]);
-    if (/(Left|Right)Foot$/.test(o.name)) feet.push([o, o.getWorldQuaternion(new THREE.Quaternion())]);
+    if (/(Left|Right)Foot$/.test(o.name)) {
+      const at = o.getWorldPosition(new THREE.Vector3());
+      const toe = o.children.find((c) => /ToeBase$/.test(c.name))?.getWorldPosition(new THREE.Vector3()) ?? at;
+      feet.push({ foot: o, flat: o.getWorldQuaternion(new THREE.Quaternion()), y: at.y, length: Math.hypot(toe.x - at.x, toe.z - at.z) });
+    }
   });
   const parent = new THREE.Quaternion();
+  const pitch = new THREE.Quaternion();
+  const side = new THREE.Vector3(1, 0, 0);
   for (const clip of clips) {
     if (!/^(sit|bench_)/.test(clip.name)) continue;
     const turns = saved.flatMap(([o]) => {
       const t = clip.tracks.find((t) => t.name === o.uuid + ".quaternion");
       return t ? [{ o, t, at: new THREE.QuaternionLinearInterpolant(t.times, t.values, 4, new Float32Array(4)) }] : [];
     });
-    for (const [foot, flat] of feet) {
+    const hip = saved.flatMap(([o]) => {
+      const t = clip.tracks.find((t) => t.name === o.uuid + ".position");
+      return t ? [{ o, at: new THREE.LinearInterpolant(t.times, t.values, 3, new Float32Array(3)) }] : [];
+    });
+    for (const { foot, flat, y, length } of feet) {
       const own = turns.find(({ o }) => o === foot)?.t;
       own?.times.forEach((time, i) => {
         for (const { o, at } of turns) o.quaternion.fromArray(at.evaluate(time) as unknown as number[]);
+        for (const { o, at } of hip) o.position.fromArray(at.evaluate(time) as unknown as number[]);
         model.updateMatrixWorld(true);
-        foot.parent!.getWorldQuaternion(parent).invert().multiply(flat).toArray(own.values, i * 4);
+        // Ghế cao hơn cẳng chân thì chúc mũi cho chạm sàn, giữ phẳng là chân treo lơ lửng.
+        const lift = foot.getWorldPosition(new THREE.Vector3()).y - y;
+        pitch.setFromAxisAngle(side, clip.name === "sit" || !length ? 0 : Math.asin(THREE.MathUtils.clamp((lift - 0.015) / length, 0, 0.8)));
+        foot.parent!.getWorldQuaternion(parent).invert().multiply(pitch).multiply(flat).toArray(own.values, i * 4);
       });
     }
   }

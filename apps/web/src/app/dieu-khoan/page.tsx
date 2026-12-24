@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { HelpPage } from "../../components/public-site/HelpPage";
 
-export const metadata = { title: "Điều khoản — Avoria Life" };
+export const metadata = {
+  title: "Điều khoản",
+  description:
+    "Điều khoản sử dụng game Xóm Vườn: tài khoản, chơi công bằng, Xu và Kim cương trong game.",
+};
 
 export default function TermsPage() {
   return (
@@ -19,7 +23,7 @@ export default function TermsPage() {
       </p>
       <h2>Tiền tệ trong game</h2>
       <p>
-        Xu và Kim cương chỉ dùng trong Avoria Life và không quy đổi thành tiền
+        Xu và Kim cương chỉ dùng trong Xóm Vườn và không quy đổi thành tiền
         thật.
       </p>
     </HelpPage>

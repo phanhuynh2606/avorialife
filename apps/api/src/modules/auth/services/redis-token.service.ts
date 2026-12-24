@@ -161,15 +161,24 @@ export class RedisTokenService implements OnModuleDestroy {
     return Math.round(performance.now() - start);
   }
 
-  /** Đọc mọi giá trị khớp mẫu bằng SCAN (không chặn Redis như KEYS). */
-  public async scanValues(pattern: string): Promise<string[]> {
+  public async getMany(keys: string[]): Promise<(string | null)[]> {
     await this.ensureConnection();
-    const keys: string[] = [];
-    for await (const batch of this.redis.scanStream({ match: pattern, count: 500 }))
-      keys.push(...(batch as string[]));
-    if (!keys.length) return [];
-    const values = await this.redis.mget(keys);
-    return values.filter((v): v is string => v !== null);
+    return this.redis.mget(keys);
+  }
+
+  /** SCAN có thể lặp khóa và khóa có thể hết hạn trước khi MGET. */
+  public async scanEntries(pattern: string): Promise<Map<string, string>> {
+    await this.ensureConnection();
+    const entries = new Map<string, string>();
+    for await (const keys of this.redis.scanStream({ match: pattern, count: 500 }) as AsyncIterable<string[]>) {
+      if (!keys.length) continue;
+      const values = await this.redis.mget(keys);
+      keys.forEach((key, i) => {
+        const value = values[i];
+        if (value != null) entries.set(key, value);
+      });
+    }
+    return entries;
   }
 
   public async del(key: string): Promise<void> {

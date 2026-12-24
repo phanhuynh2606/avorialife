@@ -22,12 +22,14 @@ import { PublicFooter } from "./PublicFooter";
 import { PublicHeader } from "./PublicHeader";
 import home from "./home.module.css";
 import styles from "./public-site.module.css";
+import { LiveShot } from "./LiveShot";
 import { CarTry } from "./tryout/CarTry";
 import { ClothesTry } from "./tryout/ClothesTry";
 import { DayDock, type DayStop } from "./tryout/DayDock";
 import { GardenTry } from "./tryout/GardenTry";
 import { PhoneTry } from "./tryout/PhoneTry";
 import { SignQuiz } from "./tryout/SignQuiz";
+import { YardTry } from "./tryout/YardTry";
 
 const display = Paytone_One({ subsets: ["vietnamese", "latin"], weight: "400" });
 
@@ -116,8 +118,8 @@ function Shot({ name, alt, sizes = "100vw" }: ShotProps) {
   const src = `/images/landing/shot-${name}`;
   return (
     <img
-      src={`${src}.webp`}
-      srcSet={`${src}-sm.webp 960w, ${src}.webp 1920w`}
+      src={`${src}.webp?v=2`}
+      srcSet={`${src}-sm.webp?v=2 960w, ${src}.webp?v=2 1920w`}
       sizes={sizes}
       width={1920}
       height={1080}
@@ -163,7 +165,7 @@ export function HomeContent() {
             sizes="100vw"
             width={1920}
             height={1080}
-            alt="Vườn nhà buổi sáng trong game Avoria Life"
+            alt="Vườn nhà buổi sáng trong game Xóm Vườn"
             fetchPriority="high"
           />
           <div className={home.heroCopy}>
@@ -171,7 +173,7 @@ export function HomeContent() {
               Về vườn, ra phố
             </h1>
             <p>
-              Ông để lại cho bạn một mảnh vườn, ngoài cổng là phố Hồ Gươm. Trồng rau, nuôi gà, đi làm, mua xe
+              Ở Xóm Vườn, ông để lại cho bạn một mảnh vườn, ngoài cổng là phố Hồ Gươm. Trồng rau, nuôi gà, đi làm, mua xe
               và kết bạn với cả phố trong một Hà Nội 3D.
             </p>
             <PlayLink />
@@ -219,15 +221,17 @@ export function HomeContent() {
               </li>
             ))}
           </ul>
-          <div className={home.aside}>
-            <Place place="Trong nhà" name="trong-nha" alt="Phòng trong nhà đã bày nội thất" sizes="(max-width: 800px) 100vw, 58vw" />
-            <div>
-              <h3>Nhà là của bạn</h3>
-              <p>
-                Bắt đầu từ nếp nhà nhỏ, xây dần lên nhà có tầng và ban công. Bước vào trong, tự bày giường tủ, sập
-                gụ, bể cá. Ngoài sân đặt giếng, hòn non bộ, chòi trà rồi mời bạn sang chơi.
-              </p>
-            </div>
+          <div className={home.nest}>
+            <h2 className={display.className}>Dựng nhà, bày sân theo ý bạn</h2>
+            <p>
+              Đổi nhà tranh thành nhà hai tầng, thả tượng trâu, đài phun, xích đu xuống sân rồi bật trời tối xem đèn
+              lên. Đây là cảnh thật trong game.
+            </p>
+          </div>
+          <YardTry />
+          <div className={home.duo}>
+            <Place className={home.statues} place="Sân nhà" name="bay-san" alt="Sân bày tượng gốm, đài phun nước và cây cảnh bên ao" sizes="(max-width: 800px) 100vw, 62vw" />
+            <Place place="Trong nhà" name="trong-nha" alt="Phòng trong nhà đã bày nội thất" sizes="(max-width: 800px) 100vw, 36vw" />
           </div>
         </section>
 
@@ -263,7 +267,11 @@ export function HomeContent() {
           <ul className={home.jobs}>
             {JOBS.map(([shot, name, text]) => (
               <li key={shot}>
-                <Shot name={shot} alt={`Đang làm nghề ${name}`} sizes="(max-width: 560px) 100vw, (max-width: 1100px) 50vw, 24vw" />
+                {shot === "shipper" ? (
+                  <Shot name={shot} alt={`Đang làm nghề ${name}`} sizes="(max-width: 560px) 100vw, (max-width: 1100px) 50vw, 24vw" />
+                ) : (
+                  <LiveShot name={shot} alt={`Đang làm nghề ${name}`} />
+                )}
                 <h3>{name}</h3>
                 <p>{text}</p>
               </li>
@@ -321,7 +329,7 @@ export function HomeContent() {
           <ul className={home.places}>
             {TOWN.map(([shot, name, text]) => (
               <li key={shot}>
-                <Shot name={shot} alt={name} sizes="(max-width: 800px) 100vw, 50vw" />
+                {shot === "thu-y" ? <LiveShot name={shot} alt={name} /> : <Shot name={shot} alt={name} sizes="(max-width: 800px) 100vw, 50vw" />}
                 <div>
                   <h3>{name}</h3>
                   <p>{text}</p>

@@ -40,7 +40,7 @@ function CreateShell({
         <div className="ls-hill front" />
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- logo tĩnh trong public/brand */}
-      <img className="cc-logo" src="/brand/official.webp" alt="Avoria Life" decoding="async" />
+      <img className="cc-logo" src="/brand/xomvuon-logo.webp" alt="Xóm Vườn" decoding="async" />
       <section className={`gpn ${wide ? "cc-panel-wide" : "gpn-sm"} cc-panel${onClose ? " has-close" : ""}`} aria-label={title}>
         <span className="gpn-icon" aria-hidden>
           <Icon.avatar />
@@ -84,7 +84,7 @@ function FirstLook({ onDone }: { onDone(): void }) {
   return (
     <div className="cc-layout">
       <div className="cc-stage">
-        <Preview preset={{ id: "outfit", colors: { top: "", bottom: "", hair: "" }, clip: "idle", outfit }} view={[1.5, 1.35, 2.9, 0, 0.9, 0]} orbit height={400} />
+        <Preview preset={{ clip: "idle", outfit }} view={[1.5, 1.35, 2.9, 0, 0.9, 0]} orbit height={400} />
       </div>
       <div className="cc-controls">
         <Segmented label="Nhân vật" value={outfit.body} options={BODIES} labels={{ nam: "Nam", nu: "Nữ" }} onChange={(body) => setOutfit(starterOutfit(body))} />

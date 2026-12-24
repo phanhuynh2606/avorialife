@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import {
   QuickIntentSchema,
   type QuickIntent,
@@ -11,6 +11,7 @@ import { quickTickets } from "../src/minigame/wallet-store";
 
 function setup() {
   let now = 0;
+  const finished = vi.fn();
   const player = {
     playerId: "a",
     name: "An",
@@ -23,6 +24,7 @@ function setup() {
       now: () => now,
       config: { get: async () => cfg },
       emit: () => {},
+      freeMatchFinished: finished,
       rng: Math.random,
       setTimer: () => () => {},
     },
@@ -33,13 +35,14 @@ function setup() {
     send: (intent: QuickIntent) =>
       games.command(player, intent) as Promise<QuickView>,
     player,
+    finished,
   };
 }
 it("keeps answers private and binds one answer to each live question", async () => {
   expect(new Set(ARCADE_QUIZ.map(([q]) => q)).size).toBeGreaterThanOrEqual(60);
   for (const [, ...choices] of ARCADE_QUIZ)
     expect(new Set(choices).size).toBe(4);
-  const { at, send } = setup();
+  const { at, send, finished } = setup();
   const { question, roundId, duration } = await send({
     action: "start",
     game: "quiz",
@@ -63,6 +66,21 @@ it("keeps answers private and binds one answer to each live question", async () 
   await expect(send(answer)).rejects.toThrow();
   expect((await send({ action: "read", roundId })).score).toBe(1);
   await expect(send({ action: "read", roundId })).rejects.toThrow();
+  expect(finished).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ tableId: roundId, game: "quiz", forfeited: false }),
+    new Date(duration),
+  );
+});
+it("đóng ván miễn phí bỏ dở đúng một lần", async () => {
+  const { at, send, finished } = setup();
+  const { roundId } = await send({ action: "start", game: "rhythm" });
+  at(100);
+  await send({ action: "cancel", roundId });
+  await expect(send({ action: "cancel", roundId })).rejects.toThrow();
+  expect(finished).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ tableId: roundId, game: "rhythm", forfeited: true }),
+    new Date(100),
+  );
 });
 it("scores one server-timed hit per note with bounded latency", async () => {
   const { at, send } = setup();

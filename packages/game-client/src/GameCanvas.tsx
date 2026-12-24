@@ -316,6 +316,14 @@ export const GameCanvas = memo(function GameCanvas({
     () => cooking?.map((dish) => ({ ...dish, done: "Món đã chín" })),
     [cooking],
   );
+  const [stoveLit, setStoveLit] = useState(false);
+  useEffect(() => {
+    const left = Math.max(0, ...(cooking ?? []).map((dish) => dish.finishAt)) - Date.now();
+    setStoveLit(left > 0);
+    if (left <= 0) return;
+    const out = setTimeout(() => setStoveLit(false), left);
+    return () => clearTimeout(out);
+  }, [cooking]);
   const [nextQuality, setQuality] = useState(() => savedQuality(initialQuality, fallbackKey));
   const [limitFps, setLimitFps] = useState(initialLimitFps);
   const [colorPreset, setColorPreset] = useState<ColorPreset>("default");
@@ -331,7 +339,7 @@ export const GameCanvas = memo(function GameCanvas({
   const gameHall = interiorDef?.kind === "game_hall";
   const drivingGround = interiorDef?.kind === DRIVING_GROUND.kind;
   const examVehicle = drivingGround && interior !== DRIVING_GROUND.code;
-  const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
+  const avatarKey = `${rendered.key}:${character?.outfit.body ?? ""}`;
   const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
   const [readyGeometryKey, setReadyGeometryKey] = useState<number>();
   const [readyYardKey, setReadyYardKey] = useState<number>();
@@ -359,7 +367,7 @@ export const GameCanvas = memo(function GameCanvas({
     (!gameHall || readyHallKey === rendered.key) &&
     (place !== "interior" || interiorDef?.kind !== "showroom" || readyShowroomKey === rendered.key) &&
     (interior !== HANG_HANH || place !== "interior" || readyDistrictKey === rendered.key);
-  useEffect(() => preloadPresetAvatar(character?.preset, character?.outfit), [character?.preset, character?.outfit]);
+  useEffect(() => preloadPresetAvatar(character?.outfit), [character?.outfit]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
   const [sceneProgress] = useState(createSceneProgress);
@@ -631,9 +639,10 @@ export const GameCanvas = memo(function GameCanvas({
         {place === "city" && outdoorWeather?.rainbowEndsAt && outdoorWeather.serverNow && (
           <Rainbow sun={L.sun} end={outdoorWeather.rainbowEndsAt} now={outdoorWeather.serverNow} />
         )}
-        <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
+        <Sky light={L} weather={outdoorWeather?.weather.code}
+          reflect={quality === "Thấp" || (place === "interior" && interiorDef?.kind === "showroom") ? undefined : place === "interior" || homeRoom ? 0 : 1} />
         {/* Giá trị theo giờ phải đi qua prop: args đổi thì R3F dựng lại đèn → mọi material dựng lại shader, giật mỗi phút */}
-        <hemisphereLight args={["#ffffff", "#6f7f52", 1]} color={L.hemiSky} intensity={L.hemi} />
+        <hemisphereLight args={["#ffffff", "#a39474", 1]} color={L.hemiSky} intensity={L.hemi} />
         <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} shadowRefresh={Q.shadowRefresh} />
       </group>
       <group visible={hangHanh}>
@@ -725,7 +734,7 @@ export const GameCanvas = memo(function GameCanvas({
             </group>
             <group>
               <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn" homeLevel={visiting ? undefined : houseLevel}>
-                <MHouse inscription={inscription} position={FARM.house} level={houseLevel} />
+                <MHouse inscription={inscription} position={FARM.house} level={houseLevel} cooking={stoveLit} />
               </FarmClick>
               {/* giàn giáo bao khung nhà của cấp sắp xây */}
               {!homeRoom && !visiting && houseBuildAt !== null && (
@@ -741,7 +750,7 @@ export const GameCanvas = memo(function GameCanvas({
               )}
               {houseLevel >= HOUSE_UNLOCK.kitchen && (
                 <FarmClick bridge={bridge} prop="kitchen" label="Bếp nấu">
-                  <FarmStove position={FARM.stove} />
+                  <FarmStove position={FARM.stove} cooking={stoveLit} />
                   {!homeRoom && !visiting && !!stoveCountdowns?.length && (
                     <FarmCountdown position={[FARM.stove[0], FARM.stove[1] + 1.55, FARM.stove[2]]} entries={stoveCountdowns} />
                   )}

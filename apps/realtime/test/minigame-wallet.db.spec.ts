@@ -244,8 +244,8 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
     const jobs = createPrismaJobStore(db, { get: async () => MINIGAME_CONFIG });
     const now = new Date();
     const pay = (index: number) => index % 2 === 0
-      ? jobs.pay(playerId, "paper", JOBS_CONFIG.paper.xuMax, `${tag}-${index}`, now)
-      : jobs.pay(playerId, "stall", JOBS_CONFIG.stall.xuMax, `${tag}-${index}`, now);
+      ? jobs.pay(playerId, "paper", JOBS_CONFIG.paper.xuMax, `${tag}-${index}`, now, now)
+      : jobs.pay(playerId, "stall", JOBS_CONFIG.stall.xuMax, `${tag}-${index}`, now, now);
     await pay(0);
     await pay(1);
 

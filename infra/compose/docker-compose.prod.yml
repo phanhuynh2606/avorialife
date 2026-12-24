@@ -76,6 +76,13 @@ services:
       # Bỏ trống = bắt mã TOTP; đặt false trong env Dokploy để tắt
       ADMIN_TOTP_REQUIRED: ${ADMIN_TOTP_REQUIRED:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      # Đặt lại mật khẩu qua email: bỏ trống SMTP_HOST = tắt; đã điền thì phải đủ sáu dòng, thiếu là API không khởi động
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      PASSWORD_RESET_WEB_ORIGIN: ${PASSWORD_RESET_WEB_ORIGIN:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
       interval: 15s

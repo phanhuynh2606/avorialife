@@ -13,10 +13,6 @@ import {
   OutfitSchema,
   BuyWardrobe,
   BuyWardrobeSchema,
-  CharacterLook,
-  CharacterLookSchema,
-  BuyPreset,
-  BuyPresetSchema,
   ApiRoutes,
   WashRequest,
   WashRequestSchema,
@@ -62,22 +58,6 @@ export class CharacterController {
       body,
       requireIdempotencyKey(key),
     );
-  }
-
-  @Put(ApiRoutes.CHARACTERS.ME_LOOK)
-  public async setLook(
-    @CurrentUser() user: JwtPayload,
-    @Body(new ZodValidationPipe(CharacterLookSchema)) body: CharacterLook,
-  ) {
-    return this.characterService.setLook(user.playerId, body);
-  }
-
-  @Post(ApiRoutes.CHARACTERS.ME_PRESET_BUY)
-  public async buyPreset(
-    @CurrentUser() user: JwtPayload,
-    @Body(new ZodValidationPipe(BuyPresetSchema)) body: BuyPreset,
-  ) {
-    return this.characterService.buyPreset(user.playerId, body.preset);
   }
 
   @Post(ApiRoutes.CHARACTERS.ME_WASH)

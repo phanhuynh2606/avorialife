@@ -600,7 +600,7 @@ const LAB_MAILS: MailView[] = [
   {
     id: "m3",
     kind: "SYSTEM",
-    title: "Chào mừng tới Avoria Life",
+    title: "Chào mừng tới Xóm Vườn",
     body: "Cảm ơn bạn đã ghé thăm ngôi làng nông trại!",
     attachments: { xu: 50 },
     expiresAt: new Date(Date.now() + 29 * 86_400_000).toISOString(),

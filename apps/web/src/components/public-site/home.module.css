@@ -173,7 +173,8 @@
   color: #eef1ff;
 }
 
-.intro {
+.intro,
+.nest {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: end;
@@ -184,7 +185,8 @@
   display: block;
 }
 
-.intro p {
+.intro p,
+.nest p {
   max-inline-size: 58ch;
   font-size: 1.08rem;
 }
@@ -241,6 +243,10 @@
   min-block-size: 0;
 }
 
+.duo .statues img {
+  object-position: 92% 50%;
+}
+
 .goods {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -262,22 +268,6 @@
   text-align: center;
 }
 
-.aside {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 24px clamp(24px, 5vw, 80px);
-}
-
-.aside img {
-  aspect-ratio: 16 / 9;
-}
-
-.aside > div {
-  display: grid;
-  gap: 12px;
-}
-
 .jobs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -293,7 +283,8 @@
   gap: 8px;
 }
 
-.jobs img {
+.jobs :is(img, video) {
+  inline-size: 100%;
   block-size: auto;
   margin-block-end: 6px;
   aspect-ratio: 4 / 3;
@@ -394,7 +385,7 @@
   grid-column: span 2;
 }
 
-.places img {
+.places :is(img, video) {
   inline-size: 100%;
   block-size: clamp(260px, 30vw, 480px);
   object-fit: cover;
@@ -478,7 +469,7 @@
 
 .ask dl {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 28px 40px;
   margin: 28px 0 0;
 }
@@ -569,7 +560,7 @@
 @media (max-width: 800px) {
   .story,
   .intro,
-  .aside,
+  .nest,
   .trio,
   .quests,
   .exams {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AccountPage } from "../../components/public-site/AccountPage";
 
 export const metadata: Metadata = {
-  title: "Tài khoản | Avoria Life",
+  title: "Tài khoản",
   robots: { index: false, follow: false },
 };
 

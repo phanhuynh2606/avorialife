@@ -81,8 +81,46 @@ export type CapturedFrame = {
   diagnostics: Omit<SupportDiagnostics, "build">;
 };
 
+export interface MarketGood {
+  code: string;
+  quantity: number;
+  name: string;
+  icon?: string;
+}
+
+// The API sorts by price. Keep the first listing as the sign and E target.
+export function selectMarketStalls<T extends {
+  seller: { username: string };
+  itemCode: string;
+  itemName: string;
+  quantity: number;
+}>(rows: readonly T[]) {
+  const sellers = new Map<string, { listing: T; goods: MarketGood[] }>();
+  for (const listing of rows) {
+    if (listing.quantity <= 0) continue;
+    const { username } = listing.seller;
+    let stall = sellers.get(username);
+    if (!stall) {
+      if (sellers.size >= 8) continue;
+      stall = { listing, goods: [] };
+      sellers.set(username, stall);
+    }
+    const item = stall.goods.find((good) => good.code === listing.itemCode);
+    if (item) item.quantity += listing.quantity;
+    else if (stall.goods.length < 4) {
+      stall.goods.push({ code: listing.itemCode, name: listing.itemName, quantity: listing.quantity });
+    }
+  }
+  return [...sellers.values()];
+}
+
 export type GameCommand =
-  | { type: "marketStalls"; stalls: { id: string; label: React.ReactNode }[]; counter: React.ReactNode }
+  | {
+      type: "marketStalls";
+      stalls: { id: string; label: React.ReactNode; goods: MarketGood[] }[];
+      counter: React.ReactNode;
+      counterGoods: MarketGood[];
+    }
   | { type: "kioskNames"; names: {slot:number;name:string}[] }
   | { type: "captureFrame"; done: (frame: CapturedFrame | null) => void }
   | { type: "setPhoto"; session: PhotoSession | null }

@@ -166,28 +166,6 @@ export const WARDROBE_CONFIG: WardrobeConfig = {
 };
 export const palettesFor = (code: string) =>
   PALETTES[code.startsWith("hair-") ? "hair" : code] ?? [];
-export function nearestPalette(code: string, hex: string) {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
-  let best: string | undefined,
-    min = Infinity;
-  for (const p of palettesFor(code)) {
-    const color = Object.values(p.colors)[0];
-    if (!color) continue;
-    const distance = [1, 3, 5].reduce(
-      (n, i) =>
-        n +
-        (parseInt(color.slice(i, i + 2), 16) -
-          parseInt(hex.slice(i, i + 2), 16)) **
-          2,
-      0,
-    );
-    if (distance < min) {
-      min = distance;
-      best = p.id;
-    }
-  }
-  return best;
-}
 function position(code: string, cfg: WardrobeConfig) {
   const item = cfg.items[code]!;
   return item.slot === "accessory" ? (item.area ?? code) : item.slot;
@@ -304,30 +282,3 @@ export const WardrobeSchema = schema.refine((cfg) => {
     Object.hasOwn(cfg.items, code),
   );
 }, "Giữ nguyên cấu tạo trang phục và giá dương cho món bán");
-
-export const LEGACY_BUNDLES: Record<string, string> = {
-  male_01_aodai: "hac-van",
-  female_01_aodai: "mai-xuan",
-};
-export function legacyBundle(preset: string) {
-  return LEGACY_BUNDLES[preset];
-}
-export function legacyOutfit(
-  preset: string,
-  colors: Record<"hair" | "top" | "bottom", string>,
-  cfg = WARDROBE_CONFIG,
-): Wear {
-  const code = legacyBundle(preset);
-  const bundle = code && cfg.presets[code];
-  if (bundle)
-    return { body: bundle.body, items: bundle.items, colors: bundle.colors };
-  const outfit = starterOutfit(preset.startsWith("female_") ? "nu" : "nam");
-  for (const item of outfit.items) {
-    const slot = cfg.items[item]!.slot;
-    if (slot === "top" || slot === "bottom" || slot === "hair") {
-      const id = nearestPalette(item, colors[slot]);
-      if (id) outfit.colors[item] = id;
-    }
-  }
-  return outfit;
-}

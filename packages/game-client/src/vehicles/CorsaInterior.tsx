@@ -251,7 +251,7 @@ function CenterPanel({ vent, family, night }: CenterPanelProps) {
       ctx.fillRect(0, 0, 384, 192);
       ctx.fillStyle = "#86ebe4";
       ctx.font = "bold 19px sans-serif";
-      ctx.fillText("AVORIA   /   FM", 24, 36);
+      ctx.fillText("XÓM VƯỜN   /   FM", 24, 36);
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 50px monospace";
       ctx.fillText("98.6", 24, 103);

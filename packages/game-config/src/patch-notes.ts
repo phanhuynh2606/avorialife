@@ -23,7 +23,6 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
   market: "Chợ Trời",
   chat: "Trò chuyện",
   wardrobe: "Tủ đồ",
-  characters: "Nhân vật và trang phục",
   minigame: "Trò chơi",
   events: "Sự kiện",
   shipper: "Giao hàng và gọi xe Crab",

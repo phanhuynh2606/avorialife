@@ -48,7 +48,7 @@ export { FarmHerd } from "./livestockLayer";
 export { PondWater } from "./pond";
 export { FarmCrops } from "./crops";
 export { AVATAR_CLIPS, type AvatarClip } from "./avatar/constants";
-export { PresetAvatar, type PresetColors } from "./avatar/PresetAvatar";
+export { PresetAvatar } from "./avatar/PresetAvatar";
 export { ToolProp, TOOL_IDS, type ToolId } from "./tools";
 
 export { HANOI_MODELS } from "@avoria/assets-manifest";

@@ -22,6 +22,7 @@ import {
 } from "@avoria/contracts";
 import {
   FUEL_STATIONS,
+  CITY_PRESENCE_PREFIX,
   LICENSE_CENTER_POI,
   drivingGroundZone,
   drivingGroundWalkable,
@@ -53,7 +54,7 @@ import { registerInteriorHandlers } from "./interior/gateway";
 import { registerChatHandlers } from "./chat/gateway";
 import { registerJobHandlers } from "./jobs/gateway";
 import type { JobStore } from "./jobs/store";
-import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
+import { MinigameHub, type HubDeps, type MinigameWalletStore } from "./minigame/hub";
 import { authenticateSocket, isCurrentSession, type GameSocket, type SocketData, type WalkingPet } from "./socket-auth";
 import { createVehicleRuntime, type VehicleStore } from "./vehicles/runtime";
 import { createVisitChecks, type VisitStore } from "./zone/visits";
@@ -93,7 +94,7 @@ export interface CheckpointStore {
   ): Promise<unknown>;
 }
 
-export const presenceKey = (playerId: string) => `presence:${playerId}`;
+export const presenceKey = (playerId: string) => CITY_PRESENCE_PREFIX + playerId;
 
 export function createRealtimeServer(
   server: http.Server,
@@ -111,6 +112,7 @@ export function createRealtimeServer(
     minigameInviteBlocked?(a: string, b: string): Promise<boolean>;
     minigameWallet?: MinigameWalletStore;
     minigamePlayed?(playerIds: string[]): void;
+    freeMatchFinished?: HubDeps["freeMatchFinished"];
     onZoneJoin?(playerId: string): void;
     minigameBot?: BotRunner;
     vehicles?: VehicleStore;
@@ -193,6 +195,7 @@ export function createRealtimeServer(
       config: opts.minigameConfig,
       wallet: opts.minigameWallet,
       played: opts.minigamePlayed,
+      freeMatchFinished: opts.freeMatchFinished,
       botMove: opts.minigameBot,
       rooms: (venue) =>
         [...io.of("/").adapter.rooms]
@@ -337,7 +340,7 @@ export function createRealtimeServer(
       vehicleUpgrades: d.riding && !d.interior?.exam ? d.vehicleUpgrades : undefined,
       vehiclePlate: d.riding && !d.interior?.exam ? d.vehiclePlate : undefined,
       guildTag: d.guildTag, guildBadge: d.guildBadge,
-      ...(d.look ? { look: { preset: d.look.preset, colors: d.look.colors }, outfit: d.look.outfit } : {}),
+      outfit: d.look?.outfit,
       ...(d.marriage ? d.marriage : {}),
       petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
       petName: d.interior ? null : d.walkingPet?.name ?? null,

@@ -28,11 +28,11 @@ export function PublicHeader({ account }: PublicHeaderProps) {
         <Link
           className={styles.brand}
           href="/"
-          aria-label="Avoria Life — Trang chủ"
+          aria-label="Xóm Vườn — Trang chủ"
           prefetch={false}
         >
-          <img src="/brand/icon.webp" alt="" width={36} height={36} />
-          <span>Avoria Life</span>
+          <img src="/brand/xomvuon-icon.webp" alt="" width={36} height={36} />
+          <span>Xóm Vườn</span>
         </Link>
         <nav aria-label="Điều hướng chính">
           <ul className={styles.navList}>

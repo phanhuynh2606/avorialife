@@ -33,7 +33,7 @@ interface Me {
   };
   wallet: { gold: string; gems: number; tickets?: number } | null;
   character:
-    | (RealtimeLook & { appearanceSetAt: string | null; owned: string[] })
+    | (RealtimeLook & { appearanceSetAt: string | null })
     | null;
   home: { houseLevel: number } | null;
 }
@@ -93,7 +93,7 @@ export function usePlayProfile(onPetGrowth: (message: string) => void) {
       const play = navigator.onLine && !document.hidden && pulse.current ? `?play=${pulse.current.id}` : "";
       const me = await api<Me>(`v1/characters/me${play}`);
       if (!me.character?.appearanceSetAt) return router.replace("/create");
-      const next = { preset: me.character.preset, colors: me.character.colors, outfit: me.character.outfit };
+      const next = { outfit: me.character.outfit };
       // Giữ tham chiếu khi ngoại hình chưa đổi để cảnh không dựng lại mỗi phút.
       setLook((prev) =>
         JSON.stringify(prev) === JSON.stringify(next) ? prev : next,

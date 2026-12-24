@@ -12,6 +12,11 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { mergedBody } from "../src/avatar/merge-parts";
+import { clipFitter } from "../src/avatar/retarget";
+import { relaxHands } from "../src/avatar/relax-hands";
+
 export const MODELS = new URL(
   "../../../apps/web/public/models/characters/",
   import.meta.url,
@@ -122,6 +127,15 @@ export async function loadGaitGlb(url: URL) {
     gltf.scene.updateMatrixWorld(true);
   }
   return gltf;
+}
+
+/** Thân người chơi mặc đồ, chuẩn bị như lúc vào game: tay thả lỏng, `fit` khớp động tác chung sang thân này. */
+export async function loadBody(body: "nam" | "nu") {
+  const base = await loadGaitGlb(new URL(`wardrobe/${body}/base.glb`, MODELS));
+  const scene = clone(mergedBody(base.scene, clone));
+  const ref = (await loadGaitGlb(new URL("rest-skeleton.glb", MODELS))).scene;
+  relaxHands(scene, ref);
+  return { scene, fit: clipFitter(scene, ref) };
 }
 
 export function shoeVertices(mesh: SkinnedMesh, side: string) {

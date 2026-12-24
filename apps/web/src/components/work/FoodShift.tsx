@@ -1,5 +1,6 @@
 "use client";
 
+import { useSetting } from "../../lib/settings";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { CareerIntent, CareerView, Dining, JobStateEvent } from "@avoria/contracts";
@@ -21,6 +22,7 @@ interface DiningProps {
 }
 
 export function DiningShift({ shift, tables, now, total, send, onFailed, onMinimize }: DiningProps) {
+  const low = useSetting("quality") === "Thấp";
   const [selected, select] = useState(0);
   const [quitting, setQuitting] = useState(false);
   const [wrong, setWrong] = useState<number>();
@@ -73,6 +75,7 @@ export function DiningShift({ shift, tables, now, total, send, onFailed, onMinim
       }
       stage={
         <FoodCounter
+          low={low}
           tables={tables}
           chef={!!shift.chef}
           partner={!!shift.partner}
@@ -109,6 +112,7 @@ interface StallProps {
 }
 
 export function StallShift({ stall, left, now, onAct, onFailed, onQuit }: StallProps) {
+  const low = useSetting("quality") === "Thấp";
   const recipe = STALL_RECIPES.find((r) => r.code === stall.orderCode)!;
   const remaining = Math.max(0, stall.orderEndsAt - Math.max(now, stall.orderStartedAt));
   const previous = useRef(stall);
@@ -142,7 +146,7 @@ export function StallShift({ stall, left, now, onAct, onFailed, onQuit }: StallP
       compact
       left={left}
       onQuit={onQuit}
-      stage={<FoodCounter stall={stall} act={onAct} onFailed={onFailed} />}
+      stage={<FoodCounter low={low} stall={stall} act={onAct} onFailed={onFailed} />}
     >
       <strong>
         {recipe.name} · {Math.ceil(remaining / 1000)}s

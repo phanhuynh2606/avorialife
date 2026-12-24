@@ -23,7 +23,7 @@ async function main() {
   console.log(`Đã tạo admin ${email}`);
   console.log(`TOTP secret: ${totpSecret}`);
   console.log(
-    `otpauth://totp/Avoria%20Admin:${encodeURIComponent(email)}?secret=${totpSecret}&issuer=Avoria`,
+    `otpauth://totp/XomVuon%20Admin:${encodeURIComponent(email)}?secret=${totpSecret}&issuer=XomVuon`,
   );
   await prisma.$disconnect();
 }

@@ -27,6 +27,33 @@ const prisma = {
 const guard = new AdminGuard(jwt, reflector, prisma);
 
 describe("AdminGuard", () => {
+  it("lịch sử trực tuyến yêu cầu phiên Admin đang hoạt động", async () => {
+    const { AdminController } = await import("../src/modules/admin/admin.controller");
+    const realGuard = new AdminGuard(jwt, new Reflector(), prisma);
+    await expect(realGuard.canActivate({
+      ...ctx(""),
+      getHandler: () => AdminController.prototype.presenceHistory,
+    })).rejects.toMatchObject({ status: 401 });
+  });
+  it.each(["market", "jobs", "guilds", "games"] as const)(
+    "chỉ OWNER gọi được trang theo dõi %s",
+    async (endpoint) => {
+      const { AdminObservationsController } = await import("../src/modules/admin/admin-observations.controller");
+      const realGuard = new AdminGuard(jwt, new Reflector(), prisma);
+      for (const [id, status] of [["owner", 200], ["operator", 403], ["x", 403], ["off", 401]] as const) {
+        const token = await jwt.signAsync(
+          { sub: id, role: "OWNER", typ: "admin" },
+          { secret: adminJwtSecret() },
+        );
+        const result = realGuard.canActivate({
+          ...ctx(token),
+          getHandler: () => AdminObservationsController.prototype[endpoint],
+        });
+        if (status === 200) await expect(result).resolves.toBe(true);
+        else await expect(result).rejects.toMatchObject({ status });
+      }
+    },
+  );
   it.each([["owner", true], ["operator", true], ["x", false]])(
     "kiểm quyền đặt lại mật khẩu theo vai trò DB của %s",
     async (adminId, allowed) => {
@@ -85,6 +112,23 @@ describe("AdminGuard", () => {
   });
 });
 
+it("giám sát báo thiếu số liệu nếu Redis ngừng đáp ứng sau PING", async () => {
+  const { AdminService } = await import("../src/modules/admin/admin.service");
+  const redis = {
+    ping: async () => 1,
+    scanEntries: async () => { throw new Error("Redis offline"); },
+  };
+  const db = { $queryRaw: async () => [{ "?column?": 1 }] };
+  const service = new AdminService(
+    db as unknown as ConstructorParameters<typeof AdminService>[0],
+    {} as ConstructorParameters<typeof AdminService>[1],
+    {} as ConstructorParameters<typeof AdminService>[2],
+    jwt,
+    redis as unknown as ConstructorParameters<typeof AdminService>[4],
+  );
+  await expect(service.live()).resolves.toMatchObject({ online: null });
+});
+
 describe("Chống dùng lại mã TOTP & chặn token sau khi ban", () => {
   const fakeRedis = () => {
     const m = new Map<string, string>();
@@ -121,6 +165,19 @@ describe("Chống dùng lại mã TOTP & chặn token sau khi ban", () => {
     expect(await s.validate(null, payload)).toEqual(payload);
     await redis.set("banned:acc1", "1", 900);
     await expect(s.validate(null, payload)).rejects.toThrow(/khóa/);
+  });
+
+  it("ghi dấu hoạt động vườn sau xác thực và request vẫn thành công khi ghi Redis lỗi", async () => {
+    const { JwtStrategy } = await import("../src/modules/auth/strategies/jwt.strategy");
+    const { vi } = await import("vitest");
+    const redis = {
+      get: async (key: string) => key === "auth:sid:acc1" ? "A" : null,
+      set: vi.fn().mockRejectedValue(new Error("Redis offline")),
+    };
+    const strategy = new JwtStrategy(redis as unknown as ConstructorParameters<typeof JwtStrategy>[0]);
+    const payload = { sub: "acc1", playerId: "p1", username: "u", sid: "A" };
+    await expect(strategy.validate({ method: "GET", path: "/v1/livestock/barns" }, payload)).resolves.toEqual(payload);
+    expect(redis.set).toHaveBeenCalledWith("presence-api:p1", "1", 90);
   });
 
   it("máy khác đăng nhập (mã phiên mới) thì token máy cũ bị từ chối, token máy mới vẫn qua", async () => {

@@ -501,7 +501,7 @@ export function CityPoiNav({
               className={`cm-dialog${fullMode === "all" && zoom <= fitWidthZoom(boxAspect) * 1.05 ? " cm-overview" : ""}`}
               role="dialog"
               aria-modal="true"
-              aria-label="Bản đồ Avoria Life"
+              aria-label="Bản đồ Xóm Vườn"
             >
               {/* Thanh đầu bản đồ gọn gàng + bộ lọc nổi phía trên */}
               <header className="cm-head">
@@ -510,7 +510,7 @@ export function CityPoiNav({
                     <Icon.map />
                   </span>
                   <div>
-                    <h2>Bản đồ Làng & Phố Avoria</h2>
+                    <h2>Bản đồ Xóm Vườn & Phố</h2>
                     <small>
                       {ZONES[zoneId].name} · Chạm công trình để xem lộ trình
                     </small>

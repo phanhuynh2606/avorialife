@@ -229,7 +229,7 @@ export function TailorDecor({ def }: { def: NpcShopDef }) {
           />
         </mesh>
       ))}
-      <ZoneSign name={def.name} x={def.w / 2} y={0.2} h={3.45} size={4.3} />
+      <ZoneSign name={def.name} x={def.w / 2} y={0.2} h={3.45} size={4.3} onWall />
     </>
   );
 }

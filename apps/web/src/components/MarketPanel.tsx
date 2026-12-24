@@ -5,12 +5,12 @@ import { ApiRoutes } from "@avoria/contracts";
 import { getGameDayKey, POIS, POI_SERVICE } from "@avoria/game-config";
 import { api } from "../lib/api";
 import { Icon } from "./icons";
-import { ItemIcon } from "./ItemIcon";
+import { exactItemIcon, ItemIcon } from "./ItemIcon";
 import { AlertDialog, GamePanel } from "./ui";
 import { usePurchaseConfirmation } from "../hooks/use-purchase-confirmation";
 import { usePanelAction } from "../hooks/use-panel-action";
 import { GameSelect } from "./GameSelect";
-import type { GameBridge } from "@avoria/game-client/bridge";
+import { selectMarketStalls, type GameBridge } from "@avoria/game-client/bridge";
 import { guildMarketFee } from "@avoria/domain";
 import styles from "./MarketPanel.module.css";
 
@@ -70,26 +70,26 @@ export function watchMarket(bridge: GameBridge, signal: AbortSignal) {
   async function refresh() {
     const [rows, npc] = await Promise.all([getListings(), getNpc()]);
     if (signal.aborted) return;
-    // API xếp giá tăng dần. Mỗi người có một sạp đại diện cho món rẻ nhất.
-    const stalls = rows
-      .filter((r, i) => rows.findIndex((x) => x.seller.username === r.seller.username) === i)
-      .slice(0, 8)
-      .map((r) => ({
-        id: r.id,
-        label: (
-          <>
-            <ItemIcon code={r.itemCode} size={36} />
-            <span className={styles.sign}>
-              {r.seller.displayName}
-              <br />
-              {r.itemName} · {r.unitPrice} Xu
-            </span>
-          </>
-        ),
-      }));
+    const stalls = selectMarketStalls(rows).map(({ listing: r, goods }) => ({
+      id: r.id,
+      goods: goods.map((item) => ({ ...item, icon: exactItemIcon(item.code) })),
+      label: (
+        <>
+          <ItemIcon code={r.itemCode} size={36} />
+          <span className={styles.sign}>
+            {r.seller.displayName}
+            <br />
+            {r.itemName} · {r.unitPrice} Xu
+          </span>
+        </>
+      ),
+    }));
     bridge.send({
       type: "marketStalls",
       stalls,
+      counterGoods: npc.map(({ code, name, perPlayer, bought }) => ({
+        code, name, quantity: Math.max(0, perPlayer - bought), icon: exactItemIcon(code),
+      })),
       counter: (
         <span className="sr-prompt">
           {npc.map((i) => (
@@ -99,7 +99,12 @@ export function watchMarket(bridge: GameBridge, signal: AbortSignal) {
       ),
     });
   }
-  const poll = () => void refresh().catch(() => undefined);
+  let pending = false;
+  const poll = () => {
+    if (pending) return;
+    pending = true;
+    void refresh().catch(() => undefined).finally(() => { pending = false; });
+  };
   poll();
   const timer = window.setInterval(poll, 30000);
   signal.addEventListener("abort", () => window.clearInterval(timer), { once: true });

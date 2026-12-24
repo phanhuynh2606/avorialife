@@ -4,16 +4,29 @@ import { Euler, PerspectiveCamera, Vector3 } from "three/webgpu";
 import { beginImpactShot, frameImpact, impactTime, NO_SHOT } from "../src/hanoi/impact-camera";
 import { createPool } from "../src/vehicles/TireTrails";
 import { applyRock, brakeEffects, brakeLight, cameraShake, impactRock, impactSmoke, INITIAL_VISUALS, QUIET, signalImpact } from "../src/hanoi/ambient-effects";
-import { SHIPPER_CONFIG, SIGNAL_PHASE, signalPhase, HANOI_VEHICLE_FOOTPRINTS, maxUpgradeLevel, toHanoiWorld, vehicleSpeed, type HanoiAmbientTrack } from "@avoria/game-config";
+import { SHIPPER_CONFIG, SIGNAL_PHASE, signalPhase, HANOI_VEHICLE_FOOTPRINTS, maxUpgradeLevel, toHanoiWorld, vehicleSpeed, VEHICLES, type HanoiAmbientTrack } from "@avoria/game-config";
 import { setDynamicGroup, vehicleHitsDynamic } from "../src/dynamic-colliders";
 import { moveCityVehicle } from "../src/hanoi/vehicle-motion";
 import {
   ambientDensity,
+  countStreetPlayers,
   overlap,
   spawnRoadUser,
   stepRoadUser,
   type RoadUser,
 } from "../src/hanoi/ambient-traffic";
+
+it("lets each real player replace one bot of the same kind", () => {
+  expect(countStreetPlayers([])).toEqual({ walker: 0, motorbike: 0, car: 0 });
+  expect(
+    countStreetPlayers([
+      {},
+      { riding: false, vehicle: "scooter" },
+      { riding: true, vehicle: "bicycle" },
+      { riding: true, vehicle: Object.keys(VEHICLES).find((code) => VEHICLES[code]!.kind === "car")! },
+    ]),
+  ).toEqual({ walker: 2, motorbike: 1, car: 1 });
+});
 
 it("uses Vietnam rush hours, with quieter traffic overnight and no extra peak instances", () => {
   for (const [start, end] of [

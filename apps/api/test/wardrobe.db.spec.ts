@@ -2,7 +2,6 @@ import { PlayerProfileSchema } from "@avoria/contracts";
 import { randomUUID } from "node:crypto";
 import { describe, it, expect, afterAll } from "vitest";
 import {
-  Prisma,
   PrismaClient,
   InsufficientBalanceError,
 } from "@avoria/database";
@@ -85,8 +84,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Tủ đồ trên PostgreSQL", () => 
     );
     cfg.wardrobe.items["hat-cap"]!.enabled = false;
     await service.setOutfit(id, dyed);
-    await db.playerPreset.create({
-      data: { playerId: id, preset: "female_01_aodai" },
+    await db.playerWardrobe.create({
+      data: { playerId: id, kind: "preset", code: "mai-xuan" },
     });
     const set = cfg.wardrobe.presets["mai-xuan"]!;
     await service.setOutfit(id, {
@@ -101,10 +100,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Tủ đồ trên PostgreSQL", () => 
         randomUUID(),
       ),
     ).rejects.toThrow("Đã sở hữu");
-    await db.character.update({
-      where: { playerId: id },
-      data: { preset: "female_01_aodai", outfit: Prisma.DbNull },
-    });
     const profile = await service.getMyProfile(id);
     expect(
       PlayerProfileSchema.parse(JSON.parse(JSON.stringify(profile))).character

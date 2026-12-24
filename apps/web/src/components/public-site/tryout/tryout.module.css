@@ -3,7 +3,8 @@
 .phone button,
 .quiz button,
 .car button,
-.clothes button {
+.clothes button,
+.yard button {
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
@@ -12,6 +13,7 @@
 .garden ul,
 .apps,
 .cars,
+.decor,
 .wear {
   margin: 0;
   padding: 0;
@@ -449,6 +451,144 @@
   border-color: #2b1206;
 }
 
+/* Tự dựng nhà và bày sân */
+.yard {
+  display: grid;
+  gap: 20px;
+}
+
+.yardStage {
+  position: relative;
+  grid-column: 1 / -1;
+  block-size: clamp(380px, 52vw, min(720px, 72vh));
+  margin-inline: calc(var(--gutter) * -1);
+  overflow: hidden;
+  background: #b9dcef;
+}
+
+.yardStage > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.yardStage > p,
+.building {
+  position: absolute;
+  inset: auto auto 24px 50%;
+  z-index: 1;
+  translate: -50% 0;
+  padding: 12px 22px;
+  border-radius: 99px;
+  background: #fff;
+  color: var(--leaf);
+  font-weight: 700;
+}
+
+.houseLevels {
+  position: absolute;
+  inset: 16px auto auto 16px;
+  display: flex;
+  padding: 4px;
+  border-radius: 99px;
+  background: #fff;
+}
+
+.yard .houseLevels button {
+  min-block-size: 44px;
+  padding-inline: 18px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--leaf);
+  font-weight: 700;
+}
+
+.yard .houseLevels button[aria-pressed="true"] {
+  background: var(--leaf);
+  color: #fff;
+}
+
+.yardInfo {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.yardInfo h3 {
+  font-size: clamp(1.6rem, 2.8vw, 2.4rem);
+}
+
+.yardTools {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.yardTools > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.yardTools button {
+  min-block-size: 48px;
+  padding-inline: 24px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--leaf);
+  color: #fff;
+  font-weight: 700;
+}
+
+.yardTools button + button {
+  background: #fff;
+  color: var(--leaf);
+}
+
+.decor {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+  margin-inline: calc(var(--gutter) * -1);
+  padding: 4px var(--gutter) 14px;
+  overflow-x: auto;
+  scroll-padding-inline: var(--gutter);
+}
+
+.decor li {
+  flex: 0 0 124px;
+}
+
+.decor button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 10px 6px 12px;
+  border: 3px solid transparent;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 60%);
+  color: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.decor button:hover {
+  background: #fff;
+}
+
+.decor button[aria-pressed="true"] {
+  border-color: var(--leaf);
+  background: #fff;
+}
+
 /* Phòng thử đồ */
 .clothes {
   display: grid;
@@ -632,6 +772,10 @@
 
   .seeds ul {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .yard .houseLevels button {
+    padding-inline: 13px;
   }
 
   .dock a {

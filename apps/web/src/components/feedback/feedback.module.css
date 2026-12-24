@@ -23,7 +23,7 @@
 }
 
 .board button:not(:global(.game-select-trigger)),
-.board input,
+.board.board input,
 .board textarea {
   padding: 8px 12px;
   min-block-size: 44px;
@@ -50,7 +50,7 @@
   opacity: 0.62;
 }
 .board button:not(:global(.game-select-trigger))[aria-pressed="true"],
-.toolbar > button,
+.board .toolbar > button:not(:global(.game-select-trigger)),
 .board button:not(:global(.game-select-trigger))[type="submit"] {
   color: var(--fb-paper, #fff6e0);
   background: var(--fb-action, #5a4528);

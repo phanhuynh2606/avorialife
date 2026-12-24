@@ -757,13 +757,13 @@ export class Simulation {
       this.hasBicycle = true;
       return true;
     }
-    const outfit = Object.values(CONFIG.characters.presets)
+    const outfit = Object.values(CONFIG.wardrobe.presets)
       .filter(
         (preset) =>
           preset.enabled &&
           preset.priceXu > 0 &&
           preset.unlockLevel <= this.level &&
-          preset.basePreset === CONFIG.characters.defaultPreset,
+          preset.body === "nam",
       )
       .sort((a, b) => a.priceXu - b.priceXu)[0];
     if (

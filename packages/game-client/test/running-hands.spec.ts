@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { AnimationClip, AnimationMixer, Vector3 } from "three/webgpu";
 import { relaxRunningHands } from "../src/avatar/PresetAvatar";
-import { loadGaitGlb, MODELS } from "./gait-mesh";
+import { loadBody } from "./gait-mesh";
 
-it.each(["male_01", "male_02", "female_01", "female_02"])(
+it.each(["nam", "nu"] as const)(
   "khép hờ ngón theo rig riêng và không xoắn cổ tay: %s",
   async (preset) => {
-    const { scene } = await loadGaitGlb(new URL(`${preset}.glb`, MODELS));
+    const { scene } = await loadBody(preset);
     const hands = ["Left", "Right"].map((side) => {
       const hand = scene.getObjectByName(`mixamorig${side}Hand`)!;
       return {

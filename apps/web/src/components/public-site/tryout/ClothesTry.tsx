@@ -53,7 +53,7 @@ export function ClothesTry() {
           <>
             <SceneBoundary message="Máy này chưa mở được phòng thử đồ 3D.">
               <Preview
-                preset={{ id: "outfit", colors: { top: "", bottom: "", hair: "" }, clip: waving ? "waving" : "idle", outfit }}
+                preset={{ clip: waving ? "waving" : "idle", outfit }}
                 view={[1.1, 1.3, 3.1, 0, 0.88, 0]}
                 orbit
                 height={520}
@@ -65,7 +65,7 @@ export function ClothesTry() {
           </>
         ) : (
           <>
-            <img src="/images/landing/shot-tiem-may.webp" alt="Mặc đầm dạ hội trong Tiệm May Chị Lan" loading="lazy" decoding="async" />
+            <img src="/images/landing/shot-tiem-may.webp?v=2" alt="Mặc đầm dạ hội trong Tiệm May Chị Lan" loading="lazy" decoding="async" />
             <button type="button" className={styles.start} onClick={() => setLive(true)}>Mở phòng thử đồ</button>
           </>
         )}

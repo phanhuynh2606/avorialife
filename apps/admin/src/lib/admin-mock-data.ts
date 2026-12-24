@@ -105,7 +105,6 @@ export type ConfigDomain =
   | "minigame"
   | "events"
   | "wardrobe"
-  | "characters"
   | "shipper"
   | "jobs"
   | "fishing"

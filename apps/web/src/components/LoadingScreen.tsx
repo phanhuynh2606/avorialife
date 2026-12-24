@@ -16,7 +16,7 @@ export interface LoadingScreenProps {
   label?: string;
   /** Mô tả ngắn dưới ảnh/logo (tên khu vực, bước đang nạp…). */
   description?: string;
-  /** Ảnh minh hoạ/logo tuỳ chỉnh; mặc định logo Avoria Life. */
+  /** Ảnh minh hoạ/logo tuỳ chỉnh; mặc định logo Xóm Vườn. */
   image?: string;
   imageAlt?: string;
   /** Ảnh nền toàn màn hình (thay thế nền đồi cỏ mặc định khi truyền vào). */
@@ -42,8 +42,8 @@ export function LoadingScreen({
   backLabel = "Về vườn",
   label = "Đang vào vườn…",
   description,
-  image = "/brand/official.webp",
-  imageAlt = "Avoria Life",
+  image = "/brand/xomvuon-logo.webp",
+  imageAlt = "Xóm Vườn",
   backgroundImage,
   backgroundPending,
   progress,
@@ -72,7 +72,7 @@ export function LoadingScreen({
     return () => clearInterval(id);
   }, [firstTip, tips.length]);
   const pct = progress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(progress)));
-  const isCustomImg = image !== "/brand/official.webp";
+  const isCustomImg = image !== "/brand/xomvuon-logo.webp";
   const showBackground = backgroundImage && backgroundImage !== failedBackground;
   return (
     <div className={showBackground || backgroundPending ? "ls ls--picture" : "ls"}>

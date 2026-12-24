@@ -1,9 +1,13 @@
 import * as THREE from "three/webgpu";
 import {
   attribute,
+  float,
   mix,
   positionGeometry,
   texture,
+  uniformArray,
+  uv,
+  vec2,
   vec3,
   vertexColor,
 } from "three/tsl";
@@ -13,7 +17,7 @@ import {
   animateWheels,
   bindCarWheels,
 } from "./ambient-wheels";
-import { createAmbientMesh, type AmbientKind } from "./ambient-models";
+import { createAmbientMesh, type VehicleKind } from "./ambient-models";
 
 export const STREET_RIDERS = "/models/characters/street-riders.glb";
 
@@ -292,8 +296,56 @@ export function createAmbientVehicleMesh(
   };
 }
 
+const WALKERS = ["nam", "nam-hoodie", "nu", "nu-aodai"];
+/** Mỗi người đi bộ có bản gần rồi bản xa, xếp cạnh nhau. */
+export const WALKER_URLS = WALKERS.flatMap((name) =>
+  ["", "-far"].map((lod) => `/models/npcs/walkers/${name}${lod}.glb`),
+);
+export const SHIRT_COLORS = [
+  "#f4f1ea", "#a9cfe0", "#6f93b8", "#c4614c", "#dba53a", "#8fae7c", "#e3a7a9", "#4a5568",
+].map((color) => new THREE.Color(color));
+export const PANTS_COLORS = [
+  "#3f5a7d", "#2c2f36", "#6d7077", "#a18a63", "#63493a", "#e5dccb",
+].map((color) => new THREE.Color(color));
+const STRIDE = 1.41;
+
+export function createWalker(scene: THREE.Group, count: number) {
+  const body = scene.children[0];
+  if (!body || !isAmbientModelMesh(body) || !body.material.map)
+    throw new Error("Walker must have one mesh and a pose texture");
+
+  const geometry = body.geometry.clone();
+  geometry.computeVertexNormals();
+  const motion = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  const paint = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  geometry.setAttribute("ambientMotion", motion.setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute("ambientPaint", paint.setUsage(THREE.DynamicDrawUsage));
+  const material = new AmbientMaterial({ roughness: 0.9 });
+  // Sample one column per vertex. Both backends interpolate the wrap between poses.
+  const poses = body.material.map;
+  poses.colorSpace = THREE.NoColorSpace;
+  poses.generateMipmaps = false;
+  poses.minFilter = poses.magFilter = THREE.LinearFilter;
+  poses.wrapT = THREE.RepeatWrapping;
+  const walk = attribute<"vec3">("ambientMotion", "vec3");
+  // The planted foot travels 0.57 m over 8 of the clip's 19.84 frames.
+  const phase = walk.x.div(STRIDE).add(0.5 / 12);
+  const sample = texture(poses, vec2(uv().x, phase)).level(float(0));
+  material.localPosition = sample.rgb.mul(vec3(1, 255 / 128, 1.5)).sub(vec3(0.5, 0, 0.75));
+  // Áo lấy màu riêng từng người, quần lấy theo số thứ tự trong bảng ở motion.y.
+  const pants = uniformArray<"vec3">(PANTS_COLORS.map(({ r, g, b }) => new THREE.Vector3(r, g, b)), "vec3").element(walk.y.add(0.5).toInt());
+  const outfit = uv().y.greaterThan(0.75).select(pants, attribute<"vec3">("ambientPaint", "vec3"));
+  material.colorNode = uv().y.greaterThan(0.25).select(outfit, vertexColor().rgb);
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.name = "hanoi-ambient-walker";
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  return { mesh, geometry, material, motion, paint, capacity: count, textured: true };
+}
+
 export function createAmbientFleet(
-  kind: AmbientKind,
+  kind: VehicleKind,
   count: number,
   models: (THREE.Group | undefined)[] = [],
   riders?: THREE.Group,

@@ -22,7 +22,6 @@ import { barnFeet } from "./player-walk";
 import { surfaceTexture } from "./surface-textures";
 import { restoreGeometry } from "./geometry-transfer";
 import type { FarmGeometryResponse } from "./farm/farm-geometry";
-import { keepYardWorkerForCity } from "./hanoi/geometry-resource";
 
 export { FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, POND_LEVEL, houseFootprint, houseSize, innerFences, insidePond, pondFloor } from "./farm/layout";
 
@@ -440,12 +439,11 @@ export function Yard({ unlocked = 6, houseLevel = 1, quality = "Trung", onReady 
       publish(buildYardGeometry(unlocked, houseLevel));
     };
     try {
-      worker = new Worker(new URL("./scene-geometry.worker.js", import.meta.url), { type: "module" });
+      worker = new Worker(new URL("./light-geometry.worker.js", import.meta.url), { type: "module" });
       worker.onmessage = ({ data }: MessageEvent<FarmGeometryResponse>) => {
         if (data.kind !== "yard") return;
         publish(data.geos.map(([part, geometry]) => [part, restoreGeometry(geometry)] as const));
-        if (worker) keepYardWorkerForCity(worker);
-        worker = undefined;
+        worker?.terminate();
       };
       worker.onerror = fallback;
       worker.onmessageerror = fallback;

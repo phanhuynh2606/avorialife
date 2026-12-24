@@ -15,6 +15,7 @@ on:
       - "packages/game-config/**"
       - "packages/shared/**"
       - "infra/docker/backend.Dockerfile"
+      - "infra/compose/docker-compose.prod.yml"
       - ".dockerignore"
       - "package.json"
       - "pnpm-lock.yaml"

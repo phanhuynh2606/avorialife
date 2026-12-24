@@ -31,3 +31,22 @@
 
 /minigames/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+# Trang trong game, tài khoản và phòng thử không đưa lên máy tìm kiếm.
+/play
+  X-Robots-Tag: noindex
+
+/create
+  X-Robots-Tag: noindex
+
+/tai-khoan
+  X-Robots-Tag: noindex
+
+/forgot-password
+  X-Robots-Tag: noindex
+
+/reset-password
+  X-Robots-Tag: noindex
+
+/lab/*
+  X-Robots-Tag: noindex

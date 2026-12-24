@@ -14,7 +14,6 @@ import { MARRIAGE_CONFIG } from "./marriage";
 export * from "./vehicle-plates";
 export { PARK_POI_CODE } from "./world";
 import { PETS_CONFIG } from "./pets";
-import { CHARACTERS_CONFIG } from "./characters";
 import { TREE_AGE, NOTORIETY_TIERS, parseConfigPayload, type EnergyConfig, type GameplayConfig } from "./config";
 import {
   DAILY_QUEST_POOL,
@@ -738,7 +737,6 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   },
   chat: parseConfigPayload("chat", CHAT_CONFIG),
   wardrobe: WARDROBE_CONFIG,
-  characters: CHARACTERS_CONFIG,
   minigame: MINIGAME_CONFIG,
   // bản sao: client ghi đè VEHICLES bằng bản publish, mặc định seed phải giữ số gốc
   vehicles: JSON.parse(JSON.stringify(VEHICLES)) as typeof VEHICLES,
@@ -770,7 +768,6 @@ export * from "./side-quests";
 export * from "./decor";
 export * from "./room";
 
-export * from "./characters";
 export * from "./farm-npcs";
 export * from "./tutorial";
 export * from "./loading-tips";
@@ -799,6 +796,7 @@ export * from "./hanoi-roads";
 export { planHanoiAmbientPaths, type HanoiAmbientPaths, type HanoiAmbientTrack } from "./hanoi-ambient-paths";
 export { HANOI_STREET_POST, type HanoiStreetPlacement } from "./hanoi-street-life";
 export * from "./hanoi-districts";
+export * from "./player-presence";
 export * from "./hanoi-road-names";
 export { createHanoiWalk, HANOI_START, HANOI_LAKE } from "./hanoi-walk";
 export { findVault, PLAYER_HEIGHT, PLAYER_COLLISION_RADIUS, PLOT_FENCE_HEIGHT, PLOT_FENCE_SIGN, type VaultObstacle, type VaultPlan, type VaultSupport } from "./player-vault";

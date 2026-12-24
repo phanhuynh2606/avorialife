@@ -60,7 +60,7 @@ export function PublicAccountLink({
       prefetch={false}
     >
       {showName && character && (
-        <img src={characterPortrait(character.preset)} alt="" width={32} height={32} />
+        <img src={characterPortrait(character.body)} alt="" width={32} height={32} />
       )}
       <span>{href === "/tai-khoan" ? character?.displayName || "Tài khoản" : href === "/play" ? "Vào game" : "Đăng nhập"}</span>
     </Link>

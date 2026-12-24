@@ -516,7 +516,7 @@ function displayShadow(wheels: THREE.Object3D[]) {
   return texture;
 }
 
-const LOGO_URL = "/brand/logo.webp";
+const LOGO_URL = "/brand/xomvuon-icon.webp";
 
 function GlbVehicle({
   kind,

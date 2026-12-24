@@ -1,5 +1,4 @@
 import * as THREE from "three/webgpu";
-import { attribute, cos, positionLocal, sin, vec3 } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 import { AmbientMaterial, animateWheels } from "./ambient-wheels";
@@ -8,10 +7,10 @@ const TIRE = "#283039";
 const GLASS = "#476371";
 const LIGHT = "#fff4cb";
 const PAINT = "#dbdce0";
-const SKIN = "#d9a17b";
 const CLOTH = "#475267";
 
-export type AmbientKind = "car" | "motorbike" | "walker";
+export type VehicleKind = "car" | "motorbike";
+export type AmbientKind = VehicleKind | "walker";
 export const AMBIENT_COLORS = [
   "#fff5e1",
   "#f1a99c",
@@ -22,7 +21,7 @@ export const AMBIENT_COLORS = [
 ].map((c) => new THREE.Color(c));
 
 export function createAmbientMesh(
-  kind: AmbientKind,
+  kind: VehicleKind,
   count: number,
   rider?: "bicycle" | "ebike",
 ) {
@@ -86,7 +85,7 @@ export function createAmbientMesh(
       box(0.37, 0.14, 0.05, side * 0.52, 0.63, 1.85, LIGHT);
       box(0.31, 0.13, 0.05, side * 0.54, 0.63, -1.85, "#ff523f");
     }
-  } else if (kind === "motorbike") {
+  } else {
     if (!rider) {
       wheel(0, 0.63, 0.24, 0.1);
       wheel(0, -0.62, 0.24, 0.12);
@@ -132,15 +131,6 @@ export function createAmbientMesh(
         );
       }
     }
-  } else {
-    box(0.39, 0.58, 0.23, 0, 1.11, 0, PAINT);
-    part(new THREE.SphereGeometry(0.145, 8, 6).translate(0, 1.54, 0), SKIN);
-    box(0.25, 0.1, 0.24, 0, 1.65, -0.025, TIRE);
-    for (const side of [-1, 1]) {
-      box(0.145, 0.72, 0.16, side * 0.105, 0.42, 0, CLOTH, 0.82, side);
-      box(0.16, 0.09, 0.25, side * 0.105, 0.055, 0.045, TIRE, 0.82, side);
-      box(0.1, 0.49, 0.12, side * 0.25, 1.04, 0, PAINT, 1.28, -side);
-    }
   }
 
   const geometry = mergeGeometries(parts)!;
@@ -154,26 +144,7 @@ export function createAmbientMesh(
     vertexColors: true,
     roughness: 0.85,
   });
-  if (kind !== "walker") animateWheels(material);
-  else {
-    const traveled = attribute<"vec3">("ambientMotion", "vec3").x;
-    const joint = attribute<"vec4">("ambientJoint", "vec4");
-    const swing = sin(traveled.mul(5.7)).mul(0.54);
-    const angle = joint.z.mul(swing);
-    const y = positionLocal.y.sub(joint.x);
-    const z = positionLocal.z.sub(joint.y);
-    material.localPosition = vec3(
-      positionLocal.x,
-      y
-        .mul(cos(angle))
-        .sub(z.mul(sin(angle)))
-        .add(joint.x),
-      y
-        .mul(sin(angle))
-        .add(z.mul(cos(angle)))
-        .add(joint.y),
-    );
-  }
+  animateWheels(material);
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = `hanoi-ambient-${kind}`;
   mesh.count = 0;

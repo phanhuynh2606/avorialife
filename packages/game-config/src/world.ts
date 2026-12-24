@@ -514,7 +514,6 @@ export const POIS: PoiDef[] = [
   {
     code: "tiem_goi_dau",
     services: [POI_SERVICE.SALON],
-    // Chị Ngân chưa có model đứng phố, dùng địa chỉ tiệm để ghim Chuyện riêng.
     npc: "npc_chi_ngan",
     name: "Tiệm Gội Đầu Chị Ngân",
     zoneId: "z1_xom_cho",

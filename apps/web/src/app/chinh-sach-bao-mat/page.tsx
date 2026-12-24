@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { HelpPage } from "../../components/public-site/HelpPage";
 
-export const metadata = { title: "Chính sách bảo mật — Avoria Life" };
+export const metadata = {
+  title: "Chính sách bảo mật",
+  description:
+    "Xóm Vườn lưu những dữ liệu nào của người chơi, dùng để làm gì và cách yêu cầu xóa.",
+};
 
 export default function PrivacyPage() {
   return (
     <HelpPage title="Chính sách bảo mật">
       <h2>Dữ liệu tài khoản và trò chơi</h2>
       <p>
-        Avoria Life lưu email, mật khẩu đã băm, tên nhân vật và tiến độ trong
+        Xóm Vườn lưu email, mật khẩu đã băm, tên nhân vật và tiến độ trong
         game, gồm cấp độ, vườn, túi đồ và số dư tiền tệ. Game dùng dữ liệu này
         để đăng nhập, lưu tiến độ và hỗ trợ xử lý sự cố.
       </p>

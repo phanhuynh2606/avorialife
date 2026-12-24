@@ -8,7 +8,7 @@ import * as THREE from "three/webgpu";
 import { slotsOf, type Catalog } from "@avoria/game-config/wardrobe";
 import { OutfitParts, relaxHands, retarget, wardrobeUrl } from "@avoria/game-client/outfit";
 
-const MALE01 = "/models/characters/male_01.glb";
+const MALE01 = "/models/characters/rest-skeleton.glb";
 const ANIMS = "/models/characters/anims.glb?v=jog-20261210-2";
 const pinned = Number(
   new URLSearchParams(window.location.search).get("t") ?? NaN,

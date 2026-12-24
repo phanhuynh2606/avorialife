@@ -1,5 +1,5 @@
 // Quầy 3D dùng chung cho các nghề: camera sát quầy, đồ vật bấm được, khách đi tới và phản ứng.
-import { Html } from "@react-three/drei";
+import { Html, useGLTF } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as THREE from "three/webgpu";
@@ -63,6 +63,11 @@ interface WorkStageProps {
   children: ReactNode;
 }
 
+export function ModelPart({ src, name }: { src: string; name: string }) {
+  const { geometry, material } = useGLTF(src).nodes[name] as THREE.Mesh;
+  return <mesh geometry={geometry} material={material} dispose={null} />;
+}
+
 export function WorkStage({ view, background, onFailed, children }: WorkStageProps) {
   return (
     <Canvas
@@ -81,8 +86,8 @@ export function WorkStage({ view, background, onFailed, children }: WorkStagePro
       }}
     >
       <color attach="background" args={[background]} />
-      <hemisphereLight args={["#fff6e4", "#b99a78", 1.7]} />
-      <directionalLight position={[2.4, 4.5, 3.2]} intensity={2.1} color="#fff1d8" />
+      <hemisphereLight args={["#fff6e4", "#b99a78", 2.05]} />
+      <directionalLight position={[2.4, 4.5, 3.2]} intensity={1.68} color="#fff1d8" />
       <FitCamera {...view} />
       <Suspense fallback={null}>{children}</Suspense>
     </Canvas>

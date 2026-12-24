@@ -55,7 +55,9 @@ export class MoleService {
     if (!rules.enabled)
       throw new BadRequestException("Đuổi Chuột Đồng đang đóng");
     if (player.level < MOLE_MIN_LEVEL)
-      throw new BadRequestException(`Đuổi Chuột Đồng mở ở Cấp ${MOLE_MIN_LEVEL}`);
+      throw new BadRequestException(
+        `Đuổi Chuột Đồng mở ở Cấp ${MOLE_MIN_LEVEL}`,
+      );
 
     const durationSeconds = Math.ceil(rules.durationMs / 1000);
     const roundId = randomUUID();
@@ -79,6 +81,25 @@ export class MoleService {
       JSON.stringify(round),
       durationSeconds + SUBMIT_GRACE_SECONDS,
     );
+    // Ghi sẵn là bỏ dở, chơi xong mới đổi: đóng tab giữa chừng vẫn được đếm mà không cần dọn.
+    void this.prisma.minigameMatch
+      .create({
+        data: {
+          id: roundId,
+          tableId: roundId,
+          game: "mole",
+          venue: MOLE_GAME_POI,
+          economy: "free_chips",
+          stake: 0,
+          status: "REFUNDED",
+          startedAt: new Date(now),
+          endedAt: new Date(round.endsAt),
+        },
+        select: { id: true },
+      })
+      .catch((error: unknown) =>
+        console.error("[API] Không lưu được ván Đuổi Chuột Đồng", error),
+      );
     return { roundId, seed: round.seed, rules };
   }
 
@@ -161,6 +182,12 @@ export class MoleService {
       },
     );
     await this.redis.deleteIfEqual(activeKey(playerId), roundId);
+    if (!cancel)
+      void this.prisma.minigameMatch
+        .updateMany({ where: { id: roundId }, data: { status: "SETTLED" } })
+        .catch((error: unknown) =>
+          console.error("[API] Không cập nhật được ván Đuổi Chuột Đồng", error),
+        );
     return result;
   }
 }

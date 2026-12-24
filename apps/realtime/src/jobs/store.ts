@@ -26,10 +26,10 @@ export interface JobStore {
   level(playerId: string): Promise<number>;
   today(playerId: string, now: Date): Promise<JobToday>;
   /** Trả Xu + Phiếu Giải Trí (+ điểm Phố Sạch nếu Dọn rác) trong 1 transaction có khóa người chơi. */
-  pay(playerId: string, job: JobCode, xu: number, key: string, now: Date): Promise<JobPayResult>;
+  pay(playerId: string, job: JobCode, xu: number, key: string, now: Date, startedAt: Date): Promise<JobPayResult>;
 }
 
-type Db = Pick<PrismaClient, "$transaction" | "careerShift" | "player" | "ledgerTransaction" | "ledgerEntry" | "cleanStreetContribution" | "questProgress">;
+type Db = Pick<PrismaClient, "$transaction" | "careerShift" | "sideJobShift" | "player" | "ledgerTransaction" | "ledgerEntry" | "cleanStreetContribution" | "questProgress">;
 type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
 export function createPrismaJobStore(
@@ -84,9 +84,9 @@ export function createPrismaJobStore(
       );
     },
     today: (playerId, now) => countToday(db, playerId, now),
-    async pay(playerId, job, xu, key, now) {
+    async pay(playerId, job, xu, key, now, startedAt) {
       const { dailyCap } = (await config.get()).economy.ticket;
-      return db.$transaction(async (tx: Tx) => {
+      const result = await db.$transaction(async (tx: Tx): Promise<JobPayResult> => {
         await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
         const idempotencyKey = `job:${key}`;
         const previous = await tx.ledgerTransaction.findUnique({
@@ -168,6 +168,15 @@ export function createPrismaJobStore(
           },
         };
       });
+      // Ngoài transaction trả công: lỗi ghi thống kê không được làm mất Xu của người chơi.
+      if (result.paid || result.tickets)
+        await db.sideJobShift
+          .createMany({
+            data: { id: key, playerId, job, startedAt, endedAt: now, paid: result.paid },
+            skipDuplicates: true,
+          })
+          .catch((error: unknown) => console.error("[Realtime] Không lưu được thống kê ca làm thêm", error));
+      return result;
     },
   };
 }

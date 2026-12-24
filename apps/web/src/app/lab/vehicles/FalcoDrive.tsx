@@ -315,7 +315,7 @@ export function FalcoDrive({ controls: c }: { controls: Controls }) {
           <group ref={interior}>
             {wheel && (
               <Suspense fallback={null}>
-                <LocalDriver wheel={wheel} preset="male_01" steer={steer} />
+                <LocalDriver wheel={wheel} steer={steer} />
               </Suspense>
             )}
           </group>

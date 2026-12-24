@@ -114,7 +114,7 @@ export function GuideIndex() {
               href={"#" + id}
               style={{
                 backgroundImage:
-                  "url(/images/landing/shot-" + image + "-sm.webp)",
+                  "url(/images/landing/shot-" + image + "-sm.webp?v=2)",
               }}
             >
               <span>{label}</span>

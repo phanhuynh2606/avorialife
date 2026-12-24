@@ -73,8 +73,10 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <StatCard
             title="Đang online"
-            value={live ? live.online.total : "…"}
-            subtext={live ? live.zones.map((z) => `${z.name} ${z.online}`).join(" · ") : ""}
+            value={live?.online?.total ?? (live ? "Không có số liệu" : "…")}
+            subtext={live?.places.filter((place) => place.online > 0)
+              .sort((a, b) => b.online - a.online).slice(0, 3)
+              .map((place) => `${place.name} ${place.online}`).join(" · ") ?? ""}
             icon={<Users className="h-4 w-4" />}
           />
           <StatCard

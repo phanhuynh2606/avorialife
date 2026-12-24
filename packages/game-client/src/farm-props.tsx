@@ -178,9 +178,9 @@ function buildStove() {
   return finish();
 }
 
-/** Bếp lò gạch có nồi, đun củi. */
-export function FarmStove({ position }: { position: [number, number, number] }) {
-  return <group position={position}><YardProp build={buildStove} /></group>;
+/** Bếp lò gạch có nồi, đun củi; chỉ đỏ lửa khi đang nấu. */
+export function FarmStove({ position, cooking }: { position: [number, number, number]; cooking: boolean }) {
+  return <group position={position}><YardProp build={buildStove} lit={cooking} /></group>;
 }
 
 function buildLogBoard() {

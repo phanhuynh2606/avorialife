@@ -249,11 +249,12 @@ describe("Làm thêm ngoài phố", () => {
       ledgerEntry: { aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 30n } }) },
       cleanStreetContribution: { upsert },
     };
-    const db = { $transaction: (callback: (input: typeof tx) => unknown) => callback(tx) };
+    const createMany = vi.fn().mockRejectedValueOnce(new Error("bảng thống kê hỏng")).mockResolvedValue({ count: 1 });
+    const db = { $transaction: (callback: (input: typeof tx) => unknown) => callback(tx), sideJobShift: { createMany } };
     const store = createPrismaJobStore(db as unknown as Parameters<typeof createPrismaJobStore>[0], {
       get: async () => MINIGAME_CONFIG,
     });
-    await expect(store.pay("player", "cleanup", 40, "shift", new Date())).resolves.toMatchObject({
+    await expect(store.pay("player", "cleanup", 40, "shift", new Date(), new Date())).resolves.toMatchObject({
       paid: 40, tickets: 10, cleanStreetAdded: J.cleanStreet.pointsPerShift,
     });
     expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({
@@ -280,10 +281,12 @@ describe("Làm thêm ngoài phố", () => {
       questProgress: { findMany: vi.fn().mockResolvedValue([{ id: "q", questCode: "S03" }]) },
       $executeRaw: vi.fn(),
     };
-    const db = { $transaction: (callback: (input: typeof tx) => unknown) => callback(tx) };
+    const createMany = vi.fn().mockRejectedValueOnce(new Error("bảng thống kê hỏng")).mockResolvedValue({ count: 1 });
+    const db = { $transaction: (callback: (input: typeof tx) => unknown) => callback(tx), sideJobShift: { createMany } };
     const store = createPrismaJobStore(db as unknown as Parameters<typeof createPrismaJobStore>[0], { get: async () => config });
     const completedAt = new Date("2026-12-06T16:59:59.900Z");
-    await expect(store.pay("player", "stall", J.stall.xuMin, "shift", completedAt)).resolves.toMatchObject({
+    const startedAt = new Date("2026-12-06T16:59:00Z");
+    await expect(store.pay("player", "stall", J.stall.xuMin, "shift", completedAt, startedAt)).resolves.toMatchObject({
       paid: J.stall.xuMin, tickets: 2, today: { tickets: 19 },
     });
     // Ca đã trả công cộng tiến độ mục "làm thêm" của cốt truyện S03 trong cùng transaction
@@ -293,10 +296,16 @@ describe("Làm thêm ngoài phố", () => {
     expect(aggregate.mock.calls[0]?.[0].where.transaction.createdAt).toEqual(dayBounds);
     expect(tx.ledgerTransaction.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ createdAt: dayBounds }) }));
     tx.ledgerTransaction.findMany.mockResolvedValueOnce([{ entries: [{ amount: BigInt(J.dailyXuCap - 5) }] }]);
-    await expect(store.pay("player", "pour", J.pour.xuMax, "cup", completedAt)).resolves.toMatchObject({ paid: 5 });
+    await expect(store.pay("player", "pour", J.pour.xuMax, "cup", completedAt, startedAt)).resolves.toMatchObject({ paid: 5 });
     tx.ledgerTransaction.findMany.mockResolvedValueOnce(Array.from({length:J.shiftsPerDay},()=>({entries:[{amount:40n}]})));
-    await expect(store.pay("player", "papers", J.papers.xuMax, "doc", completedAt)).resolves.toMatchObject({ paid: 0, tickets: 0 });
+    await expect(store.pay("player", "papers", J.papers.xuMax, "doc", completedAt, startedAt)).resolves.toMatchObject({ paid: 0, tickets: 0 });
     expect(tx.ledgerTransaction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ createdAt: completedAt }) }));
+    // Lỗi ghi thống kê ở ca đầu không làm mất tiền công; ca không được trả công thì không ghi.
+    expect(createMany).toHaveBeenCalledTimes(2);
+    expect(createMany).toHaveBeenLastCalledWith({
+      data: { id: "cup", playerId: "player", job: "pour", startedAt, endedAt: completedAt, paid: 5 },
+      skipDuplicates: true,
+    });
     expect(updateMany).toHaveBeenCalledWith({ where: { playerId: "player" }, data: { tickets: { increment: 2 } } });
   });
 });

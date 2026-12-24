@@ -9,11 +9,15 @@
     "./arcade-quiz": "./dist/arcade-quiz.js",
     "./driving-theory": "./dist/driving-theory.js",
     "./wardrobe": "./dist/wardrobe.js",
+    "./farm-npcs": "./dist/farm-npcs.js",
+    "./hang-hanh": "./dist/hang-hanh.js",
     "./wardrobe-palettes.json": "./src/wardrobe-palettes.json"
   },
   "typesVersions": {
     "*": {
       "wardrobe": ["dist/wardrobe.d.ts"],
+      "farm-npcs": ["dist/farm-npcs.d.ts"],
+      "hang-hanh": ["dist/hang-hanh.d.ts"],
       "arcade-quiz": ["dist/arcade-quiz.d.ts"],
       "driving-theory": [
         "dist/driving-theory.d.ts"
