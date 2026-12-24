@@ -350,7 +350,7 @@ function buildFurnishings(def: NpcShopDef) {
       }
     }
   }
-  for (const offset of [-0.32, 0, 0.32]) {
+  if (!market) for (const offset of [-0.32, 0, 0.32]) {
     add(
       "box",
       accent,

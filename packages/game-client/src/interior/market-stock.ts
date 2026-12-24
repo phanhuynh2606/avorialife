@@ -1,4 +1,4 @@
-﻿const models = new Set([
+const models = new Set([
   "crop_wheat",
   "crop_green_rice",
   "crop_sugarcane",

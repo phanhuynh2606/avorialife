@@ -446,7 +446,7 @@ def hall():
             def roof(r,y):
                 return (12+side*(12-r),y,5.47+.226*r)
             panel([roof(u,0),roof(u,-21),roof(u+.5,-21),roof(u+.5,0)],
-                  choice(["a45934","b7693c","95432b"]),(.48,.52,1.26,1.18))
+                  choice(["795e50","836757","725343"]),(.48,.52,1.26,1.18))
         panel([(12+side*12,-.03,5.47),(12,-.03,8.23),(12,-.03,5.47)],"e69047")
         panel([(12+side*12,-21,5.47),(12,-21,8.23),(12,-21,5.47)],"e69047")
         for x in [3,6,9,10.5]:
@@ -455,7 +455,18 @@ def hall():
             y = -1.5*j
             beam(roof(0,y),roof(10.5,y),.118,wood)
             beam(roof(10.5,y),(12,y,8.19),.085,trim)
-        panel([(12,y,8.23) for y in [0,-21]]+[roof(10.5,-21),roof(10.5,0)],"fffdda",(1,1,1,1))
+        # Cloud edges fade across a shared sky grid between the rafters.
+        for j in range(85):
+            y = -j*.25
+            row = []
+            for k in range(7):
+                x = side*k*.25
+                cloud = max(0, sin(y*1.51+x*1.4)*.51+.51+.14*cos(y*4-x*3))**2
+                row.append(vertex(12+x,y,8.23-.226*abs(x),"70c6ff",1))
+                colors[-1][:3] = [min(1,v+(1-v)*cloud) for v in colors[-1][:3]]
+            if j:
+                strip(prev,row,False)
+            prev = row
         for j in range(4):
             y = -2.22-j*3.75
             x = 12+side*3.53
@@ -499,11 +510,42 @@ def hall():
         for k in range(6):
             spray(x,-.56,.76+k*.109,.661,7,choice([leaf,"548933"]))
         lotus(x,-.56,1.32)
-    panel([(10,-.08,0),(14,-.08,0),(14,-.08,2.65),(10,-.08,2.65)],"fcdd87")
-    for i in range(10):
-        board(10.2+.40*i,-.113,1.03,.387,.065,2.06,choice(["b96a37","ae6537"]))
-    for z in [.33,1.82,2.1]:
-        board(12,-.18,z,4.06,.099,.098,wood)
+    # Painted garden beyond the arch. The wall remains solid.
+    panel([(10,-.08,0),(14,-.08,0),(14,-.08,2.65),(10,-.08,2.65)],"fff8b7")
+    for j in range(4):
+        y = -.09-.018*j
+        for k in range(41):
+            x = 10+k*.1
+            h = .56+(3-j)*.409+(.37+.19*j)*abs(x-12)/2+.132*sin(5*x+j)+rand(-.084,.084)
+            c = ["bad889","96c968","709e40","5b863b"][j]
+            row = [vertex(x,y,0,c,.51),vertex(x,y,h,c,rand(.86,1.34))]
+            if k:
+                strip(prev,row,False)
+            prev = row
+            if k%2 and abs(x-12)>.23:
+                r = rand(.109,.189)
+                faces.append([vertex(x+r*cos(i*tau/8),y-.006-.0002*k,h+.87*r*sin(i*tau/8),c,
+                                     .98+.33*sin(i*tau/8)) for i in range(8)])
+    panel([(10.54,-.166,0),(13.52,-.166,0),(12.24,-.166,1.15),(11.96,-.166,1.15)],"ffdb91")
+    for side in [-1,1]:
+        x = 12+side*1.66
+        beam((x,-.202,0),(x+.15*side,-.202,2.54),.117,"a06d40")
+        beam((x,-.201,1.44),(x-.58*side,-.201,2.23),.066,"ab7949")
+        for i in range(38):
+            u = rand(.78,1.83)
+            z = rand(.21,.84) if i<18 else rand(2.16,2.56)
+            c = choice(["ffac78","f47484","fff9b1"]) if i<18 else choice(["c3d758","acc94e","8db541"])
+            r = rand(.035,.072) if i<18 else rand(.125,.217)
+            faces.append([vertex(12+side*u+r*cos(j*tau/6),-.28-i*.001,z+r*sin(j*tau/6),c,.96+.24*sin(j*tau/6))
+                          for j in range(6)])
+    # Wooden slats and brass edging on the existing counter.
+    for i in range(22):
+        board(4.01+i*.218,-18.719,.548,.212,.057,1.056,choice(["b87541","bc7945","ad683c"]))
+    for z in [.113,.956]:
+        board(6.3,-18.762,z,4.84,.076,.115,wood)
+        board(6.3,-18.805,z+.041,4.81,.019,.021,gold)
+    for x in [4,5.51,7.09,8.59]:
+        board(x,-18.78,.55,.145,.083,1.06,trim)
 
 
 builders["hall"] = hall

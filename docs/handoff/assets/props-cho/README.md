@@ -22,8 +22,8 @@
 
 Chép `stalls.py` ra thư mục tạm, chạy Blender 5.3 bằng `blender -b -t 2 -P stalls.py`. Trục Z hướng lên, mặt sạp hướng về -Y. Với mỗi GLB xuất ra, dùng gltfpack 1.3.0 và chạy `gltfpack -i ten.glb -o <repo>/apps/web/public/models/props/cho/ten.glb -c -vp 14`. Giữ bản gốc và .blend ngoài Git.
 
-Trước lần này, riêng bốn sạp mẫu cố định ở 665f4c47 dùng 72.432 tam giác, 4 lượt vẽ và 383.596 byte. Sau thay đổi, 32 GLB của toàn chợ có tổng dung lượng 609.972 byte. Đếm chỉ số tam giác trong GLB nén, không tính nhân vật hay đồ có sẵn trong phòng.
+Trước lần này, riêng bốn sạp mẫu cố định ở 665f4c47 dùng 72.432 tam giác, 4 lượt vẽ và 383.596 byte. Sau thay đổi, 32 GLB của toàn chợ có tổng dung lượng 634.612 byte. Đếm chỉ số tam giác trong GLB nén, không tính nhân vật hay đồ có sẵn trong phòng.
 
-- Nhà chợ 23.156 tam giác, mỗi khung 4.804, mỗi bộ giỏ úp 768. Chợ trống chưa tính Bác Ba dùng 67.732 tam giác và 4 lượt vẽ.
-- Cận trên với tám sạp, mỗi sạp bốn mã nặng nhất ở độ đầy tối đa, cộng năm khay Bác Ba theo hạn mức mặc định là 142.778 tam giác, mức Thấp 115.132. Mỗi mẫu là một lượt vẽ. Với 37 mã khác nhau trên 37 khay, tối đa 42 lượt cho khung, nhà chợ, khay, hàng và thẻ. Kiểm tra toàn bộ GLB có đúng một mesh, một primitive, COLOR_0 và EXT_meshopt_compression.
+- Nhà chợ 26.750 tam giác, mỗi khung 4.804, mỗi bộ giỏ úp 768. Chợ trống chưa tính Bác Ba dùng 71.326 tam giác và 4 lượt vẽ.
+- Cận trên với tám sạp, mỗi sạp bốn mã nặng nhất ở độ đầy tối đa, cộng năm khay Bác Ba theo hạn mức mặc định là 146.372 tam giác, mức Thấp 118.726. Mỗi mẫu là một lượt vẽ. Với 37 mã khác nhau trên 37 khay, tối đa 42 lượt cho khung, nhà chợ, khay, hàng và thẻ. Kiểm tra toàn bộ GLB có đúng một mesh, một primitive, COLOR_0 và EXT_meshopt_compression.
 - Ảnh duyệt dùng game local, dữ liệu phản hồi danh sách bán giả lập cho 8, 2 và 0 người bán, quầy NPC lấy từ API local. Khung máy 1366 × 768, 1440 × 900, 390 × 844 và 844 × 390. Không đổi vị trí tương tác hoặc vùng chặn của sạp.

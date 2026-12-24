@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { CROPS_CONFIG } from "@avoria/game-config";
 import { selectMarketStalls } from "../src/bridge";
