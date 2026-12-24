@@ -1,14 +1,16 @@
 import { expect, it } from "vitest";
 import { AnimationMixer, LoopOnce, Quaternion, Vector3 } from "three/webgpu";
 import { writeFile } from "node:fs/promises";
-import { loadGaitGlb, MODELS } from "./gait-mesh";
+import { loadBody, loadGaitGlb, MODELS } from "./gait-mesh";
 import { alignGaitHead } from "../src/avatar/gait-posture";
 
-it.each(["male_01", "male_02", "female_01", "female_02"])(
+it.each(["nam", "nu"] as const)(
   "chạy nhìn trước như đi bộ theo bind pose riêng: %s",
   async (preset) => {
-    const { scene } = await loadGaitGlb(new URL(`${preset}.glb`, MODELS));
-    const { animations } = await loadGaitGlb(new URL("anims.glb", MODELS));
+    const { scene, fit } = await loadBody(preset);
+    const animations = (
+      await loadGaitGlb(new URL("anims.glb", MODELS))
+    ).animations.map(fit);
     for (const source of animations.filter(
       (a) => !["idle", "walk", "run", "run_to_walk"].includes(a.name),
     )) {

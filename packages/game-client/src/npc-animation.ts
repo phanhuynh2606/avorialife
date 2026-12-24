@@ -37,20 +37,26 @@ const SIT_LEAN = 0.42;
 // Mép ván xa nhất trên các mẫu ghế (park-bench.glb) và khoảng nhích hông để gối vượt mép.
 const BENCH_EDGE = 0.266;
 const HIP_FORWARD = 0.035;
-const seatedBottom = new WeakMap<SkinnedMesh["geometry"], number>();
+const seatedBottom = new WeakMap<SkinnedMesh["geometry"], { low: number; forward: number }>();
 
 function measureSeatedBottom(mesh: SkinnedMesh) {
   const cached = seatedBottom.get(mesh.geometry);
   if (cached !== undefined) return cached;
   const point = new Vector3();
-  let low = Infinity;
-  const count = mesh.geometry.getAttribute("position").count;
-  for (let i = 0; i < count; i++) {
+  const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  const shins = mesh.skeleton.bones.map((bone) => /(?:(?:Left|Right)Leg|Foot|Toe\w*)$/.test(bone.name));
+  let low = Infinity, calf = Infinity;
+  for (let i = 0; i < position!.count; i++) {
     mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
-    if (point.z + HIP_FORWARD <= BENCH_EDGE) low = Math.min(low, point.y);
+    let shin = 0;
+    for (let k = 0; k < 4; k++) if (shins[skinIndex!.getComponent(i, k)]) shin += skinWeight!.getComponent(i, k);
+    // Đùi ngắn thì bắp chân nằm sau mép ván, tính nó là đáy quần sẽ nâng cả người lên khỏi ghế.
+    if (shin > 0.5) calf = Math.min(calf, point.z);
+    else if (point.z + HIP_FORWARD <= BENCH_EDGE) low = Math.min(low, point.y);
   }
-  seatedBottom.set(mesh.geometry, low);
-  return low;
+  const seat = { low, forward: Math.max(HIP_FORWARD, BENCH_EDGE + 0.005 - calf) };
+  seatedBottom.set(mesh.geometry, seat);
+  return seat;
 }
 
 const SIDES = [
@@ -248,8 +254,8 @@ export function createNpcPoseClips(model: Object3D, bench = false, seatHeight = 
         aim(`${side}ForeArm`, `${side}Hand`, new Vector3(-x * 0.32, -0.57, 1));
       }
       model.updateMatrixWorld(true);
-      const low = measureSeatedBottom(mesh);
-      if (Number.isFinite(low)) fit.set(0, seatHeight - low, HIP_FORWARD);
+      const { low, forward } = measureSeatedBottom(mesh);
+      if (Number.isFinite(low)) fit.set(0, seatHeight - low, forward);
     }
     const seated = capture();
     const relaxed = spine?.quaternion.clone() ?? spineRest;
