@@ -26,6 +26,7 @@ const TROUBLE: Record<string, RepairTool> = { "Lốp non hơi": "pump", "Xích k
 
 /** Ca Sửa xe đạp: nhìn chỗ hỏng trên xe rồi lấy đúng đồ nghề. */
 export function RepairShift({ challenge: c, left, onAct, onQuit, onFailed }: CraftShiftProps) {
+  const low = useSetting("quality") === "Thấp";
   const rule = J.repair;
   const [shown, setShown] = useState({ round: c.round, prompt: c.prompt, count: 0 });
   const [used, setUsed] = useState<RepairTool>();
@@ -45,6 +46,7 @@ export function RepairShift({ challenge: c, left, onAct, onQuit, onFailed }: Cra
       onQuit={onQuit}
       stage={
         <BikeStand
+          low={low}
           guest={shown.count}
           mood={mood}
           broken={TROUBLE[shown.prompt] ?? "pump"}

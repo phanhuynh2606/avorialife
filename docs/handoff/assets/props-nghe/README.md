@@ -35,3 +35,7 @@ Kiểm tra cả hai ca ở 1440×900, 390×844 và 844×390. Kiểm tra khi gi�
 ## Quầy bán hàng
 
 `shop.py` tạo `apps/web/public/models/props/ban_hang/shop.glb` (557.844 byte). Dùng biểu tượng trong dữ liệu ca để chọn sữa, bánh và nước ép dưa hấu. Kệ ẩn hàng hết, thùng theo số còn lại. Mức Thấp giảm số mẫu trên kệ. Thêm túi giấy, máy quét, giỏ và máy tính tiền có ngăn kéo. Ở 1366×768 với ba mặt hàng, 24.632 → 107.832 tam giác, 132 → 21 lượt vẽ.
+
+## Tiệm sửa xe đạp
+
+`bike.py` tạo `apps/web/public/models/props/sua_xe/bike.glb` (717.444 byte). Thêm kẹp xe, lốp có gai, vành nan hoa, bơm có đồng hồ, dầu xích và cờ lê. Giữ hiệu ứng lốp xẹp, xích gỉ, tay phanh lỏng. Mức Thấp bỏ đồ treo và thùng phụ. Ở 1366×768, 23.716 → 79.256 tam giác, 50 → 29 lượt vẽ.
