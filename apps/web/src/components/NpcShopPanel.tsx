@@ -347,7 +347,7 @@ export function NpcShopPanel({
       title={title}
       icon={npcCode ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={npcCode} className="npc-portrait" src={`/icons/npc/${npcCode}.webp`} alt=""
+        <img key={npcCode} className="npc-portrait" src={`/icons/npc/${npcCode}.webp?v=2`} alt=""
           onError={({ currentTarget }) => { currentTarget.hidden = true; }} />
       ) : npc === "sau" ? <Icon.shop /> : <Icon.coin />}
       onClose={onClose}

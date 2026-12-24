@@ -1,5 +1,6 @@
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  VEHICLES,
   type HanoiAmbientTrack,
 } from "@avoria/game-config";
 import type { AmbientKind } from "./ambient-models";
@@ -28,6 +29,20 @@ const MAX_RECOIL_SPEED = 2.5;
 const RECOIL_DECEL = 6;
 
 /** Cùng lịch mặc định với Crab, chỉ điều chỉnh số instance trong giới hạn đồ họa. */
+/** Người chơi thật đang thấy ngoài phố; mỗi người thay chỗ một bot cùng loại. */
+export const streetPlayers: Record<AmbientKind, number> = { car: 0, motorbike: 0, walker: 0 };
+
+export function countStreetPlayers(
+  players: Iterable<{ riding?: boolean; vehicle?: string | null }>,
+) {
+  const counts: Record<AmbientKind, number> = { car: 0, motorbike: 0, walker: 0 };
+  for (const { riding, vehicle } of players)
+    counts[
+      !riding || !vehicle ? "walker" : VEHICLES[vehicle]?.kind === "car" ? "car" : "motorbike"
+    ]++;
+  return counts;
+}
+
 export function ambientDensity(hour: number) {
   const { demandByHour, nightBonus } = DEFAULT_GAMEPLAY_CONFIG.shipper;
   const minute = Math.round(hour * 60);

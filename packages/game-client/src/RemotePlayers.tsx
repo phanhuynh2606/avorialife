@@ -13,6 +13,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { CHARACTERS_CONFIG, GUILD_BADGE, HANOI_VEHICLE_FOOTPRINTS, SHIPPER_TIER_STYLES, VEHICLES, WEEKLY_BADGE_BOARDS, WORLD_CONFIG, nameBadgeStyle, type EmoteCode } from "@avoria/game-config";
 import { setDynamicGroup, type DynamicCollider } from "./dynamic-colliders";
+import { countStreetPlayers, streetPlayers } from "./hanoi/ambient-traffic";
 
 const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors;
 import type { GameBridge, RemotePlayerView } from "./bridge";
@@ -509,13 +510,17 @@ export function RemotePlayers({
     [bridge, maxNear],
   ); // eslint-disable-line react-hooks/exhaustive-deps -- refresh chỉ đọc ref
 
-  useEffect(() => () => setDynamicGroup("remote-players", []), []);
+  useEffect(() => () => {
+    setDynamicGroup("remote-players", []);
+    if (outdoors) streetPlayers.walker = streetPlayers.car = streetPlayers.motorbike = 0;
+  }, [outdoors]);
 
   const since = useRef(0);
   useFrame((_, dt) => {
     if ((since.current += dt) >= 1) {
       since.current = 0;
       refresh();
+      if (outdoors) Object.assign(streetPlayers, countStreetPlayers(all.current.values()));
     }
     // Cập nhật vị trí thực của người chơi khác trong tầm gần để không đi/lái xuyên qua họ
     const list: DynamicCollider[] = [];

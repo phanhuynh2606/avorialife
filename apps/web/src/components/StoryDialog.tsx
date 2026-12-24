@@ -133,7 +133,7 @@ export function StoryPin({ story, level, tipConfig, onOpen }: StoryPinProps) {
 /** Hộp thoại NPC cốt truyện: AVAILABLE nói lời mở + Nhận việc, ACTIVE nhắc việc, CLAIMABLE cảm ơn + nhận thưởng. */
 export function StoryDialog({ story, onClose, onChanged, onNavigate }: { story: Story; onClose: () => void; onChanged: () => Promise<void>; onNavigate?: (poiCode: string) => void }) {
   const who = NPC_NAME[story.npc] ?? story.npc;
-  const portrait = `/icons/npc/npc_${story.npc === "bac_si_tam" ? "bs_tam" : story.npc}.webp`;
+  const portrait = `/icons/npc/npc_${story.npc === "bac_si_tam" ? "bs_tam" : story.npc}.webp?v=2`;
   const raw = (story.status === "AVAILABLE" ? story.dialog?.open : story.status === "CLAIMABLE" ? story.dialog?.done : story.dialog?.remind) ?? [story.name];
   // lời mở/lời xong đã ghi "Tên: ..." ở đầu; bỏ đi vì tên đã hiện trên hộp
   const lines = raw.map((l) => (l.startsWith(`${who}: `) ? l.slice(who.length + 2) : l));

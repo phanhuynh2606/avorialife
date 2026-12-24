@@ -8,8 +8,8 @@ New-Item -ItemType Directory -Force $work
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P docs/handoff/assets/chi-ngan/build.py -- $work
 ```
 
-Đầu ra: `apps/web/public/models/npcs/npc_chi_ngan.glb`, khoảng 16,5 nghìn tam giác, clip `Walking` như các NPC khác, và `chan-dung.png` để cắt thành `icons/npc/npc_chi_ngan.webp`.
+Đầu ra: `apps/web/public/models/npcs/npc_chi_ngan.glb`, khoảng 16,5 nghìn tam giác, clip `Walking` như các NPC khác, và `chan-dung.png` để xem thiết kế.
 
-Chân dung hiện chụp từ mẫu 3D, còn các NPC khác là tranh vẽ. Thay bằng tranh cùng phong cách khi có hạn mức tạo ảnh.
+Chân dung `icons/npc/npc_chi_ngan.webp` là tranh vẽ cùng phong cách với các NPC khác, dựa trên mẫu 3D này.
 
 Không dùng tóc búi: `NpcModel` đưa mọi NPC về cao 1,6 m tính cả tóc, búi cao làm người bị thu nhỏ sau quầy.

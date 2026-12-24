@@ -30,6 +30,7 @@ import {
   ambientDensity,
   spawnRoadUser,
   stepRoadUser,
+  streetPlayers,
   type RoadUser,
 } from "./ambient-traffic";
 import { bodyHitsProp } from "./prop-colliders";
@@ -226,7 +227,7 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
       variants.forEach(({ mesh }) => {
         mesh.count = 0;
       });
-      const target = Math.round(capacity * density);
+      const target = Math.max(0, Math.round(capacity * density) - streetPlayers[kind]);
       if (spawn && actors.length < target) {
         for (let attempt = 0; attempt < 42 && spawns.length; attempt++) {
           const track = spawns[Math.floor(Math.random() * spawns.length)]!;
