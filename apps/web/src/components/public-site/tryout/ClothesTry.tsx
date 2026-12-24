@@ -65,7 +65,7 @@ export function ClothesTry() {
           </>
         ) : (
           <>
-            <img src="/images/landing/shot-tiem-may.webp" alt="Mặc đầm dạ hội trong Tiệm May Chị Lan" loading="lazy" decoding="async" />
+            <img src="/images/landing/shot-tiem-may.webp?v=2" alt="Mặc đầm dạ hội trong Tiệm May Chị Lan" loading="lazy" decoding="async" />
             <button type="button" className={styles.start} onClick={() => setLive(true)}>Mở phòng thử đồ</button>
           </>
         )}

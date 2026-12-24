@@ -41,7 +41,7 @@ function TopicBanner({ photo, title }: { photo: string; title: string }) {
   return (
     <div
       className={ui.banner}
-      style={{ backgroundImage: `url(/images/landing/shot-${photo}.webp)` }}
+      style={{ backgroundImage: `url(/images/landing/shot-${photo}.webp?v=2)` }}
     >
       <h2>{title}</h2>
     </div>

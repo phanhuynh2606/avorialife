@@ -155,7 +155,7 @@ export function NpcShopRoom({
       />
       {def.service === POI_SERVICE.TAILOR && <TailorDecor def={def} />}
       {inMarket && (
-        <ZoneSign name={def.name} x={def.w / 2} y={0.3} h={3.15} size={4.9} />
+        <ZoneSign name={def.name} x={def.w / 2} y={0.3} h={3.15} size={4.9} onWall />
       )}
       <mesh
         rotation-x={-Math.PI / 2}
@@ -184,13 +184,6 @@ export function NpcShopRoom({
               <group scale={1.5} rotation-y={-0.7}>
                 <HomePets pets={[{ id: species, species, name: PET_SPECIES[species].name }]} />
               </group>
-              <ZoneSign
-                name={PET_SPECIES[species].name.split(" (")[0]!}
-                x={0}
-                y={0.9}
-                h={0.24}
-                size={1.65}
-              />
             </group>
           );
         })}

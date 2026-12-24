@@ -110,9 +110,9 @@ export function Plant({ x, y }: { x: number; y: number }) {
   );
 }
 
-/** Biển treo khu: sprite 3D (tường/xe che được), chữ vàng trên nền tối viền vàng. */
-export function ZoneSign({ name, x, y, h, size = 3 }: { name: string; x: number; y: number; h: number; size?: number }) {
-  const sprite = useMemo(() => {
+/** Biển tên khu, chữ vàng trên nền tối viền vàng. Biển sát tường dùng `onWall` để đứng yên: xoay theo camera thì nửa biển chui vào tường. */
+export function ZoneSign({ name, x, y, h, size = 3, onWall }: { name: string; x: number; y: number; h: number; size?: number; onWall?: boolean }) {
+  const map = useMemo(() => {
     const c = document.createElement("canvas");
     c.width = 512;
     c.height = 96;
@@ -131,15 +131,20 @@ export function ZoneSign({ name, x, y, h, size = 3 }: { name: string; x: number;
     g.fillText(name.toUpperCase(), 256, 50);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true }));
-    sp.scale.set(size, (size * 96) / 512, 1);
-    return sp;
-  }, [name, size]);
-  useDispose(sprite, (sp) => {
-    sp.material.map?.dispose();
-    sp.material.dispose();
-  });
-  return <primitive object={sprite} position={[x, h, y]} />;
+    return t;
+  }, [name]);
+  useDispose(map, (t) => t.dispose());
+  const height = (size * 96) / 512;
+  return onWall ? (
+    <mesh position={[x, h, y]}>
+      <planeGeometry args={[size, height]} />
+      <meshBasicMaterial map={map} transparent />
+    </mesh>
+  ) : (
+    <sprite position={[x, h, y]} scale={[size, height, 1]}>
+      <spriteMaterial map={map} transparent />
+    </sprite>
+  );
 }
 
 export function Sofa({ x, y }: { x: number; y: number }) {

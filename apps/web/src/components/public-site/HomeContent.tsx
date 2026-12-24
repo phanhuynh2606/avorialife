@@ -117,8 +117,8 @@ function Shot({ name, alt, sizes = "100vw" }: ShotProps) {
   const src = `/images/landing/shot-${name}`;
   return (
     <img
-      src={`${src}.webp`}
-      srcSet={`${src}-sm.webp 960w, ${src}.webp 1920w`}
+      src={`${src}.webp?v=2`}
+      srcSet={`${src}-sm.webp?v=2 960w, ${src}.webp?v=2 1920w`}
       sizes={sizes}
       width={1920}
       height={1080}
