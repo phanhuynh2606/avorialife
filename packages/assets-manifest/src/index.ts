@@ -120,7 +120,7 @@ export const PET_MODELS = {
 
 export const NPC_MODEL_CODES = [
   "npc_anh_khoa", "npc_anh_phuc", "npc_anh_tin", "npc_ba_tu", "npc_bac_ba",
-  "npc_bs_tam", "npc_chi_lan", "npc_chu_bay", "npc_chu_sau", "npc_co_hoa",
+  "npc_bs_tam", "npc_chi_lan", "npc_chi_ngan", "npc_chu_bay", "npc_chu_sau", "npc_co_hoa",
   "npc_co_mai", "npc_di_ut", "npc_ong_nam",
 ] as const;
 
