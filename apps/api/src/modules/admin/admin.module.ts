@@ -8,6 +8,8 @@ import { SupportModule } from "../support/support.module";
 import { AdminSupportController } from "./admin-support.controller";
 import { AnalyticsService } from "../analytics/analytics.service";
 import { AdminAnalyticsController } from "./admin-analytics.controller";
+import { AdminObservationsController } from "./admin-observations.controller";
+import { AdminObservationsService } from "./admin-observations.service";
 import { AdminAuthController, AdminController } from "./admin.controller";
 import { AdminAuthService } from "./admin-auth.service";
 import { AdminService } from "./admin.service";
@@ -25,6 +27,7 @@ import { AdminWorkerQueuesService } from "./admin-worker-queues.service";
     AdminAuthController,
     AdminController,
     AdminAnalyticsController,
+    AdminObservationsController,
     AdminOpsController,
     AdminWorkerQueuesController,
     AdminFeedbackController,
@@ -36,6 +39,7 @@ import { AdminWorkerQueuesService } from "./admin-worker-queues.service";
     ModerationService,
     AdminGuard,
     AnalyticsService,
+    AdminObservationsService,
     AdminEventSchedulesService,
     AdminOpsService,
     AdminWorkerQueuesService,

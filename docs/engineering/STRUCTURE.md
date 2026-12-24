@@ -367,6 +367,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ### `apps/admin` — bảng quản trị nội bộ
 
+- Thế giới, Tổng quan và hồ sơ người chơi dùng tên nơi từ `game-config/src/player-presence.ts`. API hợp nhất phiên ở phố với dấu hoạt động từ JWT. `apps/realtime/src/presence-sampling.ts` lấy mẫu 5 phút một lần và lưu 24 giờ trong Redis.
+- `apps/api/src/modules/admin/admin-observations.service.ts` đọc Chợ Trời, Nghề và bằng lái, Hợp tác xã và Trò chơi từ PostgreSQL. Hợp đồng nằm ở `packages/contracts/src/admin-observations.ts`; `apps/admin/src/components/ReportTable.tsx` và `hooks/use-admin-report.ts` phục vụ các trang tra cứu.
 - [Nhãn nhật ký](../../apps/admin/src/constants/audit-labels.ts) phục vụ Tổng quan và Phân quyền. [CodeDetails](../../apps/admin/src/components/CodeDetails.tsx) hiển thị mã khi cần sao chép. [EmptyList](../../apps/admin/src/components/EmptyList.tsx) phân biệt lỗi tải, chưa có dữ liệu và bộ lọc không khớp.
 - [useRewardItems](../../apps/admin/src/hooks/use-reward-items.tsx) dùng danh mục Admin để tìm quà theo tên hoặc mã trong thư hàng loạt và Giftcode.
 

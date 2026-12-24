@@ -2,8 +2,10 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   BarChart3,
+  BriefcaseBusiness,
   CalendarClock,
   Gift,
+  Gamepad2,
   Globe,
   KeyRound,
   LayoutDashboard,
@@ -15,6 +17,7 @@ import {
   Sprout,
   Users,
   Wallet,
+  Store,
 } from "lucide-react";
 
 // Danh mục điều hướng Sidebar phân nhóm theo vai trò nghiệp vụ (ADR-027)
@@ -51,6 +54,15 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Người chơi", href: "/players", icon: Users },
       { label: "Ví và sổ giao dịch", href: "/economy", icon: Wallet },
+    ],
+  },
+  {
+    title: "Hệ thống trong game",
+    items: [
+      { label: "Chợ Trời", href: "/market", icon: Store },
+      { label: "Nghề và bằng lái", href: "/jobs", icon: BriefcaseBusiness },
+      { label: "Hợp tác xã", href: "/guilds", icon: Users },
+      { label: "Trò chơi và bảng xếp hạng", href: "/games", icon: Gamepad2 },
     ],
   },
   {

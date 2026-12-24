@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import { ClientIp } from "../../common/client-ip";
 import {
+  ADMIN_PRESENCE_HISTORY,
   AdminAdjustRequest,
   AdminAdjustRequestSchema,
   AdminBannedWordRequest,
@@ -78,6 +79,12 @@ export class AdminController {
   @AdminAction("config.read")
   public async live() {
     return this.admin.live();
+  }
+
+  @Get(ADMIN_PRESENCE_HISTORY)
+  @AdminAction("config.read")
+  public presenceHistory() {
+    return this.admin.presenceHistory();
   }
 
   @Get("players")

@@ -799,6 +799,7 @@ export * from "./hanoi-roads";
 export { planHanoiAmbientPaths, type HanoiAmbientPaths, type HanoiAmbientTrack } from "./hanoi-ambient-paths";
 export { HANOI_STREET_POST, type HanoiStreetPlacement } from "./hanoi-street-life";
 export * from "./hanoi-districts";
+export * from "./player-presence";
 export * from "./hanoi-road-names";
 export { createHanoiWalk, HANOI_START, HANOI_LAKE } from "./hanoi-walk";
 export { findVault, PLAYER_HEIGHT, PLAYER_COLLISION_RADIUS, PLOT_FENCE_HEIGHT, PLOT_FENCE_SIGN, type VaultObstacle, type VaultPlan, type VaultSupport } from "./player-vault";

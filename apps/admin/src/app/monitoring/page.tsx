@@ -47,7 +47,7 @@ export default function MonitoringPage() {
           />
           <StatCard
             title="Người chơi online"
-            value={live ? String(live.online.total) : "…"}
+            value={live?.online ? String(live.online.total) : live ? "Không có số liệu" : "…"}
             subtext="Người vừa thoát có thể còn được tính trong 60 giây"
             icon={<Users className="h-4 w-4" />}
           />

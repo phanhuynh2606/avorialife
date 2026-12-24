@@ -40,7 +40,7 @@ import { cn } from "../../lib/utils";
 export interface PlayerDetail {
   id: string;
   xpToNextLevel: number;
-  presence: { zoneId: string | null; indoors: boolean } | null;
+  presence: { id: string; name: string; indoors: boolean } | null;
   home: {
     barns: {
       type: "CHICKEN" | "COW" | "PIG" | "FISH";
@@ -330,7 +330,7 @@ export default function PlayersPage() {
                             ? "Không tải được vị trí"
                             : "…"
                           : detail.presence
-                            ? `Trực tuyến · ${detail.presence.indoors ? "trong nhà" : (detail.presence.zoneId ?? "ngoài phố")}`
+                            ? `Trực tuyến · ${detail.presence.name}`
                             : "Không ở ngoài phố hoặc đã ngoại tuyến"}
                       </span>
                     </div>

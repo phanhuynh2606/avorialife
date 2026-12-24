@@ -54,6 +54,13 @@ export interface HubDeps {
   rooms?(venue: MinigameVenue): { room: number; people: number }[];
   /** Báo người thật vừa chơi xong 1 ván (nhiệm vụ d_minigame, Tâm trạng). */
   played?(playerIds: string[]): void;
+  freeMatchFinished?(match: {
+    tableId: string;
+    game: string;
+    venue: string;
+    startedAt: number;
+    forfeited: boolean;
+  }, at: Date): void;
   setTimer(fn: () => void, ms: number): Cancel;
 }
 

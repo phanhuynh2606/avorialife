@@ -5,6 +5,8 @@ import type { RealtimeMarriage } from "./marriage";
 import type { WeeklyNameBadge } from "./weekly-leaderboard";
 export * from "./ids";
 export * from "./admin";
+export * from "./admin-presence";
+export * from "./admin-observations";
 export * from "./account";
 export * from "./auth";
 export * from "./ops";

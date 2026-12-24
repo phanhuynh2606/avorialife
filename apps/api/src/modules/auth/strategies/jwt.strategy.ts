@@ -4,6 +4,7 @@ import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
 import { PrismaClient } from "@avoria/database";
 import { ApiRoutes, SUPPORT_ROUTES } from "@avoria/contracts";
+import { API_PRESENCE_PREFIX, API_PRESENCE_TTL_SECONDS } from "@avoria/game-config";
 import type { Request } from "express";
 import { GameConfigService } from "../../game-config/game-config.service";
 
@@ -48,6 +49,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     ]);
     if (banned) throw new UnauthorizedException("Tài khoản đã bị khóa");
     if (this.redis && (!sid || sid !== payload.sid)) throw sessionReplaced();
+    void this.redis?.set(API_PRESENCE_PREFIX + payload.playerId, "1", API_PRESENCE_TTL_SECONDS)
+      .catch(() => undefined);
     const path = req?.path.toLowerCase().replace(/\/$/, "");
     const publicAccountRead = (req?.method === "GET" || req?.method === "HEAD") &&
       (path === `/${ApiRoutes.ACCOUNT.BASE}/${ApiRoutes.ACCOUNT.OVERVIEW}` || path === `/${SUPPORT_ROUTES.BASE}`);

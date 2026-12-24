@@ -68,6 +68,7 @@ function makeRound(
       notes.push({ at, lane: seed % 4 });
     }
   return {
+    game,
     roundId: randomUUID(),
     rules,
     start,
@@ -107,8 +108,15 @@ export class QuickGames {
   has(id: string) {
     return this.rounds.has(id);
   }
-  clear(id: string) {
-    this.rounds.delete(id);
+  clear(id: string, forfeited = true) {
+    const round = this.rounds.get(id);
+    if (round && this.rounds.delete(id)) {
+      this.deps.freeMatchFinished?.({
+        tableId: round.roundId, game: round.game,
+        venue: round.ring ? RING_STALL.code : MOLE_GAME_POI,
+        startedAt: round.start, forfeited,
+      }, new Date(this.deps.now()));
+    }
   }
   async command(
     player: HubPlayer,
@@ -162,7 +170,7 @@ export class QuickGames {
     const elapsed = now - r.start;
     if (elapsed >= r.duration || r.ring?.attempt === r.max) {
       if (intent.action !== "read") throw new HubError("TIME", "Đã hết giờ");
-      this.clear(id);
+      this.clear(id, false);
       const config = await this.deps.config.get();
       const tickets =
         (await this.deps.wallet?.awardQuick?.(

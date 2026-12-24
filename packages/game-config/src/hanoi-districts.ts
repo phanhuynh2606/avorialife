@@ -62,6 +62,10 @@ export function hanoiDistrict(h: Polygon): HanoiDistrict {
   if (h.street && STREET_DISTRICT[h.street]) return STREET_DISTRICT[h.street]!;
   const p = h.outline[0];
   if (!p) return HANOI_DISTRICT.OLD_QUARTER;
+  return hanoiDistrictAt(p);
+}
+
+export function hanoiDistrictAt(p: { x: number; y: number }): HanoiDistrict {
   if (p.y > 260) return HANOI_DISTRICT.TRANG_TIEN;
   if (p.x > 250 && p.y > -220) return HANOI_DISTRICT.FRENCH_EAST;
   if (p.x < -75 && p.y > -120 && p.y <= 240) return HANOI_DISTRICT.CATHEDRAL;
