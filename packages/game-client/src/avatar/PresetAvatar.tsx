@@ -246,7 +246,8 @@ export function PresetAvatar({
   );
 }
 
-export const MALE_REF = presetModelUrl("male_01");
+// Tư thế nghỉ mà các động tác được làm theo; chỉ có xương (scripts/build-rest-skeleton.py).
+export const MALE_REF = "/models/characters/rest-skeleton.glb";
 // Đầu thân mới cao hơn xương Head so với nhân vật cũ nên mũ phải nâng lên mới trùm hết tóc: [cao, sau, cỡ].
 const HELMET_FIT = { nam: [0.05, 0, 1.03], nu: [0.05, 0, 1.08] } as const;
 const HAIR_DYE = "03 Màu tóc";
