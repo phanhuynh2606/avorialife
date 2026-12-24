@@ -8,15 +8,16 @@ import { spawnRoadUser } from "../src/hanoi/ambient-traffic";
 import {
   createAmbientFleet,
   createAmbientVehicleMesh,
+  createWalker,
   disposeAmbientFleet,
   STREET_RIDERS,
+  WALKER_URLS,
 } from "../src/hanoi/ambient-vehicles";
 
-it("loads the baked walker in one draw under the near-model budget", async () => {
-  const bytes = readFileSync(
-    new URL("../../../apps/web/public/models/npcs/walkers/nam.glb", import.meta.url),
-  );
-  expect(bytes.length).toBeLessThan(60_000);
+it.each(WALKER_URLS)("người đi bộ %s nhẹ và chỉ tốn một lượt vẽ", async (url) => {
+  const far = url.endsWith("-far.glb");
+  const bytes = readFileSync(new URL("../../../apps/web/public" + url, import.meta.url));
+  expect(bytes.length).toBeLessThan(far ? 20_000 : 60_000);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const poses = new THREE.Texture();
   loader.register((parser) => ({
@@ -26,14 +27,12 @@ it("loads the baked walker in one draw under the near-model budget", async () =>
     },
   }));
   const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer, "");
-  const fleet = createAmbientFleet("walker", 32, [scene]);
-  expect(fleet).toHaveLength(1);
-  const walker = fleet[0]!;
+  const walker = createWalker(scene, 32);
   expect(walker.geometry.groups).toHaveLength(0);
-  expect(walker.geometry.index!.count / 3).toBeLessThan(1500);
-  expect(walker.paint?.count).toBe(32);
+  expect(walker.geometry.index!.count / 3).toBeLessThan(far ? 500 : 1500);
+  expect(walker.paint.count).toBe(32);
   expect(poses.wrapT).toBe(THREE.RepeatWrapping);
-  disposeAmbientFleet(fleet);
+  disposeAmbientFleet([walker]);
 });
 
 function scene(wheels = false) {

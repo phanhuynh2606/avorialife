@@ -16,7 +16,15 @@ import { usePrecompiled } from "../hooks/use-precompiled";
 import { usePlayerPos, usePlayerVehicle } from "../hooks/use-player-pos";
 import { useAmbientVehicleModels } from "../hooks/use-ambient-vehicle-models";
 import { vnHour } from "../world";
-import { createAmbientFleet, disposeAmbientFleet, STREET_RIDERS } from "./ambient-vehicles";
+import {
+  createAmbientFleet,
+  createWalker,
+  disposeAmbientFleet,
+  PANTS_COLORS,
+  SHIRT_COLORS,
+  STREET_RIDERS,
+  WALKER_URLS,
+} from "./ambient-vehicles";
 import { AMBIENT_COLORS, type AmbientKind } from "./ambient-models";
 import {
   ambientDensity,
@@ -51,14 +59,19 @@ const VEHICLE_URLS = [
   STREET_RIDERS,
 ];
 const WHITE = new THREE.Color("white");
-const WALKER_URLS = ["/models/npcs/walkers/nam.glb"];
-const NO_WALKERS: string[] = [];
+// Tải chung một lượt: danh sách mẫu đổi giữa chừng sẽ dựng lại cả phố trước mắt người chơi.
+const STREET_URLS = [...VEHICLE_URLS, ...WALKER_URLS];
+const WALKER_FAR = 35;
 // Ba màu áo trên mỗi dáng lái, dùng lại attribute màu của từng instance.
 const RIDER_COLORS = ["#76d4f1", "#f36f99", "#6cac97"].map((color) => new THREE.Color(color));
 type Tier = keyof typeof TIERS;
 type Actor = RoadUser &
   typeof INITIAL_VISUALS & {
     color: THREE.Color;
+    pants: number;
+    /** Cỡ người và nhịp chân lệch nhau để phố không đi đều bước. */
+    size: number;
+    step: number;
     variant: number;
   };
 const KINDS = ["car", "motorbike", "walker"] as const;
@@ -76,7 +89,10 @@ function createBatch(
   const tracks = walking ? paths.walkers : paths.vehicles;
   return {
     kind,
-    variants: createAmbientFleet(kind, TIERS[tier][kind], models, riders),
+    variants:
+      kind === "walker"
+        ? models.map((model) => createWalker(model!, TIERS[tier].walker))
+        : createAmbientFleet(kind, TIERS[tier][kind], models, riders),
     capacity: TIERS[tier][kind],
     tracks,
     spawns: tracks.filter(
@@ -106,24 +122,25 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
   const player = usePlayerPos();
   const vehicle = usePlayerVehicle();
   const pool = useTirePool();
-  const models = useAmbientVehicleModels(VEHICLE_URLS);
-  const walkers = useAmbientVehicleModels(quality === "Thấp" ? NO_WALKERS : WALKER_URLS);
+  const models = useAmbientVehicleModels(quality === "Thấp" ? VEHICLE_URLS : STREET_URLS);
   // Adding a mesh to a second Group removes it from its original parent.
   // Build both in one memo so StrictMode cannot steal the first group's meshes.
   const { batches, group } = useMemo(() => {
-    const batches = KINDS.filter(
-      (kind) => quality !== "Thấp" || kind !== "walker",
-    ).map((kind) =>
+    const vehicles = models.slice(0, VEHICLE_URLS.length);
+    const walkers = models.slice(VEHICLE_URLS.length);
+    // Mẫu chưa về hoặc tải lỗi thì để vỉa hè trống, không dựng người khối hộp.
+    const crowd = walkers.length > 0 && walkers.every(Boolean);
+    const batches = KINDS.filter((kind) => crowd || kind !== "walker").map((kind) =>
       createBatch(
         kind,
         tier,
         paths,
         kind === "car"
-          ? models.slice(0, AMBIENT_VEHICLE_MODELS.car.length)
+          ? vehicles.slice(0, AMBIENT_VEHICLE_MODELS.car.length)
           : kind === "motorbike"
-            ? models.slice(AMBIENT_VEHICLE_MODELS.car.length, -1)
+            ? vehicles.slice(AMBIENT_VEHICLE_MODELS.car.length, -1)
             : walkers,
-        kind === "motorbike" ? models.at(-1) : undefined,
+        kind === "motorbike" ? vehicles.at(-1) : undefined,
       ),
     );
     const root = new THREE.Group();
@@ -132,7 +149,7 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
       ...batches.flatMap(({ variants }) => variants.map(({ mesh }) => mesh)),
     );
     return { batches, group: root };
-  }, [tier, quality, paths, models, walkers]);
+  }, [tier, paths, models]);
   const ready = usePrecompiled(group);
   const world = useMemo(
     () => ({
@@ -236,12 +253,21 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
             (kind === "walker" && pedestrianBlocked(x, z))
           )
             continue;
-          const variant = Math.floor(Math.random() * variants.length);
-          const colors = kind !== "car" && variants[variant]?.paint ? RIDER_COLORS : AMBIENT_COLORS;
+          const lods = kind === "walker" ? 2 : 1;
+          const variant = Math.floor((Math.random() * variants.length) / lods) * lods;
+          const colors =
+            kind === "walker"
+              ? SHIRT_COLORS
+              : kind === "motorbike" && variants[variant]?.paint
+                ? RIDER_COLORS
+                : AMBIENT_COLORS;
           const actor = {
             ...spawnRoadUser(kind, track, t, kind === "walker" ? null : variants[variant]!.geometry.boundingBox),
             ...INITIAL_VISUALS,
             color: colors[Math.floor(Math.random() * colors.length)]!,
+            pants: Math.floor(Math.random() * PANTS_COLORS.length),
+            size: 0.93 + Math.random() * 0.1,
+            step: Math.random(),
             variant,
           };
           actors.push(actor);
@@ -332,8 +358,11 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
           actor,
           clock.elapsedTime,
         );
+        const walking = kind === "walker";
+        pose.scale.setScalar(walking ? actor.size : 1);
         pose.updateMatrix();
-        const { mesh, motion, paint, textured } = variants[actor.variant]!;
+        const { mesh, motion, paint, textured } =
+          variants[actor.variant + Number(walking && range > WALKER_FAR)]!;
         const index = mesh.count++;
         mesh.setMatrixAt(index, pose.matrix);
         if (paint)
@@ -341,8 +370,8 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
         else mesh.setColorAt(index, textured ? WHITE : actor.color);
         motion.setXYZ(
           index,
-          actor.traveled,
-          actor.steering,
+          walking ? actor.traveled / actor.size + actor.step : actor.traveled,
+          walking ? actor.pants : actor.steering,
           Number(
             brakeLight(
               actor,

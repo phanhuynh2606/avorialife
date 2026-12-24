@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as THREE from "three/webgpu";
 import { createGameBridge } from "../src/bridge";
+import { WALKER_URLS } from "../src/hanoi/ambient-vehicles";
 import { HanoiAmbient } from "../src/hanoi/HanoiAmbient";
 import { NpcRideDrivers } from "../src/hanoi/NpcRideDrivers";
 
 const audit = vi.hoisted(() => ({
   ready: false,
+  walkersFailed: false,
   prepared: [] as THREE.Object3D[],
   frames: [] as ((
     state: { camera: THREE.PerspectiveCamera; clock: { elapsedTime: number } },
@@ -40,7 +42,12 @@ vi.mock("../src/hooks/use-player-pos", () => ({
   usePlayerVehicle: () => ({ code: null, yaw: 0, speed: 0 }),
 }));
 vi.mock("../src/hooks/use-ambient-vehicle-models", () => ({
-  useAmbientVehicleModels: () => [],
+  useAmbientVehicleModels: (urls: string[]) =>
+    urls.map((url) => {
+      if (!url.includes("/walkers/") || audit.walkersFailed) return undefined;
+      const material = new THREE.MeshStandardMaterial({ map: new THREE.Texture() });
+      return new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+    }),
 }));
 vi.mock("../src/hooks/use-dispose", () => ({
   useDispose: (value: unknown, dispose: (value: unknown) => void) =>
@@ -48,6 +55,7 @@ vi.mock("../src/hooks/use-dispose", () => ({
 }));
 beforeEach(() => {
   audit.ready = false;
+  audit.walkersFailed = false;
   audit.prepared.length = 0;
   audit.frames.length = 0;
 });
@@ -65,7 +73,7 @@ it("prepares the entire traffic group before showing or animating its instances"
     visible: boolean;
   };
   expect(audit.prepared).toEqual([object]);
-  expect(object.children).toHaveLength(3);
+  expect(object.children).toHaveLength(2 + WALKER_URLS.length);
   expect(visible).toBe(false);
   const meshes = object.children as THREE.InstancedMesh[];
   meshes.forEach((mesh) => {
@@ -75,13 +83,23 @@ it("prepares the entire traffic group before showing or animating its instances"
     { camera: new THREE.PerspectiveCamera(), clock: { elapsedTime: 0 } },
     0.1,
   );
-  expect(meshes.map((mesh) => mesh.count)).toEqual([1, 1, 1]);
+  expect(meshes.map((mesh) => mesh.count)).toEqual(meshes.map(() => 1));
 });
 
 it("keeps cars and motorbikes on low quality without the pedestrian batch", () => {
   const element = HanoiAmbient({
     paths: { vehicles: [], walkers: [] },
     tier: "Thấp",
+  });
+  const { object } = element.props as { object: THREE.Group };
+  expect(object.children).toHaveLength(2);
+});
+
+it("leaves the pavement empty when a walker model fails to load", () => {
+  audit.walkersFailed = true;
+  const element = HanoiAmbient({
+    paths: { vehicles: [], walkers: [] },
+    tier: "Cao",
   });
   const { object } = element.props as { object: THREE.Group };
   expect(object.children).toHaveLength(2);
@@ -118,7 +136,7 @@ it("reduces traffic off-screen between rush hours without rebuilding the fleet",
     tier: "Trung",
   }).props as { object: THREE.Group };
   const counts = () =>
-    object.children.map((mesh) => (mesh as THREE.InstancedMesh).count);
+    object.children.slice(0, 2).map((mesh) => (mesh as THREE.InstancedMesh).count);
   const camera = new THREE.PerspectiveCamera(100, 1);
   const step = () =>
     audit.frames[0]!({ camera, clock: { elapsedTime: 0 } }, 0.25);
@@ -130,17 +148,17 @@ it("reduces traffic off-screen between rush hours without rebuilding the fleet",
   });
   try {
     for (let i = 0; i < 16; i++) step();
-    expect(counts()).toEqual([7, 12, 0]);
+    expect(counts()).toEqual([7, 12]);
     camera.rotation.y = Math.PI;
     clock.mockReturnValue(16);
     step();
-    expect(counts()).toEqual([7, 12, 0]);
+    expect(counts()).toEqual([7, 12]);
     camera.rotation.y = 0;
     step();
-    expect(counts()).toEqual([2, 4, 0]);
+    expect(counts()).toEqual([2, 4]);
     clock.mockReturnValue(11);
     step();
-    expect(counts()).toEqual([3, 5, 0]);
+    expect(counts()).toEqual([3, 5]);
   } finally {
     clock.mockRestore();
     random.mockRestore();

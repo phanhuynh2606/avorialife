@@ -8,8 +8,9 @@ const { Document, NodeIO } = require("@gltf-transform/core");
 const { ALL_EXTENSIONS, EXTMeshoptCompression } = require("@gltf-transform/extensions");
 const { MeshoptEncoder } = require("meshoptimizer");
 const sharp = require("sharp");
-const { colors, masks, indices, frames } = require("./walk.json");
 await MeshoptEncoder.ready;
+for (const name of process.argv.slice(3).flatMap((person) => [person, person + "-far"])) {
+const { colors, masks, indices, frames } = require(`./${name}.json`);
 const doc = new Document();
 const buffer = doc.createBuffer();
 const attr = (type, data) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(data);
@@ -36,4 +37,5 @@ const dir = "apps/web/public/models/npcs/walkers";
 mkdirSync(dir, {recursive:true});
 await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   "meshopt.encoder": MeshoptEncoder,
-}).write(dir+"/nam.glb", doc);
+}).write(`${dir}/${name}.glb`, doc);
+}
