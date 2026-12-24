@@ -22,6 +22,7 @@ import { PublicFooter } from "./PublicFooter";
 import { PublicHeader } from "./PublicHeader";
 import home from "./home.module.css";
 import styles from "./public-site.module.css";
+import { LiveShot } from "./LiveShot";
 import { CarTry } from "./tryout/CarTry";
 import { ClothesTry } from "./tryout/ClothesTry";
 import { DayDock, type DayStop } from "./tryout/DayDock";
@@ -266,7 +267,11 @@ export function HomeContent() {
           <ul className={home.jobs}>
             {JOBS.map(([shot, name, text]) => (
               <li key={shot}>
-                <Shot name={shot} alt={`Đang làm nghề ${name}`} sizes="(max-width: 560px) 100vw, (max-width: 1100px) 50vw, 24vw" />
+                {shot === "shipper" ? (
+                  <Shot name={shot} alt={`Đang làm nghề ${name}`} sizes="(max-width: 560px) 100vw, (max-width: 1100px) 50vw, 24vw" />
+                ) : (
+                  <LiveShot name={shot} alt={`Đang làm nghề ${name}`} />
+                )}
                 <h3>{name}</h3>
                 <p>{text}</p>
               </li>
@@ -324,7 +329,7 @@ export function HomeContent() {
           <ul className={home.places}>
             {TOWN.map(([shot, name, text]) => (
               <li key={shot}>
-                <Shot name={shot} alt={name} sizes="(max-width: 800px) 100vw, 50vw" />
+                {shot === "thu-y" ? <LiveShot name={shot} alt={name} /> : <Shot name={shot} alt={name} sizes="(max-width: 800px) 100vw, 50vw" />}
                 <div>
                   <h3>{name}</h3>
                   <p>{text}</p>

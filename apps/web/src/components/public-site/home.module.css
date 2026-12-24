@@ -283,7 +283,8 @@
   gap: 8px;
 }
 
-.jobs img {
+.jobs :is(img, video) {
+  inline-size: 100%;
   block-size: auto;
   margin-block-end: 6px;
   aspect-ratio: 4 / 3;
@@ -384,7 +385,7 @@
   grid-column: span 2;
 }
 
-.places img {
+.places :is(img, video) {
   inline-size: 100%;
   block-size: clamp(260px, 30vw, 480px);
   object-fit: cover;
