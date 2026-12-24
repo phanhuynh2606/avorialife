@@ -6,7 +6,7 @@ export function wearItem(outfit: Outfit, code: string, cfg: WardrobeConfig): Out
   const slot = cfg.items[code]?.slot;
   if (outfit.items.includes(code)) {
     // Chỉ phụ kiện cởi ra được; áo, quần, giày, tóc thì chọn món khác để thay. Cởi đầm thì trả về áo quần cho sẵn.
-    if (slot !== "accessory" && slot !== "dress") return outfit;
+    if (slot !== "accessory" && slot !== "dress") return resolveOutfit(outfit, cfg);
     return resolveOutfit({ ...outfit, items: outfit.items.filter((item) => item !== code) }, cfg);
   }
   const rest = slot === "top" || slot === "bottom"
@@ -22,12 +22,23 @@ export function presetOutfit(code: string, cfg: WardrobeConfig): Outfit {
 
 /** Bộ phối sẵn đang mặc nguyên vẹn, chưa đổi món hay màu nào. */
 export function wornPreset(outfit: Outfit, cfg: WardrobeConfig) {
-  return Object.keys(cfg.presets).find((code) => {
-    const preset = cfg.presets[code]!;
-    return preset.body === outfit.body && preset.items.length === outfit.items.length &&
-      preset.items.every((item) => outfit.items.includes(item)) &&
-      preset.items.every((item) => paletteId(preset, item) === paletteId(outfit, item));
-  });
+  return Object.keys(cfg.presets).find((code) => sameOutfit(cfg.presets[code]!, outfit));
+}
+
+export function sameOutfit(a: Outfit, b: Outfit) {
+  return a.body === b.body && a.items.length === b.items.length &&
+    a.items.every((item) => b.items.includes(item) && paletteId(a, item) === paletteId(b, item));
+}
+
+// Tiệm May không có tab tóc để bỏ kiểu tóc đang thử theo bộ.
+export function tailorOutfit(next: Outfit, saved: Outfit, owned: Wardrobe, cfg: WardrobeConfig): Outfit {
+  const hair = next.items.find((code) => cfg.items[code]?.slot === "hair");
+  if (!hair || owned.items.includes(hair) || wornPreset(next, cfg)) return next;
+  const original = saved.items.find((code) => cfg.items[code]?.slot === "hair");
+  if (!original) return next;
+  const colors = { ...next.colors };
+  if (saved.colors[original]) colors[original] = saved.colors[original];
+  return resolveOutfit({ ...next, items: next.items.map((code) => code === hair ? original : code), colors }, cfg);
 }
 
 export const paletteId = ({ colors }: Pick<Outfit, "colors">, item: string) => colors[item] ?? palettesFor(item)[0]?.id;

@@ -97,3 +97,17 @@ it.each(["timeout", "hidden"])("evicts an unused preload on %s", async (reason) 
   expect(vi.getTimerCount()).toBe(0);
   expect(loadHanoiGeometry(map, undefined, false, false)).not.toBe(first);
 });
+
+it("preloadCityGeometry starts a demanded worker that city mount reuses", async () => {
+  vi.resetModules();
+  vi.stubGlobal("Worker", FakeWorker);
+  const { loadHanoiGeometry, preloadCityGeometry } = await import("../src/hanoi/geometry-resource");
+  const { HANOI_MAP: map } = await import("@avoria/game-config");
+  preloadCityGeometry();
+  expect(FakeWorker.instances).toHaveLength(1);
+  const reused = loadHanoiGeometry(map, "street", true, false);
+  expect(FakeWorker.instances).toHaveLength(1);
+  FakeWorker.instances[0]!.send({ parts: [], cameraFootprints: [], buildMs: 9 });
+  FakeWorker.instances[0]!.send({ ambient: { cars: [], people: [], cross: [] } as never });
+  expect((await reused.promise).buildMs).toBe(9);
+});

@@ -122,6 +122,7 @@ export function Hud({
   onLogout,
   onPasswordChanged,
   onProfileChanged,
+  onOpenWardrobe,
   onShop,
   onSell,
   onQuests,
@@ -164,6 +165,7 @@ export function Hud({
   onLogout: () => void;
   onPasswordChanged?: () => void;
   onProfileChanged?: () => void;
+  onOpenWardrobe?: () => void;
   /** Cửa hàng Chú Sáu */
   onShop: () => void;
   /** Nút + cạnh Xu: sạp Anh Tín bán nông sản lấy Xu */
@@ -638,6 +640,7 @@ export function Hud({
         onLogout={onLogout}
         onPasswordChanged={onPasswordChanged}
         onProfileChanged={onProfileChanged}
+        onOpenWardrobe={onOpenWardrobe}
         prefs={prefs}
         setPref={setPref}
         colorGrading={colorGrading}

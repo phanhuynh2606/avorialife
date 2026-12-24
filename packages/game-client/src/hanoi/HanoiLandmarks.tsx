@@ -38,7 +38,7 @@ import { useDispose } from "../hooks/use-dispose";
 import { disposeModelObjects } from "../dispose-model-objects";
 import { usePlayerPos } from "../hooks/use-player-pos";
 import type { GameBridge } from "../bridge";
-import { landmarkLookaheadScore } from "./landmark-lookahead";
+import { LANDMARK_HYSTERESIS, LANDMARK_LOOKAHEAD_SPEED, landmarkIsFar, landmarkLookaheadScore, preloadLandmarks } from "./landmark-lookahead";
 import { extendBuildingBase } from "./geo-utils";
 import { LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
@@ -228,7 +228,6 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
 
 export const LANDMARK_MOUNT_R = 250;
 const MIN_LANDMARK_SHADOW_SIZE = 0.35;
-const LANDMARK_HYSTERESIS = 35;
 export const LANDMARK_SHADOW_R = 120;
 const LANDMARK_OVERVIEW_Y = 160;
 const FIRST_STREAM_DELAY_MS = 500;
@@ -236,6 +235,8 @@ const STREAM_COOLDOWN_MS = 150;
 const SLOW_FRAME_SECONDS = 0.025;
 const MAX_STREAM_DEFERRAL_MS = 1000;
 const STREET_ENTRANCE_LOAD_R = 40;
+// Dựng ấm trước các công trình GLB ngay quanh điểm vào phố trong lúc màn chờ còn che.
+const SPAWN_PREWARM_R = 75;
 
 interface MeterLandmarkEntry {
   name: LandmarkName;
@@ -312,6 +313,15 @@ function HideInsideStore({ store, meshes, streamedVisible, children }: {
   return <group ref={group}>{children}</group>;
 }
 
+function landmarkUrl(entry: MeterLandmarkEntry) {
+  return LANDMARK_MODELS[entry.name] ?? `/models/city/${entry.name}.glb`;
+}
+
+interface LandmarkStream {
+  entry: MeterLandmarkEntry;
+  far: boolean;
+}
+
 function LandmarkModel({
   far,
   entry,
@@ -325,14 +335,15 @@ function LandmarkModel({
   shadow: boolean;
   visible: boolean;
   night: number;
-  onReady: (entry: MeterLandmarkEntry, compiled?: boolean) => void;
+  onReady: (entry: MeterLandmarkEntry, hasFar: boolean, compiled?: boolean) => void;
 }) {
-  const { scene, scenes } = useGLTF(LANDMARK_MODELS[entry.name] ?? `/models/city/${entry.name}.glb`, false, true, attachKtx2);
-  const ready = useCallback((compiled?: boolean) => onReady(entry, compiled), [entry, onReady]);
+  const { scene, scenes } = useGLTF(landmarkUrl(entry), false, true, attachKtx2);
+  const hasFar = scenes[1]?.name === "Far";
+  const ready = useCallback((compiled?: boolean) => onReady(entry, hasFar, compiled), [entry, hasFar, onReady]);
   return (
     <MeterLandmarkGlb
       {...entry}
-      scene={far && scenes[1]?.name === "Far" ? scenes[1] : scene}
+      scene={far && hasFar ? scenes[1]! : scene}
       night={night}
       visible={visible}
       castShadow={shadow}
@@ -465,12 +476,14 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
   // Giới hạn landmark hiển thị và đổ bóng theo khoảng cách tới camera.
   const [visibleGlbs, setVisibleGlbs] = useState<VisibleLandmark[]>([]);
   const nearby = useRef<VisibleLandmark[]>([]);
-  const nearbyEntries = useRef(new Set<MeterLandmarkEntry>());
-  const admitted = useRef(new Set<MeterLandmarkEntry>());
-  const [streaming, setStreaming] = useState<MeterLandmarkEntry>();
-  const streamInFlight = useRef<MeterLandmarkEntry | undefined>(undefined);
+  const nearbyEntries = useRef(new Map<MeterLandmarkEntry, VisibleLandmark>());
+  const admitted = useRef(new Map<MeterLandmarkEntry, { far: boolean; hasFar: boolean }>());
+  const requested = useRef(new Set<string>());
+  const lastForecast = useRef(-1);
+  const [streaming, setStreaming] = useState<LandmarkStream>();
+  const streamInFlight = useRef<LandmarkStream | undefined>(undefined);
   const streamAfter = useRef(0);
-  const finishedStream = useRef<{ entry: MeterLandmarkEntry; compiled: boolean } | undefined>(undefined);
+  const finishedStream = useRef<LandmarkStream & { hasFar: boolean; compiled: boolean } | undefined>(undefined);
   const lookahead = useRef<MeterLandmarkEntry | undefined>(undefined);
   const motion = useRef<{ x: number; z: number; dx: number; dz: number; speed: number; at: number } | null>(null);
   const playerLocal = useMemo(() => new THREE.Vector3(), []);
@@ -493,13 +506,11 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     };
   }), [bridge]);
 
-  const onModelReady = useCallback((entry: MeterLandmarkEntry, compiled = false) => {
-    if (streamInFlight.current === entry) {
+  const onModelReady = useCallback((entry: MeterLandmarkEntry, hasFar: boolean, compiled = false) => {
+    if (streamInFlight.current?.entry === entry) {
       // Refresh range using the current camera before admitting the compiled model.
-      finishedStream.current = { entry, compiled };
+      finishedStream.current = { ...streamInFlight.current, hasFar, compiled };
       lastCamera.x = Infinity;
-    } else {
-      admitted.current.add(entry);
     }
   }, [lastCamera]);
 
@@ -530,11 +541,11 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
           distanceSq <= shadowRange * shadowRange;
         const atStreetEntrance =
           !!entry.streetEntrance && distanceSq <= STREET_ENTRANCE_LOAD_R ** 2;
-        const far = overview || distanceSq > detailRange ** 2;
+        const far = overview || landmarkIsFar(distanceSq, detailRange, nearbyEntries.current.get(entry)?.far === false);
         return [{ entry, shadow, far, atStreetEntrance }];
       });
-      nearbyEntries.current = new Set(
-        nearby.current.map(({ entry }) => entry),
+      nearbyEntries.current = new Map(
+        nearby.current.map((item) => [item.entry, item]),
       );
       const current = nearby.current;
       setVisibleGlbs((previous) =>
@@ -551,7 +562,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     }
 
     if (finishedStream.current) {
-      const { entry, compiled } = finishedStream.current;
+      const { entry, far, hasFar, compiled } = finishedStream.current;
       if (lookahead.current === entry) {
         const [x, , z] = entry.position;
         performance.mark("hanoi-landmark-prewarm", {
@@ -559,28 +570,27 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
         });
         lookahead.current = undefined;
       }
-      admitted.current.add(entry);
+      admitted.current.set(entry, { far, hasFar });
       finishedStream.current = undefined;
       streamInFlight.current = undefined;
       streamAfter.current = performance.now() + STREAM_COOLDOWN_MS * (delta > SLOW_FRAME_SECONDS ? 2 : 1);
       setStreaming(undefined);
     }
 
-    if (streamInFlight.current || !streamEnabled) return;
     const now = performance.now();
-    streamAfter.current ||= now + FIRST_STREAM_DELAY_MS;
-    if (
+    const drive = motion.current;
+    const forecast = streamEnabled && drive && now - drive.at < 500 && drive.speed > LANDMARK_LOOKAHEAD_SPEED && !overview ? drive : null;
+    const prefetch = forecast && lastForecast.current !== forecast.at;
+    if (streamEnabled) streamAfter.current ||= now + FIRST_STREAM_DELAY_MS;
+    const busy = streamInFlight.current || (streamEnabled && (
       now < streamAfter.current ||
-      (delta > SLOW_FRAME_SECONDS &&
-        now < streamAfter.current + MAX_STREAM_DEFERRAL_MS)
-    )
-      return;
-
+      (delta > SLOW_FRAME_SECONDS && now < streamAfter.current + MAX_STREAM_DEFERRAL_MS)
+    ));
+    if (busy && !prefetch) return;
+    const candidates: { url: string; score: number }[] = [];
     camera
       .getWorldDirection(cameraForward)
       .transformDirection(inverseWorld.copy(group.matrixWorld).invert());
-    const drive = motion.current;
-    const forecast = drive && now - drive.at < 500 && drive.speed > 5 && !overview ? drive : null;
     if (forecast) {
       playerLocal.set(forecast.x, 0, forecast.z).applyMatrix4(inverseWorld);
       travel.set(forecast.dx, 0, forecast.dz).transformDirection(inverseWorld);
@@ -588,25 +598,35 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     let next: MeterLandmarkEntry | undefined;
     let bestScore = Infinity;
     for (const entry of glbEntries) {
-      if (admitted.current.has(entry)) continue;
+      const range = nearbyEntries.current.get(entry);
+      const current = admitted.current.get(entry);
+      if (current && (!current.hasFar || current.far === (range?.far ?? true))) continue;
       const dx = entry.position[0] - cameraLocal.x;
       const dz = entry.position[2] - cameraLocal.z;
       const ahead = dx * cameraForward.x + dz * cameraForward.z >= 0;
       const distanceSq = dx * dx + dz * dz;
-      const localScore = nearbyEntries.current.has(entry) ? distanceSq * (ahead ? 1 : 4) : Infinity;
+      if (!streamEnabled && distanceSq > SPAWN_PREWARM_R ** 2) continue;
+      const localScore = (range || !streamEnabled) ? distanceSq * (ahead ? 1 : 4) : Infinity;
       const predictedScore = forecast ? landmarkLookaheadScore(
         entry.position[0] - playerLocal.x, entry.position[2] - playerLocal.z,
         travel.x, travel.z, forecast.speed, mountRange,
       ) : Infinity;
-      const score = Math.min(localScore, predictedScore);
+      const score = range?.atStreetEntrance ? -1 : current ? distanceSq : Math.min(localScore, predictedScore);
+      if (prefetch && !current && entry !== streamInFlight.current?.entry && Number.isFinite(predictedScore))
+        candidates.push({ url: landmarkUrl(entry), score });
       if (score >= bestScore) continue;
       next = entry;
       bestScore = score;
     }
-    if (next) {
-      streamInFlight.current = next;
-      if (!nearbyEntries.current.has(next)) lookahead.current = next;
-      startTransition(() => setStreaming(next));
+    if (prefetch) {
+      lastForecast.current = forecast.at;
+      preloadLandmarks(candidates, requested.current, (url) => useGLTF.preload(url, false, true, attachKtx2));
+    }
+    if (!busy && next) {
+      const stream = { entry: next, far: nearbyEntries.current.get(next)?.far ?? true };
+      streamInFlight.current = stream;
+      if (!nearbyEntries.current.has(next) && !admitted.current.has(next)) lookahead.current = next;
+      startTransition(() => setStreaming(stream));
     }
   });
 
@@ -638,19 +658,23 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     <group ref={groupRef} name="hanoi-landmarks">
       {glbEntries.map((entry) => {
         const range = visibleByEntry.get(entry);
-        const visible = !!range && (range.atStreetEntrance || admitted.current.has(entry));
-        // Cổng tương tác phải hiện khi tới gần, kể cả khi một landmark khác đang tải.
-        if (!visible && entry !== streaming && !admitted.current.has(entry)) return null;
+        const current = admitted.current.get(entry);
+        const pending = streaming?.entry === entry ? streaming : undefined;
+        if (!current && !pending) return null;
+        // Giữ clone cũ tới khi bản mới sẵn sàng. Key giữ nguyên clone khi đổi vai trò.
         return (
           <Suspense key={`${entry.name}:${entry.position.join(",")}`} fallback={null}>
-            <LandmarkModel
-              entry={entry}
-              far={range?.far ?? true}
-              shadow={range?.shadow ?? false}
-              visible={visible}
-              night={night}
-              onReady={onModelReady}
-            />
+            {[current, pending].map((lod) => lod && (
+              <LandmarkModel
+                key={lod.far ? "far" : "near"}
+                entry={entry}
+                far={lod.far}
+                shadow={range?.shadow ?? false}
+                visible={!!range && lod === current}
+                night={night}
+                onReady={onModelReady}
+              />
+            ))}
           </Suspense>
         );
       })}

@@ -65,6 +65,7 @@ interface GameSettingsProps {
   player: { username: string; displayName: string; level: number; title?: string | null; drivingLicenses?: string[] };
   /** Đổi danh hiệu xong: tải lại hồ sơ để tên trên đầu và HUD cập nhật. */
   onProfileChanged?: () => void;
+  onOpenWardrobe?: () => void;
 }
 
 export function GameSettings({
@@ -81,6 +82,7 @@ export function GameSettings({
   tutorialFinished,
   player,
   onProfileChanged,
+  onOpenWardrobe,
 }: GameSettingsProps) {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTabId>("play");
@@ -155,9 +157,13 @@ export function GameSettings({
         <button type="button" className="gpn-btn sm alt" onClick={() => setSupportOpen(true)}>
           Hỗ trợ
         </button>
-        <a className="gpn-btn sm alt" href="/create" style={{ textDecoration: "none" }}>
-          Tủ đồ
-        </a>
+        {onOpenWardrobe ? (
+          <button type="button" className="gpn-btn sm alt" onClick={() => { onClose(); onOpenWardrobe(); }}>
+            Tủ đồ
+          </button>
+        ) : (
+          <a className="gpn-btn sm alt" href="/create" style={{ textDecoration: "none" }}>Tủ đồ</a>
+        )}
       </div>
       <div className={styles.footRight}>
         {canResetGroup && (

@@ -1,15 +1,41 @@
 import type * as THREE from "three/webgpu";
 
+export const WARM_GPU_TIMEOUT_MS = 4000;
+
 /** Submitted WebGPU draws may still be compiling/executing after render() returns. */
 export function waitForWarmGpu(
   renderer: { backend: unknown },
   stopRendering: () => void,
+  timeoutMs = WARM_GPU_TIMEOUT_MS,
 ): Promise<void> {
   stopRendering();
   const backend = renderer.backend as {
     device?: { queue: { onSubmittedWorkDone(): Promise<void> } };
   };
-  return backend.device?.queue.onSubmittedWorkDone() ?? Promise.resolve();
+  const work = backend.device?.queue.onSubmittedWorkDone();
+  if (!work) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    }, timeoutMs);
+    work.then(
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
 /** Chặn riêng lượt vẽ đầu theo object/material/pass; bóng và phản chiếu đi qua cùng hàm. */

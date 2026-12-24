@@ -123,3 +123,18 @@ export function loadHanoiGeometry(
   }
   return entry;
 }
+
+/** Khởi động worker dựng hình học phố ngay khi người chơi bấm ra phố (song song với chờ snapshot). */
+export function preloadCityGeometry() {
+  if (typeof Worker === "undefined") return;
+  const lowMemory =
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: coarse)").matches;
+  try {
+    void loadHanoiGeometry(HANOI_MAP, "street", true, lowMemory, false).promise.catch(
+      () => undefined,
+    );
+  } catch {
+    // Vào phố bình thường vẫn có fallback dựng trực tiếp nếu Worker không sẵn sàng.
+  }
+}

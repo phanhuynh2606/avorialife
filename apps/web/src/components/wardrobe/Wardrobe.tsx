@@ -8,7 +8,7 @@ import { api, ApiError, idempotentApi } from "../../lib/api";
 import { Icon } from "../icons";
 import { AlertDialog, ItemCard } from "../ui";
 import { cameraViewForFrame, frameForWardrobe, frameLabel, SALON_TABS, TAILOR_TABS, type WardrobeTab } from "./focus";
-import { freeColors, missingFrom, paletteId, presetOutfit, wearItem, wornPreset } from "./outfit-state";
+import { freeColors, missingFrom, paletteId, presetOutfit, sameOutfit, tailorOutfit, wearItem, wornPreset } from "./outfit-state";
 import styles from "./wardrobe.module.css";
 
 const Preview = dynamic(() => import("../../app/create/Preview"), {
@@ -23,12 +23,13 @@ const swatch = (body: Outfit["body"], item: string, colors: Record<string, strin
   Object.values(item.startsWith("hair-") ? colors : { ...CATALOG[body === "nu" ? "Nữ" : "Nam"]!.rules.dyes[item], ...colors }).slice(0, 4);
 
 /** Ô màu của món đang mặc. */
-export function PaletteRow({ outfit, item, name, owned, onPick }: {
+export function PaletteRow({ outfit, item, name, owned, ownedOnly, onPick }: {
   outfit: Outfit;
   item: string;
   name: string;
   /** Bỏ trống thì mọi màu đều dùng được. */
   owned?: string[];
+  ownedOnly?: boolean;
   onPick(id: string): void;
 }) {
   const palettes = palettesFor(item);
@@ -40,6 +41,7 @@ export function PaletteRow({ outfit, item, name, owned, onPick }: {
       <div>
         {palettes.map((palette, i) => {
           const locked = !!owned && i > 0 && !owned.includes(`${item}:${palette.id}`);
+          if (ownedOnly && locked) return null;
           return (
             <button
               key={palette.id}
@@ -77,13 +79,14 @@ const reasonFor = (code: string) =>
   code === "pin-polaris" ? "Ghim này cài trên áo Tuxedo" : /^(tiara|headpiece)/.test(code) ? "Cần tóc búi cao" : "Không hợp tóc hoặc áo đang mặc";
 
 /** Tủ đồ: thử món nào cũng được, mua phần còn thiếu rồi mặc. Dùng ở Tủ đồ, Tiệm May và Tiệm Tóc. */
-export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CONFIG, slots, stageHeight = 440, onSaved, onToast }: {
+export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CONFIG, slots, ownedOnly = false, stageHeight = 440, onSaved, onToast }: {
   saved: Outfit;
   owned: Owned;
   level: number;
   cfg?: WardrobeConfig;
   /** Giới hạn danh mục hiển thị (ví dụ Tiệm May bỏ Tóc, Tiệm Chị Ngân chỉ hiện Tóc). */
   slots?: readonly WardrobeTab[];
+  ownedOnly?: boolean;
   stageHeight?: number;
   onSaved(outfit: Outfit): Promise<void> | void;
   onToast(message: string): void;
@@ -93,12 +96,13 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
   // Màu đã chọn cho từng món, cởi ra mặc lại vẫn còn.
   const [picked, setPicked] = useState(saved.colors);
   const { body } = outfit;
-  const availableTabs = useMemo(() => {
-    const allowed = slots ?? (Object.keys(TABS) as WardrobeTab[]);
-    return allowed.filter((id) =>
-      id === "preset" || Object.entries(cfg.items).some(([code, item]) =>
-        item.slot === id && item.bodies.includes(body) && (owned.items.includes(code) || !item.presetOnly)));
-  }, [slots, cfg.items, body, owned.items]);
+  const presets = Object.entries(cfg.presets).filter(([code, preset]) =>
+    preset.body === body && (owned.presets.includes(code) || (!ownedOnly && preset.enabled)));
+  const visibleItems = Object.entries(cfg.items).filter(([code, item]) =>
+    item.bodies.includes(body) && (owned.items.includes(code) || (!ownedOnly && item.enabled && !item.presetOnly)));
+  const allowed = slots ?? (Object.keys(TABS) as WardrobeTab[]);
+  const availableTabs = allowed.filter((id) =>
+    id === "preset" ? presets.length > 0 : visibleItems.some(([, item]) => item.slot === id));
   const [selectedTab, setSelectedTab] = useState<WardrobeTab>(() => availableTabs[0] ?? "preset");
   const tab = availableTabs.includes(selectedTab) ? selectedTab : (availableTabs[0] ?? "preset");
   const [focusItem, setFocusItem] = useState<string | null>(null);
@@ -107,12 +111,11 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const catalog = CATALOG[body === "nu" ? "Nữ" : "Nam"]!;
-  const missing = useMemo(() => missingFrom(outfit, owned, level, cfg), [outfit, owned, level, cfg]);
+  const missing = ownedOnly ? [] : missingFrom(outfit, owned, level, cfg);
   const blocked = missing.find((item) => item.blocked);
   const total = missing.reduce((sum, item) => sum + item.priceXu, 0);
   const bundle = wornPreset(outfit, cfg);
-  const same = JSON.stringify([[...saved.items].sort(), saved.items.map((item) => paletteId(saved, item))]) ===
-    JSON.stringify([[...outfit.items].sort(), saved.items.map((item) => paletteId(outfit, item))]);
+  const same = sameOutfit(saved, outfit);
 
   const activeFocusItem = tab === "accessory"
     ? (focusItem && cfg.items[focusItem]?.slot === "accessory" ? focusItem : outfit.items.find((code) => cfg.items[code]?.slot === "accessory") ?? null)
@@ -129,7 +132,7 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
   };
   const change = (next: Outfit) => {
     setNote("");
-    setOutfit(next);
+    setOutfit(slots && !slots.includes("hair") ? tailorOutfit(next, saved, owned, cfg) : next);
   };
   const wear = (code: string) => {
     setFocusItem(code);
@@ -160,6 +163,8 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
         setOwned(result.wardrobe);
       }
       const next = await api<Outfit>(path(ApiRoutes.CHARACTERS.ME_OUTFIT), { method: "PUT", body: JSON.stringify(outfit) });
+      setOutfit(next);
+      setPicked(next.colors);
       await onSaved(next);
       onToast(missing.length ? "Đã mua và mặc bộ mới" : tab === "hair" && availableTabs.length === 1 ? "Đã đổi kiểu tóc" : "Đã thay đồ");
     } catch (cause) {
@@ -185,8 +190,7 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
       onClick={onClick}
     />
   );
-  const items = Object.entries(cfg.items).filter(([code, item]) =>
-    item.slot === tab && item.bodies.includes(body) && (owned.items.includes(code) || (item.enabled && !item.presetOnly)));
+  const items = visibleItems.filter(([, item]) => item.slot === tab);
   const hairOnly = availableTabs.length === 1 && tab === "hair";
 
   return (
@@ -225,8 +229,7 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
         )}
         <div className={styles.grid}>
           {tab === "preset"
-            ? Object.entries(cfg.presets)
-                .filter(([code, preset]) => preset.body === body && (preset.enabled || owned.presets.includes(code)))
+            ? presets
                 .map(([code, preset]) => card(code, preset, bundle === code, owned.presets.includes(code), () => {
                   const next = presetOutfit(code, cfg);
                   setPicked({ ...picked, ...Object.fromEntries(next.items.map((item) => [item, next.colors[item] ?? palettesFor(item)[0]?.id ?? ""])) });
@@ -240,7 +243,7 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
           .filter((code) => tab === "preset" ? false : cfg.items[code]?.slot === tab)
           .map((code) => (
             <PaletteRow key={code} outfit={outfit} item={code} name={cfg.items[code]!.name}
-              owned={freeColors(code, cfg) ? undefined : owned.palettes} onPick={(id) => paint(code, id)} />
+              ownedOnly={ownedOnly} owned={freeColors(code, cfg) ? undefined : owned.palettes} onPick={(id) => paint(code, id)} />
           ))}
         <div className={styles.footer}>
           <p className={styles.note} role="status">

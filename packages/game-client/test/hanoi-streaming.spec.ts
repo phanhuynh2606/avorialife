@@ -3,7 +3,7 @@ import { HANOI_MAP } from "@avoria/game-config";
 import { npcInRange } from "../src/city";
 import { buildHanoiGeometryData } from "../src/hanoi/hanoi-geometry-data";
 import { geometryArrays, restoreGeometry } from "../src/geometry-transfer";
-import { landmarkLookaheadScore } from "../src/hanoi/landmark-lookahead";
+import { landmarkIsFar, landmarkLookaheadScore, preloadLandmarks } from "../src/hanoi/landmark-lookahead";
 import { CHUNK, chunkCheckCycle, chunkCheckPhase } from "../src/hanoi/geometry-cells";
 
 it("rải kiểm tra các lớp động trong mỗi chu kỳ, giữ hai lớp cửa sổ cùng pha", () => {
@@ -50,7 +50,23 @@ it("looks ahead outside mount range only in the moving vehicle's corridor", () =
   expect(landmarkLookaheadScore(290, 10, 1, 0, 15, 250)).toBeLessThan(Infinity);
   expect(landmarkLookaheadScore(290, 10, -1, 0, 15, 250)).toBe(Infinity);
   expect(landmarkLookaheadScore(290, 81, 1, 0, 15, 250)).toBe(Infinity);
-  expect(landmarkLookaheadScore(290, 10, 1, 0, 5, 250)).toBe(Infinity);
+  expect(landmarkLookaheadScore(290, 10, 1, 0, 5, 250)).toBeLessThan(Infinity);
+  expect(landmarkLookaheadScore(290, 10, 1, 0, 2.5, 250)).toBe(Infinity);
+});
+
+it("keeps Near across the detail boundary until the exit threshold", () => {
+  expect(landmarkIsFar(120 ** 2, 120, false)).toBe(false);
+  expect(landmarkIsFar(121 ** 2, 120, false)).toBe(true);
+  expect(landmarkIsFar(155 ** 2, 120, true)).toBe(false);
+  expect(landmarkIsFar(156 ** 2, 120, true)).toBe(true);
+});
+
+it("preloads the three best distinct URLs without draining the queue on repeated forecasts", () => {
+  const requested = new Set<string>();
+  const calls: string[] = [];
+  const candidates = ["d", "c", "b", "a", "a"].map((url, i) => ({ url, score: 5 - i }));
+  for (let i = 0; i < 2; i++) preloadLandmarks(candidates, requested, (url) => calls.push(url));
+  expect(calls).toEqual(["a", "b", "c"]);
 });
 
 it("keeps pooled NPCs visible within the hysteresis band after admission", () => {

@@ -194,8 +194,18 @@ export function useCity(input: Input) {
   const joinCity = useCallback(() => {
     setCityErr(null);
     setPlace("toCity");
+    void import("@avoria/game-client").then((m) => m.preloadCityGeometry()).catch(() => undefined);
     realtimeRef.current?.joinZone();
   }, []);
+
+  // Deadline riêng cho pha chờ snapshot ở mốc 8%: quá 12 giây hiện lỗi kèm nút Thử lại / Về vườn.
+  useEffect(() => {
+    if (place !== "toCity" || cityErr) return;
+    const timer = setTimeout(() => {
+      setCityErr("Kết nối khu phố chung quá lâu. Bạn hãy thử lại hoặc quay về vườn.");
+    }, 12_000);
+    return () => clearTimeout(timer);
+  }, [place, cityErr]);
 
   // Tự động vào lại phố sau khi F5/reload hoặc đổi máy nếu người chơi đang ở phố (không chờ cảnh vườn dựng xong).
   const restoredRef = useRef(false);
@@ -206,6 +216,7 @@ export function useCity(input: Input) {
     try { tabCity = sessionStorage.getItem(PLACE_KEY) === "city"; } catch { /* storage bị chặn: bỏ qua */ }
     if ((tabCity || serverInCityRef.current) && placeRef.current === "farm") {
       setPlace("toCity");
+      void import("@avoria/game-client").then((m) => m.preloadCityGeometry()).catch(() => undefined);
       realtimeRef.current?.joinZone();
     }
     setPlaceKnown(true);

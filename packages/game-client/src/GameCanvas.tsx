@@ -586,7 +586,7 @@ export const GameCanvas = memo(function GameCanvas({
   }, [bridge, envEffects, Q.grade]);
   const cameraFar = place === "city" && !topDown ? cityCameraFar(quality, mobile) : GAME_CAMERA_FAR;
   const hangHanh = place === "interior" && interior === HANG_HANH;
-  useCityPreload(bridge, place === "farm" && warmedKey === rendered.key && quality !== "Thấp" && !mobile && !switchingArea && !paused);
+  useCityPreload(bridge, place === "farm" && warmedKey === rendered.key && !mobile && !switchingArea && !paused);
   const { x: spawnX, y: spawnY } = citySpawn ?? {};
   const spawn = useMemo<[number, number] | undefined>(
     () => spawnX === undefined || spawnY === undefined ? undefined : [spawnX, spawnY],

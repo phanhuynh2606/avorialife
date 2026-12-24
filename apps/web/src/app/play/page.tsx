@@ -32,6 +32,7 @@ import { useCity } from "../../hooks/use-city";
 import { usePlayProfile } from "../../hooks/use-play-profile";
 import { usePlayPolling } from "../../hooks/use-play-polling";
 import { ApiRoutes, DRIVING_EXAM_ACTION, DRIVING_EXAM_PHASE, type DrivingExamView, type LobbyAck, type MinigameCode, type MinigameVenue, type PetsView, type PetView, type TableSpot, type TableView } from "@avoria/contracts";
+import { Icon } from "../../components/icons";
 import { Hud } from "../../components/Hud";
 import { NotificationFeedPanel } from "../../components/notifications/NotificationFeedPanel";
 import { PlayLoading } from "../../components/play/PlayLoading";
@@ -71,7 +72,8 @@ import { loadPlayBag } from "../../lib/play-inventory";
 import { getJobState } from "../../lib/job-state";
 import { loadSettings, playbackSettings } from "../../lib/settings";
 import { useSingleTab } from "../../hooks/use-single-tab";
-import { AlertDialog } from "../../components/ui";
+import { TailorPanel } from "../../components/TailorPanel";
+import { AlertDialog, GamePanel } from "../../components/ui";
 
 import { GiEnvelope } from "../../components/icons";
 import { PlaySessionStatus } from "../../components/play/PlaySessionStatus";
@@ -167,6 +169,7 @@ export default function PlayPage() {
       setToast("Không tải được phòng");
     }
   }
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [homeOpen, setHomeOpen] = useState(false);
 
   const enterVisit = useCallback((visit: VisitFarmData) => {
@@ -234,6 +237,7 @@ export default function PlayPage() {
   const closeMail = useCallback(() => setMailOpen(false), []);
   const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
   const closeModals = useCallback(() => {
+    setWardrobeOpen(false);
     setInventory(false); setInitialSale(undefined); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
@@ -696,7 +700,7 @@ export default function PlayPage() {
     inventory || npc || giftOpen || questOpen || friendsOpen || kitchenOpen || marketOpen ||
     ordersOpen || shipperOpen || mailOpen || notificationsOpen || barnOpen || selectedPlot !== null ||
     phoneOpen || mapOpen || vetOpen || drivingExamOpen || mgVenue || garageOpen || selectedTree || buyPlot !== null ||
-    sideOpen || !!insideHome || homeOpen || reportMsg || playerCard;
+    sideOpen || !!insideHome || wardrobeOpen || homeOpen || reportMsg || playerCard;
   const cityIntroVisible = place === "city" && cityIntroOpen && !playPanelOpen &&
     !shipper.board?.active && !phoneBadge && !npcRide;
   const guidancePaused = playPanelOpen || cityIntroVisible;
@@ -1045,6 +1049,7 @@ export default function PlayPage() {
         <Hud
           weather={weather}
           profile={profile}
+          onOpenWardrobe={() => { closeModals(); setWardrobeOpen(true); }}
           onProfileChanged={() => void refreshAll().catch(() => undefined)}
           bridge={bridge}
           guide={hudGuide}
@@ -1358,6 +1363,10 @@ export default function PlayPage() {
           {!visiting && <button className="gpn-btn" onClick={() => setRoomShop(true)}>Nội thất</button>}
         </div>
       </>)}
+      {wardrobeOpen && profile && createPortal(
+        <GamePanel size="lg" title="Tủ đồ" icon={<Icon.bag />} onClose={() => setWardrobeOpen(false)}>
+          <TailorPanel mode="closet" onChanged={refreshAll} onToast={setToast} />
+        </GamePanel>, document.body)}
       {homeOpen && profile && createPortal(
         <HomeSheet onEnter={enterHome} level={profile.level} offset={farm?.offset ?? 0} onClose={() => setHomeOpen(false)} onChanged={refreshAll}
           onHouseLevel={(l) => setHouseLevel(Math.min(3, Math.max(1, l)) as 1 | 2 | 3)} />, document.body,

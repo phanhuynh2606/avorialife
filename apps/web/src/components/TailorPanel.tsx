@@ -9,7 +9,7 @@ import styles from "./wardrobe/wardrobe.module.css";
 
 interface TailorPanelProps {
   /** "tailor": Tiệm May Chị Lan (quần áo, giày, phụ kiện — không bán tóc). "salon": Tiệm Gội Đầu Chị Ngân (kiểu tóc & màu tóc). */
-  mode?: "tailor" | "salon";
+  mode?: "tailor" | "salon" | "closet";
   onChanged(): Promise<void>;
   onToast(msg: string): void;
 }
@@ -29,20 +29,24 @@ export function TailorPanel({ mode = "tailor", onChanged, onToast }: TailorPanel
     void load().catch(() => setFailed(true));
   }, [load]);
 
+  const closet = mode === "closet";
   const salon = mode === "salon";
   const character = data?.me.character;
   if (!data || !character) {
     return (
       <p className="gpn-empty" role="status">
         {failed || data
-          ? (salon ? "Chưa mở được bảng kiểu tóc" : "Chưa mở được tủ đồ Tiệm May")
+          ? (salon ? "Chưa mở được bảng kiểu tóc" : closet ? "Chưa mở được tủ đồ" : "Chưa mở được tủ đồ Tiệm May")
           : (salon ? "Đang tải kiểu tóc…" : "Đang tải tủ đồ…")}
       </p>
     );
   }
   return (
     <div className="gpn-qlist">
-      {!salon && (
+      {closet && (
+        <p className={styles.shopQuote}>Mặc miễn phí đồ đã có. Ghé Tiệm May để sắm đồ mới hoặc Tiệm Gội Đầu để mua kiểu tóc.</p>
+      )}
+      {mode === "tailor" && (
         <p className={styles.shopQuote}>
           Chị Lan: &quot;Thử trước gương đi em, ưng món nào thì may món đó! Muốn đổi kiểu tóc thì ghé Tiệm Gội Đầu Chị Ngân nhé.&quot;
         </p>
@@ -52,7 +56,8 @@ export function TailorPanel({ mode = "tailor", onChanged, onToast }: TailorPanel
         owned={character.wardrobe}
         level={data.me.player.level}
         cfg={data.cfg}
-        slots={salon ? SALON_TABS : TAILOR_TABS}
+        ownedOnly={closet}
+        slots={closet ? undefined : salon ? SALON_TABS : TAILOR_TABS}
         stageHeight={salon ? 400 : 450}
         onSaved={async (outfit) => {
           setData({ ...data, me: { ...data.me, character: { ...character, outfit } } });

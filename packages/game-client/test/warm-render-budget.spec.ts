@@ -159,3 +159,25 @@ it("budgets an actual shader cache miss even for a previously drawn family", () 
   budget.dispose();
   expect(debug.onNodeBuilderCreated).toBe(previous);
 });
+
+it("does not hang forever at 98% when GPU fence never resolves", async () => {
+  vi.useFakeTimers();
+  try {
+    const stop = vi.fn();
+    const pending = waitForWarmGpu(
+      { backend: { device: { queue: { onSubmittedWorkDone: () => new Promise<void>(() => {}) } } } },
+      stop,
+      250,
+    );
+    expect(stop).toHaveBeenCalledOnce();
+    let done = false;
+    void pending.then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(249);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await pending;
+    expect(done).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});

@@ -25,6 +25,8 @@ import {
 
 // Các lượt vẽ bóng đồng bộ còn chiếm GPU sau khi renderObject trả về.
 const WARM_BUDGET_MS = 4;
+// Trần thời gian cho pha kiểm tra 4 khung hình ấm để không kẹt mãi ở 78–97% khi shader nền tiếp tục vào hàng đợi.
+const MAX_WARM_FRAMES_MS = 6000;
 
 /** Nền đang chạy + tên GPU; WebGPU trên Chrome giấu tên card nên có thể rỗng. */
 export function rendererInfo(gl: THREE.WebGPURenderer) {
@@ -107,6 +109,7 @@ export function SceneWarmup({
   const frames = useRef(0);
   const readySent = useRef(false);
   const waitFrames = useRef(0);
+  const warmStartedAt = useRef(0);
   const finishWarmup = useRef<(() => void) | null>(null);
   const budget = useRef<ReturnType<typeof budgetWarmRenders> | null>(null);
   const completeFrame = useRef(false);
@@ -201,6 +204,7 @@ export function SceneWarmup({
       );
       completeFrame.current = false;
       waitFrames.current = 4;
+      warmStartedAt.current = performance.now();
       finishWarmup.current = () => {
         finishWarmup.current = null;
         onProgress(warmupKey, 98, "Đang hoàn tất đồ họa…");
@@ -257,6 +261,12 @@ export function SceneWarmup({
     if (beginWarmup.current && !hasPendingSceneCompiles(gl))
       beginWarmup.current();
     if (waitFrames.current > 0) {
+      const timedOut = performance.now() - warmStartedAt.current >= MAX_WARM_FRAMES_MS;
+      if (timedOut) {
+        waitFrames.current = 0;
+        finishWarmup.current?.();
+        return;
+      }
       if (completeFrame.current && !hasPendingSceneCompiles(gl))
         waitFrames.current--;
       else waitFrames.current = 4;

@@ -81,7 +81,6 @@ function CameraRig({ view, orbit }: { view: readonly [number, number, number, nu
   return (
     <OrbitControls
       ref={controlsRef as never}
-      target={[view[3], view[4], view[5]]}
       enablePan={false}
       minDistance={0.42}
       maxDistance={5.5}
