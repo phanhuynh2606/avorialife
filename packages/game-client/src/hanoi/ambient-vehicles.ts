@@ -1,9 +1,12 @@
 import * as THREE from "three/webgpu";
 import {
   attribute,
+  float,
   mix,
   positionGeometry,
   texture,
+  uv,
+  vec2,
   vec3,
   vertexColor,
 } from "three/tsl";
@@ -292,6 +295,40 @@ export function createAmbientVehicleMesh(
   };
 }
 
+function createWalker(scene: THREE.Group, count: number) {
+  const body = scene.children[0];
+  if (!body || !isAmbientModelMesh(body) || !body.material.map)
+    return createAmbientMesh("walker", count);
+
+  const geometry = body.geometry.clone();
+  geometry.computeVertexNormals();
+  const motion = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  const paint = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  geometry.setAttribute("ambientMotion", motion.setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute("ambientPaint", paint.setUsage(THREE.DynamicDrawUsage));
+  const material = new AmbientMaterial({ flatShading: true });
+  // Sample one column per vertex. Both backends interpolate the wrap between poses.
+  const poses = body.material.map;
+  poses.colorSpace = THREE.NoColorSpace;
+  poses.generateMipmaps = false;
+  poses.minFilter = poses.magFilter = THREE.LinearFilter;
+  poses.wrapT = THREE.RepeatWrapping;
+  const distance = attribute<"vec3">("ambientMotion", "vec3").x;
+  // The planted foot travels 0.57 m over 8 of the clip's 19.84 frames.
+  const phase = distance.div(1.41).add(0.5 / 12);
+  const sample = texture(poses, vec2(uv().x, phase)).level(float(0));
+  material.localPosition = sample.rgb.mul(vec3(1, 255 / 128, 1.5)).sub(vec3(0.5, 0, 0.75));
+  const tint = attribute<"vec3">("ambientPaint", "vec3");
+  const outfit = uv().y.greaterThan(0.75).select(tint.brg.mul(0.22), tint);
+  material.colorNode = uv().y.greaterThan(0.25).select(outfit, vertexColor().rgb);
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.name = "hanoi-ambient-walker";
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  return { mesh, geometry, material, motion, paint, capacity: count, textured: true };
+}
+
 export function createAmbientFleet(
   kind: AmbientKind,
   count: number,
@@ -301,7 +338,9 @@ export function createAmbientFleet(
   return models.some((scene) => scene !== undefined)
     ? models.map((scene) =>
         scene
-          ? createAmbientVehicleMesh(scene, count, riders)
+          ? kind === "walker"
+            ? createWalker(scene, count)
+            : createAmbientVehicleMesh(scene, count, riders)
           : createAmbientMesh(kind, count),
       )
     : [createAmbientMesh(kind, count)];

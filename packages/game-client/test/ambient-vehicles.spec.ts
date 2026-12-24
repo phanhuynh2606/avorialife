@@ -12,6 +12,30 @@ import {
   STREET_RIDERS,
 } from "../src/hanoi/ambient-vehicles";
 
+it("loads the baked walker in one draw under the near-model budget", async () => {
+  const bytes = readFileSync(
+    new URL("../../../apps/web/public/models/npcs/walkers/nam.glb", import.meta.url),
+  );
+  expect(bytes.length).toBeLessThan(60_000);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const poses = new THREE.Texture();
+  loader.register((parser) => ({
+    name: "walker-poses",
+    beforeRoot: async () => {
+      parser.cache.add("texture:0", Promise.resolve(poses));
+    },
+  }));
+  const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer, "");
+  const fleet = createAmbientFleet("walker", 32, [scene]);
+  expect(fleet).toHaveLength(1);
+  const walker = fleet[0]!;
+  expect(walker.geometry.groups).toHaveLength(0);
+  expect(walker.geometry.index!.count / 3).toBeLessThan(1500);
+  expect(walker.paint?.count).toBe(32);
+  expect(poses.wrapT).toBe(THREE.RepeatWrapping);
+  disposeAmbientFleet(fleet);
+});
+
 function scene(wheels = false) {
   const scene = new THREE.Group();
   const map = new THREE.Texture();

@@ -51,6 +51,8 @@ const VEHICLE_URLS = [
   STREET_RIDERS,
 ];
 const WHITE = new THREE.Color("white");
+const WALKER_URLS = ["/models/npcs/walkers/nam.glb"];
+const NO_WALKERS: string[] = [];
 // Ba màu áo trên mỗi dáng lái, dùng lại attribute màu của từng instance.
 const RIDER_COLORS = ["#76d4f1", "#f36f99", "#6cac97"].map((color) => new THREE.Color(color));
 type Tier = keyof typeof TIERS;
@@ -105,6 +107,7 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
   const vehicle = usePlayerVehicle();
   const pool = useTirePool();
   const models = useAmbientVehicleModels(VEHICLE_URLS);
+  const walkers = useAmbientVehicleModels(quality === "Thấp" ? NO_WALKERS : WALKER_URLS);
   // Adding a mesh to a second Group removes it from its original parent.
   // Build both in one memo so StrictMode cannot steal the first group's meshes.
   const { batches, group } = useMemo(() => {
@@ -119,7 +122,7 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
           ? models.slice(0, AMBIENT_VEHICLE_MODELS.car.length)
           : kind === "motorbike"
             ? models.slice(AMBIENT_VEHICLE_MODELS.car.length, -1)
-            : [],
+            : walkers,
         kind === "motorbike" ? models.at(-1) : undefined,
       ),
     );
@@ -129,7 +132,7 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
       ...batches.flatMap(({ variants }) => variants.map(({ mesh }) => mesh)),
     );
     return { batches, group: root };
-  }, [tier, quality, paths, models]);
+  }, [tier, quality, paths, models, walkers]);
   const ready = usePrecompiled(group);
   const world = useMemo(
     () => ({
@@ -234,7 +237,7 @@ export function HanoiAmbient({ paths, tier: quality }: HanoiAmbientProps) {
           )
             continue;
           const variant = Math.floor(Math.random() * variants.length);
-          const colors = kind === "motorbike" && variants[variant]?.paint ? RIDER_COLORS : AMBIENT_COLORS;
+          const colors = kind !== "car" && variants[variant]?.paint ? RIDER_COLORS : AMBIENT_COLORS;
           const actor = {
             ...spawnRoadUser(kind, track, t, kind === "walker" ? null : variants[variant]!.geometry.boundingBox),
             ...INITIAL_VISUALS,
