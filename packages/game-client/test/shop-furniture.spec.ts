@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { INTERIORS, POI_SERVICE } from "@avoria/game-config";
 import { arrangeShopFurniture } from "../src/interior/ShopFurniture";
 
-it.each([POI_SERVICE.SALON])(
+it.each([POI_SERVICE.SALON, POI_SERVICE.VET])(
   "loads single-mesh props within the %s room budget",
   (service) => {
     const room = Object.values(INTERIORS).find(

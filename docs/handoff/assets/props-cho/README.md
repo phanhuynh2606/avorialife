@@ -37,3 +37,4 @@ Từ thư mục gốc chạy `blender -b -t 2 -P docs/handoff/assets/props-cho/s
 | Phòng và nguồn | Tam giác trước → sau | Lượt vẽ trước → sau | Byte GLB | Mức Thấp bỏ |
 | --- | ---: | ---: | ---: | --- |
 | Tiệm tóc, `salon.py` | 7.173 → 127.675 | 19 → 21 | 744.064 | Bộ dụng cụ bàn gương |
+| Thú y, `vet.py` | 37.282 → 147.696 | 29 → 32 | 767.464 | Bóng, xương, bát nước |

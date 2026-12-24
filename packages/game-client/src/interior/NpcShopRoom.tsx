@@ -24,7 +24,7 @@ import {
 
 const SHOP_STYLE = {
   [POI_SERVICE.VET]: {
-    wall: "#aed3c2",
+    wall: "#ffeccf",
     side: "#fff0d4",
     floor: "#e7d3b6",
     runner: "#b5d6bb",
@@ -96,7 +96,7 @@ export function NpcShopRoom({
   lowQuality,
 }: NpcShopRoomProps) {
   const inMarket = def.service === POI_SERVICE.MARKET;
-  const furnished = def.service === POI_SERVICE.SALON;
+  const furnished = def.service === POI_SERVICE.SALON || def.service === POI_SERVICE.VET;
   const player = useRoomDoor(bridge, code);
   const [nearCounter, setNearCounter] = useState(false);
   const [market, setMarket] = useState<Extract<GameCommand, { type: "marketStalls" }>>();
@@ -308,7 +308,7 @@ function buildFurnishings(def: NpcShopDef) {
     cylinder: [],
     lamp: [],
   };
-  if (def.service === POI_SERVICE.SALON) return parts;
+  if (def.service === POI_SERVICE.SALON || def.service === POI_SERVICE.VET) return parts;
   const add = (
     shape: Shape,
     color: string,
@@ -381,49 +381,7 @@ function buildFurnishings(def: NpcShopDef) {
       add("box", color, [x, height / 2, z], [width, height, depth]);
 
     if (kind === NPC_SHOP_FIXTURE.MARKET_STALL) continue;
-    if (kind === NPC_SHOP_FIXTURE.PET_PLAYGROUND) {
-      base(0.2);
-      add("box", "#8eaf76", [x, 0.245, z], [width, 0.09, depth]);
-      add("box", IVORY, [x, 0.66, fixture.y + 0.12], [width, 0.13, 0.14]);
-      for (let i = 0; i <= 12; i++) {
-        add(
-          "box",
-          IVORY,
-          [
-            fixture.x + 0.09 + ((width - 0.18) * i) / 12,
-            0.54,
-            fixture.y + 0.12,
-          ],
-          [0.13, 0.5, 0.16],
-        );
-      }
-      for (const side of [-1, 1]) {
-        add(
-          "box",
-          IVORY,
-          [x + side * (width / 2 - 0.08), 0.61, z - 0.48],
-          [0.16, 0.2, depth - 0.96],
-        );
-        add(
-          "cylinder",
-          accent,
-          [x + side * width * 0.33, 0.34, z + 0.8],
-          [0.46, 0.1, 0.46],
-        );
-        add(
-          "sphere",
-          "#e1a66d",
-          [x + side * width * 0.24, 0.41, z - 0.95],
-          [0.24, 0.24, 0.24],
-        );
-      }
-    } else if (kind === NPC_SHOP_FIXTURE.EXAM_TABLE) {
-      base(0.16, accent);
-      add("box", IVORY, [x, 0.48, z], [width * 0.65, 0.64, depth * 0.7]);
-      add("box", wood, [x, 0.83, z], [width, 0.12, depth]);
-      add("box", cushion, [x, 0.97, z], [width - 0.15, 0.21, depth - 0.15]);
-      add("box", IVORY, [x - 0.8, 1.08, z], [0.72, 0.04, depth - 0.2]);
-    } else if (kind === NPC_SHOP_FIXTURE.FITTING_MIRROR) {
+    if (kind === NPC_SHOP_FIXTURE.FITTING_MIRROR) {
       const mirrorZ = fixture.y + 0.22;
       base(0.13);
       add("box", METAL, [x, 1.43, mirrorZ], [width - 0.38, 2.45, 0.17]);
@@ -486,19 +444,6 @@ function buildFurnishings(def: NpcShopDef) {
               [itemX + 0.13, tier + 0.24, z],
               [0.11, 0.25, 0.11],
               Math.PI / 2,
-            );
-          } else {
-            add(
-              "box",
-              color,
-              [itemX, tier + 0.24, z],
-              [0.32, 0.35, 0.24],
-            );
-            add(
-              "box",
-              IVORY,
-              [itemX, tier + 0.26, z + 0.126],
-              [0.16, 0.12, 0.02],
             );
           }
         }

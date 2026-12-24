@@ -179,7 +179,7 @@ export function RoomShell({
   const { w, d, counter, door } = def;
   const shop = def.kind === "npc_shop" ? def : undefined;
   const market = shop?.service === POI_SERVICE.MARKET;
-  const furnished = shop?.service === POI_SERVICE.SALON;
+  const furnished = shop?.service === POI_SERVICE.SALON || shop?.service === POI_SERVICE.VET;
   const tailor = shop?.service === POI_SERVICE.TAILOR;
   const wallHeight = market ? MARKET_WALL_H : shop ? SHOP_WALL_H : WALL_H;
   const doorHalfWidth = market ? 2.6 : 1.6;
