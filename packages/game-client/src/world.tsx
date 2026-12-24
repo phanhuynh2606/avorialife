@@ -1,12 +1,10 @@
 // Khung cảnh dùng chung cho game và bản thử (ADR-046): ánh sáng theo giờ, mức đồ họa, trời, sân vườn, nhà tạm, hậu kỳ TSL.
 // shortcut: nhà/cây khế là khối tạm, thay bằng .glb khi có asset (task 18).
-import { WEATHER, type WeatherCode } from "@avoria/game-config";
-import { UP, WEATHER_LOOK } from "./daylight";
 import type { ColorPreset } from "./bridge";
 import { useColorGrade } from "./hooks/use-color-grade";
 import { useDispose } from "./hooks/use-dispose";
 import { registerScenePass, waitForSceneCompiles } from "./hooks/use-precompiled";
-import { useEffect, useLayoutEffect, useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import {
   float,
@@ -19,10 +17,10 @@ import {
 } from "three/tsl";
 import { ao } from "three/addons/tsl/display/GTAONode.js";
 import { fxaa } from "three/addons/tsl/display/FXAANode.js";
-import { SkyMesh } from "three/addons/objects/SkyMesh.js";
 import { useFrame, useThree } from "@react-three/fiber";
 
 export { lightAt, type Light } from "./daylight";
+export { Sky } from "./sky";
 export const vnHour = (at = new Date()) =>
   (at.getUTCHours() + 7 + at.getUTCMinutes() / 60) % 24;
 
@@ -106,34 +104,6 @@ export function StarfruitTree({ position, scale = 1 }: { position?: [number, num
       ))}
     </group>
   );
-}
-
-export function Sky({ sun, night = 0, weather }: {
-  sun: [number, number, number]; night?: number; weather?: WeatherCode;
-}) {
-  const sky = useMemo(() => {
-    const s = new SkyMesh();
-    s.material.transparent = true;
-    s.material.depthWrite = false;
-    s.renderOrder = -1;
-    s.scale.setScalar(900);
-    s.turbidity.value = 4;
-    s.rayleigh.value = 1.2;
-    return s;
-  }, []);
-  useDispose(sky, (mesh) => { mesh.geometry.dispose(); mesh.material.dispose(); });
-  useEffect(() => {
-    // Giữ mặt trời ở đúng phương khi đèn chuyển sang trăng, rồi hòa trời vào nền sương.
-    sky.sunPosition.value.fromArray(sun).applyAxisAngle(UP, -Math.PI * night);
-    if (night > 0) sky.sunPosition.value.y = 1.5 - 9 * night;
-    sky.sunPosition.value.normalize();
-    sky.material.opacity = 1 - night;
-    const profile = weather ? WEATHER_LOOK[weather] : undefined;
-    sky.cloudCoverage.value = profile?.cloud ?? 0.4;
-    sky.cloudDensity.value = profile?.density ?? 0.4;
-    sky.turbidity.value = weather === WEATHER.HEATWAVE ? 6 : 4;
-  }, [sky, sun, night, weather]);
-  return <primitive object={sky} visible={night < 1} />;
 }
 
 /** Hậu kỳ bằng TSL: AO (mức Cao), tăng nhẹ bão hòa và viền tối (mức Trung trở lên). */

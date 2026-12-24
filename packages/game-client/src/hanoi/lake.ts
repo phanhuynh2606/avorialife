@@ -39,6 +39,8 @@ export function fountainWaterMaterial() {
 /** Mặt nước Hồ Gươm TSL: sóng 2 tầng + Fresnel phản chiếu trời ngày/đêm, roughness thấp. */
 export function hanoiWaterMaterial() {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.08, metalness: 0.06, transparent: true, opacity: 0.94 });
+  // Mặt nước tự tính ánh trời bên dưới, nhận thêm phản chiếu chung nữa là bạc màu.
+  m.envNode = vec3(0);
   const nightU = uniform(0);
   const w1 = mx_noise_float(positionWorld.xz.mul(0.45).add(vec3(time.mul(0.28), time.mul(0.18), 0).xy));
   const w2 = mx_noise_float(positionWorld.xz.mul(1.25).sub(vec3(time.mul(0.4), time.mul(0.22), 0).xy));
@@ -51,7 +53,7 @@ export function hanoiWaterMaterial() {
   const fresnel = pow(oneMinus(max(dot(surfaceNormal, viewDir), 0)), 3.2);
   const jade = mix(vec3(0.055, 0.24, 0.155), vec3(0.024, 0.08, 0.085), nightU)
     .mul(float(0.93).add(ripple.mul(0.22)).add(swell.mul(0.28)));
-  const skyRef = mix(vec3(0.6, 0.74, 0.85), vec3(0.08, 0.13, 0.22), nightU);
+  const skyRef = mix(vec3(0.42, 0.68, 0.92), vec3(0.08, 0.13, 0.22), nightU);
   // Chiếu bóng tháp và nhịp cầu theo hướng nhìn để tránh render lại cả phố vào texture.
   const horizontal = max(length(viewDir.xz), 0.001);
   const ray = viewDir.xz.negate().div(horizontal);

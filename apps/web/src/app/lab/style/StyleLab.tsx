@@ -341,7 +341,7 @@ export default function StyleLab() {
         }}
       >
         <fog attach="fog" args={[L.fog, 70, 280]} />
-        <Sky sun={L.sun} night={L.night} />
+        <Sky light={L} />
         <hemisphereLight args={[L.hemiSky, "#7a9a5a", L.hemi]} />
         <directionalLight
           key={Q.shadow}

@@ -639,9 +639,10 @@ export const GameCanvas = memo(function GameCanvas({
         {place === "city" && outdoorWeather?.rainbowEndsAt && outdoorWeather.serverNow && (
           <Rainbow sun={L.sun} end={outdoorWeather.rainbowEndsAt} now={outdoorWeather.serverNow} />
         )}
-        <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
+        <Sky light={L} weather={outdoorWeather?.weather.code}
+          reflect={quality === "Thấp" || (place === "interior" && interiorDef?.kind === "showroom") ? undefined : place === "interior" || homeRoom ? 0 : 1} />
         {/* Giá trị theo giờ phải đi qua prop: args đổi thì R3F dựng lại đèn → mọi material dựng lại shader, giật mỗi phút */}
-        <hemisphereLight args={["#ffffff", "#6f7f52", 1]} color={L.hemiSky} intensity={L.hemi} />
+        <hemisphereLight args={["#ffffff", "#a39474", 1]} color={L.hemiSky} intensity={L.hemi} />
         <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} shadowRefresh={Q.shadowRefresh} />
       </group>
       <group visible={hangHanh}>

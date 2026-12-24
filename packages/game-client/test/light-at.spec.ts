@@ -7,7 +7,7 @@ function rgb(hex: string) {
 }
 
 it("keeps daylight and moonlight and blends every minute through dawn and dusk", () => {
-  expect(lightAt(12)).toMatchObject({ intensity: 3, color: "#fff6e8" });
+  expect(lightAt(12)).toMatchObject({ intensity: 3.5, color: "#ffeccb" });
   expect(lightAt(0)).toMatchObject({ intensity: 0.85, color: "#9fb4e0" });
   for (const season of [undefined, ...SEASONS]) {
     for (const weather of [undefined, ...Object.values(WEATHER)]) {
@@ -26,7 +26,8 @@ it("keeps daylight and moonlight and blends every minute through dawn and dusk",
         previous = current;
       }
       const profile = `${season}/${weather}`;
-      expect(intensity, profile).toBeLessThan(0.012);
+      // Nắng chiều đậm hơn nên mỗi phút đổi tối đa khoảng 2%, mắt khó nhận ra.
+      expect(intensity, profile).toBeLessThan(0.022);
       expect(hemi, profile).toBeLessThan(0.008);
       expect(distance, profile).toBeLessThan(1.8);
       expect(channel.color, profile).toBeLessThanOrEqual(4);

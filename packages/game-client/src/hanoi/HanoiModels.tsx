@@ -7,6 +7,7 @@ import {
   TURTLE_TOWER,
 } from "@avoria/game-config";
 import { useGLTF } from "@react-three/drei";
+import { float, floor, fract, hash, materialColor, mx_noise_float, positionWorld, smoothstep, vec3 } from "three/tsl";
 import { attachKtx2 } from "../gltf-ktx2";
 import { TOWER_SCALE, turtleTowerMaterial } from "./lake";
 import { Tree } from "../trees";
@@ -36,6 +37,24 @@ interface LandmarkProps {
   sourceRotationX?: number;
   groundNode?: string;
   night?: number;
+}
+
+/** Gỗ sơn son của Cầu Thê Húc: màu loang nhẹ theo thớ, sàn có khe ván; model gốc chỉ có một màu phẳng. */
+function paintedTimber(source: THREE.MeshStandardMaterial, deck: boolean) {
+  const material = new THREE.MeshStandardNodeMaterial();
+  material.copy(source as unknown as THREE.MeshStandardNodeMaterial);
+  const along = positionWorld.x.mul(BRIDGE_DX / BRIDGE_LENGTH).add(positionWorld.z.mul(BRIDGE_DZ / BRIDGE_LENGTH));
+  const across = positionWorld.x.mul(-BRIDGE_DZ / BRIDGE_LENGTH).add(positionWorld.z.mul(BRIDGE_DX / BRIDGE_LENGTH));
+  const wear = mx_noise_float(positionWorld.mul(1.3)).mul(0.16);
+  const grain = mx_noise_float(deck ? vec3(along.mul(5), across.mul(1.2), 0) : positionWorld.mul(vec3(9, 1.6, 9))).mul(0.09);
+  const plank = along.div(0.26);
+  const seam = deck ? smoothstep(0.02, 0.09, fract(plank)).mul(0.45).add(0.55) : float(1);
+  const board = deck ? hash(floor(plank)).mul(0.24).sub(0.12) : float(0);
+  const tone = float(1).add(wear).add(grain).add(board).mul(seam);
+  material.colorNode = materialColor.rgb.mul(tone);
+  // Lan can sơn bóng hơn sàn mòn nên bắt được ánh trời.
+  material.roughnessNode = float(deck ? 0.85 : 0.76).sub(wear);
+  return material as unknown as THREE.MeshStandardMaterial;
 }
 
 function Landmark(props: LandmarkProps) {
@@ -68,7 +87,7 @@ function LandmarkModel({
       if (!lit || !(source instanceof THREE.MeshStandardMaterial)) return;
       let lamp = lamps.get(source);
       if (!lamp) {
-        lamp = source.clone();
+        lamp = name === "cau_the_huc" ? paintedTimber(source, o.name === groundNode) : source.clone();
         lamp.emissiveMap = source.map;
         lamp.emissive.copy(source.color).multiply(new THREE.Color("#ffb779"));
         // Sàn cầu phản sáng yếu hơn lan can sơn đỏ. Không phủ sáng toàn bộ ván lát.
@@ -78,7 +97,7 @@ function LandmarkModel({
       o.material = lamp;
     });
     return { model: clone, lamps };
-  }, [scene, sourceRotationX, lit, groundNode]);
+  }, [name, scene, sourceRotationX, lit, groundNode]);
   useLayoutEffect(() => {
     lamps.forEach((lamp) => lamp.emissiveIntensity = (night ?? 0) * (groundNode ? 0.42 : 0.55));
   }, [lamps, night, groundNode]);
@@ -116,6 +135,7 @@ function LandmarkModel({
 
 const BRIDGE_DX = THE_HUC.shore.x - THE_HUC.island.x;
 const BRIDGE_DZ = THE_HUC.shore.y - THE_HUC.island.y;
+const BRIDGE_LENGTH = Math.hypot(BRIDGE_DX, BRIDGE_DZ);
 
 interface PolyforkPart {
   geometry: THREE.BufferGeometry;
@@ -333,7 +353,7 @@ export const HanoiModels = memo(function HanoiModels({ night }: { night: number 
           0.055,
           (THE_HUC.island.y + THE_HUC.shore.y) / 2,
         ]}
-        size={[Math.hypot(BRIDGE_DX, BRIDGE_DZ), 5.394, 6.8]}
+        size={[BRIDGE_LENGTH, 5.394, 6.8]}
         rotationY={-Math.atan2(BRIDGE_DZ, BRIDGE_DX)}
         sourceRotationX={-Math.PI / 2}
         groundNode="deck_geometry"

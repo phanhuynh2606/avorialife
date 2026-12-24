@@ -45,7 +45,7 @@ export default function YardScene({ bridge, level, night, light }: YardSceneProp
       >
         <color attach="background" args={[sky.fog]} />
         <fog attach="fog" args={[sky.fog, 60, 240]} />
-        <Sky sun={sky.sun} night={sky.night} />
+        <Sky light={sky} />
         <hemisphereLight args={["#ffffff", "#6f7f52", 1]} color={sky.hemiSky} intensity={sky.hemi} />
         <directionalLight
           position={sky.sun}

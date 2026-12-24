@@ -8,6 +8,8 @@ export interface Light {
   hemi: number;
   hemiSky: string;
   night: number;
+  /** Màu đỉnh trời; chân trời dùng luôn màu `fog` để nhà và cây ở xa tan vào trời. */
+  skyTop: string;
   fog: string;
 }
 
@@ -21,7 +23,7 @@ export const WEATHER_LOOK: Record<
   WeatherCode,
   { cloud: number; density: number; light: number; haze: string }
 > = {
-  SUNNY: { cloud: 0.24, density: 0.3, light: 1, haze: "#d8ecf7" },
+  SUNNY: { cloud: 0.34, density: 0.2, light: 1, haze: "#b4d8f2" },
   CLOUDY: { cloud: 0.67, density: 0.59, light: 0.72, haze: "#bdcbd6" },
   RAINY: { cloud: 0.85, density: 0.82, light: 0.52, haze: "#8fa9c1" },
   HEATWAVE: { cloud: 0.08, density: 0.23, light: 1.08, haze: "#f5d8b2" },
@@ -41,13 +43,16 @@ export function lightAt(hour: number, season?: SeasonCode, weather?: WeatherCode
   const up = Math.max(el, 0.05);
   // 0 = ngày, 1 = đêm hẳn; chạng vạng khi mặt trời ở 0 đến -0,25
   const night = Math.min(1, Math.max(0, -el / 0.25));
-  const warm = new THREE.Color("#ffb070").lerp(new THREE.Color("#fff6e8"), Math.min(up * 1.6, 1));
+  const warm = new THREE.Color("#ffb070").lerp(new THREE.Color("#ffeccb"), Math.min(up * 1.6, 1));
   const fogNight = THREE.MathUtils.smoothstep(night, 0, 1);
-  const fog = new THREE.Color("#f0c9a8")
-    .lerp(new THREE.Color("#d8ecf7"), Math.min(up * 1.8, 1))
+  const fog = new THREE.Color("#ffb884")
+    .lerp(new THREE.Color("#b4d8f2"), Math.min(up * 1.8, 1))
+    .lerp(NIGHT_FOG, fogNight);
+  const top = new THREE.Color("#3a7ad8")
+    .lerp(new THREE.Color("#0f66dc"), Math.min(up * 1.8, 1))
     .lerp(NIGHT_FOG, fogNight);
   // Màu nguồn sáng trời phải sáng hơn màu nền trời đêm; dùng màu nền tối làm light color sẽ nhân tối lần nữa.
-  const sky = new THREE.Color("#bcd4f0").lerp(new THREE.Color("#a6b9dc"), night);
+  const sky = new THREE.Color("#e4cdc6").lerp(new THREE.Color("#b4d0f6"), Math.min(up * 1.8, 1)).lerp(new THREE.Color("#a6b9dc"), night);
   if (season) {
     const tone = new THREE.Color(SEASON_TINT[season]);
     warm.lerp(tone, 0.36 * (1 - night));
@@ -58,6 +63,7 @@ export function lightAt(hour: number, season?: SeasonCode, weather?: WeatherCode
   if (profile) {
     const haze = new THREE.Color(profile.haze);
     fog.lerp(haze, 0.44 * (1 - fogNight));
+    top.lerp(haze, Math.max(0, 1 - profile.light) * 1.5 * (1 - fogNight));
     sky.lerp(haze, 0.32 * (1 - night));
   }
   // Quay nửa vòng quanh trục đứng để hướng bóng không lật khi đi qua chạng vạng.
@@ -68,11 +74,12 @@ export function lightAt(hour: number, season?: SeasonCode, weather?: WeatherCode
   return {
     sun: sun.toArray(),
     color: `#${warm.getHexString()}`,
-    intensity: THREE.MathUtils.lerp(0.6 + up * 2.4, 0.85, night) * (profile?.light ?? 1),
+    intensity: THREE.MathUtils.lerp(0.75 + up ** 0.7 * 2.75, 0.85, night) * (profile?.light ?? 1),
     // Nắng sát chân trời bị nhà che hết nên ánh trời phải bù lên, nếu không 6h và 18h tối hơn cả nửa đêm.
-    hemi: THREE.MathUtils.lerp(Math.max(0.95 - up * 0.45, 0.35 + up * 0.75), 0.8, night),
+    hemi: THREE.MathUtils.lerp(Math.max(1.23 - up * 0.3, 0.35 + up * 0.95), 0.8, night),
     hemiSky: `#${sky.getHexString()}`,
     night,
+    skyTop: `#${top.getHexString()}`,
     fog: `#${fog.getHexString()}`,
   };
 }
