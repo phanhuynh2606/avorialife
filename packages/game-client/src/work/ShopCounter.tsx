@@ -65,7 +65,7 @@ function Products({ icon, row, count }: { icon: string; row?: number; count: num
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [row, count]);
-  return <instancedMesh ref={ref} args={[geometry, material, count]} />;
+  return <instancedMesh ref={ref} args={[geometry, material, count]} dispose={null} />;
 }
 
 /** Trượt mượt tới chỗ mới; món vào túi thì thu nhỏ rồi biến mất. */

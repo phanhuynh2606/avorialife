@@ -161,7 +161,7 @@ export function MarketDisplay({
       {card ? (
         <IconBatch item={card} poses={poses} />
       ) : (
-        <ModelBatch url={root + key + ".glb"} poses={poses} />
+        <ModelBatch url={root + key + ".glb?v=2"} poses={poses} />
       )}
     </Suspense>
   ));

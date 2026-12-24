@@ -197,17 +197,17 @@ function Office({ today }: { today: string }) {
   const calendar = useCanvasTexture(256, 256, (g, w, h) => {
     paper(g, w, h, "#ffffff");
     g.fillStyle = "#c0392b";
-    g.fillRect(0, 0, w, 74);
+    g.fillRect(0, 0, w, 98);
     g.textAlign = "center";
     g.fillStyle = "#fff";
     g.font = font(40, 800);
-    g.fillText("HÔM NAY", w / 2, 52);
+    g.fillText("HÔM NAY", w / 2, 86);
     g.fillStyle = "#2b2118";
     const [day, month, year] = today.split("/");
     g.font = font(70, 800);
-    g.fillText(`${day}/${month}`, w / 2, 152);
+    g.fillText(`${day}/${month}`, w / 2, 164);
     g.font = font(58, 800);
-    g.fillText(year!, w / 2, 222);
+    g.fillText(year!, w / 2, 228);
   }, [today]);
   return (
     <>
