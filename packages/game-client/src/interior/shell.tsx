@@ -179,6 +179,7 @@ export function RoomShell({
   const { w, d, counter, door } = def;
   const shop = def.kind === "npc_shop" ? def : undefined;
   const market = shop?.service === POI_SERVICE.MARKET;
+  const furnished = shop?.service === POI_SERVICE.SALON;
   const tailor = shop?.service === POI_SERVICE.TAILOR;
   const wallHeight = market ? MARKET_WALL_H : shop ? SHOP_WALL_H : WALL_H;
   const doorHalfWidth = market ? 2.6 : 1.6;
@@ -198,7 +199,7 @@ export function RoomShell({
           </mesh>
           <mesh position={[x + (x < 0 ? 0.12 : -0.12), 0.7, d / 2]}>
             <boxGeometry args={[0.06, 1.4, d]} />
-            <meshStandardMaterial color={tailor ? "#c6a785" : "#604031"} roughness={0.62} />
+            <meshStandardMaterial color={tailor || furnished ? "#deb686" : "#604031"} roughness={0.62} />
           </mesh>
         </group>
       ))}
@@ -215,7 +216,7 @@ export function RoomShell({
       {/* trần + dải đèn mỗi ~7 m (chỉ thấy từ dưới) */}
       <mesh position={[w / 2, market ? 8.36 : wallHeight + 0.1, d / 2]} userData={BLOCK}>
         <boxGeometry args={[w, 0.2, d]} />
-        <meshStandardMaterial color={market ? "#fff1cc" : tailor ? "#eee1ca" : "#4c4140"} roughness={0.76} {...CEIL} />
+        <meshStandardMaterial color={market || furnished ? "#fff1cc" : tailor ? "#eee1ca" : "#4c4140"} roughness={0.76} {...CEIL} />
       </mesh>
       {!shop && [0.22, 0.78].flatMap((side) => [0.22, 0.68].map((depth) => (
         <group key={`${side}:${depth}`} position={[w * side, WALL_H, d * depth]}>
@@ -233,7 +234,7 @@ export function RoomShell({
       {/* cảnh phố đêm sau mặt kính (thay nền trời đen) */}
       <mesh position={[w / 2, wallHeight / 2, d + 3]}>
         <planeGeometry args={[w + 10, wallHeight + 4]} />
-        <meshBasicMaterial color={market ? "#fff1cb" : "#2b3a4c"} toneMapped={false} />
+        <meshBasicMaterial color={market || furnished ? "#fff1cb" : "#2b3a4c"} toneMapped={false} />
       </mesh>
       <mesh position={[w / 2, 0.5, d + 2.9]}>
         <planeGeometry args={[w + 10, 1]} />
@@ -282,14 +283,16 @@ export function RoomShell({
         <meshStandardMaterial color="#4e222b" roughness={0.95} />
       </mesh>
       {/* lễ tân: quầy gỗ + NPC đứng sau quầy */}
-      <mesh position={[counter.x, 0.55, counter.y]} castShadow>
-        <boxGeometry args={[shop?.desk.w ?? 5, 1.1, shop?.desk.h ?? 1.2]} />
-        <meshStandardMaterial color="#683e30" roughness={0.55} />
-      </mesh>
-      <mesh position={[counter.x, 1.12, counter.y]}>
-        <boxGeometry args={[shop?.desk.w ?? 5.1, 0.05, shop?.desk.h ?? 1.3]} />
-        <meshStandardMaterial color="#e9e2d6" roughness={0.2} />
-      </mesh>
+      {!furnished && (<>
+        <mesh position={[counter.x, 0.55, counter.y]} castShadow>
+          <boxGeometry args={[shop?.desk.w ?? 5, 1.1, shop?.desk.h ?? 1.2]} />
+          <meshStandardMaterial color="#683e30" roughness={0.55} />
+        </mesh>
+        <mesh position={[counter.x, 1.12, counter.y]}>
+          <boxGeometry args={[shop?.desk.w ?? 5.1, 0.05, shop?.desk.h ?? 1.3]} />
+          <meshStandardMaterial color="#e9e2d6" roughness={0.2} />
+        </mesh>
+      </>)}
       {npc && hasNpcModel(npc) && <Suspense fallback={null}>
         <group position={[counter.x, 0, counter.y - 1.3]}>
           <NpcModel code={npc} />

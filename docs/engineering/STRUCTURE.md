@@ -175,6 +175,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `work/BikeStand.tsx` lấy mô hình từ `apps/web/public/models/props/sua_xe/`. [Dựng lại và đo](../handoff/assets/props-nghe/README.md).
 - `work/WardDesk.tsx` lấy mô hình từ `apps/web/public/models/props/phuong/`. [Dựng lại và đo](../handoff/assets/props-nghe/README.md).
 - `work/DrinkBar.tsx` dùng bộ quầy trà ở `apps/web/public/models/props/pha_che/`. [Nguồn Blender và số đo](../handoff/assets/props-nghe/README.md).
+- `interior/ShopFurniture.tsx` đặt đồ trong tiệm theo tọa độ cấu hình, dùng chung `ModelBatch.tsx` với nhà chợ. Mẫu ở `apps/web/public/models/props/tiem/`, [nguồn và số đo](../handoff/assets/props-cho/README.md#nội-thất-các-tiệm).
 - `interior/MarketDisplay.tsx` nhận hàng đang rao từ `watchMarket` qua `bridge.ts`, chọn mẫu bằng `market-stock.ts` và tải từ `apps/web/public/models/props/cho/`. [Nguồn Blender và ngân sách](../handoff/assets/props-cho/README.md).
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu); `gltf-ktx2.ts` (`initKtx2Loader`, `attachKtx2`): khởi tạo `KTX2Loader` với `/basis/` cho GLB nén Basis/KTX2.
 - `interior/HomeInterior.tsx` điều khiển phòng riêng trong GameCanvas, `interior/home-room.ts` gộp hình học vỏ phòng và nội thất.

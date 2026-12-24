@@ -1,4 +1,4 @@
-import { useGLTF } from "@react-three/drei";
+import { ModelBatch } from "./ModelBatch";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
 import { NPC_SHOP_FIXTURE, type NpcShopDef } from "@avoria/game-config";
@@ -93,34 +93,6 @@ function arrange(def: NpcShopDef, market: Market | undefined, low: boolean) {
   return [...batches];
 }
 
-function ModelBatch({
-  model,
-  poses,
-}: {
-  model: string;
-  poses: THREE.Matrix4[];
-}) {
-  const { scene } = useGLTF(root + model + ".glb", false, true);
-  const source = scene.children[0] as THREE.Mesh;
-  const batch = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = batch.current!;
-    const matrix = new THREE.Matrix4();
-    poses.forEach((pose, i) =>
-      mesh.setMatrixAt(i, matrix.multiplyMatrices(pose, source.matrix)),
-    );
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [poses, source]);
-  return (
-    <instancedMesh
-      ref={batch}
-      args={[source.geometry, source.material, poses.length]}
-      dispose={null}
-    />
-  );
-}
-
 function IconBatch({
   item,
   poses,
@@ -189,7 +161,7 @@ export function MarketDisplay({
       {card ? (
         <IconBatch item={card} poses={poses} />
       ) : (
-        <ModelBatch model={key} poses={poses} />
+        <ModelBatch url={root + key + ".glb"} poses={poses} />
       )}
     </Suspense>
   ));
