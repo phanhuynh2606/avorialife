@@ -31,7 +31,7 @@ const { START, THEORY: SUBMIT, SAFETY: CHECK, ABANDON } = DRIVING_EXAM_ACTION;
 const COURSE_NAMES = { A1: "Sa hình xe máy", B: "Sa hình ô tô" };
 export const FAILURE_TEXT: Record<string, string> = {
   [DRIVING_THEORY_RESULT.SCORE]:
-    "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
+    "Bạn chưa đủ điểm sàn để đậu lý thuyết.",
   [DRIVING_THEORY_RESULT.CRITICAL]:
     "Trượt lý thuyết vì trả lời sai câu điểm liệt.",
   off_course: "Xe ra ngoài vạch.",
@@ -70,6 +70,20 @@ export function DrivingExamPanel({
   );
   const now = useClock(offset);
   const [practice, setPractice] = useState<DrivingLicense | null>(null);
+  const [theoryOutcome, setTheoryOutcome] = useState<DrivingExamView>();
+  if (!active && theoryOutcome) {
+    const wait = theoryOutcome.retryAt ? Date.parse(theoryOutcome.retryAt) - now : 0;
+    return (
+      <Sheet title={`Chưa đạt lý thuyết · Bằng ${theoryOutcome.license}`} icon={<Icon.orders />} onClose={onClose}>
+        <div className="gpn-qlist">
+          <p className="gpn-err" role="alert">{FAILURE_TEXT[theoryOutcome.result ?? ""] ?? "Lượt thi chưa đạt."}</p>
+          {wait > 0 && <p>Thi lại sau {Math.ceil(wait / 1000)} giây</p>}
+          <p>Quay lại <strong>Quầy check-in trong sảnh</strong> để đăng ký thi lại.</p>
+          <button type="button" className="gpn-btn" onClick={onClose}>Đóng</button>
+        </div>
+      </Sheet>
+    );
+  }
   if (!active && practice && board && exam.stations.checkIn && onDrill) {
     const seconds = practice === DRIVING_LICENSE.B
       ? board.offer.practicalSecondsB ?? board.offer.practicalSeconds
@@ -108,6 +122,7 @@ export function DrivingExamPanel({
           void run({ action: SUBMIT, attemptId: active.id, answers }).then(
             (result) => {
               if (result?.phase === SAFETY) onClose();
+              if (result?.phase === FAILED) setTheoryOutcome(result);
             },
           );
         }}

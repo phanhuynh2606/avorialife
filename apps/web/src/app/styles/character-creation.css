@@ -55,8 +55,8 @@
   min-height: 340px;
   border-radius: 14px;
   overflow: hidden;
-  border: 2px solid #6a5332;
-  background: #e3efda;
+  border: 2px solid #8c6434;
+  background: radial-gradient(circle at 50% 24%, #40301e 0%, #251c12 72%, #19120b 100%);
 }
 .cc-stage > div {
   flex: 1;

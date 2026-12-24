@@ -409,6 +409,7 @@ export function useDrivingExam(
           setCompleted(attempt);
         if (
           command.action === DRIVING_EXAM_ACTION.START ||
+          command.action === DRIVING_EXAM_ACTION.THEORY ||
           attempt.phase === FAILED
         )
           onChanged(attempt);

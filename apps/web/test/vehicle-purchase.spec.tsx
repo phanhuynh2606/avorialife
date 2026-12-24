@@ -73,8 +73,10 @@ it("chỉ dựng một khung 360° khi xem xe và gỡ khung khi đóng", async 
   await act(async () => root.render(<Shop />));
   expect(document.querySelector("canvas")).toBeNull();
   const button = host.querySelector<HTMLButtonElement>(
-    'img[src$="/ebike.webp"] ~ button[aria-haspopup="dialog"]',
+    `button[aria-haspopup="dialog"][aria-label="Xem 360° ${VEHICLES.ebike!.name}"]`,
   )!;
+  expect(button.closest(".vh-pic")).toBeNull();
+  expect(button.textContent).toBe("Xem 360°");
   await act(async () => button.click());
   const dialog = document.querySelector("dialog")!;
   expect(dialog.textContent).not.toContain("Kiểu mâm");
@@ -125,6 +127,7 @@ it("xem thử kiểu mâm ô tô miễn phí trước khi áp dụng", async () 
       />,
     ),
   );
+  expect(host.querySelector("button")?.textContent).toBe("Xem 360° · Độ xe");
   await act(async () => host.querySelector("button")!.click());
   const dialog = document.querySelector("dialog")!;
   expect(dialog.querySelector("select")).toBeNull();

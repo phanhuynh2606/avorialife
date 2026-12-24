@@ -40,9 +40,9 @@ function GarageCard({
       <div className="vh-pic">
         <img src={`/images/vehicles/${kind}.webp`} alt={def.name} loading="lazy" />
         <span className="vh-own">{active ? "★ Đang đậu ở lán" : "✓ Trong kho"}</span>
-        <VehiclePreview kind={kind} name={def.name} owned={vehicle} onChanged={onChanged} />
       </div>
       <b className="vh-name">{def.name}</b>
+      <VehiclePreview kind={kind} name={def.name} owned={vehicle} onChanged={onChanged} />
       <div className="vh-stats">
         <span><VehIcon.speed /> {Math.round(def.speed * 3.6)} km/h</span>
         <span>

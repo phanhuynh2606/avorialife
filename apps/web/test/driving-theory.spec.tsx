@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import {
   DRIVING_EXAM_ACTION,
   DRIVING_EXAM_PHASE,
+  DRIVING_THEORY_RESULT,
   type DrivingExamView,
 } from "@avoria/contracts";
 import { createGameBridge } from "@avoria/game-client/bridge";
@@ -112,9 +113,14 @@ it("restores the return step after reloading a graded B yard", async () => {
   }
 });
 
-it.each(Object.values(DRIVING_LICENSE))(
-  "opens and reopens the correct %s desk without another movement, then submits",
-  async (license) => {
+it.each([
+  [DRIVING_LICENSE.A1, DRIVING_THEORY_RESULT.PASSED, null],
+  [DRIVING_LICENSE.B, DRIVING_THEORY_RESULT.PASSED, null],
+  [DRIVING_LICENSE.A1, DRIVING_THEORY_RESULT.CRITICAL, "sai câu điểm liệt"],
+  [DRIVING_LICENSE.B, DRIVING_THEORY_RESULT.SCORE, "chưa đủ điểm sàn"],
+] as const)(
+  "reopens the %s desk without another movement and shows %s on submit",
+  async (license, result, reason) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const bridge = createGameBridge();
     const seat = vi.fn();
@@ -150,7 +156,9 @@ it.each(Object.values(DRIVING_LICENSE))(
       if (init?.method === "POST") {
         current = {
           ...attempt,
-          phase: DRIVING_EXAM_PHASE.SAFETY,
+          phase: reason ? DRIVING_EXAM_PHASE.FAILED : DRIVING_EXAM_PHASE.SAFETY,
+          result,
+          retryAt: reason ? new Date(Date.now() + 60000).toISOString() : null,
           questions: [],
         };
         return current;
@@ -162,6 +170,7 @@ it.each(Object.values(DRIVING_LICENSE))(
         serverNow: new Date().toISOString(),
       };
     });
+    const changed = vi.fn();
     function Test() {
       const [open, setOpen] = useState(false);
       const exam = useDrivingExam(
@@ -172,7 +181,7 @@ it.each(Object.values(DRIVING_LICENSE))(
         open,
         open,
         bridge,
-        vi.fn(),
+        changed,
       );
       return open ? (
         <DrivingExamPanel exam={exam} inGround onClose={() => setOpen(false)} />
@@ -294,9 +303,18 @@ it.each(Object.values(DRIVING_LICENSE))(
         attemptId: attempt.id,
         answers: [1, 0],
       });
-      expect(document.querySelector("aside")?.textContent).toContain(
-        "Ra sân hạng",
-      );
+      if (reason) {
+        const sheet = document.querySelector(".lg-sheet")!;
+        expect(sheet.textContent).toContain(`Chưa đạt lý thuyết · Bằng ${license}`);
+        expect(sheet.textContent).toContain(reason);
+        expect(sheet.textContent).toMatch(/Thi lại sau \d+ giây/);
+        expect(sheet.textContent).toContain("Quầy check-in trong sảnh");
+        await act(async () => sheet.querySelector<HTMLButtonElement>(".gpn-btn")!.click());
+        expect(document.querySelector(".lg-sheet")).toBeNull();
+      } else {
+        expect(changed).toHaveBeenLastCalledWith(current);
+        expect(document.querySelector("aside")?.textContent).toContain("Ra sân hạng");
+      }
       expect(seat).toHaveBeenLastCalledWith(undefined);
     } finally {
       act(() => root.unmount());

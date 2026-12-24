@@ -7,6 +7,7 @@ import { CATALOG, fits, palettesFor, WARDROBE_CONFIG, withoutArea, type Wardrobe
 import { api, ApiError, idempotentApi } from "../../lib/api";
 import { Icon } from "../icons";
 import { AlertDialog, ItemCard } from "../ui";
+import { cameraViewForFrame, frameForWardrobe, frameLabel, SALON_TABS, TAILOR_TABS, type WardrobeTab } from "./focus";
 import { freeColors, missingFrom, paletteId, presetOutfit, wearItem, wornPreset } from "./outfit-state";
 import styles from "./wardrobe.module.css";
 
@@ -61,18 +62,28 @@ export function PaletteRow({ outfit, item, name, owned, onPick }: {
   );
 }
 
-const TABS = { preset: "Bộ phối", hair: "Tóc", top: "Áo", bottom: "Quần", dress: "Đầm", shoes: "Giày dép", accessory: "Phụ kiện" } as const;
-type Tab = keyof typeof TABS;
+const TABS: Record<WardrobeTab, string> = {
+  preset: "Bộ phối",
+  hair: "Tóc",
+  top: "Áo",
+  bottom: "Quần",
+  dress: "Đầm",
+  shoes: "Giày dép",
+  accessory: "Phụ kiện",
+};
+export { SALON_TABS, TAILOR_TABS };
 
 const reasonFor = (code: string) =>
   code === "pin-polaris" ? "Ghim này cài trên áo Tuxedo" : /^(tiara|headpiece)/.test(code) ? "Cần tóc búi cao" : "Không hợp tóc hoặc áo đang mặc";
 
-/** Tủ đồ: thử món nào cũng được, mua phần còn thiếu rồi mặc. Dùng ở màn Tủ đồ và Tiệm May. */
-export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CONFIG, stageHeight = 340, onSaved, onToast }: {
+/** Tủ đồ: thử món nào cũng được, mua phần còn thiếu rồi mặc. Dùng ở Tủ đồ, Tiệm May và Tiệm Tóc. */
+export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CONFIG, slots, stageHeight = 440, onSaved, onToast }: {
   saved: Outfit;
   owned: Owned;
   level: number;
   cfg?: WardrobeConfig;
+  /** Giới hạn danh mục hiển thị (ví dụ Tiệm May bỏ Tóc, Tiệm Chị Ngân chỉ hiện Tóc). */
+  slots?: readonly WardrobeTab[];
   stageHeight?: number;
   onSaved(outfit: Outfit): Promise<void> | void;
   onToast(message: string): void;
@@ -81,11 +92,20 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
   const [owned, setOwned] = useState(initialOwned);
   // Màu đã chọn cho từng món, cởi ra mặc lại vẫn còn.
   const [picked, setPicked] = useState(saved.colors);
-  const [tab, setTab] = useState<Tab>("preset");
+  const { body } = outfit;
+  const availableTabs = useMemo(() => {
+    const allowed = slots ?? (Object.keys(TABS) as WardrobeTab[]);
+    return allowed.filter((id) =>
+      id === "preset" || Object.entries(cfg.items).some(([code, item]) =>
+        item.slot === id && item.bodies.includes(body) && (owned.items.includes(code) || !item.presetOnly)));
+  }, [slots, cfg.items, body, owned.items]);
+  const [selectedTab, setSelectedTab] = useState<WardrobeTab>(() => availableTabs[0] ?? "preset");
+  const tab = availableTabs.includes(selectedTab) ? selectedTab : (availableTabs[0] ?? "preset");
+  const [focusItem, setFocusItem] = useState<string | null>(null);
+  const [fullBody, setFullBody] = useState(false);
   const [note, setNote] = useState("");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { body } = outfit;
   const catalog = CATALOG[body === "nu" ? "Nữ" : "Nam"]!;
   const missing = useMemo(() => missingFrom(outfit, owned, level, cfg), [outfit, owned, level, cfg]);
   const blocked = missing.find((item) => item.blocked);
@@ -94,15 +114,32 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
   const same = JSON.stringify([[...saved.items].sort(), saved.items.map((item) => paletteId(saved, item))]) ===
     JSON.stringify([[...outfit.items].sort(), saved.items.map((item) => paletteId(outfit, item))]);
 
+  const activeFocusItem = tab === "accessory"
+    ? (focusItem && cfg.items[focusItem]?.slot === "accessory" ? focusItem : outfit.items.find((code) => cfg.items[code]?.slot === "accessory") ?? null)
+    : focusItem;
+  const autoFrame = frameForWardrobe(tab, activeFocusItem);
+  const currentFrame = fullBody ? "full" : autoFrame;
+  const cameraView = useMemo(() => cameraViewForFrame(currentFrame), [currentFrame]);
+
+  const switchTab = (next: WardrobeTab) => {
+    setSelectedTab(next);
+    setFocusItem(null);
+    setFullBody(false);
+    setNote("");
+  };
   const change = (next: Outfit) => {
     setNote("");
     setOutfit(next);
   };
   const wear = (code: string) => {
+    setFocusItem(code);
+    setFullBody(false);
     if (!outfit.items.includes(code) && !fits(catalog, withoutArea(outfit.items, code), code)) return setNote(reasonFor(code));
     change(wearItem({ ...outfit, colors: picked }, code, cfg));
   };
   const paint = (item: string, id: string) => {
+    setFocusItem(item);
+    setFullBody(false);
     const colors = { ...picked, [item]: id };
     // Tóc nào cũng chung một màu nhuộm.
     if (item.startsWith("hair-"))
@@ -124,7 +161,7 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
       }
       const next = await api<Outfit>(path(ApiRoutes.CHARACTERS.ME_OUTFIT), { method: "PUT", body: JSON.stringify(outfit) });
       await onSaved(next);
-      onToast(missing.length ? "Đã mua và mặc bộ mới" : "Đã thay đồ");
+      onToast(missing.length ? "Đã mua và mặc bộ mới" : tab === "hair" && availableTabs.length === 1 ? "Đã đổi kiểu tóc" : "Đã thay đồ");
     } catch (cause) {
       onToast(cause instanceof ApiError ? cause.message : "Chưa thay được đồ, hãy thử lại");
     } finally {
@@ -150,23 +187,42 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
   );
   const items = Object.entries(cfg.items).filter(([code, item]) =>
     item.slot === tab && item.bodies.includes(body) && (owned.items.includes(code) || (item.enabled && !item.presetOnly)));
-  const tabs = (Object.keys(TABS) as Tab[]).filter((id) =>
-    id === "preset" || Object.entries(cfg.items).some(([code, item]) =>
-      item.slot === id && item.bodies.includes(body) && (owned.items.includes(code) || !item.presetOnly)));
+  const hairOnly = availableTabs.length === 1 && tab === "hair";
 
   return (
     <div className={styles.wardrobe}>
       <div className={styles.stage}>
-        <Preview preset={{ clip: "idle", outfit }} view={[1.5, 1.35, 2.9, 0, 0.9, 0]} orbit height={stageHeight} />
+        <div className={styles.stageBar}>
+          <span className={styles.focusTag}>Góc nhìn: {frameLabel(currentFrame)}</span>
+          {autoFrame !== "full" && (
+            <button
+              type="button"
+              className={styles.viewToggle}
+              onClick={() => setFullBody((prev) => !prev)}
+            >
+              {fullBody ? "Phóng cận" : "Toàn thân"}
+            </button>
+          )}
+        </div>
+        <Preview
+          preset={{ clip: "idle", outfit }}
+          view={cameraView}
+          orbit
+          studio
+          height={stageHeight}
+        />
+        <span className={styles.stageHint}>Kéo gương để xoay 360°</span>
       </div>
       <div className={styles.controls}>
-        <div className={styles.tabs} role="tablist" aria-label="Loại đồ">
-          {tabs.map((id) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-              {id === "bottom" && body === "nu" ? "Quần, váy" : TABS[id]}
-            </button>
-          ))}
-        </div>
+        {availableTabs.length > 1 && (
+          <div className={styles.tabs} role="tablist" aria-label="Loại đồ">
+            {availableTabs.map((id) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => switchTab(id)}>
+                {id === "bottom" && body === "nu" ? "Quần, váy" : TABS[id]}
+              </button>
+            ))}
+          </div>
+        )}
         <div className={styles.grid}>
           {tab === "preset"
             ? Object.entries(cfg.presets)
@@ -174,6 +230,8 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
                 .map(([code, preset]) => card(code, preset, bundle === code, owned.presets.includes(code), () => {
                   const next = presetOutfit(code, cfg);
                   setPicked({ ...picked, ...Object.fromEntries(next.items.map((item) => [item, next.colors[item] ?? palettesFor(item)[0]?.id ?? ""])) });
+                  setFocusItem(null);
+                  setFullBody(false);
                   change(next);
                 }))
             : items.map(([code, item]) => card(code, item, outfit.items.includes(code), owned.items.includes(code), () => wear(code)))}
@@ -184,20 +242,30 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
             <PaletteRow key={code} outfit={outfit} item={code} name={cfg.items[code]!.name}
               owned={freeColors(code, cfg) ? undefined : owned.palettes} onPick={(id) => paint(code, id)} />
           ))}
-        <p className={styles.note} role="status">
-          {note || blocked?.blocked && `${blocked.name}: ${blocked.blocked}` ||
-            (missing.length ? `Chưa có: ${missing.map((item) => item.name).join(", ")}` : "Kéo để xoay nhân vật")}
-        </p>
-        <div className={styles.actions}>
-          <button type="button" className="gpn-btn" disabled={busy || !!blocked || (same && !missing.length)}
-            onClick={() => (missing.length ? setAsking(true) : void finish())}>
-            {busy ? "Đang thay đồ…" : missing.length ? `Mua và mặc · ${xu(total)}` : same ? "Đang mặc bộ này" : "Mặc bộ này"}
-          </button>
-          {!same && (
-            <button type="button" className="gpn-btn alt" disabled={busy} onClick={() => { setPicked(saved.colors); change(saved); }}>
-              Về bộ cũ
+        <div className={styles.footer}>
+          <p className={styles.note} role="status">
+            {note || (blocked?.blocked && `${blocked.name}: ${blocked.blocked}`) ||
+              (missing.length
+                ? `Cần mua: ${missing.map((item) => item.name).join(", ")}`
+                : hairOnly ? "Chọn kiểu tóc và màu nhuộm, ưng rồi hãy lưu." : "Chọn từng món để thử trực tiếp trước gương.")}
+          </p>
+          <div className={styles.actions}>
+            <button type="button" className="gpn-btn" disabled={busy || !!blocked || (same && !missing.length)}
+              onClick={() => (missing.length ? setAsking(true) : void finish())}>
+              {busy
+                ? "Đang lưu…"
+                : missing.length
+                  ? (hairOnly ? `Đổi tóc · ${xu(total)}` : `Mua và mặc · ${xu(total)}`)
+                  : same
+                    ? (hairOnly ? "Đang dùng kiểu tóc này" : "Đang mặc bộ này")
+                    : (hairOnly ? "Lưu kiểu tóc" : "Mặc bộ này")}
             </button>
-          )}
+            {!same && (
+              <button type="button" className="gpn-btn alt" disabled={busy} onClick={() => { setPicked(saved.colors); change(saved); }}>
+                {hairOnly ? "Về tóc cũ" : "Về bộ cũ"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
       {asking && (
@@ -205,7 +273,7 @@ export function Wardrobe({ saved, owned: initialOwned, level, cfg = WARDROBE_CON
           title={missing.length > 1 ? `Mua ${missing.length} món?` : `Mua ${missing[0]!.name}?`}
           message={`${missing.map((item) => `${item.name} (${xu(item.priceXu)})`).join(", ")}. Tổng cộng ${xu(total)}.`}
           cancel="Để sau"
-          action="Mua và mặc"
+          action={hairOnly ? "Mua và đổi tóc" : "Mua và mặc"}
           onCancel={() => setAsking(false)}
           onAction={() => void finish()}
         />

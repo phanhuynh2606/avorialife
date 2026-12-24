@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { FISHING_CONFIG, NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, TEA_GREETINGS, TEA_MENU, type PoiService, type TeaMenuItem } from "@avoria/game-config";
 import { idempotentApi, ApiError } from "../../lib/api";
-import { AlertDialog, Sheet } from "../ui";
+import { AlertDialog, GamePanel, Sheet } from "../ui";
+import wardrobeStyles from "../wardrobe/wardrobe.module.css";
 import { usePurchaseConfirmation } from "../../hooks/use-purchase-confirmation";
 import { NpcAffinity } from "../NpcAffinity";
 import { SideQuestButton } from "../SideQuestButton";
@@ -100,6 +101,47 @@ export function CityPoiSheet({ onNavigate, bridge, onFoot, poi, level, side, veh
   };
   if (def && has(POI_SERVICE.WARD_OFFICE)) {
     return <WardPanel rt={rt} poi={def} level={level ?? 1} onClose={onClose} onChanged={onChanged} onToast={onToast} />;
+  }
+  if (def && (has(POI_SERVICE.TAILOR) || has(POI_SERVICE.SALON))) {
+    const salon = has(POI_SERVICE.SALON);
+    return (
+      <GamePanel
+        size="lg"
+        title={def.name}
+        icon={<img className="hud-img" src={mapIcon(poi)} alt="" />}
+        onClose={onClose}
+      >
+        <div className="gpn-qlist">
+          <NpcAffinity poiCode={poi} />
+          <SideQuestButton poiCode={poi} side={side} onOpen={onOpenSide} />
+          <JobPanel onNavigate={onNavigate} poi={poi} level={level} rt={rt} onStarted={onClose} />
+          {salon && (
+            <div className={wardrobeStyles.salonWashCard}>
+              <div className={wardrobeStyles.salonWashInfo}>
+                <p>Chị Ngân: &quot;Ngồi xuống đây em, gội đầu cho mát hay đổi kiểu tóc mới nào!&quot;</p>
+                <small>
+                  Gội đầu: Sạch sẽ về đầy, Tâm trạng +{NEEDS_CONFIG.mood.sources.hair_wash?.gain} (1 lần vui/ngày). Mở từ Cấp {NEEDS_CONFIG.clean.unlockLevel}.
+                </small>
+              </div>
+              <button
+                type="button"
+                className="gpn-btn sm"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await idempotentApi("v1/city/salon/wash", { method: "POST" });
+                    return "✓ Gội đầu xong, thơm tho mát rượi!";
+                  }, "Chưa gội được, thử lại nhé")
+                }
+              >
+                Gội đầu · {NEEDS_CONFIG.clean.salonPriceXu} Xu
+              </button>
+            </div>
+          )}
+          <TailorPanel mode={salon ? "salon" : "tailor"} onChanged={onChanged} onToast={onToast} />
+        </div>
+      </GamePanel>
+    );
   }
   const fishingLocked = (level ?? 1) < FISHING_CONFIG.unlockLevel;
   if (def && has(POI_SERVICE.FISHING) && onFoot && !services && !fishingLocked) {
@@ -218,26 +260,6 @@ export function CityPoiSheet({ onNavigate, bridge, onFoot, poi, level, side, veh
         : onFoot
         ? <button type="button" className="gpn-btn" onClick={() => setServices(false)}>Câu cá</button>
         : <p>Hãy xuống xe và kết thúc chuyến đi trước khi câu cá.</p>)}
-      {has(POI_SERVICE.SALON) && (
-        <div className="gpn-qlist">
-          <p>Chị Ngân: &quot;Ngồi xuống đây em, gội cái đầu cho mát, sạch sẽ thì làm gì cũng vui!&quot;</p>
-          <p>Gội đầu: Sạch sẽ về đầy, Tâm trạng +{NEEDS_CONFIG.mood.sources.hair_wash?.gain} (1 lần vui/ngày). Mở từ Cấp {NEEDS_CONFIG.clean.unlockLevel}.</p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                await idempotentApi("v1/city/salon/wash", { method: "POST", });
-                return "✓ Gội đầu xong, thơm tho mát rượi!";
-              }, "Chưa gội được, thử lại nhé")
-            }
-          >
-            Gội đầu — {NEEDS_CONFIG.clean.salonPriceXu} Xu
-          </button>
-        </div>
-      )}
-      {has(POI_SERVICE.TAILOR) && <TailorPanel onChanged={onChanged} onToast={onToast} />}
     </Sheet>
     {order && <VehiclePurchaseSheet order={order} onChanged={updateVehicles} onClose={() => setOrder(undefined)} />}
     {purchase.dialog && <AlertDialog {...purchase.dialog} />}

@@ -84,7 +84,7 @@ function FirstLook({ onDone }: { onDone(): void }) {
   return (
     <div className="cc-layout">
       <div className="cc-stage">
-        <Preview preset={{ clip: "idle", outfit }} view={[1.5, 1.35, 2.9, 0, 0.9, 0]} orbit height={400} />
+        <Preview preset={{ clip: "idle", outfit }} view={[1.5, 1.35, 2.9, 0, 0.9, 0]} orbit studio height={400} />
       </div>
       <div className="cc-controls">
         <Segmented label="Nhân vật" value={outfit.body} options={BODIES} labels={{ nam: "Nam", nu: "Nữ" }} onChange={(body) => setOutfit(starterOutfit(body))} />

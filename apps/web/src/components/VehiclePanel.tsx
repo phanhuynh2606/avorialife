@@ -131,9 +131,9 @@ export function VehicleShop({
           <img src={`/images/vehicles/${kind}.webp`} alt={v.name} loading="lazy" />
           {locked && <span className="vh-lock"><VehIcon.lock /> Cần cấp {v.unlockLevel}</span>}
           {owned && <span className="vh-own">{active ? "★ Đang đi" : "✓ Đã có"}</span>}
-          <VehiclePreview kind={kind} name={v.name} owned={owned} onChanged={onChanged} />
         </div>
         <b className="vh-name">{v.name}</b>
+        <VehiclePreview kind={kind} name={v.name} owned={owned} onChanged={onChanged} />
         <div className="vh-stats">
           <span><VehIcon.speed /> {Math.round(stats.speed * 3.6)} km/h</span>
           <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {stats.rangeM ? formatDistance(stats.rangeM) : ENERGY_LABEL[v.energy]}</span>

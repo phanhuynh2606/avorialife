@@ -383,16 +383,18 @@ export default function PlayPage() {
   const pendingExamOutcome = useRef<string | null>(null);
   const onDrivingExamChanged = useCallback((attempt: DrivingExamView) => {
     const outcome = drivingExamOutcome(attempt);
-    if (outcome) {
+    if (attempt.phase === DRIVING_EXAM_PHASE.SAFETY) {
+      setToast("✓ Đậu lý thuyết! Đi tới Lối ra sân để thi thực hành.");
+    } else if (outcome) {
       const notice = attempt.phase === DRIVING_EXAM_PHASE.PASSED ? `✓ ${outcome}` : outcome;
-      if (inDrivingGround) pendingExamOutcome.current = notice;
+      if (inDrivingGround && !inDrivingLobby) pendingExamOutcome.current = notice;
       else setToast(notice);
     }
     if (attempt.phase === DRIVING_EXAM_PHASE.PASSED || attempt.phase === DRIVING_EXAM_PHASE.THEORY)
       void refreshAll().catch(() => undefined);
     if (attempt.phase === DRIVING_EXAM_PHASE.PASSED)
       void shipper.refresh().catch(() => undefined);
-  }, [inDrivingGround, refreshAll, shipper.refresh]);
+  }, [inDrivingGround, inDrivingLobby, refreshAll, shipper.refresh]);
   const drivingExam = useDrivingExam(
     !!profile && !guest,
     place === "city",

@@ -1,85 +1,152 @@
 .wardrobe {
   display: grid;
-  grid-template-columns: minmax(230px, 0.85fr) minmax(0, 1.15fr);
-  gap: 14px;
-  container-type: inline-size;
+  grid-template-columns: minmax(270px, 0.85fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: start;
 }
 .stage {
   position: sticky;
   top: 0;
-  align-self: start;
   overflow: hidden;
-  border: 2px solid #6a5332;
-  border-radius: 14px;
-  background: #e3efda;
+  border: 2px solid #8c6434;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 24%, #40301e 0%, #251c12 72%, #19120b 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 160, 0.14),
+    0 10px 26px rgba(0, 0, 0, 0.35);
 }
-.stage > div {
+.stage > div:not(.stageBar) {
   border-radius: 0 !important;
+}
+.stageBar {
+  position: absolute;
+  inset: 10px 10px auto 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.focusTag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(20, 14, 8, 0.78);
+  border: 1px solid rgba(255, 212, 90, 0.32);
+  color: #f6e7c9;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.viewToggle {
+  pointer-events: auto;
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 1.5px solid #c9a050;
+  border-radius: 999px;
+  background: rgba(42, 31, 18, 0.9);
+  color: #ffd45a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.viewToggle:hover {
+  background: #5a4320;
+  border-color: #ffd45a;
+}
+.stageHint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(20, 14, 8, 0.72);
+  color: #cbb894;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .controls {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  padding-bottom: 4px;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 .tabs button {
   flex: none;
-  min-height: 40px;
-  padding: 6px 12px;
+  min-height: 38px;
+  padding: 6px 13px;
   border: 1.5px solid #6a5332;
   border-radius: 12px;
-  background: rgba(20, 15, 9, 0.6);
+  background: rgba(20, 15, 9, 0.62);
   color: #cbb894;
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
+  line-height: 1.25;
   cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.tabs button:hover {
+  border-color: #a68248;
+  color: #fff4dc;
 }
 .tabs button[aria-selected="true"] {
   border-color: #ffd45a;
-  background: #5a4320;
+  background: linear-gradient(180deg, #6d4f25 0%, #4c3518 100%);
   color: #fff4dc;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 160, 0.3);
 }
 .tabs button:focus-visible,
-.swatch:focus-visible {
+.swatch:focus-visible,
+.viewToggle:focus-visible {
   outline: 2px solid #ffd45a;
   outline-offset: 2px;
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 8px;
-  max-height: 300px;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 10px;
+  max-height: 310px;
   padding: 2px;
   overflow-y: auto;
 }
 .photo {
   display: block;
-  width: 76px;
-  height: 76px;
-  border-radius: 10px;
+  width: 80px;
+  height: 80px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(140, 100, 52, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(20, 14, 8, 0.12);
   object-fit: cover;
 }
 .grid :global(.gpn-card-ic) {
-  width: 76px;
-  height: 76px;
+  width: 80px;
+  height: 80px;
 }
 .palettes {
   display: grid;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 10px 12px;
   border: 1.5px solid #523e24;
   border-radius: 12px;
-  background: rgba(20, 15, 9, 0.6);
+  background: rgba(20, 15, 9, 0.62);
   color: #f3e6cc;
-  font-size: 14px;
+  font-size: 13.5px;
+}
+.palettes > strong {
+  color: #fff4dc;
+  font-size: 13.5px;
 }
 .palettes > div {
   display: flex;
@@ -88,16 +155,22 @@
 }
 .swatch {
   position: relative;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   padding: 3px;
   border: 2px solid #6a5332;
   border-radius: 50%;
   background: #1f180e;
   cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s;
+}
+.swatch:hover {
+  transform: scale(1.06);
+  border-color: #c9a050;
 }
 .swatch[aria-pressed="true"] {
   border-color: #ffd45a;
+  box-shadow: 0 0 0 2px rgba(255, 212, 90, 0.25);
 }
 .swatch > span {
   display: flex;
@@ -115,32 +188,77 @@
   width: 18px;
   height: 18px;
 }
+.footer {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(140, 100, 52, 0.35);
+}
 .note {
-  min-height: 1.4em;
+  min-height: 1.35em;
   margin: 0;
-  color: #cbb894;
-  font-size: 14px;
+  color: #dfd0b0;
+  font-size: 13.5px;
+  line-height: 1.4;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: auto;
 }
 .actions > button {
-  flex: 1 1 140px;
+  flex: 1 1 160px;
 }
-@media (max-width: 680px) {
+.shopQuote {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #523e24;
+  background: rgba(20, 15, 9, 0.56);
+  color: #f3e6cc;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.salonWashCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #523e24;
+  background: rgba(20, 15, 9, 0.62);
+}
+.salonWashInfo {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.salonWashInfo p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.salonWashInfo small {
+  color: #cbb894;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+@media (max-width: 760px) {
   .wardrobe {
     grid-template-columns: minmax(0, 1fr);
   }
   .stage {
-    z-index: 1;
+    position: relative;
   }
-  .stage > div {
-    height: 230px !important;
+  .stage > div:not(.stageBar) {
+    height: 250px !important;
   }
   .grid {
     max-height: none;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   }
 }
