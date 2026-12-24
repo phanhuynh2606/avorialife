@@ -1,5 +1,6 @@
 "use client";
 
+import { useSetting } from "../../lib/settings";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -26,6 +27,7 @@ interface WardShiftProps {
 /** Ca Duyệt hồ sơ ở quầy 3D; máy chủ vẫn ra đề và chấm. */
 export function WardShift({ challenge, left, serverNow, onAct, onQuit, onFailed }: WardShiftProps) {
   // Giữ hồ sơ cũ trên bàn tới lúc máy chủ cho làm hồ sơ mới, để kịp thấy con dấu và lý do sai.
+  const low = useSetting("quality") === "Thấp";
   const [shown, setShown] = useState(challenge);
   const [stamped, setStamped] = useState<WardAction>();
   const now = useRef(serverNow);
@@ -50,6 +52,7 @@ export function WardShift({ challenge, left, serverNow, onAct, onQuit, onFailed 
       onQuit={onQuit}
       stage={
         <WardDesk
+          low={low}
           round={shown.round}
           dossier={shown.dossier!}
           stamped={stamped}

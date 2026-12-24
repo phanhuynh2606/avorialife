@@ -1,4 +1,6 @@
-﻿# Pha chế và Rót trà đá
+﻿# Đồ dùng các quầy nghề
+
+## Pha chế và Rót trà đá
 
 Hai ca dùng chung `apps/web/public/models/props/pha_che/tea.glb` (1.541.284 byte, 115.938 tam giác trước khi nhân bản cốc). `DrinkBar.tsx` lấy từng mesh theo tên để nghiêng ấm, thay mực nước, di chuyển đá và hiện nguyên liệu. Giữ tên node khi nén. Cốc trên kệ dùng một InstancedMesh. Mức Thấp bày 8 thay cho 26 cốc, bỏ cây, đèn, hũ trà và bóng của đồ trang trí phụ. Mức này vẫn tải cùng tệp.
 
@@ -39,3 +41,7 @@ Kiểm tra cả hai ca ở 1440×900, 390×844 và 844×390. Kiểm tra khi gi�
 ## Tiệm sửa xe đạp
 
 `bike.py` tạo `apps/web/public/models/props/sua_xe/bike.glb` (717.444 byte). Thêm kẹp xe, lốp có gai, vành nan hoa, bơm có đồng hồ, dầu xích và cờ lê. Giữ hiệu ứng lốp xẹp, xích gỉ, tay phanh lỏng. Mức Thấp bỏ đồ treo và thùng phụ. Ở 1366×768, 23.716 → 79.256 tam giác, 50 → 29 lượt vẽ.
+
+## Quầy một cửa phường
+
+`ward.py` tạo `apps/web/public/models/props/phuong/ward.glb` (635.536 byte). Theo ca Duyệt hồ sơ phường trong cấu hình, dựng tủ hồ sơ, khay giấy, bút, hai dấu và lịch. Dời lịch vào khung dọc. Mức Thấp bỏ khay và cây hai bên. Ở 1366×768, 16.698 → 63.664 tam giác và 53 → 12 lượt vẽ.
