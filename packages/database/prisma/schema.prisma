@@ -116,6 +116,7 @@ model Player {
   gardenPlaque GardenPlaque?
   careerProgress CareerProgress[]
   careerShifts CareerShift[]
+  sideJobShifts SideJobShift[]
   kioskLots KioskLot[]
   lakeDay DateTime? @map("lake_day")
   lakeStops String[] @default([]) @map("lake_stops")
@@ -1595,6 +1596,20 @@ enum ShipperEndReason {
   DEADLINE_PASSED
   MAINTENANCE
   DISCONNECTED
+}
+
+/// Ca làm thêm đã trả công, chỉ dùng cho báo cáo Admin; sổ Xu vẫn là nguồn đúng của tiền.
+model SideJobShift {
+  id        String   @id
+  playerId  String   @map("player_id")
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  job       String   @db.VarChar(16)
+  startedAt DateTime @map("started_at")
+  endedAt   DateTime @map("ended_at")
+  paid      Int
+
+  @@index([endedAt])
+  @@map("side_job_shifts")
 }
 
 model ShipperShift {

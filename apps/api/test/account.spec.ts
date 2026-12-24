@@ -147,6 +147,7 @@ describe("Tổng quan tài khoản", () => {
     const redis = {
       get: async (key: string) =>
         key.startsWith("auth:sid:") ? user.sid : null,
+      set: async () => true,
     };
     const strategy = new JwtStrategy(
       redis as unknown as ConstructorParameters<typeof JwtStrategy>[0],

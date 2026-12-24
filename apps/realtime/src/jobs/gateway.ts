@@ -119,7 +119,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       for (let attempt = 0; ; attempt++) {
         let result: JobPayResult;
         try {
-          result = await deps.store.pay(playerId, s.job, xu, key, new Date(completedAt));
+          result = await deps.store.pay(playerId, s.job, xu, key, new Date(completedAt), new Date(s.startedAt));
         } catch (error) {
           const retryDelay = PAY_RETRY_DELAYS_MS[attempt];
           if (retryDelay === undefined) throw error;

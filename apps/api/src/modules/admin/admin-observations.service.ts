@@ -20,8 +20,10 @@ import {
 import {
   BARISTA,
   DAY_MS,
+  JOB_CODES,
   getGameWeekKey,
   getGameWeekStart,
+  JOBS_CONFIG,
   MINIGAME_CONFIG,
   RESTAURANT,
   RETAIL,
@@ -44,6 +46,8 @@ const careerNames: Readonly<Record<string, string>> = {
   [RESTAURANT]: "Nhà hàng",
   [RETAIL]: "Bán hàng",
 };
+const sideJobNames: Readonly<Record<string, { name: string } | undefined>> =
+  Object.fromEntries(JOB_CODES.map((code) => [code, JOBS_CONFIG[code]]));
 const outlier = Prisma.sql`(l.npc_price > 0 AND (t.unit_price::numeric >= l.npc_price::numeric * 2 OR t.unit_price::numeric * 2 <= l.npc_price))`;
 
 @Injectable()
@@ -150,13 +154,20 @@ export class AdminObservationsService {
   public async jobs(now = new Date()): Promise<AdminJobsReport> {
     const since = new Date(+now - 7 * DAY_MS);
     type Job = { code: string; shifts: number; xu: string; seconds: number };
-    const [careers, [shipper], attempts] = await this.bounded((db) =>
+    const [careers, sideJobs, [shipper], attempts] = await this.bounded((db) =>
       Promise.all([
         db.$queryRaw<Job[]>`
         SELECT career AS code, count(*)::int AS shifts, sum(paid)::text AS xu,
                sum(greatest(0, extract(epoch FROM closed_at - started_at)))::float8 AS seconds
         FROM career_shifts WHERE closed_at BETWEEN ${since} AND ${now}
+          AND ends_at IS NOT NULL -- ca học việc không có lương
         GROUP BY career ORDER BY career
+      `,
+        db.$queryRaw<Job[]>`
+        SELECT job AS code, count(*)::int AS shifts, sum(paid)::text AS xu,
+               sum(greatest(0, extract(epoch FROM ended_at - started_at)))::float8 AS seconds
+        FROM side_job_shifts WHERE ended_at BETWEEN ${since} AND ${now}
+        GROUP BY job ORDER BY job
       `,
         db.$queryRaw<Omit<Job, "code">[]>`
         SELECT count(*)::int AS shifts,
@@ -207,6 +218,9 @@ export class AdminObservationsService {
           jobRow(job, careerNames[job.code] ?? "Nghề khác"),
         ),
       ],
+      sideJobs: sideJobs.map((job) =>
+        jobRow(job, sideJobNames[job.code]?.name ?? "Việc khác"),
+      ),
       exams: [...exams.values()],
     };
   }
@@ -329,6 +343,7 @@ export class AdminObservationsService {
       quiz: { name: "Đố vui" },
       rhythm: { name: "Gõ nhịp" },
       ring: { name: "Ném vòng" },
+      mole: { name: "Đuổi Chuột Đồng" },
     };
     return {
       boards,

@@ -52,7 +52,12 @@ describe("Đuổi Chuột Đồng qua API", () => {
           .mockResolvedValue({ gold: 0n, gems: 0, tickets: 29 }),
       },
     };
+    const minigameMatch = {
+      create: vi.fn().mockRejectedValueOnce(new Error("thống kê hỏng")).mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    };
     const db = {
+      minigameMatch,
       player: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({ level: 10 }).mockResolvedValueOnce({ level: 9 }),
       },
@@ -82,7 +87,12 @@ describe("Đuổi Chuột Đồng qua API", () => {
     await expect(service.start("p", now)).rejects.toThrow("Cấp 10");
     const canceled = await service.start("p", now);
     await service.finish("p", { roundId: canceled.roundId, cancel: true, inputs: [] }, now);
+    // Lượt hủy giữ trạng thái bỏ dở; lỗi ghi thống kê không chặn người chơi.
+    expect(minigameMatch.updateMany).not.toHaveBeenCalled();
     const round = await service.start("p", now);
+    expect(minigameMatch.create).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ id: round.roundId, game: "mole", stake: 0, status: "REFUNDED" }),
+    }));
     const { cell, atMs } = moleSchedule(round.seed, round.rules)[0]!;
     const input = { roundId: round.roundId, inputs: [{ cell, atMs }] };
     const endsAt = now + round.rules.durationMs;
@@ -101,6 +111,7 @@ describe("Đuổi Chuột Đồng qua API", () => {
       score: 10,
       tickets: 1,
     });
+    expect(minigameMatch.updateMany).toHaveBeenLastCalledWith({ where: { id: round.roundId }, data: { status: "SETTLED" } });
     await service.start("p", endsAt + 300);
     await service.finish("p", input, endsAt + 400);
     await expect(service.start("p", endsAt + 500)).rejects.toThrow("đang có");

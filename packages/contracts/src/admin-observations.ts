@@ -68,15 +68,18 @@ export interface AdminMarketReport {
     | ({ view: "trades" | "outliers" } & AdminPage<AdminMarketTrade>);
 }
 
+export interface AdminJobRow {
+  code: string;
+  name: string;
+  shifts: number;
+  xu: string;
+  xuPerHour: number | null;
+  benchmark: boolean;
+}
+
 export interface AdminJobsReport {
-  jobs: {
-    code: string;
-    name: string;
-    shifts: number;
-    xu: string;
-    xuPerHour: number | null;
-    benchmark: boolean;
-  }[];
+  jobs: AdminJobRow[];
+  sideJobs: AdminJobRow[];
   exams: { license: string; passed: number; failed: number }[];
 }
 
