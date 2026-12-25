@@ -85,6 +85,21 @@ export function GameSettings({
   onOpenWardrobe,
 }: GameSettingsProps) {
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [cacheMessage, setCacheMessage] = useState("");
+  async function clearCache() {
+    setClearing(true);
+    setCacheMessage("");
+    try {
+      const { clearStreetCache } = await import("@avoria/game-client");
+      await clearStreetCache();
+      setCacheMessage("Đã xóa bộ nhớ đệm phố.");
+    } catch {
+      setCacheMessage("Chưa xóa được. Hãy thử lại.");
+    } finally {
+      setClearing(false);
+    }
+  }
   const [settingsTab, setSettingsTab] = useState<SettingsTabId>("play");
   const [supportOpen, setSupportOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -273,6 +288,12 @@ export function GameSettings({
               </SettingRow>
 
               <div className={styles.groupTitle}>Camera & Hiển thị</div>
+              <SettingRow label="Bộ nhớ đệm phố" desc="Chỉ xóa bản đồ lưu trên trình duyệt này. Lần sau vào phố có thể lâu hơn.">
+                <button type="button" disabled={clearing} className="gpn-btn sm alt" onClick={clearCache}>
+                  {clearing ? "Đang xóa…" : "Xóa bộ nhớ đệm"}
+                </button>
+              </SettingRow>
+              {cacheMessage && <div role="status">{cacheMessage}</div>}
               <SettingRow label="Trường nhìn (FOV)" desc="Tăng góc để nhìn rộng hơn khi đi bộ.">
                 <div className={styles.sliderWrap}>
                   <Slider

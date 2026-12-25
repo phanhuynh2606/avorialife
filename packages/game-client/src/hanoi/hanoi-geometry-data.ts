@@ -12,9 +12,9 @@ export type HanoiGeometryPart = GeometryData & (
   | { layer: HanoiMeshLayer; cell?: [number, number] }
   | { layer: SurfaceLayer; finish: string }
 );
-export type HanoiGeometryRequest = { kind: "city"; map?: HanoiMap; detail: HanoiDetail; ambient: boolean };
+export type HanoiGeometryRequest = { kind: "city"; map?: HanoiMap; detail: HanoiDetail; ambient: boolean; diskCache?: boolean };
 export type HanoiGeometryResponse =
-  | { parts: HanoiGeometryPart[]; cameraFootprints: CameraFootprint[]; buildMs: number }
+  | { parts: HanoiGeometryPart[]; cameraFootprints: CameraFootprint[]; buildMs: number; cacheHit?: boolean }
   | { ambient: HanoiAmbientPaths };
 
 const DETAIL_CELLS = new Set<HanoiMeshLayer>(["buildings", "contact", "windows", "litWindows", "frontages", "signs"]);

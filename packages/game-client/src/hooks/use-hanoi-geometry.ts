@@ -100,7 +100,7 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, ambient: bo
         request.queue = orderCityParts(data.parts, player);
         request.cameraFootprints = data.cameraFootprints;
         if (data.ambient) setPaths({ owner: request, data: data.ambient });
-        performance.measure("hanoi-geometry-worker", { start, end: performance.now(), detail: { buildMs: data.buildMs, parts: request.queue.length, bytes: data.bytes } });
+        performance.measure("hanoi-geometry-worker", { start, end: performance.now(), detail: { cacheHit: data.cacheHit, buildMs: data.buildMs, parts: request.queue.length, bytes: data.bytes } });
         // Khi chờ biên dịch, canvas có thể chưa vẽ. Tiếp tục gắn lưới theo lô ngoài vòng render.
         cancelAttachment = schedulePreparation(attach, 0);
       }).catch(fallback);

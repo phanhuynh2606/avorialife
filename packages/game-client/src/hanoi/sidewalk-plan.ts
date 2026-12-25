@@ -119,10 +119,14 @@ export interface SidewalkPlacement {
 const POI_DOOR_PAD = HANOI_VEHICLE_FOOTPRINTS.car![0];
 const [halfCar, rear, front] = HANOI_VEHICLE_FOOTPRINTS.car!;
 const TURN_RADIUS = Math.hypot(halfCar, Math.max(rear, front));
-const CURB_STOPS = CITY_MAP_POIS.flatMap(({ at, code }) => {
-  const stop = cityCurbStop(at, code);
-  return stop ? [fromHanoiWorld(stop)] : [];
-});
+// cityCurbStop khởi tạo mạng đường Hà Nội. Tránh dựng mạng khi chỉ nạp vườn.
+let cachedCurbStops: Point[] | undefined;
+function getCurbStops() {
+  return (cachedCurbStops ??= CITY_MAP_POIS.flatMap(({ at, code }) => {
+    const stop = cityCurbStop(at, code);
+    return stop ? [fromHanoiWorld(stop)] : [];
+  }));
+}
 const POI_DOORS: Footprint[] = CITY_MAP_POIS.flatMap((poi) =>
   (poiDoorAreas(poi.code) ?? []).map(({ at, yaw, halfWidth, halfDepth }) => ({
     ...fromHanoiWorld(at),
@@ -315,6 +319,7 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
     }));
   });
   const reserved = [...entries, ...POI_DOORS];
+  const curbStops = getCurbStops();
   const { poles, lamps, tables, stools } = planStreetLife(
     HANOI_SURFACE.sidewalk,
     map,
@@ -405,7 +410,7 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
         (g) => Math.hypot(g.x - prop.x, g.y - prop.y) < 3 + radius,
       ) ||
       reserved.some((entry) => overlaps(entry, prop)) ||
-      CURB_STOPS.some(stop => distanceToFootprint(stop, prop) < TURN_RADIUS) ||
+      curbStops.some((stop) => distanceToFootprint(stop, prop) < TURN_RADIUS) ||
       fixtures.some(
         (fixture) => overlaps(fixture, prop) || overlaps(fixture, walk),
       ) ||

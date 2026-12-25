@@ -1,4 +1,5 @@
 import { packSkyline, type SkylineData } from "./hanoi/skyline";
+import { streetGeometry } from "./hanoi/street-cache";
 import { HANOI_MAP, planHanoiAmbientPaths } from "@avoria/game-config";
 import { buildFlagGeometry, planFlags } from "./hanoi/street-flag-geometry";
 import { geometryArrays, packGeometry, type GeometryData } from "./geometry-transfer";
@@ -51,14 +52,25 @@ worker.onmessage = ({ data }) => {
   if (data.kind !== "city") return;
   const { map = HANOI_MAP, detail, ambient } = data;
   const start = performance.now();
-  const cameraFootprints: CameraFootprint[] = [];
-  const parts = buildHanoiGeometryData(map, detail, cameraFootprints);
-  const buffers = new Set<Transferable>();
-  for (const part of parts) {
-    for (const { array } of geometryArrays(part)) buffers.add(array.buffer as ArrayBuffer);
-  }
-  worker.postMessage({ parts, cameraFootprints, buildMs: performance.now() - start }, [...buffers]);
-  if (ambient) {
-    worker.postMessage({ ambient: planHanoiAmbientPaths(map) }, []);
-  }
+  const build = () => {
+    const cameraFootprints: CameraFootprint[] = [];
+    const parts = buildHanoiGeometryData(map, detail, cameraFootprints);
+    return { parts, cameraFootprints };
+  };
+  const send = ({ parts, cameraFootprints, cacheHit }: ReturnType<typeof build> & { cacheHit?: boolean }) => {
+    const buffers = new Set<Transferable>();
+    for (const part of parts) {
+      for (const { array } of geometryArrays(part)) buffers.add(array.buffer as ArrayBuffer);
+    }
+    worker.postMessage({ parts, cameraFootprints, cacheHit, buildMs: performance.now() - start }, [...buffers]);
+    if (ambient) {
+      worker.postMessage({ ambient: planHanoiAmbientPaths(map) }, []);
+    }
+  };
+  if (data.diskCache && !data.map && detail === "street") {
+    void streetGeometry(build).then(send).catch(error => {
+      // Forward async errors to Worker.onerror on the main thread.
+      setTimeout(() => { throw error; });
+    });
+  } else send(build());
 };

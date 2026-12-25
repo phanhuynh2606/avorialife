@@ -34,11 +34,11 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
       try {
         resource = loadHanoiGeometry(HANOI_MAP, "street", true, false, true);
         void resource.promise.then(
-          ({ bytes, buildMs }) => {
+          ({ bytes, buildMs, cacheHit }) => {
             resource = undefined;
             triesLeft.current = 0;
             performance.mark("hanoi-geometry-preloaded", {
-              detail: { bytes, buildMs },
+              detail: { bytes, buildMs, cacheHit },
             });
           },
           () => {
@@ -65,7 +65,7 @@ export function useCityPreload(bridge: GameBridge, enabled: boolean) {
       // The first FPS sample may still include the loading overlay.
       baseline = samples ? Math.min(baseline, event.fps) : event.fps;
       // Không chờ requestIdleCallback: vườn vẽ liên tục nên lúc rảnh không bao giờ tới; phần dựng đã nằm ở worker.
-      if (++samples >= 3) start();
+      if (++samples >= (navigator.hardwareConcurrency >= 8 ? 2 : 3)) start();
     });
     return unsubscribe;
   }, [bridge, enabled]);

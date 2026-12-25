@@ -19,6 +19,10 @@ type Entry = {
 };
 let cached: Entry | undefined;
 
+export function canCacheStreet(lowMemory: boolean, memoryGB?: number) {
+  return !lowMemory && (memoryGB === undefined || memoryGB >= 8);
+}
+
 /** Một biến thể phố trong phiên; không giữ thêm bản sao các buffer đã chuyển từ worker. */
 export function loadHanoiGeometry(
   map: HanoiMap,
@@ -100,6 +104,10 @@ export function loadHanoiGeometry(
   try {
     worker.postMessage({
       kind: "city",
+      diskCache: canCacheStreet(
+        lowMemory,
+        (globalThis.navigator as Navigator & { deviceMemory?: number })?.deviceMemory,
+      ),
       map: map === HANOI_MAP ? undefined : map,
       detail,
       ambient,
